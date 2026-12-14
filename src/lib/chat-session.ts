@@ -19,6 +19,15 @@ export function requestNewChat(): void {
  */
 export const OKI_CONVERSATION_EVENT = "xreels:oki-conversation";
 
-export function notifyOkiConversationChanged(): void {
-  window.dispatchEvent(new Event(OKI_CONVERSATION_EVENT));
+/** Подробности смены диалога: id нового активного (если известен) и fresh - это только что созданный пустой «Новый чат». */
+export type OkiConversationDetail = { id?: string | null; fresh?: boolean };
+
+export function notifyOkiConversationChanged(detail: OkiConversationDetail = {}): void {
+  window.dispatchEvent(new CustomEvent<OkiConversationDetail>(OKI_CONVERSATION_EVENT, { detail }));
+}
+
+/** Детали из события смены диалога (старые вызовы без деталей - пустой объект). */
+export function conversationDetail(e: Event): OkiConversationDetail {
+  const d = (e as CustomEvent<OkiConversationDetail | null>).detail;
+  return d && typeof d === "object" ? d : {};
 }

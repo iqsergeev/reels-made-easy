@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   createOkiConversationFor,
+  deleteOkiConversationFor,
   listOkiConversationsFor,
   openOkiConversationFor,
   type OkiConversationsList,
@@ -28,4 +29,13 @@ export const openOkiConversation = createServerFn({ method: "POST" })
   .handler(
     async ({ data, context }): Promise<OkiConversationsList & { opened: boolean }> =>
       openOkiConversationFor(context.userId, data.id),
+  );
+
+/** Удалить свой диалог из «Твои чаты»: сервер проверяет владельца (id и user_id). */
+export const deleteOkiConversation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ id: z.string().uuid() }).parse(data))
+  .handler(
+    async ({ data, context }): Promise<OkiConversationsList & { deleted: boolean }> =>
+      deleteOkiConversationFor(context.userId, data.id),
   );

@@ -268,6 +268,57 @@ async function openOkiConversationNow(
 }
 
 /**
+ * Удалить диалог (1.479). Только свой: строка ищется и удаляется по id И user_id.
+ * - Удалили основной (is_default) - основным становится активный или самый свежий из оставшихся,
+ *   иначе ensureRows создал бы новый основной из help_turns и переписка задвоилась бы.
+ * - Удалили активный - активным становится самый свежий из оставшихся, его ходы встают в help_turns.
+ * - Удалили последний - help_turns очищается, при следующем запросе появится пустой основной диалог.
+ */
+export function deleteOkiConversationFor(
+  userId: string,
+  id: string,
+): Promise<OkiConversationsList & { deleted: boolean }> {
+  return withKeyLock(lockKey(userId), () => deleteOkiConversationNow(userId, id));
+}
+
+async function deleteOkiConversationNow(
+  userId: string,
+  id: string,
+): Promise<OkiConversationsList & { deleted: boolean }> {
+  try {
+    const db = await adminDb();
+    const rows = await ensureRows(db, userId);
+    if (rows === null) return { ...toList(null), deleted: false };
+    const target = rows.find((r) => r.id === id);
+    if (!target) return { ...toList(rows), deleted: false };
+    const { error } = await db.from(TABLE as never).delete().eq("id", id).eq("user_id", userId);
+    if (error) throw new Error(error.message);
+    const rest = rows.filter((r) => r.id !== id);
+    if (rest.length === 0) {
+      await writeHelpTurns(db, userId, []);
+      return { ...toList(await ensureRows(db, userId)), deleted: true };
+    }
+    const next = target.is_active ? rest[0]! : (rest.find((r) => r.is_active) ?? rest[0]!);
+    if (target.is_default) {
+      const { error: def } = await db
+        .from(TABLE as never)
+        .update({ is_default: true } as never)
+        .eq("id", next.id)
+        .eq("user_id", userId);
+      if (def) throw new Error(def.message);
+    }
+    if (target.is_active) {
+      await writeHelpTurns(db, userId, parseHelpTurns(next.turns));
+      await setActive(db, userId, next.id);
+    }
+    return { ...toList(await listRows(db, userId)), deleted: true };
+  } catch (e) {
+    console.error("oki conversation delete failed", e instanceof Error ? e.message : "error");
+    return { available: false, activeId: null, items: [], deleted: false };
+  }
+}
+
+/**
  * После сохранения хода старым путём: перенести help_turns в активный диалог.
  * Если ход (по id) принадлежит другому диалогу - это опоздавший ответ после переключения:
  * обновляем его там и убираем из help_turns, чтобы он не попал в новый диалог.

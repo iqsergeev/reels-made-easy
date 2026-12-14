@@ -9,8 +9,7 @@ import { AccountSettings } from "./AccountSettings";
 import { ChangelogPage } from "./ChangelogPage";
 import { ThemePicker } from "./ThemePicker";
 import { LanguageSettings } from "./LanguageSettings";
-import { OkiAutoplayToggle, useOkiVoiceAvailable } from "./OkiVoiceControls";
-import { OkiVoicePicker } from "./OkiVoicePicker";
+import { TelegramSettingsCard } from "./TelegramConnect";
 import { OkiActSettings } from "./OkiActSettings";
 import { profileInitial, profileName } from "./ProfileMenu";
 
@@ -18,7 +17,7 @@ import { profileInitial, profileName } from "./ProfileMenu";
  * Настройки кабинета - модальное окно по центру (на телефоне - на весь экран), одна страница
  * с прокруткой, без бокового меню. Разделы серыми заголовками, под ними скруглённые карточки:
  * «Учётная запись» (аватар, имя, почта, тариф, «Выйти»),
- * «Соцсети», затем язык, тема, почта, пароль, документы и версия. Открывается из меню профиля
+ * «Соцсети», затем язык, тема, Telegram, почта, пароль, документы и версия. Открывается из меню профиля
  * («Мой аккаунт»). «Режимов» больше нет: режим и музыка выбираются у каждого ролика в «Цехе».
  */
 export function CabinetSettingsSheet({
@@ -40,7 +39,6 @@ export function CabinetSettingsSheet({
   openChangelog?: boolean;
 }) {
   const t = useT();
-  const voiceOn = useOkiVoiceAvailable();
   const navigate = useNavigate();
   const [email, setEmail] = useState<string | null>(null);
   const [changelog, setChangelog] = useState(false);
@@ -191,17 +189,8 @@ export function CabinetSettingsSheet({
                 <LanguageSettings />
               </section>
 
-              {voiceOn && (
-                <section id="settings-oki-voice" className="mt-8 scroll-mt-4" data-testid="settings-oki-voice" aria-labelledby="settings-oki-voice-title">
-                  <h2 id="settings-oki-voice-title" className="text-[17px]">
-                    {t.okiVoice.voiceTitle}
-                  </h2>
-                  <div className="mt-4 min-w-0 rounded-2xl border border-border bg-card p-4">
-                    <OkiAutoplayToggle className="mb-4" />
-                    <OkiVoicePicker />
-                  </div>
-                </section>
-              )}
+              {/* 1.479: раздела «Голос OKI» в настройках больше нет (OKI как персонажа нет). Микрофон в чате работает как раньше. */}
+              <TelegramSettingsCard />
 
               <OkiActSettings />
             </>

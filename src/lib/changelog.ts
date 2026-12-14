@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.481",
+    date: "2026-12-15",
+    bullets: {
+      ru: [
+        "Новый чат стал понятнее: вместо приветствия - простые подсказки, с чего начать. Нажми на подсказку - текст встанет в поле.",
+        "Чаты можно удалять, а открытый чат больше не прыгает наверх и не печатает уже написанные ответы заново.",
+        "В настройках появился Telegram: подключи бота и пиши ему. Голос и «Что OKI помнит обо мне» убраны из настроек.",
+      ],
+      en: [
+        "The new chat is clearer: simple starter hints instead of a greeting. Tap a hint to put it into the field.",
+        "Chats can be deleted, and an opened chat no longer jumps to the top or retypes answers that are already written.",
+        "Settings now have Telegram: connect the bot and write to it. Voice and the memory block were removed from settings.",
+      ],
+    },
+  },
+  {
     version: "1.480",
     date: "2026-12-15",
     bullets: {
