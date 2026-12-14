@@ -10,6 +10,8 @@ import { contentModel } from "@/lib/content-models";
 import { listGeneratedContent, setGeneratedHidden, updateCarousel, type GeneratedItem } from "@/lib/content.functions";
 import type { LibraryFilter } from "@/lib/mediaplan";
 import { LibraryGrid } from "./LibraryGrid";
+import { HoverVideoThumb } from "./hover-video";
+import { readGeneratedCache, writeGeneratedCache } from "@/lib/generated-cache";
 import { MyContentHeader } from "./MyContentTabs";
 import { isCarouselBackground, parseDoc, type CarouselDoc } from "@/lib/carousel";
 
@@ -58,9 +60,10 @@ export function MyContent({
   const [filter, setFilter] = useState<ContentFilter>(
     initialFilter ?? (initialReelFilter === "all" ? "all" : "videos"),
   );
-  const [generated, setGenerated] = useState<GeneratedItem[]>([]);
+  // Прошлый список из памяти вкладки (переход «Производство» ↔ «Готовый контент»): без него всё грузилось заново и прыгало.
+  const [generated, setGenerated] = useState<GeneratedItem[]>(() => readGeneratedCache()?.filter((g) => !isCarouselBackground(g)) ?? []);
   // Список генераций уже загружен: до этого пустую заглушку не показываем, чтобы она не мигала.
-  const [generatedLoaded, setGeneratedLoaded] = useState(false);
+  const [generatedLoaded, setGeneratedLoaded] = useState(() => readGeneratedCache() !== null);
   const [open, setOpen] = useState<GeneratedItem | null>(null);
   const [editSlide, setEditSlide] = useState<number | null>(null);
 
@@ -73,13 +76,26 @@ export function MyContent({
     listGeneratedContent()
       .then((res) => {
         if (alive && res.ok) setGenerated(res.items.filter((g) => !isCarouselBackground(g)));
-        if (alive && res.ok) setGeneratedLoaded(true);
+        // Сбой списка не должен прятать готовые ролики: заглушку снимаем в любом случае.
+        if (alive) setGeneratedLoaded(true);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (alive) setGeneratedLoaded(true);
+      });
+    // Сервер молчит слишком долго - показываем то, что есть.
+    const giveUp = window.setTimeout(() => {
+      if (alive) setGeneratedLoaded(true);
+    }, 6000);
     return () => {
       alive = false;
+      window.clearTimeout(giveUp);
     };
   }, []);
+
+  // Держим список в памяти вкладки: следующий вход в «Готовый контент» показывает его сразу.
+  useEffect(() => {
+    if (generatedLoaded) writeGeneratedCache(generated);
+  }, [generated, generatedLoaded]);
 
   // Пока что-то генерируется, раз в 5 секунд обновляем список: готовый файл появится сам.
   const pending = generated.some((g) => g.live && (g.status === "queued" || g.status === "processing"));
@@ -217,7 +233,7 @@ export function MyContent({
         <button type="button" onClick={() => setOpen(g)} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left">
           <span className="relative block h-16 w-12 shrink-0 overflow-hidden rounded-lg bg-muted lg:h-[72px] lg:w-[54px]">
             {g.url ? (
-              g.kind === "image" ? <img src={g.url} alt="" className="size-full object-cover" /> : <video src={g.url} muted playsInline preload="metadata" className="size-full object-cover" />
+              g.kind === "image" ? <img src={g.url} alt="" className="size-full object-cover" /> : <HoverVideoThumb src={g.url} />
             ) : (
               <Icon className="absolute left-1/2 top-1/2 size-5 -translate-x-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             )}
@@ -284,7 +300,39 @@ export function MyContent({
         </div>
       )}
 
-      {filter === "all" || filter === "videos" ? (
+      {!generatedLoaded && (
+        // Пока грузится список генераций, на месте списков - заглушка той же формы: ничего не «прыгает»,
+        // когда карточки появляются (раньше ролики ниже съезжали, когда сверху вставлялись генерации).
+        <div className="mt-4 w-full min-w-0" aria-hidden="true" data-testid="content-grid-skeleton">
+          {items.length > 0 && filter !== "images" && filter !== "carousels" && filter !== "hidden" ? (
+            <>
+              <div className="mb-4 h-10 w-40 animate-pulse rounded-full bg-muted" />
+              <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_360px]">
+                <ul className="grid min-w-0 grid-cols-3 gap-2 sm:gap-2.5 xl:grid-cols-4">
+                  {Array.from({ length: Math.min(items.length, 6) }, (_, i) => (
+                    <li key={i} className="aspect-[9/16] w-full animate-pulse rounded-xl bg-muted sm:rounded-2xl" />
+                  ))}
+                </ul>
+                <div className="hidden h-72 rounded-2xl border border-border bg-card lg:block" />
+              </div>
+            </>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {[0, 1].map((i) => (
+                <li key={i} className="flex h-[82px] min-w-0 items-center gap-3 rounded-2xl border border-border bg-card p-2 lg:h-[94px] lg:p-2.5">
+                  <span className="block h-16 w-12 shrink-0 animate-pulse rounded-lg bg-muted lg:h-[72px] lg:w-[54px]" />
+                  <span className="flex min-w-0 flex-1 flex-col gap-2">
+                    <span className="block h-4 w-16 animate-pulse rounded-full bg-muted" />
+                    <span className="block h-4 w-2/3 animate-pulse rounded bg-muted" />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {!generatedLoaded ? null : filter === "all" || filter === "videos" ? (
         <>
           {entries.length > 0 && (
             <ul className="mt-4 flex flex-col gap-2" data-testid="content-grid">
@@ -303,7 +351,7 @@ export function MyContent({
       ) : entries.length === 0 ? (
         // Пустые «Картинки» и «Карусели» - без плашки «Тут пока пусто...»; в «Скрытых» остаётся «Скрытого контента нет.».
         filter === "hidden" ? (
-          <p className="mt-6 max-w-[560px] rounded-2xl border border-border bg-card p-5 text-[14px] text-muted-foreground" data-testid="content-empty">
+          generatedLoaded && <p className="mt-6 max-w-[560px] rounded-2xl border border-border bg-card p-5 text-[14px] text-muted-foreground" data-testid="content-empty">
             {c.emptyHidden}
           </p>
         ) : null

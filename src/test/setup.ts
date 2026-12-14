@@ -1,4 +1,12 @@
 import "@testing-library/jest-dom/vitest";
+import { clearGeneratedCache } from "@/lib/generated-cache";
+import { clearCapturedPosters } from "@/lib/use-reel-poster";
+
+// Список генераций «Моего контента» кэшируется в памяти вкладки: между тестами его сбрасываем.
+afterEach(() => {
+  clearGeneratedCache();
+  clearCapturedPosters();
+});
 
 Object.defineProperty(window, "scrollTo", {
   writable: true,

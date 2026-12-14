@@ -26,7 +26,11 @@ import { YOUTUBE_CUTS_ENABLED } from "@/lib/features";
 const PAGE = 24;
 
 function useIsDesktop(): boolean {
-  const [desktop, setDesktop] = useState(false);
+  // Сразу правильное значение (а не false до эффекта): иначе на десктопе колонка с панелью роликов
+  // появляется кадром позже, и вся сетка «прыгает».
+  const [desktop, setDesktop] = useState(
+    () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(min-width: 1024px)").matches,
+  );
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
     const mq = window.matchMedia("(min-width: 1024px)");
@@ -246,7 +250,7 @@ export function LibraryGrid({
       <div
         role="tablist"
         aria-label={l.filtersAria}
-        className="-mx-1 flex max-w-full gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]"
+        className="-mx-1 flex max-w-full gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         data-testid="library-filters"
       >
         {filters.map((f) => (
@@ -324,6 +328,7 @@ export function LibraryGrid({
                                   posterUrl={it.posterUrl}
                                   controls={false}
                                   fallbackTitle={it.hook}
+                                  hoverPlay
                                   className="absolute inset-0 size-full"
                                 />
                               ) : it.posterUrl ? (
@@ -347,12 +352,12 @@ export function LibraryGrid({
                                 {v !== null ? fmt(v) : null}
                               </span>
                             </span>
-                            <span className="mt-1.5 line-clamp-2 px-0.5 text-[11px] font-semibold leading-snug sm:text-[12px]">
+                            <span className="mt-1.5 line-clamp-2 min-h-[2.75em] px-0.5 text-[11px] font-semibold leading-snug sm:text-[12px]">
                               {it.hook || kindLabel(it)}
                             </span>
                             <span
                               className={cn(
-                                "mt-0.5 px-0.5 pb-0.5 text-[10px] font-semibold leading-snug sm:text-[11px]",
+                                "mt-0.5 min-h-[1.375em] px-0.5 pb-0.5 text-[10px] font-semibold leading-snug sm:text-[11px]",
                                 toneClass(st.tone),
                               )}
                               title={st.text}

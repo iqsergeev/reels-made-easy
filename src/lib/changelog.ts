@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.472",
+    date: "2026-12-15",
+    bullets: {
+      ru: [
+        "В «Готовом контенте» у карточек роликов больше нет чёрных превью: пока кадр готовится, на карточке стоит заглушка с текстом, а потом появляется кадр из видео.",
+        "На компьютере ролик в карточке играет без звука, пока ведёшь по нему мышью, и встаёт на первый кадр, когда убираешь курсор. На телефоне ничего не меняется.",
+        "Переключение между «Производством», «Готовым контентом» и фильтрами идёт без скачков: список и счётчики не перегружаются каждый раз, а ролики подгружаются по мере прокрутки.",
+      ],
+      en: [
+        "Ready content cards no longer show black previews: while the frame is being prepared the card shows a text placeholder, then the video frame appears.",
+        "On desktop a reel in the grid plays muted while you hover over it and goes back to the first frame when you move away. Nothing changes on phones.",
+        "Switching between Production, Ready content and the filters no longer jumps: the list and counters are not reloaded each time, and reels load as you scroll.",
+      ],
+    },
+  },
+  {
     version: "1.471",
     date: "2026-12-14",
     bullets: {

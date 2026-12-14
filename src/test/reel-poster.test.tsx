@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { POSTER_MAX_BYTES, nextPosterPath, parsePosterDataUrl, pixelsLookBlack, posterPath, posterSize } from "@/lib/reel-poster";
 import { ReadyReelPreview } from "@/components/cabinet/ReadyReelPreview";
 
@@ -85,23 +85,52 @@ describe("ReadyReelPreview", () => {
     expect(video).toHaveAttribute("data-reel-thumb");
   });
 
-  it("without a poster loads the first frame, shows a hook fallback, and asks to save the frame", () => {
+  it("without a poster shows the hook fallback (not a black video) while the frame is being captured", () => {
     const onPoster = vi.fn();
     const { container } = render(
       <ReadyReelPreview src="https://x/v.mp4" controls={false} onPoster={onPoster} fallbackTitle="Квартира нравится?" />,
     );
     const video = container.querySelector("video")!;
-    expect(video.getAttribute("preload")).toBe("metadata");
-    // Показывающее видео без CORS (так кадр виден в любом браузере); кадр для сохранения снимает скрытое видео.
+    // Пока кадр снимается скрытым видео с CORS, показывающее видео ничего не качает и не видно.
+    expect(video.getAttribute("preload")).toBe("none");
     expect(video.getAttribute("crossorigin")).toBeNull();
     expect(video.getAttribute("src")).toContain("#t=");
-    expect(video.className).toMatch(/animate-pulse/);
     expect(video.className).toMatch(/opacity-0/);
     expect(container.querySelector("[data-reel-fallback]")?.textContent).toContain("Квартира нравится?");
+    // Даже если браузер сообщил loadeddata, чёрное видео не показываем, пока кадр не снят.
     fireEvent.loadedData(video);
-    expect(video.className).not.toMatch(/animate-pulse/);
+    expect(video.className).toMatch(/opacity-0/);
+    expect(container.querySelector("[data-reel-fallback]")).not.toBeNull();
+  });
+
+  it("if the frame cannot be captured (no CORS), falls back to the plain first video frame", () => {
+    vi.useFakeTimers();
+    try {
+      const { container } = render(
+        <ReadyReelPreview src="https://x/v.mp4" controls={false} onPoster={vi.fn()} fallbackTitle="Хук" />,
+      );
+      const video = container.querySelector("video")!;
+      // Скрытое видео не ответило за 15 секунд: показываем само видео, как раньше.
+      act(() => {
+        vi.advanceTimersByTime(15000);
+      });
+      expect(video.getAttribute("preload")).toBe("metadata");
+      fireEvent.loadedData(video);
+      expect(video.className).not.toMatch(/opacity-0/);
+      expect(video).toHaveAttribute("data-loaded", "1");
+      expect(container.querySelector("[data-reel-fallback]")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("without a saver callback it keeps the old behaviour: loads the first frame right away", () => {
+    const { container } = render(<ReadyReelPreview src="https://x/v.mp4" controls={false} fallbackTitle="Хук" />);
+    const video = container.querySelector("video")!;
+    expect(video.getAttribute("preload")).toBe("metadata");
+    expect(video.className).toMatch(/opacity-0/);
+    fireEvent.loadedData(video);
     expect(video.className).not.toMatch(/opacity-0/);
-    expect(video).toHaveAttribute("data-loaded", "1");
     expect(container.querySelector("[data-reel-fallback]")).toBeNull();
   });
 

@@ -40,13 +40,14 @@ function renderTile() {
 }
 
 describe("ReachReadyTile", () => {
-  it("shows the first frame without native controls, so nothing covers the badge", () => {
+  it("shows the first frame source without native controls, so nothing covers the badge", () => {
     const { container } = renderTile();
     const video = container.querySelector("video")!;
     expect(video).toBeTruthy();
     expect(video.hasAttribute("controls")).toBe(false);
     expect(video.getAttribute("src")).toBe(`${item.url}#t=0.1`);
-    expect(video.getAttribute("preload")).toBe("metadata");
+    // Кадр снимается скрытым видео: показывающее ничего не качает, пока кадра нет (а не чёрный прямоугольник).
+    expect(video.getAttribute("preload")).toBe("none");
     expect(screen.getByText("Охватный")).toBeInTheDocument();
   });
 

@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent, type SyntheticEvent } from "react";
 import { VIDEO_POSTER_TIMES, VIDEO_PREVIEW_TIME, videoPreviewSrc } from "@/lib/video-preview";
-import { capturePosterFrame, posterImageLooksBlack } from "@/lib/reel-poster";
+import { inspectPosterFrame, posterImageLooksBlack } from "@/lib/reel-poster";
+import { canHoverPlay, startHoverPlay, stopHoverPlay, useNearViewport } from "./hover-video";
 import { mediaPathKey } from "@/lib/saved-video";
 import { cn } from "@/lib/utils";
 
@@ -19,24 +20,44 @@ const SKELETON_MAX_MS = 8000;
  * превью всё равно работает. Пока кадра нет (или видео не загрузилось) - заглушка с хуком,
  * видео скрыто (у <video> иначе чёрный прямоугольник). Подписанная ссылка меняется при каждом
  * обновлении списка - пока путь файла тот же, держим первую рабочую, чтобы видео не перезагружалось.
+ *
+ * Пока кадр снимается (постера ещё нет), в карточке заглушка с хуком, а не «голое» видео: раньше у новых
+ * роликов в это время был чёрный прямоугольник. Если все моменты оказались чёрными, заглушка остаётся,
+ * а видео показывается, только когда оно играет (по наведению). Если canvas закрыт (видео без CORS) -
+ * показываем само видео, как раньше. Файлы грузятся лениво: пока карточка далеко от экрана, ничего не качаем.
+ * hoverPlay: на десктопе (мышь, без «уменьшенной анимации») ролик играет без звука по наведению и сбрасывается
+ * на уходе курсора; на сенсорных экранах наведения нет - остаётся кадр, тап как раньше.
  */
 /** Один раз снимает кадр отдельным скрытым видео с CORS. Любой сбой - тихо, без влияния на показ. */
-function useRemotePoster(src: string, enabled: boolean, onPoster: ((dataUrl: string) => void) | undefined) {
+type GiveUp = "black" | "blocked";
+
+function useRemotePoster(
+  src: string,
+  enabled: boolean,
+  onPoster: ((dataUrl: string) => void) | undefined,
+  onGiveUp?: ((why: GiveUp) => void) | undefined,
+) {
   const cb = useRef(onPoster);
   cb.current = onPoster;
+  const giveUp = useRef(onGiveUp);
+  giveUp.current = onGiveUp;
   useEffect(() => {
     if (!enabled || typeof document === "undefined") return;
     const video = document.createElement("video");
     let done = false;
     let timeIndex = 0;
-    const finish = () => {
+    let times: number[] = [...VIDEO_POSTER_TIMES];
+    let sawBlack = false;
+    const finish = (why?: GiveUp) => {
       if (done) return;
       done = true;
       window.clearTimeout(timer);
       video.removeAttribute("src");
       video.load();
+      if (why) giveUp.current?.(why);
     };
-    const timer = window.setTimeout(finish, 15000);
+    // Не успели за 15 секунд (медленная сеть): не считаем кадр чёрным, показываем видео как раньше.
+    const timer = window.setTimeout(() => finish("blocked"), 15000);
     const seekTo = (time: number) => {
       try {
         video.currentTime = time;
@@ -46,16 +67,21 @@ function useRemotePoster(src: string, enabled: boolean, onPoster: ((dataUrl: str
     };
     const snap = () => {
       if (done) return;
-      const dataUrl = capturePosterFrame(video);
-      if (dataUrl) {
+      const res = inspectPosterFrame(video);
+      if (res.kind === "ok") {
         finish();
-        cb.current?.(dataUrl);
+        cb.current?.(res.dataUrl);
         return;
       }
+      if (res.kind === "blocked") {
+        finish("blocked");
+        return;
+      }
+      sawBlack = true;
       timeIndex += 1;
-      const next = VIDEO_POSTER_TIMES[timeIndex];
+      const next = times[timeIndex];
       if (next != null) seekTo(next);
-      else finish();
+      else finish(sawBlack ? "black" : "blocked");
     };
     video.muted = true;
     video.playsInline = true;
@@ -63,11 +89,14 @@ function useRemotePoster(src: string, enabled: boolean, onPoster: ((dataUrl: str
     video.crossOrigin = "anonymous";
     video.addEventListener("seeked", snap);
     video.addEventListener("loadeddata", () => {
-      seekTo(VIDEO_POSTER_TIMES[0] ?? VIDEO_PREVIEW_TIME);
+      // Ролик с долгим чёрным началом: после фиксированных моментов пробуем четверть, середину и три четверти.
+      const d = video.duration;
+      if (Number.isFinite(d) && d > 3) times = [...times, ...[0.25, 0.5, 0.75].map((k) => Math.round(d * k * 100) / 100)];
+      seekTo(times[0] ?? VIDEO_PREVIEW_TIME);
     });
-    video.addEventListener("error", finish);
+    video.addEventListener("error", () => finish("blocked"));
     video.src = src;
-    return finish;
+    return () => finish();
   }, [src, enabled]);
 }
 
@@ -79,6 +108,7 @@ export function ReadyReelPreview({
   poster: rawPoster,
   onPoster,
   fallbackTitle,
+  hoverPlay = false,
 }: {
   src: string;
   className?: string;
@@ -92,8 +122,14 @@ export function ReadyReelPreview({
   onPoster?: ((dataUrl: string) => void) | undefined;
   /** Текст на заглушке, если кадра ещё нет (обычно хук ролика). */
   fallbackTitle?: string | undefined;
+  /** Десктоп: по наведению мыши ролик играет без звука, при уходе курсора встаёт на первый кадр. */
+  hoverPlay?: boolean;
 }) {
   const thumb = !autoPlay;
+  const wrapRef = useRef<HTMLSpanElement>(null);
+  const near = useNearViewport(wrapRef, thumb);
+  const hoverRef = useRef(false);
+  const [gaveUp, setGaveUp] = useState<GiveUp | null>(null);
   // Ссылка перевыпущена, а файл тот же: оставляем рабочую, иначе видео грузится заново и кадр мигает.
   const [src, setSrc] = useState(rawSrc);
   const [failed, setFailed] = useState(false);
@@ -125,7 +161,8 @@ export function ReadyReelPreview({
     }
   }, [rawPoster, poster, posterOk, src]);
   const posterFirst = thumb && Boolean(poster) && posterOk;
-  const capture = thumb && !posterFirst && Boolean(onPoster);
+  const canCapture = thumb && !posterFirst && Boolean(onPoster);
+  const capture = canCapture && near;
   const [ready, setReady] = useState(false);
   const [playing, setPlaying] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -141,7 +178,7 @@ export function ReadyReelPreview({
     },
     [onPoster],
   );
-  useRemotePoster(src, capture, onPoster ? onCaptured : undefined);
+  useRemotePoster(src, capture, onPoster ? onCaptured : undefined, setGaveUp);
 
   useEffect(() => {
     setPosterOk(Boolean(poster));
@@ -149,6 +186,10 @@ export function ReadyReelPreview({
     setPlaying(false);
     retried.current = false;
   }, [poster, src]);
+  // Новый файл - снимаем кадр заново.
+  useEffect(() => {
+    setGaveUp(null);
+  }, [src]);
 
   // Постер - обычная картинка: «скелет» снимаем, когда она загрузилась и не чёрная.
   // Без постера: если метаданные пришли, а кадр браузер не нарисовал (iPhone до нажатия) - через 8 секунд
@@ -218,13 +259,33 @@ export function ReadyReelPreview({
     event.currentTarget.muted = false;
   }, []);
 
-  const showFallback = thumb && !posterFirst && (!ready || failed);
+  // Кадр ещё снимается: вместо чёрного видео - заглушка (раньше у новых роликов тут был чёрный прямоугольник).
+  const waitingFrame = canCapture && gaveUp === null;
+  const blackOnly = canCapture && gaveUp === "black";
+  const showFallback = thumb && !posterFirst && !playing && (waitingFrame || blackOnly || !ready || failed);
   const showPosterImg = thumb && posterFirst && Boolean(poster) && !playing;
   // У <video> до кадра чёрный фон: не показываем его, пока нет обложки или готового кадра.
-  const hideVideoFrame = thumb && !playing && !ready && !showPosterImg;
+  const hideVideoFrame = thumb && !playing && (waitingFrame || blackOnly || (!ready && !showPosterImg));
+
+  const hoverOn = hoverPlay && thumb && !controls;
+  const onEnter = (event: PointerEvent<HTMLSpanElement>) => {
+    if (!hoverOn || event.pointerType === "touch" || !canHoverPlay()) return;
+    hoverRef.current = true;
+    startHoverPlay(videoRef.current);
+  };
+  const onLeave = () => {
+    if (!hoverOn || !hoverRef.current) return;
+    hoverRef.current = false;
+    stopHoverPlay(videoRef.current, posterFirst ? 0 : VIDEO_PREVIEW_TIME);
+  };
 
   return (
-    <span className={cn("relative block size-full bg-muted", className)}>
+    <span
+      ref={wrapRef}
+      className={cn("relative block size-full bg-muted", className)}
+      onPointerEnter={hoverOn ? onEnter : undefined}
+      onPointerLeave={hoverOn ? onLeave : undefined}
+    >
       {showFallback && (
         <span
           className="absolute inset-0 z-[1] flex items-center justify-center bg-muted px-3 text-center"
@@ -256,7 +317,7 @@ export function ReadyReelPreview({
         poster={posterFirst ? poster : undefined}
         muted
         playsInline
-        preload={posterFirst ? "none" : "metadata"}
+        preload={posterFirst || !near || waitingFrame ? "none" : "metadata"}
         controls={controls}
         autoPlay={autoPlay}
         onLoadedMetadata={autoPlay || posterFirst ? undefined : showFirstFrame}
@@ -264,11 +325,15 @@ export function ReadyReelPreview({
         onSeeked={thumb ? onFrame : undefined}
         onError={onVideoError}
         onPlay={(event) => {
-          setPlaying(true);
+          // Наведение: постер убираем, когда кадр реально пошёл (onPlaying), иначе мелькнёт чёрный.
+          if (!hoverRef.current) setPlaying(true);
           if (controls && !autoPlay) unmuteOnPlay(event);
         }}
+        onPlaying={() => {
+          if (hoverRef.current) setPlaying(true);
+        }}
         onPause={() => setPlaying(false)}
-        onClick={controls ? undefined : togglePlay}
+        onClick={controls ? undefined : hoverOn && canHoverPlay() ? undefined : togglePlay}
         loop={!controls}
         data-reel-thumb={thumb ? "" : undefined}
         data-loaded={thumb && ready ? "1" : undefined}
