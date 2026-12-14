@@ -73,11 +73,22 @@ import { cancelVoiceDictation } from "./VoiceDictationButton";
 import { getAuthorUnpackBrief } from "@/lib/author-unpack.functions";
 import { OKI_AVATAR } from "@/lib/author-unpack";
 import {
+  conversationDetail,
   NEW_CHAT_EVENT,
   notifyOkiConversationChanged,
   OKI_CONVERSATION_EVENT,
   SINCE_KEY,
 } from "@/lib/chat-session";
+import { collectTypedIds } from "@/lib/chat-typed";
+import {
+  distanceFromEnd,
+  readActiveChatKey,
+  readChatScroll,
+  restoreTarget,
+  saveActiveChatKey,
+  saveChatScroll,
+  chatKey,
+} from "@/lib/chat-scroll";
 import { listOkiConversations } from "@/lib/oki-conversations.functions";
 import { startOkiConversation } from "@/lib/oki-new-chat";
 import { ChatUnpackFeed, useChatUnpack } from "./ChatUnpack";
@@ -127,6 +138,9 @@ export type AssistantTurn = {
 const MAX_LEN = OKI_INPUT_MAX;
 
 const bubble = "max-w-[88%] break-words rounded-[20px] px-4 py-3 text-[13px] leading-[1.6]";
+/** Кнопка-подсказка на стартовом экране: 13 px, высота 40 px, серая обводка, без цветной заливки. */
+const starterChip =
+  "inline-flex h-10 max-w-full min-w-0 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--chat-capsule-border)] px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-[var(--chat-btn)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 function BotBubble({
   children,
@@ -313,7 +327,16 @@ export function AssistantChat({
    * иначе при открытии чат сначала показывает стартовый экран, потом верх истории и прыгает вниз (1.38x).
    */
   const [historyLoaded, setHistoryLoaded] = useState(Boolean(initialTurns));
-  const typedSeenRef = useRef<Set<string>>(new Set());
+  /** Ходы, ответ на которые на этом показе ленты ещё писался: только их ответ печатается машинкой (1.479). */
+  const liveTurnsRef = useRef<Set<string>>(new Set());
+  /** Ответы, печать которых уже началась на этом показе: держим машинку до конца, не перезапускаем. */
+  const animTurnsRef = useRef<Set<string>>(new Set());
+  /** Идёт смена диалога (выбор в «Твои чаты», удаление открытого): ленту прячем до прихода новой, без стартового экрана. */
+  const [switching, setSwitching] = useState(false);
+  /** Ключ открытого диалога для позиции прокрутки. */
+  const chatKeyRef = useRef<string>("default");
+  /** Счётчик «встать на сохранённую позицию»: растёт при смене диалога. */
+  const [restoreTick, setRestoreTick] = useState(0);
   /** Первый запуск OKI: userId, шаг и есть ли у человека прошлые диалоги. null - ещё не решили или не показываем. */
   const [firstRun, setFirstRun] = useState<{ userId: string; step: number } | null>(null);
   const firstRunRef = useRef<{ userId: string; step: number } | null>(null);
@@ -356,10 +379,18 @@ export function AssistantChat({
   const convGenRef = useRef(0);
   /** Лента прокручена вверх: показываем круглую «↓» над полем ввода. */
   const [scrolledUp, setScrolledUp] = useState(false);
+  const saveTimerRef = useRef(0);
   const onFeedScroll = () => {
     const el = feedRef.current;
     if (!el) return;
     setScrolledUp(el.scrollHeight - el.scrollTop - el.clientHeight > 160);
+    // Позиция в диалоге (1.479): запоминаем с небольшой паузой, чтобы не писать хранилище на каждый кадр.
+    if (!initialScrollDoneRef.current || turnsRef.current === 0) return;
+    window.clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = window.setTimeout(() => {
+      const cur = feedRef.current;
+      if (cur && turnsRef.current > 0) saveChatScroll(chatKeyRef.current, distanceFromEnd(cur));
+    }, 150);
   };
   const scrollToEnd = () => {
     const el = feedRef.current;
@@ -595,23 +626,41 @@ export function AssistantChat({
     return () => window.clearInterval(id);
   }, [hasPending]);
 
+  const prevTurnsLenRef = useRef(0);
   useEffect(() => {
+    const prev = prevTurnsLenRef.current;
+    prevTurnsLenRef.current = turns.length;
     turnsRef.current = turns.length;
-    if (turns.length > 0) stickToEndRef.current = true;
+    // Новое сообщение в уже открытой ленте - снова держим низ. Первая загрузка ленты (было 0) -
+    // позицию ставит восстановление выше, не перетираем её (1.479).
+    if (turns.length > prev && prev > 0) stickToEndRef.current = true;
   }, [turns]);
 
   // Первый показ ленты: сразу внизу, до отрисовки кадра и без плавной прокрутки - лента не едет сверху вниз.
   const initialScrollDoneRef = useRef(false);
   const skipSmoothRef = useRef(false);
+  // 1.479: открываем там, где человек был в этом диалоге; позиции нет - у последних сообщений. Наверх не прыгаем.
   useLayoutEffect(() => {
-    if (!historyLoaded || initialScrollDoneRef.current) return;
+    if (!historyLoaded || switching || initialScrollDoneRef.current) return;
     initialScrollDoneRef.current = true;
     const el = feedRef.current;
     if (!el || (turns.length === 0 && !unpack.active)) return;
-    el.scrollTop = el.scrollHeight;
+    if (!initialTurns && restoreTick === 0) chatKeyRef.current = readActiveChatKey();
+    const target = restoreTarget(el, unpack.active ? null : readChatScroll(chatKeyRef.current));
+    el.scrollTop = target.top;
+    stickToEndRef.current = target.stick;
     lastScrollTopRef.current = el.scrollTop;
     skipSmoothRef.current = true;
-  }, [historyLoaded, turns.length, unpack.active]);
+  }, [historyLoaded, switching, turns.length, unpack.active, restoreTick]);
+  // Уходим из чата (другой раздел) - запоминаем позицию в открытом диалоге.
+  useEffect(
+    () => () => {
+      window.clearTimeout(saveTimerRef.current);
+      const el = feedRef.current;
+      if (el && turnsRef.current > 0 && initialScrollDoneRef.current) saveChatScroll(chatKeyRef.current, distanceFromEnd(el));
+    },
+    [],
+  );
 
   // Новое сообщение - вниз ленты (плавно, только для новых сообщений после первого показа).
   useEffect(() => {
@@ -725,6 +774,7 @@ export function AssistantChat({
       ]);
       return;
     }
+    stickToEndRef.current = true;
     setTurns((cur) => [...cur, { id, at, user: v, pending: true }]);
     setBusy(true);
     const finish = (answer: HelpAnswer) =>
@@ -812,16 +862,16 @@ export function AssistantChat({
     saveChatAccountChoice(id);
   };
 
-  const empty = historyLoaded && turns.length === 0 && !unpack.active;
+  const empty = historyLoaded && !switching && turns.length === 0 && !unpack.active;
   // Макет: ответы на вопросы, заданные в этой сессии, печатаются машинкой; история из памяти - сразу целиком.
-  const typedIds = useMemo(() => {
-    const ids = new Set<string>();
-    for (const t of turns) if (t.pending || typedSeenRef.current.has(t.id)) ids.add(t.id);
-    ids.forEach((id) => typedSeenRef.current.add(id));
-    return ids;
-  }, [turns]);
-  /** Лента ещё грузится: пустая поверхность без стартового экрана и поля, чтобы не было промежуточных кадров. */
-  const booting = !historyLoaded && !unpack.active;
+  // 1.479: машинкой печатается только ответ, пришедший на этом показе ленты и ни разу не напечатанный раньше.
+  // История, возврат в чат, смена вкладки и перерисовка - текст сразу целиком (см. chat-typed.ts).
+  const typedIds = useMemo(
+    () => new Set(collectTypedIds(turns, liveTurnsRef.current, animTurnsRef.current)),
+    [turns],
+  );
+  /** Лента ещё грузится (или идёт смена диалога): пустая поверхность без стартового экрана и поля, без промежуточных кадров. */
+  const booting = (!historyLoaded || switching) && !unpack.active;
   const okiVoiceOpen = useOkiVoiceSessionOpen();
   const okiCallState = useOkiVoiceCallState();
   // Лицо OKI в плашке и на старте: в разговоре - состояние голоса, иначе пока готовит ответ - точки, в покое - глаза.
@@ -903,7 +953,7 @@ export function AssistantChat({
         setFocused(false);
         setText("");
         // Список «Твои чаты» в боковом меню перечитает диалоги.
-        notifyOkiConversationChanged();
+        notifyOkiConversationChanged({ id: res.activeId, fresh: true });
       })
       .catch(() => hideOldChat());
   };
@@ -935,7 +985,11 @@ export function AssistantChat({
     void Promise.resolve()
       .then(() => listOkiConversations())
       .then((res) => {
-        if (alive && res?.available) setMultiChat(true);
+        if (alive && res?.available) {
+          setMultiChat(true);
+          saveActiveChatKey(res.activeId);
+          chatKeyRef.current = chatKey(res.activeId);
+        }
       })
       .catch(() => {});
     return () => {
@@ -948,17 +1002,43 @@ export function AssistantChat({
   useEffect(() => {
     if (initialTurns) return;
     let alive = true;
-    const onConversation = () => {
+    const onConversation = (e: Event) => {
+      const detail = conversationDetail(e);
+      // Позиция в прежнем диалоге - запоминаем до того, как лента сменится.
+      const el = feedRef.current;
+      if (el && turnsRef.current > 0 && initialScrollDoneRef.current) saveChatScroll(chatKeyRef.current, distanceFromEnd(el));
       const gen = ++convGenRef.current;
       closeUnpack();
       setFocused(false);
       setText("");
       setTurns([]);
-      void Promise.resolve()
-        .then(() => getChatHelpTurns())
-        .then((res) => {
+      liveTurnsRef.current = new Set();
+      animTurnsRef.current = new Set();
+      // Свежий «Новый чат» пустой: сразу стартовый экран. Другой диалог - прячем ленту до прихода его истории,
+      // чтобы не мелькал стартовый экран и лента не ехала сверху вниз.
+      if (!detail.fresh) setSwitching(true);
+      if (detail.id !== undefined) {
+        chatKeyRef.current = chatKey(detail.id);
+        saveActiveChatKey(detail.id);
+      }
+      const keyKnown = detail.id !== undefined;
+      // В том же обновлении, что и новая лента: встаём на позицию диалога в первом же кадре.
+      const finishSwitch = () => {
+        initialScrollDoneRef.current = false;
+        setRestoreTick((n) => n + 1);
+        setSwitching(false);
+      };
+      void Promise.all([
+        Promise.resolve().then(() => getChatHelpTurns()),
+        keyKnown ? Promise.resolve(null) : Promise.resolve().then(() => listOkiConversations()).catch(() => null),
+      ])
+        .then(([res, list]) => {
           // Диалог сменился ещё раз, пока ждали ответ: берём только последний.
           if (!alive || gen !== convGenRef.current) return;
+          if (list?.available) {
+            chatKeyRef.current = chatKey(list.activeId);
+            saveActiveChatKey(list.activeId);
+          }
           const now = Date.now();
           setTurns(
             (res?.helpTurns ?? [])
@@ -971,8 +1051,11 @@ export function AssistantChat({
               }))
               .sort((a, b) => a.at - b.at),
           );
+          finishSwitch();
         })
-        .catch(() => {});
+        .catch(() => {
+          if (alive && gen === convGenRef.current) finishSwitch();
+        });
     };
     window.addEventListener(OKI_CONVERSATION_EVENT, onConversation);
     return () => {
@@ -989,6 +1072,18 @@ export function AssistantChat({
     requestAnimationFrame(() => {
       resizeComposerInput(inputRef.current);
       inputRef.current?.focus();
+    });
+  };
+  /** Подсказка для новичка: текст в поле, курсор в конец - человек дописывает детали и жмёт «Отправить». */
+  const applyStarter = (value: string) => {
+    setText(value.slice(0, MAX_LEN));
+    requestAnimationFrame(() => {
+      const el = inputRef.current;
+      resizeComposerInput(el);
+      if (!el) return;
+      el.focus({ preventScroll: true });
+      const end = el.value.length;
+      el.setSelectionRange?.(end, end);
     });
   };
   const hasText = Boolean(text.trim()) || attachments.length > 0;
@@ -1238,24 +1333,36 @@ export function AssistantChat({
                     onOpen={() => onOpenSection?.("mcp")}
                   />
                 </div>
-                {/* Одна строка под полем ввода: тонкая иконка и серый текст, без рамки и заливки. «Обновить память» стартует интервью здесь же, в чате. */}
-                <ul
-                  className="flex w-full min-w-0 flex-col items-stretch text-left"
-                  aria-label={S.chipsLabel}
+                {/* 1.479: подсказки для новичка под полем ввода - вместо приветствия «Привет! Я OKI…».
+                    Нажатие кладёт текст в поле (можно дописать детали) и ставит курсор, отправка - кнопкой «Отправить».
+                    Первая кнопка - «Разбор аккаунта», как и раньше открывает раздел разбора. */}
+                <div
+                  className="flex w-full min-w-0 flex-wrap justify-center gap-2"
+                  role="group"
+                  aria-label={S.startersLabel}
                   data-testid="assistant-start-chips"
                 >
-                  <li className="min-w-0">
+                  <button
+                    type="button"
+                    data-testid="assistant-start-unpack"
+                    onClick={onOpenAnalysis ?? unpack.open}
+                    className={starterChip}
+                  >
+                    <ScanSearch className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                    <span className="min-w-0 truncate">{S.chipUnpack}</span>
+                  </button>
+                  {S.starters.map((st) => (
                     <button
+                      key={st.label}
                       type="button"
-                      data-testid="assistant-start-unpack"
-                      onClick={onOpenAnalysis ?? unpack.open}
-                      className="flex min-h-12 w-full min-w-0 cursor-pointer items-center gap-3 rounded-2xl px-3 text-left text-[16px] text-muted-foreground transition-colors hover:bg-[var(--chat-btn)] hover:text-foreground"
+                      data-testid="assistant-starter"
+                      onClick={() => applyStarter(st.text)}
+                      className={starterChip}
                     >
-                      <ScanSearch className="size-5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-                      <span className="min-w-0 truncate">{S.chipUnpack}</span>
+                      <span className="min-w-0 truncate">{st.label}</span>
                     </button>
-                  </li>
-                </ul>
+                  ))}
+                </div>
                 {/* Стартовый экран занимает весь экран, поэтому напоминание про подложки показываем прямо в нём (1.338). */}
                 {nudge && !hint && !oki && (
                   <div className="w-full min-w-0 max-w-[560px] text-left">
@@ -1347,7 +1454,9 @@ export function AssistantChat({
             </p>
           )}
           {/* Первый запуск OKI: шаги текстом в ленте, под «Возможностями xReels». */}
-        {!booting && lang !== "en" && firstRun && !unpack.active && (
+        {/* 1.479: шаг 1 (приветствие «Привет! Я OKI…» и «Подключить аккаунт») не показываем - его заменили подсказки
+            для новичка на стартовом экране. Дальнейшие шаги - как раньше, после подключения аккаунта. */}
+        {!booting && lang !== "en" && firstRun && (firstRun.step >= 2 || accounts.length > 0) && !unpack.active && (
           <div className="mx-auto w-full min-w-0 max-w-[640px] px-4 pt-2">
             <OkiFirstRun
               step={firstRun.step === 1 && accounts.length > 0 ? 2 : firstRun.step}
@@ -1406,14 +1515,7 @@ export function AssistantChat({
                 </div>
               </div>
             )}
-            {/* Одно приветствие: пока говорит OKI, общего «Я помощник xReels» нет. */}
-            {!oki && !empty && !(unpack.active && turns.length === 0) && !firstRun && (
-              <BotBubble speech={A.greeting} typed>
-                <span data-testid="assistant-greeting">
-                  <ChatSectionText text={A.greeting} onOpen={onOpenSection} />
-                </span>
-              </BotBubble>
-            )}
+            {/* 1.479: приветствия «Я помощник xReels…» в начале ленты больше нет - вместо него подсказки на стартовом экране. */}
             {turns.map((turn) => (
               <div key={turn.id} className="space-y-2" data-testid="assistant-turn">
                 <UserBubble>{turn.user}</UserBubble>

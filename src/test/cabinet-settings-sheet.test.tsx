@@ -30,7 +30,15 @@ vi.mock("@/lib/oki-act.functions", () => ({
   setOkiActWithoutAsking: vi.fn(async () => ({ ok: true })),
 }));
 
+const tgStatus = vi.fn(async () => ({ available: false }) as unknown);
+vi.mock("@/lib/telegram.functions", () => ({
+  getTelegramStatus: () => tgStatus(),
+  createTelegramLink: vi.fn(),
+  unlinkTelegram: vi.fn(),
+}));
+
 import { CabinetSettingsSheet } from "@/components/cabinet/CabinetSettingsSheet";
+import { setTelegramStatus } from "@/components/cabinet/telegram-status";
 import { LangProvider } from "@/lib/i18n";
 
 function wrap() {
@@ -81,5 +89,22 @@ describe("CabinetSettingsSheet", () => {
     wrap();
     const toggle = await screen.findByTestId("oki-act-without-asking");
     follows(screen.getByRole("heading", { name: "Язык / Language" }), toggle);
+  });
+
+  it("1.479: нет «Голоса OKI» и «Что OKI помнит обо мне», есть карточка Telegram", async () => {
+    wrap();
+    expect(screen.queryByTestId("settings-oki-voice")).toBeNull();
+    expect(screen.queryByText("Голос OKI")).toBeNull();
+    expect(screen.queryByText("Что OKI помнит обо мне")).toBeNull();
+    expect(screen.getByTestId("settings-telegram")).toBeTruthy();
+    expect(screen.getByTestId("settings-telegram-connect")).toHaveTextContent("Подключить Telegram");
+  });
+
+  it("1.479: Telegram подключён - «Подключён @username» и «Отключить»", async () => {
+    setTelegramStatus({ available: true, linked: true, username: "alex_demo", blocked: false, bot: "x_reels_bot" });
+    wrap();
+    expect(await screen.findByText("Подключён @alex_demo")).toBeTruthy();
+    expect(screen.getByTestId("settings-telegram-disconnect")).toHaveTextContent("Отключить");
+    setTelegramStatus(null);
   });
 });

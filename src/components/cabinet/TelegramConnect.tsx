@@ -260,3 +260,147 @@ export function TelegramMenuStatus() {
     </>
   );
 }
+
+/**
+ * Карточка «Telegram» в настройках аккаунта (1.479): подключить бот по одноразовой ссылке
+ * t.me/<бот>?start=<код> и писать ему вместо чата на сайте. Подключён - «Подключён @username» и «Отключить».
+ * Пока на сервере нет токена бота (available=false), карточка видна, но кнопка неактивна и стоит «Скоро».
+ */
+export function TelegramSettingsCard() {
+  const T = useT().telegram;
+  const { status, linked, busy, link, error, connect, disconnect } = useTelegramActions(T.error);
+  const [confirming, setConfirming] = useState(false);
+  // Статус не пришёл (сеть, сервер) - через 6 секунд перестаём писать «Проверяю…» и показываем «Скоро».
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setWaited(true), 6000);
+    return () => window.clearTimeout(id);
+  }, []);
+  const available = Boolean(status?.available);
+  const loading = status === null && !waited;
+  const username = status?.available ? status.username : null;
+  const bot = status?.available ? status.bot : null;
+
+  return (
+    <section
+      id="settings-telegram"
+      className="mt-8 scroll-mt-4"
+      data-testid="settings-telegram"
+      aria-labelledby="settings-telegram-title"
+    >
+      <h2 id="settings-telegram-title" className="text-[17px]">
+        {T.dialogTitle}
+      </h2>
+      <div className="mt-4 min-w-0 rounded-2xl border border-border bg-card p-4">
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="relative inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-[#2AABEE] text-white">
+            <TelegramIcon className="size-5" />
+            {available && (
+              <StatusDot
+                on={linked}
+                className="absolute -bottom-0.5 -right-0.5 size-3 ring-[3px] ring-card"
+              />
+            )}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p
+              data-testid="settings-telegram-status"
+              className={cn(
+                "text-[14px] font-semibold",
+                linked ? "text-emerald-600 dark:text-emerald-400" : "text-foreground",
+              )}
+            >
+              {loading
+                ? T.settingsLoading
+                : !available
+                  ? T.settingsSoon
+                  : linked
+                    ? username
+                      ? T.settingsLinkedAs.replace("{username}", username)
+                      : T.statusOn
+                    : T.statusOff}
+            </p>
+            <p className="mt-1 text-[13px] leading-snug text-muted-foreground">
+              {available && bot ? T.settingsLeadBot.replace("{bot}", bot) : T.settingsLead}
+            </p>
+            {linked && status?.available && status.blocked && (
+              <p className="mt-1 text-[13px] text-muted-foreground">{T.blocked}</p>
+            )}
+          </div>
+        </div>
+
+        {!linked && (
+          <div className="mt-3 space-y-2">
+            {link ? (
+              <a
+                className={cn(primaryBtn, "text-[13px]")}
+                href={link}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="settings-telegram-open"
+              >
+                <TelegramIcon className="size-4" />
+                {T.openLink}
+              </a>
+            ) : (
+              <button
+                type="button"
+                className={cn(primaryBtn, "text-[13px]")}
+                disabled={!available || busy}
+                onClick={() => void connect()}
+                data-testid="settings-telegram-connect"
+              >
+                <TelegramIcon className="size-4" />
+                {busy ? T.opening : T.connect}
+              </button>
+            )}
+            {link && <p className="text-center text-[13px] text-muted-foreground">{T.linkHint}</p>}
+          </div>
+        )}
+
+        {linked && !confirming && (
+          <button
+            type="button"
+            className={cn(btn, "mt-3 h-10 w-full")}
+            disabled={busy}
+            onClick={() => setConfirming(true)}
+            data-testid="settings-telegram-disconnect"
+          >
+            {T.disconnect}
+          </button>
+        )}
+        {linked && confirming && (
+          <div
+            data-testid="settings-telegram-confirm"
+            className="mt-3 space-y-3 rounded-xl border border-border p-3"
+          >
+            <p className="text-[13px] leading-snug">{T.confirm}</p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void disconnect().then((ok) => ok && setConfirming(false))}
+                className="inline-flex h-10 flex-1 cursor-pointer items-center justify-center rounded-full bg-destructive px-3 text-[13px] font-semibold text-destructive-foreground disabled:opacity-50"
+              >
+                {T.confirmYes}
+              </button>
+              <button
+                type="button"
+                className={cn(btn, "h-10 flex-1")}
+                disabled={busy}
+                onClick={() => setConfirming(false)}
+              >
+                {T.cancel}
+              </button>
+            </div>
+          </div>
+        )}
+        {error && (
+          <p role="alert" className="mt-2 text-[13px] text-destructive">
+            {error}
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}

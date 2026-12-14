@@ -3,9 +3,11 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 
 const list = vi.fn();
 const open = vi.fn();
+const del = vi.fn();
 vi.mock("@/lib/oki-conversations.functions", () => ({
   listOkiConversations: () => list(),
   openOkiConversation: (a: unknown) => open(a),
+  deleteOkiConversation: (a: unknown) => del(a),
 }));
 
 import { OkiChatList } from "@/components/cabinet/OkiChatList";
@@ -28,6 +30,7 @@ afterEach(() => {
   cleanup();
   list.mockReset();
   open.mockReset();
+  del.mockReset();
   window.localStorage.clear();
 });
 
@@ -63,5 +66,32 @@ describe("список «Твои чаты» (несколько диалого�
     await waitFor(() => expect(onOpenChat).toHaveBeenCalled());
     expect(open).toHaveBeenCalledWith({ data: { id: items[1]!.id } });
     await waitFor(() => expect(onPicked).toHaveBeenCalled());
+  });
+
+  it("1.479: удалить чат - только после «Удалить чат?» и подтверждения; «Отмена» ничего не удаляет", async () => {
+    list.mockResolvedValue({ available: true, activeId: items[0]!.id, items });
+    del.mockResolvedValue({ available: true, deleted: true, activeId: items[0]!.id, items: [items[0]] });
+    view();
+    const buttons = await screen.findAllByTestId("oki-chat-delete");
+    expect(buttons).toHaveLength(2);
+    fireEvent.click(buttons[1]!);
+    expect(await screen.findByText("Удалить чат?")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("oki-chat-delete-no"));
+    await waitFor(() => expect(screen.queryByTestId("oki-chat-delete-confirm")).toBeNull());
+    expect(del).not.toHaveBeenCalled();
+    fireEvent.click((await screen.findAllByTestId("oki-chat-delete"))[1]!);
+    fireEvent.click(await screen.findByTestId("oki-chat-delete-yes"));
+    await waitFor(() => expect(del).toHaveBeenCalledWith({ data: { id: items[1]!.id } }));
+    await waitFor(() => expect(screen.getAllByTestId("oki-chat-list-item")).toHaveLength(1));
+  });
+
+  it("1.479: ошибка сервера - чат остаётся, видна ошибка", async () => {
+    list.mockResolvedValue({ available: true, activeId: items[0]!.id, items });
+    del.mockResolvedValue({ available: true, deleted: false, activeId: items[0]!.id, items });
+    view();
+    fireEvent.click((await screen.findAllByTestId("oki-chat-delete"))[0]!);
+    fireEvent.click(await screen.findByTestId("oki-chat-delete-yes"));
+    expect(await screen.findByTestId("oki-chat-delete-error")).toBeTruthy();
+    expect(screen.getAllByTestId("oki-chat-list-item")).toHaveLength(2);
   });
 });

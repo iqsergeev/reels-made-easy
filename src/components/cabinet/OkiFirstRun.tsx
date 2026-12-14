@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { markTyped, wasTyped } from "@/lib/chat-typed";
 import { cn } from "@/lib/utils";
 import { OkiFace } from "./OkiFace";
 import { OkiTypewriter } from "./OkiTypewriter";
@@ -12,12 +13,17 @@ const primary =
 const secondary =
   "min-h-10 max-w-full cursor-pointer rounded-full border border-border bg-background px-3.5 py-1.5 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-muted";
 
+/** Шаг печатается машинкой один раз: при повторном показе (возврат в чат, перезагрузка) - сразу целиком (1.479). */
 function Msg({ children, testId }: { children: ReactNode; testId: string }) {
+  const [animate] = useState(() => !wasTyped("first-run:" + testId));
+  useEffect(() => {
+    if (animate) markTyped("first-run:" + testId);
+  }, [animate, testId]);
   return (
     <div className="flex min-w-0 items-end gap-2" data-testid={testId}>
       <OkiFace state="idle" size={32} label="OKI" />
       <div className={BOT_CARD}>
-        <OkiTypewriter>{children}</OkiTypewriter>
+        <OkiTypewriter enabled={animate}>{children}</OkiTypewriter>
       </div>
     </div>
   );

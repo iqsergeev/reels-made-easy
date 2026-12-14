@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { useT } from "@/lib/cabinet-i18n";
 import { getOkiActWithoutAsking, setOkiActWithoutAsking } from "@/lib/oki-act.functions";
 import { settingsAnchor } from "@/lib/profile-sections";
-import { OkiMemoryBlock } from "./OkiMemoryBlock";
 
 /** Переключатель «Делать без спроса» в настройках аккаунта. По умолчанию выключен. */
 export function OkiActSettings() {
@@ -61,7 +60,7 @@ export function OkiActSettings() {
           </p>
         )}
       </div>
-      <OkiMemoryBlock />
+      {/* 1.479: блок «Что OKI помнит обо мне» скрыт из настроек. Данные памяти и код (OkiMemoryBlock) остаются. */}
     </section>
   );
 }
