@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.480",
+    date: "2026-12-15",
+    bullets: {
+      ru: [
+        "«Разбор аккаунта» стал быстрее: модель пишет более короткий бренд-профиль и смотрит 18 последних рилсов.",
+        "Пока идёт разбор, видно, сколько времени он уже идёт, и текст профиля появляется по мере готовности.",
+        "Если разбор не успел завершиться, показывается понятная подсказка попробовать ещё раз.",
+      ],
+      en: [
+        "Account analysis is faster: the model writes a shorter brand profile and looks at the 18 latest reels.",
+        "While the analysis runs, you can see how long it has been running, and the profile text appears as it is written.",
+        "If the analysis did not finish in time, a clear hint suggests trying again.",
+      ],
+    },
+  },
+  {
     version: "1.479",
     date: "2026-12-15",
     bullets: {

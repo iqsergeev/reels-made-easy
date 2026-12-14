@@ -278,10 +278,15 @@ export async function xaiChatStream(p: {
   maxTokens?: number | undefined;
   onDelta: (delta: string, full: string) => void | Promise<void>;
   requirePaid?: boolean | undefined;
+  /** Своя модель (например, «Разбор аккаунта»); по умолчанию - модель OKI. */
+  model?: string | undefined;
+  timeoutMs?: number | undefined;
+  /** Общий предел времени на весь поток (таймаут сокета - только на простой между данными). */
+  signal?: AbortSignal | undefined;
 }): Promise<string> {
   if (!xaiConfigured()) throw new Error("ai not configured");
   if (p.requirePaid !== false) await assertOkiPaid(p.userId);
-  const model = okiXaiModel();
+  const model = p.model?.trim() || okiXaiModel();
   const started = Date.now();
   let full = "";
   let usage: XaiUsage | undefined;
@@ -294,6 +299,8 @@ export async function xaiChatStream(p: {
       stream_options: { include_usage: true },
       ...(p.maxTokens ? { max_tokens: p.maxTokens } : {}),
     },
+    timeoutMs: p.timeoutMs,
+    signal: p.signal,
     onSse: (data) => {
       if (data === "[DONE]") return;
       try {

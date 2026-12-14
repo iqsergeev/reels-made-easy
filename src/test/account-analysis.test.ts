@@ -261,9 +261,12 @@ describe("account-analysis: разбор с моком модели (без ре
       "Ещё один хит (https://www.instagram.com/reel/HALLUCINATED/).\n" + "Подробно. ".repeat(40);
     __setXaiTestDeps({
       paidCheck: async () => true,
-      transport: async ({ body }) => {
+      transport: async ({ body, onSse }) => {
         bodies.push(body);
-        return { status: 200, json: { choices: [{ message: { content: answer } }] } };
+        // потоковый ответ: текст кусками
+        for (const part of [answer.slice(0, 50), answer.slice(50)]) onSse?.(JSON.stringify({ choices: [{ delta: { content: part } }] }));
+        onSse?.("[DONE]");
+        return { status: 200 };
       },
     });
     const writes: Write[] = [];

@@ -42,6 +42,9 @@ const ERROR_TEXT: Record<string, string> = {
   no_reels: "В аккаунте пока нет рилсов со статистикой - разбирать нечего.",
   empty_answer: "Разбор получился пустым. Попробуй ещё раз.",
   stale: "Разбор прервался. Запусти его ещё раз.",
+  timeout: "Разбор не успел завершиться - попробуй ещё раз.",
+  parse_error: "Разбор получился пустым. Попробуй ещё раз.",
+  error: "Разбор не удался. Попробуй ещё раз чуть позже.",
 };
 const errorText = (code: string | null) => (code && ERROR_TEXT[code]) || "Разбор не удался. Попробуй ещё раз чуть позже.";
 
@@ -123,6 +126,14 @@ function Bars({ title, rows }: { title: string; rows: AudienceEntry[] }) {
       </ul>
     </div>
   );
+}
+
+/** Прошло времени с запуска: «1:23» или «1:02:03». */
+export function fmtElapsed(ms: number): string {
+  const t = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return h ? h + ":" + pad(m) + ":" + pad(sec) : m + ":" + pad(sec);
 }
 
 /** Сколько рилсов показываем сразу и добавляем по кнопке «Ещё 10». */
@@ -210,9 +221,18 @@ export function AccountAnalysis({ load, connect, start, save, onOpenKeys, onSubs
   const inProgress = status === "queued" || status === "running";
   useEffect(() => {
     if (!inProgress) return;
-    const id = window.setInterval(refresh, 5000);
+    const id = window.setInterval(refresh, 2000);
     return () => window.clearInterval(id);
   }, [inProgress, refresh]);
+
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    if (!inProgress) return;
+    setNowMs(Date.now());
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [inProgress]);
+  const startedMs = Date.parse(data?.analysis?.startedAt ?? "") || 0;
 
   const reelPoints = useMemo(() => chartSeries(data?.reels ?? []), [data?.reels]);
   const stats = data?.analysis?.stats ?? {};
@@ -271,6 +291,7 @@ export function AccountAnalysis({ load, connect, start, save, onOpenKeys, onSubs
     }
   };
 
+  const partialText = inProgress || status === "failed" ? (data?.analysis?.stats.run?.partial ?? "") : "";
   const hasAnalysis = Boolean(data?.analysis && data.analysis.status !== "connected");
   const showBioField = data?.bio.source === "none" || data?.bio.source === "own";
 
@@ -345,7 +366,7 @@ export function AccountAnalysis({ load, connect, start, save, onOpenKeys, onSubs
                 <p className="break-words text-[15px] font-semibold">Instagram {data.account.username ? "@" + data.account.username : ""}</p>
                 <p className="mt-0.5 text-[13px] text-muted-foreground" data-testid="analysis-status">
                   {inProgress
-                    ? "Разбираем аккаунт - это займёт пару минут."
+                    ? (startedMs ? "Разбор идёт " + fmtElapsed(nowMs - startedMs) : "Разбор идёт") + ". Текст профиля появится ниже по мере готовности."
                     : status === "completed"
                       ? "Разбор от " + fmtDate(data.analysis?.analyzedAt ?? null) + (data.analysis?.nextAt ? ". Обновить можно после " + fmtDate(data.analysis.nextAt) : "")
                       : status === "failed"
@@ -395,10 +416,18 @@ export function AccountAnalysis({ load, connect, start, save, onOpenKeys, onSubs
                 <Button variant="outline" size="sm" onClick={() => { setDraft(data.analysis?.brandProfile ?? ""); setEditing(true); setNote(null); }}>Изменить</Button>
               )}
             </div>
-            {!data.analysis?.brandProfile && !editing && (
+            {partialText && !editing && (
+              <div className="mt-3 rounded-2xl border border-border bg-card p-4" data-testid="analysis-partial">
+                <p className="mb-2 text-[13px] text-muted-foreground">
+                  {inProgress ? "Черновик - текст ещё пишется" : "Черновик - разбор прервался, это неполный текст"}
+                </p>
+                <ProfileText text={partialText} />
+              </div>
+            )}
+            {!data.analysis?.brandProfile && !partialText && !editing && (
               <p className="mt-2 text-[15px] text-muted-foreground">Профиль появится после разбора. Ссылки на рилсы будут прямо в тексте, рядом с выводами.</p>
             )}
-            {data.analysis?.brandProfile && !editing && (
+            {data.analysis?.brandProfile && !partialText && !editing && (
               <div className="mt-3 rounded-2xl border border-border bg-card p-4"><ProfileText text={data.analysis.brandProfile} /></div>
             )}
             {editing && (
