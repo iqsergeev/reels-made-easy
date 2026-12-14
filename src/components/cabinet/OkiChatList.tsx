@@ -1,8 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown, MessageCircle } from "lucide-react";
+import { ChevronDown, MessageCircle, Trash2 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
-import { listOkiConversations, openOkiConversation } from "@/lib/oki-conversations.functions";
+import {
+  deleteOkiConversation,
+  listOkiConversations,
+  openOkiConversation,
+} from "@/lib/oki-conversations.functions";
+import { forgetChatScroll } from "@/lib/chat-scroll";
 import type { OkiConversationItem } from "@/lib/oki-conversations.functions";
 import { notifyOkiConversationChanged, OKI_CONVERSATION_EVENT } from "@/lib/chat-session";
 
@@ -42,6 +56,10 @@ export function OkiChatList({
   const [available, setAvailable] = useState(false);
   const [open, setOpen] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  /** Диалог, для которого открыт вопрос «Удалить чат?». */
+  const [confirmItem, setConfirmItem] = useState<OkiConversationItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   /** Номер последнего запроса списка: запоздавший ответ на более раннее обновление не затирает свежий список. */
   const loadSeq = useRef(0);
@@ -97,7 +115,7 @@ export function OkiChatList({
           loadSeq.current += 1;
           setItems(uniqueById(res.items ?? []));
           onOpenChat();
-          notifyOkiConversationChanged();
+          notifyOkiConversationChanged({ id: res.activeId });
         }
       })
       .catch(() => {})
@@ -105,6 +123,29 @@ export function OkiChatList({
         setBusyId(null);
         onPicked?.();
       });
+  };
+
+  /** «Удалить» в вопросе: удаляем на сервере только свой диалог; удалили открытый - чат перечитывает ленту. */
+  const confirmDelete = () => {
+    const target = confirmItem;
+    if (!target || deleting) return;
+    setDeleting(true);
+    setDeleteError(null);
+    void Promise.resolve()
+      .then(() => deleteOkiConversation({ data: { id: target.id } }))
+      .then((res) => {
+        if (!res?.deleted) {
+          setDeleteError(A.chatDeleteError);
+          return;
+        }
+        forgetChatScroll(target.id);
+        loadSeq.current += 1;
+        setItems(uniqueById(res.items ?? []));
+        setConfirmItem(null);
+        if (target.active) notifyOkiConversationChanged({ id: res.activeId });
+      })
+      .catch(() => setDeleteError(A.chatDeleteError))
+      .finally(() => setDeleting(false));
   };
 
   return (
@@ -127,7 +168,7 @@ export function OkiChatList({
           {items.map((it) => {
             const current = chatOpen && it.active;
             return (
-              <li key={it.id} className="min-w-0">
+              <li key={it.id} className="group relative min-w-0">
                 <button
                   type="button"
                   onClick={() => pick(it.id)}
@@ -135,7 +176,7 @@ export function OkiChatList({
                   data-testid="oki-chat-list-item"
                   data-active={it.active ? "true" : "false"}
                   className={cn(
-                    "flex h-9 w-full min-w-0 cursor-pointer items-center gap-2 rounded-xl px-3 text-left text-[14px] text-[var(--side-text)] transition-colors hover:bg-[var(--side-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "flex h-9 w-full min-w-0 cursor-pointer items-center gap-2 rounded-xl py-0 pl-3 pr-10 text-left text-[14px] text-[var(--side-text)] transition-colors hover:bg-[var(--side-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     current && "bg-[var(--side-active)]",
                     busyId === it.id && "opacity-60",
                   )}
@@ -143,11 +184,67 @@ export function OkiChatList({
                   <MessageCircle className="size-4 shrink-0 text-[var(--side-muted)]" aria-hidden="true" />
                   <span className="min-w-0 flex-1 truncate">{it.title || A.untitledChat}</span>
                 </button>
+                {/* Удалить чат: на телефоне видно всегда, на компьютере - при наведении или фокусе. */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDeleteError(null);
+                    setConfirmItem(it);
+                  }}
+                  aria-label={A.chatDelete + ": " + (it.title || A.untitledChat)}
+                  title={A.chatDelete}
+                  data-testid="oki-chat-delete"
+                  className="absolute right-1 top-1/2 inline-flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-[var(--side-muted)] transition-opacity hover:bg-[var(--side-active)] hover:text-[var(--side-text)] focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:opacity-0 lg:group-hover:opacity-100"
+                >
+                  <Trash2 className="size-4" aria-hidden="true" />
+                </button>
               </li>
             );
           })}
         </ul>
       )}
+      <AlertDialog
+        open={confirmItem !== null}
+        onOpenChange={(v) => {
+          if (!v && !deleting) setConfirmItem(null);
+        }}
+      >
+        <AlertDialogContent
+          data-testid="oki-chat-delete-confirm"
+          className="w-[min(92vw,400px)] max-w-none gap-4 rounded-2xl p-5"
+        >
+          <AlertDialogHeader className="text-left">
+            <AlertDialogTitle className="text-[17px]">{A.chatDeleteTitle}</AlertDialogTitle>
+            <AlertDialogDescription className="text-[14px] leading-snug">
+              {A.chatDeleteText(confirmItem?.title || A.untitledChat)}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {deleteError && (
+            <p role="alert" className="text-[13px] text-destructive" data-testid="oki-chat-delete-error">
+              {deleteError}
+            </p>
+          )}
+          <AlertDialogFooter className="flex-row gap-2 space-x-0 sm:space-x-0">
+            <AlertDialogCancel
+              disabled={deleting}
+              className="mt-0 h-10 flex-1 rounded-full text-[13px]"
+              data-testid="oki-chat-delete-no"
+            >
+              {A.chatDeleteNo}
+            </AlertDialogCancel>
+            {/* Не AlertDialogAction: он закрывает окно сразу, а нам надо дождаться ответа сервера. */}
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={confirmDelete}
+              data-testid="oki-chat-delete-yes"
+              className="inline-flex h-10 flex-1 cursor-pointer items-center justify-center rounded-full bg-destructive px-4 text-[13px] font-semibold text-destructive-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {A.chatDeleteYes}
+            </button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

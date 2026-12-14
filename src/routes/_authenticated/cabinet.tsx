@@ -2915,7 +2915,7 @@ function CabinetPage() {
                               .then(() => startOkiConversation())
                               .then((res) => {
                                 if (screen !== "chat") go("chat");
-                                if (res?.available) notifyOkiConversationChanged();
+                                if (res?.available) notifyOkiConversationChanged({ id: res.activeId, fresh: true });
                                 else requestNewChat();
                                 window.scrollTo({ top: 0 });
                               })

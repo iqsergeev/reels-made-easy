@@ -646,6 +646,12 @@ export const en: CabinetDict = {
     newChat: "New chat",
     chatsList: "Your chats",
     untitledChat: "New chat",
+    chatDelete: "Delete chat",
+    chatDeleteTitle: "Delete chat?",
+    chatDeleteText: (name: string) => "The chat “" + name + "” and all its messages will be deleted and cannot be restored.",
+    chatDeleteYes: "Delete",
+    chatDeleteNo: "Cancel",
+    chatDeleteError: "Could not delete the chat. Try again.",
     block: { pick: "Get a subscription", more: "About the subscription", setup: "Open MCP setup" },
     scrollDown: "Scroll to latest",
     start: {
@@ -659,6 +665,13 @@ export const en: CabinetDict = {
         "Walk me through memory and find my strong side",
         "Help me pick a niche and topics for my reels",
         "Show which reels are in my calendar this week",
+      ],
+      startersLabel: "Where to start",
+      starters: [
+        { label: "Product reel", text: "Make me a reel about my product: " },
+        { label: "10 reel ideas", text: "Come up with 10 reel ideas about my work" },
+        { label: "What is a backdrop?", text: "What is a backdrop and why do I need it?" },
+        { label: "Where do I start?", text: "I'm new here. Where do I start?" },
       ],
       plus: "Add a video",
       chipsLabel: "Quick actions",
@@ -1929,6 +1942,11 @@ export const en: CabinetDict = {
   },
 
   telegram: {
+    settingsLead: "Connect the bot and write to it in Telegram - it answers just like the chat on the site: ideas, scripts, reels.",
+    settingsLeadBot: "Write to @{bot} in Telegram - it answers just like the chat on the site: ideas, scripts, reels.",
+    settingsLinkedAs: "Connected @{username}",
+    settingsSoon: "Coming soon - the bot is being set up",
+    settingsLoading: "Checking…",
     lead: "Ask the assistant and get answers and finished reels right in Telegram.",
     connect: "Connect Telegram",
     opening: "Opening Telegram…",
