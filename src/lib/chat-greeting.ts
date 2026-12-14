@@ -375,7 +375,7 @@ export function normalizeSectionLinks(text: string): string {
     .replace(/【([^】\n]+)】\s*[（(]([^)）\n]+)[)）]/g, "[$1]($2)")
     .replace(/\]\s*[（(]/g, "](")
     .replace(
-      /\]\((?:https?:\/\/)?(?:www\.)?xreels\.one\/cabinet\?section=([a-z0-9_-]+)[^)]*\)/gi,
+      /\]\((?:https?:\/\/)?(?:www\.)?xreels\.fun\/cabinet\?section=([a-z0-9_-]+)[^)]*\)/gi,
       "](cabinet:$1)",
     )
     .replace(/\]\(\s*cabinet:\s*([a-z0-9_-]+)(?:\s+"[^"]*"|\s+'[^']*')?\s*\)/gi, "](cabinet:$1)")

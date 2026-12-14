@@ -109,7 +109,7 @@ function Shell({
         <div className="mx-auto max-w-[760px] space-y-2">
           <p>
             <a className="underline underline-offset-2" href="/">
-              xreels.one
+              xreels.fun
             </a>
             {" · "}
             <a className="underline underline-offset-2" href={guidePath(lang)}>

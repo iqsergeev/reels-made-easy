@@ -59,6 +59,8 @@ export function MyContent({
     initialFilter ?? (initialReelFilter === "all" ? "all" : "videos"),
   );
   const [generated, setGenerated] = useState<GeneratedItem[]>([]);
+  // Список генераций уже загружен: до этого пустую заглушку не показываем, чтобы она не мигала.
+  const [generatedLoaded, setGeneratedLoaded] = useState(false);
   const [open, setOpen] = useState<GeneratedItem | null>(null);
   const [editSlide, setEditSlide] = useState<number | null>(null);
 
@@ -71,6 +73,7 @@ export function MyContent({
     listGeneratedContent()
       .then((res) => {
         if (alive && res.ok) setGenerated(res.items.filter((g) => !isCarouselBackground(g)));
+        if (alive && res.ok) setGeneratedLoaded(true);
       })
       .catch(() => undefined);
     return () => {
@@ -261,6 +264,25 @@ export function MyContent({
           else setFilter(next);
         }}
       />
+
+      {filter === "all" && generatedLoaded && generated.length === 0 && items.length === 0 && (
+        <div
+          className="mt-6 flex max-w-[560px] flex-col items-start gap-4 rounded-2xl border border-border bg-card p-5"
+          data-testid="content-ready-empty"
+        >
+          <p className="text-[14px] text-muted-foreground">{c.readyEmpty}</p>
+          {onOpenProduction && (
+            <button
+              type="button"
+              onClick={onOpenProduction}
+              className="inline-flex h-11 cursor-pointer items-center justify-center rounded-full bg-foreground px-5 text-[14px] font-semibold text-background transition-colors hover:bg-foreground/90"
+              data-testid="content-ready-empty-action"
+            >
+              {c.readyEmptyAction}
+            </button>
+          )}
+        </div>
+      )}
 
       {filter === "all" || filter === "videos" ? (
         <>

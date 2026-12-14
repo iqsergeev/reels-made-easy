@@ -19,7 +19,7 @@ describe("autopilot refill auth", () => {
   const token = "worker-secret";
 
   it("accepts the same bearer token as the render worker", () => {
-    const ok = new Request("https://xreels.one/api/public/worker/autopilot-refill", {
+    const ok = new Request("https://xreels.fun/api/public/worker/autopilot-refill", {
       method: "POST",
       headers: { Authorization: `Bearer ${token}` },
     });
@@ -27,7 +27,7 @@ describe("autopilot refill auth", () => {
   });
 
   it("rejects a missing, blank, or wrong token", () => {
-    const url = "https://xreels.one/api/public/worker/autopilot-refill";
+    const url = "https://xreels.fun/api/public/worker/autopilot-refill";
     expect(authorizeWorkerToken(new Request(url, { method: "POST" }), token)).toBe(false);
     expect(authorizeWorkerToken(new Request(url, { method: "POST", headers: { Authorization: "Bearer no" } }), token)).toBe(false);
     expect(authorizeWorkerToken(new Request(url, { method: "POST", headers: { Authorization: `Bearer ${token}` } }), "")).toBe(false);

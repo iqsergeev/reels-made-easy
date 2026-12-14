@@ -129,6 +129,34 @@ describe("«Библиотека»", () => {
     expect(await screen.findByText(ru.myContent.emptyHidden)).toBeInTheDocument();
   });
 
+it("новый человек: в «Готовом контенте» есть короткая заглушка и кнопка в «Производство»", async () => {
+    const onOpenProduction = vi.fn();
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <AutopostCalendar items={[]} autopostActive={false} onOpenProfile={() => {}} onCreate={() => {}} onOpenProduction={onOpenProduction} now={now} />
+      </LangProvider>,
+    );
+    const box = await screen.findByTestId("content-ready-empty");
+    expect(box).toHaveTextContent("Тут появится твой готовый контент. Создай первый ролик во вкладке «Производство».");
+    expect(box.textContent).not.toMatch(/—|тариф/i);
+    fireEvent.click(within(box).getByRole("button", { name: "Перейти в «Производство»" }));
+    expect(onOpenProduction).toHaveBeenCalledTimes(1);
+    // В «Картинках» и «Скрытых» заглушки «Готового контента» нет.
+    fireEvent.click(screen.getByRole("tab", { name: new RegExp(ru.myContent.filters.images) }));
+    expect(screen.queryByTestId("content-ready-empty")).toBeNull();
+  });
+
+  it("есть готовые ролики - заглушки нет", async () => {
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <AutopostCalendar items={[item("a", "2026-11-17T10:00:00+03:00", "Хук")]} autopostActive={false} onOpenProfile={() => {}} onCreate={() => {}} now={now} />
+      </LangProvider>,
+    );
+    expect(await screen.findByTestId("my-content")).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(screen.queryByTestId("content-ready-empty")).toBeNull();
+  });
+
   it("вышедшие ролики - в фильтре «Вышли», с датой выхода; старый адрес архива открывает этот фильтр", () => {
     const items: CabinetCalendarItem[] = [
       { ...item("open", "2026-11-18T10:00:00+03:00", "Свободный"), caption: "Ждёт публикации" },

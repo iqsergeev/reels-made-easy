@@ -196,17 +196,28 @@ async function answerHelpPaid(
       return { ok: true, intent: "help", answer: { kind: "text", text } };
     }
     try {
-      classified = await withTimeout(
-        classifyHelp(
-          data.question,
-          data.context as HelpContext,
-          [facts ? stateLine(facts) : "", sales.salesStateLine(salesCtx)].filter(Boolean).join(". ") || null,
-          data.model,
-          context.userId,
-          memory,
-        ),
-        CLASSIFY_TIMEOUT_MS,
-      );
+      // Картинки из вложений: читаем свои файлы из приватного бакета и отдаём модели как изображения (только после проверки подписки выше).
+      const chatImages = await import("./chat-image-input.server");
+      const prepared = chatImages.prepareChatQuestion(data.question);
+      const images = prepared.imageCount ? await chatImages.loadChatImages(context.userId, prepared.imagePaths) : [];
+      const stateText = [facts ? stateLine(facts) : "", sales.salesStateLine(salesCtx)].filter(Boolean).join(". ") || null;
+      const ask = (question: string, imgs: string[]) =>
+        withTimeout(
+          classifyHelp(question, data.context as HelpContext, stateText, data.model, context.userId, memory, imgs),
+          imgs.length ? CLASSIFY_TIMEOUT_MS + 15_000 : CLASSIFY_TIMEOUT_MS,
+        );
+      if (!prepared.imageCount) {
+        classified = await ask(data.question, []);
+      } else {
+        try {
+          classified = await ask(chatImages.questionWithImages(prepared, images.length), images);
+        } catch (e) {
+          // Провайдер не принял картинку (формат, размер): отвечаем по тексту и честно говорим, что картинку прочитать не вышло.
+          const { XaiHttpError } = await import("./ai-client.server");
+          if (!images.length || !(e instanceof XaiHttpError) || e.status !== 400) throw e;
+          classified = await ask(chatImages.questionWithImages(prepared, 0), []);
+        }
+      }
     } catch (e) {
       console.error("cabinet help classify failed", e instanceof Error ? e.message : "error");
       // ИИ не ответил (сбой, лимит, таймаут): отдаём короткие шаги со ссылками, а не голую ошибку.

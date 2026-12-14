@@ -37,11 +37,22 @@ function textFromChat(res: unknown): string {
   return "";
 }
 
+/** Сообщение человека: строка или текст с картинками (формат Chat Completions). */
+function userParts(
+  text: string,
+  images?: string[],
+): string | Array<{ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }> {
+  if (!images?.length) return text;
+  return [{ type: "text", text }, ...images.map((url) => ({ type: "image_url" as const, image_url: { url } }))];
+}
+
 /** Текст ответа модели. Бросает ошибку при сбое - вызывающий сам решает, чем заменить. */
 export async function callAiModelText(p: {
   call: GatewayCall;
   instructions: string;
   input: string;
+  /** Картинки (data-URL) к вопросу: уходят в модель настоящим изображением, а не текстом. */
+  images?: string[];
   json?: JsonSchema;
   maxOutputTokens?: number;
   signal?: AbortSignal;
@@ -57,7 +68,7 @@ export async function callAiModelText(p: {
       kind: p.kind ?? "chat",
       messages: [
         { role: "system", content: p.instructions },
-        { role: "user", content: p.input },
+        { role: "user", content: userParts(p.input, p.images) },
       ],
       json: p.json,
       maxTokens: p.maxOutputTokens,
@@ -72,7 +83,7 @@ export async function callAiModelText(p: {
       model: p.call.model,
       messages: [
         { role: "system", content: p.instructions },
-        { role: "user", content: p.input },
+        { role: "user", content: userParts(p.input, p.images) },
       ],
       ...(p.json
         ? {
@@ -91,7 +102,17 @@ export async function callAiModelText(p: {
   const payload = {
     model: p.call.model,
     instructions: p.instructions,
-    input: p.input,
+    input: p.images?.length
+      ? [
+          {
+            role: "user",
+            content: [
+              { type: "input_text", text: p.input },
+              ...p.images.map((url) => ({ type: "input_image", image_url: url })),
+            ],
+          },
+        ]
+      : p.input,
     ...(p.json
       ? {
           text: {

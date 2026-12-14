@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.467",
+    date: "2026-12-14",
+    bullets: {
+      ru: [
+        "OKI теперь видит картинку, приложенную в чате, и отвечает по тому, что на ней.",
+        "«Мой контент» → «Готовый контент»: у нового человека вместо пустого места - подсказка и кнопка перехода в «Производство».",
+        "Исправлена ошибка при загрузке кабинета на медленной связи; в подвале статей и в текстах - актуальный адрес сайта.",
+      ],
+      en: [
+        "OKI now sees an image attached in the chat and answers from what it shows.",
+        "My content → Ready content: a new user sees a hint and a button to Production instead of an empty space.",
+        "Fixed an error when the cabinet loads on a slow connection and article footers and texts now show the current site address.",
+      ],
+    },
+  },
+  {
     version: "1.466",
     date: "2026-12-14",
     bullets: {
@@ -2828,9 +2844,9 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.203",
     date: "2026-12-05",
     bullets: {
-      ru: ["Основной адрес сайта теперь xreels.one: ссылки, оферта и политика обновлены"],
+      ru: ["Основной адрес сайта обновлён: ссылки, оферта и политика обновлены"],
       en: [
-        "The main site address is now xreels.one: links, the offer and the privacy policy are updated",
+        "The main site address is updated: links, the offer and the privacy policy are updated",
       ],
     },
   },

@@ -33,6 +33,7 @@ async function askJson(
   input: string,
   call: GatewayCall = { surface: "responses", model: MODEL },
   userId?: string | null,
+  images?: string[],
 ): Promise<{
   intent: HelpIntent;
   day: string | null;
@@ -43,6 +44,7 @@ async function askJson(
     call,
     instructions,
     input,
+    ...(images?.length ? { images } : {}),
     json: { name: "cabinet_help", schema: HELP_JSON_SCHEMA },
     userId,
     kind: "chat-help",
@@ -82,6 +84,8 @@ export async function classifyHelp(
   userId?: string | null,
   /** Долгосрочная память OKI о человеке (oki-memory.ts), уже сжатая. */
   memory?: string | null,
+  /** Картинки из вложений чата (data-URL): модель их видит. */
+  images?: string[],
 ): Promise<{
   intent: HelpIntent;
   day: string | null;
@@ -99,10 +103,13 @@ export async function classifyHelp(
         ]
       : []),
     ...(memory ? [memory] : []),
+    ...(images?.length
+      ? ["К сообщению приложены картинки: посмотри на них и отвечай по тому, что на них видно (intent=help). Если на картинке не разобрать детали, скажи об этом честно."]
+      : []),
     "Классифицируй вопрос. intent=schedule - какие ролики запланированы на день или период; published - что уже вышло; library - сколько роликов в библиотеке или архиве; hooks - просит новые хуки; help - как пользоваться кабинетом или другой вопрос без запроса списка роликов.",
     "Если intent=help, напиши короткий ответ в поле answer (на «ты», короткое тире). Если направляешь в раздел меню, вставь ссылку [Название](cabinet:id) только когда это уместно по запросу, без перечня всех разделов. Если нужны данные из базы (список роликов), answer оставь null - список подставит сервер, не выдумывай ролики.",
   ].join("\n");
-  return askJson(instructions, question, resolveGatewayCall(modelChoice, question), userId);
+  return askJson(instructions, question, resolveGatewayCall(modelChoice, question), userId, images);
 }
 
 export function resolveDay(

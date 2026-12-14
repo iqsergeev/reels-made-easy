@@ -14,10 +14,10 @@ const cyr = /[А-Яа-яЁё]/;
 describe("auth emails are Russian xReels", () => {
   it("renders all six templates in Russian, short dash only", async () => {
     const pages = [
-      await render(<SignupEmail siteName="xReels" siteUrl="https://xreels.one" recipient="a@example.test" confirmationUrl={url} />),
+      await render(<SignupEmail siteName="xReels" siteUrl="https://xreels.fun" recipient="a@example.test" confirmationUrl={url} />),
       await render(<RecoveryEmail siteName="xReels" confirmationUrl={url} />),
       await render(<MagicLinkEmail siteName="xReels" confirmationUrl={url} />),
-      await render(<InviteEmail siteName="xReels" siteUrl="https://xreels.one" confirmationUrl={url} />),
+      await render(<InviteEmail siteName="xReels" siteUrl="https://xreels.fun" confirmationUrl={url} />),
       await render(<EmailChangeEmail siteName="xReels" oldEmail="a@example.test" email="b@example.test" newEmail="b@example.test" confirmationUrl={url} />),
       await render(<ReauthenticationEmail token="123456" />),
     ];
@@ -34,7 +34,7 @@ describe("auth emails are Russian xReels", () => {
   it("sign-in emails show the big code and keep the link", async () => {
     const magic = await render(<MagicLinkEmail siteName="xReels" confirmationUrl={url} token="482916" />);
     const signup = await render(
-      <SignupEmail siteName="xReels" siteUrl="https://xreels.one" recipient="a@example.test" confirmationUrl={url} token="482916" />,
+      <SignupEmail siteName="xReels" siteUrl="https://xreels.fun" recipient="a@example.test" confirmationUrl={url} token="482916" />,
     );
     for (const html of [magic, signup]) {
       expect(html).toContain("482916");

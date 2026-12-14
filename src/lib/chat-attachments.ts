@@ -1,15 +1,22 @@
 import { createVideoUpload } from "@/lib/resumable-upload";
 import { supabase } from "@/integrations/supabase/client";
+import { CHAT_ATTACH_BUCKET, STORAGE_REF_PREFIX, type ChatAttachKind } from "@/lib/chat-attachment-parse";
 
 /**
  * Вложения в «Чате» через меню «+»: картинка, файл, видео.
  * Грузим в отдельный приватный бакет chat-attachments (миграция 0073), в свою папку,
  * записи о подложках не создаём - в «Цехе» и «Подложках» эти файлы не появляются.
+ * Разбор строк вложений вынесен в chat-attachment-parse.ts (общий с сервером).
  */
-export const CHAT_ATTACH_BUCKET = "chat-attachments";
+export { CHAT_ATTACH_BUCKET, STORAGE_REF_PREFIX };
+export type { ChatAttachKind };
+export {
+  attachmentLine,
+  splitChatAttachments,
+  storageRef,
+  type ParsedChatAttachment,
+} from "@/lib/chat-attachment-parse";
 const MB = 1024 * 1024;
-
-export type ChatAttachKind = "image" | "file" | "video";
 
 export const CHAT_ATTACH: Record<
   ChatAttachKind,
@@ -135,62 +142,6 @@ export function normalizeContentLink(raw: string): string | null {
   } catch {
     return null;
   }
-}
-
-/**
- * Строка вложения в сообщении: «Вложение: имя [kind]: ссылка».
- * Вид (image/file/video) записан в квадратных скобках, старые сообщения без него тоже читаются.
- */
-const ATTACH_LINE_RE =
-  /^\s*(Вложение|Attachment):\s*(.*?)(?:\s\[(image|file|video)\])?(?::\s*((?:https?|storage):\/\/\S+))?\s*$/i;
-
-export type ParsedChatAttachment = {
-  name: string;
-  kind: ChatAttachKind;
-  url: string | null;
-};
-
-export function attachmentLine(
-  item: { name: string; kind: ChatAttachKind; url: string | null },
-  label: (name: string) => string,
-): string {
-  const head = `${label(item.name)} [${item.kind}]`;
-  return item.url ? `${head}: ${item.url}` : head;
-}
-
-/** Отделяет строки вложений от текста сообщения человека. */
-export function splitChatAttachments(text: string): {
-  text: string;
-  attachments: ParsedChatAttachment[];
-} {
-  const attachments: ParsedChatAttachment[] = [];
-  const rest: string[] = [];
-  for (const line of text.split("\n")) {
-    const m = line.match(ATTACH_LINE_RE);
-    if (m) {
-      const url = m[4] ?? null;
-      const tagged = m[3]?.toLowerCase() as ChatAttachKind | undefined;
-      const isImage = url
-        ? /\.(jpe?g|png|webp|gif|heic)(\?|#|$)/i.test(url.split("?")[0] ?? url)
-        : false;
-      attachments.push({
-        name: (m[2] ?? "").trim() || "файл",
-        kind: tagged ?? (isImage ? "image" : "file"),
-        url,
-      });
-    } else rest.push(line);
-  }
-  return { text: rest.join("\n").trim(), attachments };
-}
-
-/**
- * В сообщении храним не длинную подписанную ссылку (она ~400 символов и живёт 7 дней),
- * а короткий адрес файла в хранилище: storage://chat-attachments/<путь>.
- */
-export const STORAGE_REF_PREFIX = `storage://${CHAT_ATTACH_BUCKET}/`;
-
-export function storageRef(path: string): string {
-  return `${STORAGE_REF_PREFIX}${path}`;
 }
 
 const signedCache = new Map<string, Promise<string | null>>();
