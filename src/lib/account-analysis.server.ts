@@ -222,7 +222,35 @@ async function markConnected(admin: SupabaseClient, userId: string, acc: Analysi
   else await admin.from("account_analyses").update({ updated_at: new Date().toISOString() }).eq("user_id", userId).eq("account_key", accountKeyOf("instagram", acc.id));
 }
 
-/** Какой аккаунт разбираем: только из рабочего пространства самого пользователя (его ключ). */
+/** Instagram, уже подключённые в кабинете (список «Аккаунты»): основной из profiles первым. Ошибка чтения - пустой список. */
+async function cabinetInstagram(admin: SupabaseClient, userId: string): Promise<{ ids: string[]; names: string[] }> {
+  const ids: string[] = [];
+  const names: string[] = [];
+  const add = (id: unknown, name: unknown) => {
+    if (typeof id === "string" && id && !ids.includes(id)) ids.push(id);
+    const n = normalizeNick(name);
+    if (n && !names.includes(n)) names.push(n);
+  };
+  try {
+    const [prof, list] = await Promise.all([
+      admin.from("profiles").select("zernio_account_id, instagram_username").eq("user_id", userId).maybeSingle(),
+      admin.from("social_accounts").select("platform, zernio_account_id, username, connected_at").eq("user_id", userId).eq("platform", "instagram").order("connected_at", { ascending: true }),
+    ]);
+    const p = prof.data as { zernio_account_id?: string | null; instagram_username?: string | null } | null;
+    if (p?.zernio_account_id) add(p.zernio_account_id, p.instagram_username);
+    if (!list.error) for (const r of (list.data ?? []) as { zernio_account_id?: string | null; username?: string | null }[]) add(r.zernio_account_id, r.username);
+  } catch {
+    /* нет таблицы или базы - дальше смотрим только профиль сервиса публикации */
+  }
+  return { ids, names };
+}
+
+/**
+ * Какой аккаунт разбираем: только из рабочего пространства самого пользователя (его ключ).
+ * Если явного выбора нет (возврат с подключения, прошлый разбор, введённый ник), берём Instagram,
+ * уже подключённый в кабинете, - человеку не нужно подключать его второй раз. Среди нескольких - основной.
+ * Если в кабинете Instagram не записан, но в профиле сервиса он один - берём его.
+ */
 async function resolveAccount(
   deps: AnalysisDeps,
   userId: string,
@@ -250,6 +278,24 @@ async function resolveAccount(
       await markConnected(deps.admin, userId, acc);
       return { account: acc, mismatch: null };
     }
+  }
+  const cab = await cabinetInstagram(deps.admin, userId);
+  let acc: AnalysisAccount | undefined;
+  for (const id of cab.ids) {
+    acc = ws.accounts.find((a) => a.id === id);
+    if (acc) break;
+  }
+  if (!acc) {
+    for (const name of cab.names) {
+      acc = ws.accounts.find((a) => normalizeNick(a.username) === name);
+      if (acc) break;
+    }
+  }
+  // В профиле сервиса публикации ровно один Instagram - он и есть подключённый, даже если id в кабинете устарел.
+  if (!acc && ws.accounts.length === 1) acc = ws.accounts[0];
+  if (acc) {
+    await markConnected(deps.admin, userId, acc);
+    return { account: acc, mismatch: null };
   }
   return { account: null, mismatch: null };
 }
@@ -418,17 +464,24 @@ export async function startAnalysis(
   if (access !== "ok") return { ok: false, error: access };
   const zkey = await deps.ownKey(userId);
   if (!zkey) return { ok: false, error: "no_key" };
-  const { row, missing } = await latestRow(deps.admin, userId);
-  if (missing) return { ok: false, error: "not_ready" };
-  if (!row) return { ok: false, error: "no_account" };
+  const latest = await latestRow(deps.admin, userId);
+  if (latest.missing) return { ok: false, error: "not_ready" };
+  let row = latest.row;
   let ws: Workspace;
   try {
     ws = await deps.workspace(zkey, userId);
   } catch {
     return { ok: false, error: "load" };
   }
-  const account = ws.accounts.find((a) => a.id === accountIdOf(row.account_key));
+  // Тот же выбор, что на экране: прошлый разбор, иначе Instagram, уже подключённый в кабинете.
+  const picked = await resolveAccount(deps, userId, ws, row, {});
+  const account = picked.account;
   if (!account) return { ok: false, error: "no_account" };
+  const akey = accountKeyOf("instagram", account.id);
+  if (!row || row.account_key !== akey) {
+    const { data: own } = await deps.admin.from("account_analyses").select(ROW_COLS).eq("user_id", userId).eq("account_key", akey).maybeSingle();
+    row = (own as Row | null) ?? { account_key: akey, username: account.username, bio: null, status: "connected", brand_profile: null, error: null, model: null, started_at: null, analyzed_at: null, updated_at: null, stats: null };
+  }
   if (row.status !== "connected") {
     const gate = analysisGate(row as Parameters<typeof analysisGate>[0], deps.now());
     if (!gate.ok) return { ok: false, error: gate.reason, nextAt: gate.nextAt };

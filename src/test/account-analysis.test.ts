@@ -319,3 +319,57 @@ describe("account-analysis: разбор с моком модели (без ре
     expect(writes.some((w) => (w.payload as { error?: string }).error === "reels_not_connected")).toBe(true);
   });
 });
+
+describe("account-analysis: уже подключённый в кабинете Instagram (без повторного подключения)", () => {
+  const two = async () => ({
+    profileId: "prof1",
+    accounts: [
+      { id: "accA", username: "second.account", followers: 10 },
+      { id: "acc1", username: "alex.sergeev_live", followers: 389 },
+    ],
+  });
+  it("Instagram подключён через «Аккаунты», разбора ещё не было - раздел сразу показывает аккаунт", async () => {
+    const writes: Write[] = [];
+    const d = deps({ writes, rows: { social_accounts: [{ platform: "instagram", zernio_account_id: "acc1", username: "alex.sergeev_live" }] } });
+    const v = await loadAnalysisView(d.admin, "u1", d);
+    expect(v.ok && v.account?.username).toBe("alex.sergeev_live");
+    expect(writes.some((w) => w.op === "upsert" && (w.payload as { status?: string }).status === "connected")).toBe(true);
+  });
+  it("основной Instagram из profiles выбирается среди нескольких", async () => {
+    const d = deps({ workspace: two, rows: { profiles: [{ zernio_account_id: "acc1", instagram_username: "alex.sergeev_live" }] } });
+    const v = await loadAnalysisView(d.admin, "u1", d);
+    expect(v.ok && v.account?.id).toBe("acc1");
+  });
+  it("совпадение по нику из кабинета, если id в кабинете устарел", async () => {
+    const d = deps({ workspace: two, rows: { social_accounts: [{ platform: "instagram", zernio_account_id: "old-id", username: "@Alex.Sergeev_live" }] } });
+    const v = await loadAnalysisView(d.admin, "u1", d);
+    expect(v.ok && v.account?.id).toBe("acc1");
+  });
+  it("в профиле сервиса один Instagram, в кабинете записи нет - берём его", async () => {
+    const d = deps({});
+    const v = await loadAnalysisView(d.admin, "u1", d);
+    expect(v.ok && v.account?.id).toBe("acc1");
+  });
+  it("Instagram не подключён - карточка «Подключи аккаунт» остаётся", async () => {
+    const d = deps({ workspace: async () => ({ profileId: "prof1", accounts: [] }), rows: { social_accounts: [{ platform: "tiktok", zernio_account_id: "tt1", username: "avatar" }] } });
+    const v = await loadAnalysisView(d.admin, "u1", d);
+    expect(v.ok && v.account).toBeNull();
+  });
+  it("несколько Instagram и ни один не записан в кабинете - не угадываем", async () => {
+    const d = deps({ workspace: two });
+    const v = await loadAnalysisView(d.admin, "u1", d);
+    expect(v.ok && v.account).toBeNull();
+  });
+  it("«Разобрать» без строки разбора запускается для подключённого Instagram", async () => {
+    const writes: Write[] = [];
+    const d = deps({ writes, rows: { social_accounts: [{ platform: "instagram", zernio_account_id: "acc1", username: "alex.sergeev_live" }] } });
+    const r = await startAnalysis("u1", d, { wait: true });
+    expect(r).toEqual({ ok: true, status: "queued" });
+    const claim = writes.find((w) => w.op === "rpc");
+    expect((claim?.payload as { p_key?: string }).p_key).toBe("instagram:acc1");
+  });
+  it("«Разобрать» без подключённого Instagram - no_account", async () => {
+    const d = deps({ workspace: async () => ({ profileId: "prof1", accounts: [] }) });
+    expect(await startAnalysis("u1", d)).toEqual({ ok: false, error: "no_account" });
+  });
+});
