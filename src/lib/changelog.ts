@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.466",
+    date: "2026-12-14",
+    bullets: {
+      ru: ["Статус подписки в меню стал компактнее: «Без подписки» и «Оформить» помещаются в одну строку без обрезки."],
+      en: ["The subscription status in the menu is more compact: «No subscription» and «Subscribe» now fit on one line without truncation."],
+    },
+  },
+  {
     version: "1.465",
     date: "2026-12-14",
     bullets: {

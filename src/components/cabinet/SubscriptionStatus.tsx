@@ -33,16 +33,16 @@ export function SubscriptionStatus({
     <div
       data-testid="subscription-status"
       data-active={active ? "true" : "false"}
-      className={"flex min-h-10 min-w-0 items-center gap-3 rounded-xl px-3 py-1.5 " + (className ?? "")}
+      className={"flex min-h-10 min-w-0 items-center gap-2 rounded-xl px-3 py-1.5 " + (className ?? "")}
     >
       {active ? (
-        <BadgeCheck className="size-[18px] shrink-0" aria-hidden="true" />
+        <BadgeCheck className="size-4 shrink-0" aria-hidden="true" />
       ) : (
-        <CircleDashed className="size-[18px] shrink-0 text-muted-foreground" aria-hidden="true" />
+        <CircleDashed className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       )}
       <span
         data-testid="subscription-status-text"
-        className={"min-w-0 flex-1 truncate text-[14px] font-medium " + (active ? "" : "text-muted-foreground")}
+        className={"min-w-0 flex-1 truncate text-[13px] font-medium " + (active ? "" : "text-muted-foreground")}
       >
         {active ? s.active(formatSubscriptionEnd(expiresAt)) : s.none}
       </span>
@@ -52,7 +52,7 @@ export function SubscriptionStatus({
           data-testid="subscription-status-subscribe"
           aria-label={s.subscribeAria}
           onClick={onSubscribe}
-          className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-lg bg-foreground px-3 text-[13px] font-semibold text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-lg bg-foreground px-2.5 text-[13px] font-semibold text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {s.subscribe}
         </button>
