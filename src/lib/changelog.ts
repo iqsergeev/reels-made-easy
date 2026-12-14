@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.475",
+    date: "2026-12-15",
+    bullets: {
+      ru: [
+        "Чат OKI: при вводе и стирании текста больше не появляется подсказка «Привет! Что сделаем сегодня?».",
+        "«Возможности xReels» теперь идут сразу под стартовым экраном нового чата: их начало видно уже на первом экране, и понятно, что страницу можно пролистать.",
+      ],
+      en: [
+        "OKI chat: the \"Hi! What shall we make today?\" hint no longer appears while typing or deleting text.",
+        "\"xReels features\" now come right below the new chat start screen: the top of the block is visible on the first screen, so it is clear the page can be scrolled.",
+      ],
+    },
+  },
+  {
     version: "1.474",
     date: "2026-12-15",
     bullets: {
