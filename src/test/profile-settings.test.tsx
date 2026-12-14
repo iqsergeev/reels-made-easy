@@ -108,7 +108,7 @@ describe("cabinet navigation", () => {
     expect(buttons[0]).toHaveTextContent("Чат");
     expect(buttons[0]).toHaveTextContent("бета");
     expect(buttons[0]!.querySelector("[data-nav-mark=chat]")).toHaveTextContent("бета");
-    expect(buttons.slice(1).map((b) => b.textContent)).toEqual(["Цех", "Мой контент", "Статистика"]);
+    expect(buttons.slice(1).map((b) => b.textContent)).toEqual(["Производство", "Мой контент", "Статистика"]);
     expect(buttons[3]).toHaveAttribute("aria-current", "page");
     fireEvent.click(buttons[2]!);
     expect(onGo).toHaveBeenCalledWith("calendar");

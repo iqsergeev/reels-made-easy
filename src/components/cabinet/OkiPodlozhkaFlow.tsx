@@ -145,7 +145,7 @@ export function OkiPodlozhkaFlow({
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{video.name}</span>
           <span className="block text-xs text-muted-foreground">
-            {draft ? "Подложка в проекте - он уже есть в «Цехе»" : error ? "Видео не взято" : "Сохраняю подложку…"}
+            {draft ? "Подложка в проекте - он уже есть в «Производстве»" : error ? "Видео не взято" : "Сохраняю подложку…"}
           </span>
         </span>
         {draft && <Check className="size-4 shrink-0" aria-hidden="true" />}
@@ -187,7 +187,7 @@ export function OkiPodlozhkaFlow({
         </div>
       ) : stage === "done" ? (
         <div className="min-w-0 space-y-2" data-testid="oki-podlozhka-done" aria-live="polite">
-          <OkiLine>Погнал! Ролик собирается - когда будет готов, он появится в «Цехе» в «Ждёт проверки». Страницу можно закрыть.</OkiLine>
+          <OkiLine>Погнал! Ролик собирается - когда будет готов, он появится в «Производстве» в «Ждёт проверки». Страницу можно закрыть.</OkiLine>
           {onOpenWorkshop && (
             <button
               type="button"
@@ -195,7 +195,7 @@ export function OkiPodlozhkaFlow({
               className="min-h-11 rounded-full border border-border px-4 text-sm font-medium"
               data-testid="oki-podlozhka-open-workshop"
             >
-              Открыть в «Цехе»
+              Открыть в «Производстве»
             </button>
           )}
         </div>
@@ -217,7 +217,7 @@ export function OkiPodlozhkaFlow({
               className="min-h-11 rounded-full border border-border px-4 text-sm font-medium"
               data-testid="oki-podlozhka-open-workshop"
             >
-              Открыть в «Цехе»
+              Открыть в «Производстве»
             </button>
           )}
         </div>

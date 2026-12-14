@@ -14,7 +14,7 @@ export type ProductLineItem = {
 export const PRODUCT_LINE: readonly ProductLineItem[] = [
   { id: "oki", ru: "OKI - контент-ассистент", en: "OKI - content assistant" },
   { id: "unpack", ru: "Память", en: "Memory" },
-  { id: "workshop", ru: "Цех", en: "Workshop" },
+  { id: "workshop", ru: "Производство", en: "Workshop" },
   { id: "backing", ru: "Ролики с подложкой", en: "Reels with backing footage" },
   { id: "simple", ru: "Простые ролики", en: "Simple reels" },
   { id: "scenario", ru: "Сценарные ролики", en: "Scenario reels" },

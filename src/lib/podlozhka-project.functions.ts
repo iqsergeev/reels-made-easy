@@ -45,7 +45,7 @@ export const startPodlozhkaFromChat = createServerFn({ method: "POST" })
       .eq("user_id", userId)
       .neq("status", "built");
     if ((count ?? 0) >= WORKSHOP_DRAFTS_MAX)
-      return { ok: false, error: `В цехе можно держать до ${WORKSHOP_DRAFTS_MAX} заготовок. Собери или удали лишние.` };
+      return { ok: false, error: `В производстве можно держать до ${WORKSHOP_DRAFTS_MAX} заготовок. Собери или удали лишние.` };
     const file = await db.storage.from(CHAT_ATTACH_BUCKET).download(data.chatPath);
     if (file.error || !file.data) return { ok: false, error: "Не получилось взять видео. Загрузи его ещё раз." };
     const path = chatBackingPath(userId, data.name, Date.now(), Math.random().toString(36).slice(2, 8));
