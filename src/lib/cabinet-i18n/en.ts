@@ -1467,6 +1467,8 @@ export const en: CabinetDict = {
     trendsTitle: "Trending",
     trendsBody: "Reels that are gaining views right now will appear here. We collect them separately from your production - opening soon.",
     emptyHidden: "No hidden content.",
+    readyEmpty: "Your finished content will show up here. Make your first reel in the Production tab.",
+    readyEmptyAction: "Go to Production",
     hide: "Hide",
     unhide: "Restore",
     download: "Download",

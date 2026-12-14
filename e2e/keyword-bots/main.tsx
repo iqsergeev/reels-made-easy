@@ -20,7 +20,7 @@ const bot = (id: string, p: Partial<KeywordBot>): KeywordBot => ({
     username: "alex.sergeev_live",
   }),
   keywords: ["ДОСТУП"],
-  linkUrl: "https://xreels.one/guide",
+  linkUrl: "https://xreels.fun/guide",
   id,
   createdAt: "2026-11-30T10:00:00Z",
   liveKeywords: ["ДОСТУП"],

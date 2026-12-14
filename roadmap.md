@@ -1,7 +1,7 @@
 # Experimental redesign
 # Site availability (2026-12-08)
 - [x] Correct the server-only request helper boundary and verify page loading.
-- [ ] Restore xreels.one DNS delegation - registrar nameservers require the owner's action.
+- [ ] Restore the old domain DNS delegation - registrar nameservers require the owner's action.
 
 - [x] Apply reference-inspired dark cinematic styling across the site.
 - [x] Keep wording, prices, payment methods and consent links unchanged.

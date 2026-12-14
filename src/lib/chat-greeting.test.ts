@@ -120,7 +120,7 @@ describe("приветствие v2: ссылки и разнообразие", 
     const { normalizeSectionLinks, linkBareSections } = await import("./chat-greeting");
     const { splitChatSectionLinks } = await import("./cabinet-chat-links");
     const cases = [
-      "Открой [Цех](https://xreels.one/cabinet?section=studio).",
+      "Открой [Цех](https://xreels.fun/cabinet?section=studio).",
       "Открой [Цех](/cabinet?section=studio).",
       'Открой [Цех](cabinet:studio "Цех").',
       "Открой [Цех](cabinet: studio).",

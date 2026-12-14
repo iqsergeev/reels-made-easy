@@ -66,7 +66,7 @@ describe("email verification helpers", () => {
     expect(newEmailToken()).not.toBe(a);
     expect(hashEmailToken(a)).toMatch(/^[0-9a-f]{64}$/);
     expect(hashEmailToken(a)).not.toContain(a);
-    expect(verifyReturnUrl("https://xreels.one/", a)).toBe(`https://xreels.one/cabinet?settings=email&verify=${a}`);
+    expect(verifyReturnUrl("https://xreels.fun/", a)).toBe(`https://xreels.fun/cabinet?settings=email&verify=${a}`);
   });
   it("is verified only for the email that was confirmed", () => {
     expect(emailStatus({ email_verified_at: "2026-11-17T00:00:00Z", email_verified_for: "a@b.c" }, "A@B.c")).toBe("verified");

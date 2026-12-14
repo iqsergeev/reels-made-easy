@@ -190,8 +190,9 @@ export function BootLoaderShell({ lang }: { lang: "ru" | "en" }) {
         <i>.</i>
       </div>
       <div className="boot-loader-linebox">
-        <span id="boot-loader-line" suppressHydrationWarning />
-        <span id="boot-loader-caret" className="boot-loader-caret" aria-hidden="true" />
+        {/* Текст в эти узлы печатает скрипт до загрузки React. Дети отданы через innerHTML, и React их при гидратации не сверяет: иначе при медленной загрузке (скрипт уже напечатал строку) выходила ошибка #418. */}
+        <span id="boot-loader-line" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: "" }} />
+        <span id="boot-loader-caret" className="boot-loader-caret" aria-hidden="true" suppressHydrationWarning />
       </div>
       <p
         className="boot-loader-sr"
@@ -199,6 +200,7 @@ export function BootLoaderShell({ lang }: { lang: "ru" | "en" }) {
         role="status"
         aria-live="polite"
         suppressHydrationWarning
+        dangerouslySetInnerHTML={{ __html: "" }}
       />
     </div>
   );

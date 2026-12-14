@@ -14,7 +14,7 @@ import {
 import type { ReactNode } from "react";
 
 export const BRAND_NAME = "xReels";
-export const BRAND_SITE = "https://xreels.one";
+export const BRAND_SITE = "https://xreels.fun";
 export const BRAND_SUPPORT = "@trygrowing_support";
 
 /** Цвета как на сайте: кнопка #d4ff3a, внешний фон письма только #ffffff. */

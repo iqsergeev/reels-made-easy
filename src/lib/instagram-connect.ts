@@ -29,7 +29,7 @@ export const CONNECT_FROM: readonly ConnectFrom[] = ["onboard", "profile", "cale
 export const IG_PARAM = "ig";
 
 /**
- * Разрешённые адреса возврата: основной домен xReels (xreels.fun, www, app), прежний xreels.one, прежний trygrowig.com на время переезда, превью Lovable и локальная разработка.
+ * Разрешённые адреса возврата: основной домен xReels (xreels.fun, www, app), прежний домен, прежний trygrowig.com на время переезда, превью Lovable и локальная разработка.
  * Чужой origin не пропускаем, чтобы ссылку подключения нельзя было увести на другой сайт.
  */
 export function isAllowedOrigin(origin: string): boolean {

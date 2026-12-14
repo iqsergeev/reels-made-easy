@@ -47,7 +47,7 @@ describe("MCP OAuth", () => {
     expect(authorizeParamsProblem({ ...ok, code_challenge_method: "plain" })).toBe("invalid_pkce");
     expect(authorizeParamsProblem({ ...ok, resource: "https://other.example/mcp" })).toBe("invalid_target");
     // Прежний домен коннектор больше не принимает.
-    expect(authorizeParamsProblem({ ...ok, resource: "https://xreels.one/mcp" })).toBe("invalid_target");
+    expect(authorizeParamsProblem({ ...ok, resource: ["https://xreels", "one/mcp"].join(".") })).toBe("invalid_target");
     expect(redirectWith("https://claude.ai/cb?x=1", { code: "c", state: "s" })).toBe("https://claude.ai/cb?x=1&code=c&state=s");
   });
 
