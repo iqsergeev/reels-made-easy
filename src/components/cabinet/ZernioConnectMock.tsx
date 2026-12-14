@@ -30,8 +30,8 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useZernioPaid } from "./useZernioPaid";
+import { ZernioKeyGuide, ZernioKeyGuideAfter } from "./ZernioKeyGuide";
 import { useLang } from "@/lib/i18n";
-import { ZERNIO_KEYS_URL } from "@/lib/zernio-key";
 import { useT } from "@/lib/cabinet-i18n";
 import { addonPrice, type AccountAccess } from "@/lib/account-addons";
 import {
@@ -1185,32 +1185,7 @@ function ZernioKeyBlock({ c, keyUi }: { c: KeyCopy; keyUi: ZernioKeyUi }) {
           {c.keySaved(keyUi.mask ?? "sk_••••")}
         </p>
       )}
-      {!has && (
-        <div
-          className="mt-2 min-w-0 space-y-1.5 text-[13px] leading-snug text-muted-foreground"
-          data-testid="zernio-key-steps"
-        >
-          {c.keySteps.map(([title, text], i) => (
-            <div key={title} className="min-w-0">
-              <p className="min-w-0 break-words">
-                <span className="font-semibold text-foreground">
-                  {i + 1}. {title}
-                </span>
-                {text ? " - " + text : ""}
-              </p>
-              {title === c.keyHowTitle && (
-                <ol className="mt-1 list-[lower-alpha] space-y-0.5 pl-6">
-                  {c.keyHow.map((step) => (
-                    <li key={step} className="min-w-0 break-words">
-                      {step}
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
+      {showForm && <ZernioKeyGuide open={!has} />}
       {showForm && (
         <form
           className="mt-3 flex min-w-0 flex-col gap-2 sm:flex-row"
@@ -1253,6 +1228,7 @@ function ZernioKeyBlock({ c, keyUi }: { c: KeyCopy; keyUi: ZernioKeyUi }) {
           )}
         </form>
       )}
+      {showForm && <ZernioKeyGuideAfter />}
       {error && (
         <p
           role="alert"
@@ -1263,16 +1239,6 @@ function ZernioKeyBlock({ c, keyUi }: { c: KeyCopy; keyUi: ZernioKeyUi }) {
         </p>
       )}
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
-        <a
-          href={ZERNIO_KEYS_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          data-testid="zernio-key-where"
-          className="inline-flex h-9 items-center gap-1 text-[13px] font-semibold underline underline-offset-2"
-        >
-          {c.keyWhere}
-          <ExternalLink className="size-3.5" aria-hidden="true" />
-        </a>
         {has && !editing && (
           <>
             <button
