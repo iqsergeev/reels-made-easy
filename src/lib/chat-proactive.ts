@@ -83,7 +83,7 @@ export const PROACTIVE_HINTS: Record<ProactiveHintId, Omit<ProactiveHint, "id">>
   socials: {
     text: "Подключи Instagram или TikTok - тогда ролики будут выходить сами по графику в «Медиаплане».",
     chips: [
-      { kind: "section", label: "Подключить соцсети", section: "socials" },
+      { kind: "section", label: "Подключи аккаунт", section: "socials" },
       { kind: "ask", label: "Зачем подключать?", question: "Зачем подключать соцсети?" },
     ],
   },

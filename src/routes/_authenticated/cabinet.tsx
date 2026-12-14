@@ -49,6 +49,7 @@ import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { currentEmail } from "@/lib/auth";
 import { Wordmark } from "@/components/Wordmark";
 import { ProfileMenu } from "@/components/cabinet/ProfileMenu";
+import { SubscriptionStatus } from "@/components/cabinet/SubscriptionStatus";
 import { uniqueHandles, type HandleAccount } from "@/components/cabinet/AccountHandle";
 import { PaymentBanner, type PaymentState } from "@/components/cabinet/PaymentBanner";
 import { isReelsScreen } from "@/components/cabinet/CabinetNav";
@@ -2900,7 +2901,23 @@ function CabinetPage() {
                         ) : null}
                         {/* «ИИ-лимит»: баланс кредитов этого пользователя, по нажатию - окно с балансом (1.402). */}
                         {loaded && screen !== "onboard" ? <CreditsBalance onOpenSubscription={openSubscription} /> : null}
+                        {/* Статус подписки: «Подписка активна до ДД.ММ» или «Без подписки» + «Оформить». */}
+                        {loaded && screen !== "onboard" ? (
+                          <SubscriptionStatus active={plan === "active"} expiresAt={subscriptionExpiresAt} onSubscribe={openSubscription} />
+                        ) : null}
                       </>
+                    }
+                    headerAccount={
+                      <ProfileMenu
+                        variant="avatar"
+                        locked={cabinetClosed}
+                        onLocked={openExpressUnpack}
+                        onAccount={openAccountSettings}
+                        onChangelog={openChangelog}
+                        onBilling={openSubscription}
+                        onPartner={openReferral}
+                        onModules={openModulesSection}
+                      />
                     }
                     account={(collapsed) => (
                       <ProfileMenu

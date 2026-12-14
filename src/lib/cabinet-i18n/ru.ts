@@ -274,6 +274,14 @@ export const ru = {
     signOut: "Выйти",
   },
 
+  subStatus: {
+    active: (date: string): string => (date ? "Подписка активна до " + date : "Подписка активна"),
+    none: "Без подписки",
+    subscribe: "Оформить",
+    subscribeAria: "Оформить подписку",
+    avatarTrigger: "Меню профиля",
+  },
+
   account: {
     trigger: "Аккаунт",
     loading: "Загружаем…",
@@ -897,7 +905,7 @@ export const ru = {
     title: "TikTok-аккаунт",
     connected: "Подключён",
     notConnected: "Не подключён",
-    connectedNote: "Этот аккаунт виден в «Соцсетях». Автопубликация в TikTok пока не работает.",
+    connectedNote: "Этот аккаунт виден в «Модулях». Автопубликация в TikTok пока не работает.",
   },
 
   /** Режим выхода и музыка у каждого ролика в «Цехе» (1.183). */
@@ -1154,7 +1162,7 @@ export const ru = {
     noPreview: "Превью не загрузилось. Обнови страницу.",
     download: "Сохранить",
     needInstagram:
-      "Ролики уже в медиаплане. Чтобы они выходили, подключи Instagram или TikTok в разделе «Соцсети».",
+      "Ролики уже в медиаплане. Чтобы они выходили, нажми «Подключи аккаунт» и подключи Instagram или TikTok.",
     addedToCalendar: (n: number) =>
       `${n} ${reelWord(n)} ${pluralRu(n, "добавлен", "добавлено", "добавлено")} в медиаплан`,
     openCalendar: "Открыть медиаплан",
@@ -1793,7 +1801,7 @@ export const ru = {
     publishWhere: "Куда опубликовать",
     publishNow: "Опубликовать сейчас",
     publishScheduled: "Опубликовать по расписанию",
-    publishNeedNetwork: "Подключи аккаунт в «Соцсетях»",
+    publishNeedNetwork: "Подключи аккаунт",
     publishEmpty: "Выбери хотя бы одну сеть",
     publishError: "Не получилось опубликовать. Попробуй ещё раз.",
     publishErrorKey: "Нет связи с сервисом публикации, мы уже чиним",
@@ -1834,7 +1842,7 @@ export const ru = {
       error: "Не получилось загрузить треки. Попробуй ещё раз.",
       errorKey: "Нет связи с сервисом публикации, мы уже чиним",
     },
-    publishOpenProfile: "Открыть соцсети",
+    publishOpenProfile: "Открыть аккаунты",
     networkInstagram: "Instagram",
     networkTiktok: "TikTok",
     networkFacebook: "Facebook",
@@ -2037,7 +2045,7 @@ export const ru = {
     lead: "Направление, Instagram и приглашения.",
     socialsSummary: "Подключённые соцсети",
     socialsEmpty: "Пока нет подключённых аккаунтов.",
-    openSocials: "Открыть соцсети",
+    openSocials: "Открыть аккаунты",
     planTitle: "Подписка",
     planActive: "Полный доступ",
     planDemo: "Демо",
@@ -2046,7 +2054,7 @@ export const ru = {
     accountTitle: "Аккаунт",
     toInstagram: "Подключить Instagram",
     toPlan: "Оформить подписку",
-    instagramGate: "Instagram подключается в разделе «Соцсети».",
+    instagramGate: "Instagram подключается кнопкой «Подключи аккаунт».",
     planGate: "Подписку можно оформить в разделе «Подписка» в меню.",
     renewGate: (n: number) =>
       n > 0
@@ -2581,7 +2589,7 @@ export const ru = {
     },
     botBadge: "бот",
     botBadgeTitle: "На это слово отвечает бот из «Кодовых слов»",
-    workshopHint: "Кодовое слово станет триггером бота в «Соцсети» → «Кодовые слова»",
+    workshopHint: "Кодовое слово станет триггером бота в «Кодовых словах»",
   },
   modules: {
     title: "Модули",

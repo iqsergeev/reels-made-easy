@@ -132,6 +132,7 @@ export function ProfileMenu({
   locked = false,
   onLocked,
   onChangelog,
+  variant = "block",
 }: {
   onAccount: () => void;
   onBilling: () => void;
@@ -146,12 +147,15 @@ export function ProfileMenu({
   onLocked?: () => void;
   /** «О программе»: история обновлений (открывает «Мой аккаунт» на версиях). */
   onChangelog?: () => void;
+  /** "avatar" - только круглый аватар (шапка телефона), меню открывается вниз; "block" - блок внизу панели. */
+  variant?: "block" | "avatar";
 }) {
   const t = useT();
   const [version, loadVersion] = useCurrentVersion();
   const navigate = useNavigate();
   const [email, setEmail] = useState<string | null>(null);
   const narrow = useNarrow();
+  const avatarOnly = variant === "avatar";
 
   useEffect(() => {
     let alive = true;
@@ -175,16 +179,16 @@ export function ProfileMenu({
   return (
     <DropdownMenu modal={false} onOpenChange={(open) => open && loadVersion()}>
       <DropdownMenuTrigger
-        data-testid="profile-menu-trigger"
+        data-testid={avatarOnly ? "profile-avatar-header" : "profile-menu-trigger"}
         aria-label={t.profileMenu.trigger}
-        title={collapsed ? (email ?? t.profileMenu.trigger) : undefined}
+        title={collapsed || avatarOnly ? (email ?? t.profileMenu.trigger) : undefined}
         className={cn(
           "flex cursor-pointer items-center rounded-xl text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-muted",
-          collapsed ? "size-10 justify-center" : "w-full gap-3 px-2 py-2",
+          avatarOnly ? "size-10 justify-center rounded-full" : collapsed ? "size-10 justify-center" : "w-full gap-3 px-2 py-2",
         )}
       >
-        <Avatar email={email} className={collapsed ? "size-8 text-[13px]" : "size-9 text-[14px]"} />
-        {!collapsed && (
+        <Avatar email={email} className={collapsed || avatarOnly ? "size-8 text-[13px]" : "size-9 text-[14px]"} />
+        {!collapsed && !avatarOnly && (
           <span className="min-w-0 flex-1" data-testid="profile-block-text">
             <span className="block truncate text-[13px] font-semibold leading-4 tracking-wide">{name || t.account.loading}</span>
             <span className="block truncate text-[12px] leading-4 text-muted-foreground">{email ?? ""}</span>
@@ -192,8 +196,8 @@ export function ProfileMenu({
         )}
       </DropdownMenuTrigger>
       <DropdownMenuContent
-        side={collapsed ? "right" : "top"}
-        align={collapsed ? "end" : "start"}
+        side={avatarOnly ? "bottom" : collapsed ? "right" : "top"}
+        align={avatarOnly ? "end" : collapsed ? "end" : "start"}
         sideOffset={8}
         collisionPadding={12}
         data-testid="profile-menu"
@@ -202,13 +206,18 @@ export function ProfileMenu({
           event.preventDefault();
         }}
       >
-        <div className="flex items-center gap-3 px-3 py-2" data-testid="profile-menu-header">
+        {/* Аватар с именем и почтой в шапке меню - тоже кнопка: ведёт в «Мой аккаунт». */}
+        <DropdownMenuItem
+          onSelect={onAccount}
+          className="min-h-14 cursor-pointer gap-3 rounded-lg px-3 py-2"
+          data-testid="profile-menu-header"
+        >
           <Avatar email={email} className="size-9 text-[14px]" />
           <div className="min-w-0">
             <p className="truncate text-[13px] font-semibold leading-4 tracking-wide">{name || t.account.loading}</p>
             <p className="truncate text-[12px] leading-4 text-muted-foreground">{email ?? ""}</p>
           </div>
-        </div>
+        </DropdownMenuItem>
         <DropdownMenuSeparator className="mx-1 my-1.5" />
         <DropdownMenuItem onSelect={onAccount} className={itemClass} data-testid="profile-menu-account">
           <UserRound aria-hidden="true" />

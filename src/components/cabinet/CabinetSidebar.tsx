@@ -270,6 +270,7 @@ export function CabinetSidebar({
   collapsedFooter,
   account,
   drawerBar,
+  headerAccount,
   onBrand,
   onNewChat,
   chatList,
@@ -284,6 +285,8 @@ export function CabinetSidebar({
   /** Блок профиля с меню аккаунта. Функция получает «панель свёрнута». */
   account?: ReactNode | ((collapsed: boolean) => ReactNode);
   drawerBar?: ReactNode;
+  /** Аватар с меню профиля в телефонной шапке (справа). */
+  headerAccount?: ReactNode;
   /** «Новый чат»: открывает пустой стартовый экран OKI. Нет - кнопки нет. */
   onNewChat?: (() => void) | undefined;
   /** Раскрывающийся список диалогов OKI под разделами. Функция получает «после выбора». */
@@ -442,6 +445,7 @@ export function CabinetSidebar({
           ) : null}
         </button>
         {brand("header")}
+        {headerAccount ? <div className="ml-auto flex shrink-0 items-center pr-1" data-testid="header-account">{headerAccount}</div> : null}
       </div>
       {drawer && (
         <div
