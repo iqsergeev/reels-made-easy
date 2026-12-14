@@ -121,7 +121,7 @@ export function SubscriptionStatus({
         type="button"
         data-testid="subscription-status-text"
         onClick={onSubscribe}
-        className="min-w-0 flex-1 cursor-pointer truncate text-left text-[13px] font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="min-w-0 flex-1 cursor-pointer text-left text-[13px] font-medium leading-tight text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {s.none}
       </button>

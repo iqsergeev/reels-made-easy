@@ -497,7 +497,11 @@ export function AutopostCalendar({
         </p>
       )}
 
-      {tab === "calendar" && autopilot && (
+      {/* Простое «включён/выключен» уже видно на лампочке у кнопки «Автопилот» (1.468) - строку ниже
+          показываем только с подробностями: закрыт, ждёт подписку или запас роликов на завтра. */}
+      {tab === "calendar" &&
+        autopilot &&
+        (autopilot.locked || (autopilot.enabled && (autopilot.waitingForPlan || autopilot.tomorrowNeeded > 0))) && (
         <AutopilotStatusIndicator className="mt-4" state={autopilot} onOpen={autopilot.onOpen} />
       )}
 
