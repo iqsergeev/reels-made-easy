@@ -13,7 +13,11 @@ export function AutopilotSheet({
   onToggle,
   onUploadMore,
   onOpenPlan,
+  onTogglePublish,
+  onConnectAccount,
 }: {
+  onTogglePublish?: ((publish: boolean) => void) | undefined;
+  onConnectAccount?: (() => void) | undefined;
   open: boolean;
   onClose: () => void;
   state: AutopilotPanelState & { onToggle: (enabled: boolean) => void; onUploadMore?: () => void };
@@ -56,7 +60,15 @@ export function AutopilotSheet({
           </button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
-          <AutopilotPanel planOnly={!state.enabled || state.planOnly === true} state={state} onToggle={onToggle} onUploadMore={onUploadMore} onOpenPlan={onOpenPlan} />
+          <AutopilotPanel
+            planOnly={!state.enabled || state.planOnly === true}
+            state={state}
+            onToggle={onToggle}
+            onUploadMore={onUploadMore}
+            onOpenPlan={onOpenPlan}
+            onTogglePublish={onTogglePublish}
+            onConnectAccount={onConnectAccount}
+          />
         </div>
       </div>
     </div>

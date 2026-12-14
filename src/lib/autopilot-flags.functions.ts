@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isMissingColumn } from "./reel-batches.functions";
 import { DEFAULT_AUTOPILOT_FLAGS, type AutopilotFlags } from "./autopilot-flags";
+import { DEFAULT_AUTOPILOT_PUBLISH, type AutopilotPublishState } from "./autopilot-publish";
 
 export const getAutopilotFlags = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -74,4 +75,71 @@ export const getAutopilotPlanOnly = createServerFn({ method: "GET" })
       return { planOnly: false };
     }
     return { planOnly: (data as { autopilot_plan_only?: boolean | null } | null)?.autopilot_plan_only === true };
+  });
+
+/** «Публиковать сам» (1.470): тумблер и чего не хватает для автопубликации. Ошибка - выключено. */
+export const getAutopilotPublish = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<AutopilotPublishState> => {
+    const { data, error } = await context.supabase
+      .from("profiles")
+      .select("autopilot_auto_publish")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (error) {
+      if (!isMissingColumn(error)) console.error("autopilot publish read failed", error.message);
+      return { ...DEFAULT_AUTOPILOT_PUBLISH };
+    }
+    const publish = (data as { autopilot_auto_publish?: boolean | null } | null)?.autopilot_auto_publish === true;
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { loadAutopilotPublishReadiness } = await import("./autopilot-publish.server");
+      return { publish, missing: await loadAutopilotPublishReadiness(supabaseAdmin as never, context.userId) };
+    } catch (e) {
+      console.error("autopilot publish readiness failed", e instanceof Error ? e.message : "error");
+      return { publish, missing: null };
+    }
+  });
+
+/**
+ * Включает или выключает «Публиковать сам». Включение: если автопилот включён, ролики, что уже стоят в медиаплане
+ * на будущих слотах, уходят в отложенную публикацию (своим ключом). Выключение: новых постов нет, посты,
+ * которые поставил автопилот, снимаются (ручные не трогаем).
+ */
+export const setAutopilotPublish = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ publish: z.boolean() }).parse(d))
+  .handler(async ({ data, context }): Promise<{ ok: boolean } & AutopilotPublishState> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
+      .from("profiles")
+      .update({ autopilot_auto_publish: data.publish } as never)
+      .eq("user_id", context.userId);
+    if (error) {
+      if (!isMissingColumn(error)) console.error("autopilot publish save failed", error.message);
+      return { ok: false, publish: !data.publish, missing: null };
+    }
+    const { loadAutopilotPublishReadiness } = await import("./autopilot-publish.server");
+    let missing: AutopilotPublishState["missing"] = null;
+    try {
+      missing = await loadAutopilotPublishReadiness(supabaseAdmin as never, context.userId);
+    } catch (e) {
+      console.error("autopilot publish readiness failed", e instanceof Error ? e.message : "error");
+    }
+    try {
+      if (data.publish) {
+        if (!missing) {
+          const { placeAutopilotReadyOutputs } = await import("./autopilot-refill.server");
+          const { scheduleSlottedAutopilotOutputs } = await import("./auto-schedule.server");
+          await placeAutopilotReadyOutputs(context.userId);
+          await scheduleSlottedAutopilotOutputs({ admin: supabaseAdmin as never, userId: context.userId });
+        }
+      } else {
+        const { cancelScheduledAutoPublish } = await import("./gallery-autopilot.server");
+        await cancelScheduledAutoPublish(context.userId);
+      }
+    } catch (e) {
+      console.error("autopilot publish apply failed", e instanceof Error ? e.message : "error");
+    }
+    return { ok: true, publish: data.publish, missing };
   });

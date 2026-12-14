@@ -2,12 +2,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 
 // Режим «только в медиаплан» (0095): автопилот ставит ролики на слоты, но поста в Zernio не создаёт.
-const flagMock = vi.hoisted(() => ({ planOnly: true }));
+const flagMock = vi.hoisted(() => ({ planOnly: true, autoPublish: false }));
 vi.mock("@/lib/zernio-key.server", () => ({
   zernioKeyOf: async () => process.env["ZERNIO_API_KEY"] || undefined,
+  loadUserZernioKey: async () => process.env["ZERNIO_API_KEY"] || null,
 }));
 vi.mock("@/lib/gallery-autopilot.server", () => ({
-  loadAutopilotFlag: vi.fn(async () => ({ available: true, enabled: true, unlocked: true, planOnly: flagMock.planOnly })),
+  loadAutopilotFlag: vi.fn(async () => ({ available: true, enabled: true, unlocked: true, planOnly: flagMock.planOnly, autoPublish: flagMock.autoPublish })),
 }));
 vi.mock("@/lib/publish-status.server", () => ({
   loadPublications: vi.fn(async () => ({ byOutput: new Map() })),
@@ -19,6 +20,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   flagMock.planOnly = true;
+  flagMock.autoPublish = false;
 });
 
 const future = new Date(Date.now() + 3 * 3600_000).toISOString();
@@ -72,11 +74,14 @@ function zernio() {
 }
 
 describe("автопилот «только в медиаплан»", () => {
-  it("autopilotAllowsPublishing: planOnly - нельзя, обычный автопилот - можно", async () => {
+  it("autopilotAllowsPublishing (1.470): без «Публиковать сам» - нельзя ни в каком режиме, с ним - можно", async () => {
     const { autopilotAllowsPublishing } = await import("@/lib/auto-schedule.server");
     flagMock.planOnly = true;
     expect(await autopilotAllowsPublishing(fakeAdmin({}) as never, "u1")).toBe(false);
     flagMock.planOnly = false;
+    expect(await autopilotAllowsPublishing(fakeAdmin({}) as never, "u1")).toBe(false);
+    flagMock.planOnly = true;
+    flagMock.autoPublish = true;
     expect(await autopilotAllowsPublishing(fakeAdmin({}) as never, "u1")).toBe(true);
   });
 
@@ -101,10 +106,10 @@ describe("автопилот «только в медиаплан»", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("контроль: без режима тот же ролик ставится в Zernio", async () => {
+  it("контроль: с «Публиковать сам» тот же ролик ставится в Zernio", async () => {
     vi.stubEnv("ZERNIO_API_KEY", "k");
     const fetchMock = zernio();
-    flagMock.planOnly = false;
+    flagMock.autoPublish = true;
     const { autoScheduleFreshOutputs } = await import("@/lib/auto-schedule.server");
     const res = await autoScheduleFreshOutputs({ admin: fakeAdmin(tables()) as never, userId: "u1", outputIds: ["o1"] });
     expect(res.scheduled).toBe(1);

@@ -99,33 +99,38 @@ export async function loadAutopilotUnlocked(db: Db, userId: string): Promise<boo
 async function loadAutopilotFlag(
   db: Db,
   userId: string,
-): Promise<{ available: boolean; enabled: boolean; unlocked: boolean; planOnly: boolean }> {
-  // planOnly (0095, autopilot_plan_only): автопилот собирает ролики и ставит их в медиаплан, но в Zernio не публикует.
-  // Колонки ещё нет (миграция не применена) - режима ни у кого нет, читаем как раньше.
+): Promise<{ available: boolean; enabled: boolean; unlocked: boolean; planOnly: boolean; autoPublish: boolean }> {
+  // planOnly (0095, autopilot_plan_only): автопилот включён кнопкой в «Медиаплане».
+  // autoPublish (1.470, autopilot_auto_publish, тумблер «Публиковать сам»): без него автопилот в Zernio ничего не ставит.
+  // Колонок ещё нет (миграция не применена) - режимов ни у кого нет, публикации нет.
+  const off = { available: false, enabled: false, unlocked: false, planOnly: false, autoPublish: false };
   let planOnly = false;
+  let autoPublish = false;
   let row: { gallery_autopilot?: boolean | null } | null = null;
   const both = await db
     .from("profiles")
-    .select("gallery_autopilot, autopilot_plan_only")
+    .select("gallery_autopilot, autopilot_plan_only, autopilot_auto_publish")
     .eq("user_id", userId)
     .maybeSingle();
   if (!both.error) {
-    row = both.data as { gallery_autopilot?: boolean | null } | null;
-    planOnly = (both.data as { autopilot_plan_only?: boolean | null } | null)?.autopilot_plan_only === true;
+    const data = both.data as { gallery_autopilot?: boolean | null; autopilot_plan_only?: boolean | null; autopilot_auto_publish?: boolean | null } | null;
+    row = data;
+    planOnly = data?.autopilot_plan_only === true;
+    autoPublish = data?.autopilot_auto_publish === true;
   } else if (isMissingColumn(both.error)) {
     const only = await db.from("profiles").select("gallery_autopilot").eq("user_id", userId).maybeSingle();
-    if (only.error && isMissingColumn(only.error)) return { available: false, enabled: false, unlocked: false, planOnly: false };
+    if (only.error && isMissingColumn(only.error)) return off;
     if (only.error) {
       console.error("gallery autopilot flag failed", only.error.message);
-      return { available: false, enabled: false, unlocked: false, planOnly: false };
+      return off;
     }
     row = only.data as { gallery_autopilot?: boolean | null } | null;
   } else {
     console.error("gallery autopilot flag failed", both.error.message);
-    return { available: false, enabled: false, unlocked: false, planOnly: false };
+    return off;
   }
   const unlocked = await loadAutopilotUnlocked(db, userId);
-  return { available: true, enabled: row?.gallery_autopilot === true && unlocked, unlocked, planOnly };
+  return { available: true, enabled: row?.gallery_autopilot === true && unlocked, unlocked, planOnly, autoPublish };
 }
 
 export async function loadTomorrowBuffer(
@@ -1029,8 +1034,9 @@ export const loadPendingAutopilotItems = loadUnassembledAutopilotItems;
 
 /** Снимает отложенную автопубликацию, чтобы ролики ждали ручного «Опубликовать». */
 export async function cancelScheduledAutoPublish(userId: string): Promise<{ cancelled: number }> {
-  const { zernioKeyOf } = await import("./zernio-key.server");
-  const key = await zernioKeyOf(userId);
+  // Посты автопилот ставил своим ключом человека (1.470) - им же и снимаем. Общий ключ сайта не трогаем.
+  const { loadUserZernioKey } = await import("./zernio-key.server");
+  const key = await loadUserZernioKey(userId);
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: allBatches, error: batchError } = await supabaseAdmin
     .from("reel_batches")
@@ -1043,13 +1049,16 @@ export async function cancelScheduledAutoPublish(userId: string): Promise<{ canc
     return { cancelled: 0 };
   }
   const ids = batches.map((row) => row.id);
+  // Снимаем только то, что поставил сам автопилот (0096, autopilot_scheduled): посты, которые человек
+  // опубликовал кнопкой «Опубликовать», остаются. Колонки нет - ничего не снимаем.
   const { data: outputs, error: outError } = await supabaseAdmin
     .from("reel_batch_outputs")
     .select("id, publish_status, scheduled_for, zernio_post_id")
     .in("batch_id", ids)
-    .eq("publish_status", "scheduled");
+    .eq("publish_status", "scheduled")
+    .eq("autopilot_scheduled" as never, true as never);
   if (outError) {
-    console.error("autopilot cancel outputs failed", outError.message);
+    if (!isMissingColumn(outError)) console.error("autopilot cancel outputs failed", outError.message);
     return { cancelled: 0 };
   }
   const rows = outputs ?? [];
@@ -1090,7 +1099,7 @@ export async function cancelScheduledAutoPublish(userId: string): Promise<{ canc
     await updateOutputPublishStatus(supabaseAdmin, row.id, cleared);
     await supabaseAdmin
       .from("reel_batch_outputs")
-      .update({ publish_status: "none", zernio_post_id: null })
+      .update({ publish_status: "none", zernio_post_id: null, autopilot_scheduled: false } as never)
       .eq("id", row.id)
       .eq("publish_status", "scheduled");
     cancelled += 1;

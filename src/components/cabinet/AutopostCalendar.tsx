@@ -455,6 +455,7 @@ export function AutopostCalendar({
                   role="status"
                   data-testid="mediaplan-autopilot-status"
                   data-on={autopilot.enabled && !autopilot.locked ? "true" : "false"}
+                  data-publish={autopilot.publish ? "true" : "false"}
                   className={
                     "inline-flex min-h-9 items-center gap-2 rounded-full border px-3 text-[13px] font-semibold " +
                     (autopilot.enabled && !autopilot.locked
@@ -463,7 +464,11 @@ export function AutopostCalendar({
                   }
                 >
                   <AutopilotDot on={autopilot.enabled && !autopilot.locked} />
-                  {autopilot.enabled && !autopilot.locked ? t.mediaplan.autopilotStatusOn : t.mediaplan.autopilotStatusOff}
+                  {autopilot.enabled && !autopilot.locked
+                    ? autopilot.publish
+                      ? t.mediaplan.autopilotStatusPublishing
+                      : t.mediaplan.autopilotStatusOn
+                    : t.mediaplan.autopilotStatusOff}
                 </span>
               ) : null}
               <span id="mediaplan-autopilot-hint" className="sr-only">

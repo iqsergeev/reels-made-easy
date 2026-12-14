@@ -11,6 +11,7 @@ vi.mock("@/lib/content.functions", () => ({ listGeneratedContent: vi.fn(async ()
 vi.mock("@/lib/zernio-key.server", () => ({
   // Выбор ключа покрыт в zernio-key.test.ts; здесь ключ - из окружения теста.
   zernioKeyOf: async () => process.env["ZERNIO_API_KEY"] || undefined,
+  loadUserZernioKey: async () => process.env["ZERNIO_API_KEY"] || null,
 }));
 vi.mock("@tanstack/react-start", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tanstack/react-start")>();
@@ -31,6 +32,7 @@ vi.mock("@/lib/gallery-autopilot.server", () => ({
     available: true,
     enabled: gate.flag && gate.unlocked,
     unlocked: gate.unlocked,
+    autoPublish: true,
   })),
 }));
 

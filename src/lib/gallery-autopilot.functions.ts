@@ -31,15 +31,6 @@ export const setGalleryAutopilot = createServerFn({ method: "POST" })
     // Режим «только в медиаплан» (0095): флаг пишем ДО включения, чтобы ни одного отложенного поста не ушло в Zernio.
     // Не смогли записать - автопилот не включаем. Пишет сервер (service role): колонку клиент сам менять не может.
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    let wasPlanOnly = false;
-    if (data.planOnly !== undefined || !data.enabled) {
-      const cur = await supabaseAdmin
-        .from("profiles")
-        .select("autopilot_plan_only")
-        .eq("user_id", context.userId)
-        .maybeSingle();
-      wasPlanOnly = (cur.data as { autopilot_plan_only?: boolean | null } | null)?.autopilot_plan_only === true;
-    }
     if (data.enabled && data.planOnly !== undefined) {
       const { error: modeError } = await supabaseAdmin
         .from("profiles")
@@ -61,8 +52,8 @@ export const setGalleryAutopilot = createServerFn({ method: "POST" })
     }
     if (!data.enabled) {
       try {
-        // В режиме «только в медиаплан» автопилот ничего не ставил в Zernio: посты, которые человек поставил сам, не снимаем.
-        if (!wasPlanOnly) await cancelScheduledAutoPublish(context.userId);
+        // Снимаем только посты, которые поставил автопилот (0096, autopilot_scheduled), ручные остаются (1.470).
+        await cancelScheduledAutoPublish(context.userId);
       } catch (e) {
         console.error("autopilot cancel publish failed", e instanceof Error ? e.message : e);
       }

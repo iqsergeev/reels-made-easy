@@ -152,7 +152,8 @@ import { useT } from "@/lib/cabinet-i18n";
 import { useLang } from "@/lib/i18n";
 import { resumeGalleryAutopilot, setGalleryAutopilot } from "@/lib/gallery-autopilot.functions";
 import { toast } from "sonner";
-import { getAutopilotFlags, getAutopilotPlanOnly, setAutopilotFlags } from "@/lib/autopilot-flags.functions";
+import { getAutopilotFlags, getAutopilotPlanOnly, getAutopilotPublish, setAutopilotFlags, setAutopilotPublish } from "@/lib/autopilot-flags.functions";
+import { DEFAULT_AUTOPILOT_PUBLISH, type AutopilotPublishState } from "@/lib/autopilot-publish";
 import { DEFAULT_AUTOPILOT_FLAGS, type AutopilotFlags } from "@/lib/autopilot-flags";
 import type { LibraryTab } from "@/components/cabinet/AutopostCalendar";
 import { getStats } from "@/lib/stats.functions";
@@ -621,6 +622,11 @@ function CabinetPage() {
   const readAutopilotPlanOnly = useServerFn(getAutopilotPlanOnly);
   /** Режим «только в медиаплан» (0095): включается кнопкой «Автопилот» в «Медиаплане». */
   const [autopilotPlanOnly, setAutopilotPlanOnly] = useState(false);
+  /** «Публиковать сам» (1.470): по умолчанию выключено, включается в панели «Автопилот» после подтверждения. */
+  const readAutopilotPublish = useServerFn(getAutopilotPublish);
+  const writeAutopilotPublish = useServerFn(setAutopilotPublish);
+  const [autopilotPublish, setAutopilotPublishState] = useState<AutopilotPublishState>(DEFAULT_AUTOPILOT_PUBLISH);
+  const [autopilotPublishBusy, setAutopilotPublishBusy] = useState(false);
   const [autoBackingsBusy, setAutoBackingsBusy] = useState(false);
   const writeAutopilotFlags = useServerFn(setAutopilotFlags);
   const resumeAutopilot = useServerFn(resumeGalleryAutopilot);
@@ -739,6 +745,24 @@ function CabinetPage() {
     }
   };
 
+  /** «Публиковать сам» (1.470): пишет сервер; ошибка - возвращаем как было и показываем причину. */
+  const changeAutopilotPublish = (next: boolean) => {
+    const prev = autopilotPublish;
+    setAutopilotPublishBusy(true);
+    setAutopilotPublishState((s) => ({ ...s, publish: next }));
+    void writeAutopilotPublish({ data: { publish: next } })
+      .then((res) => {
+        if (!res.ok) throw new Error("save failed");
+        setAutopilotPublishState({ publish: res.publish, missing: res.missing });
+        void refresh(false);
+      })
+      .catch(() => {
+        setAutopilotPublishState(prev);
+        toast.error(t.backings.autopilotPublishError);
+      })
+      .finally(() => setAutopilotPublishBusy(false));
+  };
+
   /** «Делать все подложки на автопилоте»: запоминаем в профиле и сразу включаем «Сделать со всеми подложками». Сборку не запускает. */
   const changeAutoBackings = (next: boolean) => {
     const prev = autopilotFlags.acceptBackings;
@@ -777,6 +801,9 @@ function CabinetPage() {
         busy: autopilotBusy,
         notice: autopilotNotice,
         planOnly: autopilotPlanOnly,
+        publish: autopilotPublish.publish,
+        publishMissing: autopilotPublish.missing,
+        publishBusy: autopilotPublishBusy,
         onToggle: (enabled: boolean) => void changeAutopilot(enabled),
       }
     : undefined;
@@ -1635,6 +1662,9 @@ function CabinetPage() {
           .catch(() => undefined);
         void readAutopilotPlanOnly()
           .then((f) => setAutopilotPlanOnly(f.planOnly))
+          .catch(() => undefined);
+        void readAutopilotPublish()
+          .then((f) => setAutopilotPublishState(f))
           .catch(() => undefined);
         setAutopilotUnlocked(Boolean(st.autopilotUnlocked));
         setTomorrowReady(st.tomorrowReady ?? 0);
@@ -3796,7 +3826,7 @@ function CabinetPage() {
                         onClose={() => setAutopilotSheet(false)}
                         state={{
                           ...autopilotPanel,
-                          // Из кнопки «Автопилот» в «Медиаплане»: режим «только в медиаплан», в Zernio ничего не уходит.
+                          // Из кнопки «Автопилот» в «Медиаплане»: ролики встают в медиаплан; публикует автопилот только с тумблером «Публиковать сам» (1.470).
                           onToggle: (enabled: boolean) => void changeAutopilot(enabled, true),
                           onUploadMore: () => {
                             changeStudioKind(DEFAULT_STUDIO_KIND);
@@ -3812,6 +3842,11 @@ function CabinetPage() {
                           setAutopilotSheet(false);
                         }}
                         onOpenPlan={openSubscription}
+                        onTogglePublish={changeAutopilotPublish}
+                        onConnectAccount={() => {
+                          setAutopilotSheet(false);
+                          openChatSection("socials");
+                        }}
                       /></Suspense>
 )}
                     {directionSeen && (

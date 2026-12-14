@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.470",
+    date: "2026-12-14",
+    bullets: {
+      ru: [
+        "В панели «Автопилот» в «Медиаплане» появился тумблер «Публиковать сам»: автопилот сам выкладывает ролики из медиаплана в запланированное время. По умолчанию он выключен, включение нужно подтвердить.",
+        "Если для публикации чего-то не хватает - подписки или подключённого аккаунта, - панель прямо об этом скажет и покажет кнопку «Подключи аккаунт».",
+        "Выключил «Публиковать сам» - запланированные автопилотом посты снимаются, а то, что ты опубликовал сам, остаётся.",
+      ],
+      en: [
+        "The «Autopilot» panel in the «Media plan» has a new «Publish by itself» switch: the autopilot posts reels from the media plan at the planned time. It is off by default and asks for confirmation.",
+        "If something is missing for publishing - a subscription or a connected account - the panel says so and shows a «Connect an account» button.",
+        "Turning «Publish by itself» off removes the posts the autopilot scheduled; posts you published yourself stay.",
+      ],
+    },
+  },
+  {
     version: "1.469",
     date: "2026-12-14",
     bullets: {
