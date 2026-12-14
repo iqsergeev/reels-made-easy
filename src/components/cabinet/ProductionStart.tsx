@@ -171,10 +171,18 @@ export function ProductionKindsGrid({
                   "max-lg:flex-col max-lg:items-stretch max-lg:gap-2 max-lg:p-1.5",
                 )}
               >
-                <ProductionKindLineArt kind={kind} />
+                <span className="relative block w-full shrink-0">
+                  <ProductionKindLineArt kind={kind} />
+                  {!open && (
+                    <span className="absolute right-1.5 top-1.5 hidden items-center gap-1 rounded-full bg-background/90 px-1.5 py-0.5 text-[10px] font-semibold text-foreground lg:inline-flex">
+                      <Lock className="size-2.5" aria-hidden="true" />
+                      {c.soon}
+                    </span>
+                  )}
+                </span>
                 <span
                   className={cn(
-                    "relative block shrink-0 overflow-hidden rounded-xl bg-muted max-lg:hidden",
+                    "relative hidden shrink-0 overflow-hidden rounded-xl bg-muted",
                     wide ? "h-[60px] w-[84px] lg:h-auto lg:w-full lg:aspect-square" : "h-[64px] w-full lg:h-auto lg:aspect-square",
                   )}
                 >
