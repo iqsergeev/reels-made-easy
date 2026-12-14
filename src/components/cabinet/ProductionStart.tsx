@@ -15,7 +15,7 @@ import { isCarouselBackground } from "@/lib/carousel";
 import { ProductionKindLineArt } from "./ProductionKindLineArt";
 
 /** Виды во вкладке «Производство» (1.438, вариант 1). */
-export const PRODUCTION_KINDS = ["expert", "backing", "images", "neural", "carousels"] as const;
+export const PRODUCTION_KINDS = ["backing", "images", "neural", "carousels", "expert"] as const;
 export type ProductionKind = (typeof PRODUCTION_KINDS)[number];
 
 /**
