@@ -147,9 +147,9 @@ describe("1.479: позиция прокрутки чата", () => {
       expect(screen.getByTestId("assistant-feed").scrollTop).toBe(1500);
     } finally {
       if (proto.scrollHeight) Object.defineProperty(HTMLElement.prototype, "scrollHeight", proto.scrollHeight);
-      else delete (HTMLElement.prototype as unknown as Record<string, unknown>).scrollHeight;
+      else Reflect.deleteProperty(HTMLElement.prototype, "scrollHeight");
       if (proto.clientHeight) Object.defineProperty(HTMLElement.prototype, "clientHeight", proto.clientHeight);
-      else delete (HTMLElement.prototype as unknown as Record<string, unknown>).clientHeight;
+      else Reflect.deleteProperty(HTMLElement.prototype, "clientHeight");
     }
   });
 
@@ -162,8 +162,8 @@ describe("1.479: позиция прокрутки чата", () => {
       await screen.findByText("Ответ из истории два");
       expect(screen.getByTestId("assistant-feed").scrollTop).toBe(900);
     } finally {
-      delete (HTMLElement.prototype as unknown as Record<string, unknown>).scrollHeight;
-      delete (HTMLElement.prototype as unknown as Record<string, unknown>).clientHeight;
+      Reflect.deleteProperty(HTMLElement.prototype, "scrollHeight");
+      Reflect.deleteProperty(HTMLElement.prototype, "clientHeight");
     }
   });
 });
