@@ -4,7 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { maskZernioKey, ZERNIO_KEY_ERROR_TEXT, type ZernioKeySource } from "./zernio-key";
 
 export type ZernioKeyStatus = {
-  /** platform - ключ сайта (владелец), user - свой ключ, none - ключа нет. */
+  /** user - свой ключ, none - ключа нет. */
   source: ZernioKeySource;
   /** Маска «sk_••••1234»; сам ключ в браузер не уходит. */
   mask: string | null;
@@ -31,13 +31,7 @@ export const saveZernioKey = createServerFn({ method: "POST" })
       const { saveUserZernioKey } = await import("./zernio-key.server");
       const res = await saveUserZernioKey(context.userId, data.key);
       if (!res.ok) {
-        return {
-          ok: false,
-          error:
-            res.error === "owner"
-              ? "Для твоего аккаунта ключ не нужен: используется ключ сайта."
-              : ZERNIO_KEY_ERROR_TEXT[res.error],
-        };
+        return { ok: false, error: ZERNIO_KEY_ERROR_TEXT[res.error] };
       }
       return { ok: true, status: { source: "user", mask: maskZernioKey(res.last4) } };
     },

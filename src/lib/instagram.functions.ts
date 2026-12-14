@@ -36,7 +36,7 @@ export const startInstagramConnect = createServerFn({ method: "POST" })
     if (!isAllowedOrigin(data.origin)) return { ok: false as const, error: "bad_origin" };
     const { zernioKeyOf } = await import("./zernio-key.server");
     const key = await zernioKeyOf(context.userId);
-    // Нет ключа: свой ключ Zernio ещё не вставлен (владельцу всегда подходит общий ключ сайта).
+    // Нет ключа: свой ключ Zernio ещё не вставлен (у админов тоже нужен свой).
     if (!key) return { ok: false as const, error: "no_key" };
     const { ensureUserProfile, connectUrl, ConnectUrlError } = await import("./zernio.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

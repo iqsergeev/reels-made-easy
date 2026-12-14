@@ -34,10 +34,9 @@ export async function zernioPaidByKey(
   }
 }
 
-/** Для кабинета: только свой ключ пользователя. Нет ключа или владелец (ключ сайта) - не платно. */
+/** Для кабинета: только свой ключ пользователя (у админов тоже). Нет ключа - не платно. */
 export async function userZernioPaid(userId: string): Promise<boolean> {
-  const { loadUserZernioKey, isZernioOwner } = await import("./zernio-key.server");
-  if (await isZernioOwner(userId)) return false;
+  const { loadUserZernioKey } = await import("./zernio-key.server");
   const key = await loadUserZernioKey(userId);
   if (!key) return false;
   const hit = cache.get(userId);

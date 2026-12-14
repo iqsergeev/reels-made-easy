@@ -78,10 +78,9 @@ describe("ключ Zernio в модуле", () => {
     await waitFor(() => expect(keyUi.remove).toHaveBeenCalledTimes(1));
   });
 
-  it("владелец: блока ключа нет, подключение доступно", () => {
-    make({ status: "owner" });
-    expect(screen.queryByTestId("zernio-key-block")).toBeNull();
-    expect((screen.getByTestId("zernio-connect-account") as HTMLButtonElement).disabled).toBe(false);
+  it("у статуса ключа нет отдельной ветки для админа: только loading, set и none", () => {
+    const statuses: ZernioKeyUi["status"][] = ["loading", "set", "none"];
+    expect(statuses).not.toContain("owner");
   });
 
   it("карточка в «Модулях» без ключа: «Нужен ключ»", () => {

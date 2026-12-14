@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.473",
+    date: "2026-12-15",
+    bullets: {
+      ru: [
+        "Свой ключ автопостинга теперь нужен каждому, включая админов: поле для ключа на экране подключения аккаунта видно всем, и каждый работает только со своим ключом.",
+      ],
+      en: [
+        "Every account, admins included, now needs its own autoposting key: the key field on the account connect screen is shown to everyone, and everyone works only with their own key.",
+      ],
+    },
+  },
+  {
     version: "1.472",
     date: "2026-12-15",
     bullets: {

@@ -1,14 +1,14 @@
 /**
  * Свой ключ Zernio у пользователя: чистые правила без сети и базы.
- * Владелец сайта (user_features.is_admin) работает через общий ключ сайта, остальные - через свой ключ,
- * который они вставляют в модуле Zernio. Сам ключ живёт только на сервере (Supabase Vault), в браузер уходит маска.
+ * Каждый пользователь, включая админов, работает только через свой ключ,
+ * который он вставляет в модуле Zernio. Общий ключ сайта не используется ни для кого. Сам ключ живёт только на сервере (Supabase Vault), в браузер уходит маска.
  */
 
 /** Где пользователь берёт ключ. */
 export const ZERNIO_KEYS_URL = "https://zernio.com/dashboard/api-keys";
 
-/** Откуда взят ключ: platform - общий ключ сайта (только владелец), user - ключ пользователя, none - ключа нет. */
-export type ZernioKeySource = "platform" | "user" | "none";
+/** Откуда взят ключ: user - свой ключ пользователя, none - ключа нет. */
+export type ZernioKeySource = "user" | "none";
 
 /** Ключ Zernio: «sk_» и длинная строка (в доках 64 hex-символа), без пробелов. */
 export function looksLikeZernioKey(raw: string): boolean {
@@ -27,17 +27,11 @@ export function maskZernioKey(last4: string | null | undefined): string | null {
 }
 
 /**
- * Какой ключ брать: владелец - общий ключ сайта (даже если у него есть свой, подключения владельца
- * привязаны к общему аккаунту), остальные - только свой. Нет ключа - source "none", key null.
+ * Какой ключ брать: только свой ключ пользователя (у админов тоже). Нет ключа - source "none", key null.
  */
 export function pickZernioKey(p: {
-  isOwner: boolean;
-  platformKey: string | null | undefined;
   userKey: string | null | undefined;
 }): { key: string | null; source: ZernioKeySource } {
-  if (p.isOwner) {
-    return p.platformKey ? { key: p.platformKey, source: "platform" } : { key: null, source: "none" };
-  }
   return p.userKey ? { key: p.userKey, source: "user" } : { key: null, source: "none" };
 }
 
