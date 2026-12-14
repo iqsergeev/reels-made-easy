@@ -151,11 +151,11 @@ function SlotTile({
         <button
           type="button"
           disabled={disabled}
-          className="flex h-[72px] min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl bg-muted px-1 text-center text-[11px] font-semibold text-muted-foreground hover:text-foreground disabled:cursor-default"
+          className="flex h-[72px] min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl bg-muted px-0.5 text-center text-[11px] font-semibold text-muted-foreground hover:text-foreground disabled:cursor-default max-[359px]:px-0"
           data-testid={"video-slot-" + slot}
         >
           {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Icon className="size-4" aria-hidden="true" />}
-          <span className="w-full truncate leading-tight">{c.slots[slot]}</span>
+          <span className="line-clamp-2 w-full text-center leading-[1.15] [hyphens:none] [overflow-wrap:normal] max-[389px]:text-[10px] max-[359px]:text-[9px]">{c.slots[slot]}</span>
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[min(18rem,calc(100vw-2rem))] p-1.5" onOpenAutoFocus={(e) => e.preventDefault()}>

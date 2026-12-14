@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.459",
+    date: "2026-12-14",
+    bullets: {
+      ru: [
+        "В карточке «Генерация видео» подписи плиток «Стартовый кадр» и «Конечный кадр» теперь видны целиком: на телефоне они переносятся на две строки.",
+        "На стартовом экране чата карточка «Подписка xReels» на телефоне стала вдвое ниже: цена и скидка в компактных строках, кнопка «Оформить» справа.",
+      ],
+      en: [
+        "In the «Video generation» card the «Start frame» and «End frame» tile labels are now fully visible: on a phone they wrap onto two lines.",
+        "On the chat start screen the «xReels subscription» card is half as tall on a phone: price and discount in compact lines, the «Subscribe» button on the right.",
+      ],
+    },
+  },
+  {
     version: "1.458",
     date: "2026-12-14",
     bullets: {
