@@ -6,7 +6,7 @@ import { FIRST_RUN_RU as T } from "@/lib/oki-first-run";
 import type { CapabilityRoute } from "@/lib/capabilities";
 
 const BOT_CARD =
-  "max-w-[88%] break-words rounded-[20px] px-4 py-3 text-[16px] leading-[1.6] chat-bot-bubble text-foreground";
+  "max-w-[88%] break-words rounded-[20px] px-4 py-3 text-[13px] leading-[1.6] chat-bot-bubble text-foreground";
 const primary =
   "min-h-11 max-w-full cursor-pointer rounded-full bg-foreground px-4 py-2 text-left text-[14px] font-medium text-background transition-opacity hover:opacity-90";
 const secondary =

@@ -276,7 +276,10 @@ export const ru = {
 
   subStatus: {
     active: (date: string): string => (date ? "Подписка активна до " + date : "Подписка активна"),
-    none: "Без подписки",
+    none: "Подписка не оплачена",
+    autopilotOn: "Автопилот включён",
+    autopilotOff: "Автопилот выключен",
+    autopilotAria: (on: boolean): string => (on ? "Автопилот включён. Открыть медиаплан" : "Автопилот выключен. Открыть медиаплан"),
     subscribe: "Оформить",
     subscribeAria: "Оформить подписку",
     avatarTrigger: "Меню профиля",
@@ -1716,6 +1719,8 @@ export const ru = {
     weekNext: "Неделя вперёд",
     weekToday: "Сегодня",
     autopilotButton: "Автопилот",
+    autopilotStatusOn: "Автопилот включён",
+    autopilotStatusOff: "Автопилот выключен",
     autopilotHint: "Автопилот сам собирает ролики из твоих подложек и ставит их в медиаплан - публикуешь ты",
     weekRange: (from: string, to: string) => `${from} - ${to}`,
     rowAll: "Всего",

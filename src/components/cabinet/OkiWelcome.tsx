@@ -24,7 +24,7 @@ import {
 } from "@/lib/oki-welcome";
 
 const bubble =
-  "max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-bl-md bg-muted px-4 py-2.5 text-[15px] leading-relaxed text-foreground";
+  "max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-bl-md bg-muted px-4 py-2.5 text-[13px] leading-relaxed text-foreground";
 const primary =
   "min-h-11 max-w-full cursor-pointer rounded-full bg-foreground px-4 py-2 text-left text-[14px] font-medium text-background transition-opacity hover:opacity-90";
 const secondary =

@@ -23,20 +23,46 @@ describe("SubscriptionStatus", () => {
     expect(formatSubscriptionEnd("nope")).toBe("");
   });
 
-  it("subscriber: «Подписка активна до ДД.ММ», no button", () => {
+  it("subscriber: autopilot status first, «Подписка активна до ДД.ММ» below, no button", () => {
     show({ active: true, expiresAt: "2027-01-14T10:00:00Z" });
-    expect(screen.getByTestId("subscription-status-text").textContent).toBe("Подписка активна до 14.01");
+    expect(screen.getByTestId("subscription-status-text").textContent).toBe("Автопилот выключен");
+    expect(screen.getByTestId("subscription-status-end").textContent).toBe("Подписка активна до 14.01");
+    expect(screen.getByTestId("autopilot-dot").getAttribute("data-on")).toBe("false");
     expect(screen.queryByTestId("subscription-status-subscribe")).toBeNull();
   });
 
   it("subscriber without a date: just «Подписка активна»", () => {
     show({ active: true, expiresAt: null });
-    expect(screen.getByTestId("subscription-status-text").textContent).toBe("Подписка активна");
+    expect(screen.getByTestId("subscription-status-end").textContent).toBe("Подписка активна");
   });
 
-  it("free: «Без подписки» and the «Оформить» button opens billing", () => {
+  it("subscriber with autopilot on: green lamp, tap opens the media plan", () => {
+    const onOpenAutopilot = vi.fn();
+    show({ active: true, autopilotOn: true, onOpenAutopilot });
+    expect(screen.getByTestId("subscription-status-text").textContent).toBe("Автопилот включён");
+    expect(screen.getByTestId("autopilot-dot").getAttribute("data-on")).toBe("true");
+    fireEvent.click(screen.getByTestId("subscription-status"));
+    expect(onOpenAutopilot).toHaveBeenCalledTimes(1);
+  });
+
+  it("compact header chip: unpaid opens billing, paid shows autopilot", () => {
+    const onSubscribe = show({ active: false, compact: true });
+    expect(screen.getByTestId("subscription-status-compact").textContent).toBe("Подписка не оплачена");
+    fireEvent.click(screen.getByTestId("subscription-status-compact"));
+    expect(onSubscribe).toHaveBeenCalledTimes(1);
+    cleanup();
+    show({ active: true, autopilotOn: true, compact: true, onOpenAutopilot: () => undefined });
+    expect(screen.getByTestId("subscription-status-compact").textContent).toBe("Автопилот включён");
+  });
+
+  it("never says «тариф»", () => {
+    show({ active: false });
+    expect(document.body.textContent ?? "").not.toMatch(/тариф/i);
+  });
+
+  it("free: «Подписка не оплачена» and the «Оформить» button opens billing", () => {
     const onSubscribe = show({ active: false });
-    expect(screen.getByTestId("subscription-status-text").textContent).toBe("Без подписки");
+    expect(screen.getByTestId("subscription-status-text").textContent).toBe("Подписка не оплачена");
     fireEvent.click(screen.getByTestId("subscription-status-subscribe"));
     expect(onSubscribe).toHaveBeenCalledTimes(1);
   });

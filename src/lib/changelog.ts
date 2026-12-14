@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.468",
+    date: "2026-12-14",
+    bullets: {
+      ru: [
+        "В «Медиаплане» рядом с кнопкой «Автопилот» горит лампочка: зелёная - «Автопилот включён», серая - «Автопилот выключен».",
+        "Текст в чатах OKI стал мельче основного меню - сообщения компактнее и читаются спокойнее.",
+        "В меню рядом с профилем видно статус: без оплаты - «Подписка не оплачена» с кнопкой «Оформить», с подпиской - включён ли автопилот.",
+      ],
+      en: [
+        "In the media plan a lamp next to «Autopilot» shows its state: green - «Autopilot on», grey - «Autopilot off».",
+        "Text in OKI chats is now smaller than the main menu, so messages are more compact.",
+        "The menu next to your profile shows a status: «Subscription not paid» with «Subscribe» when unpaid, and whether autopilot is on when subscribed.",
+      ],
+    },
+  },
+  {
     version: "1.467",
     date: "2026-12-14",
     bullets: {
