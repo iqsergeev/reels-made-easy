@@ -48,5 +48,22 @@ export const removeZernioKey = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<{ ok: boolean }> => {
     const { removeUserZernioKey } = await import("./zernio-key.server");
+    const { forgetZernioPaid } = await import("./zernio-paid.server");
+    forgetZernioPaid(context.userId);
     return removeUserZernioKey(context.userId);
+  });
+
+/**
+ * Платный ли аккаунт Zernio (есть сохранённая карта) - только по своему ключу.
+ * Нужен, чтобы показывать счётчик лимита аккаунтов только платным. Ошибка - false.
+ */
+export const getZernioPaid = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ paid: boolean }> => {
+    try {
+      const { userZernioPaid } = await import("./zernio-paid.server");
+      return { paid: await userZernioPaid(context.userId) };
+    } catch {
+      return { paid: false };
+    }
   });
