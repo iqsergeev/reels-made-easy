@@ -23,10 +23,12 @@ export const CHANGELOG: ChangelogEntry[] = [
       ru: [
         "В карточке «Генерация видео» подписи плиток «Стартовый кадр» и «Конечный кадр» теперь видны целиком: на телефоне они переносятся на две строки.",
         "На стартовом экране чата карточка «Подписка xReels» на телефоне стала вдвое ниже: цена и скидка в компактных строках, кнопка «Оформить» справа.",
+        "OKI печатает приветствие и новые ответы в 1,5 раза быстрее.",
       ],
       en: [
         "In the «Video generation» card the «Start frame» and «End frame» tile labels are now fully visible: on a phone they wrap onto two lines.",
         "On the chat start screen the «xReels subscription» card is half as tall on a phone: price and discount in compact lines, the «Subscribe» button on the right.",
+        "OKI types the greeting and new replies 1.5 times faster.",
       ],
     },
   },
