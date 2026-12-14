@@ -1180,8 +1180,6 @@ export function AssistantChat({
                 // 1.460: на телефоне стартовый блок по высоте содержимого - «Возможности xReels» видны уже на первом экране.
                 // Ниже - «Возможности xReels», сразу под стартовым блоком: их начало видно уже на первом экране и на компьютере.
                 "min-h-0",
-                // На компьютере стартовый блок раньше был по центру высоты окна: отступ сверху оставляет логотип и поле на прежнем месте.
-                "lg:pt-9",
               )}
               // Идёт голосовой разговор: панель OKI стоит сверху, стартовый экран опускается под неё и не перекрывается.
               style={okiVoiceOpen ? { paddingTop: "var(--oki-bar-space, 0px)" } : undefined}
@@ -1195,7 +1193,7 @@ export function AssistantChat({
               />
               <section
                 data-testid="assistant-start"
-                className="mx-auto flex w-full min-w-0 max-w-[760px] flex-col items-center gap-5 py-8 text-center sm:py-10 max-lg:gap-3 max-lg:pb-0 max-lg:pt-1 max-lg:[@media(max-height:740px)]:gap-1"
+                className="mx-auto flex w-full min-w-0 max-w-[760px] flex-col items-center gap-5 py-8 text-center sm:py-10 lg:gap-2.5 lg:pb-0 lg:pt-2 max-lg:gap-3 max-lg:pb-0 max-lg:pt-1 max-lg:[@media(max-height:740px)]:gap-1"
               >
                 {/* Живое лицо OKI над заголовком: фиксированный размер, вокруг ничего не сдвигается. */}
                 {/* Макет: мордочка OKI вместо буквы «O» - «[морда]KI». Отдельного лица над заголовком больше нет. */}
@@ -1258,15 +1256,6 @@ export function AssistantChat({
                     </button>
                   </li>
                 </ul>
-                {/* Мягко ведём по порядку: сначала память, потом подложки (1.338). Только пока память не пройдена. */}
-                {oki && (
-                  <p
-                    className="w-full min-w-0 px-3 text-left text-[13px] leading-snug text-muted-foreground"
-                    data-testid="assistant-start-path"
-                  >
-                    {S.pathHint}
-                  </p>
-                )}
                 {/* Стартовый экран занимает весь экран, поэтому напоминание про подложки показываем прямо в нём (1.338). */}
                 {nudge && !hint && !oki && (
                   <div className="w-full min-w-0 max-w-[560px] text-left">
@@ -1346,6 +1335,16 @@ export function AssistantChat({
                 else onOpenCapability?.(route);
               }}
             />
+          )}
+          {/* Мягко ведём по порядку: сначала память, потом подложки (1.338). Только пока память не пройдена.
+              Строка стоит под «Возможностями xReels», чтобы на компьютере их начало было видно без прокрутки. */}
+          {empty && !booting && oki && (
+            <p
+              className="mx-auto w-full min-w-0 max-w-[760px] px-7 pt-3 text-left text-[13px] leading-snug text-muted-foreground"
+              data-testid="assistant-start-path"
+            >
+              {S.pathHint}
+            </p>
           )}
           {/* Первый запуск OKI: шаги текстом в ленте, под «Возможностями xReels». */}
         {!booting && lang !== "en" && firstRun && !unpack.active && (

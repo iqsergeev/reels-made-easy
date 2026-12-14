@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.477",
+    date: "2026-12-15",
+    bullets: {
+      ru: [
+        "На компьютере «Возможности xReels» в новом чате видны без прокрутки: заголовок, вкладки и верхний ряд карточек.",
+      ],
+      en: [
+        "On desktop, xReels features in a new chat are visible without scrolling: the title, tabs and the top row of cards.",
+      ],
+    },
+  },
+  {
     version: "1.476",
     date: "2026-12-15",
     bullets: {
