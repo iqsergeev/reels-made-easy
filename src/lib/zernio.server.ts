@@ -448,6 +448,17 @@ const toAccount = (acc: Account): InstagramAccount => ({
   followers: typeof acc.followersCount === "number" ? acc.followersCount : null,
 });
 
+/**
+ * Синхронизация списка «Аккаунты»: все аккаунты TikTok в профиле пользователя (только чтение, по его ключу).
+ * Неактивные и отключённые аккаунты пропускаем.
+ */
+export async function profileTiktokAccounts(key: string, profileId: string): Promise<InstagramAccount[]> {
+  return (await profileAccounts(key, profileId, "tiktok"))
+    .filter((a) => a.isActive !== false && a.enabled !== false)
+    .map(toAccount)
+    .filter((a) => a.id);
+}
+
 /** «Разбор аккаунта»: все аккаунты Instagram в профиле (по ключу самого пользователя). */
 export async function profileInstagramAccounts(key: string, profileId: string): Promise<InstagramAccount[]> {
   return (await profileAccounts(key, profileId, "instagram")).map(toAccount).filter((a) => a.id);
