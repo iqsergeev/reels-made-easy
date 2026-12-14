@@ -1312,6 +1312,12 @@ export const en: CabinetDict = {
     autopilotOffConfirmAction: "Turn off",
     autopilotOffConfirmCancel: "Cancel",
     autopilotAcceptBackings: "Automatically accept backings without confirmation",
+    autopilotPlanTitle: "Autopilot",
+    autopilotPlanAria: (on: boolean): string => (on ? "Autopilot: on" : "Autopilot: off"),
+    autopilotPlanOn:
+      "Autopilot builds reels from your backings and puts them into the media plan. You publish - with the «Publish» button.",
+    autopilotPlanOff: "Reels are built and placed into the media plan only when you start them yourself.",
+    autopilotPlanOnLabel: "Autopilot is on - reels go into the media plan, you publish",
     autopilotAutoPublish: "Automatically add to the calendar and socials without confirmation",
     autopilotMenuAria: "Autopilot settings",
     autopilotMusic: {
@@ -1706,6 +1712,8 @@ export const en: CabinetDict = {
     weekPrev: "Previous week",
     weekNext: "Next week",
     weekToday: "Today",
+    autopilotButton: "Autopilot",
+    autopilotHint: "Autopilot builds reels from your backings and puts them into the media plan - you publish",
     weekRange: (from, to) => `${from} - ${to}`,
     rowAll: "Total",
     cellLabel: (day, n) => (n ? `${day}: ${n} ${n === 1 ? "post" : "posts"}` : `${day}: no posts`),
@@ -2278,6 +2286,9 @@ export const en: CabinetDict = {
     step1Hint: "Pick a video with you in the frame - we build the reel from it.",
     useAllBackings: "Use all backings",
     useAllBackingsHint: "OKI will build reels from every uploaded backing, without picking them by hand.",
+    autoBackings: "Make all backings on autopilot",
+    autoBackingsHint: "On: all your backings go to work by themselves, no need to tick them by hand",
+    autoBackingsError: "Couldn't save the setting. Please try again.",
     allBackingsAside: (n: number) => `All backings: ${n}`,
     allBackingsStatus: (n: number) => `On: all uploaded backings go into the build - ${n}.`,
     allBackingsLimited: (k: number, n: number) =>

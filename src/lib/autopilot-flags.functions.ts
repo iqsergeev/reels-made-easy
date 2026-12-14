@@ -57,3 +57,19 @@ export const setAutopilotFlags = createServerFn({ method: "POST" })
       autoPublish: next?.['autopilot_auto_publish'] === true,
     };
   });
+
+/** Режим «только в медиаплан» (0095): автопилот не публикует, только ставит ролики в медиаплан. Нет колонки - выключен. */
+export const getAutopilotPlanOnly = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ planOnly: boolean }> => {
+    const { data, error } = await context.supabase
+      .from("profiles")
+      .select("autopilot_plan_only")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (error) {
+      if (!isMissingColumn(error)) console.error("autopilot plan-only read failed", error.message);
+      return { planOnly: false };
+    }
+    return { planOnly: (data as { autopilot_plan_only?: boolean | null } | null)?.autopilot_plan_only === true };
+  });

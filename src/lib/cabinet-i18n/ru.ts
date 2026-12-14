@@ -1295,6 +1295,12 @@ export const ru = {
     autopilotOffConfirmAction: "Выключить",
     autopilotOffConfirmCancel: "Отмена",
     autopilotAcceptBackings: "Автоматически принимать подложки без подтверждения",
+    autopilotPlanTitle: "Автопилот",
+    autopilotPlanAria: (on: boolean): string => (on ? "Автопилот: включён" : "Автопилот: выключен"),
+    autopilotPlanOn:
+      "Автопилот сам собирает ролики из твоих подложек и ставит их в медиаплан. Публикуешь ты - кнопкой «Опубликовать».",
+    autopilotPlanOff: "Ролики собираются и встают в медиаплан, только когда ты сам их запускаешь.",
+    autopilotPlanOnLabel: "Автопилот включён - ролики встают в медиаплан, публикуешь ты",
     autopilotAutoPublish: "Автоматически выкладывать в календарь и соцсеть без подтверждения",
     autopilotMenuAria: "Настройки автопилота",
     autopilotMusic: {
@@ -1699,6 +1705,8 @@ export const ru = {
     weekPrev: "Неделя назад",
     weekNext: "Неделя вперёд",
     weekToday: "Сегодня",
+    autopilotButton: "Автопилот",
+    autopilotHint: "Автопилот сам собирает ролики из твоих подложек и ставит их в медиаплан - публикуешь ты",
     weekRange: (from: string, to: string) => `${from} - ${to}`,
     rowAll: "Всего",
     cellLabel: (day: string, n: number) =>
@@ -2268,6 +2276,9 @@ export const ru = {
     step1Hint: "Выбери видео, где ты в кадре, - из него соберём ролик.",
     useAllBackings: "Сделать со всеми подложками",
     useAllBackingsHint: "OKI соберёт ролики сразу со всех загруженных подложек, без ручного выбора.",
+    autoBackings: "Делать все подложки на автопилоте",
+    autoBackingsHint: "Включено: все твои подложки идут в работу сами, отмечать их вручную не нужно",
+    autoBackingsError: "Не удалось сохранить настройку. Попробуй ещё раз.",
     allBackingsAside: (n: number) => `Все подложки: ${n}`,
     allBackingsStatus: (n: number) => `Включено: в сборку пойдут все загруженные подложки - ${n}.`,
     allBackingsLimited: (k: number, n: number) =>

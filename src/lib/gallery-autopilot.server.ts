@@ -99,19 +99,33 @@ export async function loadAutopilotUnlocked(db: Db, userId: string): Promise<boo
 async function loadAutopilotFlag(
   db: Db,
   userId: string,
-): Promise<{ available: boolean; enabled: boolean; unlocked: boolean }> {
-  const { data, error } = await db
+): Promise<{ available: boolean; enabled: boolean; unlocked: boolean; planOnly: boolean }> {
+  // planOnly (0095, autopilot_plan_only): автопилот собирает ролики и ставит их в медиаплан, но в Zernio не публикует.
+  // Колонки ещё нет (миграция не применена) - режима ни у кого нет, читаем как раньше.
+  let planOnly = false;
+  let row: { gallery_autopilot?: boolean | null } | null = null;
+  const both = await db
     .from("profiles")
-    .select("gallery_autopilot")
+    .select("gallery_autopilot, autopilot_plan_only")
     .eq("user_id", userId)
     .maybeSingle();
-  if (error && isMissingColumn(error)) return { available: false, enabled: false, unlocked: false };
-  if (error) {
-    console.error("gallery autopilot flag failed", error.message);
-    return { available: false, enabled: false, unlocked: false };
+  if (!both.error) {
+    row = both.data as { gallery_autopilot?: boolean | null } | null;
+    planOnly = (both.data as { autopilot_plan_only?: boolean | null } | null)?.autopilot_plan_only === true;
+  } else if (isMissingColumn(both.error)) {
+    const only = await db.from("profiles").select("gallery_autopilot").eq("user_id", userId).maybeSingle();
+    if (only.error && isMissingColumn(only.error)) return { available: false, enabled: false, unlocked: false, planOnly: false };
+    if (only.error) {
+      console.error("gallery autopilot flag failed", only.error.message);
+      return { available: false, enabled: false, unlocked: false, planOnly: false };
+    }
+    row = only.data as { gallery_autopilot?: boolean | null } | null;
+  } else {
+    console.error("gallery autopilot flag failed", both.error.message);
+    return { available: false, enabled: false, unlocked: false, planOnly: false };
   }
   const unlocked = await loadAutopilotUnlocked(db, userId);
-  return { available: true, enabled: data?.gallery_autopilot === true && unlocked, unlocked };
+  return { available: true, enabled: row?.gallery_autopilot === true && unlocked, unlocked, planOnly };
 }
 
 export async function loadTomorrowBuffer(

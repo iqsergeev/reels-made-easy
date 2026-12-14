@@ -17,6 +17,8 @@ export type AutopilotPanelState = {
   locked?: boolean;
   busy?: boolean;
   notice?: string | null;
+  /** Режим «только в медиаплан» (0095): автопилот собирает ролики и ставит их в медиаплан, публикуешь ты сам. */
+  planOnly?: boolean;
 };
 
 /**
@@ -29,7 +31,10 @@ export function AutopilotPanel({
   onUploadMore,
   onOpenPlan,
   className,
+  planOnly = false,
 }: {
+  /** Панель из кнопки «Автопилот» в «Медиаплане»: тексты про сборку и медиаплан, без публикации. */
+  planOnly?: boolean;
   state: AutopilotPanelState;
   onToggle: (enabled: boolean) => void;
   onUploadMore?: (() => void) | undefined;
@@ -47,12 +52,14 @@ export function AutopilotPanel({
   return (
     <div className={cn("min-w-0", className)}>
       <div className="flex min-w-0 items-center gap-2">
-        <p className="text-[13px] font-semibold leading-tight">{t.backings.autopilot}</p>
+        <p className="text-[13px] font-semibold leading-tight">{planOnly ? t.backings.autopilotPlanTitle : t.backings.autopilot}</p>
         <Switch
           checked={on}
           disabled={state.busy || locked}
           onCheckedChange={onToggle}
-          aria-label={locked ? t.backings.autopilotLockedAria : t.backings.autopilotAria(on)}
+          aria-label={
+            locked ? t.backings.autopilotLockedAria : planOnly ? t.backings.autopilotPlanAria(on) : t.backings.autopilotAria(on)
+          }
           className="data-[state=checked]:bg-brand"
         />
         <span className="text-[13px] text-muted-foreground" aria-live="polite">
@@ -64,7 +71,9 @@ export function AutopilotPanel({
           {t.backings.autopilotLockedHint}
         </p>
       ) : (
-        <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{on ? t.backings.autopilotOn : t.backings.autopilotOff}</p>
+        <p className="mt-1 text-[13px] leading-snug text-muted-foreground">
+          {planOnly ? (on ? t.backings.autopilotPlanOn : t.backings.autopilotPlanOff) : on ? t.backings.autopilotOn : t.backings.autopilotOff}
+        </p>
       )}
       {waiting && (
         <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2" data-testid="autopilot-waiting-plan">

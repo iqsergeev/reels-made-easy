@@ -101,6 +101,9 @@ export function WorkshopDrafts({
   selected,
   useAllBackings = false,
   onUseAllBackings,
+  autoBackings = false,
+  onAutoBackings,
+  autoBackingsBusy = false,
   onMade,
   batches = [],
   items = [],
@@ -133,6 +136,10 @@ export function WorkshopDrafts({
   /** Тумблер «Сделать со всеми подложками». */
   useAllBackings?: boolean;
   onUseAllBackings?: ((on: boolean) => void) | undefined;
+  /** Тумблер «Делать все подложки на автопилоте» (profiles.autopilot_accept_backings): пока включён, «Сделать со всеми подложками» применяется сам. */
+  autoBackings?: boolean;
+  onAutoBackings?: ((on: boolean) => void) | undefined;
+  autoBackingsBusy?: boolean;
   /** Заготовки сделаны - снять отметки с подложек, из которых они собраны (пути подложек). */
   onMade?: ((paths: string[]) => void) | undefined;
   /** Сколько роликов ещё доступно в демо; без значения - подписка, лимит только технический. */
@@ -805,10 +812,34 @@ export function WorkshopDrafts({
                 checked={useAllBackings}
                 onCheckedChange={onUseAllBackings}
                 aria-label={f.useAllBackings}
+                disabled={autoBackings}
                 className="data-[state=checked]:bg-brand"
               />
               <span className="min-w-0 text-sm font-medium">{f.useAllBackings}</span>
             </label>
+          ) : null}
+          {/* Тумблер «Делать все подложки на автопилоте» - сразу под «Сделать со всеми подложками». Ничего не запускает: только включает «со всеми подложками» и запоминает выбор. */}
+          {onAutoBackings ? (
+            <div className="min-w-0" data-testid="workshop-auto-backings-row">
+              <label className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2" data-testid="workshop-auto-backings">
+                <Switch
+                  checked={autoBackings}
+                  disabled={autoBackingsBusy}
+                  onCheckedChange={onAutoBackings}
+                  aria-label={f.autoBackings}
+                  aria-describedby="workshop-auto-backings-hint"
+                  className="data-[state=checked]:bg-brand"
+                />
+                <span className="min-w-0 text-sm font-medium">{f.autoBackings}</span>
+              </label>
+              <p
+                id="workshop-auto-backings-hint"
+                title={f.autoBackingsHint}
+                className="min-w-0 pl-[52px] text-[13px] leading-snug text-muted-foreground"
+              >
+                {f.autoBackingsHint}
+              </p>
+            </div>
           ) : null}
           {useAllBackings && selected.length > 0 ? (
             <p

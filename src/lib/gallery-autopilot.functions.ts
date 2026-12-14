@@ -21,12 +21,34 @@ const itemsSchema = z
 /** Включает или выключает автопилот в профиле. */
 export const setGalleryAutopilot = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ enabled: z.boolean(), lang: langSchema.optional() }).parse(d))
+  .inputValidator((d: unknown) => z.object({ enabled: z.boolean(), lang: langSchema.optional(), planOnly: z.boolean().optional() }).parse(d))
   .handler(async ({ data, context }) => {
     // Включить можно только после первых роликов и этапа оплаты.
     // Проверка стоит и здесь, и в самой функции базы (set_profile_gallery_autopilot, триггер на profiles).
     if (data.enabled && !(await loadAutopilotUnlocked(context.supabase, context.userId))) {
       return { ok: false as const, available: true as const, locked: true as const, error: AUTOPILOT_LOCKED_RU };
+    }
+    // Режим «только в медиаплан» (0095): флаг пишем ДО включения, чтобы ни одного отложенного поста не ушло в Zernio.
+    // Не смогли записать - автопилот не включаем. Пишет сервер (service role): колонку клиент сам менять не может.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    let wasPlanOnly = false;
+    if (data.planOnly !== undefined || !data.enabled) {
+      const cur = await supabaseAdmin
+        .from("profiles")
+        .select("autopilot_plan_only")
+        .eq("user_id", context.userId)
+        .maybeSingle();
+      wasPlanOnly = (cur.data as { autopilot_plan_only?: boolean | null } | null)?.autopilot_plan_only === true;
+    }
+    if (data.enabled && data.planOnly !== undefined) {
+      const { error: modeError } = await supabaseAdmin
+        .from("profiles")
+        .update({ autopilot_plan_only: data.planOnly } as never)
+        .eq("user_id", context.userId);
+      if (modeError) {
+        console.error("autopilot plan-only save failed", modeError.message);
+        return { ok: false as const, available: true as const, error: "Не удалось сохранить настройку. Попробуй ещё раз." };
+      }
     }
     const { error } = await context.supabase.rpc("set_profile_gallery_autopilot", { p_enabled: data.enabled });
     if (error) {
@@ -39,7 +61,8 @@ export const setGalleryAutopilot = createServerFn({ method: "POST" })
     }
     if (!data.enabled) {
       try {
-        await cancelScheduledAutoPublish(context.userId);
+        // В режиме «только в медиаплан» автопилот ничего не ставил в Zernio: посты, которые человек поставил сам, не снимаем.
+        if (!wasPlanOnly) await cancelScheduledAutoPublish(context.userId);
       } catch (e) {
         console.error("autopilot cancel publish failed", e instanceof Error ? e.message : e);
       }

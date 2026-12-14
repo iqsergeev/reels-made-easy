@@ -223,11 +223,11 @@ export async function refillAutopilotUser(userId: string): Promise<AutopilotUser
 
 export async function refillAllAutopilotUsers(limit = AUTOPILOT_REFILL_MAX_USERS): Promise<AutopilotRefillReport> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  type AutopilotRow = { user_id?: string | null; autopilot_auto_publish?: boolean | null };
+  type AutopilotRow = { user_id?: string | null; autopilot_auto_publish?: boolean | null; autopilot_plan_only?: boolean | null };
   let data: AutopilotRow[] | null = null;
   const listed = await supabaseAdmin
     .from("profiles")
-    .select("user_id, gallery_autopilot, autopilot_auto_publish")
+    .select("user_id, gallery_autopilot, autopilot_auto_publish, autopilot_plan_only")
     .eq("gallery_autopilot", true)
     .limit(Math.max(1, Math.min(100, limit)));
   if (listed.error && isMissingColumn(listed.error)) {
@@ -251,7 +251,8 @@ export async function refillAllAutopilotUsers(limit = AUTOPILOT_REFILL_MAX_USERS
   const results: AutopilotUserRefill[] = [];
   for (const row of data ?? []) {
     if (!row.user_id) continue;
-    if (row.autopilot_auto_publish === false) continue;
+    // «Только в медиаплан» (0095): сборка и слоты работают и без отметки автовыкладки, в Zernio такие ролики не уходят (autopilotAllowsPublishing).
+    if (row.autopilot_auto_publish === false && row.autopilot_plan_only !== true) continue;
     try {
       results.push(await refillAutopilotUser(row.user_id));
     } catch (err) {
