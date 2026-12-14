@@ -40,7 +40,9 @@ export const setAutopilotFlags = createServerFn({ method: "POST" })
     if (!Object.keys(patch).length) {
       return { ok: true, ...DEFAULT_AUTOPILOT_FLAGS };
     }
-    const { error } = await context.supabase.from("profiles").update(patch as never).eq("user_id", context.userId);
+    // У роли authenticated на profiles только SELECT: запись идёт с сервера (service role) и только в строку этого человека.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.from("profiles").update(patch as never).eq("user_id", context.userId);
     if (error) {
       if (!isMissingColumn(error)) console.error("autopilot flags save failed", error.message);
       return { ok: false, acceptBackings: data.acceptBackings === true, autoPublish: data.autoPublish === true };
