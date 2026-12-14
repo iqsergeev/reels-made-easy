@@ -17,13 +17,13 @@ describe("parseCabinetSection", () => {
     expect(parseCabinetSection("?section=referral")).toBe("referral");
     expect(parseCabinetSection("?section=stats")).toBe("stats");
     // «Ниша» и старое «Направление» открывают «Распаковку».
-    expect(parseCabinetSection("?section=direction")).toBe("unpack");
-    expect(parseCabinetSection("?section=niche")).toBe("unpack");
-    expect(parseCabinetSection("?section=memory")).toBe("unpack");
+    expect(parseCabinetSection("?section=direction")).toBe("analysis");
+    expect(parseCabinetSection("?section=niche")).toBe("analysis");
+    expect(parseCabinetSection("?section=memory")).toBe("analysis");
     expect(isLegacyNicheSectionParam("?section=direction")).toBe(true);
     expect(isLegacyNicheSectionParam("?section=niche")).toBe(true);
-    expect(isLegacyNicheSectionParam("?section=unpack")).toBe(false);
-    expect(unpackSectionUrl("/cabinet", "?section=niche&x=1")).toBe("/cabinet?section=unpack&x=1");
+    expect(isLegacyNicheSectionParam("?section=unpack")).toBe(true);
+    expect(unpackSectionUrl("/cabinet", "?section=niche&x=1")).toBe("/cabinet?section=analysis&x=1");
     expect(parseCabinetSection("?section=keywords")).toBe("keywords");
     // Раздела «Социальные сети» нет: старый адрес открывает вкладку Zernio.
     expect(parseCabinetSection("?section=socials")).toBe("zernio");

@@ -115,6 +115,7 @@ const COPY = {
   ru: {
     role: "Автопостинг в соцсети",
     text: "Публикуй ролики в Instagram, TikTok и другие соцсети по расписанию из медиаплана.",
+    freeNote: "Первые 2 аккаунта в Zernio бесплатно, дальше - платно на стороне Zernio.",
     notConnected: "Не подключено",
     connected: "Подключено",
     connectAccount: "Подключить аккаунт",
@@ -174,6 +175,7 @@ const COPY = {
   en: {
     role: "Social media autoposting",
     text: "Schedule posts to Instagram, TikTok and other social networks from the media plan.",
+    freeNote: "The first 2 accounts in Zernio are free, after that it is paid on the Zernio side.",
     notConnected: "Not connected",
     connected: "Connected",
     connectAccount: "Connect account",
@@ -688,6 +690,9 @@ function ZernioConnect({
       <>
         {head}
         <p className="mt-3 text-[14px] leading-snug">{c.text}</p>
+        <p className="mt-1.5 text-[12px] leading-snug text-muted-foreground" data-testid="zernio-free-note">
+          {c.freeNote}
+        </p>
         {connected && (
           <div
             className="mt-4 flex min-w-0 flex-wrap items-center gap-2"

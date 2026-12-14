@@ -154,7 +154,9 @@ import { getAutopilotFlags, setAutopilotFlags } from "@/lib/autopilot-flags.func
 import { DEFAULT_AUTOPILOT_FLAGS, type AutopilotFlags } from "@/lib/autopilot-flags";
 import type { LibraryTab } from "@/components/cabinet/AutopostCalendar";
 import { getStats } from "@/lib/stats.functions";
-import { getAccountAnalysis, saveAccountBrandProfile, startAccountAnalysis } from "@/lib/account-analysis.functions";
+import { connectAnalysisAccount, getAccountAnalysis, saveAccountBrandProfile, startAccountAnalysis } from "@/lib/account-analysis.functions";
+import { AnalysisPaywallDialog } from "@/components/cabinet/AnalysisPaywall";
+import { analysisEntry } from "@/lib/account-analysis";
 import type { StatsPeriod } from "@/lib/stats";
 import {
   profileAnchor,
@@ -498,8 +500,16 @@ function CabinetPage() {
   const analysisLoadFn = useServerFn(getAccountAnalysis);
   const analysisStartFn = useServerFn(startAccountAnalysis);
   const analysisSaveFn = useServerFn(saveAccountBrandProfile);
-  const loadAnalysis = useCallback(() => analysisLoadFn({ data: {} }), [analysisLoadFn]);
-  const runAnalysis = useCallback(() => analysisStartFn({ data: {} }), [analysisStartFn]);
+  const analysisConnectFn = useServerFn(connectAnalysisAccount);
+  const loadAnalysis = useCallback(
+    (opts: { username?: string | null; connectedAccountId?: string | null }) => analysisLoadFn({ data: opts }),
+    [analysisLoadFn],
+  );
+  const connectAnalysis = useCallback(
+    (username: string) => analysisConnectFn({ data: { username, origin: window.location.origin } }),
+    [analysisConnectFn],
+  );
+  const runAnalysis = useCallback((bio: string | null) => analysisStartFn({ data: { bio } }), [analysisStartFn]);
   const saveAnalysis = useCallback(
     (accountId: string, text: string) => analysisSaveFn({ data: { accountId, text } }),
     [analysisSaveFn],
@@ -1961,6 +1971,8 @@ function CabinetPage() {
     }
     // Старый экран «Ниша» больше не открывается: сразу «Распаковка».
     if (next === "niche") next = "unpack";
+    // «Распаковки» как раздела больше нет (1.458): её место занял «Разбор аккаунта».
+    if (next === "unpack") next = "analysis";
     // «Социальные сети» из настроек убраны: подключение сетей - во вкладке Zernio. «socials» остался только как экран «Оплата и подписка».
     if (next === "socials" && !opts?.billing) next = "zernio";
     stopTimer();
@@ -1969,7 +1981,6 @@ function CabinetPage() {
     const section: CabinetSection | null =
       next === "referral" ||
       next === "stats" ||
-      next === "unpack" ||
       next === "chat" ||
       next === "keywords" ||
       next === "socials" ||
@@ -2010,9 +2021,17 @@ function CabinetPage() {
   };
 
   /** «Полная распаковка» (только с подпиской): отдельный раздел ?section=unpack. */
+  /** Без подписки «Разбор аккаунта» открывает заглушку (сервер всё равно проверяет доступ сам). */
+  const analysisPaid = analysisEntry({ plan, admin: Boolean(shown.admin) }) === "open";
+  const [analysisPaywall, setAnalysisPaywall] = useState(false);
+  /** Прежняя «Распаковка» / «Память» (1.458): все входы ведут в «Разбор аккаунта». */
   const openUnpack = () => {
     setChatUnpackGate(false);
-    go("unpack");
+    if (!analysisPaid) {
+      setAnalysisPaywall(true);
+      return;
+    }
+    go("analysis");
     window.scrollTo({ top: 0 });
   };
 
@@ -2695,22 +2714,11 @@ function CabinetPage() {
       group: t.nav.production,
     },
     {
-      // «Разбор аккаунта» (1.457): бренд-профиль привязанного Instagram и статистика рилсов.
-      id: "analysis",
+      // «Разбор аккаунта» на месте прежней «Памяти»/распаковки (1.458). id «unpack» оставлен: на него завязаны ссылки OKI и подсказки.
+      id: "unpack",
       label: t.nav.analysis,
       icon: ScanSearch,
-      active: screen === "analysis",
-      onSelect: () => {
-        go("analysis");
-        window.scrollTo({ top: 0 });
-      },
-      group: t.nav.production,
-    },
-    {
-      id: "unpack",
-      label: t.nav.unpack,
-      icon: Sparkles,
-      active: screen === "unpack",
+      active: screen === "analysis" || screen === "unpack",
       onSelect: () => openUnpack(),
       group: t.nav.settings,
     },
@@ -3563,6 +3571,7 @@ function CabinetPage() {
                           onOpenCalendarDay={openCalendarDay}
                           plan={plan === "active" ? "active" : "demo"}
                           socialAccounts={socialAccounts}
+                          onOpenAnalysis={openUnpack}
                         /></Suspense>
                       )}
 
@@ -3571,7 +3580,8 @@ function CabinetPage() {
                           load={loadAnalysis}
                           start={runAnalysis}
                           save={saveAnalysis}
-                          onConnect={() => {
+                          connect={connectAnalysis}
+                          onOpenKeys={() => {
                             setBillingView(false);
                             go("zernio");
                             window.scrollTo({ top: 0 });
@@ -3579,6 +3589,7 @@ function CabinetPage() {
                           onSubscribe={openSubscriptionOverlay}
                         /></Suspense>
                       )}
+                      <AnalysisPaywallDialog open={analysisPaywall} onOpenChange={setAnalysisPaywall} onSubscribe={openSubscriptionOverlay} />
 
                       {loaded && screen === "stats" && (
                         <Suspense fallback={<SectionLoading />}><StatsStub><StatsScreen load={loadStats} /></StatsStub></Suspense>

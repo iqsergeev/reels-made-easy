@@ -1126,13 +1126,13 @@ function ChannelsVisual() {
 
 function UniquenessVisual() {
   const steps: [number, number, string, ReactNode][] = [
-    [16, 28, "Распаковка", <UserRound x={32} y={44} size={20} stroke={ACC} />],
+    [16, 28, "Разбор аккаунта", <UserRound x={32} y={44} size={20} stroke={ACC} />],
     [210, 28, "Цех", <Clapperboard x={226} y={44} size={20} stroke={ACC} />],
     [16, 176, "OKI", <Bot x={32} y={192} size={20} stroke={ACC} />],
     [210, 176, "Автопилот", <Calendar x={226} y={192} size={20} stroke={ACC} />],
   ];
   return (
-    <Svg label="Цикл: распаковка, цех, автопилот и OKI">
+    <Svg label="Цикл: разбор аккаунта, цех, автопилот и OKI">
       <line x1="186" y1="80" x2="214" y2="80" stroke={ACC} strokeWidth={1.5} />
       <line x1="294" y1="138" x2="294" y2="176" stroke={ACC} strokeWidth={1.5} />
       <line x1="214" y1="228" x2="186" y2="228" stroke={ACC} strokeWidth={1.5} />
@@ -1187,7 +1187,7 @@ function OkiVisual() {
         </Txt>
         {[
           [112, "Чат"],
-          [148, "Распаковка"],
+          [148, "Разбор аккаунта"],
           [184, "Обратная связь"],
           [220, "Мягкие продажи"],
           [256, "Голос в планах"],

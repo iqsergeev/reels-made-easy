@@ -68,7 +68,7 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     expect(screen.getByTestId("assistant-start-utp-line2").className).toContain("block");
     // Подпись «контент-ассистент» под логотипом OKI убрана (правка владельца в PR #578).
     expect(screen.queryByTestId("assistant-start-subtitle")).toBeNull();
-    expect(screen.getByTestId("assistant-start-unpack").textContent).toContain("Обновить память");
+    expect(screen.getByTestId("assistant-start-unpack").textContent).toContain("Разбор аккаунта");
     expect(screen.queryByTestId("assistant-start-video")).toBeNull();
     expect(screen.getByTestId("assistant-start-chips").querySelectorAll("button").length).toBe(1);
     expect(screen.getByTestId("assistant-input")).toBeTruthy();

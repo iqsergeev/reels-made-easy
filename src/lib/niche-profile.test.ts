@@ -135,9 +135,9 @@ describe("unpacking answers -> «Ниша» fields", () => {
 });
 
 describe("section alias and social links", () => {
-  it("?section=direction and ?section=niche open unpacking", () => {
-    expect(parseCabinetSection("?section=direction")).toBe("unpack");
-    expect(parseCabinetSection("?section=niche")).toBe("unpack");
+  it("?section=direction and ?section=niche open account analysis", () => {
+    expect(parseCabinetSection("?section=direction")).toBe("analysis");
+    expect(parseCabinetSection("?section=niche")).toBe("analysis");
   });
   it("several pasted links are split on any whitespace or comma", () => {
     expect(socialsToList("instagram.com/a, t.me/b\n@c;@C  tiktok.com/@d")).toEqual([
