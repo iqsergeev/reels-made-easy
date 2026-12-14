@@ -148,6 +148,7 @@ export const ru = {
     library: "Мой контент",
     trends: "В тренде",
     stats: "Статистика",
+    analysis: "Разбор аккаунта",
     inWorkTitle: "Сейчас в работе",
     loading: "Загружаем…",
     queueEmpty: "Очередь пуста.",

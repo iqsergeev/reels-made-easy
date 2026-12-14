@@ -30,6 +30,7 @@ import { usePublicationSync } from "@/lib/use-publication-sync";
 import { CALENDAR_PLAN_CLIENT_MIN_MS } from "@/lib/calendar-plan-throttle";
 import {
   BarChart3,
+  ScanSearch,
   CalendarDays,
   Images,
   LoaderCircle,
@@ -153,6 +154,7 @@ import { getAutopilotFlags, setAutopilotFlags } from "@/lib/autopilot-flags.func
 import { DEFAULT_AUTOPILOT_FLAGS, type AutopilotFlags } from "@/lib/autopilot-flags";
 import type { LibraryTab } from "@/components/cabinet/AutopostCalendar";
 import { getStats } from "@/lib/stats.functions";
+import { getAccountAnalysis, saveAccountBrandProfile, startAccountAnalysis } from "@/lib/account-analysis.functions";
 import type { StatsPeriod } from "@/lib/stats";
 import {
   profileAnchor,
@@ -255,6 +257,7 @@ const VideoCutsStudio = lazyNamed(() => import("@/components/cabinet/VideoCutsSt
 const AutopostCalendar = lazyNamed(() => import("@/components/cabinet/AutopostCalendar"), "AutopostCalendar");
 const ProfileSettings = lazyNamed(() => import("@/components/cabinet/ProfileSettings"), "ProfileSettings");
 const StatsScreen = lazyNamed(() => import("@/components/cabinet/StatsScreen"), "StatsScreen");
+const AccountAnalysis = lazyNamed(() => import("@/components/cabinet/AccountAnalysis"), "AccountAnalysis");
 const OkiWelcomeGate = lazyNamed(() => import("@/components/cabinet/OkiWelcome"), "OkiWelcomeGate");
 const McpConnect = lazyNamed(() => import("@/components/cabinet/McpConnect"), "McpConnect");
 const ZernioSection = lazyNamed(() => import("@/components/cabinet/ModulesList"), "ZernioSection");
@@ -492,6 +495,15 @@ function CabinetPage() {
   const cabinetClosed = false;
   const addonCheckout = useServerFn(startAddonCheckout);
   const statsFn = useServerFn(getStats);
+  const analysisLoadFn = useServerFn(getAccountAnalysis);
+  const analysisStartFn = useServerFn(startAccountAnalysis);
+  const analysisSaveFn = useServerFn(saveAccountBrandProfile);
+  const loadAnalysis = useCallback(() => analysisLoadFn({ data: {} }), [analysisLoadFn]);
+  const runAnalysis = useCallback(() => analysisStartFn({ data: {} }), [analysisStartFn]);
+  const saveAnalysis = useCallback(
+    (accountId: string, text: string) => analysisSaveFn({ data: { accountId, text } }),
+    [analysisSaveFn],
+  );
   const loadStats = useCallback(
     (periodDays: StatsPeriod, accountId?: string | null) =>
       statsFn({ data: { periodDays, ...(accountId ? { accountId } : {}) } }),
@@ -1964,6 +1976,7 @@ function CabinetPage() {
       next === "mcp" ||
       next === "modules" ||
       next === "trends" ||
+      next === "analysis" ||
       next === "zernio"
         ? next === "socials"
           ? "billing"
@@ -2599,6 +2612,7 @@ function CabinetPage() {
           cur === "mcp" ||
           cur === "modules" ||
           cur === "trends" ||
+          cur === "analysis" ||
           cur === "zernio"
             ? "start"
             : cur,
@@ -2676,6 +2690,18 @@ function CabinetPage() {
       active: screen === "stats",
       onSelect: () => {
         go("stats");
+        window.scrollTo({ top: 0 });
+      },
+      group: t.nav.production,
+    },
+    {
+      // «Разбор аккаунта» (1.457): бренд-профиль привязанного Instagram и статистика рилсов.
+      id: "analysis",
+      label: t.nav.analysis,
+      icon: ScanSearch,
+      active: screen === "analysis",
+      onSelect: () => {
+        go("analysis");
         window.scrollTo({ top: 0 });
       },
       group: t.nav.production,
@@ -3537,6 +3563,20 @@ function CabinetPage() {
                           onOpenCalendarDay={openCalendarDay}
                           plan={plan === "active" ? "active" : "demo"}
                           socialAccounts={socialAccounts}
+                        /></Suspense>
+                      )}
+
+                      {loaded && screen === "analysis" && (
+                        <Suspense fallback={<SectionLoading />}><AccountAnalysis
+                          load={loadAnalysis}
+                          start={runAnalysis}
+                          save={saveAnalysis}
+                          onConnect={() => {
+                            setBillingView(false);
+                            go("zernio");
+                            window.scrollTo({ top: 0 });
+                          }}
+                          onSubscribe={openSubscriptionOverlay}
                         /></Suspense>
                       )}
 

@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.457",
+    date: "2026-12-14",
+    bullets: {
+      ru: [
+        "Новый раздел «Разбор аккаунта»: xReels один раз разбирает твой Instagram и собирает бренд-профиль - что заходит, для кого и каким тоном, со ссылками на рилсы прямо рядом с выводами.",
+        "Профиль можно править (до 10 000 символов), а рядом - графики просмотров, охватов и сохранений и список рилсов со ссылками.",
+        "Разбор доступен по подписке, обновлять его можно раз в сутки.",
+      ],
+      en: [
+        "New «Account analysis» section: xReels analyses your Instagram once and builds a brand profile - what works, for whom and in what tone, with reel links right next to the conclusions.",
+        "You can edit the profile (up to 10,000 characters), next to charts of views, reach and saves and a list of reels with links.",
+        "The analysis is part of the subscription and can be refreshed once a day.",
+      ],
+    },
+  },
+  {
     version: "1.456",
     date: "2026-12-14",
     bullets: {

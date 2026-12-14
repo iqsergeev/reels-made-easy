@@ -235,10 +235,12 @@ export async function xaiChatText(p: {
   timeoutMs?: number | undefined;
   /** OKI (чат/голос) - только платным: по умолчанию true. Остальные функции сайта передают false и держат свои правила доступа. */
   requirePaid?: boolean | undefined;
+  /** Своя модель (например, «Разбор аккаунта»); по умолчанию - модель OKI. */
+  model?: string | undefined;
 }): Promise<string> {
   if (!xaiConfigured()) throw new Error("ai not configured");
   if (p.requirePaid !== false) await assertOkiPaid(p.userId);
-  const model = okiXaiModel();
+  const model = p.model?.trim() || okiXaiModel();
   const send = async (responseFormat: Record<string, unknown> | null, messages: XaiMessage[]) => {
     const body: Record<string, unknown> = {
       model,

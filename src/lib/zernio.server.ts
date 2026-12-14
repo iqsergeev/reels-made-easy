@@ -517,6 +517,26 @@ export async function externalCaptions(key: string, accountId: string, limit = 2
   return posts.map((p) => (typeof p.content === "string" ? p.content : "")).filter(Boolean).slice(0, limit);
 }
 
+/**
+ * «Разбор аккаунта»: страница постов аккаунта с метриками (GET /v1/analytics?accountId=, список).
+ * Статус наружу: 402/403 - аналитика не подключена, 202 - ещё синхронизируется.
+ */
+export async function listAccountAnalytics(
+  key: string,
+  accountId: string,
+  opts: { page: number; limit: number; fromDate: string },
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const q = new URLSearchParams({
+    accountId,
+    page: String(opts.page),
+    limit: String(opts.limit),
+    fromDate: opts.fromDate,
+    sortBy: "date",
+    order: "desc",
+  });
+  return request(key, "/analytics?" + q.toString(), { signal: AbortSignal.timeout(20_000) });
+}
+
 /** Демография подписчиков (нужно 100+ подписчиков, данные с задержкой до 48 ч). null — если нет. */
 export async function instagramDemographics(key: string, accountId: string): Promise<unknown> {
   const q = new URLSearchParams({ accountId });
