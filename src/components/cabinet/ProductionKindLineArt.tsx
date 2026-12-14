@@ -1,8 +1,8 @@
 import type { ProductionKind } from "./ProductionStart";
 
 /**
- * «Что создаём?» на телефоне: вместо превью - line-art иллюстрация вида в тёмной скруглённой рамке.
- * Тонкая линия 1.5px, скруглённые концы. На компьютере (lg+) не показывается: там остаются прежние превью.
+ * «Что создаём?» (на телефоне с 1.456, на компьютере с 1.464): вместо превью - line-art иллюстрация вида в тёмной скруглённой рамке.
+ * Тонкая линия 1.5px, скруглённые концы. Показывается на всех экранах.
  */
 function LineArtScene({ kind }: { kind: ProductionKind }) {
   const stroke = {
@@ -70,8 +70,7 @@ export function ProductionKindLineArt({ kind }: { kind: ProductionKind }) {
     <span
       data-lineart-kind={kind}
       aria-hidden="true"
-      className="relative flex w-full shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#171717] text-white lg:hidden"
-      style={{ height: 84 }}
+      className="relative flex h-[84px] w-full shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#171717] text-white lg:aspect-square lg:h-auto"
     >
       <svg viewBox="0 0 120 80" width="120" height="80" className="h-[80px] w-[120px]">
         <LineArtScene kind={kind} />
