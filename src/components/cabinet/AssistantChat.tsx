@@ -1293,10 +1293,10 @@ export function AssistantChat({
                 {plan === "demo" && (
                   <div
                     data-testid="assistant-start-plan"
-                    className="mt-1 flex w-full min-w-0 items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black px-4 py-3 text-left text-white"
+                    className="mt-1 flex w-full min-w-0 items-center justify-between gap-2 rounded-2xl border border-white/10 bg-black px-3 py-2 text-left text-white lg:gap-3 lg:px-4 lg:py-3"
                   >
                     <div className="min-w-0">
-                      <p className="text-[14px] font-semibold leading-snug">
+                      <p className="text-[13px] font-semibold leading-snug lg:text-[14px]">
                         {discount && priceAt >= 0 ? (
                           <>
                             {planTitle.slice(0, priceAt)}
@@ -1319,15 +1319,16 @@ export function AssistantChat({
                       {discount && (
                         <div
                           data-testid="assistant-start-plan-discount"
-                          className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1"
+                          className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 max-lg:mt-0.5 max-lg:gap-x-1.5"
                         >
-                          <DiscountBadge className="border-white/25 bg-white/10 px-2 text-[11px] text-white" />
-                          <span className="text-[12px] text-white/60">
+                          <DiscountBadge className="border-white/25 bg-white/10 px-2 text-[11px] text-white max-lg:px-1.5 max-lg:py-0 max-lg:text-[10px] max-lg:leading-4" />
+                          <span className="text-[12px] text-white/60 max-lg:text-[10px]">
                             {PRICE_DISCOUNT.note[lang === "en" ? "en" : "ru"]}
                           </span>
                         </div>
                       )}
-                      <p className="mt-0.5 text-[13px] leading-snug text-white/75">
+                      {/* На телефоне описание спрятано, чтобы карточка была вдвое ниже (1.459); для чтения с экрана текст остаётся. */}
+                      <p className="mt-0.5 text-[13px] leading-snug text-white/75 max-lg:sr-only">
                         {S.planText(DEMO_VIDEOS)}
                       </p>
                     </div>
@@ -1335,7 +1336,7 @@ export function AssistantChat({
                       type="button"
                       data-testid="assistant-start-plan-pay"
                       onClick={() => onOpenSection?.("subscription")}
-                      className="inline-flex h-10 shrink-0 cursor-pointer items-center rounded-full bg-white px-4 text-[14px] font-semibold text-black transition-opacity hover:opacity-90"
+                      className="inline-flex h-10 shrink-0 cursor-pointer items-center rounded-full bg-white px-4 text-[14px] font-semibold text-black transition-opacity hover:opacity-90 max-lg:h-8 max-lg:px-3 max-lg:text-[13px]"
                     >
                       {S.planButton}
                     </button>
