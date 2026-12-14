@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.479",
+    date: "2026-12-15",
+    bullets: {
+      ru: [
+        "В «Разборе аккаунта» список «Рилсы в разборе» показывает первые 10 рилсов, а кнопка «Ещё 10» открывает следующие.",
+        "Под списком видно, сколько рилсов показано из всех.",
+      ],
+      en: [
+        "In account analysis, the reels list shows the first 10 reels, and the more button reveals the next ones.",
+        "Below the list you can see how many reels are shown out of the total.",
+      ],
+    },
+  },
+  {
     version: "1.478",
     date: "2026-12-15",
     bullets: {

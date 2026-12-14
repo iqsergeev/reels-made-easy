@@ -125,30 +125,50 @@ function Bars({ title, rows }: { title: string; rows: AudienceEntry[] }) {
   );
 }
 
+/** Сколько рилсов показываем сразу и добавляем по кнопке «Ещё 10». */
+export const REELS_PAGE = 10;
+
 function ReelList({ reels }: { reels: AnalysisReel[] }) {
+  const [shown, setShown] = useState(REELS_PAGE);
+  const visible = reels.slice(0, shown);
+  const hasMore = visible.length < reels.length;
   return (
-    <ul className="mt-3 divide-y divide-border rounded-2xl border border-border bg-card" data-testid="analysis-reels">
-      {reels.map((r) => {
-        const watch = fmtWatch(r.avgWatchMs);
-        return (
-          <li key={r.mediaId} className="min-w-0 p-3">
-            <div className="flex min-w-0 items-start justify-between gap-3">
-              <p className={cn("min-w-0 flex-1 break-words text-[14px] leading-snug", !r.caption && "text-muted-foreground")}>{r.caption ? r.caption.slice(0, 140) : "Без подписи"}</p>
-              {r.permalink && (
-                <a href={r.permalink} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold underline underline-offset-2" aria-label="Открыть рилс">
-                  Открыть <ExternalLink className="size-3.5" aria-hidden="true" />
-                </a>
-              )}
-            </div>
-            <p className="mt-1 text-[12px] text-muted-foreground">
-              {r.publishedAt ? new Date(r.publishedAt).toLocaleDateString("ru-RU") + " · " : ""}
-              {fmt(r.views)} просмотров · охват {fmt(r.reach)} · сохранений {fmt(r.saved)}
-              {watch ? " · смотрят в среднем " + watch : ""}
-            </p>
-          </li>
-        );
-      })}
-    </ul>
+    <>
+      <ul className="mt-3 divide-y divide-border rounded-2xl border border-border bg-card" data-testid="analysis-reels">
+        {visible.map((r) => {
+          const watch = fmtWatch(r.avgWatchMs);
+          return (
+            <li key={r.mediaId} className="min-w-0 p-3">
+              <div className="flex min-w-0 items-start justify-between gap-3">
+                <p className={cn("min-w-0 flex-1 break-words text-[14px] leading-snug", !r.caption && "text-muted-foreground")}>{r.caption ? r.caption.slice(0, 140) : "Без подписи"}</p>
+                {r.permalink && (
+                  <a href={r.permalink} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold underline underline-offset-2" aria-label="Открыть рилс">
+                    Открыть <ExternalLink className="size-3.5" aria-hidden="true" />
+                  </a>
+                )}
+              </div>
+              <p className="mt-1 text-[12px] text-muted-foreground">
+                {r.publishedAt ? new Date(r.publishedAt).toLocaleDateString("ru-RU") + " · " : ""}
+                {fmt(r.views)} просмотров · охват {fmt(r.reach)} · сохранений {fmt(r.saved)}
+                {watch ? " · смотрят в среднем " + watch : ""}
+              </p>
+            </li>
+          );
+        })}
+      </ul>
+      {reels.length > REELS_PAGE && (
+        <div className="mt-3 flex min-w-0 flex-wrap items-center gap-3" data-testid="analysis-reels-more-row">
+          {hasMore && (
+            <Button variant="outline" className="min-h-11" onClick={() => setShown((n) => n + REELS_PAGE)} data-testid="analysis-reels-more">
+              Ещё 10
+            </Button>
+          )}
+          <span className="text-[13px] tabular-nums text-muted-foreground" data-testid="analysis-reels-count" aria-live="polite">
+            Показано {visible.length} из {reels.length}
+          </span>
+        </div>
+      )}
+    </>
   );
 }
 
