@@ -124,8 +124,8 @@ export const CAPABILITIES: Capability[] = [
   {
     id: "memory",
     category: "other",
-    title: "Память о тебе",
-    description: "OKI соберёт портрет твоей аудитории и подскажет, о чём снимать.",
+    title: "Разбор аккаунта",
+    description: "Разберём твой Instagram и соберём бренд-профиль: что заходит, для кого и каким тоном.",
     route: { type: "section", id: "unpack" },
     icon: "memory",
   },

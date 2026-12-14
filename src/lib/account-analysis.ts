@@ -36,6 +36,8 @@ export type AnalysisReel = {
   likes: number | null;
   comments: number | null;
   shares: number | null;
+  /** Среднее время просмотра рилса, мс (если сервис его отдал). */
+  avgWatchMs?: number | null;
 };
 
 export type AnalysisRow = {
@@ -152,6 +154,7 @@ export function parseAnalyticsPosts(body: unknown): AnalysisReel[] {
       likes: num(a["likes"]),
       comments: num(a["comments"]),
       shares: num(a["shares"]),
+      avgWatchMs: num(a["igReelsAvgWatchTime"]) || num(a["avgWatchTime"]) || null,
     });
   }
   const seen = new Set<string>();
@@ -239,6 +242,9 @@ export function buildAnalysisInput(p: {
   username: string | null;
   followers: number | null;
   reels: AnalysisReel[];
+  bio?: string | null | undefined;
+  audience?: Audience | null | undefined;
+  growth?: FollowerPoint[] | null | undefined;
 }): { input: string; allowed: string[] } {
   const profile = instagramProfileUrl(p.username);
   const reels = sortReelsDesc(p.reels).slice(0, ANALYSIS_REELS_FOR_MODEL);
@@ -249,6 +255,9 @@ export function buildAnalysisInput(p: {
     "Аккаунт: " + (p.username ? "@" + p.username.replace(/^@/, "") : "без ника") + (profile ? " (" + profile + ")" : ""),
     "Подписчиков: " + fmtN(p.followers),
     "Рилсов в разборе: " + s.reels + ", медиана просмотров: " + fmtN(s.medianViews),
+    "Описание профиля: " + (p.bio?.trim() ? "«" + sanitizeDashes(p.bio.trim()).slice(0, BIO_MAX) + "»" : "нет"),
+    "Аудитория: " + (p.audience ? audienceLine(p.audience) : "нет данных"),
+    "Подписчики по дням: " + growthLine(p.growth ?? []),
     "",
     "РИЛСЫ (новые сверху):",
   ];
@@ -264,6 +273,7 @@ export function buildAnalysisInput(p: {
         "| лайки " + fmtN(r.likes),
         "| комментарии " + fmtN(r.comments),
         "| репосты " + fmtN(r.shares),
+        "| ср. время просмотра " + (r.avgWatchMs ? (r.avgWatchMs / 1000).toFixed(1) + " с" : "нет данных"),
         "| ссылка " + (r.permalink ?? "нет"),
         "| подпись: " + (caption ? "«" + caption + "»" : "нет (подписи нет - выводы по этому рилсу только по цифрам)"),
       ].join(" "),
@@ -387,4 +397,102 @@ export function chartSeries(reels: AnalysisReel[]): ChartPoint[] {
       const label = String(d.getUTCDate()).padStart(2, "0") + "." + String(d.getUTCMonth() + 1).padStart(2, "0");
       return { date: r.publishedAt!, label, views: r.views, reach: r.reach, saved: r.saved };
     });
+}
+
+/** Описание из шапки профиля: не длиннее 2200 символов (как в Instagram). */
+export const BIO_MAX = 2_200;
+/** Блок «Аудитория» показываем только от 100 подписчиков (раньше сервис демографию не отдаёт). */
+export const AUDIENCE_MIN_FOLLOWERS = 100;
+
+export type AudienceEntry = { label: string; share: number };
+export type Audience = { age: AudienceEntry[]; gender: AudienceEntry[]; city: AudienceEntry[] };
+export type FollowerPoint = { date: string; followers: number };
+
+const GENDER: Record<string, string> = { f: "Женщины", female: "Женщины", m: "Мужчины", male: "Мужчины", u: "Не указан", unknown: "Не указан" };
+
+function entries(list: unknown, gender = false): AudienceEntry[] {
+  if (!Array.isArray(list)) return [];
+  const rows = (list as Array<Record<string, unknown>>)
+    .map((e) => {
+      let label = "";
+      for (const k of ["dimension", "key", "name", "label", "value"]) {
+        if (typeof e?.[k] === "string" && e[k]) { label = e[k] as string; break; }
+      }
+      let v: number | null = null;
+      for (const k of ["percentage", "percent", "share", "count", "value"]) {
+        if (typeof e?.[k] === "number" && Number.isFinite(e[k] as number)) { v = e[k] as number; break; }
+      }
+      return { label: gender ? (GENDER[label.toLowerCase()] ?? label) : label, v: v ?? 0 };
+    })
+    .filter((x) => x.label && x.v > 0);
+  const total = rows.reduce((t, x) => t + x.v, 0);
+  if (!total) return [];
+  return rows
+    .sort((a, b) => b.v - a.v)
+    .slice(0, 5)
+    .map((x) => ({ label: x.label.slice(0, 60), share: Math.round((x.v / total) * 1000) / 10 }));
+}
+
+/** Демография подписчиков из ответа сервиса: возраст, пол, топ городов (доли в %). null - данных нет. */
+export function parseDemographics(body: unknown): Audience | null {
+  const d = (body as { demographics?: unknown } | null)?.demographics as Record<string, unknown> | undefined;
+  if (!d || typeof d !== "object") return null;
+  const a: Audience = { age: entries(d["age"]), gender: entries(d["gender"], true), city: entries(d["city"]) };
+  return a.age.length || a.gender.length || a.city.length ? a : null;
+}
+
+export function audienceVisible(followers: number | null | undefined, a: Audience | null | undefined): a is Audience {
+  if (!a) return false;
+  if (typeof followers === "number" && followers < AUDIENCE_MIN_FOLLOWERS) return false;
+  return Boolean(a.age.length || a.gender.length || a.city.length);
+}
+
+function audienceLine(a: Audience): string {
+  const part = (name: string, xs: AudienceEntry[]) => (xs.length ? name + ": " + xs.map((x) => x.label + " " + x.share + "%").join(", ") : "");
+  return [part("возраст", a.age), part("пол", a.gender), part("города", a.city)].filter(Boolean).join("; ") || "нет данных";
+}
+
+/** Подписчики по дням из ответа follower-stats. Принимает stats[accountId] или accounts[].stats; точки по возрастанию дат. */
+export function parseFollowerSeries(body: unknown, accountId: string): FollowerPoint[] {
+  const b = body as { stats?: unknown; accounts?: unknown } | null;
+  let raw: unknown = null;
+  if (b?.stats && typeof b.stats === "object" && !Array.isArray(b.stats)) raw = (b.stats as Record<string, unknown>)[accountId];
+  if (!raw && Array.isArray(b?.accounts)) {
+    const acc = (b!.accounts as Array<Record<string, unknown>>).find((x) => x?.["_id"] === accountId || x?.["id"] === accountId || x?.["accountId"] === accountId);
+    raw = acc?.["stats"] ?? acc?.["data"] ?? null;
+  }
+  if (!Array.isArray(raw)) return [];
+  const out: FollowerPoint[] = [];
+  for (const e of raw as Array<Record<string, unknown>>) {
+    const date = typeof e?.["date"] === "string" ? (e["date"] as string) : typeof e?.["_id"] === "string" ? (e["_id"] as string) : "";
+    const f = num(e?.["followers"]) ?? num(e?.["followerCount"]) ?? num(e?.["count"]) ?? num(e?.["value"]);
+    if (!date || Number.isNaN(Date.parse(date)) || f === null) continue;
+    out.push({ date: new Date(date).toISOString().slice(0, 10), followers: f });
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date)).slice(-120);
+}
+
+function growthLine(g: FollowerPoint[]): string {
+  if (g.length < 2) return "нет данных";
+  const first = g[0]!, last = g[g.length - 1]!;
+  const d = last.followers - first.followers;
+  return first.date + ": " + first.followers + " → " + last.date + ": " + last.followers + " (" + (d >= 0 ? "+" : "") + d + ")";
+}
+
+/** Ник Instagram: без @ и пробелов, нижний регистр; неверный - null. */
+export function normalizeNick(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const v = raw.trim().replace(/^@/, "").replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/\/.*$/, "").toLowerCase();
+  return /^[a-z0-9._]{1,30}$/.test(v) ? v : null;
+}
+
+/** Среднее время просмотра для списка: «4,2 с». */
+export function fmtWatch(ms: number | null | undefined): string | null {
+  if (!ms || ms <= 0) return null;
+  return (ms / 1000).toLocaleString("ru-RU", { maximumFractionDigits: 1 }) + " с";
+}
+
+/** Вход в «Разбор аккаунта» из меню и кнопки под чатом: с подпиской или владельцу - раздел, иначе заглушка. Сервер проверяет сам. */
+export function analysisEntry(p: { plan: string; admin: boolean }): "open" | "paywall" {
+  return p.plan === "active" || p.admin ? "open" : "paywall";
 }

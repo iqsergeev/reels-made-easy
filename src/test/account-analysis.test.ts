@@ -9,9 +9,13 @@ import {
   linkifyProfile,
   parseAnalyticsPosts,
   validateBrandProfile,
+  audienceVisible,
+  normalizeNick,
+  parseDemographics,
+  parseFollowerSeries,
   type AnalysisReel,
 } from "@/lib/account-analysis";
-import { realCallModel, runAnalysisJob, type AnalysisDeps } from "@/lib/account-analysis.server";
+import { loadAnalysisView, realCallModel, runAnalysisJob, startAnalysis, startConnect, type AnalysisDeps } from "@/lib/account-analysis.server";
 import { __setXaiTestDeps, XaiHttpError } from "@/lib/ai-client.server";
 
 const R1 = "https://www.instagram.com/reel/AAA111/";
@@ -113,19 +117,130 @@ describe("account-analysis: чистые правила", () => {
 });
 
 type Write = { table: string; op: string; payload: unknown };
-function fakeAdmin(writes: Write[]) {
-  const chain = (table: string, op: string, payload: unknown) => {
-    writes.push({ table, op, payload });
-    const c = { eq: () => c, select: () => Promise.resolve({ data: [{}], error: null }), then: (r: (v: unknown) => void) => r({ error: null }) };
+type Rows = Record<string, unknown[]>;
+/** Мини-база для тестов: select/eq/order/limit/maybeSingle/update/upsert/rpc. */
+function fakeDb(writes: Write[], rows: Rows = {}, rpcResult: unknown = "row-id") {
+  const q = (table: string) => {
+    const result = () => ({ data: rows[table] ?? [], error: null });
+    const c: Record<string, unknown> = {};
+    Object.assign(c, {
+      select: () => c, eq: () => c, order: () => c, in: () => c,
+      limit: () => Promise.resolve(result()),
+      maybeSingle: () => Promise.resolve({ data: (rows[table] ?? [])[0] ?? null, error: null }),
+      then: (r: (v: unknown) => void) => r(result()),
+    });
     return c;
   };
   return {
     from: (table: string) => ({
-      update: (p: unknown) => chain(table, "update", p),
-      upsert: (p: unknown) => Promise.resolve((writes.push({ table, op: "upsert", payload: p }), { error: null })),
+      ...q(table),
+      update: (p: unknown) => {
+        writes.push({ table, op: "update", payload: p });
+        const c: Record<string, unknown> = {};
+        Object.assign(c, { eq: () => c, select: () => Promise.resolve({ data: [{}], error: null }), then: (r: (v: unknown) => void) => r({ error: null }) });
+        return c;
+      },
+      upsert: (p: unknown) => {
+        writes.push({ table, op: "upsert", payload: p });
+        return Promise.resolve({ error: null });
+      },
     }),
+    rpc: (name: string, args: unknown) => {
+      writes.push({ table: name, op: "rpc", payload: args });
+      return Promise.resolve({ data: rpcResult, error: null });
+    },
   } as unknown as AnalysisDeps["admin"];
 }
+
+const DEMO = { demographics: { age: [{ dimension: "25-34", value: 48 }, { dimension: "35-44", value: 35 }], gender: [{ dimension: "F", value: 36 }, { dimension: "M", value: 38 }], city: [{ dimension: "Москва", value: 20 }] } };
+
+function deps(over: Partial<AnalysisDeps> & { writes?: Write[]; rows?: Rows } = {}): AnalysisDeps {
+  const writes = over.writes ?? [];
+  return {
+    admin: over.admin ?? fakeDb(writes, over.rows ?? {}),
+    access: over.access ?? (async () => "ok"),
+    isAdmin: over.isAdmin ?? (async () => false),
+    ownKey: over.ownKey ?? (async () => "user-own-key"),
+    workspace: over.workspace ?? (async () => ({ profileId: "prof1", accounts: [{ id: "acc1", username: "alex.sergeev_live", followers: 389 }] })),
+    connectUrl: over.connectUrl ?? (async (_k, pid, back) => "https://auth.example/connect?pid=" + pid + "&back=" + encodeURIComponent(back)),
+    fetchData: over.fetchData ?? (async () => ({ state: "ok", reels, followers: 389, audience: parseDemographics(DEMO), growth: [{ date: "2026-12-01", followers: 380 }, { date: "2026-12-10", followers: 389 }] })),
+    bioSources: over.bioSources ?? (async () => ({ memory: null, onboarding: null })),
+    callModel: over.callModel ?? realCallModel,
+    now: over.now ?? (() => new Date("2026-12-14T00:00:00Z")),
+  };
+}
+
+describe("account-analysis 1.458: аудитория, подписчики, ник", () => {
+  it("разбирает демографию в доли и прячет аудиторию до 100 подписчиков", () => {
+    const a = parseDemographics(DEMO)!;
+    expect(a.age[0]).toEqual({ label: "25-34", share: 57.8 });
+    expect(a.gender.map((g) => g.label)).toEqual(["Мужчины", "Женщины"]);
+    expect(audienceVisible(389, a)).toBe(true);
+    expect(audienceVisible(99, a)).toBe(false);
+    expect(audienceVisible(500, null)).toBe(false);
+    expect(parseDemographics({})).toBeNull();
+  });
+  it("подписчики по дням: из stats[accountId] и из accounts[].stats", () => {
+    expect(parseFollowerSeries({ stats: { acc1: [{ date: "2026-12-02", followers: 5 }, { date: "2026-12-01", followers: 4 }] } }, "acc1")).toEqual([
+      { date: "2026-12-01", followers: 4 }, { date: "2026-12-02", followers: 5 },
+    ]);
+    expect(parseFollowerSeries({ accounts: [{ _id: "acc1", stats: [{ date: "2026-12-01", followerCount: 7 }] }] }, "acc1")).toEqual([{ date: "2026-12-01", followers: 7 }]);
+    expect(parseFollowerSeries(null, "acc1")).toEqual([]);
+  });
+  it("ник: без @, ссылки и регистра; мусор - null", () => {
+    expect(normalizeNick("@Alex.Sergeev_live")).toBe("alex.sergeev_live");
+    expect(normalizeNick("https://www.instagram.com/alex.sergeev_live/")).toBe("alex.sergeev_live");
+    expect(normalizeNick("плохой ник")).toBeNull();
+  });
+  it("данные модели: описание, аудитория, рост подписчиков и время просмотра", () => {
+    const { input } = buildAnalysisInput({ username: "a", followers: 389, reels: [{ ...reels[0]!, avgWatchMs: 4200 }], bio: "Пишу про отношения", audience: parseDemographics(DEMO), growth: [{ date: "2026-12-01", followers: 380 }, { date: "2026-12-10", followers: 389 }] });
+    expect(input).toContain("Описание профиля: «Пишу про отношения»");
+    expect(input).toContain("возраст: 25-34 57.8%");
+    expect(input).toContain("(+9)");
+    expect(input).toContain("ср. время просмотра 4.2 с");
+  });
+});
+
+describe("account-analysis: подключение и доступ (моки, без реального Instagram)", () => {
+  it("«Подключить»: ссылка входа своим ключом, возврат в раздел с ником", async () => {
+    let usedKey = "";
+    const res = await startConnect("u1", deps({ ownKey: async () => "user-own-key", connectUrl: async (k, pid, back) => { usedKey = k; return "https://auth.example/?p=" + pid + "&b=" + encodeURIComponent(back); } }), { username: "@Alex.Sergeev_live", origin: "https://xreels.fun" });
+    expect(res.ok).toBe(true);
+    expect(usedKey).toBe("user-own-key");
+    if (res.ok) expect(decodeURIComponent(res.url)).toContain("https://xreels.fun/cabinet?section=analysis&aa=1&aa_nick=alex.sergeev_live");
+  });
+  it("без своего ключа - no_key (общий ключ сайта не используется, в том числе у владельца)", async () => {
+    const d = deps({ ownKey: async () => null, isAdmin: async () => true });
+    expect(await startConnect("u1", d, { username: "alex", origin: "https://xreels.fun" })).toEqual({ ok: false, error: "no_key" });
+    const v = await loadAnalysisView(d.admin, "u1", d);
+    expect(v.ok && v.keyState).toBe("no_key");
+    expect(await startAnalysis("u1", d)).toEqual({ ok: false, error: "no_key" });
+  });
+  it("без подписки - замок: ни ключ, ни сервис не трогаются", async () => {
+    let touched = false;
+    const d = deps({ access: async () => "subscription", ownKey: async () => { touched = true; return "k"; } });
+    const v = await loadAnalysisView(d.admin, "u1", d);
+    expect(v.ok && v.access).toBe("subscription");
+    expect(touched).toBe(false);
+    expect(await startConnect("u1", d, { username: "alex", origin: "https://xreels.fun" })).toEqual({ ok: false, error: "subscription" });
+    expect(await startAnalysis("u1", d)).toEqual({ ok: false, error: "subscription" });
+  });
+  it("после возврата: аккаунт находится по нику; чужой ник - mismatch", async () => {
+    const writes: Write[] = [];
+    const d = deps({ writes });
+    const ok = await loadAnalysisView(d.admin, "u1", d, { username: "alex.sergeev_live", connectedAccountId: "acc1" });
+    expect(ok.ok && ok.account?.id).toBe("acc1");
+    expect(writes.some((w) => w.op === "upsert" && (w.payload as { status?: string }).status === "connected")).toBe(true);
+    const bad = await loadAnalysisView(d.admin, "u1", d, { username: "other.nick", connectedAccountId: "acc1" });
+    expect(bad.ok && bad.mismatch).toEqual({ connected: "alex.sergeev_live", wanted: "other.nick" });
+    expect(bad.ok && bad.account).toBeNull();
+  });
+  it("описание: из «Памяти», если человек не вставил своё", async () => {
+    const d = deps({ bioSources: async () => ({ memory: "Портрет из памяти", onboarding: "из анкеты" }) });
+    const v = await loadAnalysisView(d.admin, "u1", d, { username: "alex.sergeev_live" });
+    expect(v.ok && v.bio).toEqual({ source: "memory", text: "Портрет из памяти" });
+  });
+});
 
 describe("account-analysis: разбор с моком модели (без реальных вызовов)", () => {
   const prevKey = process.env["OKI_XAI_API_KEY"];
@@ -139,7 +254,7 @@ describe("account-analysis: разбор с моком модели (без ре
     __setXaiTestDeps({ transport: null, paidCheck: null });
   });
 
-  it("сохраняет профиль со ссылками рядом с выводами и вырезает выдуманные", async () => {
+  it("сохраняет профиль со ссылками рядом с выводами, аудиторией и ростом; выдуманные ссылки вырезает", async () => {
     const answer =
       "1. Кто автор и ниша\nАвтор - мемы про отношения (https://www.instagram.com/alex.sergeev_live/).\n" +
       "3. Форматы\nМем про свидание набрал 278 тыс. просмотров (" + R1 + "), монолог - 180 (" + R2 + ").\n" +
@@ -152,20 +267,17 @@ describe("account-analysis: разбор с моком модели (без ре
       },
     });
     const writes: Write[] = [];
-    const deps: AnalysisDeps = {
-      admin: fakeAdmin(writes),
-      access: async () => "ok",
-      fetchReels: async () => ({ state: "ok", reels, followers: 389 }),
-      callModel: realCallModel,
-      now: () => new Date("2026-12-14T00:00:00Z"),
-    };
-    const status = await runAnalysisJob("u1", { id: "acc1", username: "alex.sergeev_live" }, deps);
+    let keyUsed = "";
+    const d = deps({ writes, fetchData: async (k) => { keyUsed = k; return { state: "ok", reels, followers: 389, audience: parseDemographics(DEMO), growth: [] }; } });
+    const status = await runAnalysisJob("u1", { id: "acc1", username: "alex.sergeev_live" }, "user-own-key", d, "Шапка профиля");
     expect(status).toBe("completed");
+    expect(keyUsed).toBe("user-own-key");
     expect(bodies[0]!["model"]).toBe("grok-4.7");
     const input = JSON.stringify(bodies[0]!["messages"]);
     expect(input).toContain(R1);
+    expect(input).toContain("Шапка профиля");
     const done = writes.find((w) => w.op === "update" && (w.payload as { status?: string }).status === "completed")!.payload as {
-      brand_profile: string; stats: { removedUrls: number; citedUrls: number };
+      brand_profile: string; stats: { removedUrls: number; citedUrls: number; audience: unknown; modelFallback: boolean };
     };
     expect(done.brand_profile).toContain("278 тыс. просмотров (" + R1 + ")");
     expect(done.brand_profile).toContain("(https://www.instagram.com/alex.sergeev_live/)");
@@ -173,10 +285,12 @@ describe("account-analysis: разбор с моком модели (без ре
     expect(done.brand_profile.length).toBeLessThanOrEqual(BRAND_PROFILE_MAX);
     expect(done.stats.removedUrls).toBe(1);
     expect(done.stats.citedUrls).toBe(3);
+    expect(done.stats.audience).toBeTruthy();
+    expect(done.stats.modelFallback).toBe(false);
     expect(writes.some((w) => w.table === "account_reels" && w.op === "upsert")).toBe(true);
   });
 
-  it("если модели нет на сервере ИИ - берёт модель по умолчанию", async () => {
+  it("если модели нет на сервере ИИ - берёт модель по умолчанию и это видно", async () => {
     __setXaiTestDeps({
       paidCheck: async () => true,
       transport: async ({ body }) => {
@@ -196,16 +310,10 @@ describe("account-analysis: разбор с моком модели (без ре
     expect(XaiHttpError).toBeDefined();
   });
 
-  it("без рилсов - failed без вызова модели", async () => {
+  it("нет статистики - failed без вызова модели", async () => {
     const writes: Write[] = [];
     let called = false;
-    const status = await runAnalysisJob("u1", { id: "acc1", username: null }, {
-      admin: fakeAdmin(writes),
-      access: async () => "ok",
-      fetchReels: async () => ({ state: "not_connected" }),
-      callModel: async () => { called = true; return { text: "", model: "x" }; },
-      now: () => new Date(),
-    });
+    const status = await runAnalysisJob("u1", { id: "acc1", username: null }, "k", deps({ writes, fetchData: async () => ({ state: "not_connected" }), callModel: async () => { called = true; return { text: "", model: "x" }; } }));
     expect(status).toBe("failed");
     expect(called).toBe(false);
     expect(writes.some((w) => (w.payload as { error?: string }).error === "reels_not_connected")).toBe(true);

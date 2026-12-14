@@ -4,31 +4,41 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { accountKeyOf } from "./account-analysis";
-import type { AccountAnalysisView, StartResult } from "./account-analysis.server";
+import type { AccountAnalysisView, ConnectResult, StartResult } from "./account-analysis.server";
 
-const accountInput = z.object({ accountId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).nullable().optional() });
+const id = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 
 export const getAccountAnalysis = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => accountInput.parse(d ?? {}))
+  .inputValidator((d: unknown) =>
+    z.object({ username: z.string().max(80).nullable().optional(), connectedAccountId: id.nullable().optional() }).parse(d ?? {}),
+  )
   .handler(async ({ data, context }): Promise<AccountAnalysisView> => {
     const s = await import("./account-analysis.server");
-    return s.loadAnalysisView(context.supabase as unknown as SupabaseClient, context.userId, await s.realDeps(), data.accountId);
+    return s.loadAnalysisView(context.supabase as unknown as SupabaseClient, context.userId, await s.realDeps(), {
+      username: data.username, connectedAccountId: data.connectedAccountId,
+    });
+  });
+
+export const connectAnalysisAccount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ username: z.string().max(80), origin: z.string().max(200) }).parse(d))
+  .handler(async ({ data, context }): Promise<ConnectResult> => {
+    const s = await import("./account-analysis.server");
+    return s.startConnect(context.userId, await s.realDeps(), data);
   });
 
 export const startAccountAnalysis = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => accountInput.parse(d ?? {}))
+  .inputValidator((d: unknown) => z.object({ bio: z.string().max(4000).nullable().optional() }).parse(d ?? {}))
   .handler(async ({ data, context }): Promise<StartResult> => {
     const s = await import("./account-analysis.server");
-    return s.startAnalysis(context.userId, await s.realDeps(), { accountId: data.accountId });
+    return s.startAnalysis(context.userId, await s.realDeps(), { bio: data.bio });
   });
 
 export const saveAccountBrandProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
-    z.object({ accountId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/), text: z.string().max(20_000) }).parse(d),
-  )
+  .inputValidator((d: unknown) => z.object({ accountId: id, text: z.string().max(20_000) }).parse(d))
   .handler(async ({ data, context }): Promise<{ ok: true } | { ok: false; error: "too_long" | "bad" | "load" | "subscription" }> => {
     const s = await import("./account-analysis.server");
     if ((await s.realAccess(context.userId)) !== "ok") return { ok: false, error: "subscription" };

@@ -448,6 +448,31 @@ const toAccount = (acc: Account): InstagramAccount => ({
   followers: typeof acc.followersCount === "number" ? acc.followersCount : null,
 });
 
+/** «Разбор аккаунта»: все аккаунты Instagram в профиле (по ключу самого пользователя). */
+export async function profileInstagramAccounts(key: string, profileId: string): Promise<InstagramAccount[]> {
+  return (await profileAccounts(key, profileId, "instagram")).map(toAccount).filter((a) => a.id);
+}
+
+/**
+ * «Разбор аккаунта»: ссылка подключения Instagram обычным потоком (headless=false) - сервис сам показывает
+ * выбор аккаунта и возвращает на redirectUrl с connected=instagram&accountId=…
+ */
+export async function analysisConnectUrl(key: string, profileId: string, redirectUrl: string): Promise<string> {
+  const q = new URLSearchParams({ profileId, redirect_url: redirectUrl, headless: "false" });
+  const { status, body } = await request(key, "/connect/instagram?" + q.toString());
+  if (status !== 200) throw new ConnectUrlError(connectUrlErrorCode(status, body));
+  const url = body["authUrl"];
+  if (typeof url !== "string" || !/^https:\/\//.test(url)) throw new ConnectUrlError("unavailable");
+  return url;
+}
+
+/** «Разбор аккаунта»: подписчики по дням (GET /v1/accounts/follower-stats). null - нет данных или нет доступа. */
+export async function followerStats(key: string, accountId: string, fromDate: string): Promise<unknown> {
+  const q = new URLSearchParams({ accountIds: accountId, fromDate, granularity: "daily" });
+  const { status, body } = await request(key, "/accounts/follower-stats?" + q.toString(), { signal: AbortSignal.timeout(15_000) });
+  return status === 200 ? body : null;
+}
+
 /** Аккаунт платформы в профиле пользователя. null - если такого id в его профиле нет. */
 export async function profileAccount(
   key: string,

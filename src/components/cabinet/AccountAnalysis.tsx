@@ -1,36 +1,41 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ExternalLink, Lock, Plug, RefreshCw, ScanSearch } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ExternalLink, KeyRound, Plug, RefreshCw, ScanSearch } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
+  BIO_MAX,
   BRAND_PROFILE_MAX,
+  audienceVisible,
   chartSeries,
+  fmtWatch,
   linkifyProfile,
+  normalizeNick,
   type AnalysisReel,
-  type ChartPoint,
+  type AudienceEntry,
 } from "@/lib/account-analysis";
-import type { AccountAnalysisView, StartResult } from "@/lib/account-analysis.server";
+import type { AccountAnalysisView, ConnectResult, StartResult } from "@/lib/account-analysis.server";
+import { AnalysisPaywallCard } from "./AnalysisPaywall";
 
 type SaveResult = { ok: true } | { ok: false; error: string };
+type LoadOpts = { username?: string | null; connectedAccountId?: string | null };
 
 export type AccountAnalysisProps = {
-  load: () => Promise<AccountAnalysisView>;
-  start: () => Promise<StartResult>;
+  load: (opts: LoadOpts) => Promise<AccountAnalysisView>;
+  connect: (username: string) => Promise<ConnectResult>;
+  start: (bio: string | null) => Promise<StartResult>;
   save: (accountId: string, text: string) => Promise<SaveResult>;
-  onConnect: () => void;
+  /** Экран подключения (ключ сервиса публикации в «Модулях»). */
+  onOpenKeys: () => void;
   onSubscribe: () => void;
 };
 
+const NICK_KEY = "xr-analysis-nick";
 const fmt = (n: number | null | undefined) => (typeof n === "number" ? n.toLocaleString("ru-RU") : "-");
-const fmtDate = (iso: string | null) => {
-  if (!iso) return "";
-  const d = new Date(iso);
-  return d.toLocaleString("ru-RU", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Moscow" });
-};
+const fmtDate = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleString("ru-RU", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Moscow" }) : "";
 
 const ERROR_TEXT: Record<string, string> = {
-  reels_no_key: "Аккаунт не подключён к публикации. Подключи его заново и запусти разбор.",
   reels_not_connected: "Статистика аккаунта пока недоступна. Как только она появится, запусти разбор снова.",
   reels_pending: "Статистика аккаунта ещё загружается. Попробуй через пару часов.",
   reels_unavailable: "Не получилось забрать рилсы аккаунта. Попробуй позже.",
@@ -44,10 +49,15 @@ const START_ERROR: Record<string, string> = {
   busy: "Разбор уже идёт.",
   cooldown: "Разбор можно запускать раз в сутки.",
   no_account: "Сначала подключи аккаунт Instagram.",
+  no_key: "Сначала добавь ключ в «Модулях».",
   subscription: "Разбор аккаунта доступен по подписке.",
   not_configured: "Настройка разбора не завершена.",
   not_ready: "Раздел ещё настраивается, загляни чуть позже.",
   load: "Не получилось запустить разбор. Попробуй ещё раз.",
+  bad_nick: "Проверь ник: только латиница, цифры, точка и подчёркивание.",
+  bad_origin: "Не получилось начать подключение. Обнови страницу.",
+  limit: "Лимит аккаунтов на твоём ключе исчерпан. Освободи место или расширь его в «Модулях».",
+  unavailable: "Не получилось начать подключение. Попробуй ещё раз.",
 };
 
 /** Текст профиля со ссылками: ссылки кликабельные, открываются в новой вкладке. */
@@ -68,10 +78,11 @@ export function ProfileText({ text }: { text: string }) {
   );
 }
 
-function MetricChart({ title, data, field }: { title: string; data: ChartPoint[]; field: "views" | "reach" | "saved" }) {
-  const has = data.some((d) => typeof d[field] === "number");
+type Point = { label: string; v: number | null };
+function MetricChart({ title, data, testId }: { title: string; data: Point[]; testId: string }) {
+  const has = data.some((d) => typeof d.v === "number");
   return (
-    <div className="min-w-0 rounded-2xl border border-border bg-card p-3" data-testid={"analysis-chart-" + field}>
+    <div className="min-w-0 rounded-2xl border border-border bg-card p-3" data-testid={testId}>
       <p className="text-[13px] font-semibold text-muted-foreground">{title}</p>
       {has ? (
         <div className="mt-2 h-40 w-full min-w-0">
@@ -79,14 +90,14 @@ function MetricChart({ title, data, field }: { title: string; data: ChartPoint[]
             <AreaChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: -12 }}>
               <CartesianGrid stroke="var(--border)" vertical={false} />
               <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} minTickGap={16} />
-              <YAxis tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} width={44}
+              <YAxis tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} width={44} domain={["auto", "auto"]}
                 tickFormatter={(v: number) => (v >= 1000 ? Math.round(v / 1000) + "K" : String(v))} />
               <Tooltip
                 contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: 12, fontSize: 12 }}
                 labelStyle={{ color: "var(--muted-foreground)" }}
                 formatter={(v: unknown) => [fmt(typeof v === "number" ? v : null), title]}
               />
-              <Area type="monotone" dataKey={field} stroke="var(--foreground)" fill="var(--foreground)" fillOpacity={0.08} strokeWidth={2} connectNulls />
+              <Area type="monotone" dataKey="v" stroke="var(--foreground)" fill="var(--foreground)" fillOpacity={0.08} strokeWidth={2} connectNulls />
             </AreaChart>
           </ResponsiveContainer>
         </div>
@@ -97,40 +108,80 @@ function MetricChart({ title, data, field }: { title: string; data: ChartPoint[]
   );
 }
 
+function Bars({ title, rows }: { title: string; rows: AudienceEntry[] }) {
+  if (!rows.length) return null;
+  return (
+    <div className="min-w-0 rounded-2xl border border-border bg-card p-3">
+      <p className="text-[13px] font-semibold text-muted-foreground">{title}</p>
+      <ul className="mt-2 space-y-1.5">
+        {rows.map((r) => (
+          <li key={r.label} className="min-w-0">
+            <div className="flex justify-between gap-2 text-[13px]"><span className="min-w-0 truncate">{r.label}</span><span className="tabular-nums text-muted-foreground">{r.share}%</span></div>
+            <div className="mt-1 h-1.5 rounded-full bg-muted"><div className="h-1.5 rounded-full bg-foreground" style={{ width: Math.min(100, r.share) + "%" }} /></div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function ReelList({ reels }: { reels: AnalysisReel[] }) {
   return (
     <ul className="mt-3 divide-y divide-border rounded-2xl border border-border bg-card" data-testid="analysis-reels">
-      {reels.map((r) => (
-        <li key={r.mediaId} className="min-w-0 p-3">
-          <div className="flex min-w-0 items-start justify-between gap-3">
-            <p className="min-w-0 flex-1 break-words text-[14px] leading-snug">{r.caption ? r.caption.slice(0, 140) : "Без подписи"}</p>
-            {r.permalink && (
-              <a href={r.permalink} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold underline underline-offset-2" aria-label="Открыть рилс">
-                Открыть <ExternalLink className="size-3.5" aria-hidden="true" />
-              </a>
-            )}
-          </div>
-          <p className="mt-1 text-[12px] text-muted-foreground">
-            {r.publishedAt ? new Date(r.publishedAt).toLocaleDateString("ru-RU") + " · " : ""}
-            {fmt(r.views)} просмотров · охват {fmt(r.reach)} · сохранений {fmt(r.saved)}
-          </p>
-        </li>
-      ))}
+      {reels.map((r) => {
+        const watch = fmtWatch(r.avgWatchMs);
+        return (
+          <li key={r.mediaId} className="min-w-0 p-3">
+            <div className="flex min-w-0 items-start justify-between gap-3">
+              <p className={cn("min-w-0 flex-1 break-words text-[14px] leading-snug", !r.caption && "text-muted-foreground")}>{r.caption ? r.caption.slice(0, 140) : "Без подписи"}</p>
+              {r.permalink && (
+                <a href={r.permalink} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold underline underline-offset-2" aria-label="Открыть рилс">
+                  Открыть <ExternalLink className="size-3.5" aria-hidden="true" />
+                </a>
+              )}
+            </div>
+            <p className="mt-1 text-[12px] text-muted-foreground">
+              {r.publishedAt ? new Date(r.publishedAt).toLocaleDateString("ru-RU") + " · " : ""}
+              {fmt(r.views)} просмотров · охват {fmt(r.reach)} · сохранений {fmt(r.saved)}
+              {watch ? " · смотрят в среднем " + watch : ""}
+            </p>
+          </li>
+        );
+      })}
     </ul>
   );
 }
 
-/** Раздел «Разбор аккаунта» (1.457). */
-export function AccountAnalysis({ load, start, save, onConnect, onSubscribe }: AccountAnalysisProps) {
+/** Параметры возврата с подключения: ?aa=1&connected=instagram&accountId=…&aa_nick=… */
+function readReturn(): { accountId: string | null; nick: string | null } | null {
+  if (typeof window === "undefined") return null;
+  const q = new URLSearchParams(window.location.search);
+  if (q.get("aa") !== "1") return null;
+  const acc = q.get("accountId");
+  const res = { accountId: acc && /^[A-Za-z0-9_-]{1,64}$/.test(acc) ? acc : null, nick: normalizeNick(q.get("aa_nick")) };
+  for (const k of ["aa", "aa_nick", "connected", "accountId", "username", "profileId", "error", "platform"]) q.delete(k);
+  const rest = q.toString();
+  window.history.replaceState(window.history.state, "", window.location.pathname + (rest ? "?" + rest : ""));
+  return res;
+}
+
+/** Раздел «Разбор аккаунта» (1.457; с 1.458 - на месте прежнего раздела памяти). */
+export function AccountAnalysis({ load, connect, start, save, onOpenKeys, onSubscribe }: AccountAnalysisProps) {
   const [view, setView] = useState<AccountAnalysisView | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
+  const [nick, setNick] = useState("");
+  const [bio, setBio] = useState("");
+  const ret = useRef<ReturnType<typeof readReturn> | undefined>(undefined);
 
   const refresh = useCallback(() => {
-    load().then(setView).catch(() => setView({ ok: false, error: "load" }));
+    if (ret.current === undefined) ret.current = readReturn();
+    const stored = typeof window !== "undefined" ? window.localStorage.getItem(NICK_KEY) : null;
+    const opts: LoadOpts = { username: ret.current?.nick ?? stored ?? null, connectedAccountId: ret.current?.accountId ?? null };
+    load(opts).then(setView).catch(() => setView({ ok: false, error: "load" }));
   }, [load]);
   useEffect(refresh, [refresh]);
 
@@ -143,13 +194,36 @@ export function AccountAnalysis({ load, start, save, onConnect, onSubscribe }: A
     return () => window.clearInterval(id);
   }, [inProgress, refresh]);
 
-  const series = useMemo(() => chartSeries(data?.reels ?? []), [data?.reels]);
+  const reelPoints = useMemo(() => chartSeries(data?.reels ?? []), [data?.reels]);
+  const stats = data?.analysis?.stats ?? {};
+  const growth = (stats.growth ?? []).map((g) => ({ label: g.date.slice(8, 10) + "." + g.date.slice(5, 7), v: g.followers }));
+  const audience = audienceVisible(stats.followers ?? data?.account?.followers ?? null, stats.audience ?? null) ? stats.audience! : null;
+
+  const doConnect = async () => {
+    const n = normalizeNick(nick);
+    if (!n) return setNote(START_ERROR["bad_nick"]!);
+    setBusy(true);
+    setNote(null);
+    try {
+      window.localStorage.setItem(NICK_KEY, n);
+      const r = await connect(n);
+      if (r.ok) {
+        window.location.assign(r.url);
+        return;
+      }
+      setNote(START_ERROR[r.error] ?? START_ERROR["unavailable"]!);
+    } catch {
+      setNote(START_ERROR["unavailable"]!);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const run = async () => {
     setBusy(true);
     setNote(null);
     try {
-      const r = await start();
+      const r = await start(bio.trim() ? bio.trim() : null);
       if (!r.ok) setNote(START_ERROR[r.error] ?? START_ERROR["load"]!);
       refresh();
     } catch {
@@ -177,11 +251,14 @@ export function AccountAnalysis({ load, start, save, onConnect, onSubscribe }: A
     }
   };
 
+  const hasAnalysis = Boolean(data?.analysis && data.analysis.status !== "connected");
+  const showBioField = data?.bio.source === "none" || data?.bio.source === "own";
+
   return (
     <div className="w-full min-w-0 max-w-[960px]" data-testid="account-analysis">
       <h1 className="text-[32px] leading-tight">Разбор аккаунта</h1>
       <p className="mt-1 text-[15px] text-muted-foreground">
-        xReels один раз разбирает твой Instagram - рилсы, просмотры, охваты и сохранения - и собирает бренд-профиль: что заходит, для кого и каким тоном. Текст можно править.
+        xReels один раз разбирает твой Instagram - рилсы, просмотры, охваты, сохранения и аудиторию - и собирает бренд-профиль: что заходит, для кого и каким тоном. Текст можно править.
       </p>
 
       {!view && <p className="mt-6 text-[15px] text-muted-foreground">Загружаем…</p>}
@@ -192,45 +269,102 @@ export function AccountAnalysis({ load, start, save, onConnect, onSubscribe }: A
         </div>
       )}
 
-      {data && data.access !== "ok" && (
-        <div className="mt-6 rounded-2xl border border-border bg-card p-5" data-testid="analysis-locked">
-          <div className="flex items-center gap-2 text-[17px] font-semibold"><Lock className="size-5" aria-hidden="true" /> Доступно по подписке</div>
-          <p className="mt-2 text-[15px] text-muted-foreground">
-            {data.access === "subscription"
-              ? "Разбор аккаунта входит в подписку. Оформи её - и xReels разберёт твой аккаунт и соберёт бренд-профиль."
-              : "Настройка разбора не завершена. Как только её закончат, раздел заработает."}
-          </p>
-          {data.access === "subscription" && <Button className="mt-4" onClick={onSubscribe}>Оформить подписку</Button>}
+      {data && data.access === "subscription" && <div className="mt-6"><AnalysisPaywallCard onSubscribe={onSubscribe} /></div>}
+      {data && data.access === "not_configured" && (
+        <div className="mt-6 rounded-2xl border border-border bg-card p-5 text-[15px] text-muted-foreground" data-testid="analysis-not-configured">
+          Настройка разбора не завершена. Как только её закончат, раздел заработает.
         </div>
       )}
 
-      {data && data.access === "ok" && !data.account && (
+      {data && data.access === "ok" && data.keyState === "no_key" && (
+        <div className="mt-6 rounded-2xl border border-border bg-card p-5" data-testid="analysis-no-key">
+          <div className="flex items-center gap-2 text-[17px] font-semibold"><KeyRound className="size-5" aria-hidden="true" /> Добавь ключ в «Модули»</div>
+          <p className="mt-2 text-[15px] text-muted-foreground">Разбор работает через твой собственный ключ сервиса публикации. Добавь его в «Модулях» - и возвращайся сюда подключить аккаунт.</p>
+          <Button className="mt-4" onClick={onOpenKeys} data-testid="analysis-open-keys">Добавить ключ</Button>
+        </div>
+      )}
+      {data && data.access === "ok" && data.keyState === "unavailable" && (
+        <div className="mt-6 rounded-2xl border border-border bg-card p-4 text-[15px]">
+          <p>Сервис публикации сейчас не отвечает. Попробуй чуть позже.</p>
+          <Button className="mt-3" variant="outline" onClick={refresh}>Попробовать снова</Button>
+        </div>
+      )}
+
+      {data && data.access === "ok" && data.keyState === "ok" && !data.account && (
         <div className="mt-6 rounded-2xl border border-border bg-card p-5" data-testid="analysis-empty">
           <div className="flex items-center gap-2 text-[17px] font-semibold"><Plug className="size-5" aria-hidden="true" /> Подключи аккаунт</div>
-          <p className="mt-2 text-[15px] text-muted-foreground">Чтобы сделать разбор, подключи свой аккаунт Instagram. Мы только читаем статистику - ничего не публикуем без тебя.</p>
-          <Button className="mt-4" onClick={onConnect}>Подключи аккаунт</Button>
+          <p className="mt-2 text-[15px] text-muted-foreground">Введи ник своего Instagram и нажми «Подключить». Мы только читаем статистику - ничего не публикуем без тебя.</p>
+          {data.mismatch && (
+            <p className="mt-2 text-[14px]" role="status" data-testid="analysis-mismatch">
+              Подключился @{data.mismatch.connected}, а ты вводил @{data.mismatch.wanted}. Проверь ник или войди в нужный аккаунт.
+            </p>
+          )}
+          <div className="mt-4 flex min-w-0 flex-col gap-2 sm:flex-row">
+            <input
+              value={nick}
+              onChange={(e) => setNick(e.target.value)}
+              placeholder="ник в Instagram, например alex.sergeev"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              className="min-h-11 w-full min-w-0 flex-1 rounded-xl border border-border bg-background px-3 text-[16px] outline-none focus:border-foreground"
+              data-testid="analysis-nick"
+              aria-label="Ник в Instagram"
+            />
+            <Button onClick={doConnect} disabled={busy || !nick.trim()} className="min-h-11 shrink-0" data-testid="analysis-connect">Подключить</Button>
+          </div>
+          {note && <p className="mt-2 text-[14px] text-muted-foreground" role="status">{note}</p>}
         </div>
       )}
 
-      {data && data.access === "ok" && data.account && (
+      {data && data.access === "ok" && data.keyState === "ok" && data.account && (
         <>
-          <div className="mt-6 flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4">
-            <div className="min-w-0">
-              <p className="break-words text-[15px] font-semibold">Instagram {data.account.username ? "@" + data.account.username : ""}</p>
-              <p className="mt-0.5 text-[13px] text-muted-foreground" data-testid="analysis-status">
-                {inProgress
-                  ? "Разбираем аккаунт - это займёт пару минут."
-                  : status === "completed"
-                    ? "Разбор от " + fmtDate(data.analysis?.analyzedAt ?? null) + (data.analysis?.nextAt ? ". Обновить можно после " + fmtDate(data.analysis.nextAt) : "")
-                    : status === "failed"
-                      ? errorText(data.analysis?.error ?? null)
-                      : "Разбора ещё не было."}
-              </p>
+          <div className="mt-6 rounded-2xl border border-border bg-card p-4">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="break-words text-[15px] font-semibold">Instagram {data.account.username ? "@" + data.account.username : ""}</p>
+                <p className="mt-0.5 text-[13px] text-muted-foreground" data-testid="analysis-status">
+                  {inProgress
+                    ? "Разбираем аккаунт - это займёт пару минут."
+                    : status === "completed"
+                      ? "Разбор от " + fmtDate(data.analysis?.analyzedAt ?? null) + (data.analysis?.nextAt ? ". Обновить можно после " + fmtDate(data.analysis.nextAt) : "")
+                      : status === "failed"
+                        ? errorText(data.analysis?.error ?? null)
+                        : "Аккаунт подключён, разбора ещё не было."}
+                </p>
+                {data.analysis?.model && (
+                  <p className="mt-0.5 text-[12px] text-muted-foreground" data-testid="analysis-model-note">
+                    Только для владельца: модель {data.analysis.model}{data.analysis.stats.modelFallback ? " (запасная)" : ""}
+                  </p>
+                )}
+              </div>
+              <Button onClick={run} disabled={busy || inProgress || Boolean(data.analysis?.nextAt) || !data.persistable} className="shrink-0" data-testid="analysis-run">
+                {inProgress ? <RefreshCw className="size-4 animate-spin" aria-hidden="true" /> : hasAnalysis ? <RefreshCw className="size-4" aria-hidden="true" /> : <ScanSearch className="size-4" aria-hidden="true" />}
+                {hasAnalysis ? "Обновить разбор" : "Запустить разбор"}
+              </Button>
             </div>
-            <Button onClick={run} disabled={busy || inProgress || Boolean(data.analysis?.nextAt) || !data.persistable} className="shrink-0" data-testid="analysis-run">
-              {inProgress ? <RefreshCw className="size-4 animate-spin" aria-hidden="true" /> : data.analysis ? <RefreshCw className="size-4" aria-hidden="true" /> : <ScanSearch className="size-4" aria-hidden="true" />}
-              {data.analysis ? "Обновить разбор" : "Запустить разбор"}
-            </Button>
+            {!inProgress && !data.analysis?.nextAt && (
+              <div className="mt-4">
+                {data.bio.source === "memory" || data.bio.source === "onboarding" ? (
+                  <p className="text-[13px] text-muted-foreground" data-testid="analysis-bio-auto">Описание профиля возьмём из того, что ты уже рассказал о себе.</p>
+                ) : null}
+                {showBioField && (
+                  <>
+                    <label htmlFor="analysis-bio" className="text-[13px] font-semibold text-muted-foreground">Вставь описание из шапки своего профиля (по желанию)</label>
+                    <textarea
+                      id="analysis-bio"
+                      value={bio}
+                      placeholder={data.bio.source === "own" ? data.bio.text : "Например: пишу короткие ролики про отношения после 30"}
+                      onChange={(e) => setBio(e.target.value.slice(0, BIO_MAX))}
+                      rows={3}
+                      maxLength={BIO_MAX}
+                      className="mt-1 w-full min-w-0 resize-y rounded-xl border border-border bg-background p-3 text-[16px] outline-none focus:border-foreground"
+                      data-testid="analysis-bio"
+                    />
+                  </>
+                )}
+              </div>
+            )}
           </div>
           {note && <p className="mt-2 text-[14px] text-muted-foreground" role="status">{note}</p>}
 
@@ -259,7 +393,7 @@ export function AccountAnalysis({ load, start, save, onConnect, onSubscribe }: A
                   aria-label="Бренд-профиль"
                 />
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                  <span className={cn("text-[13px] tabular-nums", draft.length >= BRAND_PROFILE_MAX ? "text-foreground" : "text-muted-foreground")} data-testid="analysis-counter">
+                  <span className="text-[13px] tabular-nums text-muted-foreground" data-testid="analysis-counter">
                     {draft.length.toLocaleString("ru-RU")}/{BRAND_PROFILE_MAX.toLocaleString("ru-RU")}
                   </span>
                   <div className="flex gap-2">
@@ -271,16 +405,28 @@ export function AccountAnalysis({ load, start, save, onConnect, onSubscribe }: A
             )}
           </section>
 
+          {audience && (
+            <section className="mt-8" data-testid="analysis-audience">
+              <h2 className="text-[20px] font-semibold">Аудитория</h2>
+              <div className="mt-3 grid min-w-0 grid-cols-1 gap-3 md:grid-cols-3">
+                <Bars title="Возраст" rows={audience.age} />
+                <Bars title="Пол" rows={audience.gender} />
+                <Bars title="Города" rows={audience.city} />
+              </div>
+            </section>
+          )}
+
           <section className="mt-8">
             <h2 className="text-[20px] font-semibold">Статистика рилсов</h2>
             {data.reels.length ? (
               <div className="mt-3 grid min-w-0 grid-cols-1 gap-3 md:grid-cols-3">
-                <MetricChart title="Просмотры" data={series} field="views" />
-                <MetricChart title="Охват" data={series} field="reach" />
-                <MetricChart title="Сохранения" data={series} field="saved" />
+                <MetricChart title="Просмотры" testId="analysis-chart-views" data={reelPoints.map((p) => ({ label: p.label, v: p.views }))} />
+                <MetricChart title="Охват" testId="analysis-chart-reach" data={reelPoints.map((p) => ({ label: p.label, v: p.reach }))} />
+                <MetricChart title="Сохранения" testId="analysis-chart-saved" data={reelPoints.map((p) => ({ label: p.label, v: p.saved }))} />
+                {growth.length > 1 && <MetricChart title="Подписчики по дням" testId="analysis-chart-followers" data={growth} />}
               </div>
             ) : (
-              <p className="mt-2 text-[15px] text-muted-foreground">Графики появятся после разбора: здесь будут просмотры, охваты и сохранения по датам.</p>
+              <p className="mt-2 text-[15px] text-muted-foreground">Графики появятся после разбора: просмотры, охваты, сохранения и подписчики по датам.</p>
             )}
           </section>
 

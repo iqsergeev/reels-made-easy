@@ -1,12 +1,13 @@
 /**
- * «Разбор аккаунта» на сервере: доступ, запуск (раз в сутки), сбор рилсов из сервиса публикации, вызов модели и запись итога.
- * Модель зовём тем же серверным путём, что и OKI (ai-client.server.ts: ключ и релей уже настроены на сервере сайта).
- * Ключи нигде не логируем; в базу и наружу уходят только коды ошибок.
+ * «Разбор аккаунта» на сервере (1.457, 1.458): доступ, подключение и данные - ТОЛЬКО своим ключом сервиса публикации
+ * (у всех, включая владельца: общий ключ сайта для разборов не используется), разбор раз в сутки, вызов модели, запись итога.
+ * Модель зовём тем же серверным путём, что и OKI (ai-client.server.ts). Ключи нигде не логируем и клиенту не отдаём.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   ANALYSIS_MODEL,
   ANALYSIS_REELS_STORED,
+  BIO_MAX,
   accountKeyOf,
   analysisGate,
   analysisInstructions,
@@ -14,52 +15,77 @@ import {
   effectiveStatus,
   finalizeBrandProfile,
   followersFromAnalytics,
+  normalizeNick,
   parseAnalyticsPosts,
+  parseDemographics,
+  parseFollowerSeries,
   sortReelsDesc,
   summarizeReels,
   validateBrandProfile,
   type AnalysisReel,
-  type AnalysisRow,
   type AnalysisStatus,
+  type Audience,
+  type FollowerPoint,
 } from "./account-analysis";
 
 export type AnalysisAccess = "ok" | "subscription" | "not_configured";
-export type AnalysisAccount = { id: string; username: string | null };
+export type AnalysisAccount = { id: string; username: string | null; followers?: number | null };
+export type BioSource = "own" | "memory" | "onboarding" | "none";
+
+export type AnalysisStats = {
+  reels?: number | null; views?: number | null; reach?: number | null; saved?: number | null;
+  medianViews?: number | null; followers?: number | null; citedUrls?: number | null; removedUrls?: number | null;
+  audience?: Audience | null; growth?: FollowerPoint[] | null; modelFallback?: boolean | null;
+};
 
 export type AccountAnalysisView =
   | { ok: false; error: "load" }
   | {
       ok: true;
       access: AnalysisAccess;
+      /** no_key - своего ключа сервиса публикации нет; unavailable - сервис не ответил. */
+      keyState: "ok" | "no_key" | "unavailable";
       account: AnalysisAccount | null;
+      /** Подключился другой аккаунт, чем ник, который ввёл человек. */
+      mismatch: { connected: string; wanted: string } | null;
       persistable: boolean;
+      bio: { source: BioSource; text: string };
       analysis: {
-        status: AnalysisStatus;
+        status: AnalysisStatus | "connected";
         brandProfile: string;
         error: string | null;
         analyzedAt: string | null;
         nextAt: string | null;
-        stats: Record<string, number | null>;
+        stats: AnalysisStats;
+        /** Только владельцу: какая модель ответила и была ли это запасная. */
+        model: string | null;
       } | null;
       reels: AnalysisReel[];
     };
 
 export type ModelCall = (p: { userId: string; instructions: string; input: string }) => Promise<{ text: string; model: string }>;
-export type ReelsFetch = (userId: string, accountId: string) => Promise<
-  { state: "ok"; reels: AnalysisReel[]; followers: number | null } | { state: "no_key" | "not_connected" | "pending" | "unavailable" }
->;
+export type FetchedData =
+  | { state: "ok"; reels: AnalysisReel[]; followers: number | null; audience: Audience | null; growth: FollowerPoint[] }
+  | { state: "not_connected" | "pending" | "unavailable" };
+export type Workspace = { profileId: string; accounts: AnalysisAccount[] };
 
 export type AnalysisDeps = {
   admin: SupabaseClient;
   access: (userId: string) => Promise<AnalysisAccess>;
-  fetchReels: ReelsFetch;
+  isAdmin: (userId: string) => Promise<boolean>;
+  /** Свой ключ пользователя (Vault). Общий ключ сайта сюда не попадает. */
+  ownKey: (userId: string) => Promise<string | null>;
+  workspace: (key: string, userId: string) => Promise<Workspace>;
+  connectUrl: (key: string, profileId: string, redirectUrl: string) => Promise<string>;
+  fetchData: (key: string, account: AnalysisAccount) => Promise<FetchedData>;
+  bioSources: (userId: string) => Promise<{ memory: string | null; onboarding: string | null }>;
   callModel: ModelCall;
   now: () => Date;
 };
 
 function missingTable(error: { code?: string | null; message?: string | null } | null | undefined): boolean {
   if (!error) return false;
-  return ["PGRST205", "42P01"].includes(error.code ?? "") || /does not exist|could not find the table/i.test(error.message ?? "");
+  return ["PGRST205", "42P01", "42703", "PGRST204"].includes(error.code ?? "") || /does not exist|could not find/i.test(error.message ?? "");
 }
 
 /** Доступ - та же проверка, что у OKI (подписка или владелец, ключ ИИ на сервере). */
@@ -69,7 +95,7 @@ export async function realAccess(userId: string): Promise<AnalysisAccess> {
   return block ?? "ok";
 }
 
-/** Модель разбора; если сервер ИИ её не знает (400/404) - модель по умолчанию. */
+/** Модель разбора; если сервер ИИ её не знает (400/404) - модель по умолчанию (это видно в stats.modelFallback). */
 export const realCallModel: ModelCall = async ({ userId, instructions, input }) => {
   const ai = await import("./ai-client.server");
   const messages = [
@@ -90,88 +116,203 @@ export const realCallModel: ModelCall = async ({ userId, instructions, input }) 
   }
 };
 
-/** Рилсы аккаунта: до 3 страниц по 50 за последний год. */
-export const realFetchReels: ReelsFetch = async (userId, accountId) => {
-  const { zernioKeyOf } = await import("./zernio-key.server");
-  const { listAccountAnalytics, zernioMetricsState } = await import("./zernio.server");
-  const key = await zernioKeyOf(userId);
-  if (!key) return { state: "no_key" };
+/** Рилсы (до 3 страниц по 50 за год), демография и подписчики по дням - своим ключом. */
+export async function realFetchData(key: string, account: AnalysisAccount): Promise<FetchedData> {
+  const z = await import("./zernio.server");
   const fromDate = new Date(Date.now() - 365 * 24 * 3600_000).toISOString().slice(0, 10);
   const reels: AnalysisReel[] = [];
-  let followers: number | null = null;
+  let followers: number | null = account.followers ?? null;
   for (let page = 1; page <= 3; page++) {
-    const res = await listAccountAnalytics(key, accountId, { page, limit: 50, fromDate });
-    const state = zernioMetricsState(res.status, res.body);
+    const res = await z.listAccountAnalytics(key, account.id, { page, limit: 50, fromDate });
+    const state = z.zernioMetricsState(res.status, res.body);
     if (state !== "ok") {
       if (page === 1) return { state: state === "pending" ? "pending" : state === "not_connected" ? "not_connected" : "unavailable" };
       break;
     }
-    followers = followers ?? followersFromAnalytics(res.body, accountId);
+    followers = followers ?? followersFromAnalytics(res.body, account.id);
     reels.push(...parseAnalyticsPosts(res.body));
     const pages = Number((res.body["pagination"] as { pages?: unknown } | undefined)?.pages ?? 1);
     if (!Number.isFinite(pages) || page >= pages || reels.length >= ANALYSIS_REELS_STORED) break;
   }
-  return { state: "ok", reels: sortReelsDesc(reels).slice(0, ANALYSIS_REELS_STORED), followers };
-};
+  const since = new Date(Date.now() - 90 * 24 * 3600_000).toISOString().slice(0, 10);
+  const [demo, growth] = await Promise.all([
+    z.instagramDemographics(key, account.id).catch(() => null),
+    z.followerStats(key, account.id, since).catch(() => null),
+  ]);
+  return {
+    state: "ok",
+    reels: sortReelsDesc(reels).slice(0, ANALYSIS_REELS_STORED),
+    followers,
+    audience: parseDemographics(demo),
+    growth: parseFollowerSeries(growth, account.id),
+  };
+}
 
 export async function realDeps(): Promise<AnalysisDeps> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  return { admin: supabaseAdmin as unknown as SupabaseClient, access: realAccess, fetchReels: realFetchReels, callModel: realCallModel, now: () => new Date() };
+  const admin = supabaseAdmin as unknown as SupabaseClient;
+  return {
+    admin,
+    access: realAccess,
+    isAdmin: async (userId) => {
+      try {
+        const { loadUserFeatures } = await import("./user-features");
+        return (await loadUserFeatures(admin, userId)).admin;
+      } catch {
+        return false;
+      }
+    },
+    ownKey: async (userId) => {
+      const { loadUserZernioKey } = await import("./zernio-key.server");
+      return loadUserZernioKey(userId, admin);
+    },
+    workspace: async (key, userId) => {
+      const z = await import("./zernio.server");
+      const profileId = await z.ensureUserProfile(key, userId);
+      const accounts = await z.profileInstagramAccounts(key, profileId);
+      return { profileId, accounts: accounts.map((a) => ({ id: a.id, username: a.username || null, followers: a.followers })) };
+    },
+    connectUrl: async (key, profileId, redirectUrl) => (await import("./zernio.server")).analysisConnectUrl(key, profileId, redirectUrl),
+    fetchData: realFetchData,
+    bioSources: async (userId) => {
+      const [mem, prof] = await Promise.all([
+        admin.from("author_profiles" as never).select("memory_portrait").eq("user_id", userId).maybeSingle(),
+        admin.from("profiles").select("about").eq("user_id", userId).maybeSingle(),
+      ]);
+      const m = (mem.data as { memory_portrait?: string | null } | null)?.memory_portrait?.trim() || null;
+      const o = (prof.data as { about?: string | null } | null)?.about?.trim() || null;
+      return { memory: m, onboarding: o };
+    },
+    callModel: realCallModel,
+    now: () => new Date(),
+  };
 }
 
-/** Основной Instagram человека (или выбранный из его списка). */
-export async function pickAccount(admin: SupabaseClient, userId: string, accountId?: string | null | undefined): Promise<AnalysisAccount | null> {
-  const { loadSocialAccounts } = await import("./social-accounts.server");
-  const { items } = await loadSocialAccounts(admin, userId);
-  const ig = items.filter((i) => i.platform === "instagram");
-  const hit = (accountId ? ig.find((i) => i.id === accountId) : null) ?? ig.find((i) => i.primary) ?? ig[0];
-  return hit ? { id: hit.id, username: hit.username || null } : null;
-}
-
-const ROW_COLS = "status, brand_profile, error, model, started_at, analyzed_at, updated_at, stats";
+type Row = {
+  account_key: string; username: string | null; bio: string | null;
+  status: AnalysisStatus | "connected"; brand_profile: string | null; error: string | null; model: string | null;
+  started_at: string | null; analyzed_at: string | null; updated_at: string | null; stats: AnalysisStats | null;
+};
+const ROW_COLS = "account_key, username, bio, status, brand_profile, error, model, started_at, analyzed_at, updated_at, stats";
 
 type ReelRow = {
   media_id: string; permalink: string | null; caption: string | null; published_at: string | null;
-  views: number | null; reach: number | null; saved: number | null; likes: number | null; comments: number | null; shares: number | null;
+  views: number | null; reach: number | null; saved: number | null; likes: number | null; comments: number | null; shares: number | null; avg_watch_ms: number | null;
 };
-
+const n = (v: number | null) => (v === null || v === undefined ? null : Number(v));
 const toReel = (r: ReelRow): AnalysisReel => ({
   mediaId: r.media_id, permalink: r.permalink, caption: r.caption ?? "", publishedAt: r.published_at,
-  views: r.views === null ? null : Number(r.views), reach: r.reach === null ? null : Number(r.reach),
-  saved: r.saved === null ? null : Number(r.saved), likes: r.likes === null ? null : Number(r.likes),
-  comments: r.comments === null ? null : Number(r.comments), shares: r.shares === null ? null : Number(r.shares),
+  views: n(r.views), reach: n(r.reach), saved: n(r.saved), likes: n(r.likes), comments: n(r.comments), shares: n(r.shares), avgWatchMs: n(r.avg_watch_ms),
 });
 
-/** Экран: доступ, аккаунт, разбор и рилсы. Платный экран - только при access ok. */
-export async function loadAnalysisView(db: SupabaseClient, userId: string, deps: AnalysisDeps, accountId?: string | null | undefined): Promise<AccountAnalysisView> {
+const accountIdOf = (key: string) => key.replace(/^instagram:/, "");
+
+async function latestRow(admin: SupabaseClient, userId: string): Promise<{ row: Row | null; missing: boolean }> {
+  const { data, error } = await admin.from("account_analyses").select(ROW_COLS).eq("user_id", userId).order("updated_at", { ascending: false }).limit(1);
+  if (missingTable(error)) return { row: null, missing: true };
+  return { row: ((data ?? []) as Row[])[0] ?? null, missing: false };
+}
+
+async function markConnected(admin: SupabaseClient, userId: string, acc: AnalysisAccount): Promise<void> {
+  const { error } = await admin.from("account_analyses").upsert(
+    { user_id: userId, account_key: accountKeyOf("instagram", acc.id), username: acc.username, status: "connected" },
+    { onConflict: "user_id,account_key", ignoreDuplicates: true },
+  );
+  if (error) console.error("[account-analysis] connect mark failed", error.code ?? "error");
+  else await admin.from("account_analyses").update({ updated_at: new Date().toISOString() }).eq("user_id", userId).eq("account_key", accountKeyOf("instagram", acc.id));
+}
+
+/** Какой аккаунт разбираем: только из рабочего пространства самого пользователя (его ключ). */
+async function resolveAccount(
+  deps: AnalysisDeps,
+  userId: string,
+  ws: Workspace,
+  row: Row | null,
+  opts: { username?: string | null | undefined; connectedAccountId?: string | null | undefined },
+): Promise<{ account: AnalysisAccount | null; mismatch: { connected: string; wanted: string } | null }> {
+  const wanted = normalizeNick(opts.username);
+  if (opts.connectedAccountId) {
+    const acc = ws.accounts.find((a) => a.id === opts.connectedAccountId);
+    if (acc) {
+      const got = normalizeNick(acc.username);
+      if (wanted && got && wanted !== got) return { account: null, mismatch: { connected: got, wanted } };
+      await markConnected(deps.admin, userId, acc);
+      return { account: acc, mismatch: null };
+    }
+  }
+  if (row) {
+    const acc = ws.accounts.find((a) => a.id === accountIdOf(row.account_key));
+    if (acc) return { account: acc, mismatch: null };
+  }
+  if (wanted) {
+    const acc = ws.accounts.find((a) => normalizeNick(a.username) === wanted);
+    if (acc) {
+      await markConnected(deps.admin, userId, acc);
+      return { account: acc, mismatch: null };
+    }
+  }
+  return { account: null, mismatch: null };
+}
+
+function bioOf(row: Row | null, src: { memory: string | null; onboarding: string | null }): { source: BioSource; text: string } {
+  if (row?.bio?.trim()) return { source: "own", text: row.bio.trim() };
+  if (src.memory) return { source: "memory", text: src.memory.slice(0, BIO_MAX) };
+  if (src.onboarding) return { source: "onboarding", text: src.onboarding.slice(0, BIO_MAX) };
+  return { source: "none", text: "" };
+}
+
+/** Экран: доступ, ключ, аккаунт, разбор и рилсы. Без подписки - только замок (ни ключа, ни сервиса не трогаем). */
+export async function loadAnalysisView(
+  db: SupabaseClient,
+  userId: string,
+  deps: AnalysisDeps,
+  opts: { username?: string | null | undefined; connectedAccountId?: string | null | undefined } = {},
+): Promise<AccountAnalysisView> {
+  const base = { mismatch: null, persistable: true, bio: { source: "none" as BioSource, text: "" }, analysis: null, reels: [] as AnalysisReel[] };
   try {
     const access = await deps.access(userId);
-    const account = await pickAccount(deps.admin, userId, accountId);
-    if (access !== "ok" || !account) return { ok: true, access, account, persistable: true, analysis: null, reels: [] };
-    const key = accountKeyOf("instagram", account.id);
+    if (access !== "ok") return { ok: true, access, keyState: "ok", account: null, ...base };
+    const key = await deps.ownKey(userId);
+    if (!key) return { ok: true, access, keyState: "no_key", account: null, ...base };
+    const { row, missing } = await latestRow(deps.admin, userId);
+    if (missing) return { ok: true, access, keyState: "ok", account: null, ...base, persistable: false };
+    let ws: Workspace;
+    try {
+      ws = await deps.workspace(key, userId);
+    } catch {
+      return { ok: true, access, keyState: "unavailable", account: null, ...base };
+    }
+    const { account, mismatch } = await resolveAccount(deps, userId, ws, row, opts);
+    const [src, isAdmin] = await Promise.all([deps.bioSources(userId).catch(() => ({ memory: null, onboarding: null })), deps.isAdmin(userId)]);
+    if (!account) return { ok: true, access, keyState: "ok", account: null, ...base, mismatch, bio: bioOf(null, src) };
+    const akey = accountKeyOf("instagram", account.id);
     const [a, r] = await Promise.all([
-      db.from("account_analyses").select(ROW_COLS).eq("user_id", userId).eq("account_key", key).maybeSingle(),
-      db.from("account_reels").select("media_id, permalink, caption, published_at, views, reach, saved, likes, comments, shares")
-        .eq("user_id", userId).eq("account_key", key).order("published_at", { ascending: false }).limit(ANALYSIS_REELS_STORED),
+      db.from("account_analyses").select(ROW_COLS).eq("user_id", userId).eq("account_key", akey).maybeSingle(),
+      db.from("account_reels").select("media_id, permalink, caption, published_at, views, reach, saved, likes, comments, shares, avg_watch_ms")
+        .eq("user_id", userId).eq("account_key", akey).order("published_at", { ascending: false }).limit(ANALYSIS_REELS_STORED),
     ]);
-    if (missingTable(a.error) || missingTable(r.error)) return { ok: true, access, account, persistable: false, analysis: null, reels: [] };
     if (a.error || r.error) return { ok: false, error: "load" };
-    const row = a.data as AnalysisRow | null;
+    const cur = a.data as Row | null;
     const now = deps.now();
-    const gate = analysisGate(row, now);
+    const gate = cur && cur.status !== "connected" ? analysisGate(cur as Parameters<typeof analysisGate>[0], now) : { ok: true as const };
+    const eff = cur && cur.status !== "connected" ? effectiveStatus(cur as Parameters<typeof effectiveStatus>[0], now) : null;
     return {
       ok: true,
       access,
+      keyState: "ok",
       account,
+      mismatch,
       persistable: true,
-      analysis: row
+      bio: bioOf(cur, src),
+      analysis: cur
         ? {
-            status: effectiveStatus(row, now) ?? row.status,
-            brandProfile: row.brand_profile ?? "",
-            error: effectiveStatus(row, now) === "failed" ? (row.error ?? "stale") : null,
-            analyzedAt: row.analyzed_at,
+            status: cur.status === "connected" ? "connected" : (eff ?? cur.status),
+            brandProfile: cur.brand_profile ?? "",
+            error: eff === "failed" ? (cur.error ?? "stale") : null,
+            analyzedAt: cur.analyzed_at,
             nextAt: gate.ok ? null : gate.nextAt,
-            stats: (row.stats ?? {}) as Record<string, number | null>,
+            stats: (cur.stats ?? {}) as AnalysisStats,
+            model: isAdmin ? cur.model : null,
           }
         : null,
       reels: ((r.data ?? []) as ReelRow[]).map(toReel),
@@ -182,22 +323,40 @@ export async function loadAnalysisView(db: SupabaseClient, userId: string, deps:
   }
 }
 
-export type StartResult =
-  | { ok: true; status: "queued" }
-  | { ok: false; error: "subscription" | "not_configured" | "no_account" | "busy" | "cooldown" | "not_ready" | "load"; nextAt?: string | null };
+export type ConnectResult = { ok: true; url: string } | { ok: false; error: "subscription" | "not_configured" | "no_key" | "bad_nick" | "bad_origin" | "limit" | "unavailable" };
+
+/** «Подключить»: ссылка на вход в Instagram через сервис публикации - своим ключом, профиль создаётся сам. */
+export async function startConnect(userId: string, deps: AnalysisDeps, p: { username: string; origin: string }): Promise<ConnectResult> {
+  const access = await deps.access(userId);
+  if (access !== "ok") return { ok: false, error: access };
+  const nick = normalizeNick(p.username);
+  if (!nick) return { ok: false, error: "bad_nick" };
+  const { isAllowedOrigin } = await import("./instagram-connect");
+  if (!isAllowedOrigin(p.origin)) return { ok: false, error: "bad_origin" };
+  const key = await deps.ownKey(userId);
+  if (!key) return { ok: false, error: "no_key" };
+  try {
+    const ws = await deps.workspace(key, userId);
+    const back = p.origin.replace(/\/+$/, "") + "/cabinet?section=analysis&aa=1&aa_nick=" + encodeURIComponent(nick);
+    return { ok: true, url: await deps.connectUrl(key, ws.profileId, back) };
+  } catch (e) {
+    const code = e && typeof e === "object" && "code" in e ? String((e as { code: unknown }).code) : "";
+    return { ok: false, error: code === "limit" ? "limit" : "unavailable" };
+  }
+}
 
 async function setRow(admin: SupabaseClient, userId: string, key: string, patch: Record<string, unknown>): Promise<void> {
   const { error } = await admin.from("account_analyses").update({ ...patch, updated_at: new Date().toISOString() }).eq("user_id", userId).eq("account_key", key);
   if (error) console.error("[account-analysis] row update failed", error.code ?? "error");
 }
 
-/** Сам разбор: рилсы → база → модель → бренд-профиль. Ошибка - status failed с кодом. */
-export async function runAnalysisJob(userId: string, account: AnalysisAccount, deps: AnalysisDeps): Promise<AnalysisStatus> {
+/** Сам разбор: данные → база → модель → бренд-профиль. Ошибка - status failed с кодом. */
+export async function runAnalysisJob(userId: string, account: AnalysisAccount, zkey: string, deps: AnalysisDeps, bio: string | null = null): Promise<AnalysisStatus> {
   const key = accountKeyOf("instagram", account.id);
   const admin = deps.admin;
   try {
     await setRow(admin, userId, key, { status: "running" });
-    const got = await deps.fetchReels(userId, account.id);
+    const got = await deps.fetchData(zkey, account);
     if (got.state !== "ok") {
       await setRow(admin, userId, key, { status: "failed", error: "reels_" + got.state });
       return "failed";
@@ -208,7 +367,7 @@ export async function runAnalysisJob(userId: string, account: AnalysisAccount, d
         got.reels.map((r) => ({
           user_id: userId, account_key: key, media_id: r.mediaId, permalink: r.permalink, caption: r.caption || null,
           published_at: r.publishedAt, views: r.views, reach: r.reach, saved: r.saved, likes: r.likes,
-          comments: r.comments, shares: r.shares, fetched_at: fetchedAt,
+          comments: r.comments, shares: r.shares, avg_watch_ms: r.avgWatchMs ?? null, fetched_at: fetchedAt,
         })),
         { onConflict: "user_id,account_key,media_id" },
       );
@@ -218,20 +377,23 @@ export async function runAnalysisJob(userId: string, account: AnalysisAccount, d
       await setRow(admin, userId, key, { status: "failed", error: "no_reels" });
       return "failed";
     }
-    const { input, allowed } = buildAnalysisInput({ username: account.username, followers: got.followers, reels: got.reels });
+    const { input, allowed } = buildAnalysisInput({
+      username: account.username, followers: got.followers, reels: got.reels, bio, audience: got.audience, growth: got.growth,
+    });
     const res = await deps.callModel({ userId, instructions: analysisInstructions(), input });
     const fin = finalizeBrandProfile(res.text, allowed);
     if (fin.text.trim().length < 200) {
       await setRow(admin, userId, key, { status: "failed", error: "empty_answer", model: res.model });
       return "failed";
     }
+    const stats: AnalysisStats = {
+      ...summarizeReels(got.reels, got.followers),
+      citedUrls: fin.cited, removedUrls: fin.removed,
+      audience: got.audience, growth: got.growth.length ? got.growth : null,
+      modelFallback: res.model !== ANALYSIS_MODEL,
+    };
     await setRow(admin, userId, key, {
-      status: "completed",
-      error: null,
-      model: res.model,
-      brand_profile: fin.text,
-      analyzed_at: deps.now().toISOString(),
-      stats: { ...summarizeReels(got.reels, got.followers), citedUrls: fin.cited, removedUrls: fin.removed },
+      status: "completed", error: null, model: res.model, brand_profile: fin.text, analyzed_at: deps.now().toISOString(), stats,
     });
     return "completed";
   } catch (e) {
@@ -242,25 +404,43 @@ export async function runAnalysisJob(userId: string, account: AnalysisAccount, d
   }
 }
 
-/** Запуск: доступ, аккаунт, атомарный claim (раз в сутки), разбор в фоне. */
+export type StartResult =
+  | { ok: true; status: "queued" }
+  | { ok: false; error: "subscription" | "not_configured" | "no_key" | "no_account" | "busy" | "cooldown" | "not_ready" | "load"; nextAt?: string | null };
+
+/** Запуск: доступ, свой ключ, аккаунт из своего пространства, атомарный claim (раз в сутки), разбор в фоне. */
 export async function startAnalysis(
   userId: string,
   deps: AnalysisDeps,
-  opts: { accountId?: string | null | undefined; wait?: boolean | undefined } = {},
+  opts: { bio?: string | null | undefined; wait?: boolean | undefined } = {},
 ): Promise<StartResult> {
   const access = await deps.access(userId);
   if (access !== "ok") return { ok: false, error: access };
-  const account = await pickAccount(deps.admin, userId, opts.accountId);
+  const zkey = await deps.ownKey(userId);
+  if (!zkey) return { ok: false, error: "no_key" };
+  const { row, missing } = await latestRow(deps.admin, userId);
+  if (missing) return { ok: false, error: "not_ready" };
+  if (!row) return { ok: false, error: "no_account" };
+  let ws: Workspace;
+  try {
+    ws = await deps.workspace(zkey, userId);
+  } catch {
+    return { ok: false, error: "load" };
+  }
+  const account = ws.accounts.find((a) => a.id === accountIdOf(row.account_key));
   if (!account) return { ok: false, error: "no_account" };
-  const key = accountKeyOf("instagram", account.id);
-  const { data: prev, error: prevErr } = await deps.admin.from("account_analyses").select(ROW_COLS).eq("user_id", userId).eq("account_key", key).maybeSingle();
-  if (missingTable(prevErr)) return { ok: false, error: "not_ready" };
-  const gate = analysisGate((prev as AnalysisRow | null) ?? null, deps.now());
-  if (!gate.ok) return { ok: false, error: gate.reason, nextAt: gate.nextAt };
-  const { data: claimed, error } = await deps.admin.rpc("account_analysis_claim", { p_user: userId, p_key: key, p_username: account.username });
+  if (row.status !== "connected") {
+    const gate = analysisGate(row as Parameters<typeof analysisGate>[0], deps.now());
+    if (!gate.ok) return { ok: false, error: gate.reason, nextAt: gate.nextAt };
+  }
+  const ownBio = typeof opts.bio === "string" ? opts.bio.trim().slice(0, BIO_MAX) : "";
+  if (ownBio) await setRow(deps.admin, userId, row.account_key, { bio: ownBio });
+  const { data: claimed, error } = await deps.admin.rpc("account_analysis_claim", { p_user: userId, p_key: row.account_key, p_username: account.username });
   if (error) return { ok: false, error: missingTable(error) ? "not_ready" : "load" };
   if (!claimed) return { ok: false, error: "busy" };
-  const job = runAnalysisJob(userId, account, deps);
+  const src = await deps.bioSources(userId).catch(() => ({ memory: null, onboarding: null }));
+  const bio = bioOf({ ...row, bio: ownBio || row.bio }, src).text || null;
+  const job = runAnalysisJob(userId, account, zkey, deps, bio);
   if (opts.wait) await job;
   else void job;
   return { ok: true, status: "queued" };

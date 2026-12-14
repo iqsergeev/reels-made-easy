@@ -652,7 +652,7 @@ export const en: CabinetDict = {
       plus: "Add a video",
       chipsLabel: "Quick actions",
       chipVideo: "Drop your video",
-      chipUnpack: "Update memory",
+      chipUnpack: "Account analysis",
       chipCalendar: "Open the calendar",
       pathHint: "The order is simple: first memory - I build your profile, then backing videos in the Workshop - reels are built on them.",
       planTitle: (price: string) => `xReels subscription - ${price} a month`,

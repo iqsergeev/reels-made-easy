@@ -652,6 +652,13 @@
       "when": 1795034000093,
       "tag": "0093_account_analysis",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1795034000094,
+      "tag": "0094_account_analysis_connect",
+      "breakpoints": true
     }
   ]
 }

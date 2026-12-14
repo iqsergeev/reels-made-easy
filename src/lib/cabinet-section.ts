@@ -29,8 +29,9 @@ export function isCabinetSection(value: unknown): value is CabinetSection {
 export function parseCabinetSection(search: string): CabinetSection | null {
   const raw = search.startsWith("?") ? search.slice(1) : search;
   const value = new URLSearchParams(raw).get(CABINET_SECTION_PARAM);
-  if (isCabinetSection(value)) return value;
-  return value ? (SECTION_ALIASES[value] ?? null) : null;
+  const section = isCabinetSection(value) ? value : value ? (SECTION_ALIASES[value] ?? null) : null;
+  // «Распаковки» как раздела больше нет (1.458): старые ?section=unpack | niche | direction | memory открывают «Разбор аккаунта».
+  return section === "unpack" ? "analysis" : section;
 }
 
 /** Собирает новый search: без раздела параметр убираем, остальные (?payment=, ?day= и т.д.) сохраняем. */
@@ -96,12 +97,12 @@ export function wantsSubscriptionBlock(search: string, hash = ""): boolean {
 /** Старые адреса раздела «Ниша» / «Направление». */
 export function isLegacyNicheSectionParam(search: string): boolean {
   const raw = search.startsWith("?") ? search.slice(1) : search;
-  return ["niche", "direction"].includes(new URLSearchParams(raw).get(CABINET_SECTION_PARAM) ?? "");
+  return ["niche", "direction", "unpack", "memory"].includes(new URLSearchParams(raw).get(CABINET_SECTION_PARAM) ?? "");
 }
 
 /** Канонический адрес: ?section=unpack, остальные параметры сохраняем. */
 export function unpackSectionUrl(pathname: string, search: string): string {
-  return `${pathname}${cabinetSectionSearch(search, "unpack")}`;
+  return `${pathname}${cabinetSectionSearch(search, "analysis")}`;
 }
 
 /** Канонический адрес «Оплаты и подписки»: ?section=billing без якоря, остальные параметры сохраняем. */

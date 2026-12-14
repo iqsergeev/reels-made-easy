@@ -270,6 +270,7 @@ function resizeComposerInput(el: HTMLTextAreaElement | null, max = 128) {
 
 export function AssistantChat({
   onOpenSection,
+  onOpenAnalysis,
   onOpenCapability,
   onPickSubscription,
   onOpenCalendarDay,
@@ -281,6 +282,8 @@ export function AssistantChat({
   podlozhkaApi,
 }: {
   onOpenSection?: ((id: ChatSectionId) => void) | undefined;
+  /** Кнопка под полем ввода (1.458): «Разбор аккаунта» - раздел или заглушка подписки. Чат и его API не трогает. */
+  onOpenAnalysis?: (() => void) | undefined;
   /** Карточка «Возможностей» под стартовым экраном: открыть редактор вида или модуль, платную генерацию не запускает. */
   onOpenCapability?: ((route: CapabilityRoute) => void) | undefined;
   /** «Выбрать подписку» в заглушке: экран подписки поверх чата. Нет - открывается раздел «Подписка». */
@@ -1258,7 +1261,7 @@ export function AssistantChat({
                     <button
                       type="button"
                       data-testid="assistant-start-unpack"
-                      onClick={unpack.open}
+                      onClick={onOpenAnalysis ?? unpack.open}
                       className="flex min-h-12 w-full min-w-0 cursor-pointer items-center gap-3 rounded-2xl px-3 text-left text-[16px] text-muted-foreground transition-colors hover:bg-[var(--chat-btn)] hover:text-foreground"
                     >
                       <ScanSearch className="size-5 shrink-0" strokeWidth={1.5} aria-hidden="true" />

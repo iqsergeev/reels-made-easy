@@ -193,7 +193,7 @@ describe("страница /presentation", () => {
   it("новые слайды про уникальность, модули и OKI стоят в логичных местах", () => {
     const uniqueness = PRESENTATION_SLIDES.find((s) => s.id === "uniqueness")!;
     expect(uniqueness.title).toBe("Концепция уникальности");
-    expect(uniqueness.points.join(" ")).toMatch(/Распаковка/);
+    expect(uniqueness.points.join(" ")).toMatch(/Разбор аккаунта/);
     expect(uniqueness.points.join(" ")).toMatch(/Цех/);
     expect(uniqueness.points.join(" ")).toMatch(/Автопилот/);
     expect(uniqueness.points.join(" ")).toMatch(/OKI/);
