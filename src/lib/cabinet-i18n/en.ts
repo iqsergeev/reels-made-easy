@@ -120,6 +120,8 @@ export const en: CabinetDict = {
   },
 
   stats: {
+    exampleReelsTitle: "Reels for the period",
+    exampleNote: "Section example: the numbers here are examples, not real data.",
     stubTitle: "This section is in development. Opening soon",
     title: "Statistics",
     lead: "Numbers for the reels published in the selected period. Updated every hour.",
@@ -1459,6 +1461,32 @@ export const en: CabinetDict = {
     paidUntil: (date) => `Plan active until ${date}`,
     daysLeft: (n) => (n > 0 ? `${n} ${n === 1 ? "day" : "days"} left` : "Expires today"),
     renew: "Renew",
+  },
+
+  trendsPage: {
+    title: "Trending",
+    lead: "Reels that are gaining views right now. See what works in your niche and get ideas for your own reels.",
+    exampleNote: "Sample selection: the reels and numbers here are examples, not real data.",
+    niche: "Niche",
+    platform: "Platform",
+    period: "Period",
+    views: "Views",
+    niches: {
+      all: "All",
+      business: "Business",
+      humor: "Humor",
+      beauty: "Beauty",
+      food: "Food",
+      sport: "Sport",
+      education: "Education",
+    },
+    platforms: { all: "All", instagram: "Instagram", tiktok: "TikTok" },
+    periodDays: (n: number) => `${n} ${n === 1 ? "day" : "days"}`,
+    viewsAny: "Any",
+    viewsFrom: (v: string) => `${v}+`,
+    viral: "viral",
+    daysAgo: (n: number) => (n === 1 ? "yesterday" : `${n} days ago`),
+    empty: "No examples match these filters yet. Try another niche or period.",
   },
 
   myContent: {

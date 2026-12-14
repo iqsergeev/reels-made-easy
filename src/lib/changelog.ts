@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.481",
+    date: "2026-12-15",
+    bullets: {
+      ru: [
+        "В меню «Медиаплан» и «В тренде» поменялись местами: «Медиаплан» теперь сразу после «Моего контента».",
+        "У пунктов «В тренде» и «Статистика» в меню появилась пометка «Скоро».",
+        "В «Статистике» и «В тренде» сверху плашка «Раздел в разработке. Скоро откроем», а под ней можно прокрутить затемнённое превью раздела. В разделе «В тренде» это карточки роликов с меткой «вирал» и фильтры, пока на примерах.",
+      ],
+      en: [
+        "Media plan and Trending swapped places in the menu: Media plan now comes right after My content.",
+        "Trending and Statistics now have a Soon label in the menu.",
+        "Statistics and Trending show the note This section is in development at the top, and below it you can scroll a dimmed preview of the section. Trending shows reel cards with a viral label and filters, using examples for now.",
+      ],
+    },
+  },
+  {
     version: "1.480",
     date: "2026-12-15",
     bullets: {
