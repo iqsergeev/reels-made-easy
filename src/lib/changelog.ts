@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.463",
+    date: "2026-12-14",
+    bullets: {
+      ru: [
+        "Тумблер «Делать все подложки на автопилоте» в «Видео с подложкой» теперь сохраняется: после обновления страницы он остаётся включённым, а «Сделать со всеми подложками» включается вместе с ним.",
+      ],
+      en: [
+        "The «Make all backings on autopilot» switch in «Video with a backing» is now saved: it stays on after a page refresh, and «Use all backings» turns on with it.",
+      ],
+    },
+  },
+  {
     version: "1.462",
     date: "2026-12-14",
     bullets: {
