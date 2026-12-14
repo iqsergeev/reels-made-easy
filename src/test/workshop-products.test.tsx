@@ -18,7 +18,7 @@ const wrap = (node: React.ReactNode) => render(<LangProvider initialLang="ru" in
 describe("workshop products row", () => {
   it("title «Цех» and 5 chips in order, no section subtitle, no «Все продукты»", () => {
     wrap(<WorkshopProductSwitcher value="backing" />);
-    expect(screen.getByRole("heading", { name: "Цех" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Производство" })).toBeTruthy();
     expect(screen.queryByTestId("workshop-section-name")).toBeNull();
     const ids = screen.getAllByRole("button").map((b) => b.getAttribute("data-testid"));
     expect(ids).toEqual(WORKSHOP_PRODUCTS.map((p) => `workshop-chip-${p}`));

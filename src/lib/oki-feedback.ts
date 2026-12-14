@@ -29,7 +29,7 @@ export const FEEDBACK_SECTIONS = [
 export type FeedbackSection = (typeof FEEDBACK_SECTIONS)[number];
 
 export const SECTION_LABEL_RU: Record<FeedbackSection, string> = {
-  studio: "Цех",
+  studio: "Производство",
   library: "Мой контент",
   chat: "Чат",
   unpack: "Память",
@@ -46,7 +46,7 @@ export const SECTION_LABEL_RU: Record<FeedbackSection, string> = {
 };
 
 export const SECTION_LABEL_EN: Record<FeedbackSection, string> = {
-  studio: "Workshop",
+  studio: "Production",
   library: "My content",
   chat: "Chat",
   unpack: "Memory",

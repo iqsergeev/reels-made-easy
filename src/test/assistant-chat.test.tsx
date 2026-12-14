@@ -130,7 +130,8 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     await waitFor(() => expect(screen.getByTestId("assistant-feed").textContent).toMatch(/Добр|На связи|Тут|Я тут|А вот и я|Ага, здесь|Слушаю|Привет|О, привет/));
     const feed = screen.getByTestId("assistant-feed").textContent ?? "";
     expect(feed).not.toContain("Спрашивай что угодно про платформу - подскажу, где что находится и что делать дальше. Начни");
-    expect(feed).toContain("Цех");
+    expect(feed).toContain("Производств");
+    expect(feed).not.toMatch(/[Цц]ех/);
     expect(feed).not.toMatch(/сначала заполни память|потом отвечу на всё/i);
     expect(feed).not.toMatch(/[—–]/);
   });

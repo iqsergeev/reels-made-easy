@@ -51,7 +51,7 @@ export function CapabilitiesBlock({ onOpen }: { onOpen: (route: CapabilityRoute)
     <section
       data-testid="capabilities"
       aria-labelledby="capabilities-title"
-      className="mx-auto w-full min-w-0 max-w-[1040px] px-4 pb-10 pt-6 sm:pt-10"
+      className="mx-auto w-full min-w-0 max-w-[1040px] px-4 pb-10 pt-6 sm:pt-10 max-lg:pt-2 max-lg:[@media(max-height:740px)]:pt-0"
     >
       <h2 id="capabilities-title" className="font-display text-[26px] font-bold leading-tight tracking-tight sm:text-[32px]">
         {T.title}

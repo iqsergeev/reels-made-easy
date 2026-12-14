@@ -237,13 +237,13 @@ export const addWorkshopDrafts = createServerFn({ method: "POST" })
       .neq("status", "built");
     if (countError) {
       return missingTable(countError)
-        ? { ok: false, error: "Цех ещё обновляется. Попробуй через пару минут.", code: "not_ready" }
+        ? { ok: false, error: "Производство ещё обновляется. Попробуй через пару минут.", code: "not_ready" }
         : { ok: false, error: "Не удалось добавить заготовки. Попробуй ещё раз." };
     }
     if ((count ?? 0) + data.items.length > WORKSHOP_DRAFTS_MAX) {
       return {
         ok: false,
-        error: `В цехе можно держать до ${WORKSHOP_DRAFTS_MAX} заготовок. Собери или удали лишние.`,
+        error: `В производстве можно держать до ${WORKSHOP_DRAFTS_MAX} заготовок. Собери или удали лишние.`,
         code: "limit",
       };
     }
@@ -270,7 +270,7 @@ export const addWorkshopDrafts = createServerFn({ method: "POST" })
     }
     if (data.items.some((it) => it.codeWord.trim())) await syncCodeWordBots(db, userId);
     const list = await loadDrafts(db, userId);
-    return list.ok ? list : { ok: false, error: "Не удалось обновить цех. Обнови страницу." };
+    return list.ok ? list : { ok: false, error: "Не удалось обновить производство. Обнови страницу." };
   });
 
 const updateSchema = z.object({

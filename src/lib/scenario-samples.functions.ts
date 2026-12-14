@@ -201,7 +201,7 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
     if ((count ?? 0) + data.items.length > WORKSHOP_DRAFTS_MAX) {
       return {
         ok: false,
-        error: `В цехе можно держать до ${WORKSHOP_DRAFTS_MAX} заготовок. Собери или удали лишние.`,
+        error: `В производстве можно держать до ${WORKSHOP_DRAFTS_MAX} заготовок. Собери или удали лишние.`,
       };
     }
     const { generateSampleScenarios } = await import("./scenario-samples.server");
@@ -265,7 +265,7 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
       .neq("status", "built")
       .order("created_at", { ascending: false })
       .limit(WORKSHOP_DRAFTS_MAX + 40);
-    if (listError) return { ok: false, error: "Не удалось обновить цех. Обнови страницу." };
+    if (listError) return { ok: false, error: "Не удалось обновить производство. Обнови страницу." };
     return { ok: true, drafts: ((list ?? []) as WorkshopDraftRow[]).map(draftFromRow) };
   });
 

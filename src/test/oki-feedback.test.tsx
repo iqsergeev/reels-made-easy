@@ -92,7 +92,7 @@ describe("тексты вопросов", () => {
   });
   it("в «Чате» вопрос точечный по разделу, где человек только что был", () => {
     const q = feedbackQuestion("chat", "ru", "studio");
-    expect(q.text).toContain("«Цех»");
+    expect(q.text).toContain("«Производство»");
     expect(q.section).toBe("studio");
     expect(feedbackQuestion("chat", "ru", null).text).toContain("xReels");
     expect(feedbackQuestion("chat", "ru", "chat").text).toContain("xReels");

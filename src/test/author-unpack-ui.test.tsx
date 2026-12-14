@@ -120,7 +120,7 @@ describe("память: старт интервью (1.243)", () => {
     expect(screen.getByTestId("oki-hello").textContent).toContain("Начнём - ответь на первый вопрос ниже");
     expect(screen.getByTestId("oki-hello").textContent).not.toContain("Давай за 5 минут познакомимся");
     expect(screen.getByTestId("unpack-why").textContent).toBe(
-      "Порядок такой: сначала память - я собираю твой профиль, потом подложки в «Цехе». На подложках пишутся тексты и собираются ролики под тебя и твоих клиентов, а не общие шаблоны.",
+      "Порядок такой: сначала память - я собираю твой профиль, потом подложки в «Производстве». На подложках пишутся тексты и собираются ролики под тебя и твоих клиентов, а не общие шаблоны.",
     );
     expect(screen.getByTestId("unpack-why").textContent).not.toMatch(/\d|—/);
     expect(await screen.findByTestId("oki-question")).toHaveTextContent(firstQ);

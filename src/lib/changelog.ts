@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.460",
+    date: "2026-12-14",
+    bullets: {
+      ru: [
+        "Старое название раздела больше нигде не встречается: в вопросе OKI об обратной связи, в подсказках, приветствиях и следующих заданиях теперь «Производство» - вкладка в «Моём контенте».",
+        "На стартовом экране чата на телефоне под карточкой подписки больше нет большого пустого места: заголовок «Возможности xReels» и верх карточек видны сразу, и понятно, что страницу можно листать.",
+      ],
+      en: [
+        "The old section name is gone everywhere: OKI's feedback question, hints, greetings and next tasks now say «Production» - the tab in «My content».",
+        "On the chat start screen on a phone there is no longer a big empty space under the subscription card: the «xReels capabilities» heading and the top of the cards are visible right away, hinting that the page scrolls.",
+      ],
+    },
+  },
+  {
     version: "1.459",
     date: "2026-12-14",
     bullets: {

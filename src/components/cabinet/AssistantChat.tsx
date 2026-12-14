@@ -1177,6 +1177,8 @@ export function AssistantChat({
             <div
               className={cn(
                 "relative isolate flex min-h-[100cqh] w-full min-w-0 items-center overflow-hidden px-4",
+                // 1.460: на телефоне стартовый блок по высоте содержимого - «Возможности xReels» видны уже на первом экране.
+                "max-lg:min-h-0 max-lg:items-start",
               )}
               // Идёт голосовой разговор: панель OKI стоит сверху, стартовый экран опускается под неё и не перекрывается.
               style={okiVoiceOpen ? { paddingTop: "var(--oki-bar-space, 0px)" } : undefined}
@@ -1190,7 +1192,7 @@ export function AssistantChat({
               />
               <section
                 data-testid="assistant-start"
-                className="mx-auto flex w-full min-w-0 max-w-[760px] flex-col items-center gap-5 py-8 text-center sm:py-10"
+                className="mx-auto flex w-full min-w-0 max-w-[760px] flex-col items-center gap-5 py-8 text-center sm:py-10 max-lg:gap-3 max-lg:pb-0 max-lg:pt-1 max-lg:[@media(max-height:740px)]:gap-1"
               >
                 {/* Живое лицо OKI над заголовком: фиксированный размер, вокруг ничего не сдвигается. */}
                 {/* Макет: мордочка OKI вместо буквы «O» - «[морда]KI». Отдельного лица над заголовком больше нет. */}
@@ -1395,8 +1397,8 @@ export function AssistantChat({
                   <OkiFace state="idle" size={32} label="OKI" />
                   <div className={BOT_CARD}>
                     {oki.started
-                      ? "Это OKI. Мы не закончили знакомство - осталось пару вопросов, и я соберу твой профиль. Потом - подложки в «Цехе»: на них собираются ролики."
-                      : "Если захочешь, познакомимся: сначала память - несколько простых вопросов о тебе и твоих клиентах, потом подложки в «Цехе». Так ролики получаются под тебя."}
+                      ? "Это OKI. Мы не закончили знакомство - осталось пару вопросов, и я соберу твой профиль. Потом - подложки в «Производстве»: на них собираются ролики."
+                      : "Если захочешь, познакомимся: сначала память - несколько простых вопросов о тебе и твоих клиентах, потом подложки в «Производстве». Так ролики получаются под тебя."}
                   </div>
                 </div>
                 <div className="flex min-w-0 flex-wrap gap-2 pl-10">
