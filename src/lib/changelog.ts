@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.476",
+    date: "2026-12-15",
+    bullets: {
+      ru: [
+        "Ключ для автопостинга: на экране подключения теперь пошаговая инструкция, как получить ключ - что это такое, как зарегистрироваться, где создать ключ и куда его вставить.",
+        "В инструкции есть прямые ссылки на регистрацию и на страницу создания ключа.",
+      ],
+      en: [
+        "Autoposting key: the connect screen now has a step-by-step guide on how to get the key - what it is, how to sign up, where to create the key and where to paste it.",
+        "The guide has direct links to sign-up and to the key creation page.",
+      ],
+    },
+  },
+  {
     version: "1.475",
     date: "2026-12-15",
     bullets: {
