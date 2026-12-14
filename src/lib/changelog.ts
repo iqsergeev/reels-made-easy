@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.471",
+    date: "2026-12-14",
+    bullets: {
+      ru: ["В «Мой контент» → «Производство» карточка «Экспертное видео» перенесена в конец списка «Что создаём?»."],
+      en: ["In «My content» → «Production», the «Expert video» card moved to the end of the «What are we creating?» list."],
+    },
+  },
+  {
     version: "1.470",
     date: "2026-12-14",
     bullets: {
