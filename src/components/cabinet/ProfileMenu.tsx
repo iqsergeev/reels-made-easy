@@ -205,6 +205,13 @@ export function ProfileMenu({
         onCloseAutoFocus={(event) => {
           event.preventDefault();
         }}
+        // Тач в WebKit (iPhone/iPad): после касания браузер шлёт совместимое mousedown и переносит фокус на аватар.
+        // Radix считал это кликом снаружи и сразу закрывал меню. Фокус на самом аватаре меню не закрывает;
+        // повторное нажатие на аватар закрывает его как обычно, через переключатель.
+        onFocusOutside={(event) => {
+          const target = event.detail.originalEvent.target as HTMLElement | null;
+          if (target?.closest?.('[data-testid="profile-menu-trigger"],[data-testid="profile-avatar-header"]')) event.preventDefault();
+        }}
       >
         {/* Аватар с именем и почтой в шапке меню - тоже кнопка: ведёт в «Мой аккаунт». */}
         <DropdownMenuItem

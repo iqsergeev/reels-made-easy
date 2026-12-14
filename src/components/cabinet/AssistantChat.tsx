@@ -1406,14 +1406,14 @@ export function AssistantChat({
                     type="button"
                     onClick={unpack.open}
                     data-testid="assistant-oki-start"
-                    className="min-h-11 max-w-full cursor-pointer rounded-full bg-foreground px-4 py-2 text-left text-[14px] font-medium text-background transition-opacity hover:opacity-90"
+                    className="min-h-10 max-w-full cursor-pointer rounded-full bg-foreground px-3.5 py-1.5 text-left text-[13px] font-medium text-background transition-opacity hover:opacity-90"
                   >
                     {oki.started ? "Продолжить заполнение памяти" : "Заполнить память"}
                   </button>
                   <button
                     type="button"
                     onClick={() => setOki(null)}
-                    className="min-h-11 cursor-pointer rounded-full px-3 py-2 text-[14px] text-muted-foreground transition-colors hover:text-foreground"
+                    className="min-h-10 cursor-pointer rounded-full px-3 py-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
                   >
                     {A.hintLater}
                   </button>
@@ -1478,7 +1478,7 @@ export function AssistantChat({
                           type="button"
                           data-testid="chat-limit-mcp-button"
                           onClick={() => onOpenSection?.("mcp")}
-                          className="min-h-11 max-w-full cursor-pointer rounded-full bg-foreground px-4 py-2 text-left text-[14px] font-medium text-background transition-colors hover:opacity-90"
+                          className="min-h-10 max-w-full cursor-pointer rounded-full bg-foreground px-3.5 py-1.5 text-left text-[13px] font-medium text-background transition-colors hover:opacity-90"
                         >
                           {A.mcpButton}
                         </button>
@@ -1502,7 +1502,7 @@ export function AssistantChat({
                           data-testid="oki-act-self"
                           disabled={busy}
                           onClick={() => send(t.okiAct.self)}
-                          className="min-h-11 max-w-full cursor-pointer rounded-full border border-border bg-background px-4 py-2 text-left text-[14px] font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+                          className="min-h-10 max-w-full cursor-pointer rounded-full border border-border bg-background px-3.5 py-1.5 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
                         >
                           {t.okiAct.self}
                         </button>
@@ -1511,7 +1511,7 @@ export function AssistantChat({
                           data-testid="oki-act-oki"
                           disabled={busy}
                           onClick={() => send(t.okiAct.oki)}
-                          className="min-h-11 max-w-full cursor-pointer rounded-full bg-foreground px-4 py-2 text-left text-[14px] font-medium text-background transition-colors hover:opacity-90 disabled:opacity-50"
+                          className="min-h-10 max-w-full cursor-pointer rounded-full bg-foreground px-3.5 py-1.5 text-left text-[13px] font-medium text-background transition-colors hover:opacity-90 disabled:opacity-50"
                         >
                           {t.okiAct.oki}
                         </button>
@@ -1562,7 +1562,7 @@ export function AssistantChat({
                       disabled={busy}
                       data-chip={chip.kind === "section" ? `section:${chip.section}` : "ask"}
                       className={cn(
-                        "min-h-11 max-w-full cursor-pointer whitespace-normal break-words rounded-full px-4 py-2 text-left text-[14px] font-medium transition-colors disabled:opacity-50",
+                        "min-h-10 max-w-full cursor-pointer whitespace-normal break-words rounded-full px-3.5 py-1.5 text-left text-[13px] font-medium transition-colors disabled:opacity-50",
                         i === 0
                           ? "bg-foreground text-background hover:opacity-90"
                           : "border border-border bg-background text-foreground hover:bg-muted",
@@ -1574,7 +1574,7 @@ export function AssistantChat({
                   <button
                     type="button"
                     onClick={closeHint}
-                    className="min-h-11 cursor-pointer rounded-full px-3 py-2 text-[14px] text-muted-foreground transition-colors hover:text-foreground"
+                    className="min-h-10 cursor-pointer rounded-full px-3 py-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
                   >
                     {A.hintLater}
                   </button>
@@ -1677,7 +1677,7 @@ function OkiBlockCard({
               type="button"
               onClick={onPick}
               data-testid="oki-block-pick"
-              className="inline-flex min-h-11 max-w-full cursor-pointer items-center rounded-full bg-foreground px-5 py-2 text-left text-[15px] font-medium text-background transition-opacity hover:opacity-90"
+              className="inline-flex min-h-10 max-w-full cursor-pointer items-center rounded-full bg-foreground px-4 py-1.5 text-left text-[13px] font-medium text-background transition-opacity hover:opacity-90"
             >
               {labels.pick}
             </button>
@@ -1685,7 +1685,7 @@ function OkiBlockCard({
               type="button"
               onClick={onMore}
               data-testid="oki-block-more"
-              className="inline-flex min-h-11 max-w-full cursor-pointer items-center rounded-full border border-border px-5 py-2 text-left text-[15px] font-medium text-foreground transition-colors hover:bg-muted"
+              className="inline-flex min-h-10 max-w-full cursor-pointer items-center rounded-full border border-border px-4 py-1.5 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-muted"
             >
               {labels.more}
             </button>
@@ -1695,7 +1695,7 @@ function OkiBlockCard({
             type="button"
             onClick={onSetup}
             data-testid="oki-block-setup"
-            className="inline-flex min-h-11 max-w-full cursor-pointer items-center rounded-full bg-foreground px-5 py-2 text-left text-[15px] font-medium text-background transition-opacity hover:opacity-90"
+            className="inline-flex min-h-10 max-w-full cursor-pointer items-center rounded-full bg-foreground px-4 py-1.5 text-left text-[13px] font-medium text-background transition-opacity hover:opacity-90"
           >
             {labels.setup}
           </button>
@@ -1730,14 +1730,14 @@ function BackingsNudgeCard({ onAdd, onClose }: { onAdd: () => void; onClose: () 
           type="button"
           onClick={onAdd}
           data-testid="assistant-backings-nudge-add"
-          className="min-h-11 max-w-full cursor-pointer rounded-full bg-foreground px-4 py-2 text-left text-[14px] font-medium text-background transition-opacity hover:opacity-90"
+          className="min-h-10 max-w-full cursor-pointer rounded-full bg-foreground px-3.5 py-1.5 text-left text-[13px] font-medium text-background transition-opacity hover:opacity-90"
         >
           {BACKINGS_NUDGE_RU.add}
         </button>
         <button
           type="button"
           onClick={onClose}
-          className="min-h-11 cursor-pointer rounded-full px-3 py-2 text-[14px] text-muted-foreground transition-colors hover:text-foreground"
+          className="min-h-10 cursor-pointer rounded-full px-3 py-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
         >
           {BACKINGS_NUDGE_RU.later}
         </button>

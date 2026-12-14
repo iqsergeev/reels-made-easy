@@ -8,9 +8,9 @@ import type { CapabilityRoute } from "@/lib/capabilities";
 const BOT_CARD =
   "max-w-[88%] break-words rounded-[20px] px-4 py-3 text-[13px] leading-[1.6] chat-bot-bubble text-foreground";
 const primary =
-  "min-h-11 max-w-full cursor-pointer rounded-full bg-foreground px-4 py-2 text-left text-[14px] font-medium text-background transition-opacity hover:opacity-90";
+  "min-h-10 max-w-full cursor-pointer rounded-full bg-foreground px-3.5 py-1.5 text-left text-[13px] font-medium text-background transition-opacity hover:opacity-90";
 const secondary =
-  "min-h-11 max-w-full cursor-pointer rounded-full border border-border bg-background px-4 py-2 text-left text-[14px] font-medium text-foreground transition-colors hover:bg-muted";
+  "min-h-10 max-w-full cursor-pointer rounded-full border border-border bg-background px-3.5 py-1.5 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-muted";
 
 function Msg({ children, testId }: { children: ReactNode; testId: string }) {
   return (

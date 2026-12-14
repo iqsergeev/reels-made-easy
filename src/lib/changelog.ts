@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.469",
+    date: "2026-12-14",
+    bullets: {
+      ru: [
+        "Кнопки ответов в чате OKI («Сделай за меня», «Оформить подписку» и другие) стали меньше и подходят к новому размеру текста.",
+        "Меню профиля по аватару на iPhone и iPad больше не закрывается сразу после нажатия.",
+      ],
+      en: [
+        "Reply buttons in the OKI chat («Do it for me», «Get a subscription» and others) are smaller and match the new text size.",
+        "The profile menu opened from the avatar on iPhone and iPad no longer closes right after a tap.",
+      ],
+    },
+  },
+  {
     version: "1.468",
     date: "2026-12-14",
     bullets: {

@@ -128,7 +128,7 @@ export function OkiSalesCard({
               update((m) => markInterest(m, Date.now()));
               setPhase("details");
             }}
-            className="min-h-11 max-w-full cursor-pointer rounded-full bg-foreground px-4 py-2 text-left text-[14px] font-medium text-background transition-opacity hover:opacity-90"
+            className="min-h-10 max-w-full cursor-pointer rounded-full bg-foreground px-3.5 py-1.5 text-left text-[13px] font-medium text-background transition-opacity hover:opacity-90"
           >
             {chips.more}
           </button>
@@ -139,7 +139,7 @@ export function OkiSalesCard({
               update((m) => snoozeSales(m, Date.now()));
               setPhase("later");
             }}
-            className="min-h-11 cursor-pointer rounded-full px-3 py-2 text-[14px] text-muted-foreground transition-colors hover:text-foreground"
+            className="min-h-10 cursor-pointer rounded-full px-3 py-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
           >
             {chips.later}
           </button>
@@ -152,7 +152,7 @@ export function OkiSalesCard({
               type="button"
               data-testid="oki-sales-open"
               onClick={onOpenSubscription}
-              className="min-h-11 max-w-full cursor-pointer rounded-full bg-foreground px-4 py-2 text-left text-[14px] font-medium text-background transition-opacity hover:opacity-90"
+              className="min-h-10 max-w-full cursor-pointer rounded-full bg-foreground px-3.5 py-1.5 text-left text-[13px] font-medium text-background transition-opacity hover:opacity-90"
             >
               {chips.open}
             </button>
@@ -164,7 +164,7 @@ export function OkiSalesCard({
               update((m) => snoozeSales(m, Date.now()));
               setPhase("later");
             }}
-            className="min-h-11 cursor-pointer rounded-full px-3 py-2 text-[14px] text-muted-foreground transition-colors hover:text-foreground"
+            className="min-h-10 cursor-pointer rounded-full px-3 py-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
           >
             {chips.notYet}
           </button>
