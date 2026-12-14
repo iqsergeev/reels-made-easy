@@ -125,7 +125,7 @@ describe("сервер: закрытый автопилот не работае�
     const { loadAutopilotFlag } = await import("@/lib/gallery-autopilot.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const flag = await loadAutopilotFlag(supabaseAdmin as never, "u1");
-    expect(flag).toEqual({ available: true, enabled: false, unlocked: false, planOnly: false });
+    expect(flag).toEqual({ available: true, enabled: false, unlocked: false, planOnly: false, autoPublish: false });
     expect(tables.rpc).toContain("autopilot_unlocked");
   });
 

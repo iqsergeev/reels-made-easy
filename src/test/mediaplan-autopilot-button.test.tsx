@@ -13,7 +13,7 @@ import { ru } from "@/lib/cabinet-i18n/ru";
 
 afterEach(cleanup);
 
-const HINT = "Автопилот сам собирает ролики из твоих подложек и ставит их в медиаплан - публикуешь ты";
+const HINT = "Автопилот собирает ролики из подложек, ставит в медиаплан и, если включено, сам публикует";
 
 function renderCalendar(extra: Partial<React.ComponentProps<typeof AutopostCalendar>> = {}) {
   render(

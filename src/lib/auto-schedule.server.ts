@@ -86,8 +86,8 @@ export async function cancelOrphanedAutopilotPosts(p: {
   slotTimes: string[];
 }): Promise<{ cancelled: number }> {
   let cancelled = 0;
-  const { zernioKeyOf } = await import("./zernio-key.server");
-  const key = await zernioKeyOf(p.userId, p.admin);
+  const { loadUserZernioKey } = await import("./zernio-key.server");
+  const key = await loadUserZernioKey(p.userId, p.admin);
   if (!key || !p.accountIds.length) return { cancelled };
   try {
     const { listScheduledVideoPosts, deleteVideoPost } = await import("./zernio.server");
@@ -138,13 +138,25 @@ async function writeScheduleError(p: {
 /**
  * Единая проверка перед любой автопостановкой в Zernio: флаг автопилота включён
  * и условия открытия выполнены (loadAutopilotFlag). Не смогли проверить - не публикуем.
- * Режим «только в медиаплан» (planOnly, 0095): автопилот расставляет ролики по слотам, но поста в Zernio не создаёт -
- * публикует человек сам. Через эту проверку идут и autoScheduleFreshOutputs, и scheduleSlottedAutopilotOutputs.
+ * Без тумблера «Публиковать сам» (1.470, autopilot_auto_publish) автопилот расставляет ролики по слотам, но поста
+ * в Zernio не создаёт - публикует человек сам. Через эту проверку идут и autoScheduleFreshOutputs, и scheduleSlottedAutopilotOutputs.
  */
 export async function autopilotAllowsPublishing(admin: SupabaseClient, userId: string): Promise<boolean> {
   const { loadAutopilotFlag } = await import("./gallery-autopilot.server");
   const flag = await loadAutopilotFlag(admin as never, userId);
-  return flag.available && flag.enabled && !flag.planOnly;
+  // 1.470: публикует только тот, кто сам включил «Публиковать сам» (autopilot_auto_publish). По умолчанию выключено у всех.
+  return flag.available && flag.enabled && flag.autoPublish === true;
+}
+
+/** Владелец или админ (user_features.is_admin): подписка для автопубликации не нужна. Не смогли проверить - нет. */
+async function isAdminUser(admin: SupabaseClient, userId: string): Promise<boolean> {
+  try {
+    const { data, error } = await admin.from("user_features").select("is_admin").eq("user_id", userId).maybeSingle();
+    if (error) return false;
+    return (data as { is_admin?: boolean | null } | null)?.is_admin === true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -161,8 +173,9 @@ export async function autoScheduleFreshOutputs(p: {
   let scheduled = 0;
   let skipped = 0;
   if (!p.outputIds.length) return { scheduled, skipped };
-  const { zernioKeyOf } = await import("./zernio-key.server");
-  const key = await zernioKeyOf(p.userId, p.admin);
+  // Только свой ключ человека (и у админа тоже), общий ключ сайта автопилот не использует (1.470).
+  const { loadUserZernioKey } = await import("./zernio-key.server");
+  const key = await loadUserZernioKey(p.userId, p.admin);
   if (!key) return { scheduled, skipped: p.outputIds.length };
   // Автопилот выключен или закрыт (autopilot_unlocked): ролики остаются в календаре, в Zernio не уходят.
   if (!(await autopilotAllowsPublishing(p.admin, p.userId))) return { scheduled, skipped: p.outputIds.length };
@@ -178,7 +191,7 @@ export async function autoScheduleFreshOutputs(p: {
     .select("subscription_status, subscription_expires_at, zernio_account_id, zernio_tiktok_account_id, brief_tone")
     .eq("user_id", p.userId)
     .maybeSingle();
-  if (!hasActiveSubscription(profile ?? null)) return { scheduled, skipped: p.outputIds.length };
+  if (!hasActiveSubscription(profile ?? null) && !(await isAdminUser(p.admin, p.userId))) return { scheduled, skipped: p.outputIds.length };
 
   // Аккаунты Instagram и TikTok с включённым автопилотом (0046; основной по умолчанию включён).
   const { loadOwnPublishAccounts } = await import("./social-accounts.server");
@@ -421,8 +434,15 @@ export async function autoScheduleFreshOutputs(p: {
           });
         }
       }
-      if (anyOk) scheduled += 1;
-      else skipped += 1;
+      if (anyOk) {
+        scheduled += 1;
+        // Метка «поставил автопилот» (0096): выключение снимает только такие посты, ручные не трогает.
+        const { error: markError } = await p.admin
+          .from("reel_batch_outputs")
+          .update({ autopilot_scheduled: true } as never)
+          .eq("id", row.id);
+        if (markError && !isMissingColumn(markError)) console.error("auto-schedule mark failed", row.id, markError.message);
+      } else skipped += 1;
     } catch (err) {
       // Не пишем failed: слот останется, повтор на следующей загрузке кабинета.
       const message = err instanceof Error ? err.message : "error";
@@ -496,20 +516,8 @@ export async function scheduleSlottedAutopilotOutputs(p: {
     return { scheduled: 0, skipped: 0 };
   }
   const rows = (outputs ?? []) as SlottedOutput[];
-  try {
-    const { loadOwnPublishAccounts } = await import("./social-accounts.server");
-    const own = (await loadOwnPublishAccounts(p.admin, p.userId)).accounts.filter(
-      (acc) => (acc.platform === "instagram" || acc.platform === "tiktok") && acc.autopilot,
-    );
-    await cancelOrphanedAutopilotPosts({
-      admin: p.admin,
-      userId: p.userId,
-      accountIds: own.map((acc) => acc.id),
-      slotTimes: rows.map((row) => row.scheduled_for).filter((when): when is string => Boolean(when)),
-    });
-  } catch (err) {
-    console.error("slotted schedule orphan cancel failed", err instanceof Error ? err.message : "error");
-  }
+  // 1.470: «сирот» в Zernio (посты на аккаунтах человека, которых нет в нашей базе) больше не удаляем:
+  // со своим ключом это могли бы быть посты, которые человек поставил сам вне xReels. cancelOrphanedAutopilotPosts оставлена.
   const pick = slottedOutputsToSchedule(rows, cuts);
   if (!pick.length) return { scheduled: 0, skipped: 0 };
   return autoScheduleFreshOutputs({ admin: p.admin, userId: p.userId, outputIds: pick });

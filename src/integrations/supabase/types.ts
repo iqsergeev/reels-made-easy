@@ -1252,6 +1252,7 @@ export type Database = {
       reel_batch_outputs: {
         Row: {
           approved_at: string | null
+          autopilot_scheduled: boolean
           batch_id: string
           caption: string | null
           created_at: string
@@ -1268,6 +1269,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           approved_at?: string | null
+          autopilot_scheduled?: boolean
           batch_id: string
           caption?: string | null
           created_at?: string
@@ -1283,6 +1285,7 @@ export type Database = {
         }
         Update: {
           approved_at?: string | null
+          autopilot_scheduled?: boolean
           batch_id?: string
           caption?: string | null
           created_at?: string

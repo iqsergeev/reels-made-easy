@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { Switch } from "@/components/ui/switch";
 import { cabinetPrimaryPillClass } from "@/components/ui/button";
 import { useT } from "@/lib/cabinet-i18n";
 import { cn } from "@/lib/utils";
+import type { AutopilotPublishMissing } from "@/lib/autopilot-publish";
 
 export type AutopilotPanelState = {
   enabled: boolean;
@@ -19,6 +21,11 @@ export type AutopilotPanelState = {
   notice?: string | null;
   /** Режим «только в медиаплан» (0095): автопилот собирает ролики и ставит их в медиаплан, публикуешь ты сам. */
   planOnly?: boolean;
+  /** «Публиковать сам» (1.470, autopilot_auto_publish): автопилот сам ставит ролики из медиаплана в публикацию. */
+  publish?: boolean;
+  /** Чего не хватает для публикации (подписка, автопостинг, аккаунт). null - всё готово. */
+  publishMissing?: AutopilotPublishMissing;
+  publishBusy?: boolean;
 };
 
 /**
@@ -32,7 +39,13 @@ export function AutopilotPanel({
   onOpenPlan,
   className,
   planOnly = false,
+  onTogglePublish,
+  onConnectAccount,
 }: {
+  /** Тумблер «Публиковать сам» (только в панели из «Медиаплана»). Включение - после подтверждения. */
+  onTogglePublish?: ((publish: boolean) => void) | undefined;
+  /** «Подключи аккаунт» - экран подключения аккаунта. */
+  onConnectAccount?: (() => void) | undefined;
   /** Панель из кнопки «Автопилот» в «Медиаплане»: тексты про сборку и медиаплан, без публикации. */
   planOnly?: boolean;
   state: AutopilotPanelState;
@@ -43,6 +56,7 @@ export function AutopilotPanel({
   className?: string;
 }) {
   const t = useT();
+  const [confirmPublish, setConfirmPublish] = useState(false);
   if (!state.available) return null;
   const locked = Boolean(state.locked);
   const on = state.enabled && !locked;
@@ -108,6 +122,90 @@ export function AutopilotPanel({
         <p className="mt-1 text-[13px] leading-snug text-muted-foreground" role="status">
           {notice}
         </p>
+      )}
+      {planOnly && onTogglePublish && !locked && (
+        <div className="mt-4 min-w-0 border-t border-border pt-4" data-testid="autopilot-publish">
+          <div className="flex min-w-0 items-center gap-2">
+            <p className="text-[13px] font-semibold leading-tight">{t.backings.autopilotPublish}</p>
+            <Switch
+              checked={Boolean(state.publish)}
+              disabled={state.busy || state.publishBusy}
+              onCheckedChange={(next) => {
+                if (next) setConfirmPublish(true);
+                else {
+                  setConfirmPublish(false);
+                  onTogglePublish(false);
+                }
+              }}
+              aria-label={t.backings.autopilotPublishAria(Boolean(state.publish))}
+              data-testid="autopilot-publish-switch"
+              className="data-[state=checked]:bg-brand"
+            />
+            <span className="text-[13px] text-muted-foreground" aria-live="polite">
+              {state.publish ? t.backings.autopilotOnState : t.backings.autopilotOffState}
+            </span>
+          </div>
+          <p className="mt-1 text-[13px] leading-snug text-muted-foreground">
+            {state.publish ? (on ? t.backings.autopilotPublishOnHint : t.backings.autopilotPublishIdleHint) : t.backings.autopilotPublishOffHint}
+          </p>
+          {confirmPublish && !state.publish && (
+            <div
+              role="alertdialog"
+              aria-labelledby="autopilot-publish-confirm-title"
+              aria-describedby="autopilot-publish-confirm-text"
+              data-testid="autopilot-publish-confirm"
+              className="mt-3 min-w-0 rounded-xl border border-border bg-muted/40 p-3"
+            >
+              <p id="autopilot-publish-confirm-title" className="text-[14px] font-semibold leading-tight">
+                {t.backings.autopilotPublishConfirmTitle}
+              </p>
+              <p id="autopilot-publish-confirm-text" className="mt-1 text-[13px] leading-snug text-muted-foreground">
+                {t.backings.autopilotPublishConfirmText}
+              </p>
+              <div className="mt-3 flex min-w-0 flex-wrap gap-2">
+                <button
+                  type="button"
+                  data-testid="autopilot-publish-confirm-yes"
+                  className={cabinetPrimaryPillClass}
+                  onClick={() => {
+                    setConfirmPublish(false);
+                    onTogglePublish(true);
+                  }}
+                >
+                  {t.backings.autopilotPublishConfirmAction}
+                </button>
+                <button
+                  type="button"
+                  data-testid="autopilot-publish-confirm-no"
+                  className="inline-flex h-10 items-center justify-center rounded-full border border-border px-4 text-[14px] font-medium hover:bg-muted"
+                  onClick={() => setConfirmPublish(false)}
+                >
+                  {t.backings.autopilotPublishConfirmCancel}
+                </button>
+              </div>
+            </div>
+          )}
+          {state.publish && state.publishMissing && (
+            <div className="mt-2 flex min-w-0 flex-col items-start gap-2" data-testid="autopilot-publish-missing" data-missing={state.publishMissing}>
+              <p className="text-[13px] font-medium leading-snug" role="status">
+                {t.backings.autopilotPublishMissing[state.publishMissing]}
+              </p>
+              {state.publishMissing === "subscription" || state.publishMissing === "addon" ? (
+                onOpenPlan && (
+                  <button type="button" onClick={onOpenPlan} className={cabinetPrimaryPillClass}>
+                    {t.profile.toPlan}
+                  </button>
+                )
+              ) : (
+                onConnectAccount && (
+                  <button type="button" onClick={onConnectAccount} className={cabinetPrimaryPillClass} data-testid="autopilot-publish-connect">
+                    {t.backings.autopilotPublishConnect}
+                  </button>
+                )
+              )}
+            </div>
+          )}
+        </div>
       )}
       {/* Режим Reels и музыка автопилота убраны из интерфейса: сохранённые значения и дефолты остаются в базе. */}
     </div>

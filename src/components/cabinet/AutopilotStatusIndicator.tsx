@@ -11,7 +11,7 @@ export function AutopilotStatusIndicator({
   onOpen,
   className,
 }: {
-  state: Pick<AutopilotPanelState, "enabled" | "available" | "tomorrowReady" | "tomorrowNeeded" | "waitingForPlan" | "locked" | "planOnly">;
+  state: Pick<AutopilotPanelState, "enabled" | "available" | "tomorrowReady" | "tomorrowNeeded" | "waitingForPlan" | "locked" | "planOnly" | "publish">;
   onOpen: () => void;
   className?: string;
 }) {
@@ -39,7 +39,9 @@ export function AutopilotStatusIndicator({
           : waiting
             ? t.backings.autopilotWaitingLabel
             : on
-              ? state.planOnly
+              ? state.publish
+                ? t.backings.autopilotPlanOnPublishLabel
+                : state.planOnly
                 ? t.backings.autopilotPlanOnLabel
                 : t.backings.autopilotOnLabel
               : t.backings.autopilotOffLabel}

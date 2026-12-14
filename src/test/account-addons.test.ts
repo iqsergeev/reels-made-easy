@@ -21,9 +21,10 @@ import { en } from "@/lib/cabinet-i18n/en";
 vi.mock("@/lib/zernio-key.server", () => ({
   // Выбор ключа покрыт в zernio-key.test.ts; здесь ключ - из окружения теста.
   zernioKeyOf: async () => process.env["ZERNIO_API_KEY"] || undefined,
+  loadUserZernioKey: async () => process.env["ZERNIO_API_KEY"] || null,
 }));
 vi.mock("@/lib/gallery-autopilot.server", () => ({
-  loadAutopilotFlag: vi.fn(async () => ({ available: true, enabled: true, unlocked: true })),
+  loadAutopilotFlag: vi.fn(async () => ({ available: true, enabled: true, unlocked: true, autoPublish: true })),
 }));
 
 vi.mock("@/lib/publish-status.server", () => ({
