@@ -145,3 +145,36 @@ describe("ProfileMenu does not lock page scroll", () => {
     expect(src).toContain("event.preventDefault()");
   });
 });
+
+describe("ProfileMenu on touch WebKit (1.469)", () => {
+  it("focus moving to the avatar trigger does not close the open menu", async () => {
+    wrap();
+    const menu = await open();
+    const trigger = screen.getByTestId("profile-menu-trigger");
+    // WebKit touch: compat mousedown moves focus to the trigger right after the menu opened.
+    fireEvent.focusIn(trigger);
+    trigger.focus();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByTestId("profile-menu")).toBe(menu);
+  });
+
+  it("focus moving to some other outside element still closes it", async () => {
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <button data-testid="elsewhere">x</button>
+        <ProfileMenu onAccount={vi.fn()} onBilling={vi.fn()} onPartner={vi.fn()} />
+      </LangProvider>,
+    );
+    await open();
+    const other = screen.getByTestId("elsewhere");
+    other.focus();
+    await waitFor(() => expect(screen.queryByTestId("profile-menu")).toBeNull());
+  });
+
+  it("Escape closes it", async () => {
+    wrap();
+    const menu = await open();
+    fireEvent.keyDown(menu, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("profile-menu")).toBeNull());
+  });
+});
