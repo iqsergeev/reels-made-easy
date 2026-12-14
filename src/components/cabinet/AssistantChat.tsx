@@ -1176,9 +1176,12 @@ export function AssistantChat({
           {empty && (
             <div
               className={cn(
-                "relative isolate flex min-h-[100cqh] w-full min-w-0 items-center overflow-hidden px-4",
+                "relative isolate flex w-full min-w-0 items-start overflow-hidden px-4",
                 // 1.460: на телефоне стартовый блок по высоте содержимого - «Возможности xReels» видны уже на первом экране.
-                "max-lg:min-h-0 max-lg:items-start",
+                // Ниже - «Возможности xReels», сразу под стартовым блоком: их начало видно уже на первом экране и на компьютере.
+                "min-h-0",
+                // На компьютере стартовый блок раньше был по центру высоты окна: отступ сверху оставляет логотип и поле на прежнем месте.
+                "lg:pt-9",
               )}
               // Идёт голосовой разговор: панель OKI стоит сверху, стартовый экран опускается под неё и не перекрывается.
               style={okiVoiceOpen ? { paddingTop: "var(--oki-bar-space, 0px)" } : undefined}
@@ -1229,22 +1232,6 @@ export function AssistantChat({
                     {S.utpLine2}
                   </span>
                 </p>
-                {/* Пустой чат: как только человек начал печатать (в поле есть текст), под подзаголовком появляется приветствие-подсказка.
-                    Поле остаётся по центру, блок ничего не перекрывает. Стерли текст - подсказка пропадает. */}
-                {text.trim() && (
-                  <div
-                    className="flex w-full min-w-0 flex-col items-center gap-1 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-200"
-                    data-testid="assistant-typing-hint"
-                    role="status"
-                  >
-                    <p className="max-w-[560px] text-balance text-[20px] font-semibold leading-tight text-foreground sm:text-[24px]">
-                      {S.typingHintTitle}
-                    </p>
-                    <p className="max-w-[560px] text-balance text-[14px] leading-snug text-muted-foreground sm:text-[15px]">
-                      {S.typingHintText}
-                    </p>
-                  </div>
-                )}
                 <div className="relative flex w-full min-w-0 flex-col items-center">
                   <div className="relative z-10 w-full min-w-0">{composer(true)}</div>
                   <McpStatusBadge
@@ -1347,7 +1334,20 @@ export function AssistantChat({
               </section>
             </div>
           )}
-          {/* Первый запуск OKI: шаги текстом в ленте, под стартовым экраном и перед «Возможностями». */}
+          {/* «Возможности xReels»: сразу под стартовым экраном, в той же прокрутке - чат уходит вверх, когда листаешь вниз. Только на русском: английских текстов пока нет. */}
+          {empty && !booting && lang !== "en" && (
+            <CapabilitiesBlock
+              onOpen={(route) => {
+                if (route.type === "oki") {
+                  const feed = feedRef.current;
+                  feed?.scrollTo({ top: 0, behavior: "smooth" });
+                  feed?.querySelector<HTMLTextAreaElement>('[data-testid="assistant-input"]')?.focus({ preventScroll: true });
+                } else if (route.type === "section") onOpenSection?.(route.id);
+                else onOpenCapability?.(route);
+              }}
+            />
+          )}
+          {/* Первый запуск OKI: шаги текстом в ленте, под «Возможностями xReels». */}
         {!booting && lang !== "en" && firstRun && !unpack.active && (
           <div className="mx-auto w-full min-w-0 max-w-[640px] px-4 pt-2">
             <OkiFirstRun
@@ -1366,19 +1366,6 @@ export function AssistantChat({
               }}
             />
           </div>
-          )}
-          {/* «Возможности xReels»: под стартовым экраном, в той же прокрутке - чат уходит вверх, когда листаешь вниз. Только на русском: английских текстов пока нет. */}
-          {empty && !booting && lang !== "en" && (
-            <CapabilitiesBlock
-              onOpen={(route) => {
-                if (route.type === "oki") {
-                  const feed = feedRef.current;
-                  feed?.scrollTo({ top: 0, behavior: "smooth" });
-                  feed?.querySelector<HTMLTextAreaElement>('[data-testid="assistant-input"]')?.focus({ preventScroll: true });
-                } else if (route.type === "section") onOpenSection?.(route.id);
-                else onOpenCapability?.(route);
-              }}
-            />
           )}
           <div
             className={cn("mx-auto w-full min-w-0 max-w-[640px] space-y-4", empty && "px-4 pt-6")}

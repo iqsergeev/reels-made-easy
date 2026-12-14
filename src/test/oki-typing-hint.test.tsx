@@ -15,8 +15,8 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-describe("Пустой чат: подсказка, когда человек начал печатать", () => {
-  it("появляется с первым текстом, пропадает, если стереть, поле остаётся на стартовом экране", async () => {
+describe("Пустой чат: без подсказки при вводе и стирании текста", () => {
+  it("не показывает «Привет! Что сделаем сегодня?» ни при вводе, ни при стирании, поле остаётся на стартовом экране", async () => {
     const onReady = vi.fn();
     render(
       <LangProvider initialLang="ru" initialSource="saved">
@@ -35,14 +35,22 @@ describe("Пустой чат: подсказка, когда человек н�
     expect(screen.queryByTestId("assistant-typing-hint")).toBeNull();
 
     fireEvent.change(input, { target: { value: "при" } });
-    const hint = screen.getByTestId("assistant-typing-hint");
-    expect(hint.textContent).toContain("Привет! Что сделаем сегодня?");
-    expect(hint.textContent).not.toMatch(/—/);
+    expect(screen.queryByTestId("assistant-typing-hint")).toBeNull();
+    expect(document.body.textContent).not.toContain("Что сделаем сегодня");
+    expect(document.body.textContent).not.toContain("Допиши мысль");
     // Поле по-прежнему на стартовом экране, по центру.
     expect(screen.getByTestId("assistant-start")).toBeTruthy();
     expect(screen.queryByTestId("assistant-composer")).toBeNull();
 
+    // Стираем по частям и полностью - подсказки нет.
+    fireEvent.change(input, { target: { value: "п" } });
+    expect(screen.queryByTestId("assistant-typing-hint")).toBeNull();
     fireEvent.change(input, { target: { value: "" } });
     expect(screen.queryByTestId("assistant-typing-hint")).toBeNull();
+    expect(document.body.textContent).not.toContain("Допиши мысль");
+    // «Возможности xReels» идут сразу под стартовым блоком, до шагов первого запуска.
+    const caps = screen.getByTestId("capabilities");
+    const start = screen.getByTestId("assistant-start-wrap");
+    expect(start.compareDocumentPosition(caps) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
