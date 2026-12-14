@@ -37,12 +37,12 @@ export function AutopilotSheet({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={t.backings.autopilot}
+        aria-label={t.backings.autopilotPlanTitle}
         tabIndex={-1}
         className="absolute inset-y-0 right-0 flex w-full flex-col bg-background shadow-2xl outline-none sm:w-[420px] sm:border-l sm:border-border"
       >
         <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
-          <h2 className="text-[17px] font-semibold">{t.backings.autopilot}</h2>
+          <h2 className="text-[17px] font-semibold">{t.backings.autopilotPlanTitle}</h2>
           <button
             type="button"
             onClick={onClose}
@@ -56,7 +56,7 @@ export function AutopilotSheet({
           </button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
-          <AutopilotPanel state={state} onToggle={onToggle} onUploadMore={onUploadMore} onOpenPlan={onOpenPlan} />
+          <AutopilotPanel planOnly={!state.enabled || state.planOnly === true} state={state} onToggle={onToggle} onUploadMore={onUploadMore} onOpenPlan={onOpenPlan} />
         </div>
       </div>
     </div>

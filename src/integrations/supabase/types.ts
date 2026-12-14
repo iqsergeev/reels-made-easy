@@ -853,6 +853,7 @@ export type Database = {
           about: string | null
           auto_approve: boolean
           autopilot_accept_backings: boolean
+          autopilot_plan_only: boolean
           autopilot_auto_publish: boolean
           autopilot_music_artist: string | null
           autopilot_music_audio_id: string | null
@@ -909,6 +910,7 @@ export type Database = {
           about?: string | null
           auto_approve?: boolean
           autopilot_accept_backings?: boolean
+          autopilot_plan_only?: boolean
           autopilot_auto_publish?: boolean
           autopilot_music_artist?: string | null
           autopilot_music_audio_id?: string | null
@@ -964,6 +966,7 @@ export type Database = {
           about?: string | null
           auto_approve?: boolean
           autopilot_accept_backings?: boolean
+          autopilot_plan_only?: boolean
           autopilot_auto_publish?: boolean
           autopilot_music_artist?: string | null
           autopilot_music_audio_id?: string | null

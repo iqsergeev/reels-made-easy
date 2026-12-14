@@ -150,7 +150,8 @@ import { DemoPaywall } from "@/components/cabinet/DemoEnded";
 import { useT } from "@/lib/cabinet-i18n";
 import { useLang } from "@/lib/i18n";
 import { resumeGalleryAutopilot, setGalleryAutopilot } from "@/lib/gallery-autopilot.functions";
-import { getAutopilotFlags, setAutopilotFlags } from "@/lib/autopilot-flags.functions";
+import { toast } from "sonner";
+import { getAutopilotFlags, getAutopilotPlanOnly, setAutopilotFlags } from "@/lib/autopilot-flags.functions";
 import { DEFAULT_AUTOPILOT_FLAGS, type AutopilotFlags } from "@/lib/autopilot-flags";
 import type { LibraryTab } from "@/components/cabinet/AutopostCalendar";
 import { getStats } from "@/lib/stats.functions";
@@ -616,6 +617,10 @@ function CabinetPage() {
   const syncPublications = useServerFn(syncCabinetPublications);
   const saveAutopilot = useServerFn(setGalleryAutopilot);
   const readAutopilotFlags = useServerFn(getAutopilotFlags);
+  const readAutopilotPlanOnly = useServerFn(getAutopilotPlanOnly);
+  /** Режим «только в медиаплан» (0095): включается кнопкой «Автопилот» в «Медиаплане». */
+  const [autopilotPlanOnly, setAutopilotPlanOnly] = useState(false);
+  const [autoBackingsBusy, setAutoBackingsBusy] = useState(false);
   const writeAutopilotFlags = useServerFn(setAutopilotFlags);
   const resumeAutopilot = useServerFn(resumeGalleryAutopilot);
   const storeCodeWord = useServerFn(saveCodeWord);
@@ -709,12 +714,12 @@ function CabinetPage() {
     if ((res.queued ?? 0) > 0) void refresh(true);
   };
 
-  const changeAutopilot = async (enabled: boolean) => {
+  const changeAutopilot = async (enabled: boolean, planOnly?: boolean) => {
     setAutopilotBusy(true);
     setGalleryAutopilotOn(enabled);
     setAutopilotNotice(null);
     try {
-      const res = await saveAutopilot({ data: { enabled, lang } });
+      const res = await saveAutopilot({ data: { enabled, lang, ...(planOnly !== undefined ? { planOnly } : {}) } });
       if (!res.ok) {
         setGalleryAutopilotOn(!enabled);
         if ("locked" in res && res.locked) setAutopilotUnlocked(false);
@@ -722,6 +727,7 @@ function CabinetPage() {
         return;
       }
       applyAutopilotResult(res);
+      if (enabled && planOnly !== undefined) setAutopilotPlanOnly(planOnly);
       void refresh(false);
     } catch (e) {
       console.error("save autopilot failed", e);
@@ -731,6 +737,30 @@ function CabinetPage() {
       setAutopilotBusy(false);
     }
   };
+
+  /** «Делать все подложки на автопилоте»: запоминаем в профиле и сразу включаем «Сделать со всеми подложками». Сборку не запускает. */
+  const changeAutoBackings = (next: boolean) => {
+    const prev = autopilotFlags.acceptBackings;
+    setAutoBackingsBusy(true);
+    setAutopilotFlagsState((f) => ({ ...f, acceptBackings: next }));
+    backingStore.setUseAllBackings(next);
+    void writeAutopilotFlags({ data: { acceptBackings: next } })
+      .then((res) => {
+        if (!res.ok) throw new Error("save failed");
+        setAutopilotFlagsState((f) => ({ ...f, acceptBackings: res.acceptBackings }));
+      })
+      .catch(() => {
+        setAutopilotFlagsState((f) => ({ ...f, acceptBackings: prev }));
+        backingStore.setUseAllBackings(prev);
+        toast.error(t.workshopFlow.autoBackingsError);
+      })
+      .finally(() => setAutoBackingsBusy(false));
+  };
+  // Сохранённый выбор: «все подложки на автопилоте» включён - «Сделать со всеми подложками» применяется само после загрузки.
+  useEffect(() => {
+    if (autopilotFlags.acceptBackings) backingStore.setUseAllBackings(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autopilotFlags.acceptBackings]);
 
   const autopilotPanel = galleryAutopilotPersistable
     ? {
@@ -745,6 +775,7 @@ function CabinetPage() {
         waitingForPlan: paymentRequired && plan !== "active",
         busy: autopilotBusy,
         notice: autopilotNotice,
+        planOnly: autopilotPlanOnly,
         onToggle: (enabled: boolean) => void changeAutopilot(enabled),
       }
     : undefined;
@@ -1600,6 +1631,9 @@ function CabinetPage() {
         setGalleryAutopilotPersistable(Boolean(st.galleryAutopilotPersistable));
         void readAutopilotFlags()
           .then((f) => setAutopilotFlagsState(f))
+          .catch(() => undefined);
+        void readAutopilotPlanOnly()
+          .then((f) => setAutopilotPlanOnly(f.planOnly))
           .catch(() => undefined);
         setAutopilotUnlocked(Boolean(st.autopilotUnlocked));
         setTomorrowReady(st.tomorrowReady ?? 0);
@@ -3224,6 +3258,9 @@ function CabinetPage() {
                           selected={backingStore.selected}
                           useAllBackings={backingStore.useAllBackings}
                           onUseAllBackings={backingStore.setUseAllBackings}
+                          autoBackings={autopilotFlags.acceptBackings}
+                          autoBackingsBusy={autoBackingsBusy}
+                          onAutoBackings={changeAutoBackings}
                           onMade={(paths) => paths.forEach((path) => backingStore.toggle(path))}
                           brief={brief}
                           activeBatches={activeBatches.length}
@@ -3556,6 +3593,7 @@ function CabinetPage() {
                                   ...autopilotPanel,
                                   onOpen: () => openProfile("autopilot"),
                                 },
+                                onOpenAutopilot: () => setAutopilotSheet(true),
                               }
                             : {})}
                           onPublish={publishOne}
@@ -3714,14 +3752,15 @@ function CabinetPage() {
                         onClose={() => setAutopilotSheet(false)}
                         state={{
                           ...autopilotPanel,
-                          onToggle: autopilotPanel.onToggle,
+                          // Из кнопки «Автопилот» в «Медиаплане»: режим «только в медиаплан», в Zernio ничего не уходит.
+                          onToggle: (enabled: boolean) => void changeAutopilot(enabled, true),
                           onUploadMore: () => {
                             changeStudioKind(DEFAULT_STUDIO_KIND);
                             setProductionView("backing");
                             openSection("start");
                           },
                         }}
-                        onToggle={autopilotPanel.onToggle}
+                        onToggle={(enabled: boolean) => void changeAutopilot(enabled, true)}
                         onUploadMore={() => {
                           changeStudioKind(DEFAULT_STUDIO_KIND);
                           setProductionView("backing");

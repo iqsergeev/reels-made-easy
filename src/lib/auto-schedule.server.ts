@@ -138,11 +138,13 @@ async function writeScheduleError(p: {
 /**
  * Единая проверка перед любой автопостановкой в Zernio: флаг автопилота включён
  * и условия открытия выполнены (loadAutopilotFlag). Не смогли проверить - не публикуем.
+ * Режим «только в медиаплан» (planOnly, 0095): автопилот расставляет ролики по слотам, но поста в Zernio не создаёт -
+ * публикует человек сам. Через эту проверку идут и autoScheduleFreshOutputs, и scheduleSlottedAutopilotOutputs.
  */
 export async function autopilotAllowsPublishing(admin: SupabaseClient, userId: string): Promise<boolean> {
   const { loadAutopilotFlag } = await import("./gallery-autopilot.server");
   const flag = await loadAutopilotFlag(admin as never, userId);
-  return flag.available && flag.enabled;
+  return flag.available && flag.enabled && !flag.planOnly;
 }
 
 /**

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ContentFilter } from "@/lib/content-models";
-import { CalendarDays, ChevronLeft } from "lucide-react";
+import { CalendarDays, ChevronLeft, Zap } from "lucide-react";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
 import {
   DEFAULT_SLOT_TIMES,
@@ -89,6 +89,7 @@ export function AutopostCalendar({
   onPublish,
   music,
   autopilot,
+  onOpenAutopilot,
   loadViews,
   onVideoOptionsSaved,
   saveVideoOptions,
@@ -160,8 +161,11 @@ export function AutopostCalendar({
   autopilot?: (AutopilotPanelState & {
     onOpen: () => void;
   }) | undefined;
+  /** Кнопка «Автопилот» в шапке «Медиаплана» открывает панель автопилота. Нет панели (не читается состояние) - показываем причину. */
+  onOpenAutopilot?: (() => void) | undefined;
 }) {
   const t = useT();
+  const [autopilotNote, setAutopilotNote] = useState(false);
   const saveCaption = useServerFn(saveCalendarReelCaption);
   const nowMs = now?.getTime() ?? Date.now();
   const today = moscowDateKey(now);
@@ -430,7 +434,25 @@ export function AutopostCalendar({
           {tab === "calendar" &&
             (accounts.length ? <AccountHandleList accounts={accounts} /> : username ? <AccountHandleList accounts={[{ platform: "instagram", username }]} /> : null)}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          {tab === "calendar" && (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11 w-full rounded-full px-4 sm:w-auto"
+                title={t.mediaplan.autopilotHint}
+                aria-describedby="mediaplan-autopilot-hint"
+                data-testid="mediaplan-autopilot"
+                onClick={() => (onOpenAutopilot ? onOpenAutopilot() : setAutopilotNote((v) => !v))}
+              >
+                <Zap className="size-4" aria-hidden="true" /> {t.mediaplan.autopilotButton}
+              </Button>
+              <span id="mediaplan-autopilot-hint" className="sr-only">
+                {t.mediaplan.autopilotHint}
+              </span>
+            </>
+          )}
           {tab !== "calendar" && (
             <Button
               type="button"
@@ -449,6 +471,12 @@ export function AutopostCalendar({
           )}
         </div>
       </div>
+      )}
+
+      {tab === "calendar" && autopilotNote && !onOpenAutopilot && (
+        <p className="mt-3 text-[13px] leading-snug text-muted-foreground" role="status" data-testid="mediaplan-autopilot-note">
+          {t.backings.autopilotLockedHint}
+        </p>
       )}
 
       {tab === "calendar" && autopilot && (

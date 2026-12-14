@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.462",
+    date: "2026-12-14",
+    bullets: {
+      ru: [
+        "В «Медиаплане» появилась кнопка «Автопилот»: он сам собирает ролики из твоих подложек и ставит их в медиаплан - публикуешь ты.",
+        "В «Видео с подложкой» появился тумблер «Делать все подложки на автопилоте»: все твои подложки идут в работу сами, отмечать их вручную не нужно.",
+      ],
+      en: [
+        "The media plan now has an «Autopilot» button: it builds reels from your backings and puts them into the media plan - you publish.",
+        "«Video with a backing» now has a «Make all backings on autopilot» switch: all your backings go to work by themselves, no need to tick them by hand.",
+      ],
+    },
+  },
+  {
     version: "1.461",
     date: "2026-12-14",
     bullets: {
