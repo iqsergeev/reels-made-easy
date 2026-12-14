@@ -6,6 +6,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   ANALYSIS_MODEL,
+  BRAND_PROFILE_MAX,
   ANALYSIS_REELS_STORED,
   BIO_MAX,
   accountKeyOf,
@@ -36,6 +37,21 @@ export type AnalysisStats = {
   reels?: number | null; views?: number | null; reach?: number | null; saved?: number | null;
   medianViews?: number | null; followers?: number | null; citedUrls?: number | null; removedUrls?: number | null;
   audience?: Audience | null; growth?: FollowerPoint[] | null; modelFallback?: boolean | null;
+  /** Диагностика последнего запуска: длительность шагов, причина ошибки (без секретов), черновик текста. */
+  run?: AnalysisRunInfo | null;
+};
+
+export type AnalysisStep = "fetch_reels" | "audience" | "followers" | "save_reels" | "llm" | "save";
+export type AnalysisFailKind = "timeout" | "provider" | "model" | "parse" | "save" | "internal";
+export type AnalysisRunInfo = {
+  startedAt?: string | null;
+  finishedAt?: string | null;
+  totalMs?: number | null;
+  steps?: Partial<Record<AnalysisStep, number>> | null;
+  ok?: boolean | null;
+  fail?: { kind: AnalysisFailKind; step: AnalysisStep | "start"; message: string; at: string } | null | undefined;
+  /** Черновик бренд-профиля, пока модель пишет (и после обрыва). */
+  partial?: string | null;
 };
 
 export type AccountAnalysisView =
@@ -59,14 +75,23 @@ export type AccountAnalysisView =
         stats: AnalysisStats;
         /** Только владельцу: какая модель ответила и была ли это запасная. */
         model: string | null;
+        /** Когда запущен текущий (или последний) разбор - для таймера на экране. */
+        startedAt: string | null;
       } | null;
       reels: AnalysisReel[];
     };
 
-export type ModelCall = (p: { userId: string; instructions: string; input: string }) => Promise<{ text: string; model: string }>;
+export type ModelCall = (p: {
+  userId: string;
+  instructions: string;
+  input: string;
+  /** Поток: накопленный текст по мере генерации (для показа черновика). */
+  onPartial?: ((text: string) => void | Promise<void>) | undefined;
+}) => Promise<{ text: string; model: string }>;
+export type FetchTimings = { reelsMs: number; audienceMs: number; followersMs: number };
 export type FetchedData =
-  | { state: "ok"; reels: AnalysisReel[]; followers: number | null; audience: Audience | null; growth: FollowerPoint[] }
-  | { state: "not_connected" | "pending" | "unavailable" };
+  | { state: "ok"; reels: AnalysisReel[]; followers: number | null; audience: Audience | null; growth: FollowerPoint[]; timings?: FetchTimings }
+  | { state: "not_connected" | "pending" | "unavailable"; timings?: FetchTimings };
 export type Workspace = { profileId: string; accounts: AnalysisAccount[] };
 
 export type AnalysisDeps = {
@@ -95,15 +120,29 @@ export async function realAccess(userId: string): Promise<AnalysisAccess> {
   return block ?? "ok";
 }
 
-/** Модель разбора; если сервер ИИ её не знает (400/404) - модель по умолчанию (это видно в stats.modelFallback). */
-export const realCallModel: ModelCall = async ({ userId, instructions, input }) => {
+/** Предел ожидания модели: 10 минут, меньше порога «зависшего» разбора (15 минут). */
+export const ANALYSIS_MODEL_TIMEOUT_MS = 600_000;
+/** Как часто черновик текста пишется в строку разбора. */
+export const ANALYSIS_PARTIAL_SAVE_MS = 2_000;
+/** Предел ответа модели: ~4 800 символов русского текста - это около 2 500 токенов, запас на ссылки. */
+export const ANALYSIS_MODEL_MAX_TOKENS = 4_000;
+
+/**
+ * Модель разбора, потоком: onPartial получает накопленный текст. Если сервер ИИ не знает модель (400/404) -
+ * модель по умолчанию (это видно в stats.modelFallback). Общий предел времени - ANALYSIS_MODEL_TIMEOUT_MS.
+ */
+export const realCallModel: ModelCall = async ({ userId, instructions, input, onPartial }) => {
   const ai = await import("./ai-client.server");
   const messages = [
     { role: "system" as const, content: instructions },
     { role: "user" as const, content: input },
   ];
   const ask = (model: string) =>
-    ai.xaiChatText({ userId, kind: "account-analysis", messages, model, maxTokens: 12_000, timeoutMs: 300_000 });
+    ai.xaiChatStream({
+      userId, kind: "account-analysis", messages, model, maxTokens: ANALYSIS_MODEL_MAX_TOKENS,
+      timeoutMs: ANALYSIS_MODEL_TIMEOUT_MS, signal: AbortSignal.timeout(ANALYSIS_MODEL_TIMEOUT_MS),
+      onDelta: (_d, full) => onPartial?.(full),
+    });
   try {
     return { text: await ask(ANALYSIS_MODEL), model: ANALYSIS_MODEL };
   } catch (e) {
@@ -122,11 +161,21 @@ export async function realFetchData(key: string, account: AnalysisAccount): Prom
   const fromDate = new Date(Date.now() - 365 * 24 * 3600_000).toISOString().slice(0, 10);
   const reels: AnalysisReel[] = [];
   let followers: number | null = account.followers ?? null;
+  const t0 = Date.now();
+  const timings: FetchTimings = { reelsMs: 0, audienceMs: 0, followersMs: 0 };
   for (let page = 1; page <= 3; page++) {
-    const res = await z.listAccountAnalytics(key, account.id, { page, limit: 50, fromDate });
+    let res: Awaited<ReturnType<typeof z.listAccountAnalytics>>;
+    try {
+      res = await z.listAccountAnalytics(key, account.id, { page, limit: 50, fromDate });
+    } catch (e) {
+      timings.reelsMs = Date.now() - t0;
+      if (page === 1) throw Object.assign(e instanceof Error ? e : new Error("reels fetch failed"), { analysisStep: "fetch_reels", timings });
+      break;
+    }
     const state = z.zernioMetricsState(res.status, res.body);
     if (state !== "ok") {
-      if (page === 1) return { state: state === "pending" ? "pending" : state === "not_connected" ? "not_connected" : "unavailable" };
+      timings.reelsMs = Date.now() - t0;
+      if (page === 1) return { state: state === "pending" ? "pending" : state === "not_connected" ? "not_connected" : "unavailable", timings };
       break;
     }
     followers = followers ?? followersFromAnalytics(res.body, account.id);
@@ -134,10 +183,11 @@ export async function realFetchData(key: string, account: AnalysisAccount): Prom
     const pages = Number((res.body["pagination"] as { pages?: unknown } | undefined)?.pages ?? 1);
     if (!Number.isFinite(pages) || page >= pages || reels.length >= ANALYSIS_REELS_STORED) break;
   }
+  timings.reelsMs = Date.now() - t0;
   const since = new Date(Date.now() - 90 * 24 * 3600_000).toISOString().slice(0, 10);
   const [demo, growth] = await Promise.all([
-    z.instagramDemographics(key, account.id).catch(() => null),
-    z.followerStats(key, account.id, since).catch(() => null),
+    (async () => { const t = Date.now(); try { return await z.instagramDemographics(key, account.id); } catch { return null; } finally { timings.audienceMs = Date.now() - t; } })(),
+    (async () => { const t = Date.now(); try { return await z.followerStats(key, account.id, since); } catch { return null; } finally { timings.followersMs = Date.now() - t; } })(),
   ]);
   return {
     state: "ok",
@@ -145,6 +195,7 @@ export async function realFetchData(key: string, account: AnalysisAccount): Prom
     followers,
     audience: parseDemographics(demo),
     growth: parseFollowerSeries(growth, account.id),
+    timings,
   };
 }
 
@@ -357,7 +408,8 @@ export async function loadAnalysisView(
             error: eff === "failed" ? (cur.error ?? "stale") : null,
             analyzedAt: cur.analyzed_at,
             nextAt: gate.ok ? null : gate.nextAt,
-            stats: (cur.stats ?? {}) as AnalysisStats,
+            stats: viewStats((cur.stats ?? {}) as AnalysisStats, cur.status),
+        startedAt: cur.started_at,
             model: isAdmin ? cur.model : null,
           }
         : null,
@@ -396,19 +448,78 @@ async function setRow(admin: SupabaseClient, userId: string, key: string, patch:
   if (error) console.error("[account-analysis] row update failed", error.code ?? "error");
 }
 
-/** Сам разбор: данные → база → модель → бренд-профиль. Ошибка - status failed с кодом. */
+/** Текст ошибки без секретов: без ключей, токенов и ссылок с параметрами, до 200 символов. */
+export function safeErrorMessage(e: unknown): string {
+  const raw = e instanceof Error ? e.name + ": " + e.message : typeof e === "string" ? e : "unknown error";
+  return raw
+    .replace(/Bearer\s+\S+/gi, "Bearer ***")
+    .replace(/\b(sk|xr|xai)[-_][A-Za-z0-9_-]{6,}/gi, "***")
+    .replace(/(key|token|secret|password|authorization)\s*[=:]\s*\S+/gi, "$1=***")
+    .replace(/https?:\/\/\S+/gi, (u) => u.split("?")[0] ?? u)
+    .slice(0, 200);
+}
+
+/** Причина сбоя: timeout - не дождались, provider - сервис статистики, model - сервер ИИ, parse - пустой или битый ответ, save - база. */
+export function classifyAnalysisError(e: unknown, step: AnalysisStep | "start"): { kind: AnalysisFailKind; message: string } {
+  const name = e instanceof Error ? e.name : "";
+  const msg = e instanceof Error ? e.message : String(e ?? "");
+  const status = e && typeof e === "object" && "status" in e ? Number((e as { status: unknown }).status) : NaN;
+  const message = safeErrorMessage(e);
+  if (name === "TimeoutError" || name === "AbortError" || /timeout|timed out|aborted/i.test(msg)) return { kind: "timeout", message };
+  if (step === "llm") return { kind: "model", message: Number.isFinite(status) ? "ai http " + status : message };
+  if (step === "fetch_reels" || step === "audience" || step === "followers") return { kind: "provider", message };
+  if (step === "save_reels" || step === "save") return { kind: "save", message };
+  return { kind: "internal", message };
+}
+
+/** Что отдаём на экран: черновик только пока идёт разбор или после сбоя; служебные детали причины наружу не уходят. */
+function viewStats(stats: AnalysisStats, status: string): AnalysisStats {
+  const run = stats.run;
+  if (!run) return stats;
+  const keepPartial = status !== "completed";
+  return { ...stats, run: { ...run, partial: keepPartial ? (run.partial ?? null) : null, fail: run.fail ? { ...run.fail, message: "" } : null } };
+}
+
+/** Сам разбор: данные → база → модель (потоком, черновик пишется раз в ~2 с) → бренд-профиль. Ошибка - status failed с причиной. */
 export async function runAnalysisJob(userId: string, account: AnalysisAccount, zkey: string, deps: AnalysisDeps, bio: string | null = null): Promise<AnalysisStatus> {
   const key = accountKeyOf("instagram", account.id);
   const admin = deps.admin;
+  const t0 = Date.now();
+  const steps: Partial<Record<AnalysisStep, number>> = {};
+  let step: AnalysisStep | "start" = "start";
+  let partial = "";
+  let lastPartialAt = 0;
+  let partialChain: Promise<void> = Promise.resolve();
+  const runInfo = (ok: boolean, fail: AnalysisRunInfo["fail"] | undefined): AnalysisRunInfo => ({
+    startedAt: new Date(t0).toISOString(), finishedAt: deps.now().toISOString(), totalMs: Date.now() - t0, steps, ok, fail,
+    partial: ok ? null : partial ? partial.slice(0, BRAND_PROFILE_MAX) : null,
+  });
+  const logRun = (info: AnalysisRunInfo, model: string | null) =>
+    console.info("[account-analysis] run", JSON.stringify({ ok: info.ok, model, totalMs: info.totalMs, steps: info.steps, fail: info.fail }));
+  const failRun = async (kind: AnalysisFailKind, code: string, message: string, model: string | null = null) => {
+    await partialChain.catch(() => undefined);
+    const info = runInfo(false, { kind, step, message, at: deps.now().toISOString() });
+    logRun(info, model);
+    await setRow(admin, userId, key, { status: "failed", error: code, ...(model ? { model } : {}), stats: { run: info } });
+    return "failed" as const;
+  };
   try {
-    await setRow(admin, userId, key, { status: "running" });
-    const got = await deps.fetchData(zkey, account);
-    if (got.state !== "ok") {
-      await setRow(admin, userId, key, { status: "failed", error: "reels_" + got.state });
-      return "failed";
+    await setRow(admin, userId, key, { status: "running", stats: { run: { startedAt: new Date(t0).toISOString(), steps: {}, partial: null, fail: null } } });
+    step = "fetch_reels";
+    let got: FetchedData;
+    try {
+      got = await deps.fetchData(zkey, account);
+    } catch (e) {
+      const tm = (e as { timings?: FetchTimings } | null)?.timings;
+      if (tm) Object.assign(steps, tm);
+      throw e;
     }
+    if (got.timings) Object.assign(steps, { reelsMs: got.timings.reelsMs, audienceMs: got.timings.audienceMs, followersMs: got.timings.followersMs });
+    if (got.state !== "ok") return await failRun("provider", "reels_" + got.state, "provider state " + got.state);
     const fetchedAt = deps.now().toISOString();
     if (got.reels.length) {
+      step = "save_reels";
+      const t = Date.now();
       const { error } = await admin.from("account_reels").upsert(
         got.reels.map((r) => ({
           user_id: userId, account_key: key, media_id: r.mediaId, permalink: r.permalink, caption: r.caption || null,
@@ -417,20 +528,43 @@ export async function runAnalysisJob(userId: string, account: AnalysisAccount, z
         })),
         { onConflict: "user_id,account_key,media_id" },
       );
+      steps.save_reels = Date.now() - t;
       if (error) console.error("[account-analysis] reels upsert failed", error.code ?? "error");
     }
-    if (!got.reels.length) {
-      await setRow(admin, userId, key, { status: "failed", error: "no_reels" });
-      return "failed";
-    }
+    if (!got.reels.length) return await failRun("provider", "no_reels", "no reels with stats");
+
+    step = "llm";
     const { input, allowed } = buildAnalysisInput({
       username: account.username, followers: got.followers, reels: got.reels, bio, audience: got.audience, growth: got.growth,
     });
-    const res = await deps.callModel({ userId, instructions: analysisInstructions(), input });
-    const fin = finalizeBrandProfile(res.text, allowed);
+    const tLlm = Date.now();
+    const onPartial = (text: string) => {
+      partial = text;
+      const now = Date.now();
+      if (now - lastPartialAt < ANALYSIS_PARTIAL_SAVE_MS) return;
+      lastPartialAt = now;
+      const draft = sanitizePartial(text, allowed);
+      partialChain = partialChain.then(() =>
+        setRow(admin, userId, key, { stats: { run: { startedAt: new Date(t0).toISOString(), steps: { ...steps }, partial: draft, fail: null } } }),
+      ).catch(() => undefined);
+    };
+    let res: { text: string; model: string };
+    try {
+      res = await deps.callModel({ userId, instructions: analysisInstructions(), input, onPartial });
+    } finally {
+      steps.llm = Date.now() - tLlm;
+    }
+    await partialChain.catch(() => undefined);
+    let fin: ReturnType<typeof finalizeBrandProfile>;
+    try {
+      fin = finalizeBrandProfile(res.text, allowed);
+    } catch (e) {
+      partial = res.text;
+      return await failRun("parse", "parse_error", safeErrorMessage(e), res.model);
+    }
     if (fin.text.trim().length < 200) {
-      await setRow(admin, userId, key, { status: "failed", error: "empty_answer", model: res.model });
-      return "failed";
+      partial = res.text;
+      return await failRun("parse", "empty_answer", "answer too short: " + fin.text.trim().length + " chars", res.model);
     }
     const stats: AnalysisStats = {
       ...summarizeReels(got.reels, got.followers),
@@ -438,15 +572,31 @@ export async function runAnalysisJob(userId: string, account: AnalysisAccount, z
       audience: got.audience, growth: got.growth.length ? got.growth : null,
       modelFallback: res.model !== ANALYSIS_MODEL,
     };
+    step = "save";
+    const tSave = Date.now();
+    const info = runInfo(true, null);
+    steps.save = Date.now() - tSave;
+    info.steps = { ...steps };
     await setRow(admin, userId, key, {
-      status: "completed", error: null, model: res.model, brand_profile: fin.text, analyzed_at: deps.now().toISOString(), stats,
+      status: "completed", error: null, model: res.model, brand_profile: fin.text, analyzed_at: deps.now().toISOString(), stats: { ...stats, run: info },
     });
+    steps.save = Date.now() - tSave;
+    logRun(info, res.model);
     return "completed";
   } catch (e) {
-    const code = e && typeof e === "object" && "status" in e ? "ai_" + String((e as { status: unknown }).status) : "error";
-    console.error("[account-analysis] job failed", code);
-    await setRow(admin, userId, key, { status: "failed", error: code });
-    return "failed";
+    const c = classifyAnalysisError(e, step);
+    const code = c.kind === "timeout" ? "timeout" : step === "llm" && e && typeof e === "object" && "status" in e ? "ai_" + String((e as { status: unknown }).status) : "error";
+    console.error("[account-analysis] job failed", code, c.kind);
+    return await failRun(c.kind, code, c.message);
+  }
+}
+
+/** Черновик для показа: те же правила ссылок и тире, что у итогового текста. */
+function sanitizePartial(text: string, allowed: string[]): string {
+  try {
+    return finalizeBrandProfile(text, allowed).text;
+  } catch {
+    return text.slice(0, BRAND_PROFILE_MAX);
   }
 }
 

@@ -32,6 +32,7 @@ const view = (n: number): AccountAnalysisView => ({
     error: null,
     analyzedAt: "2026-12-14T20:00:00Z",
     nextAt: "2026-12-15T20:00:00Z",
+    startedAt: "2026-12-14T19:55:00Z",
     stats: { reels: n, followers: 5000 },
     model: null,
   },
