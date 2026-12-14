@@ -1,5 +1,5 @@
 import { ReadyReelPreview } from "./ReadyReelPreview";
-import { useReelPosterSaver } from "@/lib/use-reel-poster";
+import { capturedPoster, useReelPosterSaver } from "@/lib/use-reel-poster";
 
 /**
  * Превью готового ролика с постером (0026): есть постер - картинка сразу, видео по нажатию;
@@ -14,6 +14,7 @@ export function ReelPosterPreview({
   autoPlay,
   className,
   fallbackTitle,
+  hoverPlay,
 }: {
   outputId: string;
   src: string;
@@ -22,17 +23,22 @@ export function ReelPosterPreview({
   autoPlay?: boolean;
   className?: string;
   fallbackTitle?: string | undefined;
+  /** Десктоп: играть без звука по наведению мыши. */
+  hoverPlay?: boolean;
 }) {
   const onPoster = useReelPosterSaver(outputId, posterUrl);
+  // Кабинет ещё не знает о только что сохранённом постере: берём кадр, снятый в этой вкладке.
+  const poster = posterUrl || capturedPoster(outputId) || undefined;
   return (
     <ReadyReelPreview
       src={src}
-      poster={posterUrl || undefined}
+      poster={poster}
       onPoster={onPoster}
       {...(controls !== undefined ? { controls } : {})}
       {...(autoPlay !== undefined ? { autoPlay } : {})}
       {...(className !== undefined ? { className } : {})}
       {...(fallbackTitle !== undefined ? { fallbackTitle } : {})}
+      {...(hoverPlay !== undefined ? { hoverPlay } : {})}
     />
   );
 }

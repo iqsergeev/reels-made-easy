@@ -9,6 +9,7 @@ import type { ContentModelGroup } from "@/lib/content-models";
 import { ContentGenerationPanel } from "./ContentGenerationPanel";
 import { ImageStudio } from "./ImageStudio";
 import { MyContentHeader, type MyContentTab } from "./MyContentTabs";
+import { readGeneratedCache, writeGeneratedCache } from "@/lib/generated-cache";
 import { CarouselEditor } from "./CarouselEditor";
 import { VideoStudio } from "./VideoStudio";
 import { isCarouselBackground } from "@/lib/carousel";
@@ -239,12 +240,16 @@ export function ProductionStart({
   onPickTab: (tab: MyContentTab) => void;
   onOpenMediaplan?: (() => void) | undefined;
 }) {
-  const [generated, setGenerated] = useState<GeneratedItem[]>([]);
+  // Список из памяти вкладки (его же показывает «Готовый контент»): счётчик на пилюле не меняется при переходе.
+  const [generated, setGenerated] = useState<GeneratedItem[]>(() => readGeneratedCache() ?? []);
   useEffect(() => {
     let alive = true;
     listGeneratedContent()
       .then((res) => {
-        if (alive && res.ok) setGenerated(res.items);
+        if (alive && res.ok) {
+          setGenerated(res.items);
+          writeGeneratedCache(res.items.filter((g) => !isCarouselBackground(g)));
+        }
       })
       .catch(() => undefined);
     return () => {

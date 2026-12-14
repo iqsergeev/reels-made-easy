@@ -90,25 +90,34 @@ export function posterImageLooksBlack(img: HTMLImageElement): boolean {
   }
 }
 
-/** Снимает текущий кадр видео в JPEG (видео с crossOrigin="anonymous"). null - не вышло или кадр чёрный. */
-export function capturePosterFrame(video: HTMLVideoElement): string | null {
-  if (typeof document === "undefined") return null;
+/** Итог попытки снять кадр: готовый JPEG, чёрный кадр (пробуем другой момент) или canvas закрыт (видео без CORS). */
+export type PosterFrameResult = { kind: "ok"; dataUrl: string } | { kind: "black" } | { kind: "blocked" };
+
+/** Снимает текущий кадр видео в JPEG и говорит, почему не вышло (видео с crossOrigin="anonymous"). */
+export function inspectPosterFrame(video: HTMLVideoElement): PosterFrameResult {
+  if (typeof document === "undefined") return { kind: "blocked" };
   const size = posterSize(video.videoWidth, video.videoHeight);
-  if (!size) return null;
+  if (!size) return { kind: "black" };
   try {
     const canvas = document.createElement("canvas");
     canvas.width = size.width;
     canvas.height = size.height;
     const ctx = canvas.getContext("2d");
-    if (!ctx) return null;
+    if (!ctx) return { kind: "blocked" };
     ctx.drawImage(video, 0, 0, size.width, size.height);
-    if (pixelsLookBlack(ctx.getImageData(0, 0, size.width, size.height).data)) return null;
+    if (pixelsLookBlack(ctx.getImageData(0, 0, size.width, size.height).data)) return { kind: "black" };
     const url = canvas.toDataURL("image/jpeg", POSTER_QUALITY);
-    return url.startsWith("data:image/jpeg") ? url : null;
+    return url.startsWith("data:image/jpeg") ? { kind: "ok", dataUrl: url } : { kind: "blocked" };
   } catch {
     // Видео без CORS «пачкает» canvas - тогда превью не сохраняем, карточка работает как раньше.
-    return null;
+    return { kind: "blocked" };
   }
+}
+
+/** Снимает текущий кадр видео в JPEG (видео с crossOrigin="anonymous"). null - не вышло или кадр чёрный. */
+export function capturePosterFrame(video: HTMLVideoElement): string | null {
+  const res = inspectPosterFrame(video);
+  return res.kind === "ok" ? res.dataUrl : null;
 }
 
 /** Путь превью подложки (0030): папка пользователя, подпапка backings и id строки user_backings. */

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { AutopostCalendar } from "@/components/cabinet/AutopostCalendar";
 import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
 import { LangProvider } from "@/lib/i18n";
@@ -30,6 +30,9 @@ const item = (id: string, scheduledFor: string, hook: string): CabinetCalendarIt
   downloadUrl: "",
 });
 
+/** Список генераций «Моего контента» загрузился: заглушка ушла, сетка роликов на месте. */
+const settled = () => waitFor(() => expect(screen.queryByTestId("content-grid-skeleton")).toBeNull());
+
 afterEach(() => {
   cleanup();
   window.history.replaceState({ calendarDay: null }, "", window.location.pathname);
@@ -42,7 +45,7 @@ describe("«Библиотека»", () => {
     expect(en.nav.library).toBe("My content");
   });
 
-  it("«Библиотека» - сетка с фильтрами, «Медиаплан» - план по площадкам и дням", () => {
+  it("«Библиотека» - сетка с фильтрами, «Медиаплан» - план по площадкам и дням", async () => {
     const items = [
       item("a", "2026-11-17T10:00:00+03:00", "Старый хук"),
       item("b", "2026-11-18T10:00:00+03:00", "Новый хук"),
@@ -52,6 +55,7 @@ describe("«Библиотека»", () => {
         <AutopostCalendar items={items} autopostActive={false} onOpenProfile={() => {}} onCreate={() => {}} now={now} />
       </LangProvider>,
     );
+    await settled();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Мой контент");
     expect(within(screen.getByTestId("content-filters")).getAllByRole("tab").map((f) => f.textContent)).toEqual(["Все2", "Видео2", "Картинки", "Карусели", "Скрытые"]);
     expect(within(screen.getByTestId("content-pills")).getAllByRole("tab").map((f) => f.textContent)).toEqual(["Производство", "Готовый контент2"]);
@@ -67,6 +71,7 @@ describe("«Библиотека»", () => {
         <AutopostCalendar tab="calendar" items={items} autopostActive={false} onOpenProfile={() => {}} onCreate={() => {}} now={now} />
       </LangProvider>,
     );
+    await settled();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Медиаплан");
     const tabs = within(screen.getByTestId("mediaplan-tabs")).getAllByRole("tab");
     expect(tabs.map((t) => t.textContent)).toEqual(["Все2 в плане", "Instagram0 в плане", "TikTok0 в плане"]);
@@ -76,7 +81,7 @@ describe("«Библиотека»", () => {
     expect(screen.queryByRole("button", { name: /Архив/ })).toBeNull();
   });
 
-  it("«Библиотека» - витрина: без аккаунтов и автопилота, ролик без слота - «Ещё не в плане»", () => {
+  it("«Библиотека» - витрина: без аккаунтов и автопилота, ролик без слота - «Ещё не в плане»", async () => {
     const items = [item("a", "2026-11-17T10:00:00+03:00", "С датой"), item("b", "", "Без слота")];
     render(
       <LangProvider initialLang="ru" initialSource="saved">
@@ -91,6 +96,7 @@ describe("«Библиотека»", () => {
         />
       </LangProvider>,
     );
+    await settled();
     expect(screen.queryByText("@me")).toBeNull();
     expect(screen.queryByText(/Автопилот/)).toBeNull();
     const filters = within(screen.getByTestId("library-filters")).getAllByRole("tab");
@@ -157,7 +163,7 @@ it("новый человек: в «Готовом контенте» есть �
     expect(screen.queryByTestId("content-ready-empty")).toBeNull();
   });
 
-  it("вышедшие ролики - в фильтре «Вышли», с датой выхода; старый адрес архива открывает этот фильтр", () => {
+  it("вышедшие ролики - в фильтре «Вышли», с датой выхода; старый адрес архива открывает этот фильтр", async () => {
     const items: CabinetCalendarItem[] = [
       { ...item("open", "2026-11-18T10:00:00+03:00", "Свободный"), caption: "Ждёт публикации" },
       {
@@ -179,6 +185,7 @@ it("новый человек: в «Готовом контенте» есть �
         <AutopostCalendar items={items} autopostActive={false} onOpenProfile={() => {}} onCreate={() => {}} now={now} />
       </LangProvider>,
     );
+    await settled();
     fireEvent.click(screen.getByRole("tab", { name: /Вышли/ }));
     const grid = screen.getByTestId("library-grid");
     expect(within(grid).getAllByRole("listitem")).toHaveLength(1);
@@ -191,11 +198,12 @@ it("новый человек: в «Готовом контенте» есть �
         <AutopostCalendar tab="archive" items={items} autopostActive={false} onOpenProfile={() => {}} onCreate={() => {}} now={now} />
       </LangProvider>,
     );
+    await settled();
     expect(screen.getByRole("tab", { name: /Вышли/ })).toHaveAttribute("aria-selected", "true");
     expect(within(screen.getByTestId("library-grid")).getAllByRole("listitem")).toHaveLength(1);
   });
 
-  it("нажатие на ролик открывает панель с плеером, датой и действиями", () => {
+  it("нажатие на ролик открывает панель с плеером, датой и действиями", async () => {
     render(
       <LangProvider initialLang="ru" initialSource="saved">
         <AutopostCalendar
@@ -208,6 +216,7 @@ it("новый человек: в «Готовом контенте» есть �
         />
       </LangProvider>,
     );
+    await settled();
     fireEvent.click(within(screen.getByTestId("library-grid")).getByRole("button"));
     const panel = screen.getByTestId("library-panel");
     expect(panel).toHaveTextContent("Хук панели");
@@ -262,7 +271,7 @@ it("новый человек: в «Готовом контенте» есть �
     expect(onOpenStats).toHaveBeenCalledTimes(1);
   });
 
-  it("ролики идут от новых к старым и собраны по дням: Сегодня, Вчера, дата и дата с годом", () => {
+  it("ролики идут от новых к старым и собраны по дням: Сегодня, Вчера, дата и дата с годом", async () => {
     const nowLocal = new Date("2026-12-05T12:00:00+03:00");
     const items: CabinetCalendarItem[] = [
       { ...item("t-new", "2026-12-10T10:00:00+03:00", "Сегодня новый"), createdAt: "2026-12-05T15:00:00+03:00" },
@@ -276,6 +285,7 @@ it("новый человек: в «Готовом контенте» есть �
         <AutopostCalendar items={items} autopostActive={false} onOpenProfile={() => {}} onCreate={() => {}} now={nowLocal} />
       </LangProvider>,
     );
+    await settled();
     const grid = screen.getByTestId("library-grid");
     const headings = within(grid).getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     expect(headings).toEqual(["Сегодня", "Вчера", "3 декабря", "4 декабря 2025"]);
@@ -299,6 +309,7 @@ it("новый человек: в «Готовом контенте» есть �
         <AutopostCalendar items={items} autopostActive={false} onOpenProfile={() => {}} onCreate={() => {}} now={nowLocal} />
       </LangProvider>,
     );
+    await settled();
     expect(
       within(screen.getByTestId("library-grid"))
         .getAllByRole("heading", { level: 2 })
@@ -306,7 +317,7 @@ it("новый человек: в «Готовом контенте» есть �
     ).toEqual(["Today", "Yesterday", "December 3", "December 4, 2025"]);
   });
 
-  it("«Показать ещё» догружает ролики того же дня без второго заголовка", () => {
+  it("«Показать ещё» догружает ролики того же дня без второго заголовка", async () => {
     const nowLocal = new Date("2026-12-05T12:00:00+03:00");
     const items: CabinetCalendarItem[] = [
       ...Array.from({ length: 25 }, (_, i) => {
@@ -324,6 +335,7 @@ it("новый человек: в «Готовом контенте» есть �
         <AutopostCalendar items={items} autopostActive={false} onOpenProfile={() => {}} onCreate={() => {}} now={nowLocal} />
       </LangProvider>,
     );
+    await settled();
     const before = screen.getAllByTestId("library-day-group");
     expect(before.map((g) => within(g).getByRole("heading", { level: 2 }).textContent)).toEqual(["Сегодня"]);
     expect(within(screen.getByTestId("library-grid")).getAllByRole("listitem")).toHaveLength(24);
