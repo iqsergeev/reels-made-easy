@@ -189,6 +189,7 @@ export const en: CabinetDict = {
     library: "My content",
     trends: "Trending",
     stats: "Statistics",
+    analysis: "Account analysis",
     inWorkTitle: "In progress",
     loading: "Loading…",
     queueEmpty: "Queue is empty.",

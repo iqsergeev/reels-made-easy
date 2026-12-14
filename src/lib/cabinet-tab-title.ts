@@ -17,6 +17,7 @@ type TitleDict = {
     invite: string;
     agent: string;
     trends: string;
+    analysis?: string;
   };
   unpack: { title: string };
   memes: { title: string };
@@ -52,6 +53,8 @@ export function cabinetSectionLabel(
       return "Zernio";
     case "stats":
       return t.nav.stats;
+    case "analysis":
+      return t.nav.analysis ?? "Разбор аккаунта";
     case "modules":
       return t.nav.modules;
     case "settings":

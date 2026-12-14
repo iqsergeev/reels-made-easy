@@ -1,0 +1,390 @@
+/**
+ * «Разбор аккаунта» (1.457): чистые правила без сети и базы.
+ *
+ * Как у конкурентов-аналитиков: привязанный Instagram разбирается ОДИН раз на сервере (профиль, рилсы, просмотры,
+ * охваты, сохранения), итог - редактируемый бренд-профиль текстом до 10 000 символов (account_analyses, миграция 0093).
+ * Ссылки на рилсы стоят прямо в тексте рядом с выводами, которые на них опираются; сервер оставляет только
+ * ссылки из переданного модели набора (профиль и рилсы аккаунта), выдуманные вырезает.
+ */
+import { sanitizeDashes } from "./hook-text";
+
+/** Жёсткий предел текста бренд-профиля вместе со ссылками (то же ограничение - CHECK в базе). */
+export const BRAND_PROFILE_MAX = 10_000;
+/** Сколько символов просим у модели: запас под ссылки и под разброс длины ответа. */
+export const BRAND_PROFILE_TARGET = 8_500;
+/** Один разбор аккаунта в сутки. */
+export const ANALYSIS_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+/** Разбор, который «висит» дольше этого (например, сервер перезапустился), считается упавшим. */
+export const ANALYSIS_STALE_MS = 15 * 60 * 1000;
+/** Модель разбора; если её нет на сервере ИИ - берётся модель по умолчанию (и это пишется в account_analyses.model). */
+export const ANALYSIS_MODEL = "grok-4.7";
+/** Сколько последних рилсов уходит модели. */
+export const ANALYSIS_REELS_FOR_MODEL = 30;
+/** Сколько рилсов храним и показываем. */
+export const ANALYSIS_REELS_STORED = 100;
+
+export type AnalysisStatus = "queued" | "running" | "completed" | "failed";
+
+export type AnalysisReel = {
+  mediaId: string;
+  permalink: string | null;
+  caption: string;
+  publishedAt: string | null;
+  views: number | null;
+  reach: number | null;
+  saved: number | null;
+  likes: number | null;
+  comments: number | null;
+  shares: number | null;
+};
+
+export type AnalysisRow = {
+  status: AnalysisStatus;
+  brand_profile: string | null;
+  error: string | null;
+  model: string | null;
+  started_at: string | null;
+  analyzed_at: string | null;
+  updated_at: string | null;
+  stats: Record<string, unknown> | null;
+};
+
+/** Ключ аккаунта в account_analyses / account_reels. */
+export function accountKeyOf(platform: string, accountId: string): string {
+  return platform + ":" + accountId;
+}
+
+const num = (v: unknown): number | null =>
+  typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.round(v) : null;
+const str = (v: unknown): string => (typeof v === "string" ? v : "");
+
+/** Ссылка на профиль Instagram по нику. Ник проверяем, чтобы в текст не попало что-то чужое. */
+export function instagramProfileUrl(username: string | null | undefined): string | null {
+  const u = (username ?? "").trim().replace(/^@/, "");
+  if (!/^[A-Za-z0-9._]{1,30}$/.test(u)) return null;
+  return "https://www.instagram.com/" + u + "/";
+}
+
+/** Только ссылки на сам Instagram (https, instagram.com). Остальное - null. */
+export function cleanInstagramUrl(raw: unknown): string | null {
+  if (typeof raw !== "string" || !raw) return null;
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "https:") return null;
+    const host = u.hostname.toLowerCase();
+    if (host !== "instagram.com" && host !== "www.instagram.com") return null;
+    const path = u.pathname.endsWith("/") ? u.pathname : u.pathname + "/";
+    if (!/^\/[A-Za-z0-9._/-]+\/$/.test(path)) return null;
+    return "https://www.instagram.com" + path;
+  } catch {
+    return null;
+  }
+}
+
+/** Сравнение ссылок без www, query, якоря и хвостового слеша. */
+export function normalizeUrl(raw: string): string {
+  try {
+    const u = new URL(raw);
+    const host = u.hostname.toLowerCase().replace(/^www\./, "");
+    const path = u.pathname.replace(/\/+$/, "");
+    return host + path;
+  } catch {
+    return raw.trim().toLowerCase();
+  }
+}
+
+const TYPE_KEYS = ["mediaType", "media_type", "mediaProductType", "media_product_type", "productType", "contentType", "postType", "type"];
+
+/**
+ * Только рилсы и видео: сервис публикации отдаёт в том же списке и сторис (их в разбор, базу и графики не берём).
+ * Сторис - по типу (STORY/story) или по ссылке /stories/. Известный тип, но не видео/рилс (фото, карусель) - тоже мимо.
+ * Типа нет - оставляем, если ссылка не на сторис.
+ */
+export function isReelPost(raw: Record<string, unknown>, ig?: Record<string, unknown> | undefined): boolean {
+  const types: string[] = [];
+  for (const src of [raw, ig ?? {}]) {
+    for (const k of TYPE_KEYS) {
+      const v = src[k];
+      if (typeof v === "string" && v) types.push(v.toLowerCase());
+    }
+    if (src["isStory"] === true) return false;
+  }
+  const urls = [raw["platformPostUrl"], ig?.["platformPostUrl"]].filter((u): u is string => typeof u === "string");
+  if (urls.some((u) => /\/stories\//i.test(u))) return false;
+  if (types.some((t) => t.includes("story") || t.includes("stories"))) return false;
+  if (!types.length) return true;
+  return types.some((t) => t.includes("reel") || t.includes("video") || t.includes("clip"));
+}
+
+/**
+ * Посты аккаунта из ответа списка аналитики сервиса публикации (GET /v1/analytics?accountId=).
+ * Берём только Instagram; ссылка - platformPostUrl (без неё рилс в тексте не цитируется).
+ */
+export function parseAnalyticsPosts(body: unknown): AnalysisReel[] {
+  const posts = (body as { posts?: unknown })?.posts;
+  if (!Array.isArray(posts)) return [];
+  const out: AnalysisReel[] = [];
+  for (const raw of posts as Array<Record<string, unknown>>) {
+    if (!raw || typeof raw !== "object") continue;
+    const platforms = Array.isArray(raw["platformAnalytics"])
+      ? (raw["platformAnalytics"] as Array<Record<string, unknown>>)
+      : [];
+    const ig = platforms.find((p) => str(p["platform"]) === "instagram");
+    const platform = str(raw["platform"]) || (ig ? "instagram" : "");
+    if (platform && platform !== "instagram") continue;
+    if (!platform && platforms.length) continue;
+    if (!isReelPost(raw, ig)) continue;
+    const a = ((ig?.["analytics"] as Record<string, unknown> | undefined) ??
+      (raw["analytics"] as Record<string, unknown> | undefined) ??
+      {}) as Record<string, unknown>;
+    const id =
+      str(raw["platformPostId"]) || str(ig?.["platformPostId"]) || str(raw["postId"]) || str(raw["_id"]) || str(raw["id"]);
+    if (!/^[A-Za-z0-9_:.-]{1,96}$/.test(id)) continue;
+    const published = str(raw["publishedAt"]) || str(ig?.["publishedAt"]);
+    out.push({
+      mediaId: id,
+      permalink: cleanInstagramUrl(ig?.["platformPostUrl"] ?? raw["platformPostUrl"]),
+      caption: str(raw["content"]).slice(0, 2_000),
+      publishedAt: published && !Number.isNaN(Date.parse(published)) ? new Date(published).toISOString() : null,
+      views: num(a["views"]) ?? num(a["impressions"]),
+      reach: num(a["reach"]),
+      saved: num(a["saves"]) ?? num(a["saved"]),
+      likes: num(a["likes"]),
+      comments: num(a["comments"]),
+      shares: num(a["shares"]),
+    });
+  }
+  const seen = new Set<string>();
+  return out.filter((r) => (seen.has(r.mediaId) ? false : (seen.add(r.mediaId), true)));
+}
+
+/** Число подписчиков аккаунта из того же ответа (accounts[].followerCount), если сервис его отдал. */
+export function followersFromAnalytics(body: unknown, accountId: string): number | null {
+  const list = (body as { accounts?: unknown })?.accounts;
+  if (!Array.isArray(list)) return null;
+  const acc = (list as Array<Record<string, unknown>>).find(
+    (a) => str(a["_id"]) === accountId || str(a["id"]) === accountId,
+  );
+  return acc ? (num(acc["followerCount"]) ?? num(acc["followersCount"])) : null;
+}
+
+/** Новые сверху. */
+export function sortReelsDesc(reels: AnalysisReel[]): AnalysisReel[] {
+  return [...reels].sort((a, b) => (Date.parse(b.publishedAt ?? "") || 0) - (Date.parse(a.publishedAt ?? "") || 0));
+}
+
+export type AnalysisSummary = {
+  reels: number;
+  views: number | null;
+  reach: number | null;
+  saved: number | null;
+  medianViews: number | null;
+  followers: number | null;
+};
+
+const sum = (xs: Array<number | null>): number | null => {
+  const ok = xs.filter((x): x is number => x !== null);
+  return ok.length ? ok.reduce((s, x) => s + x, 0) : null;
+};
+
+export function summarizeReels(reels: AnalysisReel[], followers: number | null): AnalysisSummary {
+  const views = reels.map((r) => r.views).filter((x): x is number => x !== null).sort((a, b) => a - b);
+  const mid = views.length ? views[Math.floor(views.length / 2)]! : null;
+  return {
+    reels: reels.length,
+    views: sum(reels.map((r) => r.views)),
+    reach: sum(reels.map((r) => r.reach)),
+    saved: sum(reels.map((r) => r.saved)),
+    medianViews: mid,
+    followers,
+  };
+}
+
+/** Инструкции модели: структура бренд-профиля, ссылки прямо в тексте, предел длины. */
+export function analysisInstructions(): string {
+  return [
+    "Ты - аналитик коротких видео. По данным Instagram-аккаунта составь бренд-профиль автора: это память, на которую дальше опирается ассистент при придумывании рилсов.",
+    "Пиши по-русски, обращайся к автору на «ты». Используй только короткое тире «-», никогда не используй длинное или среднее тире.",
+    "Заголовки разделов ровно такие:",
+    "1. Кто автор и ниша",
+    "2. Аудитория",
+    "3. Форматы, что заходит и почему (с цифрами)",
+    "4. Формулы хуков",
+    "5. Визуальный стиль и монтаж",
+    "6. Тон и язык",
+    "7. Подписи, эмодзи, хэштеги, CTA",
+    "8. Что делать и чего избегать",
+    "9. Правила для директа и комментариев",
+    "10. 5 идей рилсов на неделю",
+    "11. Короткий блок «Память для ассистента»",
+    "",
+    "ССЫЛКИ - обязательно:",
+    "- После каждого вывода, который опирается на конкретный рилс или на профиль, сразу в скобках ставь его ссылку из данных, например: «мем про свидание набрал 278 тыс. просмотров (https://www.instagram.com/reel/XXXX/)».",
+    "- Ссылки стоят в тексте рядом с выводом. Отдельного списка ссылок в конце не делай.",
+    "- Используй только ссылки из блока ДАННЫЕ, дословно. Не придумывай и не меняй ссылки. Если ссылки на рилс нет - не ставь ссылку.",
+    "",
+    "ПРАВИЛА:",
+    "- Опирайся только на данные. Не выдумывай цифры; предположение помечай словом «вывод».",
+    "- Видео рилсов ты не видишь - только подписи и цифры; про визуальный стиль пиши как вывод из подписей и результатов.",
+    "- Подписи есть не у всех рилсов, описания профиля нет: где подписи нет, опирайся только на цифры и не придумывай, о чём ролик.",
+    "- Без вступлений и заключений вне разделов, без markdown-таблиц.",
+    "- Весь ответ вместе со ссылками - не больше " + BRAND_PROFILE_TARGET + " символов.",
+  ].join("\n");
+}
+
+const fmtN = (n: number | null) => (n === null ? "нет данных" : String(n));
+
+/** Данные для модели: профиль и рилсы с метриками и ссылками. allowed - набор ссылок, которые можно цитировать. */
+export function buildAnalysisInput(p: {
+  username: string | null;
+  followers: number | null;
+  reels: AnalysisReel[];
+}): { input: string; allowed: string[] } {
+  const profile = instagramProfileUrl(p.username);
+  const reels = sortReelsDesc(p.reels).slice(0, ANALYSIS_REELS_FOR_MODEL);
+  const allowed = [profile, ...reels.map((r) => r.permalink)].filter((u): u is string => Boolean(u));
+  const s = summarizeReels(reels, p.followers);
+  const lines = [
+    "ДАННЫЕ",
+    "Аккаунт: " + (p.username ? "@" + p.username.replace(/^@/, "") : "без ника") + (profile ? " (" + profile + ")" : ""),
+    "Подписчиков: " + fmtN(p.followers),
+    "Рилсов в разборе: " + s.reels + ", медиана просмотров: " + fmtN(s.medianViews),
+    "",
+    "РИЛСЫ (новые сверху):",
+  ];
+  reels.forEach((r, i) => {
+    const caption = sanitizeDashes(r.caption).replace(/\s+/g, " ").trim().slice(0, 300);
+    lines.push(
+      [
+        String(i + 1) + ".",
+        r.publishedAt ? r.publishedAt.slice(0, 10) : "дата неизвестна",
+        "| просмотры " + fmtN(r.views),
+        "| охват " + fmtN(r.reach),
+        "| сохранения " + fmtN(r.saved),
+        "| лайки " + fmtN(r.likes),
+        "| комментарии " + fmtN(r.comments),
+        "| репосты " + fmtN(r.shares),
+        "| ссылка " + (r.permalink ?? "нет"),
+        "| подпись: " + (caption ? "«" + caption + "»" : "нет (подписи нет - выводы по этому рилсу только по цифрам)"),
+      ].join(" "),
+    );
+  });
+  return { input: lines.join("\n"), allowed };
+}
+
+const URL_RE = /https?:\/\/[^\s<>()«»"'\[\]]+/g;
+const TRAIL = /[.,;:!?…]+$/;
+
+/**
+ * Оставляет в тексте только ссылки из allowed (в каноническом виде), остальные вырезает
+ * вместе с опустевшими скобками. removed - сколько ссылок вырезано.
+ */
+export function filterProfileUrls(text: string, allowed: string[]): { text: string; removed: number; cited: number } {
+  const map = new Map(allowed.map((u) => [normalizeUrl(u), u] as const));
+  let removed = 0;
+  let cited = 0;
+  const out = text.replace(URL_RE, (m) => {
+    const tail = m.match(TRAIL)?.[0] ?? "";
+    const url = tail ? m.slice(0, -tail.length) : m;
+    const hit = map.get(normalizeUrl(url));
+    if (hit) {
+      cited++;
+      return hit + tail;
+    }
+    removed++;
+    return tail;
+  });
+  const cleaned = out
+    .replace(/\(\s*[,;]?\s*\)/g, "")
+    .replace(/[ \t]+([.,;:!?])/g, "$1")
+    .replace(/[ \t]{2,}/g, " ");
+  return { text: cleaned, removed, cited };
+}
+
+/** Режет текст до max по границе абзаца/строки/пробела: ссылка не разрывается посередине. */
+export function clampProfile(text: string, max = BRAND_PROFILE_MAX): string {
+  const t = text.trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max);
+  const floor = Math.floor(max * 0.6);
+  for (const sep of ["\n\n", "\n", ". ", " "]) {
+    const i = cut.lastIndexOf(sep);
+    if (i >= floor) return cut.slice(0, sep === ". " ? i + 1 : i).trimEnd();
+  }
+  // Длинное слово без пробелов: убеждаемся, что не оставили обрубок ссылки.
+  return cut.replace(/https?:\/\/\S*$/, "").trimEnd();
+}
+
+/** Ответ модели → бренд-профиль: тире, ссылки только из набора, предел 10 000. */
+export function finalizeBrandProfile(raw: string, allowed: string[]): { text: string; removed: number; cited: number } {
+  const noFence = raw.replace(/^\s*\`\`\`[a-z]*\s*/i, "").replace(/\s*\`\`\`\s*$/, "");
+  const f = filterProfileUrls(sanitizeDashes(noFence), allowed);
+  return { ...f, text: clampProfile(f.text, BRAND_PROFILE_MAX) };
+}
+
+/** Текст профиля для показа: куски текста и ссылки (только https). */
+export type ProfilePart = { type: "text"; value: string } | { type: "link"; value: string; href: string };
+
+export function linkifyProfile(text: string): ProfilePart[] {
+  const parts: ProfilePart[] = [];
+  let last = 0;
+  for (const m of text.matchAll(URL_RE)) {
+    const tail = m[0].match(TRAIL)?.[0] ?? "";
+    const url = tail ? m[0].slice(0, -tail.length) : m[0];
+    const start = m.index ?? 0;
+    if (start > last) parts.push({ type: "text", value: text.slice(last, start) });
+    if (url.startsWith("https://")) parts.push({ type: "link", value: url, href: url });
+    else parts.push({ type: "text", value: url });
+    last = start + url.length;
+  }
+  if (last < text.length) parts.push({ type: "text", value: text.slice(last) });
+  return parts;
+}
+
+/** Проверка текста, который человек сохраняет сам. */
+export function validateBrandProfile(text: unknown): { ok: true; text: string } | { ok: false; error: "too_long" | "bad" } {
+  if (typeof text !== "string") return { ok: false, error: "bad" };
+  const t = text.replace(/\r\n/g, "\n");
+  if (t.length > BRAND_PROFILE_MAX) return { ok: false, error: "too_long" };
+  return { ok: true, text: t };
+}
+
+/** Можно ли запустить разбор сейчас: busy - идёт, cooldown - сутки ещё не прошли (с датой, когда можно). */
+export function analysisGate(
+  row: Pick<AnalysisRow, "status" | "started_at" | "analyzed_at"> | null,
+  now: Date,
+): { ok: true } | { ok: false; reason: "busy" | "cooldown"; nextAt: string | null } {
+  if (!row) return { ok: true };
+  const started = Date.parse(row.started_at ?? "") || 0;
+  if ((row.status === "queued" || row.status === "running") && now.getTime() - started < ANALYSIS_STALE_MS) {
+    return { ok: false, reason: "busy", nextAt: null };
+  }
+  const done = Date.parse(row.analyzed_at ?? "") || 0;
+  if (row.status === "completed" && done && now.getTime() - done < ANALYSIS_COOLDOWN_MS) {
+    return { ok: false, reason: "cooldown", nextAt: new Date(done + ANALYSIS_COOLDOWN_MS).toISOString() };
+  }
+  return { ok: true };
+}
+
+/** Статус для экрана: «висящий» разбор показываем как упавший. */
+export function effectiveStatus(row: Pick<AnalysisRow, "status" | "started_at"> | null, now: Date): AnalysisStatus | null {
+  if (!row) return null;
+  if ((row.status === "queued" || row.status === "running") && now.getTime() - (Date.parse(row.started_at ?? "") || 0) >= ANALYSIS_STALE_MS) {
+    return "failed";
+  }
+  return row.status;
+}
+
+export type ChartPoint = { date: string; label: string; views: number | null; reach: number | null; saved: number | null };
+
+/** Точки графиков: рилсы с датой, старые слева. */
+export function chartSeries(reels: AnalysisReel[]): ChartPoint[] {
+  return [...reels]
+    .filter((r) => r.publishedAt)
+    .sort((a, b) => Date.parse(a.publishedAt!) - Date.parse(b.publishedAt!))
+    .map((r) => {
+      const d = new Date(r.publishedAt!);
+      const label = String(d.getUTCDate()).padStart(2, "0") + "." + String(d.getUTCMonth() + 1).padStart(2, "0");
+      return { date: r.publishedAt!, label, views: r.views, reach: r.reach, saved: r.saved };
+    });
+}

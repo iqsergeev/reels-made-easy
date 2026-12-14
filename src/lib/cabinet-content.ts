@@ -240,7 +240,9 @@ export type Screen =
   /** «Модули»: внешние сервисы (публикация, голос, аватар) ключом клиента, статус «Скоро» (?section=modules). */
   | "modules"
   /** «В тренде»: трендовые ролики, их собирает отдельный сервер - не локальное производство (?section=trends). */
-  | "trends";
+  | "trends"
+  /** «Разбор аккаунта»: бренд-профиль и статистика рилсов привязанного Instagram (?section=analysis). */
+  | "analysis";
 
 /** Русские склонения: 1 ролик, 2 ролика, 5 роликов. */
 export function plural(n: number, one: string, few: string, many: string) {
