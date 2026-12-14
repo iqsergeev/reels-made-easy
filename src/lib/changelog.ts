@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.478",
+    date: "2026-12-15",
+    bullets: {
+      ru: [
+        "«Разбор аккаунта» сразу видит Instagram, который уже подключён в кабинете: повторно вводить ник и подключать его не нужно.",
+      ],
+      en: [
+        "Account analysis now sees the Instagram already connected in the cabinet, so there is no need to enter the nickname and connect it again.",
+      ],
+    },
+  },
+  {
     version: "1.477",
     date: "2026-12-15",
     bullets: {
