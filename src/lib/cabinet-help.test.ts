@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { voiceGuideRu, OKI_VOICE_HELP_MODEL } from "./cabinet-help.server";
-import { appGuideRu, isCasualChat, isHelpIntent, isIdentityQuestion, isOffTopicStepMessage } from "./cabinet-help";
+import { appGuideRu, isGreeting, isCasualChat, isHelpIntent, isIdentityQuestion, isOffTopicStepMessage } from "./cabinet-help";
 import { buildPublishedAnswer, buildScheduleAnswer, resolveDay } from "./cabinet-help.server";
 
 describe("isHelpIntent", () => {
@@ -133,5 +133,16 @@ describe("голосовой поток без длинного тире", () =>
     const src = readFileSync("src/lib/cabinet-help.functions.ts", "utf8");
     expect(src).toContain('emit({ type: "sentence", text: sanitizeDashes(first) })');
     expect(src).toContain('emit({ type: "delta", text: sanitizeDashes(full) })');
+  });
+});
+
+describe("isGreeting: светская реплика получает живой ответ, а не справку", () => {
+  it("accepts «привет, как дела» and «как дела»", () => {
+    for (const q of ["Привет", "Привет! Как дела?", "привет, как дела", "Как дела?", "Хай как ты", "hello how are you"])
+      expect(isGreeting(q), q).toBe(true);
+  });
+  it("does not swallow real questions", () => {
+    for (const q of ["Привет, как загрузить подложки?", "как дела с роликами в плане", "привет подскажи где подписка"])
+      expect(isGreeting(q), q).toBe(false);
   });
 });

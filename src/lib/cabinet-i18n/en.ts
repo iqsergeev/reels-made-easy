@@ -316,6 +316,14 @@ export const en: CabinetDict = {
     signOut: "Sign out",
   },
 
+  subStatus: {
+    active: (date: string): string => (date ? "Subscription active until " + date : "Subscription active"),
+    none: "No subscription",
+    subscribe: "Subscribe",
+    subscribeAria: "Get a subscription",
+    avatarTrigger: "Profile menu",
+  },
+
   account: {
     trigger: "Account",
     loading: "Loading…",
@@ -1801,7 +1809,7 @@ export const en: CabinetDict = {
     publishWhere: "Where to publish",
     publishNow: "Publish now",
     publishScheduled: "Publish on schedule",
-    publishNeedNetwork: "Connect an account in Socials",
+    publishNeedNetwork: "Connect an account",
     publishEmpty: "Pick at least one network",
     publishError: "Couldn't publish. Please try again.",
     publishErrorKey: "There's no connection to the publishing service. We're already on it",
@@ -1843,7 +1851,7 @@ export const en: CabinetDict = {
       error: "Couldn't load tracks. Please try again.",
       errorKey: "There's no connection to the publishing service. We're already on it",
     },
-    publishOpenProfile: "Open Socials",
+    publishOpenProfile: "Open accounts",
     networkInstagram: "Instagram",
     networkTiktok: "TikTok",
     networkFacebook: "Facebook",
@@ -2044,7 +2052,7 @@ export const en: CabinetDict = {
     title: "Modes",
     socialsSummary: "Connected accounts",
     socialsEmpty: "No accounts connected yet.",
-    openSocials: "Open Socials",
+    openSocials: "Open accounts",
     lead: "Focus, Instagram and invites.",
     planTitle: "Plan",
     planActive: "Full access",

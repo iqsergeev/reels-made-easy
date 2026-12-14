@@ -99,3 +99,12 @@ describe("помощник никогда не спрашивает «чем п�
     expect(hits).toEqual([]);
   });
 });
+
+describe("подсказки без несуществующего раздела «Соцсети»", () => {
+  it("ни одно следующее задание не отправляет в «Соцсети», подключение - «Подключи аккаунт»", () => {
+    const base = { direction: true, free: false, backings: 3, reels: 2, socials: 0, autopilot: false, autopilotUnlocked: false, planned: 0, published: 0 };
+    const text = nextStep(base).text;
+    expect(text).not.toMatch(/Соцсет/i);
+    expect(text).toContain("[Подключи аккаунт](cabinet:socials)");
+  });
+});

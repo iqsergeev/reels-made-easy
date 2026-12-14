@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.465",
+    date: "2026-12-14",
+    bullets: {
+      ru: [
+        "В меню, рядом с «ИИ-лимитом», видно статус подписки: «Подписка активна до ДД.ММ» или «Без подписки» с кнопкой «Оформить». Аватар профиля есть и в шапке на телефоне, а в открытом меню по аватару с именем открывается «Мой аккаунт».",
+        "OKI на «Привет, как дела?» отвечает живо по контексту, а не справкой с приписанным шаблонным заданием.",
+        "Убрали ссылки на несуществующий раздел «Соцсети»: подключение аккаунта везде ведёт на экран «Подключи аккаунт».",
+      ],
+      en: [
+        "The menu now shows your subscription status next to the AI limit: «Subscription active until DD.MM» or «No subscription» with a «Subscribe» button. The profile avatar is also in the phone header, and tapping the avatar with your name in the open menu opens «My account».",
+        "OKI answers «Hi, how are you?» naturally and in context, not with a help reply plus a canned next task.",
+        "Removed links to the non-existent «Socials» section: connecting an account now always leads to the «Connect account» screen.",
+      ],
+    },
+  },
+  {
     version: "1.464",
     date: "2026-12-14",
     bullets: {

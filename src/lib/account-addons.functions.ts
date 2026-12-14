@@ -47,7 +47,7 @@ export const startAddonCheckout = createServerFn({ method: "POST" })
       const own = await ownAccount(admin as unknown as SupabaseClient, context.userId, data.accountId);
       accountId = own && own.platform === data.platform ? own.id : null;
     }
-    if (!accountId) return { ok: false as const, error: "Сначала подключи аккаунт в «Соцсетях»" };
+    if (!accountId) return { ok: false as const, error: "Сначала подключи аккаунт" };
 
     const rows = (await loadAddonRows(admin, context.userId)) as AddonRowWithId[] | null;
     if (rows === null) return { ok: false as const, error: "Оплата временно недоступна" };

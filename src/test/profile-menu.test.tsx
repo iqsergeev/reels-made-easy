@@ -55,7 +55,10 @@ describe("ProfileMenu", () => {
   it("lists the agreed items in order and opens sections", async () => {
     const fns = wrap();
     await open();
-    const items = screen.getAllByRole("menuitem").map((i) => i.textContent);
+    const items = screen
+      .getAllByRole("menuitem")
+      .filter((i) => i.getAttribute("data-testid") !== "profile-menu-header")
+      .map((i) => i.textContent);
     expect(items).toEqual(["Мой аккаунт", "Оплата и подписка", "Партнерская программа", "Поддержка", "Выйти"]);
     fireEvent.click(screen.getByTestId("profile-menu-billing"));
     expect(fns.onBilling).toHaveBeenCalledTimes(1);
@@ -66,6 +69,25 @@ describe("ProfileMenu", () => {
     await open();
     fireEvent.click(screen.getByTestId("profile-menu-account"));
     expect(fns.onAccount).toHaveBeenCalledTimes(1);
+  });
+
+  it("клик по аватару с именем в шапке меню открывает «Мой аккаунт»", async () => {
+    const fns = wrap();
+    await open();
+    fireEvent.click(screen.getByTestId("profile-menu-header"));
+    expect(fns.onAccount).toHaveBeenCalledTimes(1);
+  });
+
+  it("variant avatar: только круглый аватар, нажатие открывает то же меню", async () => {
+    const fns = wrap({ variant: "avatar" });
+    const trigger = screen.getByTestId("profile-avatar-header");
+    expect(screen.queryByTestId("profile-menu-trigger")).toBeNull();
+    await waitFor(() => expect(trigger.textContent).toBe("I"));
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    await screen.findByTestId("profile-menu");
+    fireEvent.click(screen.getByTestId("profile-menu-billing"));
+    expect(fns.onBilling).toHaveBeenCalledTimes(1);
   });
 
   it("closes on Escape", async () => {
