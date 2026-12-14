@@ -2488,7 +2488,7 @@ function CabinetPage() {
 
   const zernioModuleLive: ZernioModuleLive = {
     key: {
-      status: zernioKeyStatus ? (zernioKeyStatus.source === "platform" ? "owner" : zernioKeyStatus.source === "user" ? "set" : "none") : "loading",
+      status: zernioKeyStatus ? (zernioKeyStatus.source === "user" ? "set" : "none") : "loading",
       mask: zernioKeyStatus?.mask ?? null,
       save: async (raw) => {
         const res = await storeZernioKey({ data: { key: raw } });

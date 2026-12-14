@@ -276,7 +276,7 @@ export async function handleAutopilotRefillRequest(request: Request, token: stri
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
   try {
     const report = await refillAllAutopilotUsers();
-    // Ключ Zernio для каждого человека свой: владелец - общий ключ сайта, остальные - свой (нет ключа - пропуск).
+    // Ключ Zernio для каждого человека свой, у админов тоже (нет ключа - пропуск).
     const { zernioKeyOf: zernioKeyForUser } = await import("./zernio-key.server");
     // «Кодовые слова»: напоминания и допсообщения по тому же расписанию воркера. Автопилот не трогает.
     let keywordBots: unknown = null;

@@ -10,27 +10,19 @@ import {
 const KEY = `sk_${"a1b2c3d4".repeat(8)}`;
 
 describe("выбор ключа Zernio", () => {
-  it("владелец берёт общий ключ сайта, даже если свой тоже есть", () => {
-    expect(pickZernioKey({ isOwner: true, platformKey: "sk_platform", userKey: "sk_own" })).toEqual({
-      key: "sk_platform",
-      source: "platform",
-    });
-  });
-  it("не владелец берёт только свой ключ и никогда общий", () => {
-    expect(pickZernioKey({ isOwner: false, platformKey: "sk_platform", userKey: "sk_own" })).toEqual({
+  it("каждый берёт только свой ключ, общего ключа нет", () => {
+    expect(pickZernioKey({ userKey: "sk_own" })).toEqual({
       key: "sk_own",
       source: "user",
     });
-    expect(pickZernioKey({ isOwner: false, platformKey: "sk_platform", userKey: null })).toEqual({
+    expect(pickZernioKey({ userKey: null })).toEqual({
       key: null,
       source: "none",
     });
   });
-  it("владелец без общего ключа - ключа нет, без падения", () => {
-    expect(pickZernioKey({ isOwner: true, platformKey: undefined, userKey: "sk_own" })).toEqual({
-      key: null,
-      source: "none",
-    });
+  it("выбор ключа не знает про админов и ключ сайта", () => {
+    expect(pickZernioKey.length).toBe(1);
+    expect(pickZernioKey({ userKey: undefined })).toEqual({ key: null, source: "none" });
   });
   it("resolveZernioKey: строка, функция и пусто", async () => {
     expect(await resolveZernioKey("sk_x", "u1")).toBe("sk_x");

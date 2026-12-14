@@ -422,7 +422,7 @@ function ZernioConnect({
   const connected = accounts.length > 0;
   const keyUi = live?.key;
   const zernioPaid = useZernioPaid(Boolean(live) && keyUi?.status === "set", keyUi?.mask ?? null);
-  // Не владелец без своего ключа: подключать аккаунты нельзя, пока не вставит ключ.
+  // Без своего ключа (у админов тоже): подключать аккаунты нельзя, пока не вставит ключ.
   const needKey = keyUi?.status === "none";
 
   /** «Открыть окно ещё раз»: тот же вход, без сброса того, что было до подключения. */
