@@ -1,5 +1,7 @@
-import { BadgeCheck, CircleDashed } from "lucide-react";
+import { CircleDashed } from "lucide-react";
 import { useT } from "@/lib/cabinet-i18n";
+import { cn } from "@/lib/utils";
+import { AutopilotDot } from "./AutopilotDot";
 
 /** «14.01» из ISO-даты окончания подписки (по Москве). Пусто, если даты нет или она не читается. */
 export function formatSubscriptionEnd(expiresAt: string | null | undefined): string {
@@ -13,50 +15,125 @@ export function formatSubscriptionEnd(expiresAt: string | null | undefined): str
 }
 
 /**
- * Статус подписки в меню, рядом с «ИИ-лимитом»: «Подписка активна до 14.01» или «Без подписки» и кнопка «Оформить».
- * Кнопка ведёт в «Оплату и подписку». Только цвета темы, без акцентных.
+ * Статус в меню, рядом с «ИИ-лимитом» (и компактно - в шапке телефона рядом с аватаром).
+ * Нет подписки: «Подписка не оплачена» и «Оформить» - ведёт в «Оплату и подписку».
+ * Подписка есть: статус автопилота «Автопилот включён» (зелёная лампочка) или «Автопилот выключен» (серая),
+ * под ним «Подписка активна до ДД.ММ»; нажатие открывает «Медиаплан». Это не пункт меню.
+ * Только цвета темы и зелёный/серый, без акцентных.
  */
 export function SubscriptionStatus({
   active,
   expiresAt,
+  autopilotOn = false,
   onSubscribe,
+  onOpenAutopilot,
+  compact = false,
   className,
 }: {
   active: boolean;
   expiresAt?: string | null;
+  /** Автопилот включён (то же состояние, что и в «Медиаплане»). */
+  autopilotOn?: boolean;
   onSubscribe: () => void;
+  /** Открыть «Медиаплан». Нет - строка автопилота просто надпись. */
+  onOpenAutopilot?: (() => void) | undefined;
+  /** Короткая плашка для телефонной шапки. */
+  compact?: boolean;
   className?: string;
 }) {
   const t = useT();
   const s = t.subStatus;
+
+  if (compact) {
+    const label = active ? (autopilotOn ? s.autopilotOn : s.autopilotOff) : s.none;
+    const onClick = active ? onOpenAutopilot : onSubscribe;
+    return (
+      <button
+        type="button"
+        data-testid="subscription-status-compact"
+        data-active={active ? "true" : "false"}
+        data-autopilot={active && autopilotOn ? "on" : "off"}
+        aria-label={active ? s.autopilotAria(autopilotOn) : s.subscribeAria}
+        onClick={onClick}
+        disabled={!onClick}
+        className={cn(
+          "inline-flex h-8 min-w-0 max-w-[46vw] cursor-pointer items-center gap-1.5 rounded-full border border-border px-2.5 text-[12px] font-medium leading-none transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default",
+          active ? "text-foreground" : "text-muted-foreground",
+          className,
+        )}
+      >
+        {active ? <AutopilotDot on={autopilotOn} className="size-2" /> : <CircleDashed className="size-3.5 shrink-0" aria-hidden="true" />}
+        <span className="min-w-0 truncate">{label}</span>
+      </button>
+    );
+  }
+
+  if (active) {
+    const end = s.active(formatSubscriptionEnd(expiresAt));
+    const body = (
+      <>
+        <AutopilotDot on={autopilotOn} className="ml-[3px] mr-[3px]" />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span data-testid="subscription-status-text" className="truncate text-[13px] font-medium leading-tight">
+            {autopilotOn ? s.autopilotOn : s.autopilotOff}
+          </span>
+          <span data-testid="subscription-status-end" className="truncate text-[12px] leading-tight text-muted-foreground">
+            {end}
+          </span>
+        </span>
+      </>
+    );
+    return onOpenAutopilot ? (
+      <button
+        type="button"
+        data-testid="subscription-status"
+        data-active="true"
+        data-autopilot={autopilotOn ? "on" : "off"}
+        aria-label={s.autopilotAria(autopilotOn)}
+        onClick={onOpenAutopilot}
+        className={cn(
+          "flex min-h-10 w-full min-w-0 cursor-pointer items-center gap-2 rounded-xl px-3 py-1.5 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          className,
+        )}
+      >
+        {body}
+      </button>
+    ) : (
+      <div
+        data-testid="subscription-status"
+        data-active="true"
+        data-autopilot={autopilotOn ? "on" : "off"}
+        className={cn("flex min-h-10 min-w-0 items-center gap-2 rounded-xl px-3 py-1.5", className)}
+      >
+        {body}
+      </div>
+    );
+  }
+
   return (
     <div
       data-testid="subscription-status"
-      data-active={active ? "true" : "false"}
-      className={"flex min-h-10 min-w-0 items-center gap-2 rounded-xl px-3 py-1.5 " + (className ?? "")}
+      data-active="false"
+      className={cn("flex min-h-10 min-w-0 items-center gap-2 rounded-xl px-3 py-1.5", className)}
     >
-      {active ? (
-        <BadgeCheck className="size-4 shrink-0" aria-hidden="true" />
-      ) : (
-        <CircleDashed className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-      )}
-      <span
+      <CircleDashed className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <button
+        type="button"
         data-testid="subscription-status-text"
-        className={"min-w-0 flex-1 truncate text-[13px] font-medium " + (active ? "" : "text-muted-foreground")}
+        onClick={onSubscribe}
+        className="min-w-0 flex-1 cursor-pointer text-left text-[13px] font-medium leading-tight text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        {active ? s.active(formatSubscriptionEnd(expiresAt)) : s.none}
-      </span>
-      {!active && (
-        <button
-          type="button"
-          data-testid="subscription-status-subscribe"
-          aria-label={s.subscribeAria}
-          onClick={onSubscribe}
-          className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-lg bg-foreground px-2.5 text-[13px] font-semibold text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {s.subscribe}
-        </button>
-      )}
+        {s.none}
+      </button>
+      <button
+        type="button"
+        data-testid="subscription-status-subscribe"
+        aria-label={s.subscribeAria}
+        onClick={onSubscribe}
+        className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-lg bg-foreground px-2.5 text-[13px] font-semibold text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {s.subscribe}
+      </button>
     </div>
   );
 }

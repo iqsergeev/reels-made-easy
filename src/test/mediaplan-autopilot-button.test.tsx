@@ -56,6 +56,28 @@ describe("кнопка «Автопилот» в «Медиаплане»", () =
   });
 });
 
+describe("лампочка автопилота в «Медиаплане» (1.468)", () => {
+  const base = { available: true, tomorrowReady: 0, tomorrowNeeded: 0, shortage: false, onToggle: vi.fn(), onOpen: vi.fn() };
+  it("включён: зелёная лампочка и «Автопилот включён»", () => {
+    renderCalendar({ onOpenAutopilot: vi.fn(), autopilot: { ...base, enabled: true, locked: false, planOnly: true } });
+    const st = screen.getByTestId("mediaplan-autopilot-status");
+    expect(st.textContent).toBe("Автопилот включён");
+    expect(st.getAttribute("data-on")).toBe("true");
+    expect(st.className).toMatch(/emerald/);
+    expect(st.className).not.toMatch(/violet|purple|yellow|amber/);
+  });
+  it("выключен или закрыт: серая лампочка и «Автопилот выключен»", () => {
+    renderCalendar({ onOpenAutopilot: vi.fn(), autopilot: { ...base, enabled: true, locked: true } });
+    const st = screen.getByTestId("mediaplan-autopilot-status");
+    expect(st.textContent).toBe("Автопилот выключен");
+    expect(st.getAttribute("data-on")).toBe("false");
+  });
+  it("нет состояния автопилота - лампочки нет", () => {
+    renderCalendar();
+    expect(screen.queryByTestId("mediaplan-autopilot-status")).toBeNull();
+  });
+});
+
 describe("AutopilotSheet из «Медиаплана»", () => {
   const state = { enabled: false, available: true, tomorrowReady: 0, tomorrowNeeded: 0, shortage: false, locked: true, onToggle: vi.fn() };
   it("закрытый автопилот: показывает причину и не даёт включить", () => {

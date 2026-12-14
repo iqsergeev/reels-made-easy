@@ -34,7 +34,7 @@ type Phase = "off" | "ask" | "write" | "details" | "thanks" | "snoozed" | "never
 export const FEEDBACK_YIELD_MS = 2500;
 
 const bubble =
-  "max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-bl-md bg-muted px-4 py-2.5 text-[15px] leading-relaxed text-foreground";
+  "max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-bl-md bg-muted px-4 py-2.5 text-[13px] leading-relaxed text-foreground";
 const primaryBtn =
   "min-h-11 max-w-full cursor-pointer rounded-full bg-foreground px-4 py-2 text-left text-[14px] font-medium text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40";
 const chipBtn =

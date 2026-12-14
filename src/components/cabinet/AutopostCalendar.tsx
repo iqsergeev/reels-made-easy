@@ -23,6 +23,7 @@ import type { InstagramReelsSetting } from "@/lib/instagram-trial";
 import { PostingSlotsEditor } from "./PostingSlotsEditor";
 import { type AutopilotPanelState } from "./AutopilotPanel";
 import { AutopilotStatusIndicator } from "./AutopilotStatusIndicator";
+import { AutopilotDot } from "./AutopilotDot";
 import { ProfileGate } from "./ProfileGate";
 import type { ProfileTarget } from "@/lib/profile-sections";
 import { subscriptionDaysLeft, subscriptionRenewSoon } from "@/lib/subscription";
@@ -447,7 +448,24 @@ export function AutopostCalendar({
                 onClick={() => (onOpenAutopilot ? onOpenAutopilot() : setAutopilotNote((v) => !v))}
               >
                 <Zap className="size-4" aria-hidden="true" /> {t.mediaplan.autopilotButton}
+                {autopilot ? <AutopilotDot on={autopilot.enabled && !autopilot.locked} className="ml-0.5" /> : null}
               </Button>
+              {autopilot ? (
+                <span
+                  role="status"
+                  data-testid="mediaplan-autopilot-status"
+                  data-on={autopilot.enabled && !autopilot.locked ? "true" : "false"}
+                  className={
+                    "inline-flex min-h-9 items-center gap-2 rounded-full border px-3 text-[13px] font-semibold " +
+                    (autopilot.enabled && !autopilot.locked
+                      ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                      : "border-border text-muted-foreground")
+                  }
+                >
+                  <AutopilotDot on={autopilot.enabled && !autopilot.locked} />
+                  {autopilot.enabled && !autopilot.locked ? t.mediaplan.autopilotStatusOn : t.mediaplan.autopilotStatusOff}
+                </span>
+              ) : null}
               <span id="mediaplan-autopilot-hint" className="sr-only">
                 {t.mediaplan.autopilotHint}
               </span>
@@ -479,7 +497,11 @@ export function AutopostCalendar({
         </p>
       )}
 
-      {tab === "calendar" && autopilot && (
+      {/* Простое «включён/выключен» уже видно на лампочке у кнопки «Автопилот» (1.468) - строку ниже
+          показываем только с подробностями: закрыт, ждёт подписку или запас роликов на завтра. */}
+      {tab === "calendar" &&
+        autopilot &&
+        (autopilot.locked || (autopilot.enabled && (autopilot.waitingForPlan || autopilot.tomorrowNeeded > 0))) && (
         <AutopilotStatusIndicator className="mt-4" state={autopilot} onOpen={autopilot.onOpen} />
       )}
 

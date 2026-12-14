@@ -2189,6 +2189,14 @@ function CabinetPage() {
 
   const patchBrief = (patch: Partial<Brief>) => setBrief((b) => ({ ...b, ...patch }));
 
+  /** Статус в меню рядом с профилем: то же состояние автопилота, что и в «Медиаплане» (не пункт меню). */
+  const menuAutopilotOn = Boolean(autopilotPanel?.enabled && !autopilotPanel?.locked);
+  const openMediaplanFromMenu = () => {
+    setLibraryTab("calendar");
+    go("calendar", "calendar");
+    window.scrollTo({ top: 0 });
+  };
+
   /** Ссылки в ответах помощника: открыть раздел меню без перезагрузки страницы. */
   const openChatSection = (id: ChatSectionId) => {
     if (id === "studio") openProduction();
@@ -2901,13 +2909,31 @@ function CabinetPage() {
                         ) : null}
                         {/* «ИИ-лимит»: баланс кредитов этого пользователя, по нажатию - окно с балансом (1.402). */}
                         {loaded && screen !== "onboard" ? <CreditsBalance onOpenSubscription={openSubscription} /> : null}
-                        {/* Статус подписки: «Подписка активна до ДД.ММ» или «Без подписки» + «Оформить». */}
+                        {/* Статус: без подписки - «Подписка не оплачена» + «Оформить»; с подпиской - автопилот включён/выключен (1.468). */}
                         {loaded && screen !== "onboard" ? (
-                          <SubscriptionStatus active={plan === "active"} expiresAt={subscriptionExpiresAt} onSubscribe={openSubscription} />
+                          <SubscriptionStatus
+                            active={plan === "active"}
+                            expiresAt={subscriptionExpiresAt}
+                            autopilotOn={menuAutopilotOn}
+                            onSubscribe={openSubscription}
+                            onOpenAutopilot={openMediaplanFromMenu}
+                          />
                         ) : null}
                       </>
                     }
                     headerAccount={
+                      <>
+                      {loaded && screen !== "onboard" ? (
+                        <SubscriptionStatus
+                          compact
+                          className="mr-2"
+                          active={plan === "active"}
+                          expiresAt={subscriptionExpiresAt}
+                          autopilotOn={menuAutopilotOn}
+                          onSubscribe={openSubscription}
+                          onOpenAutopilot={openMediaplanFromMenu}
+                        />
+                      ) : null}
                       <ProfileMenu
                         variant="avatar"
                         locked={cabinetClosed}
@@ -2918,6 +2944,7 @@ function CabinetPage() {
                         onPartner={openReferral}
                         onModules={openModulesSection}
                       />
+                      </>
                     }
                     account={(collapsed) => (
                       <ProfileMenu

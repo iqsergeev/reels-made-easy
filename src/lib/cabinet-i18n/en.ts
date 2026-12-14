@@ -318,7 +318,10 @@ export const en: CabinetDict = {
 
   subStatus: {
     active: (date: string): string => (date ? "Subscription active until " + date : "Subscription active"),
-    none: "No subscription",
+    none: "Subscription not paid",
+    autopilotOn: "Autopilot on",
+    autopilotOff: "Autopilot off",
+    autopilotAria: (on: boolean): string => (on ? "Autopilot on. Open the media plan" : "Autopilot off. Open the media plan"),
     subscribe: "Subscribe",
     subscribeAria: "Get a subscription",
     avatarTrigger: "Profile menu",
@@ -1723,6 +1726,8 @@ export const en: CabinetDict = {
     weekNext: "Next week",
     weekToday: "Today",
     autopilotButton: "Autopilot",
+    autopilotStatusOn: "Autopilot on",
+    autopilotStatusOff: "Autopilot off",
     autopilotHint: "Autopilot builds reels from your backings and puts them into the media plan - you publish",
     weekRange: (from, to) => `${from} - ${to}`,
     rowAll: "Total",

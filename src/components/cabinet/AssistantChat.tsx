@@ -126,7 +126,7 @@ export type AssistantTurn = {
 
 const MAX_LEN = OKI_INPUT_MAX;
 
-const bubble = "max-w-[88%] break-words rounded-[20px] px-4 py-3 text-[16px] leading-[1.6]";
+const bubble = "max-w-[88%] break-words rounded-[20px] px-4 py-3 text-[13px] leading-[1.6]";
 
 function BotBubble({
   children,
@@ -160,7 +160,7 @@ function ChatWorking({ label }: { label: string }) {
       data-testid="assistant-working"
     >
       <OkiFace state="thinking" size={28} testId="assistant-working-face" />
-      <span className="chat-working-text text-[16px] font-medium leading-none">{label}</span>
+      <span className="chat-working-text text-[13px] font-medium leading-none">{label}</span>
     </div>
   );
 }
@@ -1025,7 +1025,7 @@ export function AssistantChat({
     "aria-label": A.placeholder,
   };
   const textareaClass =
-    "block max-h-32 min-h-7 w-full min-w-0 resize-none overflow-y-auto bg-transparent px-2 py-0.5 text-[16px] leading-normal text-foreground outline-none placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted-foreground";
+    "block max-h-32 min-h-7 w-full min-w-0 resize-none overflow-y-auto bg-transparent px-2 py-0.5 text-[14px] leading-normal text-foreground outline-none placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted-foreground";
 
   const composer = (start: boolean) => (
     <form
@@ -1054,7 +1054,7 @@ export function AssistantChat({
               aria-hidden="true"
               data-testid="assistant-typing"
               // Узкий экран: длинная фраза переносится на следующую строку, а не обрезается (поле в две строки).
-              className="pointer-events-none absolute inset-x-3 top-2 block whitespace-normal break-words text-left text-[16px] leading-normal text-muted-foreground"
+              className="pointer-events-none absolute inset-x-3 top-2 block whitespace-normal break-words text-left text-[14px] leading-normal text-muted-foreground"
             >
               {typed}
               <span className="ml-px inline-block w-px animate-pulse bg-muted-foreground align-middle">
