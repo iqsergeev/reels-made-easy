@@ -258,7 +258,7 @@ export function AccountAnalysis({ load, connect, start, save, onOpenKeys, onSubs
     <div className="w-full min-w-0 max-w-[960px]" data-testid="account-analysis">
       <h1 className="text-[32px] leading-tight">Разбор аккаунта</h1>
       <p className="mt-1 text-[15px] text-muted-foreground">
-        xReels один раз разбирает твой Instagram - рилсы, просмотры, охваты, сохранения и аудиторию - и собирает бренд-профиль: что заходит, для кого и каким тоном. Текст можно править.
+        xReels разбирает твой Instagram - рилсы, просмотры, охваты, сохранения и аудиторию - и собирает бренд-профиль: что заходит, для кого и каким тоном. Текст можно править.
       </p>
 
       {!view && <p className="mt-6 text-[15px] text-muted-foreground">Загружаем…</p>}

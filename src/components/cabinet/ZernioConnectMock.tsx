@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/drawer";
 import { Switch } from "@/components/ui/switch";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useZernioPaid } from "./useZernioPaid";
 import { useLang } from "@/lib/i18n";
 import { ZERNIO_KEYS_URL } from "@/lib/zernio-key";
 import { useT } from "@/lib/cabinet-i18n";
@@ -76,8 +77,18 @@ const SHOWN_RETURNS = new WeakSet<object>();
 
 /** Мок подключённых аккаунтов (не данные владельца). */
 const MOCK_ACCOUNTS: ZernioAccount[] = [
-  { id: "ig-my-brand", platform: "instagram", username: "my.brand", connectedAt: "2026-12-05T10:00:00Z" },
-  { id: "tt-my-brand", platform: "tiktok", username: "my.brand.tt", connectedAt: "2026-12-06T10:00:00Z" },
+  {
+    id: "ig-my-brand",
+    platform: "instagram",
+    username: "my.brand",
+    connectedAt: "2026-12-05T10:00:00Z",
+  },
+  {
+    id: "tt-my-brand",
+    platform: "tiktok",
+    username: "my.brand.tt",
+    connectedAt: "2026-12-06T10:00:00Z",
+  },
 ];
 
 /** Мок аккаунта, который «подключается» в потоке. */
@@ -125,7 +136,28 @@ const COPY = {
     keyTitle: "Ключ Zernio",
     keyLead:
       "Zernio - отдельный сервис, оплачиваешь его ты сам: xReels к оплате не причастен. Создай ключ в личном кабинете Zernio и вставь сюда.",
+    keySteps: [
+      [
+        "Что это",
+        "Zernio - официальный коннектор xReels. Он работает через официальный API Instagram, поэтому данные передаются официально и безопасно.",
+      ],
+      ["Зачем", "Чтобы xReels мог читать статистику твоих рилсов."],
+      ["Что нажать", "Кнопку «Сохранить» под полем для ключа."],
+      ["Где взять ключ", ""],
+      [
+        "Сколько стоит",
+        "Первые два аккаунта - бесплатно, дальше - платная подписка Zernio. Это подписка Zernio, не xReels.",
+      ],
+    ] as readonly (readonly [string, string])[],
+    keyHow: [
+      "Зарегистрируйся или войди в кабинет Zernio.",
+      "Открой раздел «API keys» и нажми «Create API key».",
+      "Скопируй ключ - Zernio показывает его только один раз.",
+      "Вставь ключ в поле ниже.",
+      "Нажми «Сохранить».",
+    ] as readonly string[],
     keyWhere: "Где взять ключ",
+    keyHowTitle: "Где взять ключ",
     keyPlaceholder: "Вставь ключ, он начинается с sk_",
     keySave: "Сохранить",
     keyChecking: "Проверяем…",
@@ -133,14 +165,17 @@ const COPY = {
     keyReplace: "Заменить",
     keyRemove: "Удалить",
     keyRemoveTitle: "Удалить ключ?",
-    keyRemoveText: "Публикация через Zernio остановится, пока ты не вставишь новый ключ. Аккаунты и ролики в xReels останутся.",
+    keyRemoveText:
+      "Публикация через Zernio остановится, пока ты не вставишь новый ключ. Аккаунты и ролики в xReels останутся.",
     keySaveError: "Не получилось сохранить ключ. Попробуй ещё раз.",
     keyRemoveError: "Не получилось удалить ключ. Попробуй ещё раз.",
     keyNeedHint: "Сначала вставь ключ Zernio - без него подключить аккаунт нельзя.",
     open: "Открыть",
     accountsCount: (n: number) => `Аккаунтов: ${n}`,
+    accountsLimit: (n: number) => `${n} из 2`,
     toModules: "Модули",
-    emptyTab: "Пока нет подключённых аккаунтов. Подключи соцсеть, и ролики из медиаплана будут выходить в неё по расписанию.",
+    emptyTab:
+      "Пока нет подключённых аккаунтов. Подключи соцсеть, и ролики из медиаплана будут выходить в неё по расписанию.",
     connectedOn: (d: string) => `Подключён: ${d}`,
     noDate: "Дата подключения не указана",
     primary: "основной",
@@ -185,7 +220,28 @@ const COPY = {
     keyTitle: "Zernio key",
     keyLead:
       "Zernio is a separate service and you pay for it yourself: xReels is not involved in billing. Create a key in your Zernio account and paste it here.",
+    keySteps: [
+      [
+        "What it is",
+        "Zernio is the official xReels connector. It works through the official Instagram API, so data is transferred officially and safely.",
+      ],
+      ["Why", "So xReels can read your reels statistics."],
+      ["What to press", "The «Save» button under the key field."],
+      ["Where to get the key", ""],
+      [
+        "Price",
+        "The first two accounts are free, after that it is a paid Zernio subscription. It is Zernio's subscription, not xReels'.",
+      ],
+    ] as readonly (readonly [string, string])[],
+    keyHow: [
+      "Sign up or log in to your Zernio dashboard.",
+      "Open «API keys» and click «Create API key».",
+      "Copy the key - Zernio shows it only once.",
+      "Paste the key into the field below.",
+      "Press «Save».",
+    ] as readonly string[],
     keyWhere: "Where to get the key",
+    keyHowTitle: "Where to get the key",
     keyPlaceholder: "Paste the key, it starts with sk_",
     keySave: "Save",
     keyChecking: "Checking…",
@@ -193,14 +249,17 @@ const COPY = {
     keyReplace: "Replace",
     keyRemove: "Remove",
     keyRemoveTitle: "Remove the key?",
-    keyRemoveText: "Publishing through Zernio stops until you paste a new key. Accounts and reels in xReels stay.",
+    keyRemoveText:
+      "Publishing through Zernio stops until you paste a new key. Accounts and reels in xReels stay.",
     keySaveError: "Could not save the key. Try again.",
     keyRemoveError: "Could not remove the key. Try again.",
     keyNeedHint: "Paste your Zernio key first - accounts cannot be connected without it.",
     open: "Open",
     accountsCount: (n: number) => `Accounts: ${n}`,
+    accountsLimit: (n: number) => `${n} of 2`,
     toModules: "Modules",
-    emptyTab: "No connected accounts yet. Connect a social network and reels from the media plan will go out there on schedule.",
+    emptyTab:
+      "No connected accounts yet. Connect a social network and reels from the media plan will go out there on schedule.",
     connectedOn: (d: string) => `Connected: ${d}`,
     noDate: "Connection date not available",
     primary: "primary",
@@ -362,6 +421,7 @@ function ZernioConnect({
 
   const connected = accounts.length > 0;
   const keyUi = live?.key;
+  const zernioPaid = useZernioPaid(Boolean(live) && keyUi?.status === "set", keyUi?.mask ?? null);
   // Не владелец без своего ключа: подключать аккаунты нельзя, пока не вставит ключ.
   const needKey = keyUi?.status === "none";
 
@@ -690,7 +750,10 @@ function ZernioConnect({
       <>
         {head}
         <p className="mt-3 text-[14px] leading-snug">{c.text}</p>
-        <p className="mt-1.5 text-[12px] leading-snug text-muted-foreground" data-testid="zernio-free-note">
+        <p
+          className="mt-1.5 text-[12px] leading-snug text-muted-foreground"
+          data-testid="zernio-free-note"
+        >
           {c.freeNote}
         </p>
         {connected && (
@@ -876,7 +939,9 @@ function ZernioConnect({
                         checked={a.autopilot ?? false}
                         disabled={busyRow}
                         aria-label={t.socials.autopilotAria(h)}
-                        onCheckedChange={(on) => live?.toggleAutopilot?.(a as ZernioLiveAccount, on)}
+                        onCheckedChange={(on) =>
+                          live?.toggleAutopilot?.(a as ZernioLiveAccount, on)
+                        }
                         className="scale-75"
                       />
                       {t.socials.autopilot}
@@ -901,7 +966,10 @@ function ZernioConnect({
                               className="mt-1.5 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-3 text-[12px] font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-60"
                             >
                               {addon.busy && (
-                                <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+                                <LoaderCircle
+                                  className="size-3.5 animate-spin"
+                                  aria-hidden="true"
+                                />
                               )}
                               {addon.busy ? t.addons.opening : t.addons.payCta(price)}
                             </button>
@@ -950,6 +1018,15 @@ function ZernioConnect({
           <Plus className="size-4" aria-hidden="true" />
           {connected ? c.connectMore : c.connectAccount}
         </button>
+        {/* Счётчик лимита аккаунтов - только для платного аккаунта Zernio (есть карта). Бесплатный или неизвестно - не показываем. */}
+        {zernioPaid && (
+          <p
+            className="mt-3 text-right text-[12.5px] tabular-nums text-muted-foreground"
+            data-testid="zernio-accounts-limit"
+          >
+            {c.accountsLimit(accounts.length)}
+          </p>
+        )}
         {needKey && (
           <p
             id="zernio-key-need-hint"
@@ -1062,7 +1139,9 @@ function ZernioKeyBlock({ c, keyUi }: { c: KeyCopy; keyUi: ZernioKeyUi }) {
     if (busy || !value.trim()) return;
     setBusy(true);
     setError(null);
-    const res = await keyUi.save(value).catch(() => ({ ok: false as const, error: c.keySaveError }));
+    const res = await keyUi
+      .save(value)
+      .catch(() => ({ ok: false as const, error: c.keySaveError }));
     setBusy(false);
     if (res.ok) {
       setValue("");
@@ -1093,7 +1172,32 @@ function ZernioKeyBlock({ c, keyUi }: { c: KeyCopy; keyUi: ZernioKeyUi }) {
           {c.keySaved(keyUi.mask ?? "sk_••••")}
         </p>
       )}
-      {!has && <p className="mt-2 text-[13px] leading-snug text-muted-foreground">{c.keyLead}</p>}
+      {!has && (
+        <div
+          className="mt-2 min-w-0 space-y-1.5 text-[13px] leading-snug text-muted-foreground"
+          data-testid="zernio-key-steps"
+        >
+          {c.keySteps.map(([title, text], i) => (
+            <div key={title} className="min-w-0">
+              <p className="min-w-0 break-words">
+                <span className="font-semibold text-foreground">
+                  {i + 1}. {title}
+                </span>
+                {text ? " - " + text : ""}
+              </p>
+              {title === c.keyHowTitle && (
+                <ol className="mt-1 list-[lower-alpha] space-y-0.5 pl-6">
+                  {c.keyHow.map((step) => (
+                    <li key={step} className="min-w-0 break-words">
+                      {step}
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
       {showForm && (
         <form
           className="mt-3 flex min-w-0 flex-col gap-2 sm:flex-row"
@@ -1137,7 +1241,11 @@ function ZernioKeyBlock({ c, keyUi }: { c: KeyCopy; keyUi: ZernioKeyUi }) {
         </form>
       )}
       {error && (
-        <p role="alert" className="mt-2 text-[13px] leading-snug text-destructive" data-testid="zernio-key-error">
+        <p
+          role="alert"
+          className="mt-2 text-[13px] leading-snug text-destructive"
+          data-testid="zernio-key-error"
+        >
           {error}
         </p>
       )}

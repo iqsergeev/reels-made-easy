@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.461",
+    date: "2026-12-14",
+    bullets: {
+      ru: [
+        "В описании раздела «Разбор аккаунта» больше нет слов «один раз»: теперь «xReels разбирает твой Instagram».",
+        "На экране подключения модуля автопостинга в «Модулях» - понятная инструкция по шагам: что это, зачем нужно, где взять ключ и сколько это стоит.",
+        "Счётчик лимита аккаунтов на экране модуля автопостинга теперь виден только при платном аккаунте подключения; на бесплатном его нет.",
+      ],
+      en: [
+        "The «Account analysis» section description no longer says «once»: it now reads «xReels analyses your Instagram».",
+        "The autoposting module connect screen in «Modules» now has a clear step-by-step guide: what it is, why you need it, where to get the key and what it costs.",
+        "The account limit counter on the autoposting module screen is now shown only for a paid connection account; it is hidden for a free one.",
+      ],
+    },
+  },
+  {
     version: "1.460",
     date: "2026-12-14",
     bullets: {
