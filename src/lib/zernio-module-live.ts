@@ -56,6 +56,8 @@ export type ZernioModuleLive = {
   /** Возврат из входа (?ig=modules) в этой вкладке: чем закончился. */
   returned: { platform: ZernioLivePlatform; username: string; ok: boolean; token: object } | null;
   returnError: string | null;
+  /** Аккаунт TikTok из профиля пользователя уже записан за другим пользователем xReels. */
+  tiktokForeign?: boolean;
   busy: boolean;
 };
 

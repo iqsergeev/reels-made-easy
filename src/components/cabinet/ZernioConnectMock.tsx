@@ -180,6 +180,8 @@ const COPY = {
     noDate: "Дата подключения не указана",
     primary: "основной",
     accounts: "Аккаунты",
+    tiktokForeign:
+      "Один из аккаунтов TikTok уже привязан к другому пользователю xReels, поэтому здесь он не показан.",
     addAccount: "Добавить аккаунт",
     disconnect: "Отключить",
     pickerTitle: "Какую соцсеть подключить?",
@@ -264,6 +266,8 @@ const COPY = {
     noDate: "Connection date not available",
     primary: "primary",
     accounts: "Accounts",
+    tiktokForeign:
+      "One of the TikTok accounts is already linked to another xReels user, so it is not shown here.",
     addAccount: "Add account",
     disconnect: "Disconnect",
     pickerTitle: "Which social network to connect?",
@@ -996,6 +1000,15 @@ function ZernioConnect({
             data-testid="zernio-empty"
           >
             {c.emptyTab}
+          </p>
+        )}
+        {live?.tiktokForeign && (
+          <p
+            role="alert"
+            className="mt-2 text-[13px] leading-snug text-destructive"
+            data-testid="zernio-tiktok-foreign"
+          >
+            {c.tiktokForeign}
           </p>
         )}
         {listError && (

@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.474",
+    date: "2026-12-15",
+    bullets: {
+      ru: [
+        "«Аккаунты»: TikTok, подключённый в твоём профиле сервиса автопостинга, теперь появляется в списке сам при открытии экрана.",
+        "После возврата с подключения список аккаунтов обновляется сразу, без перезагрузки страницы.",
+      ],
+      en: [
+        "Accounts: a TikTok connected in your autoposting profile now appears in the list by itself when you open the screen.",
+        "After returning from connecting, the accounts list updates right away, without reloading the page.",
+      ],
+    },
+  },
+  {
     version: "1.473",
     date: "2026-12-15",
     bullets: {

@@ -63,6 +63,7 @@ import { setReelVideoOptions } from "@/lib/workshop-drafts.functions";
 import { saveCalendarReelCaption } from "@/lib/calendar-caption.functions";
 import { getReelViews } from "@/lib/reel-views.functions";
 import { saveBrief } from "@/lib/brief.functions";
+import { syncTiktokAccounts } from "@/lib/tiktok-sync.functions";
 import {
   disconnectSocial,
   finishFacebookConnect,
@@ -1002,6 +1003,8 @@ function CabinetPage() {
               if (id === "facebook") setFacebook({ pageName: res.name });
               else setInstagram({ username: res.name });
             }
+            // Связь вернули - перечитываем список аккаунтов, чтобы он не остался пустым.
+            if (res.ok) void readSocialLinks().then(applySocialLinks).catch(() => undefined);
             patchSocial(id, {
               busy: false,
               error: ret.error === "code_already_redeemed" && res.ok ? null : "connect",
@@ -1324,6 +1327,30 @@ function CabinetPage() {
       setAccountBusy(null);
     }
   };
+
+  /**
+   * Экран «Аккаунты» (1.474): TikTok, подключённый в профиле Zernio самого пользователя,
+   * мог не попасть в кабинет. Дописываем недостающие TikTok (только чтение в Zernio, свой ключ)
+   * и перечитываем список. Instagram здесь не трогаем.
+   */
+  const syncTiktok = useServerFn(syncTiktokAccounts);
+  const [tiktokForeign, setTiktokForeign] = useState(false);
+  useEffect(() => {
+    if (!loaded || screen !== "zernio") return;
+    let alive = true;
+    void syncTiktok()
+      .then(async (res) => {
+        if (!alive) return;
+        setTiktokForeign(Boolean(res.foreign));
+        // Список перечитываем всегда: он мог устареть после возврата с подключения.
+        applySocialLinks(await readSocialLinks());
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, screen, modulesReturn]);
 
   const applySocialLinks = (links: {
     instagram: { username: string } | null;
@@ -2529,6 +2556,7 @@ function CabinetPage() {
           token: modulesReturn.token,
         }
       : null,
+    tiktokForeign,
     returnError:
       modulesReturn?.error ??
       (modulesReturn?.ok && socialStatus[modulesReturn.platform]?.error === "connect"
