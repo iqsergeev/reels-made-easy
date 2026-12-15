@@ -261,9 +261,9 @@ export function CabinetTour() {
                     alt={c.tourShotAlt(s.tab)}
                     width={480}
                     height={960}
-                    loading="eager"
-                    fetchPriority={i === 0 ? "high" : "low"}
-                    decoding={i === 0 ? "sync" : "async"}
+                    loading="lazy"
+                    fetchPriority="low"
+                    decoding="async"
                     draggable={false}
                     className="rounded-[1.15rem] md:rounded-[1.4rem]"
                   />

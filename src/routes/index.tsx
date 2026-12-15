@@ -8,7 +8,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { AssemblyDemo } from "@/components/landing/AssemblyDemo";
-import { LandingMedia } from "@/components/landing/LandingMedia";
+import { DeferredMosaic, DeferredVideo, LandingMedia } from "@/components/landing/LandingMedia";
 import { CabinetTour } from "@/components/landing/CabinetTour";
 import { OkiSection } from "@/components/landing/OkiSection";
 import { HeroAutopilot } from "@/components/landing/HeroAutopilot";
@@ -180,12 +180,7 @@ function Landing() {
 
       {/* Gallery */}
       <section className="gallery-wall relative isolate overflow-hidden px-5 py-16 text-center" data-landing-slide="gallery">
-        <div
-          aria-hidden="true"
-          data-landing-loan="bg"
-          className="gallery-wall-bg absolute inset-0 -z-20"
-          style={{ backgroundImage: `url(${mosaic.url})` }}
-        />
+        <DeferredMosaic src={mosaic.url} />
         <div aria-hidden="true" data-landing-loan="bg" className="absolute inset-0 -z-10 bg-ink/70" />
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-ink-foreground/80">
           {c.galleryEyebrow}
@@ -208,15 +203,11 @@ function Landing() {
             ratio="9/16"
             className="gallery-phone relative z-10 mx-auto h-full w-fit rounded-[1.6rem] border-4 border-ink-foreground shadow-soft"
           >
-            <video
+            <DeferredVideo
               src={reel1.url}
               poster={reelPoster1.url}
               width={540}
               height={960}
-              autoPlay
-              muted
-              loop
-              playsInline
             />
           </LandingMedia>
         </div>
@@ -237,16 +228,11 @@ function Landing() {
               ratio="9/16"
               className={`w-full rounded-3xl shadow-soft ${i === 2 ? "hidden sm:block" : ""}`}
             >
-              <video
+              <DeferredVideo
                 src={v.url}
                 poster={p.url}
                 width={540}
                 height={960}
-                autoPlay
-                muted
-                loop
-                playsInline
-                preload="metadata"
               />
             </LandingMedia>
           ))}
@@ -350,16 +336,11 @@ function Landing() {
           ratio="9/18.4"
           className="mx-auto w-full max-w-xs rounded-[2rem] border-4 border-border shadow-soft"
         >
-          <video
+          <DeferredVideo
             src={activityVideo.url}
             poster={activityPoster.url}
             width={432}
             height={884}
-            autoPlay
-            muted
-            loop
-            playsInline
-            preload="metadata"
           />
         </LandingMedia>
       </section>
@@ -474,16 +455,11 @@ function Landing() {
               ratio="9/16"
               className="w-full rounded-2xl shadow-soft sm:rounded-3xl"
             >
-              <video
+              <DeferredVideo
                 src={v.url}
                 poster={p.url}
                 width={720}
                 height={1280}
-                autoPlay
-                muted
-                loop
-                playsInline
-                preload="metadata"
               />
             </LandingMedia>
           ))}
