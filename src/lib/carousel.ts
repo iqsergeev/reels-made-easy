@@ -3,6 +3,7 @@
  * Документ карусели хранится в generated_content (kind = carousel, params.carousel - JSON), миграция не нужна.
  */
 import { sanitizeDashes } from "./hook-text";
+import { layoutFlow, normalizeFlow, type FlowSpec } from "./carousel-flow";
 
 export type AlignV = "top" | "center" | "bottom";
 export type AlignH = "left" | "center" | "right";
@@ -30,6 +31,8 @@ export type CarouselDoc = {
   format: CarouselFormat;
   /** Id строк generated_content с фоном слайда (по индексу), пусто - фона нет. Пишет только сервер. */
   bgIds: string[];
+  /** Карусель «с продолжением» (1.487): код или длинный текст, разложенный по слайдам. Нет поля - обычная карусель. */
+  flow?: FlowSpec;
 };
 export type CarouselFormat = "designer" | "ai";
 
@@ -106,6 +109,7 @@ export function normalizeDoc(raw: unknown): CarouselDoc | null {
   if (slides.length === 0) return null;
   const palette = PALETTE_ORDER.includes(r["palette"] as PaletteId) ? (r["palette"] as PaletteId) : "night";
   const font = FONT_ORDER.includes(r["font"] as FontId) ? (r["font"] as FontId) : "inter";
+  const flow = normalizeFlow(r["flow"]);
   return {
     v: 1,
     topic: clip(r["topic"], 300),
@@ -119,6 +123,39 @@ export function normalizeDoc(raw: unknown): CarouselDoc | null {
     bgIds: Array.isArray(r["bgIds"])
       ? r["bgIds"].slice(0, SLIDES_MAX).map((x) => (typeof x === "string" && /^[0-9a-f-]{36}$/i.test(x) ? x : ""))
       : [],
+    ...(flow ? { flow } : {}),
+  };
+}
+
+/**
+ * Документ карусели «с продолжением»: слайды считаются из разбиения (обложка, страницы, финал).
+ * В slides лежат короткие подписи страниц - их видят старые списки и подпись картинки для экранных чтецов.
+ */
+export function flowDoc(spec: FlowSpec, o: { topic: string; caption: string; username: string; showNumbers: boolean }): CarouselDoc {
+  const layout = layoutFlow(spec);
+  const username = clip(o.username, 40);
+  const pageTitle = (i: number): string => {
+    const p = layout.pages[i]!;
+    const text = p.kind === "code" ? p.rows.map((r) => r.text.trim()).filter(Boolean).join(" ") : p.lines.map((l) => l.words.map((w) => w.text).join(" ")).join(" ");
+    return clip(text, 140).trim();
+  };
+  const slides: CarouselSlide[] = [
+    blankSlide({ title: spec.title, subtitle: spec.subtitle, username, showNumber: o.showNumbers }),
+    ...layout.pages.map((_, i) => blankSlide({ title: pageTitle(i), username, showNumber: o.showNumbers })),
+    blankSlide({ title: spec.outro, cta: spec.cta, username, showNumber: o.showNumbers }),
+  ].slice(0, SLIDES_MAX);
+  return {
+    v: 1,
+    topic: clip(o.topic, 300),
+    angle: "story",
+    label: spec.mode === "code" ? "КОД" : "МЫСЛЬ",
+    slides,
+    caption: clip(o.caption, 2200),
+    palette: spec.style === "paper" ? "snow" : spec.style === "lagoon" ? "forest" : "night",
+    font: "inter",
+    format: "designer",
+    bgIds: [],
+    flow: spec,
   };
 }
 

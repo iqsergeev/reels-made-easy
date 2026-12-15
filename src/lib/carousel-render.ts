@@ -3,6 +3,7 @@
  */
 import { FONTS, PALETTES, slideFileName, type CarouselDoc } from "./carousel";
 import { makePdf, makeZip } from "./carousel-export";
+import { drawFlowSlide } from "./carousel-flow-render";
 
 export const SLIDE_W = 1080;
 export const SLIDE_H = 1350;
@@ -40,6 +41,8 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 export type SlideBg = CanvasImageSource & { width: number; height: number };
 
 export function drawSlide(ctx: CanvasRenderingContext2D, doc: CarouselDoc, index: number, bg?: SlideBg | null): void {
+  // Карусель «с продолжением» рисуется своим оформлением, фон от нейросети ей не нужен.
+  if (doc.flow) return drawFlowSlide(ctx, doc, index);
   const s = doc.slides[index];
   if (!s) return;
   const base = PALETTES[doc.palette];

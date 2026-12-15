@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.487",
+    date: "2026-12-15",
+    bullets: {
+      ru: [
+        "В «Каруселях» новый формат «Код по слайдам»: код в окне редактора продолжается со слайда на слайд с той же нумерацией.",
+        "Ещё один новый формат - «Текст с продолжением»: длинная мысль перетекает по слайдам, кегль подбирается сам, без висячих предлогов.",
+        "Три оформления на выбор, текст можно поправить и пересобрать слайды без новой генерации.",
+      ],
+      en: [
+        "Carousels have a new «Code across slides» format: code in an editor window continues from slide to slide with the same line numbers.",
+        "Another new format - «Continued text»: a long thought flows across slides with auto-fitted type and no dangling short words.",
+        "Three styles to choose from; edit the text and rebuild slides without a new generation.",
+      ],
+    },
+  },
+  {
     version: "1.486",
     date: "2026-12-15",
     bullets: {

@@ -116,6 +116,50 @@ export const planCarousel = createServerFn({ method: "POST" })
     return { ok: true as const, plan, ai: Boolean(ai) };
   });
 
+const flowAnswersSchema = z.object({
+  mode: z.enum(["code", "text"]),
+  topic: z.string().max(600),
+  own: z.string().max(6000),
+  notes: z.string().max(1000),
+  slidesCount: z.number().int().min(3).max(SLIDES_MAX),
+  style: z.enum(["paper", "terminal", "lagoon"]),
+});
+
+/**
+ * Текст карусели «с продолжением» (1.487). Модель - только платным и админам (та же проверка и тот же суточный лимит,
+ * что у обычного плана), иначе заготовка. Свой текст человека модель не трогает. Раскладка по слайдам - на клиенте, без модели.
+ */
+export const planFlowCarousel = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => flowAnswersSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const { buildFlowText, FLOW_TEXT_SCHEMA } = await import("./carousel-flow-plan");
+    let call: import("./carousel-flow-plan").FlowModelCall | null = null;
+    if (!data.own.trim()) {
+      const { checkOkiAccess } = await import("./oki-gate.server");
+      const allowed = (await checkOkiAccess(context.userId).catch(() => "error")) === null;
+      const day = new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
+      const used = planCalls.get(context.userId);
+      const n = used && used.day === day ? used.n : 0;
+      if (allowed && n < PLAN_DAILY_CAP) {
+        planCalls.set(context.userId, { day, n: n + 1 });
+        const { callAiModelText } = await import("./ai-model-call.server");
+        call = ({ instructions, input }) =>
+          callAiModelText({
+            call: { surface: "responses", model: "openai/gpt-5.4-mini" },
+            instructions,
+            input,
+            json: { name: "carousel_flow", schema: FLOW_TEXT_SCHEMA as unknown as Record<string, unknown> },
+            maxOutputTokens: 2400,
+            userId: context.userId,
+            kind: "carousel-flow",
+          });
+      }
+    }
+    const res = await buildFlowText(data, call);
+    return { ok: true as const, text: res.text, ai: res.ai };
+  });
+
 const docSchema = z.object({ doc: z.unknown() });
 
 function moscowDayStartIso(now = Date.now()): string {
