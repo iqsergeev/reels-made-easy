@@ -101,6 +101,13 @@ describe("1.479: история не печатается машинкой за�
     expect(screen.queryByTestId("assistant-greeting")).toBeNull();
   });
 
+  it("показывает текущий режим модели в открытом диалоге", async () => {
+    wrap({ initialTurns: history });
+    await screen.findByText("Ответ из истории два");
+    expect(screen.getAllByTestId("chat-mode-trigger")).toHaveLength(1);
+    expect(screen.getByTestId("chat-model-label").textContent).toBe(ru.assistantChat.modelPicker.smart);
+  });
+
   it("новый ответ печатается один раз; повторный показ ленты (remount) - сразу целиком", async () => {
     ask.mockResolvedValue({ ok: true, intent: "help", answer: { kind: "text", text: "Свежий ответ помощника" } });
     wrap({ initialTurns: [] });
