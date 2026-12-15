@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Film, GalleryHorizontal, Image as ImageIcon, Lock, Play, Sparkles, UserRound, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Film, GalleryHorizontal, Image as ImageIcon, Lock, Sparkles, UserRound, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
@@ -54,84 +54,15 @@ const ICONS: Record<ProductionKind, LucideIcon> = {
   carousels: GalleryHorizontal,
 };
 
-function Silhouette({ className }: { className?: string }) {
-  return (
-    <span className={cn("absolute bottom-0 left-1/2 flex -translate-x-1/2 flex-col items-center", className)} aria-hidden="true">
-      <span className="size-7 rounded-full bg-slate-950/70 lg:size-9" />
-      <span className="-mt-0.5 h-6 w-16 rounded-t-[999px] bg-slate-950/70 lg:h-9 lg:w-24" />
-    </span>
-  );
-}
+const TILE_ACCENTS: Record<ProductionKind, string> = {
+  backing: "max-lg:text-sky-700 dark:max-lg:text-sky-300",
+  images: "max-lg:text-emerald-700 dark:max-lg:text-emerald-300",
+  neural: "max-lg:text-violet-700 dark:max-lg:text-violet-300",
+  carousels: "max-lg:text-rose-700 dark:max-lg:text-rose-300",
+  expert: "max-lg:text-amber-700 dark:max-lg:text-amber-300",
+};
 
-/** Пример-превью вида: нарисован стилями, без картинок из сети. */
-function KindExample({ kind }: { kind: ProductionKind }) {
-  const t = useT();
-  const k = t.myContent.kinds;
-  if (kind === "expert")
-    return (
-      <span className="relative block size-full overflow-hidden bg-gradient-to-b from-slate-500 to-slate-800">
-        <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-white px-1.5 py-0.5 text-[9px] font-semibold text-slate-900">
-          <span className="size-1.5 rounded-full bg-red-500" aria-hidden="true" />
-          {t.myContent.typeAvatar}
-        </span>
-        <Silhouette />
-        <span className="absolute inset-x-2 bottom-1.5 rounded bg-slate-950/60 px-1 py-0.5 text-center text-[8px] font-semibold leading-tight text-white lg:text-[10px]">
-          {k.exampleExpert}
-        </span>
-      </span>
-    );
-  if (kind === "backing")
-    return (
-      <span className="relative block size-full overflow-hidden bg-gradient-to-b from-sky-700 to-slate-900">
-        <Silhouette />
-        <span className="absolute inset-x-3 top-1.5 rounded bg-white px-1 py-0.5 text-center text-[8px] font-bold leading-tight text-slate-950 lg:top-4 lg:text-[10px]">
-          {k.exampleBacking}
-        </span>
-      </span>
-    );
-  if (kind === "images")
-    return (
-      <span className="grid size-full grid-cols-2 gap-1 bg-card p-1" aria-hidden="true">
-        {["from-sky-700 to-slate-700", "from-emerald-600 to-teal-800", "from-slate-500 to-slate-700", "from-sky-200 to-slate-400"].map((g) => (
-          <span key={g} className={cn("relative flex items-center justify-center rounded-md bg-gradient-to-br", g)}>
-            <span className="h-2 w-3/5 rounded-sm bg-white" />
-          </span>
-        ))}
-      </span>
-    );
-  if (kind === "neural")
-    return (
-      <span className="relative block size-full overflow-hidden bg-gradient-to-b from-teal-600 to-slate-900">
-        <span className="absolute -bottom-6 -left-4 h-16 w-[140%] rounded-[50%] bg-teal-900/60" aria-hidden="true" />
-        <span className="absolute -bottom-10 left-6 h-16 w-[140%] rounded-[50%] bg-slate-950/50" aria-hidden="true" />
-        <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-slate-950/60 px-1.5 py-0.5 text-[9px] font-semibold text-white">
-          <Sparkles className="size-2.5" aria-hidden="true" />
-          {k.exampleNeural}
-        </span>
-        <span className="absolute left-1/2 top-1/2 flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/80 text-slate-900">
-          <Play className="size-3.5" aria-hidden="true" />
-        </span>
-      </span>
-    );
-  return (
-    <span className="relative flex size-full items-center justify-center overflow-hidden bg-gradient-to-br from-slate-200 to-slate-400 dark:from-slate-700 dark:to-slate-900">
-      <span className="absolute h-[70%] w-[52%] translate-x-2 -translate-y-0.5 rotate-6 rounded-md bg-emerald-700/80" aria-hidden="true" />
-      <span className="relative flex h-[74%] w-[52%] flex-col items-center justify-center rounded-md bg-sky-900 px-1 shadow">
-        <span className="rounded-sm bg-white px-1 py-0.5 text-center text-[8px] font-bold leading-tight text-slate-950">{k.exampleCarousel}</span>
-        <span className="mt-1.5 flex gap-0.5" aria-hidden="true">
-          <span className="size-1 rounded-full bg-white" />
-          <span className="size-1 rounded-full bg-white/50" />
-          <span className="size-1 rounded-full bg-white/50" />
-        </span>
-      </span>
-    </span>
-  );
-}
-
-/**
- * «Что создаём?»: пять видов сеткой. Телефон - две колонки, «Видео с нейросетями», «Карусели» и «Экспертное видео» широкими карточками во всю ширину;
- * компьютер - один ряд из пяти. Закрытые виды - с замком «Скоро», по нажатию подсказка.
- */
+/** «Что создаём?»: одинаковые плитки в две колонки на телефоне, прежние пять карточек на компьютере. */
 export function ProductionKindsGrid({
   onPick,
   waiting = 0,
@@ -149,15 +80,13 @@ export function ProductionKindsGrid({
         {c.createTitle}
       </h2>
       <p className="mt-1 text-[12px] leading-snug text-muted-foreground lg:text-[14px]">{c.createLead}</p>
-      <ul className="mt-2.5 grid grid-cols-2 gap-2 lg:mt-4 lg:grid-cols-5 lg:gap-3">
+      <ul data-testid="production-kinds-grid" className="mt-2.5 grid grid-cols-2 gap-2.5 max-lg:auto-rows-fr lg:mt-4 lg:grid-cols-5 lg:gap-3">
         {PRODUCTION_KINDS.map((kind) => {
           const Icon = ICONS[kind];
           const open = isProductionKindOpen(kind);
-          // На телефоне широкие карточки: «Видео с нейросетями», «Карусели», «Экспертное видео» - без пустых мест в рядах. Порядок прежний.
-          const wide = kind === "carousels" || kind === "neural" || kind === "expert";
           const info = c.kinds[kind];
           return (
-            <li key={kind} className={cn("min-w-0", wide && "col-span-2 lg:col-span-1")}>
+            <li key={kind} className="min-w-0">
               <button
                 type="button"
                 data-testid={"production-kind-" + kind}
@@ -167,50 +96,26 @@ export function ProductionKindsGrid({
                   if (open) onPick(kind);
                   else toast(p.lockedToast, { id: "workshop-product-locked" });
                 }}
-                className={cn(
-                  "group flex size-full min-w-0 cursor-pointer gap-1.5 rounded-2xl border border-border bg-card p-1.5 text-left lg:gap-2 lg:p-2 transition-colors hover:border-foreground/30",
-                  wide ? "flex-row items-center max-lg:gap-3 lg:flex-col lg:items-stretch" : "flex-col",
-                  "max-lg:flex-col max-lg:items-stretch max-lg:gap-2 max-lg:p-1.5",
-                )}
+                className="group relative flex size-full min-w-0 cursor-pointer flex-col gap-1.5 rounded-[22px] border border-border bg-card p-3 text-left transition-colors hover:border-foreground/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-lg:min-h-36 lg:gap-2 lg:rounded-2xl lg:p-2"
               >
-                <span className="relative block w-full shrink-0">
-                  <ProductionKindLineArt kind={kind} />
-                  {!open && (
-                    <span className="absolute right-1.5 top-1.5 hidden items-center gap-1 rounded-full bg-background/90 px-1.5 py-0.5 text-[10px] font-semibold text-foreground lg:inline-flex">
-                      <Lock className="size-2.5" aria-hidden="true" />
-                      {c.soon}
-                    </span>
-                  )}
-                </span>
-                <span
-                  className={cn(
-                    "relative hidden shrink-0 overflow-hidden rounded-xl bg-muted",
-                    wide ? "h-[60px] w-[84px] lg:h-auto lg:w-full lg:aspect-square" : "h-[64px] w-full lg:h-auto lg:aspect-square",
-                  )}
-                >
-                  <KindExample kind={kind} />
-                  {!open && (
-                    <span className={cn("absolute right-1.5 top-1.5 inline-flex items-center gap-1 rounded-full bg-background/90 px-1.5 py-0.5 text-[10px] font-semibold text-foreground", wide && "max-lg:hidden")}>
-                      <Lock className="size-2.5" aria-hidden="true" />
-                      {c.soon}
-                    </span>
-                  )}
-                </span>
-                <span className="block min-w-0 px-0.5 pb-0.5">
-                  <span className="flex min-w-0 items-start gap-1.5 text-[13px] font-semibold leading-tight lg:text-[14px]">
-                    <Icon className="mt-px size-3.5 shrink-0 max-lg:hidden lg:size-4" aria-hidden="true" />
-                    <span className="min-w-0">{info.title}</span>
-                    {!open && (
-                      <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-semibold lg:hidden">
-                        <Lock className="size-2.5" aria-hidden="true" />
-                        {c.soon}
-                      </span>
-                    )}
+                <span className="block min-w-0 lg:order-2 lg:px-0.5 lg:pb-0.5">
+                  <span className="flex min-w-0 items-start gap-1.5 text-[15px] font-semibold leading-tight lg:text-[14px]">
+                    <Icon className="mt-px hidden size-4 shrink-0 lg:block" aria-hidden="true" />
+                    <span className="min-w-0 break-words">{info.title}</span>
                   </span>
-                  <span className="mt-0.5 line-clamp-2 block text-[11.5px] leading-snug text-muted-foreground lg:mt-1 lg:line-clamp-3 lg:text-[12px]">{info.body}</span>
+                  <span className="sr-only lg:not-sr-only lg:mt-1 lg:line-clamp-3 lg:text-[12px] lg:leading-snug lg:text-muted-foreground">{info.body}</span>
                   {kind === "backing" && waiting > 0 && (
                     <span className="mt-1 inline-flex rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold" data-testid="production-kind-waiting">
                       {p.waiting(waiting)}
+                    </span>
+                  )}
+                </span>
+                <span className="relative block w-full shrink-0 max-lg:mt-auto lg:order-1">
+                  <ProductionKindLineArt kind={kind} className={TILE_ACCENTS[kind]} />
+                  {!open && (
+                    <span className="absolute right-0 bottom-0 inline-flex items-center gap-1 rounded-full bg-background/90 px-1.5 py-0.5 text-[10px] font-semibold text-foreground lg:top-1.5 lg:right-1.5 lg:bottom-auto">
+                      <Lock className="size-2.5" aria-hidden="true" />
+                      {c.soon}
                     </span>
                   )}
                 </span>

@@ -61,7 +61,7 @@ export type HelpBilling = {
 };
 
 export type HelpAnswer = (
-  | { kind: "text"; text: string }
+  | { kind: "text"; text: string; cta?: "analyze_account" | "unpack" | "product_reel" }
   | { kind: "cards"; summary: string; items: HelpCardItem[]; more: number; calendarDay?: string | null }
   | { kind: "ask_act"; text: string; action: OkiActKind }
 ) & { billing?: HelpBilling };
@@ -159,7 +159,7 @@ export function appGuideRu(): string {
     "- Автопилот публикации: берёт только подтверждённые ролики, ставит на слоты и выкладывает. У всех выключен; тумблер откроется после первых роликов и этапа оплаты (три бесплатные подложки израсходованы или есть подписка). Не обещай и не советуй включать его, пока он закрыт.",
     "- Разбор аккаунта: xReels разбирает твой инстаграм-аккаунт - рилсы, цифры, профиль бренда; «Обновить разбор» - раз в сутки.",
     "- В тренде и Статистика: пункты меню, пока «Скоро».",
-    "- Чат: здесь спрашивают что угодно про платформу. Ролики здесь не собираются, подложки не загружают. Никогда не требуй сначала пройти память, чтобы ответить. На приветствие поздоровайся и предложи [Производство](cabinet:studio). Поле «Напиши тут» есть только в этом разделе.",
+    "- Чат: сюда можно прикрепить видео из галереи, выбрать простой заголовок или сценарный хук и просмотреть результат прямо в диалоге. Подключать соцсеть для первого шага не надо. Раздел «Производство» нужен для отдельной работы с подборками, а не для первого видео в чате. Не отправляй туда новичка автоматически и не требуй сначала проходить Память.",
     "- Память (в «Настройках»): «Быстро, ~5 мин» - 5 вопросов (6 у подписчика), сразу хуки-заголовки с описанием, текст на подложку из слов человека и призыв к действию, профиль - черновик; «Подробно» - интервью по одному вопросу, профиль можно поправить и подтвердить. Из быстрой можно дойти до полной («Пройти полную память»), ответы сохраняются. Спешит - предложи быструю. Память не обязательна: без неё хуки пишутся по данным о деле. Хуки не повторяются.",
     "- Подключи аккаунт: экран (кнопка в новом чате и в «Модулях») - Instagram, TikTok, Facebook. Раздела «Соцсети» нет, не называй его.",
     "- Кодовые слова (в «Настройках»): зритель пишет слово в комментарии под роликом и получает сообщение в директ со ссылкой (нужен подключённый Instagram или Facebook).",
@@ -168,7 +168,7 @@ export function appGuideRu(): string {
     "- Подписка: отдельный раздел «Подписка» в меню (на телефоне - в шторке): там оформляют и продлевают, все кнопки «Оформить подписку» ведут туда. Не говори, что подписку оформляют в чате.",
     "- Мой аккаунт: внизу бокового меню (на телефоне - в шторке): почта, подписка, язык, тема, выход.",
     "- Пригласи друга: кнопка под тумблером автопилота - реферальная ссылка и баланс: с каждой оплаты друга (первой, продлений, доп. аккаунтов) - 20%. Баланс нельзя вывести деньгами, вывода не будет - не обещай. Им можно оплатить только свою подписку: написать администратору (кнопка «Написать администратору», Telegram @trygrowing_support).",
-    "Растерялся - 3-4 строки: [Производство](cabinet:studio) (сборка), [Мой контент](cabinet:content) (готовые ролики), [Медиаплан](cabinet:mediaplan) (публикация) и с чего начать.",
+    "Растерялся - дай один конкретный шаг. Для первого ролика предложи прикрепить видео прямо в чате, не перечисляй разделы без запроса.",
     "Направляя в раздел, вставь ссылку [Название](cabinet:id). id: studio (Производство), content (Мой контент), mediaplan (Медиаплан), chat (Чат), analysis (Разбор аккаунта), stats (Статистика), keywords (Кодовые слова), modules (Модули), mcp (Подключить MCP), subscription (Подписка), referral (Пригласи друга), unpack (Память). Ссылку ставь только если это уместно по запросу, не перечисляй все разделы. Ролики пользователя не выдумывай - их список даёт сервер.",
   ].join("\n");
 }
@@ -270,7 +270,26 @@ export function rewriteDirectionToNiche(text: string): string {
  * Запасной ответ помощника, когда ИИ или связь с сервером подвели: короткие шаги и ссылки на разделы.
  * Чистая функция без сети - работает и на сервере, и в браузере.
  */
+export function startInChatAnswer(
+  question: string,
+  account?: { platform: string } | null,
+): Extract<HelpAnswer, { kind: "text" }> | null {
+  const clean = question.toLowerCase().replace(/[\p{P}\s]+/gu, " ").trim();
+  const ru = /^(?:(?:так|ну|привет|приветствую|здравствуйте|здравствуй|подскажи|расскажи|я\s+тут\s+впервые)\s+)*(?:(?:не\s+понимаю|не\s+знаю)\s+)?(?:что\s+(?:мне\s+)?делать(?:\s+(?:в\s+системе|в\s+этом\s+сервисе|в\s+xreels|здесь|тут|дальше))?|с\s+чего\s+(?:мне\s+)?начать|как\s+начать(?:\s+(?:в\s+xreels|здесь|тут))?)$/u;
+  const en = /^(?:(?:hi|hello|hey|please)\s+)*(?:what (?:should i|do i) do(?: here| in xreels)?|how do i (?:start|get started)|where (?:do i|should i) start)$/;
+  const instagram = account?.platform === "instagram";
+  if (ru.test(clean)) return instagram
+    ? { kind: "text", cta: "analyze_account", text: "Начнём с разбора выбранного аккаунта прямо здесь. Потом подберём идею Reels про твой продукт." }
+    : { kind: "text", cta: "unpack", text: "Начнём с короткой распаковки: что ты продаёшь и кому? Подключать аккаунт для этого не нужно." };
+  if (en.test(clean)) return instagram
+    ? { kind: "text", cta: "analyze_account", text: "Let’s analyze the selected account right here. Then we can pick a Reel idea for your product." }
+    : { kind: "text", cta: "unpack", text: "Let’s start with a short brief: what do you sell and who is it for? No need to connect an account." };
+  return null;
+}
+
 export function fallbackHelpText(question: string): string {
+  const start = startInChatAnswer(question);
+  if (start) return start.text;
   if (isGreeting(question) || isAck(question)) return casualHelpText(question);
   const q = question.toLowerCase();
   const ru = /[а-яё]/i.test(question) || !/[a-z]/i.test(question);
@@ -296,6 +315,6 @@ export function fallbackHelpText(question: string): string {
       ? "Кодовые слова настраиваются в разделе [Кодовые слова](cabinet:keywords)."
       : "Code words are set up in [Code words](cabinet:keywords).";
   return ru
-    ? "Начни с [Производства](cabinet:studio): загрузи видео, где ты в кадре, отметь их, выбери «Хуки-заголовки» или «Сценарные» и нажми «Собрать». Готовые ролики подтверждай - они попадут в [Мой контент](cabinet:content), а выход настроишь в [Медиаплане](cabinet:mediaplan). Если что-то не получится, спроси ещё раз - я отвечу подробнее."
-    : "Start in [Studio](cabinet:studio): upload videos where you are on camera, mark them, pick a product and press Build. Approved reels go to [My content](cabinet:content), and you schedule them in [Media plan](cabinet:mediaplan).";
+    ? "Скажи, что хочешь сделать: разобрать аккаунт, придумать Reels про продукт или найти нужную функцию. Начнём прямо в чате."
+    : "Tell me what you want to do: analyze your account, come up with a product Reel, or find a feature. We’ll start right here.";
 }

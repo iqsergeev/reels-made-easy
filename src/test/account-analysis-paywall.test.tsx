@@ -4,6 +4,9 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 vi.mock("@/lib/cabinet-help.functions", () => ({ askCabinetHelp: vi.fn() }));
 vi.mock("@/lib/oki-voice-help-client", () => ({ askCabinetHelpMaybeVoice: vi.fn() }));
+vi.mock("@/lib/account-analysis.functions", () => ({
+  requestChatAccountAnalysis: vi.fn(async () => ({accountId: "my-instagram", state: "unavailable", reason: "subscription"})),
+}));
 vi.mock("@/lib/chat-proactive.functions", () => ({ getChatProactiveState: vi.fn(async () => null) }));
 vi.mock("@/lib/onboarding-chat.functions", () => ({ getChatHelpTurns: vi.fn(async () => ({ ok: true, helpTurns: [] })) }));
 vi.mock("@/lib/oki-voice.functions", () => ({ getOkiVoiceStatus: vi.fn(async () => ({ available: false })), transcribeOkiSpeech: vi.fn() }));
@@ -45,17 +48,20 @@ describe("«Разбор аккаунта»: заглушка без подпи�
     fireEvent.click(screen.getByTestId("analysis-paywall-subscribe"));
     expect(onSubscribe).toHaveBeenCalled();
   });
-  it("кнопка под чатом: «Разбор аккаунта» открывает раздел/заглушку и не пишет в чат", () => {
-    const onOpenAnalysis = vi.fn();
+  it("разбор без подписки показывает ограничение прямо в чате, не открывая другой экран", async () => {
+    const onOpenSection = vi.fn();
     render(
       <LangProvider initialLang="ru" initialSource="saved">
-        <AssistantChat onReady={vi.fn()} initialTurns={[]} onOpenAnalysis={onOpenAnalysis} />
+        <AssistantChat initialTurns={[]} onOpenSection={onOpenSection}
+          socialAccounts={[{ id: "my-instagram", platform: "instagram", username: "test" }]} />
       </LangProvider>,
     );
     const chip = screen.getByTestId("assistant-start-unpack");
     expect(chip.textContent).toContain("Разбор аккаунта");
     fireEvent.click(chip);
-    expect(onOpenAnalysis).toHaveBeenCalledTimes(1);
+    const messages = await screen.findAllByText(/Для разбора аккаунта нужна подписка/);
+    expect(messages.length).toBeGreaterThan(0);
+    expect(onOpenSection).not.toHaveBeenCalled();
     expect(screen.queryByTestId("chat-unpack-full")).toBeNull();
   });
   it("старые ссылки на распаковку ведут в «Разбор аккаунта»", () => {

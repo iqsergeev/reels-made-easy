@@ -78,7 +78,10 @@ function cleanAnswerBody(raw: unknown): HelpAnswer | undefined {
   const r = raw as Record<string, unknown>;
   if (r["kind"] === "text") {
     const text = str(r["text"], TEXT_MAX);
-    return text ? { kind: "text", text } : undefined;
+    const cta = r["cta"];
+    return text
+      ? { kind: "text", text, ...(cta === "analyze_account" || cta === "unpack" || cta === "product_reel" ? { cta } : {}) }
+      : undefined;
   }
   if (r["kind"] === "ask_act") {
     const text = str(r["text"], TEXT_MAX);

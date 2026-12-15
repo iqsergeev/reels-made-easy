@@ -2933,7 +2933,6 @@ function CabinetPage() {
                               chatOpen={screen === "chat"}
                               onOpenChat={() => {
                                 if (screen !== "chat") go("chat");
-                                window.scrollTo({ top: 0 });
                               }}
                               onPicked={after}
                             />
@@ -2970,7 +2969,7 @@ function CabinetPage() {
                           />
                         ) : null}
                         {/* «ИИ-лимит»: баланс кредитов этого пользователя, по нажатию - окно с балансом (1.402). */}
-                        {loaded && screen !== "onboard" ? <CreditsBalance onOpenSubscription={openSubscription} /> : null}
+                        {loaded && screen !== "onboard" && plan === "active" ? <CreditsBalance onOpenSubscription={openSubscription} /> : null}
                         {/* Статус: без подписки - «Подписка не оплачена» + «Оформить»; с подпиской - автопилот включён/выключен (1.468). */}
                         {loaded && screen !== "onboard" ? (
                           <SubscriptionStatus
@@ -3692,7 +3691,6 @@ function CabinetPage() {
                           onOpenCalendarDay={openCalendarDay}
                           plan={plan === "active" ? "active" : "demo"}
                           socialAccounts={socialAccounts}
-                          onOpenAnalysis={openUnpack}
                         /></Suspense>
                       )}
 

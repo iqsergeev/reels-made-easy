@@ -108,6 +108,23 @@ describe("«Цех» → вкладка «Производство» в «Моё
     expect(NEURAL_EDITOR_ENABLED).toBe(true);
   });
 
+  it("у всех пяти плиток одинаковая ширина на телефоне, название перед иллюстрацией", () => {
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <ProductionKindsGrid onPick={vi.fn()} />
+      </LangProvider>,
+    );
+    const grid = screen.getByTestId("production-kinds-grid");
+    expect(grid.classList.contains("grid-cols-2")).toBe(true);
+    expect(grid.classList.contains("lg:grid-cols-5")).toBe(true);
+    for (const kind of PRODUCTION_KINDS) {
+      const tile = screen.getByTestId("production-kind-" + kind);
+      expect(tile.parentElement?.className).not.toContain("col-span");
+      expect(tile.firstElementChild?.textContent).toContain(ru.myContent.kinds[kind].title);
+      expect(tile.lastElementChild?.querySelector("[data-lineart-kind]")?.getAttribute("data-lineart-kind")).toBe(kind);
+    }
+  });
+
   it("группа меню называется «Мой контент»", () => {
     expect(ru.nav.production).toBe("Мой контент");
   });

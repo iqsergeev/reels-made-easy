@@ -60,6 +60,8 @@ export function OkiChatList({
   const [confirmItem, setConfirmItem] = useState<OkiConversationItem | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const firstItemRef = useRef<HTMLLIElement>(null);
+  const [scrollRequest, setScrollRequest] = useState(0);
 
   /** Номер последнего запроса списка: запоздавший ответ на более раннее обновление не затирает свежий список. */
   const loadSeq = useRef(0);
@@ -92,17 +94,26 @@ export function OkiChatList({
     if (chatOpen) load();
   }, [chatOpen, load]);
 
+  useEffect(() => {
+    // Только явный клик по «Твои чаты», не открытие диалога и не обновление списка.
+    if (scrollRequest)
+      firstItemRef.current?.scrollIntoView?.({ block: "start", inline: "nearest", behavior: "smooth" });
+  }, [scrollRequest]);
+
   if (!available || items.length === 0) return null;
 
-  const toggle = () => {
-    setOpen((cur) => {
-      try {
-        window.localStorage.setItem(OPEN_KEY, cur ? "0" : "1");
-      } catch {
-        // Без localStorage - только на эту вкладку.
-      }
-      return !cur;
-    });
+  const setExpanded = (expanded: boolean) => {
+    setOpen(expanded);
+    try {
+      window.localStorage.setItem(OPEN_KEY, expanded ? "1" : "0");
+    } catch {
+      // Без localStorage - только на эту вкладку.
+    }
+  };
+
+  const showFirst = () => {
+    setExpanded(true);
+    setScrollRequest((n) => n + 1);
   };
 
   const pick = (id: string) => {
@@ -150,25 +161,36 @@ export function OkiChatList({
 
   return (
     <div className="mt-2 flex min-w-0 flex-col" data-testid="oki-chat-list">
-      <button
-        type="button"
-        onClick={toggle}
-        aria-expanded={open}
-        data-testid="oki-chat-list-toggle"
-        className="flex h-9 w-full min-w-0 cursor-pointer items-center gap-2 rounded-xl px-3 text-left text-[13px] text-[var(--side-muted)] transition-colors hover:bg-[var(--side-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <span className="min-w-0 flex-1 truncate">{A.chatsList}</span>
-        <ChevronDown
-          className={cn("size-4 shrink-0 transition-transform", !open && "-rotate-90")}
-          aria-hidden="true"
-        />
-      </button>
+      <div className="flex min-w-0 items-center rounded-xl text-[var(--side-muted)] hover:bg-[var(--side-active)]">
+        <button
+          type="button"
+          onClick={showFirst}
+          aria-expanded={open}
+          data-testid="oki-chat-list-heading"
+          className="h-9 min-w-0 flex-1 cursor-pointer truncate rounded-l-xl pl-3 text-left text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {A.chatsList}
+        </button>
+        <button
+          type="button"
+          onClick={() => setExpanded(!open)}
+          aria-expanded={open}
+          aria-label={A.chatsList + (open ? " −" : " +")}
+          data-testid="oki-chat-list-toggle"
+          className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-r-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <ChevronDown
+            className={cn("size-4 shrink-0 transition-transform", !open && "-rotate-90")}
+            aria-hidden="true"
+          />
+        </button>
+      </div>
       {open && (
         <ul className="flex min-w-0 flex-col gap-0.5" aria-label={A.chatsList}>
-          {items.map((it) => {
+          {items.map((it, index) => {
             const current = chatOpen && it.active;
             return (
-              <li key={it.id} className="group relative min-w-0">
+              <li key={it.id} ref={index === 0 ? firstItemRef : undefined} className="group relative min-w-0">
                 <button
                   type="button"
                   onClick={() => pick(it.id)}

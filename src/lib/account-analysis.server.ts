@@ -4,8 +4,11 @@
  * Модель зовём тем же серверным путём, что и OKI (ai-client.server.ts). Ключи нигде не логируем и клиенту не отдаём.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { ChatAccountAnalysis, ChatAnalysisInput, ChatAnalysisLang } from "./chat-account-analysis";
 import {
   ANALYSIS_MODEL,
+  ANALYSIS_COOLDOWN_MS,
+  clampProfile,
   BRAND_PROFILE_MAX,
   ANALYSIS_REELS_STORED,
   BIO_MAX,
@@ -101,10 +104,14 @@ export type AnalysisDeps = {
   /** Свой ключ пользователя (Vault). Общий ключ сайта сюда не попадает. */
   ownKey: (userId: string) => Promise<string | null>;
   workspace: (key: string, userId: string) => Promise<Workspace>;
+  /** Для чата проверяем один уже связанный Instagram, без создания профиля у провайдера. */
+  selectedInstagram?: (key: string, userId: string, accountId: string) => Promise<AnalysisAccount | null>;
   connectUrl: (key: string, profileId: string, redirectUrl: string) => Promise<string>;
   fetchData: (key: string, account: AnalysisAccount) => Promise<FetchedData>;
   bioSources: (userId: string) => Promise<{ memory: string | null; onboarding: string | null }>;
   callModel: ModelCall;
+  /** Дожидаемся фоновой задачи даже при уходе из чата, если окружение поддерживает waitUntil. */
+  keepRunning?: (job: Promise<AnalysisStatus>) => void;
   now: () => Date;
 };
 
@@ -200,7 +207,9 @@ export async function realFetchData(key: string, account: AnalysisAccount): Prom
 }
 
 export async function realDeps(): Promise<AnalysisDeps> {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const [{ supabaseAdmin }, { keepAlive }] = await Promise.all([
+    import("@/integrations/supabase/client.server"), import("./keep-alive.server"),
+  ]);
   const admin = supabaseAdmin as unknown as SupabaseClient;
   return {
     admin,
@@ -223,6 +232,14 @@ export async function realDeps(): Promise<AnalysisDeps> {
       const accounts = await z.profileInstagramAccounts(key, profileId);
       return { profileId, accounts: accounts.map((a) => ({ id: a.id, username: a.username || null, followers: a.followers })) };
     },
+    selectedInstagram: async (key, userId, accountId) => {
+      const { data, error } = await admin.from("profiles").select("zernio_profile_id").eq("user_id", userId).maybeSingle();
+      if (error) throw new Error("account link unavailable");
+      const profileId = data?.["zernio_profile_id"];
+      if (typeof profileId !== "string" || !profileId) return null;
+      const z = await import("./zernio.server");
+      return z.profileInstagramAccount(key, profileId, accountId);
+    },
     connectUrl: async (key, profileId, redirectUrl) => (await import("./zernio.server")).analysisConnectUrl(key, profileId, redirectUrl),
     fetchData: realFetchData,
     bioSources: async (userId) => {
@@ -235,6 +252,7 @@ export async function realDeps(): Promise<AnalysisDeps> {
       return { memory: m, onboarding: o };
     },
     callModel: realCallModel,
+    keepRunning: (job) => { void keepAlive(job); },
     now: () => new Date(),
   };
 }
@@ -358,6 +376,24 @@ function bioOf(row: Row | null, src: { memory: string | null; onboarding: string
   return { source: "none", text: "" };
 }
 
+/** Одна и та же интерпретация статуса, таймаута и окна повторного запуска в кабинете и в чате. */
+function analysisViewOf(row: Row | null, now: Date, isAdmin = false): Extract<AccountAnalysisView, { ok: true }>["analysis"] {
+  if (!row) return null;
+  const comparable = row.status === "connected" ? null : row as Parameters<typeof analysisGate>[0];
+  const gate = analysisGate(comparable, now);
+  const eff = effectiveStatus(comparable, now);
+  return {
+    status: eff ?? row.status,
+    brandProfile: row.brand_profile ?? "",
+    error: eff === "failed" ? (row.error ?? "stale") : null,
+    analyzedAt: row.analyzed_at,
+    nextAt: gate.ok ? null : gate.nextAt,
+    stats: viewStats((row.stats ?? {}) as AnalysisStats, row.status),
+    startedAt: row.started_at,
+    model: isAdmin ? row.model : null,
+  };
+}
+
 /** Экран: доступ, ключ, аккаунт, разбор и рилсы. Без подписки - только замок (ни ключа, ни сервиса не трогаем). */
 export async function loadAnalysisView(
   db: SupabaseClient,
@@ -390,9 +426,6 @@ export async function loadAnalysisView(
     ]);
     if (a.error || r.error) return { ok: false, error: "load" };
     const cur = a.data as Row | null;
-    const now = deps.now();
-    const gate = cur && cur.status !== "connected" ? analysisGate(cur as Parameters<typeof analysisGate>[0], now) : { ok: true as const };
-    const eff = cur && cur.status !== "connected" ? effectiveStatus(cur as Parameters<typeof effectiveStatus>[0], now) : null;
     return {
       ok: true,
       access,
@@ -401,18 +434,7 @@ export async function loadAnalysisView(
       mismatch,
       persistable: true,
       bio: bioOf(cur, src),
-      analysis: cur
-        ? {
-            status: cur.status === "connected" ? "connected" : (eff ?? cur.status),
-            brandProfile: cur.brand_profile ?? "",
-            error: eff === "failed" ? (cur.error ?? "stale") : null,
-            analyzedAt: cur.analyzed_at,
-            nextAt: gate.ok ? null : gate.nextAt,
-            stats: viewStats((cur.stats ?? {}) as AnalysisStats, cur.status),
-        startedAt: cur.started_at,
-            model: isAdmin ? cur.model : null,
-          }
-        : null,
+      analysis: analysisViewOf(cur, deps.now(), isAdmin),
       reels: ((r.data ?? []) as ReelRow[]).map(toReel),
     };
   } catch (e) {
@@ -632,21 +654,188 @@ export async function startAnalysis(
     const { data: own } = await deps.admin.from("account_analyses").select(ROW_COLS).eq("user_id", userId).eq("account_key", akey).maybeSingle();
     row = (own as Row | null) ?? { account_key: akey, username: account.username, bio: null, status: "connected", brand_profile: null, error: null, model: null, started_at: null, analyzed_at: null, updated_at: null, stats: null };
   }
-  if (row.status !== "connected") {
+  return queueAnalysis(deps, userId, account, zkey, row, opts);
+}
+
+async function queueAnalysis(
+  deps: AnalysisDeps,
+  userId: string,
+  account: AnalysisAccount,
+  zkey: string,
+  row: Row | null,
+  opts: { bio?: string | null | undefined; wait?: boolean | undefined } = {},
+): Promise<StartResult> {
+  const akey = accountKeyOf("instagram", account.id);
+  if (row && row.status !== "connected") {
     const gate = analysisGate(row as Parameters<typeof analysisGate>[0], deps.now());
     if (!gate.ok) return { ok: false, error: gate.reason, nextAt: gate.nextAt };
   }
   const ownBio = typeof opts.bio === "string" ? opts.bio.trim().slice(0, BIO_MAX) : "";
-  if (ownBio) await setRow(deps.admin, userId, row.account_key, { bio: ownBio });
-  const { data: claimed, error } = await deps.admin.rpc("account_analysis_claim", { p_user: userId, p_key: row.account_key, p_username: account.username });
+  if (ownBio) await setRow(deps.admin, userId, akey, { bio: ownBio });
+  const { data: claimed, error } = await deps.admin.rpc("account_analysis_claim", {
+    p_user: userId, p_key: akey, p_username: account.username,
+  });
   if (error) return { ok: false, error: missingTable(error) ? "not_ready" : "load" };
   if (!claimed) return { ok: false, error: "busy" };
-  const src = await deps.bioSources(userId).catch(() => ({ memory: null, onboarding: null }));
-  const bio = bioOf({ ...row, bio: ownBio || row.bio }, src).text || null;
-  const job = runAnalysisJob(userId, account, zkey, deps, bio);
+  // Загружать память и ждать модель в запросе не нужно: статус уже queued.
+  const job = deps.bioSources(userId)
+    .catch(() => ({ memory: null, onboarding: null }))
+    .then((src) => runAnalysisJob(userId, account, zkey, deps, bioOf(row ? { ...row, bio: ownBio || row.bio } : null, src).text || ownBio || null))
+    .catch((): AnalysisStatus => {
+      console.error("[account-analysis] background job failed");
+      return "failed";
+    });
   if (opts.wait) await job;
-  else void job;
+  else deps.keepRunning?.(job);
   return { ok: true, status: "queued" };
+}
+
+type SavedAnalysis = NonNullable<ReturnType<typeof analysisViewOf>>;
+
+function plainAnalysisLine(text: string): string {
+  return text.replace(/!?\[([^\]]*)\]\s*\(([^)]*)\)/gu, (_match, label: string, href: string) => (
+    /^(?:https?:\/\/)/iu.test(href.trim()) ? label : ""
+  ))
+    .replace(/(?:https?:\/\/|cabinet:)[^\s)]+/giu, "")
+    .replace(/[–—]/gu, "-")
+    .replace(/[\x00-\x1f#*_`<>\[\]]/gu, "")
+    .replace(/\(\s*\)/gu, "")
+    .replace(/^\s*[-+•]+\s*/gu, "")
+    .replace(/\s+([,.;:!?])/gu, "$1")
+    .replace(/\s+/gu, " ").trim();
+}
+
+/** Короткая сводка из сохранённого разбора. Не отправляет новый запрос к модели. */
+function analysisChatSummary(analysis: SavedAnalysis, username: string | null, lang: ChatAnalysisLang): string {
+  const ru = lang === "ru";
+  const safeNick = normalizeNick(username);
+  const title = ru ? `Разбор ${safeNick ? "@" + safeNick : "выбранного аккаунта"}`
+    : `Analysis of ${safeNick ? "@" + safeNick : "the selected account"}`;
+  const format = new Intl.NumberFormat(ru ? "ru-RU" : "en-US");
+  const values = [
+    [analysis.stats.reels, ru ? "Роликов в разборе" : "Reels analyzed"],
+    [analysis.stats.views, ru ? "Просмотров" : "Views"],
+    [analysis.stats.saved, ru ? "Сохранений" : "Saves"],
+  ] as const;
+  const metrics = values.flatMap(([n, label]) => typeof n === "number" && Number.isFinite(n) && n >= 0
+    ? [`${label}: ${format.format(n)}`] : []);
+  const lines = analysis.brandProfile.split(/\r?\n/u);
+  // Сохранённый бренд-профиль использует нумерованную структуру analysisInstructions.
+  const section = (n: number) => {
+    const heading = lines.findIndex((line) => new RegExp(`^\\s*[#* ]*${n}[.)]\\s`, "u").test(line));
+    if (heading < 0) return "";
+    for (const line of lines.slice(heading + 1)) {
+      if (/^\s*[#* ]*\d+[.)]\s/u.test(line)) break;
+      const clean = plainAnalysisLine(line);
+      if (clean) return clampProfile(clean, 150);
+    }
+    return "";
+  };
+  const working = section(3);
+  const next = section(8);
+  const excerpt = !working && !next ? lines.map(plainAnalysisLine).find((line) => line.length > 30 && !/^\d+[.)]\s/u.test(line)) : undefined;
+  return [
+    title,
+    metrics.join(" · "),
+    working && `${ru ? "Что заходит" : "What works"}: ${working}`,
+    next && `${ru ? "Что попробовать" : "What to try"}: ${next}`,
+    excerpt ? clampProfile(excerpt, 180) : "",
+  ].filter(Boolean).join("\n");
+}
+
+function chatStatus(accountId: string, username: string | null, view: SavedAnalysis | null, lang: ChatAnalysisLang): ChatAccountAnalysis {
+  if (!view || view.status === "connected") return { accountId, state: "idle" };
+  if (view.status === "queued" || view.status === "running") return { accountId, state: "pending", startedAt: view.startedAt };
+  if (view.status === "completed" && view.brandProfile.trim()) {
+    return { accountId, state: "ready", analyzedAt: view.analyzedAt, summary: analysisChatSummary(view, username, lang) };
+  }
+  const kind = view.stats.run?.fail?.kind;
+  return {
+    accountId, state: "failed",
+    reason: kind === "timeout" || view.error === "stale" || view.error === "timeout" ? "timeout"
+      : kind === "provider" || view.error?.startsWith("reels_") ? "provider" : "analysis",
+  };
+}
+
+async function selectedLink(db: SupabaseClient, userId: string, accountId: string): Promise<{ username: string | null } | null> {
+  const local = await db.from("social_accounts").select("username")
+    .eq("user_id", userId).eq("platform", "instagram").eq("zernio_account_id", accountId).maybeSingle();
+  if (local.error && !missingTable(local.error)) throw new Error("account link unavailable");
+  if (local.data) return { username: typeof local.data["username"] === "string" ? local.data["username"] : null };
+  // Основной Instagram до миграции 0046. Это тот же запрошенный ID, а не первый аккаунт.
+  const legacy = await db.from("profiles").select("instagram_username")
+    .eq("user_id", userId).eq("zernio_account_id", accountId).maybeSingle();
+  if (legacy.error) throw new Error("legacy account link unavailable");
+  return legacy.data
+    ? { username: typeof legacy.data["instagram_username"] === "string" ? legacy.data["instagram_username"] : null }
+    : null;
+}
+
+const CHAT_ACCOUNT_VERIFY_TIMEOUT_MS = 10_000;
+
+async function verifiedChatAccount(deps: AnalysisDeps, key: string, userId: string, accountId: string): Promise<AnalysisAccount | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const verification = deps.selectedInstagram
+      ? deps.selectedInstagram(key, userId, accountId)
+      : deps.workspace(key, userId).then((ws) => ws.accounts.find((acc) => acc.id === accountId) ?? null);
+    const account = await Promise.race([
+      verification,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new DOMException("Account verification timed out", "TimeoutError")), CHAT_ACCOUNT_VERIFY_TIMEOUT_MS);
+      }),
+    ]);
+    return account?.id === accountId ? account : null;
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
+/** Чат принимает только явный ID привязанного Instagram. Ни последняя строка, ни ник не служат запасным выбором. */
+export async function chatAccountAnalysis(
+  db: SupabaseClient,
+  userId: string,
+  deps: AnalysisDeps,
+  input: ChatAnalysisInput,
+): Promise<ChatAccountAnalysis> {
+  const { accountId, action, lang } = input;
+  try {
+    const access = await deps.access(userId);
+    if (access !== "ok") return { accountId, state: "unavailable", reason: access };
+    const selected = await selectedLink(db, userId, accountId);
+    if (!selected) return { accountId, state: "unavailable", reason: "no_account" };
+    const read = () => db.from("account_analyses").select(ROW_COLS)
+      .eq("user_id", userId).eq("account_key", accountKeyOf("instagram", accountId)).maybeSingle();
+    const stored = await read();
+    if (stored.error) return { accountId, state: "unavailable", reason: missingTable(stored.error) ? "not_ready" : "load" };
+    const row = stored.data as Row | null;
+    const now = deps.now();
+    const current = chatStatus(accountId, selected.username, analysisViewOf(row, now), lang);
+    if (action === "status" || current.state === "pending") return current;
+    if (current.state === "ready" && current.analyzedAt) {
+      const age = now.getTime() - Date.parse(current.analyzedAt);
+      if (Number.isFinite(age) && age < ANALYSIS_COOLDOWN_MS) return current;
+    }
+    const key = await deps.ownKey(userId);
+    if (!key) return { accountId, state: "unavailable", reason: "no_key" };
+    const account = await verifiedChatAccount(deps, key, userId, accountId);
+    if (!account) return { accountId, state: "unavailable", reason: "no_account" };
+    const queued = await queueAnalysis(deps, userId, account, key, row);
+    if (queued.ok) return { accountId, state: "pending", startedAt: deps.now().toISOString() };
+    if (queued.error === "busy" || queued.error === "cooldown") {
+      // Другой таб/ручной экран уже мог завершить задачу между чтением и атомарным claim.
+      const newer = await read();
+      if (newer.error) return { accountId, state: "unavailable", reason: "load" };
+      const latest = chatStatus(accountId, selected.username, analysisViewOf(newer.data as Row | null, deps.now()), lang);
+      if (latest.state !== "idle") return latest;
+      if (queued.error === "busy") return { accountId, state: "pending", startedAt: null };
+      return { accountId, state: "unavailable", reason: "cooldown", nextAt: queued.nextAt ?? null };
+    }
+    return { accountId, state: "unavailable", reason: queued.error };
+  } catch (e) {
+    console.error("[account-analysis] chat request failed", e instanceof Error ? e.name : "error");
+    return { accountId, state: "unavailable", reason: "load" };
+  }
 }
 
 /** Человек правит текст сам: только своя строка (RLS), до 10 000 символов. */

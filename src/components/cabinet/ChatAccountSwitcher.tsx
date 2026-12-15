@@ -140,14 +140,16 @@ export function ChatAccountSwitcher({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <button
-        type="button"
-        data-testid="chat-account-connect"
-        onClick={onConnect}
-        className="chat-account-connect inline-flex h-10 shrink-0 cursor-pointer items-center rounded-xl px-4 text-[15px] font-semibold transition-opacity hover:opacity-90"
-      >
-        {labels.connect}
-      </button>
+      {accounts.length === 0 && (
+        <button
+          type="button"
+          data-testid="chat-account-connect"
+          onClick={onConnect}
+          className="chat-account-connect inline-flex h-10 shrink-0 cursor-pointer items-center rounded-xl px-4 text-[15px] font-semibold transition-opacity hover:opacity-90"
+        >
+          {labels.connect}
+        </button>
+      )}
     </div>
   );
 }

@@ -124,6 +124,20 @@ describe("«Новый чат»: один новый диалог, без дуб
     expect(new Set(list.items.map((i) => i.id)).size).toBe(list.items.length);
   });
 
+  it("открытие старого чата оставляет порядок и даты диалогов на месте", async () => {
+    reset("order");
+    await listOkiConversationsFor("order");
+    const before = await createOkiConversationFor("order");
+    const old = before.items[1]!;
+    const after = await openOkiConversationFor("order", old.id);
+    expect(after.opened).toBe(true);
+    expect(after.activeId).toBe(old.id);
+    expect(after.items.map(({ id, updatedAt }) => ({ id, updatedAt }))).toEqual(
+      before.items.map(({ id, updatedAt }) => ({ id, updatedAt })),
+    );
+    expect((await listOkiConversationsFor("order")).items).toEqual(after.items);
+  });
+
   it("чужие пользователи друг друга не ждут и не мешают", async () => {
     reset("u4");
     tables["onboarding_chats"]!.push({ user_id: "u5", help_turns: [turn("x1", 1000)] });

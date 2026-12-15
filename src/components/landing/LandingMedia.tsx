@@ -39,9 +39,9 @@ function useOnScreen(ref: RefObject<Element | null>) {
     const observer = new IntersectionObserver(
       ([entry]) => {
         setVisible(
-          entry.isIntersecting &&
+          Boolean(entry?.isIntersecting &&
             entry.intersectionRect.width > 0 &&
-            entry.intersectionRect.height > 0,
+            entry.intersectionRect.height > 0),
         );
       },
       { threshold: [0, 0.001] },

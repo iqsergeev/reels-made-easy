@@ -3,6 +3,10 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const ask = vi.fn();
+const requestAnalysis = vi.fn();
+vi.mock("@/lib/account-analysis.functions", () => ({
+  requestChatAccountAnalysis: (args: unknown) => requestAnalysis(args),
+}));
 vi.mock("@/lib/cabinet-help.functions", () => ({ askCabinetHelp: (a: unknown) => ask(a) }));
 vi.mock("@/lib/oki-voice-help-client", () => ({
   askCabinetHelpMaybeVoice: (a: { question: string; context: unknown; turn?: unknown; voice?: boolean }) =>
@@ -25,12 +29,13 @@ import { resetOkiVoiceAvailability } from "@/components/cabinet/OkiVoiceControls
 import { endOkiVoiceSession, resetOkiVoiceSession } from "@/lib/oki-voice-session";
 import { LangProvider } from "@/lib/i18n";
 import { ru } from "@/lib/cabinet-i18n/ru";
-import { casualHelpText, fallbackHelpText, isGreeting, looksLikeUnpackGate, mentionsProvider, rewriteDirectionToNiche } from "@/lib/cabinet-help";
+import { casualHelpText, fallbackHelpText, startInChatAnswer, isGreeting, looksLikeUnpackGate, mentionsProvider, rewriteDirectionToNiche } from "@/lib/cabinet-help";
 import { isChatSectionId } from "@/lib/cabinet-chat-links";
 
 afterEach(() => {
   cleanup();
   ask.mockReset();
+  requestAnalysis.mockReset();
   voiceStatus.mockReset();
   voiceStatus.mockResolvedValue({ available: false });
   window.localStorage.clear();
@@ -55,23 +60,24 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     // Логотип OKI: мордочка вместо «O», имя - в aria-label (текст УТП больше не содержит «OKI», 1.452).
     expect(screen.getByTestId("assistant-start-logo").getAttribute("aria-label")).toBe("OKI");
     expect(screen.getByTestId("assistant-start-utp").textContent?.replace(/\s+/g, " ").trim()).toBe(
-      "Делаю видео, картинки, карусели, аватары и озвучку. Закинь свой ролик - разберу его и соберу для тебя контент-план на месяц.",
+      "Делаю видео, картинки, карусели, аватары и озвучку. Разберём аккаунт или твой продукт и подберём идею для Reels.",
     );
     // УТП в две строки: первое предложение и второе - каждая на своей строке (правка владельца 14.12).
     expect(screen.getByTestId("assistant-start-utp-line1").textContent).toBe(
       "Делаю видео, картинки, карусели, аватары и озвучку.",
     );
     expect(screen.getByTestId("assistant-start-utp-line2").textContent).toBe(
-      "Закинь свой ролик - разберу его и соберу для тебя контент-план на месяц.",
+      "Разберём аккаунт или твой продукт и подберём идею для Reels.",
     );
     expect(screen.getByTestId("assistant-start-utp-line1").className).toContain("block");
     expect(screen.getByTestId("assistant-start-utp-line2").className).toContain("block");
     // Подпись «контент-ассистент» под логотипом OKI убрана (правка владельца в PR #578).
     expect(screen.queryByTestId("assistant-start-subtitle")).toBeNull();
-    expect(screen.getByTestId("assistant-start-unpack").textContent).toContain("Разбор аккаунта");
+    expect(screen.getByTestId("assistant-start-unpack").textContent).toContain("Распаковка продукта");
+    expect(screen.queryByTestId("assistant-start-add-video")).toBeNull();
     expect(screen.queryByTestId("assistant-start-video")).toBeNull();
-    // 1.479: под полем - загрузка видео, «Разбор аккаунта» и 4 подсказки.
-    expect(screen.getByTestId("assistant-start-chips").querySelectorAll("button").length).toBe(6);
+    // Под полем - первый шаг и четыре подсказки. Видео доступно через плюс.
+    expect(screen.getByTestId("assistant-start-chips").querySelectorAll("button").length).toBe(5);
     expect(screen.getByTestId("assistant-input")).toBeTruthy();
     const all = screen.getByTestId("assistant-chat").textContent ?? "";
     expect(all).not.toMatch(/Шаг \d|чем занимаешься/i);
@@ -91,14 +97,44 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     expect(screen.queryByTestId("assistant-suggestions")).toBeNull();
   });
 
-  it("запрос не дошёл до сервера: вместо голой ошибки - первые шаги со ссылкой на «Цех»", async () => {
+  it("при сбое сети оставляет подсказку и распаковку в чате", async () => {
     ask.mockRejectedValue(new Error("network"));
     wrap({ initialTurns: [] });
     fireEvent.change(screen.getByTestId("assistant-input"), { target: { value: "Не понимаю, что делать" } });
     fireEvent.click(screen.getByTestId("assistant-send"));
-    await waitFor(() => expect(screen.getByTestId("assistant-feed").textContent).toContain("Начни с"));
+    await waitFor(() => expect(screen.getByTestId("assistant-feed").textContent).toContain("короткой распаковки"));
     const feed = screen.getByTestId("assistant-feed").textContent ?? "";
     expect(feed).not.toContain(ru.assistantChat.error);
+    expect(feed).not.toContain("Производств");
+    expect(screen.getByTestId("oki-guidance-action").textContent).toBe("Распаковка продукта");
+    expect(requestAnalysis).not.toHaveBeenCalled();
+    expect(ask).toHaveBeenCalledOnce();
+  });
+
+  it("разбирает выбранный Instagram прямо в чате и предлагает Reels после результата", async () => {
+    requestAnalysis.mockResolvedValue({
+      state: "ready", accountId: "ig-1", analyzedAt: null, summary: "Из сохранённого разбора: 7 роликов.",
+    });
+    const onOpenSection = vi.fn();
+    wrap({ initialTurns: [], onOpenSection, socialAccounts: [{ id: "ig-1", platform: "instagram", username: "test_account" }] });
+    expect(screen.getByTestId("assistant-start-unpack").textContent).toBe("Разбор аккаунта");
+    fireEvent.click(screen.getByTestId("assistant-start-unpack"));
+    expect(await screen.findAllByText(/Из сохранённого разбора/)).not.toHaveLength(0);
+    expect(requestAnalysis).toHaveBeenCalledExactlyOnceWith({ data: { accountId: "ig-1", action: "start", lang: "ru" } });
+    expect(onOpenSection).not.toHaveBeenCalled();
+    expect(ask).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("oki-guidance-action"));
+    expect((screen.getByTestId("assistant-input") as HTMLTextAreaElement).value).toContain("про мой продукт");
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it("распознаёт точную реплику новичка, не перехватывая конкретные вопросы", () => {
+    expect(startInChatAnswer("Привет что делать")?.cta).toBe("unpack");
+    expect(startInChatAnswer("Так, привет. Что делать в системе?", { platform: "instagram" })?.cta).toBe("analyze_account");
+    expect(startInChatAnswer("Я тут впервые. С чего начать?")?.cta).toBe("unpack");
+    expect(startInChatAnswer("How do I start?")?.cta).toBe("unpack");
+    expect(startInChatAnswer("Привет")).toBeNull();
+    expect(startInChatAnswer("Что делать, если оплата не прошла?")).toBeNull();
   });
 
   it("запасной ответ: на «ты», короткое тире, ссылки только на существующие разделы, без сторонних сервисов", () => {
@@ -110,7 +146,8 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
       expect(mentionsProvider(t)).toBe(false);
       for (const m of t.matchAll(/\(cabinet:([a-z]+)\)/g)) expect(isChatSectionId(m[1])).toBe(true);
     }
-    expect(fallbackHelpText("Не понимаю, что делать")).toContain("(cabinet:studio)");
+    expect(fallbackHelpText("Не понимаю, что делать")).toContain("короткой распаковки");
+    expect(fallbackHelpText("Не понимаю, что делать")).not.toContain("(cabinet:studio)");
   });
 
   it("тексты помощника: на «ты», короткое тире, без обещаний числа роликов", () => {
@@ -371,6 +408,13 @@ describe("стартовый экран по образцу: шапка акка
     expect(screen.getByTestId("chat-account-add").textContent).toContain("Добавить аккаунт");
     expect(screen.getByTestId("chat-account-none").textContent).toContain("Без аккаунта");
   });
+  it("не предлагает повторно подключить аккаунт в шапке; добавить ещё можно из меню", () => {
+    wrap({ initialTurns: [], socialAccounts: [{ id: "ig-1", platform: "instagram", username: "test_account" }] });
+    expect(screen.queryByTestId("chat-account-connect")).toBeNull();
+    fireEvent.keyDown(screen.getByTestId("chat-account-trigger"), { key: "Enter" });
+    expect(screen.getByTestId("chat-account-add")).toBeTruthy();
+  });
+
   it("в поле ввода есть селектор режима с иконкой искры", () => {
     wrap({ initialTurns: [] });
     expect(screen.getByTestId("chat-mode-trigger")).toBeTruthy();

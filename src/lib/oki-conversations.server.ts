@@ -277,7 +277,8 @@ async function setActive(db: Db, userId: string, id: string): Promise<void> {
   if (off) throw new Error(off.message);
   const { error: on } = await db
     .from(TABLE as never)
-    .update({ is_active: true, updated_at: new Date().toISOString() } as never)
+    // Открытие не считается новой активностью: позиция диалога в списке остаётся прежней.
+    .update({ is_active: true } as never)
     .eq("user_id", userId)
     .eq("id", id);
   if (on) throw new Error(on.message);
