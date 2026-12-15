@@ -129,7 +129,7 @@ function KindExample({ kind }: { kind: ProductionKind }) {
 }
 
 /**
- * «Что создаём?»: пять видов сеткой. Телефон - две колонки, «Карусели» широкой карточкой во всю ширину;
+ * «Что создаём?»: пять видов сеткой. Телефон - две колонки, «Видео с нейросетями», «Карусели» и «Экспертное видео» широкими карточками во всю ширину;
  * компьютер - один ряд из пяти. Закрытые виды - с замком «Скоро», по нажатию подсказка.
  */
 export function ProductionKindsGrid({
@@ -153,7 +153,8 @@ export function ProductionKindsGrid({
         {PRODUCTION_KINDS.map((kind) => {
           const Icon = ICONS[kind];
           const open = isProductionKindOpen(kind);
-          const wide = kind === "carousels";
+          // На телефоне широкие карточки: «Видео с нейросетями», «Карусели», «Экспертное видео» - без пустых мест в рядах. Порядок прежний.
+          const wide = kind === "carousels" || kind === "neural" || kind === "expert";
           const info = c.kinds[kind];
           return (
             <li key={kind} className={cn("min-w-0", wide && "col-span-2 lg:col-span-1")}>
