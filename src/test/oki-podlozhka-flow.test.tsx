@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { OkiPodlozhkaFlow, type PodlozhkaApi } from "@/components/cabinet/OkiPodlozhkaFlow";
+import type { WorkshopPlayback } from "@/lib/workshop-drafts.functions";
 import { draftFromRow } from "@/lib/workshop-drafts";
 
 vi.mock("@tanstack/react-start", async (importOriginal) => {
@@ -35,6 +36,7 @@ function mockApi(): Mocked {
     setHook: vi.fn(async () => ({ ok: true })),
     build: vi.fn(async () => ({ ok: true })),
     resolveUrl: vi.fn(async () => null),
+    playback: vi.fn(async (): Promise<WorkshopPlayback> => ({ state: "pending" })),
   };
 }
 
@@ -67,6 +69,33 @@ describe("OKI chat: video -> hooks -> preview -> build on one project", () => {
     fireEvent.click(screen.getByTestId("oki-podlozhka-build"));
     await waitFor(() => expect(screen.getByTestId("oki-podlozhka-done")).toBeTruthy());
     expect(api.build.mock.calls[0]![0].id).toBe("11111111-1111-4111-8111-111111111111");
+  });
+
+  it("shows only the finished video after the server confirms the exact draft", async () => {
+    const api = mockApi();
+    let finish!: (value: WorkshopPlayback) => void;
+    api.playback.mockImplementationOnce(() => new Promise<WorkshopPlayback>((resolve) => { finish = resolve; }));
+    render(<OkiPodlozhkaFlow video={{ name: "test.mp4", url: "storage://chat-attachments/u1/chat/a.mp4" }} request="" api={api as unknown as PodlozhkaApi} />);
+    const build = await screen.findByTestId("oki-podlozhka-build") as HTMLButtonElement;
+    await waitFor(() => expect(build.disabled).toBe(false));
+    fireEvent.click(build);
+    await waitFor(() => expect(api.playback).toHaveBeenCalledWith("11111111-1111-4111-8111-111111111111"));
+    expect(screen.queryByTestId("oki-podlozhka-playback")).toBeNull();
+    await act(async () => finish({ state: "ready", url: "https://media.example.test/rendered.mp4" }));
+    expect((await screen.findByTestId("oki-podlozhka-playback")).getAttribute("src")).toBe("https://media.example.test/rendered.mp4");
+    expect(api.start).toHaveBeenCalledTimes(1);
+    expect(api.build).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not show a player on failed render", async () => {
+    const api = mockApi();
+    api.playback.mockResolvedValueOnce({ state: "failed" });
+    render(<OkiPodlozhkaFlow video={{ name: "test.mp4", url: "storage://chat-attachments/u1/chat/a.mp4" }} request="" api={api as unknown as PodlozhkaApi} />);
+    const build = await screen.findByTestId("oki-podlozhka-build") as HTMLButtonElement;
+    await waitFor(() => expect(build.disabled).toBe(false));
+    fireEvent.click(build);
+    expect(await screen.findByTestId("oki-podlozhka-error")).toBeTruthy();
+    expect(screen.queryByTestId("oki-podlozhka-playback")).toBeNull();
   });
 
   it("shows an error and does not build without a stored video", async () => {
