@@ -125,7 +125,7 @@ describe("ensureUserCredits", () => {
   });
 });
 
-describe("debitCredits (helper, not wired into features)", () => {
+describe("debitCredits", () => {
   it("debits atomically through the database function", async () => {
     const { db, state } = fakeDb({ paid: true, credits: row, rpc: { data: 990, error: null } });
     expect(await debitCredits(db, "u1", 10, "carousel")).toEqual({ ok: true, balance: 990 });
@@ -141,9 +141,9 @@ describe("debitCredits (helper, not wired into features)", () => {
     expect(await debitCredits(db, "u1", 1.5, "x")).toEqual({ ok: false, reason: "invalid" });
     expect(state.rpcCalls).toHaveLength(0);
   });
-  it("is not called anywhere in the site code yet", async () => {
+  it("is called only from the OKI billing module (1.482: chat answers and MCP hooks)", async () => {
     const { execSync } = await import("node:child_process");
     const out = execSync("grep -rl 'debitCredits' src --include=*.ts --include=*.tsx || true").toString().trim().split("\n").filter(Boolean);
-    expect(out.filter((f) => !f.includes("/test/") && !f.endsWith("credits.server.ts"))).toEqual([]);
+    expect(out.filter((f) => !f.includes("/test/") && !f.endsWith(".test.ts") && !f.endsWith("credits.server.ts"))).toEqual(["src/lib/oki-billing.server.ts"]);
   });
 });

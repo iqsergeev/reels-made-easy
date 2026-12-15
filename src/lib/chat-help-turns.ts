@@ -3,7 +3,7 @@
  * это не ответы онбординга, поэтому они хранятся отдельно (onboarding_chats.help_turns,
  * миграция 0047) и после перезагрузки встают в ленту на своё место по времени.
  */
-import type { HelpAnswer, HelpCardItem, HelpSection } from "./cabinet-help";
+import type { HelpAnswer, HelpBilling, HelpCardItem, HelpSection } from "./cabinet-help";
 import { isHelpSection } from "./cabinet-help";
 import type { OkiActKind } from "./oki-act";
 
@@ -43,7 +43,35 @@ function cleanItem(raw: unknown): HelpCardItem | null {
   };
 }
 
+/** Цена ответа и остаток (строка под ответом OKI): только целые неотрицательные числа. */
+export function cleanBilling(raw: unknown): HelpBilling | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const r = raw as Record<string, unknown>;
+  const int = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.floor(v) : null);
+  const credits = int(r["credits"]);
+  if (credits === null) return undefined;
+  const balance = int(r["balance"]);
+  const plan = r["plan"] === "paid" || r["plan"] === "free" || r["plan"] === "admin" ? r["plan"] : null;
+  const allowance = int(r["allowance"]);
+  const periodEnd = typeof r["periodEnd"] === "string" && !Number.isNaN(Date.parse(r["periodEnd"])) ? r["periodEnd"].slice(0, 40) : null;
+  return {
+    credits,
+    balance,
+    ...(r["admin"] === true ? { admin: true as const } : {}),
+    ...(plan ? { plan } : {}),
+    ...(allowance !== null ? { allowance } : {}),
+    ...(periodEnd ? { periodEnd } : {}),
+  };
+}
+
 function cleanAnswer(raw: unknown): HelpAnswer | undefined {
+  const answer = cleanAnswerBody(raw);
+  if (!answer) return undefined;
+  const billing = cleanBilling((raw as Record<string, unknown>)["billing"]);
+  return billing ? { ...answer, billing } : answer;
+}
+
+function cleanAnswerBody(raw: unknown): HelpAnswer | undefined {
   if (!raw || typeof raw !== "object") return undefined;
   const r = raw as Record<string, unknown>;
   if (r["kind"] === "text") {

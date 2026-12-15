@@ -1,7 +1,7 @@
 /**
  * Баланс кредитов на сервере: ленивое создание строки, сброс на новый месяц, списание.
- * Пишет только сервер (service_role). Реальные списания в функции пока не встроены:
- * debitCredits готов, но по умолчанию никем не вызывается.
+ * Пишет только сервер (service_role). С 1.482 debitCredits зовёт только oki-billing.server.ts
+ * (ответы OKI в чате и генерация хуков через MCP).
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { hasActiveSubscription } from "./subscription";
@@ -97,7 +97,7 @@ export type DebitResult = { ok: true; balance: number } | { ok: false; reason: "
 
 /**
  * Списать кредиты атомарно (функция БД debit_user_credits): баланс не уходит в минус,
- * каждое списание пишется в credit_ledger. Пока ни одна функция сайта это не вызывает.
+ * каждое списание пишется в credit_ledger. Зовёт oki-billing.server.ts (1.482).
  */
 export async function debitCredits(
   db: SupabaseClient,

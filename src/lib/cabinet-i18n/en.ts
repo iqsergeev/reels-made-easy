@@ -652,7 +652,7 @@ export const en: CabinetDict = {
     chatDeleteYes: "Delete",
     chatDeleteNo: "Cancel",
     chatDeleteError: "Could not delete the chat. Try again.",
-    block: { pick: "Get a subscription", more: "About the subscription", setup: "Open MCP setup" },
+    block: { pick: "Get a subscription", more: "About the subscription", setup: "Open MCP setup", credits: "Open «Subscription»" },
     scrollDown: "Scroll to latest",
     start: {
       title: "OKI",

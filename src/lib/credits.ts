@@ -83,6 +83,73 @@ export function rollPeriod(periodStart: Date, periodEnd: Date, now: Date): { sta
   return { start, end, rolled };
 }
 
+/** «кредит», «кредита», «кредитов». */
+export function creditWord(n: number): string {
+  const m = Math.abs(Math.floor(n)) % 100;
+  const d = m % 10;
+  if (m > 10 && m < 20) return "кредитов";
+  if (d === 1) return "кредит";
+  if (d >= 2 && d <= 4) return "кредита";
+  return "кредитов";
+}
+
+/** Подписка и пакет, которые видит человек в чате (тот же вид, что HelpBilling в cabinet-help.ts). */
+export type OkiBillingView = {
+  credits: number;
+  balance: number | null;
+  admin?: true;
+  plan?: "paid" | "free" | "admin";
+  allowance?: number;
+  periodEnd?: string | null;
+};
+
+/** Название подписки: есть подписка - «Подписка xReels», нет - «Подписка не оплачена», у админа - «Админ». */
+export function planLabel(plan: OkiBillingView["plan"], lang: "ru" | "en" = "ru"): string | null {
+  if (plan === "admin") return lang === "en" ? "Admin" : "Админ";
+  if (plan === "paid") return lang === "en" ? "xReels subscription" : "Подписка xReels";
+  if (plan === "free") return lang === "en" ? "No subscription" : "Подписка не оплачена";
+  return null;
+}
+
+/** «Осталось 2 499 из 2 500» (пакет известен) или «Осталось 2 499». */
+export function creditsLeftLabel(b: Pick<OkiBillingView, "balance" | "allowance">, lang: "ru" | "en" = "ru"): string | null {
+  if (b.balance === null || b.balance === undefined) return null;
+  const left = formatCredits(b.balance);
+  const of = typeof b.allowance === "number" && b.allowance > 0 ? (lang === "en" ? ` of ${formatCredits(b.allowance)}` : ` из ${formatCredits(b.allowance)}`) : "";
+  return (lang === "en" ? "Left " : "Осталось ") + left + of;
+}
+
+/** Дата нового пакета по Москве: 15.01. */
+export function nextPackDate(periodEnd: string | null | undefined): string | null {
+  if (!periodEnd) return null;
+  const t = Date.parse(periodEnd);
+  if (Number.isNaN(t)) return null;
+  return new Date(t).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", timeZone: "Europe/Moscow" });
+}
+
+/**
+ * Строка под ответом OKI (1.483): «Ответ: 1 кредит · Подписка xReels · Осталось 2 499 из 2 500».
+ * Только короткое тире, слово «подписка», без названий сервисов.
+ */
+export function okiBillingLine(b: OkiBillingView, lang: "ru" | "en" = "ru"): string {
+  const admin = b.admin || b.plan === "admin";
+  const price = admin
+    ? lang === "en" ? "Reply: free" : "Ответ: бесплатно"
+    : lang === "en"
+      ? `Reply: ${b.credits} ${b.credits === 1 ? "credit" : "credits"}`
+      : `Ответ: ${b.credits} ${creditWord(b.credits)}`;
+  return [price, planLabel(admin ? "admin" : b.plan, lang), creditsLeftLabel(b, lang)].filter(Boolean).join(" · ");
+}
+
+/** Подробности в карточке «Кредиты закончились»: подписка и остаток, когда придёт новый пакет. */
+export function okiNoCreditsDetails(b: OkiBillingView | undefined, lang: "ru" | "en" = "ru"): string[] {
+  if (!b) return [];
+  const first = [planLabel(b.plan, lang), creditsLeftLabel(b, lang)].filter(Boolean).join(" · ");
+  const date = nextPackDate(b.periodEnd);
+  const second = date ? (lang === "en" ? `New pack: ${date}` : `Новый пакет придёт ${date}`) : "";
+  return [first, second].filter(Boolean);
+}
+
 /** Число в русском виде с пробелами-разделителями тысяч: 2 500. */
 export function formatCredits(n: number): string {
   return Math.max(0, Math.floor(n)).toLocaleString("ru-RU").replace(/\u00a0|\u202f/g, " ");

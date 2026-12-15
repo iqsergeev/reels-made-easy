@@ -10,6 +10,8 @@
  * В лог - только токены, время и модель, без текста и без ключей.
  */
 
+import { recordAiUsage } from "./ai-usage.server";
+
 export const OKI_XAI_DEFAULT_MODEL = "grok-4.20-0309-non-reasoning";
 const XAI_HOST = "api.x.ai";
 const PAID_CACHE_MS = 60_000;
@@ -109,6 +111,8 @@ export async function assertOkiPaid(userId: string | null | undefined): Promise<
 }
 
 function logUsage(userId: string | null, kind: string, model: string, ms: number, usage: XaiUsage | undefined, ok: boolean): void {
+  // Те же цифры - в сбор расхода текущего запроса (списание кредитов, ai-usage.server.ts).
+  recordAiUsage({ kind, model, promptTokens: usage?.prompt_tokens ?? 0, completionTokens: usage?.completion_tokens ?? 0, ok });
   console.info(
     "[oki-ai]",
     JSON.stringify({

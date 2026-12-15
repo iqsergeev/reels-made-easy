@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.483",
+    date: "2026-12-15",
+    bullets: {
+      ru: [
+        "Ответ OKI в чате списывает кредиты: обычно 1 кредит за ответ, под ответом видно цену, подписку и сколько осталось из пакета.",
+        "Когда кредиты заканчиваются, OKI показывает подписку, остаток, дату нового пакета и кнопку в «Подписку».",
+        "Генерация хуков через MCP работает по подписке и тоже списывает кредиты.",
+      ],
+      en: [
+        "OKI chat replies now use credits: usually 1 credit per reply, with the price, your subscription and the remaining pack shown under it.",
+        "When credits run out, OKI shows your subscription, balance, the next pack date and a link to «Subscription».",
+        "Hook generation via MCP requires a subscription and uses credits too.",
+      ],
+    },
+  },
+  {
     version: "1.482",
     date: "2026-12-15",
     bullets: {

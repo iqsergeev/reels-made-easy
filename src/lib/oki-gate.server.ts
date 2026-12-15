@@ -2,7 +2,7 @@
  * Серверная проверка перед любым вызовом модели в чате OKI: подписка, владелец, ключ ИИ.
  * Платформа ИИ - Grok через xAI (OKI_XAI_API_KEY, ai-client.server.ts) или шлюз Lovable AI (LOVABLE_API_KEY); значения сюда не попадают.
  */
-import { decideOkiBlock, OKI_PAYWALL_ENABLED, type OkiBlock } from "./oki-gate";
+import { decideOkiBlock, OKI_PAYWALL_ENABLED, type OkiAccessBlock } from "./oki-gate";
 
 export type OkiGateDeps = {
   enabled?: boolean;
@@ -30,7 +30,7 @@ const realDeps: OkiGateDeps = {
 };
 
 /** null - OKI можно отвечать через модель; иначе - причина отказа (модель не вызывается). */
-export async function checkOkiAccess(userId: string, deps: OkiGateDeps = realDeps): Promise<OkiBlock | null> {
+export async function checkOkiAccess(userId: string, deps: OkiGateDeps = realDeps): Promise<OkiAccessBlock | null> {
   const enabled = deps.enabled ?? OKI_PAYWALL_ENABLED;
   if (!enabled) return null;
   // Сначала ключ: без него отвечать нечем ни платным, ни владельцу.

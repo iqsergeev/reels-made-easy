@@ -15,6 +15,8 @@ const MODEL = "openai/gpt-6-astra";
 /** Для голоса: быстрее astra, качество короткого ответа держится. */
 export const OKI_VOICE_HELP_MODEL = "openai/gpt-5.4-mini" as const;
 export const OKI_VOICE_MAX_OUTPUT_TOKENS = 160;
+/** Потолок длины ответа текстового чата: обычный ответ - 100-300 токенов, 1200 хватает с большим запасом. */
+export const OKI_CHAT_MAX_OUTPUT_TOKENS = 1200;
 
 const HELP_JSON_SCHEMA = {
   type: "object",
@@ -46,6 +48,7 @@ async function askJson(
     input,
     ...(images?.length ? { images } : {}),
     json: { name: "cabinet_help", schema: HELP_JSON_SCHEMA },
+    maxOutputTokens: OKI_CHAT_MAX_OUTPUT_TOKENS,
     userId,
     kind: "chat-help",
   });

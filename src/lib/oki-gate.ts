@@ -8,8 +8,10 @@
 /** Главный выключатель. false - OKI отвечает всем, как раньше. */
 export const OKI_PAYWALL_ENABLED = true;
 
-/** subscription - нет активной подписки; not_configured - на сервере не настроен ключ ИИ. */
-export type OkiBlock = "subscription" | "not_configured";
+/** subscription - нет активной подписки; not_configured - на сервере не настроен ключ ИИ; no_credits - кредитов меньше 1 (1.482). */
+export type OkiBlock = "subscription" | "not_configured" | "no_credits";
+/** Что решает проверка доступа до модели (подписка и ключ); кредиты проверяет oki-billing.server.ts. */
+export type OkiAccessBlock = Exclude<OkiBlock, "no_credits">;
 
 export const OKI_BLOCK_TEXT: Record<OkiBlock, { ru: string; en: string }> = {
   subscription: {
@@ -19,6 +21,10 @@ export const OKI_BLOCK_TEXT: Record<OkiBlock, { ru: string; en: string }> = {
   not_configured: {
     ru: "Настройка OKI не завершена. Как только её закончат, я отвечу.",
     en: "OKI setup is not finished yet. As soon as it is, I'll answer.",
+  },
+  no_credits: {
+    ru: "Кредиты закончились - я снова отвечу, когда придёт новый пакет кредитов. Подписка и остаток - в разделе «Подписка».",
+    en: "You're out of credits - I'll answer again when a new credit pack arrives. Your subscription and balance are in «Subscription».",
   },
 };
 
@@ -30,7 +36,7 @@ const OKI_BLOCK_LEGACY_TEXT = [
 
 /** Тексты карточки совпадают с тем, что сервер кладёт в историю: после перезагрузки карточка снова с кнопками. */
 export function okiBlockFromText(text: string): OkiBlock | null {
-  for (const kind of ["subscription", "not_configured"] as const) {
+  for (const kind of ["subscription", "not_configured", "no_credits"] as const) {
     const t = OKI_BLOCK_TEXT[kind];
     if (text === t.ru || text === t.en) return kind;
     if (kind === "subscription" && OKI_BLOCK_LEGACY_TEXT.includes(text)) return kind;
@@ -48,7 +54,7 @@ export function decideOkiBlock(p: {
   paid: boolean;
   admin: boolean;
   configured: boolean;
-}): OkiBlock | null {
+}): OkiAccessBlock | null {
   if (!p.enabled) return null;
   if (!p.configured) return "not_configured";
   if (p.admin) return null;
