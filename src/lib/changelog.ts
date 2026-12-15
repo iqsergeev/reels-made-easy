@@ -21,14 +21,14 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-16",
     bullets: {
       ru: [
-        "При открытии чат остаётся на своём месте в списке. «Твои чаты» прокручивает к первому диалогу, не открывая его.",
+        "«Новый чат» остаётся вверху меню. Открытый чат не прыгает в начало списка, а «Твои чаты» прокручивает к первому диалогу, не открывая его.",
         "На вопрос «С чего начать?» OKI предлагает разбор аккаунта или распаковку продукта прямо в чате.",
-        "OKI показывает настроенную модель, а «Производство» на телефоне открывается крупными карточками.",
+        "В чате видно текущий режим OKI. В «Производстве» на телефоне и компьютере одинаковый стиль карточек.",
       ],
       en: [
-        "Opening a chat no longer moves it in the list. Your chats scrolls to the first conversation without opening it.",
+        "New chat stays at the top of the menu. Opening a chat keeps it in place. Your chats scrolls to the first conversation without opening it.",
         "When you ask how to start, OKI offers account analysis or a product brief in the chat.",
-        "Chat shows its configured model, and Production opens with larger cards on mobile.",
+        "Chat shows the current OKI mode. Production cards share the same style on mobile and desktop.",
       ],
     },
   },

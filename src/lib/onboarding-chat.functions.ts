@@ -190,7 +190,8 @@ async function loadHelpTurns(userId: string): Promise<StoredHelpTurn[]> {
  */
 export async function saveHelpTurnFor(userId: string, raw: unknown): Promise<boolean> {
   const turn = cleanHelpTurn(raw);
-  if (!turn) return false;
+  // Зарезервированные ходы разбора не создаём и не перезаписываем произвольным текстом из браузера.
+  if (!turn || turn.id.startsWith("analysis-") || (turn.answer?.kind === "text" && turn.answer.cta === "product_reel")) return false;
   // Ссылку на заготовку нельзя добавить общим методом и случайно отправить в Telegram.
   delete turn.workshopDraftId;
   try {

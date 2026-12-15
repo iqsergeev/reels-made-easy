@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Film, GalleryHorizontal, Image as ImageIcon, Lock, Sparkles, UserRound, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Lock } from "lucide-react";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
 import { listGeneratedContent, type GeneratedItem } from "@/lib/content.functions";
 import { isWorkshopProductActive, type WorkshopProduct } from "@/lib/workshop-products";
@@ -46,23 +45,15 @@ export function isProductionKindOpen(kind: ProductionKind): boolean {
   return product ? isWorkshopProductActive(product) : true;
 }
 
-const ICONS: Record<ProductionKind, LucideIcon> = {
-  expert: UserRound,
-  backing: Film,
-  images: ImageIcon,
-  neural: Sparkles,
-  carousels: GalleryHorizontal,
-};
-
 const TILE_ACCENTS: Record<ProductionKind, string> = {
-  backing: "max-lg:text-sky-700 dark:max-lg:text-sky-300",
-  images: "max-lg:text-emerald-700 dark:max-lg:text-emerald-300",
-  neural: "max-lg:text-violet-700 dark:max-lg:text-violet-300",
-  carousels: "max-lg:text-rose-700 dark:max-lg:text-rose-300",
-  expert: "max-lg:text-amber-700 dark:max-lg:text-amber-300",
+  backing: "text-sky-700 dark:text-sky-300",
+  images: "text-emerald-700 dark:text-emerald-300",
+  neural: "text-brand",
+  carousels: "text-rose-700 dark:text-rose-300",
+  expert: "text-muted-foreground",
 };
 
-/** «Что создаём?»: одинаковые плитки в две колонки на телефоне, прежние пять карточек на компьютере. */
+/** «Что создаём?»: единые плитки, две колонки на телефоне и пять на компьютере. */
 export function ProductionKindsGrid({
   onPick,
   waiting = 0,
@@ -80,9 +71,8 @@ export function ProductionKindsGrid({
         {c.createTitle}
       </h2>
       <p className="mt-1 text-[12px] leading-snug text-muted-foreground lg:text-[14px]">{c.createLead}</p>
-      <ul data-testid="production-kinds-grid" className="mt-2.5 grid grid-cols-2 gap-2.5 max-lg:auto-rows-fr lg:mt-4 lg:grid-cols-5 lg:gap-3">
+      <ul data-testid="production-kinds-grid" className="mt-2.5 grid grid-cols-2 gap-2.5 auto-rows-fr lg:mt-4 lg:grid-cols-5 lg:gap-3">
         {PRODUCTION_KINDS.map((kind) => {
-          const Icon = ICONS[kind];
           const open = isProductionKindOpen(kind);
           const info = c.kinds[kind];
           return (
@@ -91,29 +81,29 @@ export function ProductionKindsGrid({
                 type="button"
                 data-testid={"production-kind-" + kind}
                 data-locked={open ? undefined : "true"}
+                title={info.body}
+                aria-description={info.body}
                 aria-label={open ? info.title : p.lockedAria(info.title)}
                 onClick={() => {
                   if (open) onPick(kind);
                   else toast(p.lockedToast, { id: "workshop-product-locked" });
                 }}
-                className="group relative flex size-full min-w-0 cursor-pointer flex-col gap-1.5 rounded-[22px] border border-border bg-card p-3 text-left transition-colors hover:border-foreground/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-lg:min-h-36 lg:gap-2 lg:rounded-2xl lg:p-2"
+                className="group relative flex size-full min-w-0 cursor-pointer flex-col gap-1.5 rounded-[22px] border border-border bg-card p-3 text-left transition-colors hover:border-foreground/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring min-h-36 lg:min-h-32"
               >
-                <span className="block min-w-0 lg:order-2 lg:px-0.5 lg:pb-0.5">
-                  <span className="flex min-w-0 items-start gap-1.5 text-[15px] font-semibold leading-tight lg:text-[14px]">
-                    <Icon className="mt-px hidden size-4 shrink-0 lg:block" aria-hidden="true" />
-                    <span className="min-w-0 break-words">{info.title}</span>
+                <span className="block min-w-0">
+                  <span className="block min-w-0 text-[15px] leading-tight font-semibold break-words lg:text-[14px]">
+                    {info.title}
                   </span>
-                  <span className="sr-only lg:not-sr-only lg:mt-1 lg:line-clamp-3 lg:text-[12px] lg:leading-snug lg:text-muted-foreground">{info.body}</span>
                   {kind === "backing" && waiting > 0 && (
                     <span className="mt-1 inline-flex rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold" data-testid="production-kind-waiting">
                       {p.waiting(waiting)}
                     </span>
                   )}
                 </span>
-                <span className="relative block w-full shrink-0 max-lg:mt-auto lg:order-1">
+                <span className="relative mt-auto block w-full shrink-0">
                   <ProductionKindLineArt kind={kind} className={TILE_ACCENTS[kind]} />
                   {!open && (
-                    <span className="absolute right-0 bottom-0 inline-flex items-center gap-1 rounded-full bg-background/90 px-1.5 py-0.5 text-[10px] font-semibold text-foreground lg:top-1.5 lg:right-1.5 lg:bottom-auto">
+                    <span className="absolute right-0 bottom-0 inline-flex items-center gap-1 rounded-full bg-background/90 px-1.5 py-0.5 text-[10px] font-semibold text-foreground">
                       <Lock className="size-2.5" aria-hidden="true" />
                       {c.soon}
                     </span>

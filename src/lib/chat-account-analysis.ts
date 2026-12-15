@@ -9,7 +9,7 @@ export type ChatAnalysisInput = {
 export type ChatAnalysisUnavailable =
   "subscription" | "not_configured" | "no_key" | "no_account" | "not_ready" | "load" | "cooldown";
 export type ChatAccountAnalysis = { accountId: string } & (
-  | { state: "ready"; summary: string; analyzedAt: string | null }
+  | { state: "ready"; summary: string; analyzedAt: string | null; username?: string | null }
   | { state: "pending"; startedAt: string | null }
   | { state: "idle" }
   | { state: "failed"; reason: "timeout" | "provider" | "analysis" }
@@ -95,4 +95,12 @@ export async function waitForChatAccountAnalysis(
     });
   }
   return { accountId, state: "waiting_timeout" };
+}
+
+/** Один текст для новой карточки и для истории. В API сохранения этот текст не принимается. */
+export function chatAnalysisAnswer(summary: string, lang: ChatAnalysisLang) {
+  const followup = lang === "en"
+    ? "Next step: pick an idea for a Reel about your product."
+    : "Дальше можно придумать Reels про твой продукт.";
+  return { kind: "text", text: summary + "\n\n" + followup, cta: "product_reel" } as const;
 }

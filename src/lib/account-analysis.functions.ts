@@ -57,3 +57,20 @@ export const requestChatAccountAnalysis = createServerFn({ method: "POST" })
     const s = await import("./account-analysis.server");
     return s.chatAccountAnalysis(context.supabase as unknown as SupabaseClient, context.userId, await s.realDeps(), data);
   });
+
+/** Фиксируем только уже готовый разбор из проверенной строки. Произвольный текст не принимается. */
+export const saveChatAccountAnalysis = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(z.object({
+    conversationId: z.string().uuid(),
+    accountId: id,
+    analyzedAt: z.string().datetime({ offset: true }),
+    id: z.string().regex(/^analysis-\d{13}-[a-z0-9]{6}$/),
+    lang: z.enum(["ru", "en"]),
+  }).strict())
+  .handler(async ({ data, context }): Promise<{ ok: true; text: string } | { ok: false }> => {
+    const [{ saveOkiAnalysisTurnFor }, { realDeps }] = await Promise.all([
+      import("./oki-conversations.server"), import("./account-analysis.server"),
+    ]);
+    return saveOkiAnalysisTurnFor(context.supabase as unknown as SupabaseClient, context.userId, await realDeps(), data);
+  });

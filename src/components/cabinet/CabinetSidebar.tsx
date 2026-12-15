@@ -301,7 +301,8 @@ export function CabinetSidebar({
   const openRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => setCollapsed(readSidebarCollapsed()), []);
-  const newChatButton = (after?: () => void) =>
+  // Отдельная строка над прокруткой: «Твои чаты» может прокрутить к первому диалогу, не закрывая его кнопкой.
+  const newChatButton = (compact: boolean, after?: () => void) =>
     onNewChat ? (
       <button
         type="button"
@@ -310,12 +311,16 @@ export function CabinetSidebar({
           onNewChat();
           after?.();
         }}
-        className="mb-3 flex h-10 w-full cursor-pointer items-center gap-3 rounded-2xl border border-[var(--side-pill-border)] bg-[var(--side-bg)] px-3 text-left text-[14px] text-[var(--side-text)] transition-colors hover:bg-[var(--side-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        title={compact ? t.assistantChat.newChat : undefined}
+        className={cn(
+          "mb-3 flex h-10 shrink-0 cursor-pointer items-center gap-3 rounded-2xl border border-[var(--side-pill-border)] bg-[var(--side-bg)] text-left text-[14px] text-[var(--side-text)] transition-colors hover:bg-[var(--side-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          compact ? "w-10 justify-center" : "w-full px-3",
+        )}
       >
         <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-[var(--side-accent)] text-white">
           <Plus className="size-4" strokeWidth={2.25} aria-hidden="true" />
         </span>
-        <span className="min-w-0 truncate">{t.assistantChat.newChat}</span>
+        <span className={compact ? "sr-only" : "min-w-0 truncate"}>{t.assistantChat.newChat}</span>
       </button>
     ) : null;
   const brand = (where: string, after?: () => void) =>
@@ -409,12 +414,12 @@ export function CabinetSidebar({
             {collapsed ? <PanelLeftOpen className="size-[18px]" aria-hidden="true" /> : <PanelLeftClose className="size-[18px]" aria-hidden="true" />}
           </button>
         </div>
+        {newChatButton(collapsed)}
         <div
           ref={deskNavScrollRef}
           data-nav-scroll="sidebar"
           className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain [overflow-anchor:none] [scrollbar-gutter:stable]"
         >
-          {!collapsed && newChatButton()}
           <NavList items={items} collapsed={collapsed} />
           {!collapsed && chatList?.()}
         </div>
@@ -490,12 +495,12 @@ export function CabinetSidebar({
                 <X className="size-5" aria-hidden="true" />
               </button>
             </div>
+            {newChatButton(false, () => setDrawer(false))}
             <div
               ref={drawerNavScrollRef}
               data-nav-scroll="drawer"
               className="min-h-0 flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none]"
             >
-              {newChatButton(() => setDrawer(false))}
               <NavList items={items.filter((it) => !it.mobileHidden)} collapsed={false} onPicked={() => setDrawer(false)} />
               {chatList?.(() => setDrawer(false))}
             </div>

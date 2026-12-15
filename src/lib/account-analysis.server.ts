@@ -747,7 +747,7 @@ function chatStatus(accountId: string, username: string | null, view: SavedAnaly
   if (!view || view.status === "connected") return { accountId, state: "idle" };
   if (view.status === "queued" || view.status === "running") return { accountId, state: "pending", startedAt: view.startedAt };
   if (view.status === "completed" && view.brandProfile.trim()) {
-    return { accountId, state: "ready", analyzedAt: view.analyzedAt, summary: analysisChatSummary(view, username, lang) };
+    return { accountId, state: "ready", analyzedAt: view.analyzedAt, username: normalizeNick(username), summary: analysisChatSummary(view, username, lang) };
   }
   const kind = view.stats.run?.fail?.kind;
   return {

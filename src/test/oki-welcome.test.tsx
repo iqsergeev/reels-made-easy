@@ -27,6 +27,8 @@ import { AssistantChat } from "@/components/cabinet/AssistantChat";
 import { OkiWelcome, OkiWelcomeGate } from "@/components/cabinet/OkiWelcome";
 import { LangProvider } from "@/lib/i18n";
 import { WELCOME_EN, WELCOME_RU, parseWelcome, shouldWelcome, welcomeStorageKey } from "@/lib/oki-welcome";
+import { askCabinetHelp } from "@/lib/cabinet-help.functions";
+import { startInChatAnswer } from "@/lib/cabinet-help";
 import { salesTextOk } from "@/lib/oki-sales";
 
 afterEach(() => {
@@ -42,7 +44,7 @@ describe("первое знакомство с OKI (1.238)", () => {
     for (const w of [WELCOME_RU, WELCOME_EN]) {
       const all = [w.text, ...Object.values(w.choices), ...Object.values(w.replies)].join(" ");
       expect(all).not.toMatch(/подписк|платн|тариф|₽|plan\b|paid|subscription/i);
-      expect(all).not.toMatch(/[—–]/);
+      expect(all).not.toMatch(/[—–]|Производств|Workshop/i);
       expect(Object.keys(w.choices)).toHaveLength(3);
       expect(salesTextOk(all)).toBe(true);
     }
@@ -123,5 +125,36 @@ describe("первое знакомство с OKI (1.238)", () => {
     expect(screen.queryByTestId("oki-first-run")).toBeNull();
     expect(screen.queryByTestId("oki-welcome")).toBeNull();
     expect(screen.queryByTestId("assistant-oki")).toBeNull();
+  });
+});
+
+describe("Начало в чате без второго маршрута", () => {
+  it.each([false, true])("реплика новичка без Instagram, знакомство начато: %s", async (started) => {
+    brief.value = { show: true, started, userId: "u9" };
+    const question = "Привет что делать";
+    vi.mocked(askCabinetHelp).mockResolvedValueOnce({ ok: true, intent: "help", answer: startInChatAnswer(question)! });
+    wrap(<AssistantChat initialProactive={{userId: "u9", facts: {
+      direction: true, backings: 0, reels: 0, awaiting: 0, socials: 0, keywordBots: 0,
+    }}} />);
+    fireEvent.change(await screen.findByTestId("assistant-input"), { target: { value: question } });
+    fireEvent.click(screen.getByTestId("assistant-send"));
+    expect(await screen.findByTestId("oki-guidance-action")).toHaveTextContent("Распаковка продукта");
+    expect(screen.queryByTestId("oki-welcome")).toBeNull();
+    expect(screen.queryByTestId("assistant-oki")).toBeNull();
+    expect(screen.queryByTestId("assistant-proactive")).toBeNull();
+    expect(screen.getByTestId("assistant-feed")).not.toHaveTextContent(/Производств|память/i);
+  });
+
+  it("подсказка из истории с Instagram не конкурирует с предложением загрузить подложки", async () => {
+    const user = "Привет что делать";
+    const account = { platform: "instagram" as const, username: "test", id: "ig" };
+    wrap(<AssistantChat socialAccounts={[account]} initialTurns={[
+      { id: "help", at: 123, user, answer: startInChatAnswer(user, account)! },
+    ]} initialProactive={{ userId: "u9", facts: {
+      direction: true, backings: 0, reels: 0, awaiting: 0, socials: 1, keywordBots: 0,
+    }}} />);
+    expect(await screen.findByTestId("oki-guidance-action")).toHaveTextContent("Разбор аккаунта");
+    expect(screen.queryByTestId("assistant-proactive")).toBeNull();
+    expect(screen.getByTestId("assistant-feed")).not.toHaveTextContent(/Производств|память/i);
   });
 });

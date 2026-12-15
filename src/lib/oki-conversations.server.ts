@@ -11,6 +11,9 @@
 import { parseHelpTurns, upsertHelpTurn, type StoredHelpTurn } from "./chat-help-turns";
 import { isMissingRelation } from "./reach-section";
 import { withKeyLock } from "./user-lock";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { AnalysisDeps } from "./account-analysis.server";
+import { chatAnalysisAnswer, type ChatAnalysisLang } from "./chat-account-analysis";
 
 const TABLE = "oki_conversations";
 
@@ -105,12 +108,71 @@ async function listRows(db: Db, userId: string): Promise<ConvRow[] | null> {
   return (data ?? []) as unknown as ConvRow[];
 }
 
-/** Рабочее зеркало не хранит ссылки на видео: они принадлежат строго своему диалогу. */
-function withWorkshopTurns(text: StoredHelpTurn[], saved: unknown): StoredHelpTurn[] {
+/** Видео и разборы живут только в своём диалоге, не в общем зеркале и не в Telegram. */
+function withConversationTurns(text: StoredHelpTurn[], saved: unknown): StoredHelpTurn[] {
   return parseHelpTurns([
-    ...text.filter((turn) => !turn.workshopDraftId),
-    ...parseHelpTurns(saved).filter((turn) => turn.workshopDraftId),
+    ...text.filter((turn) => !turn.workshopDraftId && !turn.analysisAccountId),
+    ...parseHelpTurns(saved).filter((turn) => turn.workshopDraftId || turn.analysisAccountId),
   ]);
+}
+
+export type OkiAnalysisTurn = {
+  conversationId: string;
+  accountId: string;
+  analyzedAt: string;
+  id: string;
+  lang: ChatAnalysisLang;
+};
+
+/**
+ * Сохраняем один готовый разбор. Владелец и версия отчёта проверяются заново через
+ * авторизованное чтение статуса. Никаких новых генераций, текста от клиента или fallback на активный чат.
+ * Та же очередь, что при переключении чата, синхронизации текста, сохранении ролика и удалении.
+ */
+export function saveOkiAnalysisTurnFor(
+  authDb: SupabaseClient,
+  userId: string,
+  deps: AnalysisDeps,
+  input: OkiAnalysisTurn,
+): Promise<{ ok: true; text: string } | { ok: false }> {
+  return withKeyLock(lockKey(userId), async () => {
+    try {
+      const db = await adminDb();
+      const { data: row, error } = await db.from(TABLE as never)
+        .select("id,turns,title,updated_at").eq("user_id", userId).eq("id", input.conversationId).maybeSingle();
+      if (error || !row) return { ok: false };
+      const owner = row as Pick<ConvRow, "id" | "turns" | "title" | "updated_at">;
+      const revision = owner.updated_at;
+      const { chatAccountAnalysis } = await import("./account-analysis.server");
+      const report = await chatAccountAnalysis(authDb, userId, deps, {
+        action: "status", accountId: input.accountId, lang: input.lang,
+      });
+      if (report.state !== "ready" || report.accountId !== input.accountId || !report.analyzedAt ||
+        report.analyzedAt !== input.analyzedAt) return { ok: false };
+      const current = parseHelpTurns(owner.turns);
+      const old = current.find((turn) => turn.id === input.id);
+      const answer = chatAnalysisAnswer(report.summary, input.lang);
+      if (old) {
+        return old.analysisAccountId === input.accountId && old.answer?.kind === "text" && old.answer.text === answer.text
+          ? { ok: true, text: answer.text } : { ok: false };
+      }
+      const user = (input.lang === "en" ? "Analyze " : "Разбери ") + (report.username ? "@" + report.username : "Instagram");
+      const now = deps.now().getTime();
+      const clickedAt = Number(input.id.split("-")[1]);
+      const at = clickedAt <= now && clickedAt >= now - 20 * 60_000 ? clickedAt : now;
+      const turns = upsertHelpTurn(current, {
+        id: input.id, at, section: "chat", user, answer, analysisAccountId: input.accountId,
+      });
+      if (!turns.some((turn) => turn.id === input.id)) return { ok: false };
+      // Вторая защита от устаревшей записи, если одновременно живы старый и новый процессы сайта.
+      const { data: saved, error: writeError } = await db.from(TABLE as never)
+        .update({ turns, title: owner.title || conversationTitle(turns), updated_at: new Date(now).toISOString() } as never)
+        .eq("user_id", userId).eq("id", input.conversationId).eq("updated_at", revision).select("id").maybeSingle();
+      return !writeError && saved ? { ok: true, text: answer.text } : { ok: false };
+    } catch {
+      return { ok: false };
+    }
+  });
 }
 
 export type OkiWorkshopTurn = {
@@ -123,6 +185,7 @@ export type OkiWorkshopTurn = {
 
 /** Сохраняем заготовку только в явно указанном диалоге. Без записи в зеркало, ИИ и Telegram. */
 export function saveOkiWorkshopTurnFor(userId: string, input: OkiWorkshopTurn): Promise<boolean> {
+  if (input.id.startsWith("analysis-")) return Promise.resolve(false);
   return withKeyLock(lockKey(userId), async () => {
     try {
       const db = await adminDb();
@@ -186,7 +249,7 @@ export function loadOkiHistoryFor(userId: string, conversationId?: string): Prom
     const help = await readHelpTurns(db, userId);
     return {
       conversationId: active?.id ?? null,
-      helpTurns: withWorkshopTurns(help, active?.turns),
+      helpTurns: withConversationTurns(help, active?.turns),
     };
   });
 }
@@ -258,7 +321,7 @@ async function listOkiConversationsNow(userId: string): Promise<OkiConversations
 async function stashActive(db: Db, userId: string, rows: ConvRow[]): Promise<void> {
   const active = rows.find((r) => r.is_active);
   if (!active) return;
-  const turns = withWorkshopTurns(await readHelpTurns(db, userId), active.turns);
+  const turns = withConversationTurns(await readHelpTurns(db, userId), active.turns);
   const title = (active.title ?? "").trim() || conversationTitle(turns);
   const { error } = await db
     .from(TABLE as never)
@@ -345,7 +408,7 @@ async function openOkiConversationNow(
     if (!target) return { ...toList(rows), opened: false };
     if (target.is_active) return { ...toList(rows), opened: true };
     await stashActive(db, userId, rows);
-    await writeHelpTurns(db, userId, withWorkshopTurns(parseHelpTurns(target.turns), null));
+    await writeHelpTurns(db, userId, withConversationTurns(parseHelpTurns(target.turns), null));
     await setActive(db, userId, id);
     return { ...toList(await listRows(db, userId)), opened: true };
   } catch (e) {
@@ -395,7 +458,7 @@ async function deleteOkiConversationNow(
       if (def) throw new Error(def.message);
     }
     if (target.is_active) {
-      await writeHelpTurns(db, userId, withWorkshopTurns(parseHelpTurns(next.turns), null));
+      await writeHelpTurns(db, userId, withConversationTurns(parseHelpTurns(next.turns), null));
       await setActive(db, userId, next.id);
     }
     return { ...toList(await listRows(db, userId)), deleted: true };
@@ -438,7 +501,7 @@ async function syncActiveConversationNow(userId: string, turn: StoredHelpTurn): 
         help = cleaned;
       }
     }
-    const turns = withWorkshopTurns(help, active.turns);
+    const turns = withConversationTurns(help, active.turns);
     const title = (active.title ?? "").trim() || conversationTitle(turns);
     const { error } = await db
       .from(TABLE as never)

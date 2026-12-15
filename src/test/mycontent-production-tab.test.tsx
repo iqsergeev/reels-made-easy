@@ -72,7 +72,7 @@ describe("«Цех» → вкладка «Производство» в «Моё
     expect(onPick).toHaveBeenCalledWith("production");
   });
 
-  it("«Что создаём?»: пять видов, открыт только «Видео с подложкой» и «Картинки», остальные под замком", () => {
+  it("«Что создаём?»: пять видов, четыре вида открыты, «Экспертное видео» под замком", () => {
     const onPick = vi.fn();
     render(
       <LangProvider initialLang="ru" initialSource="saved">
@@ -108,7 +108,7 @@ describe("«Цех» → вкладка «Производство» в «Моё
     expect(NEURAL_EDITOR_ENABLED).toBe(true);
   });
 
-  it("у всех пяти плиток одинаковая ширина на телефоне, название перед иллюстрацией", () => {
+  it("у всех пяти плиток одинаковая ширина на телефоне, название перед иллюстрацией на всех экранах", () => {
     render(
       <LangProvider initialLang="ru" initialSource="saved">
         <ProductionKindsGrid onPick={vi.fn()} />
@@ -120,8 +120,27 @@ describe("«Цех» → вкладка «Производство» в «Моё
     for (const kind of PRODUCTION_KINDS) {
       const tile = screen.getByTestId("production-kind-" + kind);
       expect(tile.parentElement?.className).not.toContain("col-span");
+      expect(tile.getAttribute("aria-description")).toBe(ru.myContent.kinds[kind].body);
+      expect(tile.innerHTML).not.toMatch(/lg:order-|lg:aspect-square|lg:bg-\[#171717\]/);
+      const art = tile.querySelector("[data-lineart-kind] svg");
+      expect(art?.classList.contains("lg:w-24")).toBe(true);
+      expect(art?.classList.contains("lg:h-16")).toBe(true);
       expect(tile.firstElementChild?.textContent).toContain(ru.myContent.kinds[kind].title);
       expect(tile.lastElementChild?.querySelector("[data-lineart-kind]")?.getAttribute("data-lineart-kind")).toBe(kind);
+    }
+  });
+
+  it("палитра одинакова на телефоне и компьютере, нейросети и экспертное видео нейтральны", () => {
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <ProductionKindsGrid onPick={vi.fn()} />
+      </LangProvider>,
+    );
+    for (const [kind, accent] of [["neural", "text-brand"], ["expert", "text-muted-foreground"], ["backing", "text-sky-700"], ["images", "text-emerald-700"], ["carousels", "text-rose-700"]] as const) {
+      const art = screen.getByTestId("production-kind-" + kind).querySelector("[data-lineart-kind]");
+      expect(art?.classList.contains(accent)).toBe(true);
+      expect(art?.className).not.toMatch(/(?:max-)?lg:text-/);
+      expect(art?.className).not.toMatch(/text-(?:violet|purple|amber|yellow)-/);
     }
   });
 

@@ -2,8 +2,8 @@ import { cn } from "@/lib/utils";
 import type { ProductionKind } from "./ProductionStart";
 
 /**
- * «Что создаём?» (на телефоне с 1.456, на компьютере с 1.464): вместо превью - line-art иллюстрация вида в тёмной скруглённой рамке.
- * Тонкая линия 1.5px, скруглённые концы. На телефоне рисунок расположен прямо на плитке.
+ * «Что создаём?»: один рисунок прямо на карточке в обеих темах и на всех экранах.
+ * Тонкая линия 1.5px, скруглённые концы. На широком экране пиктограмма компактнее.
  */
 function LineArtScene({ kind }: { kind: ProductionKind }) {
   const stroke = {
@@ -72,11 +72,17 @@ export function ProductionKindLineArt({ kind, className }: { kind: ProductionKin
       data-lineart-kind={kind}
       aria-hidden="true"
       className={cn(
-        "relative flex h-[72px] w-full shrink-0 items-center justify-center overflow-hidden lg:aspect-square lg:h-auto lg:rounded-xl lg:border lg:border-white/10 lg:bg-[#171717] lg:text-white",
+        "relative flex h-[72px] w-full shrink-0 items-center justify-center overflow-hidden lg:h-16",
         className,
       )}
     >
-      <svg viewBox="0 0 120 80" width="120" height="80" className="h-[80px] w-[120px]">
+      {/* Оставляем место справа под «Скоро», только если значок и метка пересеклись бы. */}
+      <svg
+        viewBox="0 0 120 80"
+        width="120"
+        height="80"
+        className="h-[80px] w-[120px] group-data-[locked=true]:relative group-data-[locked=true]:left-[clamp(-22px,50%_-_84px,0px)] lg:h-16 lg:w-24"
+      >
         <LineArtScene kind={kind} />
       </svg>
     </span>

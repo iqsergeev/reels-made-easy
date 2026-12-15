@@ -4,8 +4,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 
 const ask = vi.fn();
 const requestAnalysis = vi.fn();
+const saveAnalysis = vi.fn();
 vi.mock("@/lib/account-analysis.functions", () => ({
   requestChatAccountAnalysis: (args: unknown) => requestAnalysis(args),
+  saveChatAccountAnalysis: (args: unknown) => saveAnalysis(args),
 }));
 vi.mock("@/lib/cabinet-help.functions", () => ({ askCabinetHelp: (a: unknown) => ask(a) }));
 vi.mock("@/lib/oki-voice-help-client", () => ({
@@ -24,6 +26,7 @@ vi.mock("@/lib/oki-voice.functions", () => ({
   transcribeOkiSpeech: vi.fn(),
 }));
 
+import { getChatHelpTurns } from "@/lib/onboarding-chat.functions";
 import { AssistantChat } from "@/components/cabinet/AssistantChat";
 import { resetOkiVoiceAvailability } from "@/components/cabinet/OkiVoiceControls";
 import { endOkiVoiceSession, resetOkiVoiceSession } from "@/lib/oki-voice-session";
@@ -36,6 +39,7 @@ afterEach(() => {
   cleanup();
   ask.mockReset();
   requestAnalysis.mockReset();
+  saveAnalysis.mockReset();
   voiceStatus.mockReset();
   voiceStatus.mockResolvedValue({ available: false });
   window.localStorage.clear();
@@ -125,6 +129,30 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     expect(ask).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId("oki-guidance-action"));
     expect((screen.getByTestId("assistant-input") as HTMLTextAreaElement).value).toContain("про мой продукт");
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it("ждёт ответ сохранения в конкретном чате, не отправляя свой текст серверу", async () => {
+    const conversationId = "22222222-2222-4222-8222-222222222222";
+    const analyzedAt = "2026-12-15T12:00:00Z";
+    vi.mocked(getChatHelpTurns).mockResolvedValueOnce({ ok: true, conversationId, helpTurns: [] });
+    requestAnalysis.mockResolvedValue({ state: "ready", accountId: "ig-2", analyzedAt, summary: "Предыдущая версия текста" });
+    let finish!: (value: { ok: true; text: string }) => void;
+    saveAnalysis.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+    window.localStorage.setItem("xreels-chat-account", "ig-2");
+    wrap({ socialAccounts: [
+      { id: "ig-1", platform: "instagram", username: "test_first" },
+      { id: "ig-2", platform: "instagram", username: "chosen" },
+    ] });
+    fireEvent.click(await screen.findByTestId("assistant-start-unpack"));
+    await waitFor(() => expect(saveAnalysis).toHaveBeenCalledExactlyOnceWith({ data: {
+      id: expect.stringMatching(/^analysis-\d{13}-[a-z0-9]{6}$/),
+      accountId: "ig-2", conversationId, analyzedAt, lang: "ru",
+    } }));
+    expect(screen.queryByText(/Предыдущая версия/)).toBeNull();
+    await act(async () => finish({ ok: true, text: "Снимок разбора @chosen" }));
+    expect(await screen.findByText(/Снимок разбора/)).toBeTruthy();
+    expect(screen.getByTestId("oki-guidance-action")).toHaveTextContent("Reels про продукт");
     expect(ask).not.toHaveBeenCalled();
   });
 
