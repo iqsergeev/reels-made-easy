@@ -137,7 +137,7 @@ import { ReachBuildProgress } from "@/components/cabinet/ReachBuildProgress";
 import { nextReachWaveTotal } from "@/lib/reach-build";
 import { GalleryHooksStep } from "@/components/cabinet/GalleryHooksStep";
 import type { MyContentTab } from "@/components/cabinet/MyContentTabs";
-import { TrendsSoon } from "@/components/cabinet/TrendsSoon";
+import { TrendsPreview } from "@/components/cabinet/TrendsPreview";
 import type { ContentFilter } from "@/lib/content-models";
 import {
   NO_FEATURES,
@@ -214,7 +214,7 @@ import {
   visibleStudioKinds,
   type StudioKind,
 } from "@/lib/studio-kind";
-import { canSeeTrendAndExpertReels, canUseReachStudio } from "@/lib/features";
+import { canSeeTrendAndExpertReels } from "@/lib/features";
 import {
   EMPTY_BRIEF,
   PERIODS,
@@ -239,6 +239,7 @@ import type { CapabilityRoute } from "@/lib/capabilities";
 import { ProductionEditor, ProductionFlowHeader, ProductionStart, type ProductionKind } from "@/components/cabinet/ProductionStart";
 import { BuildProgressStrip } from "@/components/cabinet/BuildProgressStrip";
 import { StatsStub } from "@/components/cabinet/StatsStub";
+import { StatsPreview } from "@/components/cabinet/StatsPreview";
 import { keywordBotWords } from "@/lib/keyword-bots.functions";
 import { cabinetDocumentTitle } from "@/lib/cabinet-tab-title";
 import {
@@ -2764,7 +2765,6 @@ function CabinetPage() {
     go("calendar", "ready");
     window.scrollTo({ top: 0 });
   };
-  const trendsOpen = canUseReachStudio(shown);
   const sidebarItems: SidebarItem[] = [
     {
       // «Мой контент» - главный раздел (1.437): вкладка «Производство» (бывший «Цех») и готовый контент.
@@ -2779,20 +2779,8 @@ function CabinetPage() {
       group: t.nav.production,
     },
     {
-      // «В тренде» - отдельный пункт: трендовые ролики собирает отдельный сервер, это не локальное производство.
-      id: "trends",
-      label: t.nav.trends,
-      icon: TrendingUp,
-      active: screen === "trends",
-      onSelect: () => {
-        go("trends");
-        window.scrollTo({ top: 0 });
-      },
-      mark: trendsOpen ? undefined : t.myContent.soon,
-      group: t.nav.production,
-    },
-    {
       id: "calendar",
+      // Сразу после «Моего контента», перед «В тренде».
       label: t.nav.calendar,
       icon: CalendarDays,
       active: screen === "calendar" && libraryTab === "calendar",
@@ -2804,6 +2792,20 @@ function CabinetPage() {
       group: t.nav.production,
     },
     {
+      // «В тренде» - отдельный пункт: трендовые ролики собирает отдельный сервер, это не локальное производство.
+      // Стоит на месте «Медиаплана», «Медиаплан» - сразу после «Моего контента». Раздел в разработке - пометка «Скоро».
+      id: "trends",
+      label: t.nav.trends,
+      icon: TrendingUp,
+      active: screen === "trends",
+      onSelect: () => {
+        go("trends");
+        window.scrollTo({ top: 0 });
+      },
+      mark: t.myContent.soon,
+      group: t.nav.production,
+    },
+    {
       id: "stats",
       label: t.nav.stats,
       icon: BarChart3,
@@ -2812,6 +2814,8 @@ function CabinetPage() {
         go("stats");
         window.scrollTo({ top: 0 });
       },
+      // Раздел в разработке - пометка «Скоро».
+      mark: t.stats.soon,
       group: t.nav.production,
     },
     {
@@ -3543,37 +3547,14 @@ function CabinetPage() {
 
                       </div>
 
-                      {/* «В тренде»: отдельный пункт меню (1.437). Пока раздел закрыт - карточка «Скоро». */}
-                      {loaded && screen === "trends" && !trendsOpen && <TrendsSoon />}
-
-                      {loaded &&
-                        screen === "trends" &&
-                        trendsOpen && (
-                          <Suspense fallback={<SectionLoading />}><ReachStudio
-                            // Подписка включилась или кончилась (в том числе «Режим теста») - раздел перечитывает данные.
-                            key={plan === "active" ? "reach-active" : "reach-locked"}
-                            niche={brief.niche || null}
-                            ready={calendarItems.filter((it) => it.kind === "reach" && it.url)}
-                            codeWord={brief.codeWord}
-                            codeWordMode={brief.codeWordMode}
-                            codeWordReward={brief.codeWordReward}
-                            rewardPersistable={calendarRewardEditable}
-                            onCodeWord={persistCodeWord}
-                            onQueued={(count) => {
-                              if (count) setOptimisticReach((n) => n + count);
-                              void refresh(false);
-                            }}
-                            backings={backingStore.backings}
-                            defaultBacking={backingStore.primary}
-                            captionTone={brief.tone}
-                            onBackingUsed={backingStore.markUsed}
-                            onOpenCalendar={() => {
-                              setLibraryTab("calendar");
-                              go("calendar", "calendar");
-                            }}
-                            onOpenPlan={() => openProfile("plan")}
-                          /></Suspense>
-                        )}
+                      {/* «В тренде»: превью будущего раздела (карточки рилсов с меткой «вирал», фильтры, пример-данные)
+                          под плашкой «Раздел в разработке. Скоро откроем» - как в «Статистике». Сборка охватных роликов
+                          (ReachStudio) пока не открывается отсюда: раздел закрыт для всех. */}
+                      {loaded && screen === "trends" && (
+                        <StatsStub testId="trends-stub">
+                          <TrendsPreview />
+                        </StatsStub>
+                      )}
 
                       {effectiveStudioKind === "expert" &&
                         loaded &&
@@ -3732,7 +3713,7 @@ function CabinetPage() {
                       <AnalysisPaywallDialog open={analysisPaywall} onOpenChange={setAnalysisPaywall} onSubscribe={openSubscriptionOverlay} />
 
                       {loaded && screen === "stats" && (
-                        <Suspense fallback={<SectionLoading />}><StatsStub><StatsScreen load={loadStats} /></StatsStub></Suspense>
+                        <Suspense fallback={<SectionLoading />}><StatsStub><StatsPreview /></StatsStub></Suspense>
                       )}
 
                       {loaded && screen === "mcp" && (

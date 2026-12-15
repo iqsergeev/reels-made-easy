@@ -3,28 +3,38 @@ import { Hourglass } from "lucide-react";
 import { useT } from "@/lib/cabinet-i18n";
 
 /**
- * «Статистика» пока в разработке: раздел открывается как обычно, а поверх содержимого -
- * полупрозрачная серая плашка (содержимое просвечивает сквозь лёгкий blur). Плашка лежит
- * внутри колонки контента (relative-обёртка), меню не перекрывает; клики по цифрам под ней не проходят.
+ * Раздел в разработке («Статистика», «В тренде»): сверху плашка «Раздел в разработке. Скоро откроем»,
+ * под ней - затемнённое превью содержимого раздела (лёгкий blur, приглушённая прозрачность).
+ * Превью неинтерактивное (inert, без кликов), но страница прокручивается, и превью видно целиком.
+ * Плашка в потоке страницы, поэтому при прокрутке уходит вверх вместе с содержимым.
  */
-export function StatsStub({ children }: { children: ReactNode }) {
+export function StatsStub({
+  children,
+  testId = "stats-stub",
+}: {
+  children: ReactNode;
+  testId?: string;
+}) {
   const t = useT();
   return (
-    <div className="relative min-w-0" data-testid="stats-stub">
-      <div aria-hidden="true" inert className="pointer-events-none select-none">
-        {children}
-      </div>
-      <div className="absolute inset-0 z-10 rounded-2xl bg-background/60 backdrop-blur-[3px]">
-        <div className="sticky top-[30vh] flex justify-center px-4 pt-[12vh]">
-          <div
-            role="status"
-            className="flex max-w-full items-center gap-3 rounded-2xl border border-border bg-muted/90 px-5 py-4 text-center text-[15px] font-semibold text-foreground shadow-sm sm:text-base"
-            data-testid="stats-stub-note"
-          >
-            <Hourglass className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span className="min-w-0">{t.stats.stubTitle}</span>
-          </div>
+    <div className="relative w-full min-w-0" data-testid={testId}>
+      <div className="flex justify-center px-1 pb-4 pt-1 sm:pb-5">
+        <div
+          role="status"
+          className="flex max-w-full items-center gap-3 rounded-2xl border border-border bg-muted/90 px-5 py-4 text-center text-[15px] font-semibold text-foreground shadow-sm sm:text-base"
+          data-testid={testId + "-note"}
+        >
+          <Hourglass className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span className="min-w-0">{t.stats.stubTitle}</span>
         </div>
+      </div>
+      <div
+        aria-hidden="true"
+        inert
+        className="pointer-events-none min-w-0 select-none opacity-60 blur-[1.5px]"
+        data-testid={testId + "-preview"}
+      >
+        {children}
       </div>
     </div>
   );
