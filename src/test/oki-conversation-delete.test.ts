@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 type Row = Record<string, unknown>;
-const tables: Record<string, Row[]> = { onboarding_chats: [], oki_conversations: [] };
+const tables: Record<string, Row[]> = { onboarding_chats: [], oki_conversations: [], workshop_drafts: [] };
 let seq = 0;
 
 class Q {
@@ -59,7 +59,8 @@ class Q {
     }
     if (this.op === "update") {
       rows.filter(hit).forEach((r) => Object.assign(r, this.payload));
-      return { data: rows.filter(hit), error: null };
+      const found = rows.filter(hit);
+      return { data: this.single ? (found[0] ?? null) : found, error: null };
     }
     if (this.op === "delete") {
       const gone = rows.filter(hit);
@@ -85,7 +86,10 @@ import {
   createOkiConversationFor,
   deleteOkiConversationFor,
   listOkiConversationsFor,
+  loadOkiHistoryFor,
   openOkiConversationFor,
+  saveOkiWorkshopTurnFor,
+  syncActiveConversation,
 } from "@/lib/oki-conversations.server";
 
 beforeAll(async () => {
@@ -141,5 +145,63 @@ describe("удаление диалога OKI", () => {
     expect(res.items).toHaveLength(1);
     expect(help("ue")).toEqual([]);
     void openOkiConversationFor;
+  });
+});
+
+describe("ролик в истории конкретного диалога", () => {
+  const draftId = "2eb2b0d1-1b62-4f96-81b7-33337bc706ee";
+  const media = (conversationId: string) => ({
+    conversationId, draftId, id: "media-1", at: 3000, user: "Тестовое видео",
+  });
+  const putDraft = (userId: string, id = draftId) => tables["workshop_drafts"]!.push({ user_id: userId, id });
+  const pointers = (turns: unknown[]) => turns.filter(t => (t as { workshopDraftId?: string }).workshopDraftId);
+  const ownVideo = expect.objectContaining({ id: "media-1", workshopDraftId: draftId });
+
+  it("сохраняет только указатель и не теряет его при следующем сообщении, смене и возврате", async () => {
+    const { oldId, newId } = await setup("video-owner");
+    putDraft("video-owner");
+    const payload = media(newId);
+    expect(await saveOkiWorkshopTurnFor("video-owner", payload)).toBe(true);
+    expect(await saveOkiWorkshopTurnFor("video-owner", payload)).toBe(true);
+    expect(pointers((await loadOkiHistoryFor("video-owner", newId)).helpTurns)).toEqual([ownVideo]);
+    expect(pointers(help("video-owner"))).toEqual([]);
+
+    const next = turn("next", 4000) as import("@/lib/chat-help-turns").StoredHelpTurn;
+    tables["onboarding_chats"]!.find(r => r["user_id"] === "video-owner")!["help_turns"] = [next];
+    await syncActiveConversation("video-owner", next);
+    const reloaded = await loadOkiHistoryFor("video-owner");
+    expect(pointers(reloaded.helpTurns)).toEqual([ownVideo]);
+    expect(JSON.stringify(reloaded)).not.toMatch(/https?:|storage/);
+    await openOkiConversationFor("video-owner", oldId);
+    expect(pointers((await loadOkiHistoryFor("video-owner")).helpTurns)).toEqual([]);
+    expect(pointers((await loadOkiHistoryFor("video-owner", newId)).helpTurns)).toEqual([ownVideo]);
+    await openOkiConversationFor("video-owner", newId);
+    expect(pointers(help("video-owner"))).toEqual([]);
+    expect(pointers((await loadOkiHistoryFor("video-owner")).helpTurns)).toEqual([ownVideo]);
+  });
+
+  it("не записывает чужую заготовку или в чужой диалог", async () => {
+    const caller = await setup("caller");
+    const other = await setup("other");
+    const otherDraft = "8bebed7d-be9d-4c12-abff-267d8e3370be";
+    putDraft("other", otherDraft);
+    expect(await saveOkiWorkshopTurnFor("caller", { ...media(caller.newId), draftId: otherDraft })).toBe(false);
+    expect(await saveOkiWorkshopTurnFor("other", { ...media(caller.newId), draftId: otherDraft })).toBe(false);
+    expect((await loadOkiHistoryFor("caller", other.newId)).helpTurns).toEqual([]);
+  });
+
+  it("поздняя запись остаётся в исходном диалоге, после его удаления нет подмены активным", async () => {
+    const { oldId, newId } = await setup("changing");
+    const draftId = "fd223eff-8555-4433-9aed-16f025c4a2ed";
+    putDraft("changing", draftId);
+    const payload = { ...media(newId), draftId };
+    await openOkiConversationFor("changing", oldId);
+    expect(await saveOkiWorkshopTurnFor("changing", payload)).toBe(true);
+    expect(pointers((await loadOkiHistoryFor("changing")).helpTurns)).toEqual([]);
+    expect(pointers((await loadOkiHistoryFor("changing", newId)).helpTurns)).toHaveLength(1);
+    expect((await deleteOkiConversationFor("changing", newId)).deleted).toBe(true);
+    expect(await saveOkiWorkshopTurnFor("changing", payload)).toBe(false);
+    expect((await loadOkiHistoryFor("changing", newId)).helpTurns).toEqual([]);
+    expect((await loadOkiHistoryFor("changing", oldId)).helpTurns.length).toBeGreaterThan(0);
   });
 });

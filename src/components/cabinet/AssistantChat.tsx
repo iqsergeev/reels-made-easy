@@ -89,7 +89,7 @@ import {
   saveChatScroll,
   chatKey,
 } from "@/lib/chat-scroll";
-import { listOkiConversations } from "@/lib/oki-conversations.functions";
+import { listOkiConversations, saveOkiWorkshopTurn } from "@/lib/oki-conversations.functions";
 import { startOkiConversation } from "@/lib/oki-new-chat";
 import { ChatUnpackFeed, useChatUnpack } from "./ChatUnpack";
 import { okiBlockFromText, okiBlockText, type OkiBlock } from "@/lib/oki-gate";
@@ -113,7 +113,7 @@ import { DiscountBadge, useDiscountActive } from "./PriceTag";
 import { PRICE_DISCOUNT, oldPrice } from "@/lib/price-discount";
 import { CapabilitiesBlock } from "./CapabilitiesBlock";
 import type { CapabilityRoute } from "@/lib/capabilities";
-import { OkiPodlozhkaFlow, type PodlozhkaApi, type PodlozhkaVideo } from "./OkiPodlozhkaFlow";
+import { OkiPodlozhkaFlow, OkiRestoredPodlozhka, type PodlozhkaApi, type PodlozhkaVideo } from "./OkiPodlozhkaFlow";
 
 
 function readSince(): number {
@@ -131,6 +131,7 @@ export type AssistantTurn = {
   at: number;
   user: string;
   answer?: HelpAnswer;
+  workshopDraftId?: string;
   pending?: boolean;
   /** OKI не ответил моделью: нет подписки или не настроен ИИ (заглушка с кнопками). */
   blocked?: OkiBlock;
@@ -336,6 +337,8 @@ export function AssistantChat({
   const [switching, setSwitching] = useState(false);
   /** Ключ открытого диалога для позиции прокрутки. */
   const chatKeyRef = useRef<string>("default");
+  // Не берём id из localStorage: это позиция прокрутки, а не подтверждённая цель записи.
+  const historyConversationIdRef = useRef<string | null>(null);
   /** Счётчик «встать на сохранённую позицию»: растёт при смене диалога. */
   const [restoreTick, setRestoreTick] = useState(0);
   /** Первый запуск OKI: userId, шаг и есть ли у человека прошлые диалоги. null - ещё не решили или не показываем. */
@@ -371,7 +374,7 @@ export function AssistantChat({
   const [attachments, setAttachments] = useState<ChatAttachmentItem[]>([]);
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   /** «Подложка» (этап 1): ходы с видео из «+» - OKI ведёт проект сам, без запроса к модели. */
-  const [podlozhka, setPodlozhka] = useState<Record<string, { video: PodlozhkaVideo; request: string }>>({});
+  const [podlozhka, setPodlozhka] = useState<Record<string, { video: PodlozhkaVideo; request: string; conversationId: string | null }>>({});
   const [busy, setBusy] = useState(false);
   const feedRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -575,12 +578,14 @@ export function AssistantChat({
           setHistoryLoaded(true);
           return;
         }
+        historyConversationIdRef.current = res?.conversationId ?? null;
         const now = Date.now();
         const saved: AssistantTurn[] = (res?.helpTurns ?? []).map((x) => ({
           id: x.id,
           at: x.at,
           user: x.user,
           ...(x.answer ? { answer: x.answer } : {}),
+          ...(x.workshopDraftId ? { workshopDraftId: x.workshopDraftId } : {}),
           ...(!x.answer && now - x.at < HELP_TURN_PENDING_MS ? { pending: true } : {}),
         }));
         setTurns((cur) =>
@@ -608,9 +613,12 @@ export function AssistantChat({
   useEffect(() => {
     if (!hasPending) return;
     const id = window.setInterval(() => {
+      const gen = convGenRef.current;
+      const conversationId = historyConversationIdRef.current;
       void Promise.resolve()
-        .then(() => getChatHelpTurns())
+        .then(() => conversationId ? getChatHelpTurns({ data: { conversationId } }) : getChatHelpTurns())
         .then((res) => {
+          if (gen !== convGenRef.current) return;
           const server = res?.helpTurns ?? [];
           const now = Date.now();
           setTurns((cur) =>
@@ -768,7 +776,11 @@ export function AssistantChat({
     const at = Date.now();
     const video = own.find((a) => a.kind === "video");
     if (video) {
-      setPodlozhka((cur) => ({ ...cur, [id]: { video: { name: video.name, url: video.url }, request: typed } }));
+      const conversationId = historyConversationIdRef.current;
+      setPodlozhka((cur) => ({
+        ...cur,
+        [id]: { video: { name: video.name, url: video.url }, request: typed, conversationId },
+      }));
       setTurns((cur) => [
         ...cur,
         { id, at, user: v, answer: { kind: "text", text: "Принял, видео на месте 👌" } },
@@ -1015,6 +1027,8 @@ export function AssistantChat({
       setFocused(false);
       setText("");
       setTurns([]);
+      setPodlozhka({});
+      historyConversationIdRef.current = detail.id ?? null;
       liveTurnsRef.current = new Set();
       animTurnsRef.current = new Set();
       // Свежий «Новый чат» пустой: сразу стартовый экран. Другой диалог - прячем ленту до прихода его истории,
@@ -1031,13 +1045,28 @@ export function AssistantChat({
         setRestoreTick((n) => n + 1);
         setSwitching(false);
       };
-      void Promise.all([
-        Promise.resolve().then(() => getChatHelpTurns()),
-        keyKnown ? Promise.resolve(null) : Promise.resolve().then(() => listOkiConversations()).catch(() => null),
-      ])
-        .then(([res, list]) => {
-          // Диалог сменился ещё раз, пока ждали ответ: берём только последний.
+      if (detail.fresh && detail.id) {
+        setMultiChat(true);
+        finishSwitch();
+        return;
+      }
+      void Promise.resolve()
+        .then(async () => {
+          if (keyKnown) {
+            const res = detail.id
+              ? await getChatHelpTurns({ data: { conversationId: detail.id } })
+              : { helpTurns: [], conversationId: null };
+            return { res, list: null };
+          }
+          const list = await listOkiConversations().catch(() => null);
+          const res = list?.available && list.activeId
+            ? await getChatHelpTurns({ data: { conversationId: list.activeId } })
+            : await getChatHelpTurns();
+          return { res, list };
+        })
+        .then(({ res, list }) => {
           if (!alive || gen !== convGenRef.current) return;
+          historyConversationIdRef.current = detail.id ?? res?.conversationId ?? list?.activeId ?? null;
           if (list?.available) {
             chatKeyRef.current = chatKey(list.activeId);
             saveActiveChatKey(list.activeId);
@@ -1050,6 +1079,7 @@ export function AssistantChat({
                 at: x.at,
                 user: x.user,
                 ...(x.answer ? { answer: x.answer } : {}),
+                ...(x.workshopDraftId ? { workshopDraftId: x.workshopDraftId } : {}),
                 ...(!x.answer && now - x.at < HELP_TURN_PENDING_MS ? { pending: true } : {}),
               }))
               .sort((a, b) => a.at - b.at),
@@ -1595,6 +1625,27 @@ export function AssistantChat({
                       <OkiPodlozhkaFlow
                         video={podlozhka[turn.id]!.video}
                         request={podlozhka[turn.id]!.request}
+                        onOpenWorkshop={() => onOpenSection?.("studio")}
+                        onPersist={podlozhka[turn.id]!.conversationId ? async (draftId) => {
+                          const local = podlozhka[turn.id];
+                          if (!local?.conversationId) return false;
+                          const data = {
+                            conversationId: local.conversationId,
+                            draftId,
+                            id: turn.id,
+                            at: turn.at,
+                            user: local.request.slice(0, 500) || (lang === "en" ? "Reel video" : "Видео для ролика"),
+                          };
+                          const res = podlozhkaApi?.saveTurn
+                            ? await podlozhkaApi.saveTurn(data)
+                            : await saveOkiWorkshopTurn({ data });
+                          return res.ok;
+                        } : undefined}
+                        api={podlozhkaApi}
+                      />
+                    ) : turn.workshopDraftId ? (
+                      <OkiRestoredPodlozhka
+                        draftId={turn.workshopDraftId}
                         onOpenWorkshop={() => onOpenSection?.("studio")}
                         api={podlozhkaApi}
                       />

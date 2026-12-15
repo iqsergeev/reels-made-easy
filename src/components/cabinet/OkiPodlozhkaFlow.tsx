@@ -25,6 +25,7 @@ export type PodlozhkaApi = {
   setHook: (d: { id: string; hookText: string }) => Promise<{ ok: boolean }>;
   build: (d: { id: string; lang: "ru" | "en" }) => Promise<{ ok: boolean; error?: string }>;
   playback?: (id: string) => Promise<WorkshopPlayback>;
+  saveTurn?: (data: import("@/lib/oki-conversations.server").OkiWorkshopTurn) => Promise<{ ok: boolean }>;
   resolveUrl: (ref: string | null) => Promise<string | null>;
 };
 
@@ -57,6 +58,92 @@ function OkiLine({ children, testId }: { children: React.ReactNode; testId?: str
   );
 }
 
+function ReadyPlayback({ url, lang }: { url: string; lang: string }) {
+  return (
+    <>
+      <OkiLine>{lang === "en" ? "Your reel is ready." : "Ролик готов. Посмотри, как читается хук."}</OkiLine>
+      <video
+        src={url}
+        controls
+        playsInline
+        preload="metadata"
+        aria-label={lang === "en" ? "Finished reel" : "Готовый ролик"}
+        className="aspect-[9/16] w-full max-w-[240px] rounded-2xl bg-black object-contain"
+        data-testid="oki-podlozhka-playback"
+      />
+    </>
+  );
+}
+
+/** История читает результат из того же проекта. Нет загрузки подложки, создания проекта или повторной сборки. */
+export function OkiRestoredPodlozhka({
+  draftId,
+  onOpenWorkshop,
+  api: injected,
+}: {
+  draftId: string;
+  onOpenWorkshop?: (() => void) | undefined;
+  api?: PodlozhkaApi | undefined;
+}) {
+  const { lang } = useLang();
+  const fallback = useDefaultApi();
+  const apiRef = useRef(injected ?? fallback);
+  apiRef.current = injected ?? fallback;
+  const [result, setResult] = useState<WorkshopPlayback>({ state: "pending" });
+  useEffect(() => {
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    let attempts = 0;
+    async function poll() {
+      const playback = apiRef.current.playback;
+      let next: WorkshopPlayback | undefined;
+      try {
+        next = await playback?.(draftId);
+      } catch {
+        // Недоступное соединение не считаем потерей проекта.
+      }
+      if (stopped) return;
+      if (next?.state === "ready" || next?.state === "failed") {
+        setResult(next);
+      } else if (!playback || ++attempts >= 45 || (next?.state === "unavailable" && attempts >= 2)) {
+        setResult({ state: "unavailable" });
+      } else {
+        timer = setTimeout(poll, 4000);
+      }
+    }
+    void poll();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [draftId]);
+  return (
+    <div className="min-w-0 space-y-3 pl-10" data-testid="oki-podlozhka-restored" data-project={draftId}>
+      <div className="min-w-0 space-y-2" data-testid="oki-podlozhka-done" aria-live="polite">
+        {result.state === "ready" ? (
+          <ReadyPlayback url={result.url} lang={lang} />
+        ) : (
+          <OkiLine>
+            {result.state === "pending"
+              ? lang === "en" ? "Checking your reel…" : "Проверяю ролик…"
+              : lang === "en" ? "I couldn’t open the reel here. Check it in Production." : "Не удалось открыть ролик в чате. Проверь его в «Производстве»."}
+          </OkiLine>
+        )}
+        {onOpenWorkshop && (
+          <button
+            type="button"
+            onClick={onOpenWorkshop}
+            className="min-h-11 rounded-full border border-border px-4 text-sm font-medium"
+            data-testid="oki-podlozhka-open-workshop"
+          >
+            {lang === "en" ? "Open in Production" : "Открыть в «Производстве»"}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /**
  * Чат с OKI (этап 1 «Подложки»): видео из «+» - карточки «Подложка», «Хуки», «Превью», «Прогресс», «Готово».
  * OKI сам создаёт заготовку «Цеха» (одна запись на чат и раздел) и запускает ту же сборку.
@@ -66,10 +153,12 @@ export function OkiPodlozhkaFlow({
   video,
   request,
   onOpenWorkshop,
+  onPersist,
   api: injected,
 }: {
   video: PodlozhkaVideo;
   request: string;
+  onPersist?: ((draftId: string) => Promise<boolean>) | undefined;
   onOpenWorkshop?: (() => void) | undefined;
   api?: PodlozhkaApi | undefined;
 }) {
@@ -124,6 +213,11 @@ export function OkiPodlozhkaFlow({
     setStage("building");
     setError("");
     try {
+      if (onPersist && !(await onPersist(draft.id))) {
+        setStage("error");
+        setError(lang === "en" ? "I couldn’t save the project in this chat. Try again." : "Не получилось сохранить проект в этом чате. Попробуй ещё раз.");
+        return;
+      }
       const res = await api.build({ id: draft.id, lang: lang === "en" ? "en" : "ru" });
       if (res.ok) setStage("queued");
       else {
@@ -226,18 +320,7 @@ export function OkiPodlozhkaFlow({
       ) : stage === "queued" || stage === "ready" || stage === "checking-ended" ? (
         <div className="min-w-0 space-y-2" data-testid="oki-podlozhka-done" aria-live="polite">
           {stage === "ready" && finishedUrl ? (
-            <>
-              <OkiLine>{lang === "en" ? "Your reel is ready." : "Ролик готов. Посмотри, как читается хук."}</OkiLine>
-              <video
-                src={finishedUrl}
-                controls
-                playsInline
-                preload="metadata"
-                aria-label={lang === "en" ? "Finished reel" : "Готовый ролик"}
-                className="aspect-[9/16] w-full max-w-[240px] rounded-2xl bg-black object-contain"
-                data-testid="oki-podlozhka-playback"
-              />
-            </>
+            <ReadyPlayback url={finishedUrl} lang={lang} />
           ) : (
             <OkiLine>
               {stage === "queued"

@@ -5,7 +5,7 @@
  * и пишет результаты; браузер присылает только ответы человека.
  */
 import { keepAlive } from "./keep-alive.server";
-import { syncActiveConversation } from "./oki-conversations.server";
+import { loadOkiHistoryFor, syncActiveConversation } from "./oki-conversations.server";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -191,6 +191,8 @@ async function loadHelpTurns(userId: string): Promise<StoredHelpTurn[]> {
 export async function saveHelpTurnFor(userId: string, raw: unknown): Promise<boolean> {
   const turn = cleanHelpTurn(raw);
   if (!turn) return false;
+  // Ссылку на заготовку нельзя добавить общим методом и случайно отправить в Telegram.
+  delete turn.workshopDraftId;
   try {
     const db = await admin();
     const { data: row, error } = await db
@@ -284,10 +286,16 @@ export const saveChatHelpTurn = createServerFn({ method: "POST" })
 /** Сохранённые ходы помощника: после перезагрузки дожидаемся ответа, который ещё пишется. */
 export const getChatHelpTurns = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<{ ok: true; helpTurns: StoredHelpTurn[] }> => ({
-    ok: true,
-    helpTurns: await loadHelpTurns(context.userId),
-  }));
+  .inputValidator((d: unknown) => z.object({ conversationId: z.string().uuid().optional() }).parse(d ?? {}))
+  .handler(async ({ data, context }): Promise<{ ok: true; helpTurns: StoredHelpTurn[]; conversationId: string | null }> => {
+    try {
+      return { ok: true, ...(await loadOkiHistoryFor(context.userId, data.conversationId)) };
+    } catch {
+      // Для явного id отказ безопасен: не подмешиваем историю другого диалога.
+      if (data.conversationId) return { ok: true, conversationId: data.conversationId, helpTurns: [] };
+      return { ok: true, conversationId: null, helpTurns: await loadHelpTurns(context.userId) };
+    }
+  });
 
 export const getOnboardingChat = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
