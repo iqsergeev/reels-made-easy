@@ -13,6 +13,8 @@ export type StoredHelpTurn = {
   user: string;
   section?: HelpSection;
   answer?: HelpAnswer;
+  /** Ссылка на свою заготовку, только в истории конкретного диалога. URL не сохраняем. */
+  workshopDraftId?: string;
 };
 
 /** Сколько последних ходов храним. */
@@ -109,7 +111,9 @@ export function cleanHelpTurn(raw: unknown): StoredHelpTurn | null {
   if (!id || !user || at === null || at <= 0) return null;
   const section = typeof r["section"] === "string" && isHelpSection(r["section"]) ? (r["section"] as HelpSection) : undefined;
   const answer = cleanAnswer(r["answer"]);
-  return { id, at, user, ...(section ? { section } : {}), ...(answer ? { answer } : {}) };
+  const candidate = r["workshopDraftId"];
+  const workshopDraftId = typeof candidate === "string" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(candidate) ? candidate : null;
+  return { id, at, user, ...(section ? { section } : {}), ...(answer ? { answer } : {}), ...(workshopDraftId ? { workshopDraftId } : {}) };
 }
 
 export function parseHelpTurns(raw: unknown): StoredHelpTurn[] {

@@ -105,6 +105,92 @@ async function listRows(db: Db, userId: string): Promise<ConvRow[] | null> {
   return (data ?? []) as unknown as ConvRow[];
 }
 
+/** Рабочее зеркало не хранит ссылки на видео: они принадлежат строго своему диалогу. */
+function withWorkshopTurns(text: StoredHelpTurn[], saved: unknown): StoredHelpTurn[] {
+  return parseHelpTurns([
+    ...text.filter((turn) => !turn.workshopDraftId),
+    ...parseHelpTurns(saved).filter((turn) => turn.workshopDraftId),
+  ]);
+}
+
+export type OkiWorkshopTurn = {
+  conversationId: string;
+  draftId: string;
+  id: string;
+  at: number;
+  user: string;
+};
+
+/** Сохраняем заготовку только в явно указанном диалоге. Без записи в зеркало, ИИ и Telegram. */
+export function saveOkiWorkshopTurnFor(userId: string, input: OkiWorkshopTurn): Promise<boolean> {
+  return withKeyLock(lockKey(userId), async () => {
+    try {
+      const db = await adminDb();
+      const { data: row, error } = await db
+        .from(TABLE as never)
+        .select("id,turns,title")
+        .eq("user_id", userId)
+        .eq("id", input.conversationId)
+        .maybeSingle();
+      if (error || !row) return false;
+      const owner = row as Pick<ConvRow, "id" | "turns" | "title">;
+      const { data: draft, error: draftError } = await db
+        .from("workshop_drafts")
+        .select("id")
+        .eq("user_id", userId)
+        .eq("id", input.draftId)
+        .maybeSingle();
+      if (draftError || !draft) return false;
+      const current = parseHelpTurns(owner.turns);
+      const old = current.find((turn) => turn.id === input.id);
+      if (old) return old.workshopDraftId === input.draftId;
+      const turns = upsertHelpTurn(current, {
+        id: input.id,
+        at: input.at,
+        user: input.user,
+        section: "chat",
+        answer: { kind: "text", text: "Видео для ролика" },
+        workshopDraftId: input.draftId,
+      });
+      const { data: saved, error: writeError } = await db
+        .from(TABLE as never)
+        .update({ turns, title: owner.title || conversationTitle(turns), updated_at: new Date().toISOString() } as never)
+        .eq("user_id", userId)
+        .eq("id", input.conversationId)
+        .select("id")
+        .maybeSingle();
+      return !writeError && Boolean(saved);
+    } catch {
+      return false;
+    }
+  });
+}
+
+/** При явном id никакого перехода к активному или к старому общему чату. */
+export function loadOkiHistoryFor(userId: string, conversationId?: string): Promise<{ conversationId: string | null; helpTurns: StoredHelpTurn[] }> {
+  return withKeyLock(lockKey(userId), async () => {
+    const db = await adminDb();
+    if (conversationId) {
+      const { data, error } = await db
+        .from(TABLE as never)
+        .select("id,turns,is_active")
+        .eq("user_id", userId)
+        .eq("id", conversationId)
+        .maybeSingle();
+      if (error || !data) return { conversationId, helpTurns: [] };
+      const row = data as Pick<ConvRow, "id" | "turns" | "is_active">;
+      return { conversationId: row.id, helpTurns: parseHelpTurns(row.turns) };
+    }
+    const rows = await ensureRows(db, userId);
+    const active = rows?.find((row) => row.is_active);
+    const help = await readHelpTurns(db, userId);
+    return {
+      conversationId: active?.id ?? null,
+      helpTurns: withWorkshopTurns(help, active?.turns),
+    };
+  });
+}
+
 /**
  * Диалоги пользователя. Если их ещё нет - создаём основной и кладём в него прежнюю переписку
  * (onboarding_chats.help_turns), он же активный. Если активного нет - активным становится основной.
@@ -172,7 +258,7 @@ async function listOkiConversationsNow(userId: string): Promise<OkiConversations
 async function stashActive(db: Db, userId: string, rows: ConvRow[]): Promise<void> {
   const active = rows.find((r) => r.is_active);
   if (!active) return;
-  const turns = await readHelpTurns(db, userId);
+  const turns = withWorkshopTurns(await readHelpTurns(db, userId), active.turns);
   const title = (active.title ?? "").trim() || conversationTitle(turns);
   const { error } = await db
     .from(TABLE as never)
@@ -258,7 +344,7 @@ async function openOkiConversationNow(
     if (!target) return { ...toList(rows), opened: false };
     if (target.is_active) return { ...toList(rows), opened: true };
     await stashActive(db, userId, rows);
-    await writeHelpTurns(db, userId, parseHelpTurns(target.turns));
+    await writeHelpTurns(db, userId, withWorkshopTurns(parseHelpTurns(target.turns), null));
     await setActive(db, userId, id);
     return { ...toList(await listRows(db, userId)), opened: true };
   } catch (e) {
@@ -308,7 +394,7 @@ async function deleteOkiConversationNow(
       if (def) throw new Error(def.message);
     }
     if (target.is_active) {
-      await writeHelpTurns(db, userId, parseHelpTurns(next.turns));
+      await writeHelpTurns(db, userId, withWorkshopTurns(parseHelpTurns(next.turns), null));
       await setActive(db, userId, next.id);
     }
     return { ...toList(await listRows(db, userId)), deleted: true };
@@ -351,11 +437,12 @@ async function syncActiveConversationNow(userId: string, turn: StoredHelpTurn): 
         help = cleaned;
       }
     }
-    const title = (active.title ?? "").trim() || conversationTitle(help);
+    const turns = withWorkshopTurns(help, active.turns);
+    const title = (active.title ?? "").trim() || conversationTitle(turns);
     const { error } = await db
       .from(TABLE as never)
       .update({
-        turns: help,
+        turns,
         title,
         ...(owner ? {} : { updated_at: new Date().toISOString() }),
       } as never)
