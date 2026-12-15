@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.484",
+    date: "2026-12-15",
+    bullets: {
+      ru: ["OKI печатает новые ответы в полтора раза быстрее."],
+      en: ["OKI now types new replies 1.5 times faster."],
+    },
+  },
+  {
     version: "1.483",
     date: "2026-12-15",
     bullets: {
