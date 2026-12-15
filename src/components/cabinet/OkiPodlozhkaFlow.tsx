@@ -11,7 +11,7 @@ import {
   type HookMode,
 } from "@/lib/podlozhka-project";
 import { setPodlozhkaMode, startPodlozhkaFromChat, type PodlozhkaResult } from "@/lib/podlozhka-project.functions";
-import { buildWorkshopDrafts, updateWorkshopDraft } from "@/lib/workshop-drafts.functions";
+import { buildWorkshopDrafts, getWorkshopPlayback, updateWorkshopDraft, type WorkshopPlayback } from "@/lib/workshop-drafts.functions";
 import type { WorkshopDraft } from "@/lib/workshop-drafts";
 import { HookModeSwitch } from "./HookModeSwitch";
 import { PodlozhkaPreview } from "./PodlozhkaPreview";
@@ -24,6 +24,8 @@ export type PodlozhkaApi = {
   setMode: (d: { id: string; style: HookMode; hookText: string }) => Promise<PodlozhkaResult>;
   setHook: (d: { id: string; hookText: string }) => Promise<{ ok: boolean }>;
   build: (d: { id: string; lang: "ru" | "en" }) => Promise<{ ok: boolean; error?: string }>;
+  playback?: (id: string) => Promise<WorkshopPlayback>;
+  saveTurn?: (data: import("@/lib/oki-conversations.server").OkiWorkshopTurn) => Promise<{ ok: boolean }>;
   resolveUrl: (ref: string | null) => Promise<string | null>;
 };
 
@@ -32,6 +34,7 @@ function useDefaultApi(): PodlozhkaApi {
   const setMode = useServerFn(setPodlozhkaMode);
   const update = useServerFn(updateWorkshopDraft);
   const build = useServerFn(buildWorkshopDrafts);
+  const playback = useServerFn(getWorkshopPlayback);
   return {
     start: (d) => start({ data: { ...d, contentType: "video/mp4" } }),
     setMode: (d) => setMode({ data: d }),
@@ -40,17 +43,104 @@ function useDefaultApi(): PodlozhkaApi {
       const res = await build({ data: { ids: [d.id], niche: null, lang: d.lang } });
       return res.ok ? { ok: true } : { ok: false, error: res.error };
     },
+    playback: (id) => playback({ data: { id } }),
     resolveUrl: resolveAttachmentUrl,
   };
 }
 
-type Stage = "draft" | "building" | "done" | "error";
+type Stage = "draft" | "building" | "queued" | "ready" | "checking-ended" | "error";
 
 function OkiLine({ children, testId }: { children: React.ReactNode; testId?: string }) {
   return (
     <p className="min-w-0 text-[15px] leading-relaxed text-foreground" data-testid={testId}>
       {children}
     </p>
+  );
+}
+
+function ReadyPlayback({ url, lang }: { url: string; lang: string }) {
+  return (
+    <>
+      <OkiLine>{lang === "en" ? "Your reel is ready." : "Ролик готов. Посмотри, как читается хук."}</OkiLine>
+      <video
+        src={url}
+        controls
+        playsInline
+        preload="metadata"
+        aria-label={lang === "en" ? "Finished reel" : "Готовый ролик"}
+        className="aspect-[9/16] w-full max-w-[240px] rounded-2xl bg-black object-contain"
+        data-testid="oki-podlozhka-playback"
+      />
+    </>
+  );
+}
+
+/** История читает результат из того же проекта. Нет загрузки подложки, создания проекта или повторной сборки. */
+export function OkiRestoredPodlozhka({
+  draftId,
+  onOpenWorkshop,
+  api: injected,
+}: {
+  draftId: string;
+  onOpenWorkshop?: (() => void) | undefined;
+  api?: PodlozhkaApi | undefined;
+}) {
+  const { lang } = useLang();
+  const fallback = useDefaultApi();
+  const apiRef = useRef(injected ?? fallback);
+  apiRef.current = injected ?? fallback;
+  const [result, setResult] = useState<WorkshopPlayback>({ state: "pending" });
+  useEffect(() => {
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    let attempts = 0;
+    async function poll() {
+      const playback = apiRef.current.playback;
+      let next: WorkshopPlayback | undefined;
+      try {
+        next = await playback?.(draftId);
+      } catch {
+        // Недоступное соединение не считаем потерей проекта.
+      }
+      if (stopped) return;
+      if (next?.state === "ready" || next?.state === "failed") {
+        setResult(next);
+      } else if (!playback || ++attempts >= 45 || (next?.state === "unavailable" && attempts >= 2)) {
+        setResult({ state: "unavailable" });
+      } else {
+        timer = setTimeout(poll, 4000);
+      }
+    }
+    void poll();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [draftId]);
+  return (
+    <div className="min-w-0 space-y-3 pl-10" data-testid="oki-podlozhka-restored" data-project={draftId}>
+      <div className="min-w-0 space-y-2" data-testid="oki-podlozhka-done" aria-live="polite">
+        {result.state === "ready" ? (
+          <ReadyPlayback url={result.url} lang={lang} />
+        ) : (
+          <OkiLine>
+            {result.state === "pending"
+              ? lang === "en" ? "Checking your reel…" : "Проверяю ролик…"
+              : lang === "en" ? "I couldn’t open the reel here. Check it in Production." : "Не удалось открыть ролик в чате. Проверь его в «Производстве»."}
+          </OkiLine>
+        )}
+        {onOpenWorkshop && (
+          <button
+            type="button"
+            onClick={onOpenWorkshop}
+            className="min-h-11 rounded-full border border-border px-4 text-sm font-medium"
+            data-testid="oki-podlozhka-open-workshop"
+          >
+            {lang === "en" ? "Open in Production" : "Открыть в «Производстве»"}
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -63,10 +153,12 @@ export function OkiPodlozhkaFlow({
   video,
   request,
   onOpenWorkshop,
+  onPersist,
   api: injected,
 }: {
   video: PodlozhkaVideo;
   request: string;
+  onPersist?: ((draftId: string) => Promise<boolean>) | undefined;
   onOpenWorkshop?: (() => void) | undefined;
   api?: PodlozhkaApi | undefined;
 }) {
@@ -81,6 +173,7 @@ export function OkiPodlozhkaFlow({
   const [picked, setPicked] = useState(0);
   const [draft, setDraft] = useState<WorkshopDraft | null>(null);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const [finishedUrl, setFinishedUrl] = useState<string | null>(null);
   const [stage, setStage] = useState<Stage>("draft");
   const [error, setError] = useState("");
   const started = useRef(false);
@@ -116,12 +209,17 @@ export function OkiPodlozhkaFlow({
     if (draft) void api.setHook({ id: draft.id, hookText: hooks[i] ?? "" });
   };
   const assemble = async () => {
-    if (!draft || stage === "building") return;
+    if (!draft || (stage !== "draft" && stage !== "error")) return;
     setStage("building");
     setError("");
     try {
+      if (onPersist && !(await onPersist(draft.id))) {
+        setStage("error");
+        setError(lang === "en" ? "I couldn’t save the project in this chat. Try again." : "Не получилось сохранить проект в этом чате. Попробуй ещё раз.");
+        return;
+      }
       const res = await api.build({ id: draft.id, lang: lang === "en" ? "en" : "ru" });
-      if (res.ok) setStage("done");
+      if (res.ok) setStage("queued");
       else {
         setStage("error");
         setError(res.error || "Не удалось собрать. Попробуй ещё раз.");
@@ -131,7 +229,41 @@ export function OkiPodlozhkaFlow({
       setError("Не удалось собрать. Попробуй ещё раз.");
     }
   };
-  const locked = stage === "building" || stage === "done";
+  const draftId = draft?.id;
+  useEffect(() => {
+    if (stage !== "queued" || !draftId) return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    let attempts = 0;
+    const poll = async () => {
+      const playback = apiRef.current.playback;
+      let result: WorkshopPlayback | undefined;
+      try {
+        result = await playback?.(draftId);
+      } catch {
+        // A temporary connection failure does not mean the build failed.
+      }
+      if (stopped) return;
+      if (result?.state === "ready") {
+        setFinishedUrl(result.url);
+        setStage("ready");
+      } else if (result?.state === "failed") {
+        setError(lang === "en" ? "The render failed. Try again." : "Ролик не собрался. Попробуй ещё раз.");
+        setStage("error");
+      } else if (!playback || ++attempts >= 45) {
+        setStage("checking-ended");
+      } else {
+        timer = setTimeout(poll, 4000);
+      }
+    };
+    void poll();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [stage, draftId, lang]);
+
+  const locked = stage !== "draft" && stage !== "error";
 
   return (
     <div className="min-w-0 space-y-3 pl-10" data-testid="oki-podlozhka" data-stage={stage} data-project={draft?.id ?? ""}>
@@ -185,9 +317,17 @@ export function OkiPodlozhkaFlow({
           <LoaderCircle className="size-4 shrink-0 animate-spin" aria-hidden="true" />
           Работает… Пишу текст на видео - в очереди - монтаж
         </div>
-      ) : stage === "done" ? (
+      ) : stage === "queued" || stage === "ready" || stage === "checking-ended" ? (
         <div className="min-w-0 space-y-2" data-testid="oki-podlozhka-done" aria-live="polite">
-          <OkiLine>Погнал! Ролик собирается - когда будет готов, он появится в «Производстве» в «Ждёт проверки». Страницу можно закрыть.</OkiLine>
+          {stage === "ready" && finishedUrl ? (
+            <ReadyPlayback url={finishedUrl} lang={lang} />
+          ) : (
+            <OkiLine>
+              {stage === "queued"
+                ? lang === "en" ? "Rendering your reel. I’ll show it here once it’s ready." : "Собираю ролик. Покажу здесь, когда он будет готов."
+                : lang === "en" ? "I couldn’t confirm the result here. Check your reel in Production." : "Не удалось подтвердить результат в чате. Проверь ролик в «Производстве»."}
+            </OkiLine>
+          )}
           {onOpenWorkshop && (
             <button
               type="button"

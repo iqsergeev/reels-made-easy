@@ -17,11 +17,25 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "1.489",
-    date: "2026-12-15",
+    version: "1.490",
+    date: "2026-12-16",
     bullets: {
       ru: ["Главная загружается легче: демонстрационные ролики подгружаются, когда ты до них прокручиваешь."],
       en: ["The home page loads less upfront: demo videos load when you scroll to them."],
+    },
+  },
+  {
+    version: "1.489",
+    date: "2026-12-15",
+    bullets: {
+      ru: [
+        "Первый ролик можно собрать прямо в чате с OKI: загрузи видео, выбери хук и посмотри результат.",
+        "Готовый ролик остаётся в том же чате. Его можно открыть снова без повторной сборки.",
+      ],
+      en: [
+        "Make your first reel in OKI chat: upload a video, pick a hook, and watch the result.",
+        "Your finished reel stays in the same chat. Open it again without rendering twice.",
+      ],
     },
   },
   {

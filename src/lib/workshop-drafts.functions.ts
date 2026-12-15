@@ -184,6 +184,51 @@ export const listWorkshopDrafts = createServerFn({ method: "POST" })
     }
   });
 
+export type WorkshopPlayback =
+  | { state: "pending" | "failed" | "unavailable" }
+  | { state: "ready"; url: string };
+
+/** Read the result of one authenticated chat build, without changing its state. */
+export const getWorkshopPlayback = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ id: ID }).parse(data))
+  .handler(async ({ data, context }): Promise<WorkshopPlayback> => {
+    const db = await admin();
+    const { data: draft, error: draftError } = await db
+      .from("workshop_drafts")
+      .select("status,batch_id,last_error")
+      .eq("id", data.id)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (draftError || !draft) return { state: "unavailable" };
+    if (draft.status === "draft" && draft.last_error) return { state: "failed" };
+    if (!draft.batch_id) return draft.status === "building" ? { state: "pending" } : { state: "unavailable" };
+    const { data: batch, error: batchError } = await db
+      .from("reel_batches")
+      .select("status")
+      .eq("id", draft.batch_id)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (batchError || !batch) return { state: "unavailable" };
+    if (batch.status === "failed") return { state: "failed" };
+    if (batch.status !== "ready") return { state: "pending" };
+
+    // The chat builds one draft per request. A multi-output workshop batch must not
+    // attach an arbitrary sibling to this message.
+    const { data: rows, error: outputsError } = await db
+      .from("reel_batch_outputs")
+      .select("object_path")
+      .eq("batch_id", draft.batch_id)
+      .limit(2);
+    if (outputsError || rows?.length !== 1 || !rows[0]?.object_path) return { state: "unavailable" };
+    const { data: signed, error: signingError } = await db.storage
+      .from("reel-ready-videos")
+      .createSignedUrl(rows[0].object_path, 3600);
+    return !signingError && signed?.signedUrl
+      ? { state: "ready", url: signed.signedUrl }
+      : { state: "unavailable" };
+  });
+
 const addSchema = z.object({
   items: z
     .array(
