@@ -61,18 +61,30 @@ const history = [
 ];
 
 describe("1.479: стартовый экран для новичка", () => {
-  it("нет приветствия, есть 4 подсказки и «Разбор аккаунта»; подсказка кладёт текст в поле, не отправляя", async () => {
+  it("нет приветствия, есть загрузка видео, 4 подсказки и «Разбор аккаунта»; подсказка кладёт текст в поле, не отправляя", async () => {
     const { onReady } = wrap();
     await waitFor(() => expect(onReady).toHaveBeenCalled());
     expect(screen.queryByTestId("assistant-greeting")).toBeNull();
     const starters = screen.getAllByTestId("assistant-starter");
     expect(starters.map((b) => b.textContent)).toEqual(ru.assistantChat.start.starters.map((s) => s.label));
-    expect(screen.getByTestId("assistant-start-chips").querySelectorAll("button").length).toBe(5);
+    expect(screen.getByTestId("assistant-start-chips").querySelectorAll("button").length).toBe(6);
     fireEvent.click(starters[1]!);
     expect((screen.getByTestId("assistant-input") as HTMLTextAreaElement).value).toBe(ru.assistantChat.start.starters[1]!.text);
     expect(ask).not.toHaveBeenCalled();
     // УТП на месте
     expect(screen.getByTestId("assistant-start-utp-line1").textContent).toBe("Делаю видео, картинки, карусели, аватары и озвучку.");
+  });
+
+  it("первая кнопка открывает существующий выбор видео, не отправляя запрос", async () => {
+    const { onReady } = wrap();
+    await waitFor(() => expect(onReady).toHaveBeenCalled());
+    const chip = screen.getByTestId("assistant-start-add-video");
+    expect(screen.getByTestId("assistant-start-chips").querySelector("button")).toBe(chip);
+    const clicked = vi.spyOn(screen.getByTestId("chat-attach-input-video"), "click");
+    fireEvent.click(chip);
+    expect(clicked).toHaveBeenCalledTimes(1);
+    expect(ask).not.toHaveBeenCalled();
+    clicked.mockRestore();
   });
 
   it("тексты подсказок: «ты», без длинного тире и сторонних названий", () => {
