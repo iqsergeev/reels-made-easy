@@ -28,7 +28,7 @@ const row = (style: string, hook: string) =>
     reel_style: style,
   });
 
-type Mocked = { [K in keyof PodlozhkaApi]: ReturnType<typeof vi.fn> };
+type Mocked = { [K in keyof PodlozhkaApi]-?: ReturnType<typeof vi.fn> };
 function mockApi(): Mocked {
   return {
     start: vi.fn(async (d) => ({ ok: true as const, draft: row(d.style, d.hookText) })),
