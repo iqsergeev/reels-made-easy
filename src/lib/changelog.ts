@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.488",
+    date: "2026-12-15",
+    bullets: {
+      ru: ["В чате с OKI больше нет отдельной полосы с логотипом над перепиской: плашка OKI висит прямо над лентой, сообщений на экране помещается больше."],
+      en: ["The OKI chat no longer has a separate strip with the logo above the messages: the OKI badge floats right over the feed, so more messages fit on screen."],
+    },
+  },
+  {
     version: "1.487",
     date: "2026-12-15",
     bullets: {
