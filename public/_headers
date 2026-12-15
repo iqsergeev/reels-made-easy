@@ -1,5 +1,0 @@
-/fonts/*
-  Cache-Control: public, max-age=2592000
-
-/landing-slider/*
-  Cache-Control: public, max-age=2592000

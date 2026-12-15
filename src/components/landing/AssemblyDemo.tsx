@@ -11,7 +11,6 @@ import {
   type AssemblyCopy,
 } from "@/lib/assembly-demo";
 import { useContent } from "@/lib/landing-content";
-import { drawAssemblyScene } from "@/components/landing/assembly-scene";
 import { loadBackingsWithRetry } from "@/lib/assembly-backings";
 
 const BACKING_MODULES = import.meta.glob("@/assets/assembly/back-*.jpg", {
@@ -100,6 +99,9 @@ export function AssemblyDemo() {
     let anchorClock = performance.now() / 1000;
     let raf = 0;
     let redrawId = 0;
+    let disposed = false;
+    let drawingPending = false;
+    let drawScene: typeof import("@/components/landing/assembly-scene").drawAssemblyScene | undefined;
     // Размер холста в CSS-пикселях: обновляет ResizeObserver, а не getBoundingClientRect в каждом кадре
     // (принудительный пересчёт вёрстки во время прокрутки давал подёргивания).
     let box: { w: number; h: number } | null = null;
@@ -113,7 +115,7 @@ export function AssemblyDemo() {
     };
     const setPlaying = (next: boolean) => {
       captureTime();
-      playing = next && visible && !document.hidden && !reduced;
+      playing = next && visible && !document.hidden && !reduced && !!drawScene;
       syncClock();
     };
 
@@ -133,6 +135,7 @@ export function AssemblyDemo() {
     };
 
     const paint = () => {
+      if (!drawScene) return;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
       size();
@@ -142,7 +145,7 @@ export function AssemblyDemo() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.fillStyle = "#f5f5f5";
       ctx.fillRect(0, 0, cssW, cssH);
-      drawAssemblyScene(ctx, time, { hooks, images, copy }, mobileNow, cssW, cssH);
+      drawScene(ctx, time, { hooks, images, copy }, mobileNow, cssW, cssH);
       const total = Math.min(TOTAL_REELS, hooks.length * Math.max(1, images.length || 30));
       const count = readyCount(time, total);
       canvas.dataset['assemblyTime'] = time.toFixed(3);
@@ -208,6 +211,22 @@ export function AssemblyDemo() {
           });
         },
       });
+      if (!drawScene) {
+        if (drawingPending) return;
+        drawingPending = true;
+        // Геометрия анимации не нужна при открытии лендинга.
+        void import("@/components/landing/assembly-scene").then(
+          (scene) => {
+            if (disposed) return;
+            drawScene = scene.drawAssemblyScene;
+            updateScene();
+          },
+          () => {
+            drawingPending = false;
+          },
+        );
+        return;
+      }
       if (playing) startLoop();
       else paint();
     };
@@ -239,6 +258,7 @@ export function AssemblyDemo() {
     window.addEventListener("resize", onResize);
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
+      disposed = true;
       cancelAnimationFrame(raf);
       cancelAnimationFrame(redrawId);
       io.disconnect();

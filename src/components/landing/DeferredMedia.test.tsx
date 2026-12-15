@@ -5,6 +5,11 @@ import { AssemblyDemo } from "./AssemblyDemo";
 import { loadBackingsWithRetry } from "@/lib/assembly-backings";
 
 vi.mock("@/lib/assembly-backings", () => ({ loadBackingsWithRetry: vi.fn() }));
+const { rendererLoaded } = vi.hoisted(() => ({ rendererLoaded: vi.fn() }));
+vi.mock("./assembly-scene", () => {
+  rendererLoaded();
+  return { drawAssemblyScene: vi.fn() };
+});
 
 let observe: (visible: boolean, width?: number) => void;
 
@@ -97,14 +102,16 @@ describe("manual video playback", () => {
 });
 
 describe("assembly animation", () => {
-  it("starts the image batch once, only on-screen, and cleans up on unmount", () => {
+  it("loads the renderer and image batch only on-screen and cleans up on unmount", async () => {
     const stop = vi.fn();
     vi.mocked(loadBackingsWithRetry).mockReturnValue(stop);
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
     const { unmount } = render(<AssemblyDemo />);
     act(() => observe(false));
     expect(loadBackingsWithRetry).not.toHaveBeenCalled();
-    act(() => observe(true));
+    expect(rendererLoaded).not.toHaveBeenCalled();
+    await act(async () => observe(true));
+    expect(rendererLoaded).toHaveBeenCalledTimes(1);
     expect(vi.mocked(loadBackingsWithRetry).mock.calls[0]![0]).toHaveLength(30);
     act(() => observe(false));
     act(() => observe(true));
