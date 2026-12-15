@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.487",
+    date: "2026-12-15",
+    bullets: {
+      ru: ["На главной в блоке «Видео из галереи создаются на автопилоте» картинки подложек догружаются сами, если связь оборвалась - серые карточки больше не остаются."],
+      en: ["On the home page, in the «Videos from your gallery are created on autopilot» block, clip images now load again by themselves if the connection drops - grey cards no longer stay."],
+    },
+  },
+  {
     version: "1.486",
     date: "2026-12-15",
     bullets: {
