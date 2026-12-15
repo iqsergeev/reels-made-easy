@@ -93,6 +93,7 @@ import { listOkiConversations } from "@/lib/oki-conversations.functions";
 import { startOkiConversation } from "@/lib/oki-new-chat";
 import { ChatUnpackFeed, useChatUnpack } from "./ChatUnpack";
 import { okiBlockFromText, okiBlockText, type OkiBlock } from "@/lib/oki-gate";
+import { okiBillingLine, okiNoCreditsDetails } from "@/lib/credits";
 import { BOT_CARD, USER_BUBBLE } from "./chat-bubbles";
 import { OkiSalesCard } from "./OkiSalesCard";
 import { OkiWelcome } from "./OkiWelcome";
@@ -802,7 +803,9 @@ export function AssistantChat({
         if (blockedKind) {
           // Сервер не звал модель: подписки нет или ИИ не настроен. Сообщение человека остаётся, ниже - карточка с кнопками.
           const text = okiBlockText(blockedKind, lang === "en" ? "en" : "ru");
-          setTurns((cur) => cur.map((x) => (x.id === id ? { id, at, user: v, answer: { kind: "text", text }, blocked: blockedKind } : x)));
+          // «Кредиты закончились»: сервер прислал подписку, остаток и дату нового пакета.
+          const account = !res.ok ? res.account : undefined;
+          setTurns((cur) => cur.map((x) => (x.id === id ? { id, at, user: v, answer: { kind: "text", text, ...(account ? { billing: account } : {}) }, blocked: blockedKind } : x)));
           return;
         }
         if (!res.ok && (res.error === "cancelled" || res.error === "empty")) {
@@ -1524,6 +1527,7 @@ export function AssistantChat({
                     {turn.answer.kind === "text" && (turn.blocked ?? okiBlockFromText(turn.answer.text)) ? (
                       <OkiBlockCard
                         kind={(turn.blocked ?? okiBlockFromText(turn.answer.text))!}
+                        details={okiNoCreditsDetails(turn.answer.billing, lang === "en" ? "en" : "ru")}
                         text={turn.answer.text}
                         labels={A.block}
                         onPick={() => (onPickSubscription ? onPickSubscription() : onOpenSection?.("subscription"))}
@@ -1536,20 +1540,38 @@ export function AssistantChat({
                         onOpenPlan={() => onOpenSection?.("subscription")}
                       />
                     ) : (
-                      <BotBubble
-                        speech={
-                          turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text
-                        }
-                        autoPlayToken={turn.id}
-                        typed={typedIds.has(turn.id)}
-                      >
-                        <ChatSectionText
-                          text={
+                      <>
+                        <BotBubble
+                          speech={
                             turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text
                           }
-                          onOpen={onOpenSection}
-                        />
-                      </BotBubble>
+                          autoPlayToken={turn.id}
+                          typed={typedIds.has(turn.id)}
+                        >
+                          <ChatSectionText
+                            text={
+                              turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text
+                            }
+                            onOpen={onOpenSection}
+                          />
+                        </BotBubble>
+                        {/* Цена ответа, подписка и остаток из пакета (1.483): только у ответов, где работала модель. Части не рвутся посреди числа. */}
+                        {turn.answer.billing ? (
+                          <p
+                            data-testid="oki-billing"
+                            className="min-w-0 break-words pl-5 text-[12px] leading-4 text-muted-foreground"
+                          >
+                            {okiBillingLine(turn.answer.billing, lang === "en" ? "en" : "ru")
+                              .split(" · ")
+                              .map((part, k) => (
+                                <span key={k}>
+                                  {k ? " · " : ""}
+                                  <span className="whitespace-nowrap">{part}</span>
+                                </span>
+                              ))}
+                          </p>
+                        ) : null}
+                      </>
                     )}
                     {podlozhka[turn.id] ? (
                       <OkiPodlozhkaFlow
@@ -1737,9 +1759,10 @@ export function AssistantChat({
   );
 }
 
-/** Заглушка OKI: нет подписки (кнопки подписки) или не настроен ИИ (кнопка в подключение MCP). Модель не вызывалась. */
+/** Заглушка OKI: нет подписки (кнопки подписки), кончились кредиты (кнопка в «Подписку») или не настроен ИИ (кнопка в подключение MCP). Модель не вызывалась. */
 function OkiBlockCard({
   kind,
+  details = [],
   text,
   labels,
   onPick,
@@ -1747,8 +1770,10 @@ function OkiBlockCard({
   onSetup,
 }: {
   kind: OkiBlock;
+  /** Для «Кредиты закончились»: подписка, остаток 0 из N и дата нового пакета. */
+  details?: string[];
   text: string;
-  labels: { pick: string; more: string; setup: string };
+  labels: { pick: string; more: string; setup: string; credits: string };
   onPick: () => void;
   onMore: () => void;
   onSetup: () => void;
@@ -1756,7 +1781,23 @@ function OkiBlockCard({
   return (
     <div className="space-y-2" data-testid="oki-block" data-block={kind}>
       <div className="flex min-w-0 items-end justify-start">
-        <div className={BOT_CARD}>{text}</div>
+        <div className={BOT_CARD}>
+          {text}
+          {kind === "no_credits" && details.length ? (
+            <span className="mt-2 block space-y-0.5 text-[12px] leading-4 text-muted-foreground" data-testid="oki-block-credits-details">
+              {details.map((d) => (
+                <span key={d} className="block break-words">
+                  {d.split(" · ").map((part, k) => (
+                    <span key={k}>
+                      {k ? " · " : ""}
+                      <span className="whitespace-nowrap">{part}</span>
+                    </span>
+                  ))}
+                </span>
+              ))}
+            </span>
+          ) : null}
+        </div>
       </div>
       <div className="flex min-w-0 flex-wrap gap-2 pl-1">
         {kind === "subscription" ? (
@@ -1778,6 +1819,15 @@ function OkiBlockCard({
               {labels.more}
             </button>
           </>
+        ) : kind === "no_credits" ? (
+          <button
+            type="button"
+            onClick={onMore}
+            data-testid="oki-block-credits"
+            className="inline-flex min-h-10 max-w-full cursor-pointer items-center rounded-full bg-foreground px-4 py-1.5 text-left text-[13px] font-medium text-background transition-opacity hover:opacity-90"
+          >
+            {labels.credits}
+          </button>
         ) : (
           <button
             type="button"

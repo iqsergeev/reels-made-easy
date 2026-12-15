@@ -628,7 +628,7 @@ export const ru = {
     chatDeleteYes: "Удалить",
     chatDeleteNo: "Отмена",
     chatDeleteError: "Не получилось удалить чат. Попробуй ещё раз.",
-    block: { pick: "Оформить подписку", more: "Подробнее о подписке", setup: "Открыть подключение MCP" },
+    block: { pick: "Оформить подписку", more: "Подробнее о подписке", setup: "Открыть подключение MCP", credits: "Открыть «Подписку»" },
     scrollDown: "Вниз",
     start: {
       title: "OKI",

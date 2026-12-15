@@ -8,7 +8,7 @@ import { moscowDateKey } from "./calendar-slots";
 import { loadPublications } from "./publish-status.server";
 import { loadSocialAccounts } from "./social-accounts.server";
 import { formatSlotTime } from "./calendar-slots";
-import { ASSISTANT_IDENTITY_EN, ASSISTANT_IDENTITY_RU, fallbackHelpText, isAck, isGreeting, isHelpSection, looksLikeUnpackGate, rewriteDirectionToNiche, isIdentityQuestion, mentionsProvider, type HelpAnswer, type HelpCardItem, type HelpContext } from "./cabinet-help";
+import { ASSISTANT_IDENTITY_EN, ASSISTANT_IDENTITY_RU, fallbackHelpText, isAck, isGreeting, isHelpSection, looksLikeUnpackGate, rewriteDirectionToNiche, isIdentityQuestion, mentionsProvider, type HelpAnswer, type HelpBilling, type HelpCardItem, type HelpContext } from "./cabinet-help";
 import { detectOkiAction, okiActPerformText, okiActQuestion, okiActSelfText, parseOkiActChoice, questionLang } from "./oki-act";
 import { loadLastAskAct, loadOkiActWithoutAsking } from "./oki-act.server";
 import type { AccountFacts } from "./next-step";
@@ -62,7 +62,7 @@ export const askCabinetHelp = createServerFn({ method: "POST" })
       })
       .parse(data),
   )
-  .handler(async ({ data, context }): Promise<{ ok: true; intent: "hooks" | "help"; answer: HelpAnswer } | { ok: false; error: string; blocked?: OkiBlock }> => {
+  .handler(async ({ data, context }): Promise<{ ok: true; intent: "hooks" | "help"; answer: HelpAnswer } | { ok: false; error: string; blocked?: OkiBlock; account?: HelpBilling }> => {
     const base = data.turn
       ? {
           id: data.turn.id,
@@ -75,9 +75,13 @@ export const askCabinetHelp = createServerFn({ method: "POST" })
     return keepAlive(
       (async () => {
         if (base && data.turn?.keep) await saveHelpTurnFor(context.userId, base);
-        const res = await answerHelp(data, context.userId);
+        const res = await answerHelp(data, context.userId, data.turn?.id ?? null);
         // Нет подписки или ключа ИИ: модель не вызывалась. Сообщение остаётся в ленте с карточкой-заглушкой (текст совпадает с клиентским).
-        if (base && !res.ok && res.blocked) await saveHelpTurnFor(context.userId, { ...base, answer: { kind: "text", text: okiBlockText(res.blocked, questionLang(data.question)) } });
+        if (base && !res.ok && res.blocked)
+          await saveHelpTurnFor(context.userId, {
+            ...base,
+            answer: { kind: "text", text: okiBlockText(res.blocked, questionLang(data.question)), ...(res.account ? { billing: res.account } : {}) },
+          });
         // Готовый ответ помощника пишем сами; «hooks» браузер доделает (переписать хуки или ответ онбординга).
         if (base && res.ok && res.intent === "help") await saveHelpTurnFor(context.userId, { ...base, answer: res.answer });
         return res;
@@ -126,17 +130,59 @@ async function loadPortraitLine(userId: string): Promise<string> {
   }
 }
 
+/** Что узнали о кредитах до вызова модели: админ не платит (oki-billing.server.ts). */
+type CreditsRef = { admin: boolean; account?: import("./oki-billing.server").CreditAccount | null };
+
+/** Кредитов меньше 1 - модель не зовём, в ленте карточка «Кредиты закончились». null - можно отвечать. */
+async function creditsBlock(userId: string, question: string, ref: CreditsRef): Promise<{ ok: false; error: string; blocked: OkiBlock; account: HelpBilling } | null> {
+  const gate = await (await import("./oki-billing.server")).okiCreditsGate(userId);
+  // Карточка «Кредиты закончились» показывает подписку, остаток 0 из N и дату нового пакета.
+  if (!gate.ok) return { ok: false, error: okiBlockText("no_credits", questionLang(question)), blocked: "no_credits", account: gate.info };
+  ref.admin = gate.admin;
+  ref.account = gate.account;
+  return null;
+}
+
+/** Списать кредиты за ответ с моделью и приложить к ответу цену и остаток (строка под ответом в чате). */
+async function withCharge<R extends HelpResult>(
+  userId: string,
+  turnId: string | null | undefined,
+  ref: CreditsRef,
+  run: () => Promise<R>,
+): Promise<R> {
+  const [{ collectAiUsage }, billing] = await Promise.all([import("./ai-usage.server"), import("./oki-billing.server")]);
+  const { result, calls, scope } = await collectAiUsage(run);
+  if (!calls.length) return result;
+  // Ответ не получился (сбой данных) - вызовы только в журнал, без списания.
+  const info = await billing.chargeAiUsage({
+    userId,
+    calls,
+    admin: ref.admin,
+    billableKinds: result.ok ? billing.OKI_BILLABLE_CALL_KINDS : [],
+    turnId: turnId ?? null,
+    scope,
+    account: ref.account ?? null,
+  });
+  if (!info || !result.ok) return result;
+  return { ...result, answer: { ...result.answer, billing: info } };
+}
+
 export async function answerHelp(
   data: { question: string; context: z.infer<typeof contextSchema>; voice?: boolean | undefined; model?: string | undefined },
   userId: string,
-): Promise<{ ok: true; intent: "hooks" | "help"; answer: HelpAnswer } | { ok: false; error: string; blocked?: OkiBlock }> {
+  turnId?: string | null,
+): Promise<{ ok: true; intent: "hooks" | "help"; answer: HelpAnswer } | { ok: false; error: string; blocked?: OkiBlock; account?: HelpBilling }> {
   // Серверная заглушка: проверка подписки и ключа ИИ ДО любого обращения к модели (экономит токены).
   const blocked = await (await import("./oki-gate.server")).checkOkiAccess(userId);
   if (blocked) return { ok: false, error: okiBlockText(blocked, questionLang(data.question)), blocked };
-  const res = data.voice ? await answerHelpVoice(data, userId) : await answerHelpPaid(data, userId);
-  // Память: после ответа - фоном достать факты о человеке из его сообщения (только платным, проверка внутри).
-  if (res.ok) rememberLater(userId, data.question, data.voice ? "voice" : "chat");
-  return res;
+  const ref: CreditsRef = { admin: false };
+  return withCharge(userId, turnId, ref, async () => {
+    const res = data.voice ? await answerHelpVoice(data, userId, ref) : await answerHelpPaid(data, userId, ref);
+    // Память: после ответа - фоном достать факты о человеке из его сообщения (только платным, проверка внутри).
+    // Вызов внутри сбора: если модель памяти ответит позже, он попадёт в журнал с 0 кредитов.
+    if (res.ok) rememberLater(userId, data.question, data.voice ? "voice" : "chat");
+    return res;
+  });
 }
 
 function rememberLater(userId: string, message: string, source: "chat" | "voice"): void {
@@ -162,7 +208,8 @@ async function okiMemory(userId: string, ms: number): Promise<string | null> {
 async function answerHelpPaid(
   data: { question: string; context: z.infer<typeof contextSchema>; voice?: boolean | undefined; model?: string | undefined },
   userId: string,
-): Promise<{ ok: true; intent: "hooks" | "help"; answer: HelpAnswer } | { ok: false; error: string; blocked?: OkiBlock }> {
+  ref: CreditsRef = { admin: false },
+): Promise<{ ok: true; intent: "hooks" | "help"; answer: HelpAnswer } | { ok: false; error: string; blocked?: OkiBlock; account?: HelpBilling }> {
   const context = { userId };
   {
     // «Кто тебя создал?», «На какой модели ты работаешь?» - всегда один ответ, без ИИ и без названий моделей.
@@ -177,6 +224,9 @@ async function answerHelpPaid(
     }
     const acted = await resolveOkiAction(context.userId, data.question);
     if (acted) return acted;
+    // Дальше будет вызов модели: сначала остаток кредитов (до дневного счётчика - без кредитов вопрос не тратится).
+    const noCredits = await creditsBlock(context.userId, data.question, ref);
+    if (noCredits) return noCredits;
     const quota = await consumeOnboardingAiCall(context.userId, /[а-яё]/i.test(data.question) ? "ru" : "en");
     // Сбой проверки лимита (не сам лимит) не должен оставлять человека без ответа.
     if (!quota.ok && "transient" in quota && quota.transient)
@@ -299,7 +349,7 @@ async function withTask(userId: string, text: string): Promise<string> {
 }
 
 
-type HelpResult = { ok: true; intent: "hooks" | "help"; answer: HelpAnswer } | { ok: false; error: string };
+type HelpResult = { ok: true; intent: "hooks" | "help"; answer: HelpAnswer } | { ok: false; error: string; blocked?: OkiBlock; account?: HelpBilling };
 
 async function voiceInstructions(userId: string): Promise<string> {
   // Память берём из кэша или ждём совсем недолго: голос должен начать отвечать сразу.
@@ -329,6 +379,7 @@ function finalizeVoiceText(question: string, raw: string): string {
 async function answerHelpVoice(
   data: { question: string; context: z.infer<typeof contextSchema> },
   userId: string,
+  ref: CreditsRef = { admin: false },
 ): Promise<HelpResult> {
   if (isIdentityQuestion(data.question))
     return { ok: true, intent: "help", answer: { kind: "text", text: /[а-яё]/i.test(data.question) ? ASSISTANT_IDENTITY_RU : ASSISTANT_IDENTITY_EN } };
@@ -337,6 +388,8 @@ async function answerHelpVoice(
     const text = await voiceCasualText(data.question, userId);
     return { ok: true, intent: "help", answer: { kind: "text", text } };
   }
+  const noCredits = await creditsBlock(userId, data.question, ref);
+  if (noCredits) return noCredits;
   const quota = await consumeOnboardingAiCall(userId, /[а-яё]/i.test(data.question) ? "ru" : "en");
   if (!quota.ok && "transient" in quota && quota.transient)
     return { ok: true, intent: "help", answer: { kind: "text", text: fallbackHelpText(data.question) } };
@@ -358,7 +411,7 @@ export type VoiceHelpEvent =
   | { type: "delta"; text: string }
   | { type: "sentence"; text: string }
   | { type: "done"; ok: true; intent: "help"; answer: HelpAnswer }
-  | { type: "done"; ok: false; error: string; blocked?: OkiBlock }
+  | { type: "done"; ok: false; error: string; blocked?: OkiBlock; account?: HelpBilling }
   | { type: "timing"; timing: Record<string, number> };
 
 /** Поток голосового ответа: первая законченная фраза уходит отдельно, чтобы сразу начать озвучку. */
@@ -372,6 +425,30 @@ export async function streamAnswerHelpVoice(
     emit({ type: "done", ok: false, error: okiBlockText(blockedVoice, questionLang(data.question)), blocked: blockedVoice });
     return;
   }
+  // Итог («done») придерживаем до списания: в нём уходит цена ответа и остаток кредитов.
+  const ref: CreditsRef = { admin: false };
+  let done: Extract<VoiceHelpEvent, { type: "done" }> | null = null;
+  const final = await withCharge(userId, null, ref, async (): Promise<HelpResult> => {
+    await streamAnswerHelpVoiceInner(data, userId, ref, (ev) => {
+      if (ev.type === "done") done = ev;
+      else emit(ev);
+    });
+    const d = done as Extract<VoiceHelpEvent, { type: "done" }> | null;
+    if (!d) return { ok: false, error: "empty" };
+    return d.ok
+      ? { ok: true, intent: "help", answer: d.answer }
+      : { ok: false, error: d.error, ...(d.blocked ? { blocked: d.blocked } : {}), ...(d.account ? { account: d.account } : {}) };
+  });
+  if (!done) return;
+  emit(final.ok ? { type: "done", ok: true, intent: "help", answer: final.answer } : (done as Extract<VoiceHelpEvent, { type: "done" }>));
+}
+
+async function streamAnswerHelpVoiceInner(
+  data: { question: string; context: z.infer<typeof contextSchema> },
+  userId: string,
+  ref: CreditsRef,
+  emit: (ev: VoiceHelpEvent) => void,
+): Promise<void> {
   {
     // Память: после готового ответа - фоном достать факты из сказанного (только платным, проверка внутри).
     const outer = emit;
@@ -409,6 +486,11 @@ export async function streamAnswerHelpVoice(
   if (acted) {
     emit({ type: "sentence", text: acted.answer.kind === "cards" ? acted.answer.summary : acted.answer.text });
     emit({ type: "done", ok: true, intent: "help", answer: acted.answer });
+    return;
+  }
+  const noCredits = await creditsBlock(userId, data.question, ref);
+  if (noCredits) {
+    emit({ type: "done", ok: false, error: noCredits.error, blocked: noCredits.blocked, account: noCredits.account });
     return;
   }
   const quota = await consumeOnboardingAiCall(userId, /[а-яё]/i.test(data.question) ? "ru" : "en");

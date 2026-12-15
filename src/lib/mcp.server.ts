@@ -54,6 +54,47 @@ export function refusalText(error: string, paymentRequired = false): string {
   return msg;
 }
 
+export const MCP_HOOKS_NO_SUBSCRIPTION_TEXT = `Генерация хуков через MCP работает по подписке. Подписка и оплата: ${PLANS_URL}`;
+export const MCP_HOOKS_NO_CREDITS_TEXT = `Кредиты закончились - генерация хуков не выполнена. Новый пакет придёт с началом следующего месяца подписки. Подписка: ${PLANS_URL}`;
+
+export type McpHooksAccessDeps = {
+  isAdmin: (userId: string) => Promise<boolean>;
+  isPaid: (userId: string) => Promise<boolean>;
+  credits: (userId: string) => Promise<{ ok: boolean }>;
+};
+
+const realHooksAccessDeps: McpHooksAccessDeps = {
+  isAdmin: async (userId) => {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { loadUserFeatures } = await import("./user-features");
+      return (await loadUserFeatures(supabaseAdmin, userId)).admin;
+    } catch {
+      return false;
+    }
+  },
+  isPaid: async (userId) => (await import("./unpack.server")).loadUnpackPaid(userId),
+  credits: async (userId) => (await import("./oki-billing.server")).okiCreditsGate(userId),
+};
+
+let hooksAccessDeps: McpHooksAccessDeps = realHooksAccessDeps;
+
+/** Только для тестов. */
+export function __setMcpHooksAccessDeps(d: McpHooksAccessDeps | null): void {
+  hooksAccessDeps = d ?? realHooksAccessDeps;
+}
+
+/** generate_hooks: без подписки (кроме админа) и без кредитов модель не зовём. */
+export async function mcpHooksAccess(
+  userId: string,
+  deps: McpHooksAccessDeps = hooksAccessDeps,
+): Promise<{ ok: true; admin: boolean } | { ok: false; text: string }> {
+  if (await deps.isAdmin(userId)) return { ok: true, admin: true };
+  if (!(await deps.isPaid(userId))) return { ok: false, text: MCP_HOOKS_NO_SUBSCRIPTION_TEXT };
+  if (!(await deps.credits(userId)).ok) return { ok: false, text: MCP_HOOKS_NO_CREDITS_TEXT };
+  return { ok: true, admin: false };
+}
+
 function ok(payload: unknown): ToolResult {
   return { content: [{ type: "text", text: typeof payload === "string" ? payload : JSON.stringify(payload, null, 2) }] };
 }
@@ -324,7 +365,7 @@ export const MCP_TOOLS: Tool[] = [
     name: "generate_hooks",
     title: "Сгенерировать хуки",
     description:
-      "Генерирует хуки (заголовки на видео) под нишу и память автора, без повторов с прошлыми. Хуки можно передать в start_reel_build. Ничего не публикует.",
+      "Генерирует хуки (заголовки на видео) под нишу и память автора, без повторов с прошлыми. Хуки можно передать в start_reel_build. Ничего не публикует. Работает по подписке и списывает кредиты (обычно 1 за вызов).",
     inputSchema: {
       type: "object",
       properties: {
@@ -337,6 +378,9 @@ export const MCP_TOOLS: Tool[] = [
     readOnly: false,
     area: "workshop",
     run: async (scope, args: { count: number; lang: "ru" | "en" }) => {
+      // Генерация зовёт модель за наш счёт: только с подпиской (или админ) и с кредитами (1.482).
+      const access = await mcpHooksAccess(scope.userId);
+      if (!access.ok) return fail(access.text);
       const { workshopStateFor } = await cabinet();
       const { hookPreviewFor, hookPreviewInput } = await import("./hook-preview.functions");
       const ws = await workshopStateFor(scope);
@@ -353,9 +397,13 @@ export const MCP_TOOLS: Tool[] = [
         lang: args.lang,
         count: args.count,
       });
-      const res = await hookPreviewFor(scope.userId, input);
+      const { collectAiUsage } = await import("./ai-usage.server");
+      const { chargeAiUsage } = await import("./oki-billing.server");
+      const { result: res, calls } = await collectAiUsage(() => hookPreviewFor(scope.userId, input));
       if ("error" in res && res.error) return fail(refusalText(res.error));
-      return ok({ hooks: res.hooks });
+      // Списываем только если модель реально ответила (запасные заготовки без модели - бесплатно).
+      const charge = await chargeAiUsage({ userId: scope.userId, calls, admin: access.admin, billableKinds: "all", kind: "mcp_hooks" });
+      return ok({ hooks: res.hooks, ...(charge ? { credits: { charged: charge.credits, balance: charge.balance } } : {}) });
     },
   },
   {

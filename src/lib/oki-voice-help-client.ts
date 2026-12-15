@@ -1,12 +1,13 @@
 import { askCabinetHelp } from "@/lib/cabinet-help.functions";
-import type { HelpAnswer } from "@/lib/cabinet-help";
+import type { HelpAnswer, HelpBilling } from "@/lib/cabinet-help";
+import { cleanBilling } from "@/lib/chat-help-turns";
 import { okiBlockText, type OkiBlock } from "@/lib/oki-gate";
 import { firstReadySentence, isUsableUtterance } from "./oki-voice";
 import { authHeaders, getOkiVoiceEpoch, markOkiAutoplayToken, speakOkiText, trackOkiAbort } from "./oki-voice-client";
 import { okiLatencyMark, okiLatencyServer } from "./oki-latency";
 
 type HelpOk = { ok: true; intent: "hooks" | "help"; answer: HelpAnswer };
-type HelpFail = { ok: false; error: string; blocked?: OkiBlock };
+type HelpFail = { ok: false; error: string; blocked?: OkiBlock; account?: HelpBilling };
 type HelpRes = HelpOk | HelpFail;
 
 type AskArgs = {
@@ -132,7 +133,7 @@ async function readVoiceHelp(
       }
       if (typ === "done") {
         if (ev["ok"] && ev["answer"]) done = { ok: true, intent: ev["intent"] === "hooks" ? "hooks" : "help", answer: ev["answer"] as HelpAnswer };
-        else done = { ok: false, error: typeof ev["error"] === "string" ? ev["error"] : "unavailable", ...(ev["blocked"] === "subscription" || ev["blocked"] === "not_configured" ? { blocked: ev["blocked"] as OkiBlock } : {}) };
+        else done = { ok: false, error: typeof ev["error"] === "string" ? ev["error"] : "unavailable", ...(ev["blocked"] === "subscription" || ev["blocked"] === "not_configured" || ev["blocked"] === "no_credits" ? { blocked: ev["blocked"] as OkiBlock } : {}), ...(cleanBilling(ev["account"]) ? { account: cleanBilling(ev["account"])! } : {}) };
       }
     }
   }

@@ -1,0 +1,247 @@
+/**
+ * Списание кредитов за ответы OKI (чат и голос без MCP) и за генерацию хуков через MCP (1.482).
+ *
+ * 1. До вызова модели - okiCreditsGate: остаток меньше 1 кредита - модель не зовём (у админа не проверяем).
+ * 2. После ответа - chargeAiUsage: реальные токены каждого вызова (из ответа модели, те же, что в логе [oki-ai]),
+ *    себестоимость = токены × цена модели × курс USD/RUB, × наценка, в кредиты (1 кредит = 1 ₽) с округлением вверх,
+ *    минимум 1 (ai-pricing.ts). Списание - debitCredits (атомарная функция БД), журнал - oki_usage_ledger (0097).
+ * Платный ответ - тот, где была модель «основного» вызова (ответ чата, голос, ответ про подписку, хуки MCP).
+ * Вспомогательные вызовы (приветствие, фоновая память) в цену не входят: пишутся в журнал с 0 кредитов.
+ * Админ не платит: строки журнала с 0 и пометкой admin. Неоплаченные сюда не доходят - их раньше
+ * останавливает заглушка подписки (oki-gate.server.ts). Дневной лимит 15 вопросов не трогаем.
+ */
+import type { AiUsageCall, UsageScope } from "./ai-usage.server";
+import { AI_CREDIT_MARKUP, creditsForCost, usageCost, usdRubRate } from "./ai-pricing";
+import type { DebitResult } from "./credits.server";
+import type { CreditPlan } from "./credits";
+import type { HelpBilling } from "./cabinet-help";
+
+export type UsageLedgerKind = "oki_chat" | "oki_voice" | "oki_sales" | "oki_greeting" | "oki_memory" | "mcp_hooks" | "other";
+
+/** Метки вызовов, за которые берём деньги в чате OKI. */
+export const OKI_BILLABLE_CALL_KINDS: readonly string[] = ["chat-help", "chat-plan", "voice", "voice-stream"];
+
+export function ledgerKindFor(callKind: string, fallback: UsageLedgerKind = "other"): UsageLedgerKind {
+  if (callKind === "chat-help") return "oki_chat";
+  if (callKind === "voice" || callKind === "voice-stream") return "oki_voice";
+  if (callKind === "chat-plan") return "oki_sales";
+  if (callKind === "chat-greeting") return "oki_greeting";
+  if (callKind === "oki-memory") return "oki_memory";
+  return fallback;
+}
+
+export type UsageLedgerRow = {
+  user_id: string;
+  turn_id: string | null;
+  kind: UsageLedgerKind;
+  call_kind: string;
+  model: string;
+  prompt_tokens: number;
+  completion_tokens: number;
+  cost_usd: number;
+  cost_rub: number;
+  usd_rub_rate: number;
+  markup: number;
+  credits_charged: number;
+  balance_after: number | null;
+  note: string | null;
+};
+
+/** Цена ответа, подписка и остаток - для строки под ответом в чате (тот же вид, что HelpBilling). */
+export type ChargeInfo = HelpBilling;
+
+/** Подписка и пакет кредитов человека (читает сервер, только свои данные). */
+export type CreditAccount = { balance: number; allowance: number; periodEnd: string | null; plan: CreditPlan };
+
+/** Подписка и пакет для показа: админ - «Админ», иначе подписка или её отсутствие. */
+export function accountInfo(account: CreditAccount | null, admin: boolean): Omit<HelpBilling, "credits" | "balance"> {
+  const plan = admin ? "admin" : (account?.plan ?? null);
+  return {
+    ...(admin ? { admin: true as const } : {}),
+    ...(plan ? { plan } : {}),
+    ...(account ? { allowance: account.allowance, periodEnd: account.periodEnd } : {}),
+  };
+}
+
+export type BillingDeps = {
+  isAdmin: (userId: string) => Promise<boolean>;
+  /** Подписка, остаток и пакет (строка кредитов создаётся при первом чтении). null - не удалось прочитать. */
+  account: (userId: string) => Promise<CreditAccount | null>;
+  debit: (userId: string, amount: number, reason: string) => Promise<DebitResult>;
+  insertLedger: (rows: UsageLedgerRow[]) => Promise<void>;
+  rate?: () => number;
+};
+
+const realDeps: BillingDeps = {
+  isAdmin: async (userId) => {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { loadUserFeatures } = await import("./user-features");
+      return (await loadUserFeatures(supabaseAdmin, userId)).admin;
+    } catch {
+      return false;
+    }
+  },
+  account: async (userId) => {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { ensureUserCredits, creditPlanFor } = await import("./credits.server");
+      const [plan, sum] = await Promise.all([
+        creditPlanFor(supabaseAdmin as never, userId),
+        ensureUserCredits(supabaseAdmin as never, userId),
+      ]);
+      return { balance: sum.balance, allowance: sum.allowance, periodEnd: sum.periodEnd || null, plan };
+    } catch (e) {
+      console.error("[oki-credits] balance read failed", e instanceof Error ? e.message : "error");
+      return null;
+    }
+  },
+  debit: async (userId, amount, reason) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { debitCredits } = await import("./credits.server");
+    return debitCredits(supabaseAdmin as never, userId, amount, reason);
+  },
+  insertLedger: async (rows) => {
+    if (!rows.length) return;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.from("oki_usage_ledger" as never).insert(rows as never);
+    // Таблицы ещё нет (миграция 0097 не применена) - списание всё равно прошло, журнал только в лог.
+    if (error) console.error("[oki-credits] ledger insert failed", error.message);
+  },
+};
+
+let deps: BillingDeps = realDeps;
+
+/** Только для тестов. */
+export function __setBillingTestDeps(d: Partial<BillingDeps> | null): void {
+  deps = d ? { ...realDeps, ...d } : realDeps;
+}
+
+export type CreditsGate =
+  | { ok: true; admin: boolean; balance: number | null; account: CreditAccount | null }
+  | { ok: false; reason: "no_credits"; balance: number; account: CreditAccount; info: HelpBilling };
+
+/**
+ * Хватает ли кредитов на ответ модели. Админ - всегда да. Остаток не прочитать (сбой базы) -
+ * пропускаем: человек не должен остаться без ответа из-за сбоя, списание после ответа попробует снова.
+ */
+export async function okiCreditsGate(userId: string): Promise<CreditsGate> {
+  const [admin, account] = await Promise.all([deps.isAdmin(userId), deps.account(userId)]);
+  if (admin) return { ok: true, admin: true, balance: account?.balance ?? null, account };
+  if (!account) return { ok: true, admin: false, balance: null, account: null };
+  if (account.balance < 1) {
+    return { ok: false, reason: "no_credits", balance: account.balance, account, info: { credits: 0, balance: account.balance, ...accountInfo(account, false) } };
+  }
+  return { ok: true, admin: false, balance: account.balance, account };
+}
+
+/** Чистый расчёт: сколько стоит набор вызовов и строки журнала (до списания). */
+export function priceUsage(p: {
+  calls: readonly AiUsageCall[];
+  billableKinds: readonly string[] | "all";
+  rate?: number;
+  markup?: number;
+}): { billable: boolean; credits: number; costUsd: number; costRub: number; perCall: Array<AiUsageCall & { costUsd: number; costRub: number; priceKnown: boolean; billable: boolean }> } {
+  const rate = p.rate ?? usdRubRate();
+  const markup = p.markup ?? AI_CREDIT_MARKUP;
+  const okCalls = p.calls.filter((c) => c.ok);
+  const isBillable = (c: AiUsageCall) => c.ok && (p.billableKinds === "all" || p.billableKinds.includes(c.kind));
+  const billable = okCalls.some(isBillable);
+  const perCall = p.calls.map((c) => {
+    const cost = usageCost({ model: c.model, promptTokens: c.promptTokens, completionTokens: c.completionTokens }, rate);
+    return { ...c, costUsd: cost.costUsd, costRub: cost.costRub, priceKnown: cost.priceKnown, billable: isBillable(c) };
+  });
+  // В цену ответа входят все удачные вызовы этого запроса (повтор со схемой, ответ про подписку и т.п.).
+  const costUsd = perCall.filter((c) => c.ok).reduce((s, c) => s + c.costUsd, 0);
+  const costRub = costUsd * rate;
+  return { billable, credits: billable ? creditsForCost(costRub, markup) : 0, costUsd, costRub, perCall };
+}
+
+const round = (n: number, d: number) => Math.round(n * 10 ** d) / 10 ** d;
+
+/**
+ * После ответа: списать кредиты и записать журнал. Возвращает цену и остаток для чата
+ * (null - модель не вызывалась или вызов не платный: ответ бесплатный).
+ * Никогда не бросает: ответ человеку уже готов.
+ */
+export async function chargeAiUsage(p: {
+  userId: string;
+  calls: readonly AiUsageCall[];
+  admin: boolean;
+  billableKinds: readonly string[] | "all";
+  /** Вид для журнала, если метка вызова не известна (mcp_hooks для MCP). */
+  kind?: UsageLedgerKind;
+  turnId?: string | null;
+  /** Фоновые вызовы после ответа (память) - в журнал с 0 кредитов. */
+  scope?: UsageScope;
+  /** Подписка и пакет, уже прочитанные до вызова модели; нет - прочитаем сами. */
+  account?: CreditAccount | null;
+}): Promise<ChargeInfo | null> {
+  try {
+    const rate = deps.rate?.() ?? usdRubRate();
+    const markup = AI_CREDIT_MARKUP;
+    const priced = priceUsage({ calls: p.calls, billableKinds: p.billableKinds, rate, markup });
+    const fallbackKind = p.kind ?? "other";
+    const rowFor = (c: (typeof priced.perCall)[number], credits: number, balanceAfter: number | null, note: string | null): UsageLedgerRow => ({
+      user_id: p.userId,
+      turn_id: p.turnId ? p.turnId.slice(0, 80) : null,
+      kind: p.kind === "mcp_hooks" ? "mcp_hooks" : ledgerKindFor(c.kind, fallbackKind),
+      call_kind: c.kind.slice(0, 60),
+      model: (c.model || "unknown").slice(0, 100),
+      prompt_tokens: c.promptTokens,
+      completion_tokens: c.completionTokens,
+      cost_usd: round(c.costUsd, 8),
+      cost_rub: round(c.costRub, 6),
+      usd_rub_rate: rate,
+      markup,
+      credits_charged: credits,
+      balance_after: balanceAfter,
+      note: [note, c.ok ? null : "failed", c.priceKnown ? null : "price_unknown"].filter(Boolean).join(",") || null,
+    });
+    p.scope?.onLate((call) => {
+      const late = priceUsage({ calls: [call], billableKinds: [], rate, markup }).perCall[0]!;
+      void deps.insertLedger([rowFor(late, 0, null, p.admin ? "admin,background" : "background")]).catch(() => undefined);
+    });
+    if (!priced.perCall.length) return null;
+    let info: ChargeInfo | null = null;
+    let charged = 0;
+    let balanceAfter: number | null = null;
+    let note: string | null = null;
+    if (priced.billable) {
+      if (p.admin) {
+        note = "admin";
+        const acc = p.account ?? (await deps.account(p.userId));
+        info = { credits: 0, balance: acc?.balance ?? null, ...accountInfo(acc, true) };
+      } else {
+        const res = await deps.debit(p.userId, priced.credits, fallbackKind === "mcp_hooks" ? "mcp_hooks" : "oki_chat");
+        if (res.ok) {
+          charged = priced.credits;
+          balanceAfter = res.balance;
+          const acc = p.account ?? (await deps.account(p.userId));
+          info = { credits: charged, balance: res.balance, ...accountInfo(acc, false) };
+        } else {
+          note = `debit_failed:${res.reason}`;
+          console.error("[oki-credits] debit failed", JSON.stringify({ user: p.userId, reason: res.reason, credits: priced.credits }));
+          const acc = await deps.account(p.userId);
+          info = { credits: 0, balance: acc?.balance ?? null, ...accountInfo(acc, false) };
+        }
+      }
+    } else {
+      note = "free";
+    }
+    // Списанное - на первой платной строке, остальные вызовы этого ответа - с 0.
+    const firstBillable = priced.perCall.findIndex((c) => c.billable);
+    const rows = priced.perCall.map((c, i) =>
+      rowFor(c, i === firstBillable ? charged : 0, i === firstBillable ? balanceAfter : null, i === firstBillable || !priced.billable ? note : p.admin ? "admin,included" : "included"),
+    );
+    await deps.insertLedger(rows);
+    console.info(
+      "[oki-credits]",
+      JSON.stringify({ user: p.userId, kind: fallbackKind, calls: rows.length, credits: charged, rub: round(priced.costRub * markup, 4), admin: p.admin }),
+    );
+    return info;
+  } catch (e) {
+    console.error("[oki-credits] charge failed", e instanceof Error ? e.message : "error");
+    return null;
+  }
+}

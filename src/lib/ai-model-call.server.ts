@@ -3,6 +3,14 @@
  * по описанию модели из ai-models.ts. Необязательная JSON-схема ответа.
  */
 import type { GatewayCall } from "./ai-models";
+import { recordAiUsage } from "./ai-usage.server";
+
+/** Токены из ответа шлюза (Chat Completions или Responses API); нет - нули. */
+function gatewayUsage(res: unknown): { promptTokens: number; completionTokens: number } {
+  const u = (res as { usage?: Record<string, unknown> } | null)?.usage ?? {};
+  const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
+  return { promptTokens: n(u["prompt_tokens"] ?? u["input_tokens"]), completionTokens: n(u["completion_tokens"] ?? u["output_tokens"]) };
+}
 
 /** Некоторые модели оборачивают JSON в ```json ... ```. */
 export function stripJsonFence(text: string): string {
@@ -96,6 +104,7 @@ export async function callAiModelText(p: {
       ...(p.maxOutputTokens ? { max_tokens: p.maxOutputTokens } : {}),
     };
     const res = await gw.generateChatCompletion(payload as never, options as never);
+    recordAiUsage({ kind: p.kind ?? "chat", model: p.call.model, ...gatewayUsage(res), ok: true });
     const text = textFromChat(res);
     return p.json ? stripJsonFence(text) : text;
   }
@@ -123,6 +132,7 @@ export async function callAiModelText(p: {
     ...(p.maxOutputTokens ? { max_output_tokens: p.maxOutputTokens } : {}),
   };
   const res = await gw.generateResponse(payload as never, options as never);
+  recordAiUsage({ kind: p.kind ?? "chat", model: p.call.model, ...gatewayUsage(res), ok: true });
   const text = textFromResponses(res);
   return p.json ? stripJsonFence(text) : text;
 }

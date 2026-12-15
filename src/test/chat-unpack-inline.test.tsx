@@ -134,3 +134,45 @@ describe("заглушка OKI без подписки", () => {
     expect(onOpenSection).toHaveBeenLastCalledWith("mcp");
   });
 });
+
+describe("подписка и кредиты в чате OKI (1.483)", () => {
+  it("кредиты закончились: карточка с подпиской, 0 из N, датой нового пакета и кнопкой «Открыть «Подписку»»", async () => {
+    const onOpenSection = vi.fn();
+    ask.mockResolvedValue({
+      ok: false,
+      error: "x",
+      blocked: "no_credits",
+      account: { credits: 0, balance: 0, plan: "paid", allowance: 2500, periodEnd: "2027-01-15T09:00:00.000Z" },
+    });
+    wrap({ initialTurns: [], onOpenSection });
+    fireEvent.change(screen.getByTestId("assistant-input"), { target: { value: "Как загрузить подложки?" } });
+    fireEvent.submit(screen.getByTestId("assistant-start-form"));
+    const card = await screen.findByTestId("oki-block");
+    expect(card.textContent).toContain("Кредиты закончились");
+    const details = screen.getByTestId("oki-block-credits-details").textContent ?? "";
+    expect(details).toContain("Подписка xReels · Осталось 0 из 2 500");
+    expect(details).toContain("Новый пакет придёт 15.01");
+    expect(screen.getByTestId("oki-block-credits").textContent).toBe("Открыть «Подписку»");
+    expect(card.textContent).not.toMatch(/тариф|—/i);
+    fireEvent.click(screen.getByTestId("oki-block-credits"));
+    expect(onOpenSection).toHaveBeenLastCalledWith("subscription");
+  });
+  it("без подписки: «Подписка не оплачена · Осталось 0 из 100»", async () => {
+    ask.mockResolvedValue({ ok: false, error: "x", blocked: "no_credits", account: { credits: 0, balance: 0, plan: "free", allowance: 100, periodEnd: null } });
+    wrap({ initialTurns: [] });
+    fireEvent.change(screen.getByTestId("assistant-input"), { target: { value: "Привет, помоги" } });
+    fireEvent.submit(screen.getByTestId("assistant-start-form"));
+    await screen.findByTestId("oki-block");
+    expect(screen.getByTestId("oki-block-credits-details").textContent).toBe("Подписка не оплачена · Осталось 0 из 100");
+  });
+  it("строка под ответом: цена, подписка и остаток из пакета; у админа - бесплатно", () => {
+    wrap({
+      initialTurns: [
+        { id: "a", at: 1, user: "q1", answer: { kind: "text", text: "Ответ один", billing: { credits: 1, balance: 2499, plan: "paid", allowance: 2500 } } },
+        { id: "b", at: 2, user: "q2", answer: { kind: "text", text: "Ответ два", billing: { credits: 0, balance: 100, admin: true, plan: "admin", allowance: 100 } } },
+      ],
+    });
+    const lines = screen.getAllByTestId("oki-billing").map((n) => n.textContent);
+    expect(lines).toEqual(["Ответ: 1 кредит · Подписка xReels · Осталось 2 499 из 2 500", "Ответ: бесплатно · Админ · Осталось 100 из 100"]);
+  });
+});
