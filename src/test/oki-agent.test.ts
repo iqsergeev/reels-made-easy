@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   AGENT_DAILY_TURNS,
+  AGENT_IMAGE_CREDITS,
   actionPrice,
   buildPending,
+  confirmQuestion,
+  confirmToken,
   cleanAgentText,
   isAgentStop,
   isAgentTrigger,
@@ -44,6 +47,9 @@ const tc = (name: string, args: Record<string, unknown> = {}): AgentToolCall => 
   args,
 });
 
+/** Ключ подтверждения текущей карточки - его шлёт кнопка «Да, запускай». */
+const tok = (h: { session: AgentSession | null }) => h.session?.pending?.token ?? "";
+
 function harness(replies: AgentModelReply[], f: AgentFacts = facts()) {
   let stored: AgentSession | null = null;
   let n = 0;
@@ -58,6 +64,11 @@ function harness(replies: AgentModelReply[], f: AgentFacts = facts()) {
     newId: () => `id${++n}`,
     load: async () => ({ ok: true, session: stored ? structuredClone(stored) : null }),
     save: async (_u, s) => {
+      stored = structuredClone(s);
+      return true;
+    },
+    claim: async (_u, pendingId, s) => {
+      if (stored?.pending?.id !== pendingId) return false;
       stored = structuredClone(s);
       return true;
     },
@@ -230,7 +241,8 @@ describe("oki-agent: живой диалог с подменённой моде�
     ]);
     await runAgent("u1", { op: "start", text: "настрой всё" }, h.deps);
     const id = h.session!.pending!.id;
-    await runAgent("u1", { op: "confirm", id }, h.deps);
+    const usedToken = tok(h);
+    await runAgent("u1", { op: "confirm", id, token: usedToken }, h.deps);
     expect(h.deps.run).toHaveBeenCalledWith("u1", "reels", { count: 2 }, expect.anything());
     expect(h.deps.debit).toHaveBeenCalledWith("u1", 100, "oki_agent:reels");
     const s = h.session!;
@@ -241,7 +253,7 @@ describe("oki-agent: живой диалог с подменённой моде�
     expect(s.launched[0]!.kind).toBe("reels");
     expect(s.messages.at(-1)!.text).toContain("карусель");
     // Повторное нажатие по той же карточке ничего не запускает.
-    await runAgent("u1", { op: "confirm", id }, h.deps).catch(() => undefined);
+    await runAgent("u1", { op: "confirm", id, token: usedToken }, h.deps).catch(() => undefined);
     expect(h.deps.run).toHaveBeenCalledTimes(1);
   });
 
@@ -252,7 +264,7 @@ describe("oki-agent: живой диалог с подменённой моде�
     ]);
     await runAgent("u1", { op: "start", text: "настрой всё" }, h.deps);
     h.state.facts = facts({ balance: 30 });
-    await runAgent("u1", { op: "confirm", id: h.session!.pending!.id }, h.deps);
+    await runAgent("u1", { op: "confirm", id: h.session!.pending!.id, token: tok(h) }, h.deps);
     expect(h.deps.run).not.toHaveBeenCalled();
     expect(h.deps.debit).not.toHaveBeenCalled();
     expect(h.session!.messages.some((m) => m.link?.section === "subscription")).toBe(true);
@@ -272,7 +284,7 @@ describe("oki-agent: живой диалог с подменённой моде�
       link: "analysis",
     });
     await runAgent("u1", { op: "start", text: "настрой всё" }, h.deps);
-    await runAgent("u1", { op: "confirm", id: h.session!.pending!.id }, h.deps);
+    await runAgent("u1", { op: "confirm", id: h.session!.pending!.id, token: tok(h) }, h.deps);
     expect(h.deps.debit).not.toHaveBeenCalled();
     expect(h.session!.messages.find((m) => m.pending)!.result?.ok).toBe(false);
   });
@@ -415,5 +427,138 @@ describe("oki-agent: живой диалог с подменённой моде�
       error: "not_ready",
     });
     expect(h.model).not.toHaveBeenCalled();
+  });
+});
+
+describe("oki-agent: подтверждение обязательно для каждого платного действия", () => {
+  const propose = (kind: string, count = 1) => ({
+    text: "",
+    toolCalls: [tc("propose_action", { kind, count, text: "Предлагаю." })],
+  });
+  const ask = { text: "Что дальше?", toolCalls: [] };
+
+  it("карточка и сообщение несут явный вопрос с ценой из таблицы цен", async () => {
+    const h = harness([propose("image", 2)]);
+    await runAgent("u1", { op: "start", text: "настрой всё" }, h.deps);
+    const p = h.session!.pending!;
+    expect(p.price).toBe(AGENT_IMAGE_CREDITS * 2);
+    expect(confirmQuestion(p.kind, p.params, p.price)).toBe(
+      "Сейчас будет генерация 2 картинок, будет стоить 34 кредита. Делаем?",
+    );
+    expect(h.session!.messages.at(-1)!.pending?.id).toBe(p.id);
+    expect(confirmQuestion("analysis", {}, actionPrice("analysis"))).toBe(
+      "Сейчас будет генерация разбора аккаунта, будет стоить 20 кредитов. Делаем?",
+    );
+    expect(p.token).toBe(confirmToken(p.id, p.kind, p.params, p.price));
+  });
+
+  it("подтверждение без ключа или с чужим ключом сервер отклоняет: ничего не запущено, кредиты не списаны", async () => {
+    const h = harness([propose("reels", 2)]);
+    await runAgent("u1", { op: "start", text: "настрой всё" }, h.deps);
+    const id = h.session!.pending!.id;
+    await runAgent("u1", { op: "confirm", id }, h.deps);
+    await runAgent("u1", { op: "confirm", id, token: "чужой" }, h.deps);
+    // Ключ другой карточки (другое действие) тоже не подходит.
+    await runAgent(
+      "u1",
+      { op: "confirm", id, token: confirmToken(id, "carousel", { count: 2 }, 100) },
+      h.deps,
+    );
+    expect(h.deps.run).not.toHaveBeenCalled();
+    expect(h.deps.debit).not.toHaveBeenCalled();
+    expect(h.session!.pending?.id).toBe(id);
+  });
+
+  it("модель не может запустить генерацию вызовом инструмента: инструмента запуска нет", async () => {
+    const h = harness([
+      {
+        text: "",
+        toolCalls: [
+          tc("run_action", { kind: "image", confirmed: true }),
+          tc("start_generation", { kind: "reels" }),
+          tc("confirm", { id: "any" }),
+        ],
+      },
+      ask,
+    ]);
+    await runAgent("u1", { op: "start", text: "настрой всё" }, h.deps);
+    expect(AGENT_TOOLS.map((t) => t.function.name)).toEqual([
+      "get_status",
+      "ask_user",
+      "set_step",
+      "save_niche",
+      "propose_action",
+      "open_screen",
+      "finish",
+    ]);
+    expect(h.deps.run).not.toHaveBeenCalled();
+    expect(h.deps.debit).not.toHaveBeenCalled();
+  });
+
+  it("«да» текстом - не подтверждение: карточка снимается, ничего не запускается", async () => {
+    const h = harness([propose("carousel", 1), ask]);
+    await runAgent("u1", { op: "start", text: "настрой всё" }, h.deps);
+    const p = h.session!.pending!;
+    await runAgent("u1", { op: "message", text: "да" }, h.deps);
+    await runAgent("u1", { op: "confirm", id: p.id, token: p.token }, h.deps);
+    expect(h.deps.run).not.toHaveBeenCalled();
+    expect(h.deps.debit).not.toHaveBeenCalled();
+  });
+
+  it("повтор и двойной клик: одно подтверждение запускает и списывает один раз", async () => {
+    const h = harness([propose("reels", 1), ask, ask]);
+    await runAgent("u1", { op: "start", text: "настрой всё" }, h.deps);
+    const p = h.session!.pending!;
+    await Promise.all([
+      runAgent("u1", { op: "confirm", id: p.id, token: p.token }, h.deps),
+      runAgent("u1", { op: "confirm", id: p.id, token: p.token }, h.deps),
+    ]);
+    await runAgent("u1", { op: "confirm", id: p.id, token: p.token }, h.deps);
+    expect(h.deps.run).toHaveBeenCalledTimes(1);
+    expect(h.deps.debit).toHaveBeenCalledTimes(1);
+  });
+
+  it("подтверждение одной карточки не подходит к следующей", async () => {
+    const h = harness([propose("image", 1), propose("image", 1), ask]);
+    await runAgent("u1", { op: "start", text: "настрой всё" }, h.deps);
+    const first = h.session!.pending!;
+    await runAgent("u1", { op: "confirm", id: first.id, token: first.token }, h.deps);
+    const second = h.session!.pending!;
+    expect(second.id).not.toBe(first.id);
+    await runAgent("u1", { op: "confirm", id: second.id, token: first.token }, h.deps);
+    await runAgent("u1", { op: "confirm", id: first.id, token: first.token }, h.deps);
+    expect(h.deps.run).toHaveBeenCalledTimes(1);
+    expect(h.deps.debit).toHaveBeenCalledTimes(1);
+    await runAgent("u1", { op: "confirm", id: second.id, token: second.token }, h.deps);
+    expect(h.deps.run).toHaveBeenCalledTimes(2);
+    expect(h.deps.debit).toHaveBeenCalledTimes(2);
+  });
+
+  it("пауза и «Продолжить» ничего не запускают; подтверждение на паузе отклоняется, после «Продолжить» карточка ждёт кнопку", async () => {
+    const h = harness([propose("analysis")]);
+    await runAgent("u1", { op: "start", text: "настрой всё" }, h.deps);
+    const p = h.session!.pending!;
+    await runAgent("u1", { op: "pause" }, h.deps);
+    await runAgent("u1", { op: "confirm", id: p.id, token: p.token }, h.deps);
+    expect(h.session!.status).toBe("paused");
+    await runAgent("u1", { op: "resume" }, h.deps);
+    expect(h.session!.status).toBe("active");
+    expect(h.session!.pending?.id).toBe(p.id);
+    expect(h.deps.run).not.toHaveBeenCalled();
+    expect(h.deps.debit).not.toHaveBeenCalled();
+    await runAgent("u1", { op: "confirm", id: p.id, token: p.token }, h.deps);
+    expect(h.deps.run).toHaveBeenCalledTimes(1);
+  });
+
+  it("цена на карточке разошлась с таблицей цен: не запускаем и не списываем", async () => {
+    const h = harness([propose("reels", 2)]);
+    await runAgent("u1", { op: "start", text: "настрой всё" }, h.deps);
+    const s = structuredClone(h.session!);
+    s.pending!.price = 1;
+    s.pending!.token = confirmToken(s.pending!.id, s.pending!.kind, s.pending!.params, 1);
+    await h.deps.save("u1", s);
+    await runAgent("u1", { op: "confirm", id: s.pending!.id, token: s.pending!.token }, h.deps);
+    expect(h.deps.run).not.toHaveBeenCalled();
+    expect(h.deps.debit).not.toHaveBeenCalled();
   });
 });

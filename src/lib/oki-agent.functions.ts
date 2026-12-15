@@ -24,7 +24,12 @@ export type OkiAgentResult =
 const inputSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("start"), text: z.string().trim().max(2000).optional() }),
   z.object({ op: z.literal("message"), text: z.string().trim().min(1).max(2000) }),
-  z.object({ op: z.literal("confirm"), id: z.string().min(1).max(80) }),
+  z.object({
+    op: z.literal("confirm"),
+    id: z.string().min(1).max(80),
+    /** Одноразовый ключ карточки (AgentPending.token): без него или с чужим ключом запуск не проходит. */
+    token: z.string().min(1).max(40).optional(),
+  }),
   z.object({ op: z.literal("change"), id: z.string().min(1).max(80) }),
   z.object({ op: z.literal("pause") }),
   z.object({ op: z.literal("resume") }),

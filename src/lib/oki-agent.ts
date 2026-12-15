@@ -144,6 +144,11 @@ export type AgentPending = {
   /** Хватает ли кредитов (админ - всегда да). */
   enough: boolean;
   params: AgentActionParams;
+  /**
+   * Одноразовый ключ подтверждения, привязанный к этой карточке, действию, параметрам и цене.
+   * «Да, запускай» принимается, только если ключ совпал; после использования карточка снимается.
+   */
+  token: string;
 };
 
 export function plural(n: number, one: string, few: string, many: string): string {
@@ -157,6 +162,45 @@ export function plural(n: number, one: string, few: string, many: string): strin
 
 export function creditsWord(n: number): string {
   return plural(n, "кредит", "кредита", "кредитов");
+}
+
+/**
+ * Явное сообщение перед любой генерацией (правило владельца): агент никогда не стартует генерацию сам.
+ * «Сейчас будет генерация <что>, будет стоить N кредитов. Делаем?»
+ */
+export function confirmQuestion(
+  kind: AgentActionKind,
+  p: AgentActionParams,
+  price: number,
+): string {
+  const count = clampCount(p.count ?? 1);
+  let what: string;
+  switch (kind) {
+    case "analysis":
+      what = "разбора аккаунта";
+      break;
+    case "reels":
+      what = count === 1 ? "видео с подложкой" : `${count} видео с подложкой`;
+      break;
+    case "carousel":
+      what =
+        count === 1
+          ? "карусели"
+          : `${count} ${plural(count, "карусели", "каруселей", "каруселей")}`;
+      break;
+    case "image":
+      what =
+        count === 1 ? "картинки" : `${count} ${plural(count, "картинки", "картинок", "картинок")}`;
+      break;
+    case "ai_video":
+      what = count === 1 ? "видео с нейросетями" : `${count} видео с нейросетями`;
+      break;
+    case "mediaplan":
+      what = "медиаплана";
+      break;
+  }
+  const cost = price > 0 ? `будет стоить ${fmt(price)} ${creditsWord(price)}` : "это бесплатно";
+  return `Сейчас будет генерация ${what}, ${cost}. Делаем?`;
 }
 
 /** Заголовок и строки карточки подтверждения (тексты - на «ты», короткое тире). */
@@ -221,6 +265,36 @@ export function describeAction(
   }
 }
 
+/**
+ * Ключ подтверждения: зависит от id карточки, вида действия, всех параметров и цены.
+ * Меняется действие, количество, тема или цена - ключ другой, старое подтверждение не подходит.
+ */
+export function confirmToken(
+  id: string,
+  kind: AgentActionKind,
+  p: AgentActionParams,
+  price: number,
+): string {
+  const src = JSON.stringify([
+    id,
+    kind,
+    p.count ?? null,
+    p.topic ?? null,
+    p.duration ?? null,
+    p.reelIds ?? null,
+    price,
+  ]);
+  // Два независимых 32-битных хеша (FNV-1a) - ключ не для секретности, а для привязки к действию и цене.
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193 ^ 0x5bd1e995;
+  for (let i = 0; i < src.length; i++) {
+    const c = src.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ c, 0x811c9dc5) >>> 0;
+  }
+  return h1.toString(36) + h2.toString(36);
+}
+
 export function buildPending(
   id: string,
   kind: AgentActionKind,
@@ -241,6 +315,7 @@ export function buildPending(
   };
   const price = actionPrice(kind, clean);
   const { title, details } = describeAction(kind, clean);
+  const token = confirmToken(id, kind, clean, price);
   const enough =
     account.admin || price === 0 || account.balance === null || account.balance >= price;
   return {
@@ -253,6 +328,7 @@ export function buildPending(
     allowance: account.allowance,
     enough,
     params: clean,
+    token,
   };
 }
 

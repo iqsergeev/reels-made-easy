@@ -17,8 +17,11 @@ import {
   AGENT_LINK_SECTIONS,
   AGENT_STEP_LABEL,
   CONTENT_KINDS,
+  actionPrice,
   buildPending,
   cleanAgentText,
+  confirmQuestion,
+  confirmToken,
   creditsWord,
   emptySession,
   fmt,
@@ -70,6 +73,11 @@ export type AgentDeps = {
     { ok: true; session: AgentSession | null } | { ok: false; error: "not_ready" | "load" }
   >;
   save: (userId: string, s: AgentSession) => Promise<boolean>;
+  /**
+   * Записать сессию, только если в базе всё ещё ждёт карточка с этим id (сравнение и запись одним запросом).
+   * Так «Да, запускай» срабатывает один раз: повтор, двойной клик или параллельный запрос ничего не запускают.
+   */
+  claim: (userId: string, pendingId: string, s: AgentSession) => Promise<boolean>;
   remove: (userId: string) => Promise<boolean>;
   model: AgentModel;
   facts: (userId: string) => Promise<AgentFacts>;
@@ -94,7 +102,7 @@ export type AgentDeps = {
 export type AgentInput =
   | { op: "start"; text?: string | undefined }
   | { op: "message"; text: string }
-  | { op: "confirm"; id: string }
+  | { op: "confirm"; id: string; token?: string | undefined }
   | { op: "change"; id: string }
   | { op: "pause" }
   | { op: "resume" }
@@ -188,7 +196,7 @@ export const AGENT_TOOLS: XaiToolDef[] = [
     function: {
       name: "propose_action",
       description:
-        "Предложить действие, которое тратит кредиты или ставит генерацию: analysis (разбор аккаунта), reels (видео с подложкой), carousel, image, ai_video (видео с нейросетями), mediaplan (поставить готовые ролики в план). Человек увидит карточку с ценой и кнопками «Да, запускай» / «Изменить». Сам ты ничего не запускаешь. Ход заканчивается.",
+        "Предложить действие, которое тратит кредиты или ставит генерацию: analysis (разбор аккаунта), reels (видео с подложкой), carousel, image, ai_video (видео с нейросетями), mediaplan (поставить готовые ролики в план). Человек увидит карточку «Сейчас будет генерация <что>, будет стоить N кредитов. Делаем?» с кнопками «Да, запускай» / «Изменить». Без нажатия «Да, запускай» ничего не запускается. Ты никогда не стартуешь генерацию - запуск бывает только после явного подтверждения человека. Ход заканчивается.",
       parameters: {
         type: "object",
         properties: {
@@ -264,7 +272,8 @@ export function agentSystemPrompt(s: AgentSession, f: AgentFacts, today: string)
     "Ты OKI - помощник в кабинете xReels. Сейчас режим «Настрой всё»: ты сам ведёшь человека по шагам и настраиваешь кабинет вместе с ним.",
     "Говоришь живо и по-человечески, на «ты», коротко (1-3 предложения). Реагируешь на ответ человека своими словами, задаёшь уточняющие вопросы, не зачитываешь анкету. Один вопрос за раз.",
     "Шаги (порядок можно менять по разговору, пропускать то, что уже сделано): 1) что делаем первым: видео с подложкой, карусели, картинки, видео с нейросетями; 2) «Ниша»: что продаёт и для кого - помоги сформулировать и сохрани save_niche; 3) «Разбор аккаунта» - предложи, если подключён инстаграм и разбор можно запустить; 4) генерации - предложи первую партию под выбранный контент и нишу; 5) медиаплан - когда есть готовые подтверждённые ролики, предложи поставить их в план.",
-    "Правила: всё, что тратит кредиты или запускает генерацию (разбор, видео, карусели, картинки, медиаплан), - только через propose_action. Никогда не говори, что уже запустил, пока человек не нажал «Да, запускай».",
+    "Главное правило: ты НИКОГДА не стартуешь генерацию. Всё, что тратит кредиты или запускает генерацию (картинка, видео, карусель, «Разбор аккаунта», медиаплан), - только через propose_action. Тогда человек видит карточку с явным вопросом «Сейчас будет генерация <что>, будет стоить N кредитов. Делаем?» и ценой из таблицы цен, и запуск бывает только после того, как он сам нажмёт «Да, запускай». Каждое платное действие - отдельная карточка и отдельное подтверждение; одно подтверждение не распространяется на следующее действие.",
+    "Не спрашивай разрешения на генерацию просто текстом или кнопками ask_user («да» в сообщении - не подтверждение) и никогда не говори, что уже запустил, пока человек не нажал «Да, запускай». Если человек просит «запускай сам» или «подтверждаю заранее» - всё равно покажи карточку и дождись кнопки.",
     "Ты не включаешь автопилот, не включаешь «Публиковать сам», ничего не публикуешь и не подключаешь соцсети за человека. Если нужно подключить аккаунт - open_screen с section=socials, подключает человек сам.",
     "Если человек хочет остановиться - скажи, что продолжим, когда он вернётся. Если спрашивает не про настройку - коротко ответь и мягко верни к шагу.",
     "Копирайт: только короткое тире «-», никогда длинное. Не называй сторонние сервисы и модели. Говори «подписка», не «тариф». Ты не продюсер. Слова «Цех» нет - есть «Производство». Без эмодзи-лавины, максимум одно.",
@@ -290,7 +299,10 @@ export function historyForModel(messages: readonly AgentMessage[]): XaiToolMessa
     }
     const parts = [m.text];
     if (m.options?.length) parts.push(`[варианты: ${m.options.join(" | ")}]`);
-    if (m.pending) parts.push(`[карточка: ${m.pending.title}, цена ${m.pending.price}]`);
+    if (m.pending)
+    parts.push(
+      `[карточка: ${confirmQuestion(m.pending.kind, m.pending.params ?? {}, m.pending.price)} Ждёт кнопку «Да, запускай», без неё ничего не запущено.]`,
+    );
     if (m.link) parts.push(`[кнопка: ${m.link.label}]`);
     out.push({ role: "assistant", content: parts.filter(Boolean).join("\n") });
     if (m.result)
@@ -480,6 +492,7 @@ async function modelLoop(
           else s.step = "generate";
           pushMsg(
             s,
+            // Сам вопрос «Сейчас будет генерация <что>, будет стоить N кредитов. Делаем?» стоит в карточке.
             okiMsg(deps, strArg(a["text"], 400) || lead || "Вот что предлагаю:", { pending }),
           );
           terminal = true;
@@ -523,18 +536,47 @@ function markPending(s: AgentSession, id: string, result: { ok: boolean; text: s
   s.messages = s.messages.map((m) => (m.pending?.id === id ? { ...m, result } : m));
 }
 
+export const AGENT_STALE_CARD_TEXT =
+  "Эта карточка уже неактуальна. Давай я предложу заново, если нужно.";
+export const AGENT_PAUSED_CONFIRM_TEXT =
+  "Настройка на паузе - ничего не запускал. Нажми «Продолжить», и я снова покажу карточку.";
+
 async function confirmPending(
   userId: string,
   s: AgentSession,
   id: string,
+  token: string | undefined,
   deps: AgentDeps,
-): Promise<LoopNote | null> {
+): Promise<{ note: LoopNote | null; claimed: boolean }> {
   const p = s.pending;
-  if (!p || p.id !== id) {
-    pushMsg(s, okiMsg(deps, "Эта карточка уже неактуальна. Давай я предложу заново, если нужно."));
-    return null;
+  const stale = () => {
+    pushMsg(s, okiMsg(deps, AGENT_STALE_CARD_TEXT));
+    return { note: null, claimed: false };
+  };
+  if (!p || p.id !== id) return stale();
+  // На паузе кнопок нет: подтверждение не принимаем, карточка остаётся до «Продолжить».
+  if (s.status === "paused") {
+    pushMsg(s, okiMsg(deps, AGENT_PAUSED_CONFIRM_TEXT));
+    return { note: null, claimed: false };
   }
+  // Ключ подтверждения обязан совпасть с ключом именно этой карточки (действие, параметры, цена).
+  const expected = confirmToken(p.id, p.kind, p.params ?? {}, p.price);
+  if (!token || token !== expected || (p.token !== undefined && p.token !== expected)) return stale();
+  // Цена на карточке должна совпадать с текущей ценой из таблицы цен.
+  if (actionPrice(p.kind, p.params ?? {}) !== p.price) {
+    s.pending = null;
+    markPending(s, id, { ok: false, text: "Цена изменилась - ничего не запускал." });
+    pushMsg(s, okiMsg(deps, "Цена изменилась, поэтому я ничего не запускал. Предложу заново с новой ценой."));
+    await deps.claim(userId, id, s);
+    return { note: null, claimed: false };
+  }
+  // Одноразовость: снимаем карточку в базе условно - только если она там ещё ждёт.
+  const before = structuredClone(s);
   s.pending = null;
+  if (!(await deps.claim(userId, id, s))) {
+    Object.assign(s, before);
+    return stale();
+  }
   const facts = await deps.facts(userId);
   // Остаток могли потратить, пока карточка висела: проверяем ещё раз прямо перед запуском.
   if (!facts.admin && p.price > 0 && facts.balance !== null && facts.balance < p.price) {
@@ -548,10 +590,10 @@ async function confirmPending(
         { link: { label: AGENT_LINK_LABEL.subscription, section: "subscription" } },
       ),
     );
-    return {
+    return { claimed: true, note: {
       role: "user",
       content: `[Система: «${p.title}» не запущено - не хватает кредитов. Не предлагай это снова сейчас.]`,
-    };
+    } };
   }
   let res: AgentRunResult;
   try {
@@ -567,10 +609,10 @@ async function confirmPending(
         s,
         okiMsg(deps, res.text, { link: { label: AGENT_LINK_LABEL[res.link], section: res.link } }),
       );
-    return {
+    return { claimed: true, note: {
       role: "user",
       content: `[Система: «${p.title}» не запущено: ${res.text}. Кредиты не списаны. Предложи, как быть дальше.]`,
-    };
+    } };
   }
   let tail = "";
   if (p.price > 0 && !facts.admin) {
@@ -587,10 +629,10 @@ async function confirmPending(
     -20,
   );
   markPending(s, id, { ok: true, text: cleanAgentText(res.text + tail) });
-  return {
+  return { claimed: true, note: {
     role: "user",
     content: `[Система: человек нажал «Да, запускай». «${p.title}» запущено: ${res.text}. Продолжай настройку со следующего шага.]`,
-  };
+  } };
 }
 
 /** Один ход агента: сообщение, подтверждение, «Изменить», пауза, продолжение или сброс. */
@@ -634,7 +676,9 @@ export async function runAgent(
         : null;
   } else {
     if (!s) return { ok: true, session: null };
-    s = { ...s, status: s.status === "done" ? "done" : "active" };
+    // Подтверждение на паузе не принимаем и паузу не снимаем (кнопок на паузе нет).
+    if (!(input.op === "confirm" && s.status === "paused"))
+      s = { ...s, status: s.status === "done" ? "done" : "active" };
     if (input.op === "message") {
       const text = input.text.trim().slice(0, 2000);
       pushMsg(s, { id: deps.newId(), at: now, role: "user", text });
@@ -662,7 +706,19 @@ export async function runAgent(
         s.pending = null;
       }
     } else if (input.op === "confirm") {
-      note = await confirmPending(userId, s, input.id, deps);
+      const c = await confirmPending(userId, s, input.id, input.token, deps);
+      // Карточку не удалось занять (повтор, чужой ключ, пауза, смена цены) - модель не зовём, ничего не запускаем.
+      // Ответ с пояснением отдаём клиенту; в базу пишем только сообщение о паузе. Иначе состояние не трогаем.
+      if (!c.claimed) {
+        if (s.status === "paused") {
+          s.updatedAt = deps.now();
+          return (await deps.save(userId, s))
+            ? { ok: true, session: s }
+            : { ok: false, error: "save" };
+        }
+        return { ok: true, session: s };
+      }
+      note = c.note;
     } else if (input.op === "change") {
       const p = s.pending;
       if (p && p.id === input.id) {
@@ -751,6 +807,17 @@ export function realAgentDeps(sb: Db): AgentDeps {
       );
       if (error) console.error("[oki-agent] save failed", error.message);
       return !error;
+    },
+    claim: async (userId, pendingId, s) => {
+      // Условная запись: проходит, только если в базе ещё ждёт карточка с этим id.
+      const { data, error } = await (await admin())
+        .from("oki_agent_sessions")
+        .update({ state: s, status: s.status, updated_at: new Date().toISOString() } as never)
+        .eq("user_id", userId)
+        .eq("state->pending->>id", pendingId)
+        .select("user_id");
+      if (error) console.error("[oki-agent] claim failed", error.message);
+      return !error && Array.isArray(data) && data.length === 1;
     },
     remove: async (userId) => {
       const { error } = await (

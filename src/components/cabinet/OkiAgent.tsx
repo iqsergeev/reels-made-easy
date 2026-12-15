@@ -16,6 +16,7 @@ import {
 } from "@/lib/oki-agent.functions";
 import {
   AGENT_STEPS,
+  confirmQuestion,
   priceLine,
   stepCaption,
   stepNumber,
@@ -157,7 +158,7 @@ export function useOkiAgent(
     canAnswer,
     seen,
     submit,
-    confirm: (id: string) => void call({ op: "confirm", id }),
+    confirm: (id: string, token: string) => void call({ op: "confirm", id, token }),
     change: (id: string) => void call({ op: "change", id }),
     pause: () => void call({ op: "pause" }),
     resume: () => void call({ op: "resume" }),
@@ -337,6 +338,9 @@ export function OkiAgentFeed({
                     data-testid="oki-agent-card"
                     data-kind={m.pending.kind}
                   >
+                    <div className="text-[13px] font-semibold" data-testid="oki-agent-question">
+                      {confirmQuestion(m.pending.kind, m.pending.params ?? {}, m.pending.price)}
+                    </div>
                     <div className="text-[13px] font-medium">{m.pending.title}</div>
                     {m.pending.details.map((d) => (
                       <div key={d} className="text-[13px] leading-snug text-muted-foreground">
@@ -382,7 +386,7 @@ export function OkiAgentFeed({
                             className={agentBtnMain}
                             data-testid="oki-agent-confirm"
                             disabled={agent.busy}
-                            onClick={() => agent.confirm(m.pending!.id)}
+                            onClick={() => agent.confirm(m.pending!.id, m.pending!.token)}
                           >
                             {AGENT_TEXT.confirm}
                           </button>

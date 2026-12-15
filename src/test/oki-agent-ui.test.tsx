@@ -71,7 +71,12 @@ describe("OkiAgent: лента агентного режима", () => {
     expect(yes.textContent).toBe("Да, запускай");
     expect(screen.getByTestId("oki-agent-change").textContent).toBe("Изменить");
     fireEvent.click(yes);
-    await waitFor(() => expect(act).toHaveBeenCalledWith({ op: "confirm", id: "p1" }));
+    await waitFor(() =>
+      expect(act).toHaveBeenCalledWith({ op: "confirm", id: "p1", token: s.pending!.token }),
+    );
+    expect(screen.getByTestId("oki-agent-question").textContent).toBe(
+      "Сейчас будет генерация 2 видео с подложкой, будет стоить 100 кредитов. Делаем?",
+    );
   });
 
   it("не хватает кредитов: вместо запуска - «Подписка»", () => {
