@@ -1227,15 +1227,17 @@ export function AssistantChat({
         onSelect={selectAccount}
         onConnect={() => onOpenSection?.("socials")}
       />
+      {/* 1.488: лента и плашка OKI в одном слое - плашка висит над лентой, отдельной полосы над перепиской нет. */}
+      <div className="relative flex min-h-0 flex-1 flex-col" data-testid="assistant-feed-wrap">
       {!empty && !booting && (
         <div
-          className="relative flex min-h-[48px] shrink-0 items-center justify-center px-4 pb-2 pt-2"
+          className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center px-4 pt-2"
           data-testid="assistant-header"
         >
           {/* Плавающая плашка сверху по центру: круглый знак OKI и имя. */}
           {!empty && (
             <div
-              className="chat-pill inline-flex min-h-10 max-w-[60%] items-center gap-2 rounded-full py-1 pl-1 pr-4 text-[15px] font-medium"
+              className="chat-pill pointer-events-auto inline-flex min-h-10 max-w-[60%] items-center gap-2 rounded-full py-1 pl-1 pr-4 text-[15px] font-medium"
               data-testid="assistant-pill"
             >
               <OkiFace
@@ -1257,7 +1259,7 @@ export function AssistantChat({
         data-testid="assistant-feed"
         className={cn(
           "flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain pb-4",
-          empty ? "px-0 pt-0" : "px-4 pt-4",
+          empty ? "px-0 pt-0" : "px-4 pt-14",
           // Пустой чат: стартовый блок занимает ровно высоту окна (cqh), приглашения OKI уходят ниже и не сдвигают его.
           empty && "[container-type:size]",
         )}
@@ -1726,6 +1728,7 @@ export function AssistantChat({
               )}
           </div>
         </div>
+      </div>
       </div>
       {!empty && !booting && (
         <div
