@@ -92,14 +92,14 @@ export function AssemblyDemo() {
     const copy = copyFromContent(c);
 
     let time = reduced ? reducedStillTime() : 0;
-    let playing = !reduced;
+    let playing = false;
     let wantedPlaying = !reduced;
-    let visible = true;
+    let visible = false;
     let lastFrame = 0;
     let anchorTime = 0;
     let anchorClock = performance.now() / 1000;
     let raf = 0;
-    let framesReady = false;
+    let redrawId = 0;
     // Размер холста в CSS-пикселях: обновляет ResizeObserver, а не getBoundingClientRect в каждом кадре
     // (принудительный пересчёт вёрстки во время прокрутки давал подёргивания).
     let box: { w: number; h: number } | null = null;
@@ -166,6 +166,7 @@ export function AssemblyDemo() {
     const tick = (now: number) => {
       raf = 0;
       if (!visible) return;
+      if (!playing) return;
       if (!scrolling && now - lastFrame >= FRAME_INTERVAL_MS) {
         lastFrame = now;
         if (playing) time = (anchorTime + Math.max(0, now / 1000 - anchorClock)) % LOOP_DURATION_SEC;
@@ -174,7 +175,7 @@ export function AssemblyDemo() {
       raf = requestAnimationFrame(tick);
     };
     const startLoop = () => {
-      if (!raf && visible) raf = requestAnimationFrame(tick);
+      if (!raf && visible && playing) raf = requestAnimationFrame(tick);
     };
 
     canvas.__assemblySeek = (next: number) => {
@@ -187,17 +188,29 @@ export function AssemblyDemo() {
     canvas.__assemblyPlay = () => {
       wantedPlaying = true;
       setPlaying(true);
+      startLoop();
     };
     canvas.__assemblyGetTime = () => time;
 
-    // Подложки грузятся с повторами: при обрыве сети серые карточки не остаются навсегда.
-    const stopLoadingImages = loadBackingsWithRetry(BACKING_URLS, {
-      onUpdate: (loaded) => {
-        images = loaded;
-        framesReady = true;
-        paint();
-      },
-    });
+    // Не загружаем 30 подложек до показа сборки и не рисуем по кадру на каждое фото.
+    // Движущаяся сцена сама подхватит новые картинки в tick, для статичной хватит одного кадра.
+    let stopLoadingImages: (() => void) | undefined;
+    const updateScene = () => {
+      setPlaying(wantedPlaying);
+      if (!visible || document.hidden) return;
+      stopLoadingImages ??= loadBackingsWithRetry(BACKING_URLS, {
+        onUpdate: (loaded) => {
+          images = loaded;
+          if (!visible || document.hidden || playing || redrawId) return;
+          redrawId = requestAnimationFrame(() => {
+            redrawId = 0;
+            if (visible && !document.hidden && !playing) paint();
+          });
+        },
+      });
+      if (playing) startLoop();
+      else paint();
+    };
 
     const onResize = () => {
       const next = isMobileWidth();
@@ -214,8 +227,7 @@ export function AssemblyDemo() {
     const io = new IntersectionObserver(
       (entries) => {
         visible = entries[0]?.isIntersecting ?? true;
-        setPlaying(wantedPlaying);
-        if (visible) startLoop();
+        updateScene();
       },
       // Только пока блок реально виден: запас по краям заставлял тяжёлый холст рисоваться на соседних экранах
       // (первом и «Галерее»), и прокрутка к ним и от них дёргалась. Последний кадр холст хранит сам.
@@ -223,29 +235,22 @@ export function AssemblyDemo() {
     );
     io.observe(canvas);
 
-    const onVisibility = () => setPlaying(wantedPlaying);
-
-    document.addEventListener("visibilitychange", onVisibility);
+    document.addEventListener("visibilitychange", updateScene);
     window.addEventListener("resize", onResize);
     window.addEventListener("scroll", onScroll, { passive: true });
-    if (reduced) {
-      time = reducedStillTime();
-      paint();
-    }
-    syncClock();
-    startLoop();
     return () => {
       cancelAnimationFrame(raf);
+      cancelAnimationFrame(redrawId);
       io.disconnect();
       ro?.disconnect();
       window.removeEventListener("scroll", onScroll);
       window.clearTimeout(scrollTimer);
-      document.removeEventListener("visibilitychange", onVisibility);
+      document.removeEventListener("visibilitychange", updateScene);
       window.removeEventListener("resize", onResize);
       delete canvas.__assemblySeek;
       delete canvas.__assemblyPlay;
       delete canvas.__assemblyGetTime;
-      stopLoadingImages();
+      stopLoadingImages?.();
     };
   }, [c]);
 

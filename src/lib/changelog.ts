@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.489",
+    date: "2026-12-15",
+    bullets: {
+      ru: ["Главная загружается легче: демонстрационные ролики подгружаются, когда ты до них прокручиваешь."],
+      en: ["The home page loads less upfront: demo videos load when you scroll to them."],
+    },
+  },
+  {
     version: "1.488",
     date: "2026-12-15",
     bullets: {

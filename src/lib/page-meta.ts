@@ -1,5 +1,4 @@
 import type { Lang } from "./lang-detect";
-import { LANDING_SLIDER_SHOTS, landingSliderSrc } from "./landing-slider";
 import { YOUTUBE_CUTS_ENABLED } from "@/lib/features";
 
 export const SITE_ORIGIN = "https://xreels.fun";
@@ -274,18 +273,5 @@ export function pageHead(
   ];
   if (extra?.noIndex) tags.push({ name: "robots", content: "noindex" });
   const links: Array<Record<string, string>> = [{ rel: "canonical", href: canonical }];
-  // Картинки слайдера на главной: первая с высоким приоритетом, остальные тоже в preload,
-  // чтобы смена вкладки не ждала загрузки.
-  // Первую картинку браузер и так предзагружает из-за fetchPriority="high" на <img>.
-  if (page === "home") {
-    links.push(
-      ...LANDING_SLIDER_SHOTS.slice(1).map((name) => ({
-        rel: "preload",
-        as: "image",
-        href: landingSliderSrc(name),
-        type: "image/webp",
-      })),
-    );
-  }
   return { meta: tags, links };
 }
