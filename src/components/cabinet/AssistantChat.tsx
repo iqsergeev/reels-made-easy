@@ -1769,7 +1769,10 @@ export function AssistantChat({
             </button>
           )}
           <div className="mx-auto w-full max-w-[760px]">
-            <McpStatusBadge className="mb-1.5" onOpen={() => onOpenSection?.("mcp")} />
+            <div className="mb-1 flex min-w-0 flex-wrap items-center justify-between gap-x-2">
+              <ChatModelPicker value={aiModel} onChange={setAiModel} />
+              <McpStatusBadge onOpen={() => onOpenSection?.("mcp")} />
+            </div>
             {composer(false)}
           </div>
         </div>
