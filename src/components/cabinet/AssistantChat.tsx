@@ -1091,6 +1091,15 @@ export function AssistantChat({
   };
   const hasText = Boolean(text.trim()) || attachments.length > 0;
 
+  const openVideoPicker = () => {
+    // The existing upload input lives in the active composer's form, not in another chat.
+    const input = inputRef.current?.form?.querySelector<HTMLInputElement>(
+      '[data-testid="chat-attach-input-video"]',
+    );
+    input?.click();
+  };
+
+
   const attachStrip =
     attachments.length > 0 ? (
       <div
@@ -1349,6 +1358,15 @@ export function AssistantChat({
                 >
                   <button
                     type="button"
+                    data-testid="assistant-start-add-video"
+                    onClick={openVideoPicker}
+                    disabled={uploadingAttachment}
+                    className={starterChip}
+                  >
+                    <span className="min-w-0 truncate">{S.plus}</span>
+                  </button>
+                  <button
+                    type="button"
                     data-testid="assistant-start-unpack"
                     onClick={onOpenAnalysis ?? unpack.open}
                     className={starterChip}
@@ -1473,9 +1491,7 @@ export function AssistantChat({
               }}
               onPrompt={(key: FirstRunPrompt) => send(FIRST_RUN_RU.prompts[key])}
               onUpload={() => {
-                const input = document.querySelector<HTMLInputElement>('[data-testid="chat-attach-input-video"]');
-                if (input) input.click();
-                else send(FIRST_RUN_RU.prompts.upload);
+                openVideoPicker();
               }}
             />
           </div>
