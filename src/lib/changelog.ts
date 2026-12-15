@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.486",
+    date: "2026-12-15",
+    bullets: {
+      ru: ["Если сайт обновился, пока вкладка была открыта, раздел больше не падает на «Страница не загрузилась»: страница сама обновится один раз."],
+      en: ["If the site updates while your tab is open, a section no longer fails with «This page didn't load»: the page reloads once by itself."],
+    },
+  },
+  {
     version: "1.485",
     date: "2026-12-15",
     bullets: {
