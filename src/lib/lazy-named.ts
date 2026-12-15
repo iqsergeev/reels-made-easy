@@ -1,4 +1,5 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
+import { reloadOnceOnChunkError } from "./chunk-reload";
 
 /**
  * React.lazy для именованного экспорта: разделы кабинета, которых нет на первом экране («Цех»),
@@ -15,7 +16,15 @@ export function lazyNamed<M extends Record<K, ComponentType<any>>, K extends key
       pending = null;
       throw e;
     }));
-  const Comp = lazy(async () => ({ default: (await once())[key] })) as LazyExoticComponent<M[K]> & {
+  // Чанк раздела пропал после выкатки (вкладка открыта на старой сборке) - одна перезагрузка вместо экрана ошибки (1.486).
+  const Comp = lazy(async () => {
+    try {
+      return { default: (await once())[key] };
+    } catch (e) {
+      if (reloadOnceOnChunkError(e)) return new Promise<never>(() => {});
+      throw e;
+    }
+  }) as LazyExoticComponent<M[K]> & {
     preload: () => Promise<unknown>;
   };
   Comp.preload = () => once().catch(() => undefined);

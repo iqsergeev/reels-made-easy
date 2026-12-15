@@ -27,6 +27,7 @@ import { resolveRequestPathname } from "@/lib/request-path";
 import { fixedLangForPath } from "@/lib/guides-lang";
 import { BootGate, BootLoaderShell } from "@/components/cabinet/BootLoader";
 import { ConnectivityGate } from "@/components/Connectivity";
+import { installChunkReload, reloadOnceOnChunkError } from "@/lib/chunk-reload";
 
 function NotFoundComponent() {
   const t = ERROR_COPY[useLang().lang];
@@ -55,6 +56,8 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
   const t = ERROR_COPY[useLang().lang];
   useEffect(() => {
+    // Старая вкладка после выкатки: чанка уже нет - перезагружаем один раз, экран ошибки не показываем (1.486).
+    if (reloadOnceOnChunkError(error)) return;
     releaseBoot();
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
@@ -163,6 +166,7 @@ function RootComponent() {
   // Реферальная ссылка (?ref=…): запоминаем код до регистрации, на вид страницы не влияет.
   useEffect(() => {
     captureRefFromLocation();
+    installChunkReload();
   }, []);
   // Клавиатура на телефоне: поле ввода стоит над ней, а не посреди экрана.
   useVisualViewportVars(useRouterState({ select: (st) => st.location.pathname }));
