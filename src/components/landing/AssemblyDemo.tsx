@@ -12,6 +12,7 @@ import {
 } from "@/lib/assembly-demo";
 import { useContent } from "@/lib/landing-content";
 import { drawAssemblyScene } from "@/components/landing/assembly-scene";
+import { loadBackingsWithRetry } from "@/lib/assembly-backings";
 
 const BACKING_MODULES = import.meta.glob("@/assets/assembly/back-*.jpg", {
   eager: true,
@@ -189,23 +190,14 @@ export function AssemblyDemo() {
     };
     canvas.__assemblyGetTime = () => time;
 
-    const loadImages = () => {
-      Promise.all(
-        BACKING_URLS.map(
-          (src) =>
-            new Promise<HTMLImageElement | null>((resolve) => {
-              const img = new Image();
-              img.onload = () => resolve(img);
-              img.onerror = () => resolve(null);
-              img.src = src;
-            }),
-        ),
-      ).then((loaded) => {
-        images = loaded.filter(Boolean);
+    // Подложки грузятся с повторами: при обрыве сети серые карточки не остаются навсегда.
+    const stopLoadingImages = loadBackingsWithRetry(BACKING_URLS, {
+      onUpdate: (loaded) => {
+        images = loaded;
         framesReady = true;
         paint();
-      });
-    };
+      },
+    });
 
     const onResize = () => {
       const next = isMobileWidth();
@@ -236,7 +228,6 @@ export function AssemblyDemo() {
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("resize", onResize);
     window.addEventListener("scroll", onScroll, { passive: true });
-    loadImages();
     if (reduced) {
       time = reducedStillTime();
       paint();
@@ -254,6 +245,7 @@ export function AssemblyDemo() {
       delete canvas.__assemblySeek;
       delete canvas.__assemblyPlay;
       delete canvas.__assemblyGetTime;
+      stopLoadingImages();
     };
   }, [c]);
 
