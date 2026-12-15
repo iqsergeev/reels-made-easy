@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Check, Copy, Download, FileDown, FolderDown, Loader2, Pencil, Send } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -7,6 +7,7 @@ import {
   ANGLE_LABELS,
   SLIDES_DEFAULT,
   docFromPlan,
+  flowDoc,
   nextDesign,
   type AngleId,
   type CarouselAnswers,
@@ -18,6 +19,15 @@ import {
 } from "@/lib/carousel";
 import { carouselAiAccess, planCarousel, saveCarousel, startCarouselBackgrounds, updateCarousel } from "@/lib/carousel.functions";
 import { BgProgress, SlideCanvas, SlideEditDialog, copyText, runExport, useCarouselBackgrounds } from "./CarouselParts";
+import { CarouselFlowEditor } from "./CarouselFlowEditor";
+import type { FlowMode } from "@/lib/carousel-flow";
+import { fallbackFlowText, flowSpecFrom } from "@/lib/carousel-flow-plan";
+
+/** Карточки «с продолжением» (1.487): обложка-пример рисуется тем же кодом, что и настоящие слайды. */
+const FLOW_CARDS: { mode: FlowMode; title: string; body: string }[] = [
+  { mode: "code", title: "Код по слайдам", body: "Код в окне редактора продолжается со слайда на слайд." },
+  { mode: "text", title: "Текст с продолжением", body: "Длинная мысль, которую дочитывают до конца." },
+];
 
 /** Готовые сценарии: карточка открывает чат карусели с выбранным подходом. */
 export const CAROUSEL_TEMPLATES: { id: string; angle: AngleId; title: string; body: string; topic?: string }[] = [
@@ -84,6 +94,16 @@ function useTicker(on: boolean, max: number, ms: number) {
  * подпись к посту, архив и PDF. Готовая карусель сохраняется в «Готовый контент».
  */
 export function CarouselEditor({ onOpenReady }: { onOpenReady: () => void }) {
+  const [flowMode, setFlowMode] = useState<FlowMode | null>(null);
+  const flowSamples = useMemo(
+    () =>
+      FLOW_CARDS.map((c) => {
+        const a = { mode: c.mode, topic: c.mode === "code" ? "Контент" : "Рилс", own: "", notes: "", slidesCount: 5, style: c.mode === "code" ? ("terminal" as const) : ("paper" as const) };
+        const t = fallbackFlowText(a);
+        return flowDoc(flowSpecFrom(a, { ...t, title: c.title }), { topic: "", caption: "", username: "", showNumbers: true });
+      }),
+    [],
+  );
   const [phase, setPhase] = useState<Phase>("templates");
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [q, setQ] = useState(0);
@@ -231,10 +251,26 @@ export function CarouselEditor({ onOpenReady }: { onOpenReady: () => void }) {
   const previewDoc: CarouselDoc | null = plan ? docFromPlan(a, plan, design) : null;
   const key = QUESTIONS[q]!;
 
+  if (flowMode) return <CarouselFlowEditor mode={flowMode} onBack={() => setFlowMode(null)} onOpenReady={onOpenReady} />;
+
   if (phase === "templates")
     return (
       <section className="min-w-0" data-testid="carousel-templates">
-        <p className="text-[14px] text-muted-foreground">Выбери сценарий - откроется чат, где соберём карусель по шагам.</p>
+        <p className="text-[13px] font-semibold">С продолжением</p>
+        <ul className="mt-2 grid grid-cols-2 gap-2 lg:grid-cols-3 lg:gap-3" data-testid="carousel-flow-cards">
+          {FLOW_CARDS.map((c, i) => (
+            <li key={c.mode} className="min-w-0">
+              <button type="button" onClick={() => setFlowMode(c.mode)} className="flex size-full min-w-0 cursor-pointer flex-col gap-2 rounded-2xl border border-border bg-card p-2 text-left hover:border-foreground/30" data-testid={"carousel-flow-" + c.mode}>
+                <span className="block w-full overflow-hidden rounded-xl">
+                  <SlideCanvas doc={flowSamples[i]!} index={c.mode === "code" ? 1 : 0} scale={0.2} />
+                </span>
+                <span className="block px-0.5 text-[13px] font-semibold leading-tight">{c.title}</span>
+                <span className="block px-0.5 text-[12px] leading-snug text-muted-foreground">{c.body}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-5 text-[14px] text-muted-foreground">Или выбери сценарий - откроется чат, где соберём карусель по шагам.</p>
         <ul className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-3 lg:gap-3">
           {CAROUSEL_TEMPLATES.map((tpl, i) => (
             <li key={tpl.id} className="min-w-0">
