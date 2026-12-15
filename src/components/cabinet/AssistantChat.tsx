@@ -92,6 +92,8 @@ import {
 import { listOkiConversations } from "@/lib/oki-conversations.functions";
 import { startOkiConversation } from "@/lib/oki-new-chat";
 import { ChatUnpackFeed, useChatUnpack } from "./ChatUnpack";
+import { OkiAgentFeed, useOkiAgent } from "./OkiAgent";
+import { isAgentTrigger } from "@/lib/oki-agent";
 import { okiBlockFromText, okiBlockText, type OkiBlock } from "@/lib/oki-gate";
 import { okiBillingLine, okiNoCreditsDetails } from "@/lib/credits";
 import { BOT_CARD, USER_BUBBLE } from "./chat-bubbles";
@@ -322,6 +324,8 @@ export function AssistantChat({
   const [aiModel, setAiModel] = useChatAiModel();
   /** «Пройти распаковку» прямо в чате: те же вопросы и сохранение, что в разделе «Распаковка». */
   const unpack = useChatUnpack(lang === "en" ? "en" : "ru");
+  // Агентный режим «Оки, настрой всё» (oki-agent.ts): своя лента под разговором, сессия на сервере.
+  const agent = useOkiAgent();
   const [allTurns, setTurns] = useState<AssistantTurn[]>(initialTurns ?? []);
   /**
    * Сохранённая лента уже пришла с сервера. До этого не рисуем ни пустой стартовый экран, ни поле ввода:
@@ -686,6 +690,20 @@ export function AssistantChat({
   // если до изменения пользователь был внизу: иначе после выезда клавиатуры видно старые сообщения или пустоту.
   const stickToEndRef = useRef(true);
   const lastScrollTopRef = useRef(0);
+  // Лента агентного режима («Настрой всё») тоже держится внизу, даже когда обычных сообщений ещё нет.
+  const agentVisibleRef = useRef(false);
+  agentVisibleRef.current = agent.visible || agent.paused;
+  const agentCount = (agent.session?.messages.length ?? 0) + (agent.busy ? 1 : 0) + (agent.pendingText ? 1 : 0) + (agent.paused ? 1000 : 0);
+  useEffect(() => {
+    const el = feedRef.current;
+    if (!el || !(agent.visible || agent.paused)) return;
+    // Пауза убирает шапку настройки и сдвигает ленту - строку «Продолжить» показываем всегда.
+    if (agent.paused) stickToEndRef.current = true;
+    if (!stickToEndRef.current) return;
+    if (typeof el.scrollTo === "function") el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    else el.scrollTop = el.scrollHeight;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [agentCount]);
   useEffect(() => {
     const el = feedRef.current;
     if (!el) return;
@@ -702,7 +720,7 @@ export function AssistantChat({
     const pin = () => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
-        if (!stickToEndRef.current || turnsRef.current === 0) return;
+        if (!stickToEndRef.current || (turnsRef.current === 0 && !agentVisibleRef.current)) return;
         el.scrollTop = el.scrollHeight;
         lastScrollTopRef.current = el.scrollTop;
       });
@@ -747,7 +765,7 @@ export function AssistantChat({
       return;
     }
     const own = value === undefined ? attachments : [];
-    if ((!typed && own.length === 0) || busy || unpack.busy !== null) return;
+    if ((!typed && own.length === 0) || busy || unpack.busy !== null || agent.busy) return;
     if (value === undefined && uploadingAttachment) return;
     const lines = own.map((a) => attachmentLine(a, A.attach.attached));
     // Ссылки на вложения не режем лимитом текста: обрезаем только набранный текст.
@@ -762,6 +780,12 @@ export function AssistantChat({
     // Идёт распаковка в чате: сообщение - ответ на вопрос OKI, а не вопрос помощнику.
     if (unpack.canAnswer && own.length === 0) {
       unpack.submit(v);
+      return;
+    }
+    // «Оки, настрой всё» (и любые ответы, пока идёт настройка) - в агентный режим, обычный чат не трогаем.
+    if (own.length === 0 && !unpack.active && (agent.canAnswer || isAgentTrigger(v))) {
+      stickToEndRef.current = true;
+      agent.submit(v);
       return;
     }
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -865,7 +889,7 @@ export function AssistantChat({
     saveChatAccountChoice(id);
   };
 
-  const empty = historyLoaded && !switching && turns.length === 0 && !unpack.active;
+  const empty = historyLoaded && !switching && turns.length === 0 && !unpack.active && !agent.visible && !agent.paused;
   // Макет: ответы на вопросы, заданные в этой сессии, печатаются машинкой; история из памяти - сразу целиком.
   // 1.479: машинкой печатается только ответ, пришедший на этом показе ленты и ни разу не напечатанный раньше.
   // История, возврат в чат, смена вкладки и перерисовка - текст сразу целиком (см. chat-typed.ts).
@@ -879,7 +903,7 @@ export function AssistantChat({
   const okiCallState = useOkiVoiceCallState();
   // Лицо OKI в плашке и на старте: в разговоре - состояние голоса, иначе пока готовит ответ - точки, в покое - глаза.
   const pillState: OkiFaceState =
-    okiCallState ?? (busy || unpack.busy !== null || turns.some((x) => x.pending) ? "thinking" : "idle");
+    okiCallState ?? (busy || agent.busy || unpack.busy !== null || turns.some((x) => x.pending) ? "thinking" : "idle");
   // Поле по центру - только на пустом чате (стартовый экран). Есть хоть одно сообщение - поле закреплено внизу,
   // лента прокручивается над ним и ничего не перекрывает (1.388: убран переезд в центр у верха ленты).
 
@@ -1641,6 +1665,22 @@ export function AssistantChat({
               onFillInput={insertLine}
               onOpenSection={onOpenSection}
               onOpenSubscription={() => onOpenSection?.("subscription")}
+            />
+            <OkiAgentFeed
+              agent={agent}
+              compact={turns.length > 0}
+              onOpenSection={(id) => (id === "analysis" ? (onOpenAnalysis ? onOpenAnalysis() : onOpenSection?.("unpack")) : onOpenSection?.(id))}
+              renderBlock={(b) => (
+                <OkiBlockCard
+                  kind={b.kind}
+                  details={okiNoCreditsDetails(b.account, lang === "en" ? "en" : "ru")}
+                  text={okiBlockText(b.kind, lang === "en" ? "en" : "ru")}
+                  labels={A.block}
+                  onPick={() => (onPickSubscription ? onPickSubscription() : onOpenSection?.("subscription"))}
+                  onMore={() => onOpenSection?.("subscription")}
+                  onSetup={() => onOpenSection?.("mcp")}
+                />
+              )}
             />
             {/* Пока на экране приглашение OKI на память, подсказку «Давай начнём с памяти» не показываем (1.237). */}
             {hint && !unpack.active && !(oki && hint.id === "direction") && !turns.some((x) => x.pending) && (

@@ -61,13 +61,13 @@ const history = [
 ];
 
 describe("1.479: стартовый экран для новичка", () => {
-  it("нет приветствия, есть 4 подсказки и «Разбор аккаунта»; подсказка кладёт текст в поле, не отправляя", async () => {
+  it("нет приветствия, есть 5 подсказок (с «Настрой всё за меня») и «Разбор аккаунта»; подсказка кладёт текст в поле, не отправляя", async () => {
     const { onReady } = wrap();
     await waitFor(() => expect(onReady).toHaveBeenCalled());
     expect(screen.queryByTestId("assistant-greeting")).toBeNull();
     const starters = screen.getAllByTestId("assistant-starter");
     expect(starters.map((b) => b.textContent)).toEqual(ru.assistantChat.start.starters.map((s) => s.label));
-    expect(screen.getByTestId("assistant-start-chips").querySelectorAll("button").length).toBe(5);
+    expect(screen.getByTestId("assistant-start-chips").querySelectorAll("button").length).toBe(6);
     fireEvent.click(starters[1]!);
     expect((screen.getByTestId("assistant-input") as HTMLTextAreaElement).value).toBe(ru.assistantChat.start.starters[1]!.text);
     expect(ask).not.toHaveBeenCalled();

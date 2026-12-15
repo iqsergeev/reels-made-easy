@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.484",
+    date: "2026-12-15",
+    bullets: {
+      ru: [
+        "Напиши OKI «Настрой всё» - он сам проведёт по шагам: что делаем первым, «Ниша», разбор аккаунта, первые генерации и медиаплан.",
+        "Всё, что тратит кредиты, OKI запускает только после твоего «Да, запускай» - с ценой и остатком в карточке.",
+        "Настройку можно поставить на паузу, продолжить с того же места или сбросить.",
+      ],
+      en: [
+        "Tell OKI «Set everything up» and it walks you through the steps: what to make first, niche, account analysis, first generations and the media plan.",
+        "Anything that uses credits starts only after your «Yes, go» - with the price and balance on the card.",
+        "You can pause the setup, continue where you left off or reset it.",
+      ],
+    },
+  },
+  {
     version: "1.483",
     date: "2026-12-15",
     bullets: {

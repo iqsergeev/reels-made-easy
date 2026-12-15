@@ -16,7 +16,7 @@ import type { DebitResult } from "./credits.server";
 import type { CreditPlan } from "./credits";
 import type { HelpBilling } from "./cabinet-help";
 
-export type UsageLedgerKind = "oki_chat" | "oki_voice" | "oki_sales" | "oki_greeting" | "oki_memory" | "mcp_hooks" | "other";
+export type UsageLedgerKind = "oki_chat" | "oki_voice" | "oki_sales" | "oki_greeting" | "oki_memory" | "oki_agent" | "mcp_hooks" | "other";
 
 /** Метки вызовов, за которые берём деньги в чате OKI. */
 export const OKI_BILLABLE_CALL_KINDS: readonly string[] = ["chat-help", "chat-plan", "voice", "voice-stream"];
@@ -27,6 +27,8 @@ export function ledgerKindFor(callKind: string, fallback: UsageLedgerKind = "oth
   if (callKind === "chat-plan") return "oki_sales";
   if (callKind === "chat-greeting") return "oki_greeting";
   if (callKind === "oki-memory") return "oki_memory";
+  // Агентный режим «Оки, настрой всё» (oki-agent.server.ts).
+  if (callKind === "oki-agent") return "oki_agent";
   return fallback;
 }
 
@@ -111,6 +113,14 @@ const realDeps: BillingDeps = {
 };
 
 let deps: BillingDeps = realDeps;
+
+/**
+ * Списать цену действия агентного режима OKI («Настрой всё»: разбор, генерации) после «Да, запускай».
+ * Тот же атомарный debit_user_credits, что у ответа OKI: все списания кредитов идут через этот модуль.
+ */
+export async function debitAgentAction(userId: string, amount: number, reason: string): Promise<DebitResult> {
+  return deps.debit(userId, amount, reason);
+}
 
 /** Только для тестов. */
 export function __setBillingTestDeps(d: Partial<BillingDeps> | null): void {

@@ -70,8 +70,8 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     expect(screen.queryByTestId("assistant-start-subtitle")).toBeNull();
     expect(screen.getByTestId("assistant-start-unpack").textContent).toContain("Разбор аккаунта");
     expect(screen.queryByTestId("assistant-start-video")).toBeNull();
-    // 1.479: под полем - «Разбор аккаунта» и 4 подсказки для новичка.
-    expect(screen.getByTestId("assistant-start-chips").querySelectorAll("button").length).toBe(5);
+    // 1.479: под полем - «Разбор аккаунта» и подсказки для новичка (1.484: пятая - «Настрой всё за меня»).
+    expect(screen.getByTestId("assistant-start-chips").querySelectorAll("button").length).toBe(6);
     expect(screen.getByTestId("assistant-input")).toBeTruthy();
     const all = screen.getByTestId("assistant-chat").textContent ?? "";
     expect(all).not.toMatch(/Шаг \d|чем занимаешься/i);

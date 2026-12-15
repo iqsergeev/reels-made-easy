@@ -672,6 +672,7 @@ export const en: CabinetDict = {
         { label: "10 reel ideas", text: "Come up with 10 reel ideas about my work" },
         { label: "What is a backdrop?", text: "What is a backdrop and why do I need it?" },
         { label: "Where do I start?", text: "I'm new here. Where do I start?" },
+        { label: "Set everything up", text: "OKI, set everything up for me" },
       ],
       plus: "Add a video",
       chipsLabel: "Quick actions",

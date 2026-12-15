@@ -117,7 +117,15 @@ export const createGeneration = createServerFn({ method: "POST" })
       })
       .parse(d),
   )
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }) => createGenerationFor(context.userId, data));
+
+/** Запуск генерации от имени человека (редактор «Моего контента» и агентный режим OKI). */
+export async function createGenerationFor(
+  userId: string,
+  data: { model: (typeof MODEL_IDS)[number]; prompt: string; aspect: string; params: ContentParams },
+) {
+  const context = { userId };
+  {
     const model = contentModel(data.model);
     if (model.later) return { ok: false as const, error: "later" as const };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -190,7 +198,8 @@ export const createGeneration = createServerFn({ method: "POST" })
       items.push(toItem(r));
     }
     return { ok: true as const, item: items[0]!, items, stub: false };
-  });
+  }
+}
 
 export const setGeneratedHidden = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

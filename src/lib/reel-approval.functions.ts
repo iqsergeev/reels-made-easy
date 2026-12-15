@@ -88,7 +88,15 @@ export const planReels = createServerFn({ method: "POST" })
       })
       .parse(d),
   )
-  .handler(async ({ data, context }): Promise<PlanReelsResult> => {
+  .handler(async ({ data, context }): Promise<PlanReelsResult> => planReelsFor(context.userId, data));
+
+/** То же «В план» от имени человека (кнопка в «Медиаплане» и агентный режим OKI). */
+export async function planReelsFor(
+  userId: string,
+  data: { outputIds: string[]; mode: "nearest" | "at"; at?: string | undefined },
+): Promise<PlanReelsResult> {
+  const context = { userId };
+  {
     const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
     const admin = rawAdmin as unknown as SupabaseClient;
     const { data: batches, error: batchError } = await admin
@@ -173,4 +181,5 @@ export const planReels = createServerFn({ method: "POST" })
       if (row) placements.push({ outputId: row.id, scheduledFor: row.scheduled_for });
     }
     return { ok: true, placements };
-  });
+  }
+}

@@ -102,7 +102,14 @@ async function aiPlan(a: CarouselAnswers, userId: string, niche: string): Promis
 export const planCarousel = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => answersSchema.parse(d))
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }) => planCarouselFor(context.supabase as unknown as ProfilesReader, context.userId, data));
+
+type ProfilesReader = { from: (t: "profiles") => { select: (c: string) => { eq: (k: string, v: string) => { maybeSingle: () => PromiseLike<{ data: unknown }> } } } };
+
+/** План текста карусели от имени человека (экран «Карусель» и агентный режим OKI). */
+export async function planCarouselFor(db: ProfilesReader, userId: string, data: CarouselAnswers) {
+  const context = { supabase: db, userId };
+  {
     let niche = "";
     try {
       const { data: p } = await context.supabase.from("profiles").select("brief_product, brief_audience").eq("user_id", context.userId).maybeSingle();
@@ -114,7 +121,8 @@ export const planCarousel = createServerFn({ method: "POST" })
     const ai = await aiPlan(data, context.userId, niche);
     const plan = ai ?? fallbackPlan(data);
     return { ok: true as const, plan, ai: Boolean(ai) };
-  });
+  }
+}
 
 const docSchema = z.object({ doc: z.unknown() });
 
@@ -126,7 +134,13 @@ function moscowDayStartIso(now = Date.now()): string {
 export const saveCarousel = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => docSchema.parse(d))
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }) => saveCarouselFor(context.userId, data.doc));
+
+/** Сохранить карусель от имени человека (дневной лимит тот же). */
+export async function saveCarouselFor(userId: string, rawDoc: unknown) {
+  const data = { doc: rawDoc };
+  const context = { userId };
+  {
     const parsed = normalizeDoc(data.doc);
     if (!parsed) return { ok: false as const, error: "invalid" as const };
     const doc: CarouselDoc = { ...parsed, format: "designer", bgIds: [] };
@@ -157,7 +171,8 @@ export const saveCarousel = createServerFn({ method: "POST" })
       return { ok: false as const, error: "save" as const };
     }
     return { ok: true as const, id: (row as { id: string }).id, doc };
-  });
+  }
+}
 
 export const updateCarousel = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
