@@ -740,8 +740,8 @@ export function AssistantChat({
 
   const send = (value?: string) => {
     const typed = (value ?? text).trim();
-    // Первый запуск, шаг 1: «подключить», «аккаунт», «начать» открывают экран подключения.
-    if (value === undefined && firstRunRef.current?.step === 1 && accounts.length === 0 && isFirstRunKeyword(typed)) {
+    // Первый запуск, шаг 1: только явная команда без вложений открывает экран подключения.
+    if (value === undefined && attachments.length === 0 && firstRunRef.current?.step === 1 && accounts.length === 0 && isFirstRunKeyword(typed)) {
       setText("");
       onOpenSection?.("socials");
       return;
