@@ -678,7 +678,7 @@ export const en: CabinetDict = {
       chipVideo: "Drop your video",
       chipUnpack: "Account analysis",
       chipCalendar: "Open the calendar",
-      pathHint: "The order is simple: first memory - I build your profile, then backing videos in the Workshop - reels are built on them.",
+      pathHint: "Start with a video from your gallery. An account analysis can help choose a hook, but you do not need one to make your first reel.",
       planTitle: (price: string) => `xReels subscription - ${price} a month`,
       planText: (n: number) =>
         `Unlimited builds, autopilot and calendar publishing. Without a subscription - up to ${n} clips, one headline or scenario per clip.`,
