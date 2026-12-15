@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.485",
+    date: "2026-12-15",
+    bullets: {
+      ru: [
+        "В «Производстве» на телефоне карточки «Видео с нейросетями» и «Экспертное видео» теперь во всю ширину, как «Карусели» - без пустых мест.",
+        "В «Статистике» и «В тренде» плашка «Раздел в разработке. Скоро откроем» стоит по центру экрана и не уезжает при прокрутке.",
+      ],
+      en: [
+        "In «Production» on the phone, the «Video with neural networks» and «Expert video» cards are now full width like «Carousels», with no empty gaps.",
+        "In «Statistics» and «Trending», the «Section in development. Opening soon» label stays centered on the screen while you scroll.",
+      ],
+    },
+  },
+  {
     version: "1.484",
     date: "2026-12-15",
     bullets: {
