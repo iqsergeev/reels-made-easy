@@ -14,7 +14,12 @@ const api = vi.hoisted(() => ({
   fillWorkshopDrafts: vi.fn(),
   generateHookPreview: vi.fn(),
   prepareMemory: vi.fn(),
-  getWorkshopScenario: vi.fn(async () => ({ available: false, enabled: false })),
+  getWorkshopScenario: vi.fn(async () => ({
+    available: false,
+    enabled: false,
+    unpacked: false,
+    samplesOk: true,
+  })),
   setWorkshopScenario: vi.fn(async () => ({ ok: true })),
   makeScenarioDrafts: vi.fn(),
   regenerateScenarioDraft: vi.fn(),
@@ -51,7 +56,9 @@ import type { WorkshopDraft } from "@/lib/workshop-drafts";
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
-  api.getWorkshopScenario.mockImplementation(async () => ({ available: false, enabled: false }));
+  api.getWorkshopScenario.mockImplementation(async () => ({
+    available: false, enabled: false, unpacked: false, samplesOk: true,
+  }));
 });
 
 const d = (p: Partial<WorkshopDraft> = {}): WorkshopDraft => ({
@@ -152,9 +159,9 @@ describe("WorkshopDrafts", () => {
       { id: "coffee", platform: "instagram", username: "coffee" },
       { id: "other", platform: "instagram", username: "other" },
     ] });
-    fireEvent.click(screen.getByText("Черновик из Памяти"));
     const picker = screen.getByTestId("production-author-account");
     fireEvent.change(picker, { target: { value: "coffee" } });
+    fireEvent.click(screen.getByText("Черновик из Памяти"));
     fireEvent.click(screen.getByTestId("production-video-memory-prepare"));
     const draft = await screen.findByTestId("workshop-memory-headline") as HTMLTextAreaElement;
     expect(draft.value).toBe("Кофе: с чего начать?");
@@ -174,6 +181,96 @@ describe("WorkshopDrafts", () => {
     expect(api.addWorkshopDrafts.mock.calls[0]?.[0]?.data.items[0].hookText).toBe("Мой заголовок");
     expect(api.generateHookPreview).not.toHaveBeenCalled();
   });
+  it("uses the chosen Instagram and explicit brief in real Workshop, without reusing the other account's hooks", async () => {
+    api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
+    api.generateHookPreview.mockResolvedValue({ hooks: ["Кофе дома", "Утренний кофе", "Простой рецепт"], source: "ai" });
+    wrap(vi.fn(), vi.fn(), undefined, [backing], vi.fn(), {
+      authorAccounts: [
+        { id: "coffee", platform: "instagram", username: "coffee" },
+        { id: "garden", platform: "instagram", username: "garden" },
+        { id: "wrong", platform: "tiktok", username: "wrong" },
+      ],
+      brief: { ...EMPTY_BRIEF, notes: ["Наблюдения из старого скриншота"] },
+    });
+    const picker = screen.getByTestId("production-author-account");
+    expect(picker).not.toHaveTextContent("wrong");
+    fireEvent.change(picker, { target: { value: "coffee" } });
+    fireEvent.change(screen.getByLabelText("Тема или продукт"), { target: { value: "Домашний кофе" } });
+    fireEvent.change(screen.getByLabelText("Для кого"), { target: { value: "Начинающие" } });
+    expect(api.generateHookPreview).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("workshop-make"));
+    await waitFor(() => expect(api.generateHookPreview).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ accountId: "coffee", product: "Домашний кофе", audience: "Начинающие", notes: [] }) }),
+    ));
+    await waitFor(() => expect(picker).not.toBeDisabled());
+    fireEvent.change(picker, { target: { value: "garden" } });
+    expect(api.generateHookPreview).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText("Тема или продукт")).toHaveValue("");
+    expect(screen.queryByText("Кофе дома")).toBeNull();
+    fireEvent.click(screen.getByTestId("workshop-make"));
+    await waitFor(() => expect(api.generateHookPreview).toHaveBeenLastCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ accountId: "garden", product: "" }) }),
+    ));
+    expect(api.addWorkshopDrafts).not.toHaveBeenCalled();
+  });
+
+  it("builds a selected-account simple Reel without using the global caption sweep", async () => {
+    api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
+    api.generateHookPreview.mockResolvedValue({ hooks: ["Кофе дома", "Утренний кофе", "Простой рецепт"], source: "ai" });
+    api.addWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [d({ hookText: "Кофе дома", caption: "", codeWord: "", reward: "", autofillPending: false })] });
+    api.buildWorkshopDrafts.mockResolvedValue({ ok: true, built: 1, drafts: [] });
+    wrap(vi.fn(), vi.fn(), undefined, [backing], vi.fn(), {
+      authorAccounts: [{ id: "coffee", platform: "instagram", username: "coffee" }],
+    });
+    fireEvent.change(screen.getByTestId("production-author-account"), { target: { value: "coffee" } });
+    expect(screen.getByTestId("workshop-caption-optional")).toHaveTextContent("Описание необязательно");
+    fireEvent.click(screen.getByTestId("workshop-make"));
+    await waitFor(() => expect(api.generateHookPreview).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByTestId("workshop-make")).not.toBeDisabled());
+    fireEvent.click(screen.getByTestId("workshop-make"));
+    await waitFor(() => expect(api.addWorkshopDrafts).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ skipAutofill: true, items: [expect.objectContaining({ caption: "", hookText: "Кофе дома" })] }),
+    })));
+    expect(api.fillWorkshopDrafts).not.toHaveBeenCalled();
+    await waitFor(() => expect(api.buildWorkshopDrafts).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ ids: [d().id] }),
+    })));
+  });
+
+  it("uses the same selected source for Workshop scenario creation and manual regeneration", async () => {
+    const row = d({ style: "scenario", hookText: "Образец.\n\nКартинка.\n\nУрок.", caption: "Подпись" });
+    api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [row] });
+    api.getWorkshopScenario.mockImplementation(async () => ({
+      available: false, enabled: false, samplesOk: true, unpacked: false,
+    }));
+    api.makeScenarioDrafts.mockResolvedValue({ ok: false, error: "Проверка (без записи)" });
+    api.regenerateScenarioDraft.mockResolvedValue({ ok: true, draft: row });
+    wrap(vi.fn(), vi.fn(), undefined, [backing], vi.fn(), {
+      authorAccounts: [{ id: "garden", platform: "instagram", username: "garden" }],
+      brief: { ...EMPTY_BRIEF, product: "Другой глобальный продукт", audience: "Зрители другого аккаунта" },
+    });
+    const picker = screen.getByTestId("production-author-account");
+    fireEvent.change(picker, { target: { value: "garden" } });
+    fireEvent.change(screen.getByLabelText("Тема или продукт"), { target: { value: "Садовый инвентарь" } });
+    fireEvent.change(screen.getByLabelText("Для кого"), { target: { value: "Садоводы" } });
+    const mode = await screen.findByTestId("workshop-hook-mode-scenario");
+    await waitFor(() => expect(mode).not.toBeDisabled());
+    fireEvent.click(mode);
+    await waitFor(() => expect(screen.getByTestId("workshop-live-preview")).toHaveAttribute("data-mode", "scenario"));
+    expect(api.setWorkshopScenario).not.toHaveBeenCalled();
+    expect(api.makeScenarioDrafts).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("workshop-make"));
+    await waitFor(() => expect(api.makeScenarioDrafts).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ brief: expect.objectContaining({ accountId: "garden", product: "Садовый инвентарь", audience: "Садоводы" }) }),
+    })));
+    await openDrafts();
+    fireEvent.click(await screen.findByRole("button", { name: /Другой текст/i }));
+    await waitFor(() => expect(api.regenerateScenarioDraft).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ id: row.id, brief: expect.objectContaining({ accountId: "garden", product: "Садовый инвентарь" }) }),
+    })));
+    expect(api.buildWorkshopDrafts).not.toHaveBeenCalled();
+  });
+
   it("is one linear flow: 2 steps (video, «Собрать») with a live preview, the reels list has no «Ролики в цехе» heading", async () => {
     api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
     wrap();
@@ -455,6 +552,7 @@ describe("WorkshopDrafts", () => {
       available: true,
       enabled: false,
       unpacked: true,
+      samplesOk: true,
     }));
     const story = d({
       style: "scenario",
@@ -496,6 +594,7 @@ describe("WorkshopDrafts", () => {
       available: true,
       enabled: true,
       unpacked: true,
+      samplesOk: true,
     }));
     const story = d({ style: "scenario", hookText: "А.\n\nБ.\n\nВ…", codeWord: "", reward: "" });
     api.makeScenarioDrafts.mockResolvedValue({ ok: true, drafts: [story] });

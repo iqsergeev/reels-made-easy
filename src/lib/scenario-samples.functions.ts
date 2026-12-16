@@ -4,6 +4,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { productionTextAccountId } from "./production-text-source";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { NICHE_IDS } from "./cabinet-content";
@@ -22,6 +23,7 @@ import { kitCaption, kitComplete } from "./author-unpack";
 import { textStyleColumn, textStyleSchema } from "./text-style";
 
 const briefSchema = z.object({
+  accountId: productionTextAccountId,
   niche: z.enum(NICHE_IDS).nullable(),
   nicheSubtype: z.string().max(200).default(""),
   product: z.string().max(200).default(""),
@@ -97,24 +99,13 @@ async function scenarioBrief(
   db: SupabaseClient,
   avoid: string[] = [],
 ) {
-  const { loadUnpackProfile } = await import("./unpack.server");
-  const unpack = await loadUnpackProfile(userId);
-  let handle = "";
-  try {
-    const { data: row } = await db
-      .from("profiles")
-      .select("instagram_username")
-      .eq("user_id", userId)
-      .maybeSingle();
-    handle = String(
-      (row as { instagram_username?: string | null } | null)?.instagram_username ?? "",
-    )
-      .replace(/^@+/, "")
-      .trim();
-  } catch {
-    handle = "";
-  }
-  return {
+  const { loadProductionTextContext, productionTextContextError } =
+    await import("./production-text-context.server");
+  const scoped = await loadProductionTextContext(db, userId, data, "script", { handle: true });
+  const error = productionTextContextError(scoped, data.lang);
+  if (error) return { ok: false as const, error };
+  const { unpack, handle, promptContext } = scoped;
+  return { ok: true as const, brief: {
     niche: data.niche,
     nicheSubtype: data.nicheSubtype,
     product: data.product,
@@ -125,8 +116,10 @@ async function scenarioBrief(
     lang: data.lang,
     handle,
     unpack,
-    avoid,
-  };
+    avoid: data.accountId === undefined ? avoid : [],
+    promptContext,
+    productionExample: true,
+  } };
 }
 
 const itemSchema = z.object({
@@ -184,13 +177,13 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
       const { requireUnpack } = await import("./unpack.server");
       const blocked = await requireUnpack(userId, data.brief.lang);
       if (blocked) return { ok: false, error: blocked.error, unpackRequired: true };
-      const author = await import("./author-unpack.server")
+      const author = typeof data.brief.accountId === "string" ? null : await import("./author-unpack.server")
         .then((m) => m.loadConfirmedAuthorProfile(userId))
         .catch(() => null);
-      if (!author) {
+      if (!author && typeof data.brief.accountId !== "string") {
         return { ok: false, error: unpackScenarioError(data.brief.lang), unpackRequired: true };
       }
-      if (author.draft && kitComplete(author.kit)) kit = author.kit;
+      if (author?.draft && kitComplete(author.kit)) kit = author.kit;
     }
     const db = await admin();
     const { count } = await db
@@ -208,13 +201,11 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
     let items: { paragraphs: string[]; caption: string; fromKit?: boolean }[];
     try {
       const fromKit = Math.min(kit?.stories.length ?? 0, data.items.length);
-      const rest =
-        data.items.length > fromKit
-          ? await generateSampleScenarios(
-              await scenarioBrief(userId, data.brief, db),
-              data.items.length - fromKit,
-            )
-          : [];
+      const prepared = data.items.length > fromKit ? await scenarioBrief(userId, data.brief, db) : null;
+      if (prepared && !prepared.ok) return prepared;
+      const rest = prepared
+        ? await generateSampleScenarios(prepared.brief, data.items.length - fromKit)
+        : [];
       items = [
         ...Array.from({ length: fromKit }, (_, i) => ({
           paragraphs: kit!.stories[i]!.paragraphs,
@@ -297,10 +288,9 @@ export const regenerateScenarioDraft = createServerFn({ method: "POST" })
       const { generateSampleScenarios } = await import("./scenario-samples.server");
       let item: { paragraphs: string[]; caption: string };
       try {
-        [item] = (await generateSampleScenarios(
-          await scenarioBrief(context.userId, data.brief, db, [current.hook_text ?? ""]),
-          1,
-        )) as [{ paragraphs: string[]; caption: string }];
+        const prepared = await scenarioBrief(context.userId, data.brief, db, [current.hook_text ?? ""]);
+        if (!prepared.ok) return prepared;
+        [item] = (await generateSampleScenarios(prepared.brief, 1)) as [{ paragraphs: string[]; caption: string }];
       } catch {
         return { ok: false, error: GENERATE_ERROR };
       }

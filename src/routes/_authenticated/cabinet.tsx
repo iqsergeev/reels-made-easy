@@ -3,6 +3,7 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { lazyNamed } from "@/lib/lazy-named";
 import { useEverTrue } from "@/lib/use-ever-true";
 import { SectionLoading } from "@/components/cabinet/SectionLoading";
+import { AppUpdateNotice } from "@/components/AppUpdateNotice";
 import type { PublishNetwork } from "@/lib/publish-targets";
 import type { MusicChoice } from "@/lib/instagram-music";
 import { useServerFn } from "@tanstack/react-start";
@@ -40,6 +41,8 @@ import {
   Wand2, Sparkles, Plug, X, Blocks, TrendingUp
 } from "lucide-react";
 import { CabinetSidebar, type SidebarItem } from "@/components/cabinet/CabinetSidebar";
+import { CabinetMobilePrimaryNav } from "@/components/cabinet/CabinetMobilePrimaryNav";
+import { mobilePrimaryDestination } from "@/components/cabinet/mobile-primary-destination";
 import { CreditsBalance } from "@/components/cabinet/CreditsBalance";
 import { holdBoot, releaseBoot } from "@/lib/boot-loader";
 import { InviteFriendButton, ReferralScreen } from "@/components/cabinet/ReferralScreen";
@@ -605,10 +608,8 @@ function CabinetPage() {
   const [loadError, setLoadError] = useState(false);
   /** Первая лента чата пришла: до этого заставка не снимается. */
   const [chatReady, setChatReady] = useState(false);
-  const [focusNewChatOnMount, setFocusNewChatOnMount] = useState(false);
   const onChatReady = useCallback(() => {
     setChatReady(true);
-    setFocusNewChatOnMount(false);
   }, []);
   const [refreshing, setRefreshing] = useState(false);
   const [outputs, setOutputs] = useState<CabinetOutput[]>([]);
@@ -2919,7 +2920,6 @@ function CabinetPage() {
                               .then(() => startOkiConversation())
                               .then((res) => {
                                 if (screen !== "chat") {
-                                  setFocusNewChatOnMount(true);
                                   go("chat");
                                 }
                                 if (res?.available) notifyOkiConversationChanged({ id: res.activeId, fresh: true });
@@ -2928,7 +2928,6 @@ function CabinetPage() {
                               })
                               .catch(() => {
                                 if (screen !== "chat") {
-                                  setFocusNewChatOnMount(true);
                                   go("chat");
                                 }
                                 requestNewChat();
@@ -2942,7 +2941,6 @@ function CabinetPage() {
                             <OkiChatList
                               chatOpen={screen === "chat"}
                               onOpenChat={() => {
-                                setFocusNewChatOnMount(false);
                                 if (screen !== "chat") go("chat");
                               }}
                               onPicked={after}
@@ -3036,6 +3034,7 @@ function CabinetPage() {
                     data-testid="cabinet-column"
                     className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
                   >
+                    <AppUpdateNotice />
                     {/* Слот панели разговора с OKI: плавает поверх ленты, под шапкой, не сдвигает рабочий чат. */}
                     <div id="oki-voice-bar-slot" data-testid="oki-voice-bar-slot" className="pointer-events-none h-0 overflow-visible" />
                     <main
@@ -3702,7 +3701,6 @@ function CabinetPage() {
                       {loaded && screen === "chat" && (
                         <Suspense fallback={<SectionLoading />}><AssistantChat
                           onReady={onChatReady}
-                          initialFocusedNewChat={focusNewChatOnMount}
                           onOpenSection={openChatSection}
                           onOpenCapability={openCapability}
                           onPickSubscription={openSubscriptionOverlay}
@@ -3805,6 +3803,19 @@ function CabinetPage() {
 
                       {/* Подвала с офертой и политикой в кабинете нет: документы только в «Аккаунт» → «Документы». */}
                     </main>
+                    {loaded && !cabinetClosed && screen !== "onboard" && (
+                      <CabinetMobilePrimaryNav
+                        current={mobilePrimaryDestination(screen, libraryTab)}
+                        onOpen={(target) => {
+                          if (target === "content") pickContentTab("all");
+                          else if (target === "production") openProduction();
+                          else {
+                            // Обычное возвращение в текущий диалог, не новый чат.
+                            openChat();
+                          }
+                        }}
+                      />
+                    )}
                     {billingOverlay && screen === "chat" && (
                       <div
                         className="fixed inset-0 z-[80] flex flex-col bg-background"

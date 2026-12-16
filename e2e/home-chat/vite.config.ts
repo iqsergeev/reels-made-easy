@@ -13,6 +13,7 @@ export default defineConfig({
       { find: /^@tanstack\/react-start(\/server)?$/, replacement: path.resolve(__dirname, "react-start-stub.ts") },
       { find: /^@\/lib\/author-unpack\.functions$/, replacement: path.resolve(__dirname, "unpack-mock.ts") },
       { find: /^@\/lib\/cabinet-help\.functions$/, replacement: path.resolve(__dirname, "help-mock.ts") },
+      { find: /^@\/lib\/onboarding-chat\.functions$/, replacement: path.resolve(__dirname, "history-mock.ts") },
       { find: "@", replacement: path.resolve(__dirname, "../../src") },
     ],
   },

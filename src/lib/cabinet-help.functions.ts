@@ -1,4 +1,5 @@
 import { localProductHookAnswer } from "./chat-account-analysis";
+import { okiTextSmallTalk } from "./oki-text-small-talk";
 import { createServerFn } from "@tanstack/react-start";
 import { OKI_INPUT_MAX } from "@/lib/oki-input";
 import { keepAlive } from "./keep-alive.server";
@@ -176,6 +177,10 @@ export async function answerHelp(
   // Справочный шаг не вызывает модель и доступен без подписки и подключённой соцсети.
   const start = data.context.section === "chat" ? startInChatAnswer(data.question, data.context.chatAccount) : null;
   if (start) return { ok: true, intent: "help", answer: start };
+  // Свободная беседа в текстовом чате: отвечаем на саму реплику, без состояния публикаций,
+  // вызова модели, записи в Память и затрат. Явные «что делать» имеют приоритет выше.
+  const smallTalk = !data.voice && data.context.section === "chat" ? okiTextSmallTalk(data.question) : null;
+  if (smallTalk) return { ok: true, intent: "help", answer: { kind: "text", text: smallTalk } };
   // Пользователь сам отправил оба поля аварийной формы. Только текстовые заготовки:
   // без вызова провайдера, квоты, кредитов, публикации или записи в «Память».
   const productDraft = data.context.section === "chat" ? localProductHookAnswer(data.question) : null;

@@ -1,3 +1,4 @@
+import { accountAnalysisPrompt, ACCOUNT_ANALYSIS_DATA_RULE } from "./production-text-source";
 import type { ResponsesModels } from "@lovable.dev/ai-gateway";
 import { liveStyleRules, styleVariant, type StyleVariant } from "./humanize-style";
 import type { HookLang } from "./cabinet-content";
@@ -14,6 +15,7 @@ import {
   scenarioPersonalArchetype,
 } from "./scenario-reels";
 import { unpackPromptBlock, type UnpackProfile } from "./unpack";
+import { hasIllustrativeScenarioStart, ILLUSTRATIVE_SCENARIO_RULE } from "./scenario-example";
 
 export type ScenarioBrief = {
   niche: string | null;
@@ -32,8 +34,11 @@ export type ScenarioBrief = {
    * пишем явно условный пример без выдуманных результатов и цифр (правила «AI-контент-старта»).
    */
   honest?: boolean;
+  /** Manual production preview: reject drafts without explicit hypothetical framing. */
+  productionExample?: boolean;
   /** Полная распаковка: боли, язык аудитории, отличия, тон - история и подпись под человека. */
   unpack?: UnpackProfile | null;
+  promptContext?: string;
   /** Хуки, которые у человека уже были: сюжеты не повторяем. */
   history?: string[];
 };
@@ -97,6 +102,7 @@ export function scenarioPrompt(brief: ScenarioBrief, archetype: string, avoid: s
 function prompt(brief: ScenarioBrief, archetype: string, avoid: string[], variant?: StyleVariant): string {
   const { label, personal } = nicheForPrompt(brief.niche, brief.nicheSubtype, brief);
   const ru = brief.lang !== "en";
+  const honest = Boolean(brief.honest || brief.productionExample);
   const address = brief.tone === "vy" ? "на «вы»" : "на «ты»";
   const handle = (brief.handle ?? "").replace(/^@+/, "").trim();
   const mark = variant?.emoji ?? "❤️";
@@ -105,7 +111,11 @@ function prompt(brief: ScenarioBrief, archetype: string, avoid: string[], varian
     : `«${mark} Подпишись, здесь …» (одна строка: о чём аккаунт, по теме автора; без @)`;
   const context = [
     `Направление автора: ${label}.`,
-    personal ? "Это личный блог: история из жизни автора, без клиентов, договоров, консультаций и продаж." : "",
+    personal
+      ? honest
+        ? "Это личный блог: условная повседневная ситуация, не история из жизни автора; без клиентов, договоров и продаж."
+        : "Это личный блог: история из жизни автора, без клиентов, договоров, консультаций и продаж."
+      : "",
     brief.about && `Автор о себе: ${brief.about}.`,
     brief.product && `Что продаёт автор: ${brief.product}.`,
     brief.audience && `Кому это нужно: ${brief.audience}.`,
@@ -113,10 +123,12 @@ function prompt(brief: ScenarioBrief, archetype: string, avoid: string[], varian
     `Обращение к зрителю в подписи: ${address}.`,
     `Герой истории: ${archetype}.`,
     unpackPromptBlock(brief.unpack, brief.lang),
+    accountAnalysisPrompt(brief.promptContext),
     brief.unpack
       ? "Ситуация истории - про одну конкретную боль, желание или сомнение из памяти; в подписи говори словами аудитории и покажи, чем автор отличается от других."
       : "",
-    brief.honest ? HONEST_RULES_RU : "",
+    honest ? HONEST_RULES_RU : "",
+    brief.productionExample ? ILLUSTRATIVE_SCENARIO_RULE : "",
     [...avoid, ...(brief.history ?? []).slice(0, 20)].length
       ? `Не повторяй сюжеты и хуки: ${[...avoid, ...(brief.history ?? []).slice(0, 20)].join(" | ")}.`
       : "",
@@ -126,16 +138,16 @@ function prompt(brief: ScenarioBrief, archetype: string, avoid: string[], varian
   const rules = ru
     ? [
         "Напиши одну историю: поле hook и поле caption.",
-        brief.honest
+        honest
           ? `hook - текст на видео, ${SCENARIO_HOOK_TARGET_MIN}-${SCENARIO_HOOK_TARGET_MAX} знаков, одна сплошная строка. Формула: «Представь:» или «Допустим,» [персонаж] [типичная ситуация по теме автора]. [деталь-контраст] ([поворот без ответа: «а потом выяснилось почему», «но с одним условием»]):`
           : `hook - текст на видео, ${SCENARIO_HOOK_TARGET_MIN}-${SCENARIO_HOOK_TARGET_MAX} знаков, одна сплошная строка. Формула: [персонаж] [сделал/получил что-то необычное, связанное с деньгами или результатом по теме автора] [точная сумма или цифра]. [деталь-контраст] ([поворот без ответа: «а потом узнала почему», «но с одним условием», «его ответ обсуждают до сих пор»]):`,
         "В hook 1-3 ключевых слова КАПСОМ (сумма, СЧЁТ, ОТКАЗАЛСЯ и т.п.), поворот обязательно в круглых скобках, hook заканчивается ровно на «):».",
-        brief.honest ? "" : `Пример формулы (другая тема, сюжет не копируй): ${EXAMPLE_HOOK}`,
+        honest ? "" : `Пример формулы (другая тема, сюжет не копируй): ${EXAMPLE_HOOK}`,
         `caption - подпись к посту, около ${SCENARIO_CAPTION_TARGET} знаков (не больше 2100). Структура по абзацам через пустую строку:`,
-        brief.honest
-          ? "1) лид в 2-3 предложения: та же условная ситуация, с живой деталью;"
+        honest
+          ? "1) лид в 2-3 предложения: та же условная ситуация, с живой деталью. Начни подпись с «Представь:» или «Допустим,»; не выдавай её за историю автора;"
           : "1) драматичный лид в 2-3 предложения: та же история, но сильнее, с деталью и цифрой;",
-        brief.honest
+        honest
           ? "2) пять абзацев «1️⃣ …», «2️⃣ …», «3️⃣ …», «4️⃣ …», «5️⃣ …» - развитие примера, короткие диалоги в «ёлочках», в 5️⃣ вывод и полезный шаг для зрителя;"
           : "2) пять абзацев «1️⃣ …», «2️⃣ …», «3️⃣ …», «4️⃣ …», «5️⃣ …» - развитие истории с цифрами, сроками, короткими диалогами в «ёлочках», в 5️⃣ развязка и результат;",
         "3) абзац «Кто прав: X или Y?» - две стороны спора, одним-двумя предложениями каждая;",
@@ -143,7 +155,7 @@ function prompt(brief: ScenarioBrief, archetype: string, avoid: string[], varian
         `5) строка ${subscribe};`,
         "6) последняя строка - 2-4 хэштега по теме автора.",
         "Без обещаний продолжения, без кодового слова, без реальных имён брендов и компаний.",
-        brief.honest
+        honest
           ? "Не выдавай пример за реальный случай и не добавляй оговорок вроде «имена изменены»."
           : "Не пиши, что история вымышленная или придуманная, и не добавляй оговорок вроде «имена изменены» или «все совпадения случайны»: просто рассказывай историю.",
       ]
@@ -151,11 +163,13 @@ function prompt(brief: ScenarioBrief, archetype: string, avoid: string[], varian
         .join("\n")
     : [
         "Write one story: fields hook and caption.",
-        brief.honest
+        honest
           ? `hook - on-screen text, ${SCENARIO_HOOK_TARGET_MIN}-${SCENARIO_HOOK_TARGET_MAX} characters, one line: "Imagine:" [character] [typical situation in the author's field]. [contrast detail] ([unresolved twist]):`
           : `hook - on-screen text, ${SCENARIO_HOOK_TARGET_MIN}-${SCENARIO_HOOK_TARGET_MAX} characters, one line: [character] [did/got something unusual about money or results] [exact number]. [contrast detail] ([unresolved twist]):`,
         "1-3 key words in CAPS, the twist in parentheses, the hook ends exactly with \"):\".",
-        `caption - about ${SCENARIO_CAPTION_TARGET} characters (max 2100): dramatic lead; paragraphs 1️⃣-5️⃣ with numbers and short quotes, 5️⃣ is the resolution; "Who is right: X or Y?"; "Comment ... Share with someone who ... Save ..."; ${handle ? `"${mark} Follow @${handle} for ..."` : `"${mark} Follow for ..." (no @)`}; last line 2-4 hashtags. Never say the story is fictional or made up and add no disclaimers.`,
+        honest
+          ? `caption - about ${SCENARIO_CAPTION_TARGET} characters (max 2100). Start with "Imagine:" or "Suppose,"; keep the same illustrative situation. Paragraphs 1️⃣-5️⃣, with a practical next step in 5️⃣. Do not invent exact amounts, personal experiences, or results. ${handle ? `"${mark} Follow @${handle} for ..."` : `"${mark} Follow for ..." (no @)`}; last line 2-4 hashtags.`
+          : `caption - about ${SCENARIO_CAPTION_TARGET} characters (max 2100): dramatic lead; paragraphs 1️⃣-5️⃣ with numbers and short quotes, 5️⃣ is the resolution; "Who is right: X or Y?"; "Comment ... Share with someone who ... Save ..."; ${handle ? `"${mark} Follow @${handle} for ..."` : `"${mark} Follow for ..." (no @)`}; last line 2-4 hashtags. Never say the story is fictional or made up and add no disclaimers.`,
       ].join("\n");
   return `${context}\n\n${rules}${variant ? `\n${variant.line}` : ""}\nReturn JSON.`;
 }
@@ -164,7 +178,11 @@ async function askOne(brief: ScenarioBrief, archetype: string, avoid: string[], 
   const { generateResponse } = await import("./ai-gateway.server");
   const res = await generateResponse({
     model: options?.model ?? "openai/gpt-6-astra",
-    instructions: instructions(brief.lang, nicheForPrompt(brief.niche, brief.nicheSubtype, brief).personal, Boolean(brief.honest)),
+    instructions: [
+      instructions(brief.lang, nicheForPrompt(brief.niche, brief.nicheSubtype, brief).personal, Boolean(brief.honest || brief.productionExample)),
+      brief.productionExample ? ILLUSTRATIVE_SCENARIO_RULE : "",
+      brief.promptContext ? ACCOUNT_ANALYSIS_DATA_RULE : "",
+    ].filter(Boolean).join(" "),
     input: prompt(brief, archetype, avoid, styleVariant(brief.lang)),
     text: {
       format: {
@@ -207,8 +225,14 @@ export async function generateScenarioItem(
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
       const item = await askOne(brief, archetype, avoid, options);
+      const usable = isScenarioHookUsable(item.hook) && isScenarioCaptionUsable(item.caption);
+      if (brief.productionExample) {
+        if (usable && hasIllustrativeScenarioStart(item.hook, brief.lang) &&
+            hasIllustrativeScenarioStart(item.caption, brief.lang)) return item;
+        continue;
+      }
       last = item;
-      if (isScenarioHookUsable(item.hook) && isScenarioCaptionUsable(item.caption)) return item;
+      if (usable) return item;
     } catch (e) {
       if (options?.signal?.aborted) {
         if (last && last.hook && last.caption) return last;

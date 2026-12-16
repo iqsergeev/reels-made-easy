@@ -1,4 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { productionTextAccountId } from "./production-text-source";
 import { z } from "zod";
 import { NICHE_IDS } from "./cabinet-content";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -7,10 +9,12 @@ import { isMissingRpc } from "./reel-batches.functions";
 import { applyCodeWords } from "./code-words";
 import { ABOUT_MAX } from "./brief-infer";
 import { freshHooks } from "./unpack";
+import { explicitBriefHookFallback } from "./hook-brief-fallback";
 
 const nicheEnum = z.enum(NICHE_IDS);
 
 const input = z.object({
+  accountId: productionTextAccountId,
   niche: nicheEnum.nullable(),
   nicheSubtype: z.string().max(200).default(""),
   codeWord: z.string().max(CODE_WORD_MAX * 2),
@@ -30,15 +34,15 @@ const input = z.object({
 export const generateHookPreview = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => input.parse(d))
-  .handler(async ({ data, context }) => hookPreviewFor(context.userId, data));
+  .handler(async ({ data, context }) => hookPreviewFor(context.userId, data, context.supabase as unknown as SupabaseClient));
 
 export type HookPreviewInput = z.output<typeof input>;
 export const hookPreviewInput = input;
 
 /** Хуки для предпросмотра: их же зовёт MCP-сервер (те же проверки распаковки и тарифа). */
-export async function hookPreviewFor(userId: string, data: HookPreviewInput) {
+export async function hookPreviewFor(userId: string, data: HookPreviewInput, db?: SupabaseClient) {
     const context = { userId };
-    const codeWord = normalizeCodeWord(data.codeWord);
+    const codeWord = typeof data.accountId === "string" ? "" : normalizeCodeWord(data.codeWord);
     const opts = {
       niche: data.niche,
       codeWord,
@@ -49,7 +53,7 @@ export async function hookPreviewFor(userId: string, data: HookPreviewInput) {
     const words = data.codeWords?.map((w) => (w.trim() ? normalizeCodeWord(w) : codeWord));
     const perReel = (hooks: string[]) => applyCodeWords(hooks, codeWord, words, data.lang, data.tone);
     // Полная распаковка обязательна для генерации хуков (0050). Нет миграции или сбой - не блокируем.
-    const { requireUnpack, requireCabinet, loadUnpackProfile, loadRecentHooks, hooksForPrompt } =
+    const { requireUnpack, requireCabinet } =
       await import("./unpack.server");
     // Генерация хуков в Студии - только когда экспресс-распаковка пройдена целиком.
     const blocked =
@@ -64,30 +68,49 @@ export async function hookPreviewFor(userId: string, data: HookPreviewInput) {
         error: blocked.error,
       };
     }
-    const [unpack, recent] = await Promise.all([
-      loadUnpackProfile(context.userId),
-      loadRecentHooks(context.userId),
-    ]);
+    const { loadProductionTextContext, productionTextContextError } =
+      await import("./production-text-context.server");
+    const scoped = await loadProductionTextContext(db, context.userId, data, "hook", { history: true });
+    const error = productionTextContextError(scoped, data.lang);
+    if (error) return { hooks: [] as string[], codeWord, source: "templates" as const, error };
+    const { unpack, recent, history, promptContext } = scoped;
+    const { accountId: _accountId, ...explicitBrief } = data;
     // Запас без повторов: с распаковкой - заготовки под человека, общие заготовки - в самом конце.
     const templates = templateHooks(data.niche, codeWord, data.count, data.lang, data.tone);
-    const reserve = [...(unpack?.hookAngles ?? []), ...(unpack ? [] : templates)];
+    const selectingInstagram = typeof data.accountId === "string";
+    const explicit = explicitBriefHookFallback({
+      ...data,
+      product: data.product.trim() || scoped.fallbackTopic,
+      audience: data.audience.trim() || scoped.fallbackAudience,
+    });
+    const reserve = explicit.length ? explicit : selectingInstagram ? [] : [...(unpack?.hookAngles ?? []), ...templates];
+    const missingScopedHooks = () => ({
+      hooks: [] as string[], codeWord, source: "templates" as const,
+      error: data.lang === "en"
+        ? "Could not write headlines for this account. Add a specific topic and try again."
+        : "Не удалось написать заголовки для этого аккаунта. Укажи конкретную тему и попробуй снова.",
+    });
     try {
       const { generateBriefHooks } = await import("./niche-hooks.server");
       const raw = await generateBriefHooks(
-        { ...data, codeWord, unpack, avoid: hooksForPrompt(recent) },
+        { ...explicitBrief, codeWord, unpack, promptContext, avoid: history },
         data.count,
       );
       const strings = raw.filter((h): h is string => typeof h === "string" && h.trim().length > 0);
       const picked = freshHooks({ candidates: strings, used: recent, count: data.count, reserve });
-      return { hooks: perReel(finalizeHooks(picked, opts)), codeWord, source: "ai" as const };
+      if (selectingInstagram && picked.length < data.count) return missingScopedHooks();
+      return { hooks: perReel(finalizeHooks(picked, opts)), codeWord, source: strings.length ? "ai" as const : "templates" as const };
     } catch (e) {
       console.error(
         "hook preview generation failed, using templates",
         e instanceof Error ? e.message : e,
       );
-      const fallback = unpack
-        ? finalizeHooks(freshHooks({ candidates: unpack.hookAngles, used: recent, count: data.count, reserve: templates }), opts)
-        : templates;
+      if (selectingInstagram && explicit.length < data.count) return missingScopedHooks();
+      const fallback = explicit.length
+        ? finalizeHooks(freshHooks({ candidates: explicit, used: recent, count: data.count }), opts)
+        : unpack
+          ? finalizeHooks(freshHooks({ candidates: unpack.hookAngles, used: recent, count: data.count, reserve: templates }), opts)
+          : templates;
       return {
         hooks: perReel(fallback),
         codeWord,

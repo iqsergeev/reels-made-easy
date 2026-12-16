@@ -109,8 +109,7 @@ describe("первое знакомство с OKI (1.238)", () => {
 
   it("«Чат»: вместо двух приветствий одно - OKI, общего «Я помощник» нет", async () => {
     wrap(<AssistantChat />);
-    // 1.481: приветствий больше нет - вместо них подсказки под полем ввода.
-    await waitFor(() => expect(screen.getAllByTestId("assistant-starter").length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Привет, я OKI" })).toBeVisible());
     expect(screen.queryByTestId("oki-first-run")).toBeNull();
     expect(screen.queryByTestId("oki-welcome")).toBeNull();
     expect(screen.queryByTestId("assistant-greeting")).toBeNull();
@@ -120,8 +119,7 @@ describe("первое знакомство с OKI (1.238)", () => {
   it("«Чат» после выбора пути: короткое приглашение к знакомству без повторного «Привет»", async () => {
     window.localStorage.setItem(welcomeStorageKey("u9"), JSON.stringify({ choice: "self", laterUntil: 0 }));
     wrap(<AssistantChat />);
-    // 1.481: приветствий больше нет - вместо них подсказки под полем ввода.
-    await waitFor(() => expect(screen.getAllByTestId("assistant-starter").length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Привет, я OKI" })).toBeVisible());
     expect(screen.queryByTestId("oki-first-run")).toBeNull();
     expect(screen.queryByTestId("oki-welcome")).toBeNull();
     expect(screen.queryByTestId("assistant-oki")).toBeNull();

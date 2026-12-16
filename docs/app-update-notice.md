@@ -1,0 +1,5 @@
+# xReels update notice
+
+The installed version is `CURRENT_VERSION.version` from the browser's built assets. The live server reports its own compiled version at `GET /api/public/app-release`, as `{ "schema": 1, "version": "1.495" }`. Advance the changelog version on every release that should trigger the notice; builds with the same version are deliberately indistinguishable. Keep `/api/public/app-release` uncached at origin and any reverse proxy/CDN; the service worker already passes APIs through. Deploy matching SSR and browser assets as one normal xReels release.
+
+This works after the tab first loads a release that includes the detector. Browsers left open on older code will need to reload once, including existing installed PWA windows; no service worker or authentication state is replaced or cleared. A notice never initiates a reload. The user must click Update and confirm the warning. Use Dismiss to skip that one release in that tab. A rollback to a version no newer than the running build clears the notice on the next valid check.

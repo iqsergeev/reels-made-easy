@@ -17,6 +17,68 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.499",
+    date: "2026-12-16",
+    bullets: {
+      ru: [
+        "В «Производстве» заголовки и сценарии учитывают свежий разбор выбранного Instagram. Без разбора можно указать тему и для кого снимаешь.",
+        "Сценарные примеры теперь явно помечены. Если образцы недоступны, «Производство» показывает это сразу.",
+      ],
+      en: [
+        "Production uses the selected Instagram account’s recent analysis for headlines and scripts. If there’s no analysis, enter a topic and audience.",
+        "Scenario examples are clearly labeled, and Production tells you when templates aren’t available.",
+      ],
+    },
+  },
+  {
+    version: "1.498",
+    date: "2026-12-16",
+    bullets: {
+      ru: ["Подсказки в новом чате OKI печатаются медленнее и дольше остаются на экране."],
+      en: ["New chat suggestions type more slowly and stay on screen longer."],
+    },
+  },
+  {
+    version: "1.497",
+    date: "2026-12-16",
+    bullets: {
+      ru: [
+        "Пустой чат OKI сразу показывает новое приветствие и по кругу подсказывает, что спросить про свои видео.",
+        "Пока OKI готовит ответ, в чате видно «OKI думает…».",
+        "В меню моделей видно подключение MCP. Smart пока недоступен: внешний MCP для OKI ещё не поддерживается.",
+      ],
+      en: [
+        "Empty OKI chats now open with the new welcome and rotating examples about your own clips.",
+        "The chat shows “OKI is thinking…” while a reply is on its way.",
+        "The model menu shows MCP setup. Smart is unavailable until OKI supports external MCP connections.",
+      ],
+    },
+  },
+  {
+    version: "1.496",
+    date: "2026-12-16",
+    bullets: {
+      ru: ["На телефоне «Мой контент», OKI и «Производство» доступны в нижнем меню. Кнопка OKI возвращает в текущий чат."],
+      en: ["On mobile, My content, OKI and Production are now in the bottom bar. The OKI button returns you to your current chat."],
+    },
+  },
+  {
+    version: "1.495",
+    date: "2026-12-16",
+    bullets: {
+      ru: [
+        "OKI отвечает на короткие приветствия без лишних подсказок. Диктовка печатает по мере распознавания там, где это умеет браузер; в остальных случаях текст появляется после остановки.",
+        "Справка OKI открывается рядом с полем ввода. Если разбор аккаунта недоступен, можно описать продукт или посмотреть условия текущей подписки.",
+        "Когда выходит новая версия, xReels предлагает обновить страницу и предупреждает о несохранённых изменениях.",
+      ],
+      en: [
+        "OKI answers short greetings directly. Dictation types as you speak where supported, or transcribes after you stop recording.",
+        "The OKI guide opens next to the message box. If account analysis is unavailable, you can describe your product or see the current subscription terms.",
+        "When a new version is available, xReels offers to reload and warns about unsaved changes.",
+      ],
+    },
+  },
+  {
     version: "1.494",
     date: "2026-12-16",
     bullets: {

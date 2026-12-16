@@ -12,6 +12,14 @@ export function pluralRu(n: number, one: string, few: string, many: string) {
   return many;
 }
 
+const WELCOME_CHAT_EXAMPLES = [
+  "Сделай Reels из моих видео",
+  "Не знаю, о чём снять Reels",
+  "Придумай заголовок под мою нишу",
+  "Собери ролик без ручного монтажа",
+  "Помоги снять первый Reels",
+];
+
 const reelWord = (n: number) => pluralRu(n, "ролик", "ролика", "роликов");
 const postWord = (n: number) => pluralRu(n, "выход", "выхода", "выходов");
 
@@ -124,6 +132,7 @@ export const ru = {
     allAccounts: "Все аккаунты",
   },
   nav: {
+    primaryNavigation: "Основные разделы",
     calendar: "Медиаплан",
     socials: "Социальные сети",
     direction: "Ниша",
@@ -569,6 +578,11 @@ export const ru = {
       smart: "OpenAI · Смарт",
       smartHint: "Для простых и сложных запросов OKI использует разные модели OpenAI.",
       grokHint: "Для текстовых ответов OKI использует настроенный Grok.",
+      connectMcp: "Подключить MCP",
+      connectMcpUnavailable: "Подключить внешний MCP-сервис к OKI пока нельзя.",
+      connectXReels: "Подключить xReels к другому ассистенту",
+      mcpSmart: "Смарт-режим",
+      mcpSmartLocked: "Нужно подтверждённое подключение MCP-сервиса к OKI.",
       unavailable: "Модель недоступна",
       unavailableHint: "Не удалось подтвердить, что для текстового чата настроен ИИ.",
     },
@@ -589,7 +603,7 @@ export const ru = {
     placeholder: "Сообщение OKI",
     send: "Отправить",
     typing: "Печатает…",
-    working: "Работает",
+    working: "OKI думает…",
     attach: {
       plus: "Добавить вложение",
       image: "Добавить изображение",
@@ -629,7 +643,7 @@ export const ru = {
     start: {
       title: "OKI",
       focusedGreeting: "Привет, я OKI",
-      focusedExamples: ["Предложи идеи для Reels", "Помоги придумать хук", "Как запланировать публикацию?"],
+      focusedExamples: WELCOME_CHAT_EXAMPLES,
       focusedAnalyze: "Разобрать аккаунт",
       focusedCapabilities: "Что ты умеешь?",
       subtitle: "контент-ассистент",
@@ -637,14 +651,7 @@ export const ru = {
       // УТП под логотипом OKI: две строки (правка владельца 14.12).
       utpLine1: "Делаю видео, картинки, карусели, аватары и озвучку.",
       utpLine2: "Разберём аккаунт или твой продукт и подберём идею для Reels.",
-      // Пустой чат: подсказка появляется, когда человек начал печатать.
-      examples: [
-        "Сделай мне рилс про мой продукт",
-        "Придумай 10 идей для рилс про мою работу",
-        "Объясни простыми словами, как сделать первый ролик",
-        "Напиши текст для поста про мой продукт",
-        "Покажи, что тут можно сделать",
-      ],
+      examples: WELCOME_CHAT_EXAMPLES,
       startersLabel: "С чего начать",
       // 1.479: подсказки для новичка под полем ввода. label - на кнопке, text - что встаёт в поле.
       starters: [
@@ -1261,7 +1268,7 @@ export const ru = {
     uploadMore: "Загрузить ещё",
     uploading: (p: number) => `Загружаем видео… ${p}%`,
     uploadError: "Не получилось загрузить видео. Попробуй ещё раз.",
-    videoOnly: "Нужно видео: MP4 или MOV.",
+    videoOnly: "Нужно видео: MP4, MOV или WebM.",
     loadError: "Не удалось загрузить подложки.",
     retry: "Повторить",
     countLine: (n: number) => `Подложки для видео: ${n}`,

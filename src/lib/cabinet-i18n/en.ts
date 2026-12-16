@@ -5,6 +5,14 @@ import { DEMO_HOOK_LIMIT_MESSAGE, DEMO_LIMIT_MESSAGE, FREE_EXPRESS_LIMIT_MESSAGE
 import { AUTOPILOT_LOCKED_EN, AUTOPILOT_LOCKED_RU } from "../autopilot-gate";
 
 const plural = (n: number, one: string, many: string) => (Math.abs(n) === 1 ? one : many);
+const WELCOME_CHAT_EXAMPLES = [
+  "Make a Reel from my videos",
+  "What should I film for a Reel?",
+  "Write a hook for my niche",
+  "Make a Reel without manual editing",
+  "Help me make my first Reel",
+];
+
 const reelWord = (n: number) => plural(n, "reel", "reels");
 const backingWord = (n: number) => plural(n, "clip", "clips");
 
@@ -165,6 +173,7 @@ export const en: CabinetDict = {
     allAccounts: "All accounts",
   },
   nav: {
+    primaryNavigation: "Main destinations",
     calendar: "Media plan",
     socials: "Social networks",
     direction: "Niche",
@@ -593,6 +602,11 @@ export const en: CabinetDict = {
       smart: "OpenAI · Smart",
       smartHint: "OKI routes simple and complex requests to different OpenAI models.",
       grokHint: "OKI uses the configured Grok model for text replies.",
+      connectMcp: "Connect MCP",
+      connectMcpUnavailable: "OKI cannot connect to external MCP services yet.",
+      connectXReels: "Connect xReels to another assistant",
+      mcpSmart: "Smart mode",
+      mcpSmartLocked: "Requires a confirmed MCP service connection to OKI.",
       unavailable: "Model unavailable",
       unavailableHint: "Could not confirm an AI model is configured for text chat.",
     },
@@ -613,7 +627,7 @@ export const en: CabinetDict = {
     placeholder: "Message OKI",
     send: "Send",
     typing: "Typing…",
-    working: "Working",
+    working: "OKI is thinking…",
     attach: {
       plus: "Add attachment",
       image: "Add image",
@@ -653,19 +667,13 @@ export const en: CabinetDict = {
     start: {
       title: "OKI",
       focusedGreeting: "Hi, I’m OKI",
-      focusedExamples: ["Suggest some Reel ideas", "Help me write a hook", "How do I schedule a post?"],
+      focusedExamples: WELCOME_CHAT_EXAMPLES,
       focusedAnalyze: "Analyze an account",
       focusedCapabilities: "What can you do?",
       subtitle: "content assistant",
       utpLine1: "I make videos, images, carousels, avatars and voiceovers.",
       utpLine2: "Let’s analyze your account or talk about your product, then find an idea for a Reel.",
-      examples: [
-        "Build 5 reels with catchy hooks from my videos",
-        "Which videos work as backings for reels?",
-        "Walk me through memory and find my strong side",
-        "Help me pick a niche and topics for my reels",
-        "Show which reels are in my calendar this week",
-      ],
+      examples: WELCOME_CHAT_EXAMPLES,
       startersLabel: "Where to start",
       starters: [
         { label: "Product reel", text: "Make me a reel about my product: " },
@@ -1275,7 +1283,7 @@ export const en: CabinetDict = {
     uploadMore: "Upload more",
     uploading: (p: number) => `Uploading video… ${p}%`,
     uploadError: "Couldn't upload the video. Please try again.",
-    videoOnly: "A video is needed: MP4 or MOV.",
+    videoOnly: "A video is needed: MP4, MOV, or WebM.",
     loadError: "Couldn't load your clips.",
     retry: "Retry",
     countLine: (n: number) => `Video backgrounds: ${n}`,

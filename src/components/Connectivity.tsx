@@ -13,6 +13,7 @@ import {
   type MaintenanceStatus,
 } from "@/lib/maintenance";
 import { MaintenanceScreen } from "@/components/MaintenanceScreen";
+import { AppUpdateNotice, AppUpdateProvider } from "@/components/AppUpdateNotice";
 import { WifiOff } from "lucide-react";
 
 /** null - не удалось узнать (сеть, сбой): оставляем прошлый известный статус. */
@@ -166,9 +167,10 @@ export function ConnectivityGate({ children }: { children: ReactNode }) {
 
   const inCabinet = pathname === "/cabinet" || pathname.startsWith("/cabinet/");
   return (
-    <>
+    <AppUpdateProvider>
+      {!inCabinet && pathname !== "/" && <AppUpdateNotice />}
       {children}
       {offline && <OfflineBanner inCabinet={inCabinet} />}
-    </>
+    </AppUpdateProvider>
   );
 }

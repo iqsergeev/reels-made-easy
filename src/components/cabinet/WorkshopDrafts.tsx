@@ -1,3 +1,5 @@
+import { EMPTY_PRODUCTION_TEXT_NOTE, productionTextBriefInput } from "@/lib/production-text-brief";
+import { ProductionTextSource } from "./ProductionTextSource";
 import type { ChatAccount } from "@/lib/chat-account";
 import { selectedProductionAccount } from "@/lib/production-author-copy";
 import { CONFIRMED_AUTHOR_SOURCE } from "./ProductionAuthorPicker";
@@ -205,6 +207,15 @@ export function WorkshopDrafts({
   const [refusals, setRefusals] = useState<Readonly<Record<string, string>>>({});
   const [filling, setFilling] = useState(false);
   const [making, setMaking] = useState(false);
+  const [textWrites, setTextWrites] = useState<ReadonlySet<string>>(() => new Set());
+  const trackTextWrite = useCallback((id: string, pending: boolean) => {
+    setTextWrites((current) => {
+      const next = new Set(current);
+      if (pending) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
   const [makeError, setMakeError] = useState("");
   /** Что делает «Собрать» прямо сейчас: пишет тексты или отправляет в сборку. */
   const [phase, setPhase] = useState<"idle" | "writing" | "sending">("idle");
@@ -220,9 +231,12 @@ export function WorkshopDrafts({
   /** Сохранение правок открытых карточек перед общей сборкой: id заготовки -> «дописать то, что ещё не ушло». */
   const flushers = useRef(new Map<string, () => Promise<void>>());
   // Сценарные ролики: открываются после подтверждённого профиля в «Распаковке».
+  const [scenarioSamples, setScenarioSamples] = useState<"loading" | "ready" | "unavailable">("loading");
   const [scenarioAvailable, setScenarioAvailable] = useState(false);
   const [scenarioUnpacked, setScenarioUnpacked] = useState(false);
   const [scenarioOn, setScenarioOn] = useState(false);
+  // Выбор для одного Instagram не изменяет общий переключатель автопилота.
+  const [scopedScenarioOn, setScopedScenarioOn] = useState<boolean | null>(null);
   const [scenarioUnbound, setScenarioUnbound] = useState(false);
   /** Профиль из экспресс-распаковки - черновик: сценарии идут с припиской про нишу. */
   const [scenarioDraft, setScenarioDraft] = useState(false);
@@ -232,10 +246,34 @@ export function WorkshopDrafts({
   /** Варианты хуков на отмеченные подложки: после «Сгенерировать хуки», до сборки. */
   const [hookChoices, setHookChoices] = useState<HookChoice[] | null>(null);
   const [memorySource, setMemorySource] = useState("");
+  const [memoryNote, setMemoryNote] = useState({ source: "", value: EMPTY_PRODUCTION_TEXT_NOTE });
+  const [choiceScope, setChoiceScope] = useState("");
   const [memoryHooks, setMemoryHooks] = useState<{ source: string; pickedKey: string; texts: string[] } | null>(null);
   const activeMemorySource = memorySource === CONFIRMED_AUTHOR_SOURCE
     ? memorySource
     : selectedProductionAccount(authorAccounts ?? [], memorySource)?.id ?? "";
+  const accountId = authorAccounts === undefined ? undefined
+    : activeMemorySource && activeMemorySource !== CONFIRMED_AUTHOR_SOURCE ? activeMemorySource : null;
+  const note = memoryNote.source === activeMemorySource ? memoryNote.value : EMPTY_PRODUCTION_TEXT_NOTE;
+  const scopedInstagram = typeof accountId === "string";
+  const canChooseScenario = scenarioAvailable || (scopedInstagram && scenarioSamples === "ready");
+  const scenarioPicked = canChooseScenario && (scopedInstagram ? scopedScenarioOn ?? scenarioOn : scenarioOn);
+  const requestScope = useRef(activeMemorySource);
+  requestScope.current = activeMemorySource;
+  const currentHookChoices = choiceScope === activeMemorySource ? hookChoices : null;
+  const changeMemorySource = (source: string) => {
+    setMemorySource(source);
+    setMemoryNote({ source, value: EMPTY_PRODUCTION_TEXT_NOTE });
+    setHookChoices(null);
+    setMakeError("");
+  };
+  useEffect(() => {
+    if (memorySource && !activeMemorySource) {
+      setMemorySource("");
+      setMemoryNote({ source: "", value: EMPTY_PRODUCTION_TEXT_NOTE });
+    }
+  }, [memorySource, activeMemorySource]);
+
   /** Вид текста на ролике (фон и выравнивание) - свой для простого и сценарного режима; нет - прежний вид. */
   const [textStyles, setTextStyles] = useState<Partial<Record<TextStyleMode, TextStyle>>>({});
 
@@ -244,6 +282,7 @@ export function WorkshopDrafts({
     loadScenario()
       .then((res) => {
         if (!alive) return;
+        setScenarioSamples(res.samplesOk ? "ready" : "unavailable");
         const unbound = readScenarioUnbound() && res.samplesOk;
         setScenarioUnbound(unbound && !res.unpacked);
         setScenarioAvailable(res.available || unbound);
@@ -252,13 +291,19 @@ export function WorkshopDrafts({
         setScenarioKit(Boolean(res.unpacked && res.draft && res.kit));
         setScenarioOn((res.available || unbound) && (res.enabled || unbound));
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (alive) setScenarioSamples("unavailable");
+      });
     return () => {
       alive = false;
     };
   }, [loadScenario]);
 
   const toggleScenario = (next: boolean) => {
+    if (scopedInstagram) {
+      setScopedScenarioOn(next);
+      return;
+    }
     setScenarioOn(next);
     void saveScenario({ data: { enabled: next } }).catch(() => undefined);
   };
@@ -305,10 +350,10 @@ export function WorkshopDrafts({
   }, [fill, brief, lang]);
   const hasPendingFill = Boolean(drafts?.some((d) => d.autofillPending));
   useEffect(() => {
-    if (!hasPendingFill || filling || fillTries.current >= 4) return;
+    if (scopedInstagram || !hasPendingFill || filling || fillTries.current >= 4) return;
     fillTries.current += 1;
     void runFill();
-  }, [hasPendingFill, filling, runFill]);
+  }, [hasPendingFill, filling, runFill, scopedInstagram]);
 
   // Пока что-то собирается, раз в 20 секунд сверяем статусы (как обновляется «Сейчас в работе»).
   const hasBuilding = Boolean(drafts?.some((d) => d.status === "building"));
@@ -411,13 +456,13 @@ export function WorkshopDrafts({
   const resumedIds = useRef(new Set<string>());
   useEffect(() => {
     if (!drafts || making || building !== null || filling) return;
-    if (hasPendingFill && fillTries.current < 4) return;
-    const ids = resumableDraftIds(drafts).filter((id) => !resumedIds.current.has(id));
+    if (!scopedInstagram && hasPendingFill && fillTries.current < 4) return;
+    const ids = resumableDraftIds(scopedInstagram ? drafts.filter((draft) => !draft.autofillPending) : drafts).filter((id) => !resumedIds.current.has(id));
     if (!ids.length) return;
     for (const id of ids) resumedIds.current.add(id);
     void runBuild(ids);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [drafts, making, building, filling, hasPendingFill]);
+  }, [drafts, making, building, filling, hasPendingFill, scopedInstagram]);
 
   const registerFlush = useCallback((id: string, fn: (() => Promise<void>) | null) => {
     if (fn) flushers.current.set(id, fn);
@@ -473,25 +518,18 @@ export function WorkshopDrafts({
     }
     const picked = all;
     const chosenHooks = allHooks;
-    const codeWord = brief.codeWordMode === "none" ? "" : optionalCodeWord(brief.codeWord);
+    const codeWord = scopedInstagram || brief.codeWordMode === "none" ? "" : optionalCodeWord(brief.codeWord);
     let hooks: string[] = chosenHooks ? [...chosenHooks] : [];
     if (!hooks.length) {
       try {
         const res = await generate({
           data: {
-            niche: brief.niche || null,
-            nicheSubtype: cleanSubtype(brief.niche, brief.nicheSubtype),
+            ...productionTextBriefInput(brief, lang, accountId, note),
             codeWord: codeWord || "",
-            product: brief.product.slice(0, 200),
-            audience: brief.audience.slice(0, 200),
-            tone: brief.tone,
-            notes: brief.notes.slice(0, 5).map((n) => n.slice(0, 300)),
-            about: brief.about.slice(0, 600),
-            lang,
             count: picked.length,
           },
         });
-        if ("unpackRequired" in res && res.unpackRequired) return { error: res.error, drafts: [] };
+        if ("error" in res && res.error) return { error: res.error, drafts: [] };
         hooks = res.hooks;
       } catch {
         // Без текста заготовка всё равно добавится: текст можно написать самому или нажать «Другой текст».
@@ -501,6 +539,7 @@ export function WorkshopDrafts({
       data: {
         // «Собрать» нажато: в базе остаётся пометка - после перезагрузки сборка продолжится (1.391, без черновиков с 1.436).
         buildRequested: true,
+        ...(scopedInstagram ? { skipAutofill: true } : {}),
         items: picked.map((b, i) => ({
           path: b.path,
           name: b.name,
@@ -518,12 +557,15 @@ export function WorkshopDrafts({
     if (!res.ok) return { error: res.error, drafts: [] };
     setDrafts(res.drafts);
     setState("ok");
-    fillTries.current = 0;
-    await runFill();
+    if (!scopedInstagram) {
+      fillTries.current = 0;
+      await runFill();
+    }
     return { error: "", drafts: res.drafts };
   };
 
   const addScenarioDrafts = async (all: readonly ReachBacking[]): Promise<MadeDrafts> => {
+    if (requestScope.current !== activeMemorySource) return { error: "", drafts: [] };
     if (all.length > WORKSHOP_ADD_MAX) {
       // Сервер принимает до WORKSHOP_ADD_MAX подложек за раз: «со всеми подложками» шлём частями.
       let drafts: WorkshopDraft[] = [];
@@ -543,7 +585,7 @@ export function WorkshopDrafts({
           size: b.size,
           contentType: b.contentType,
         })),
-        brief: scenarioBriefInput(brief, lang),
+        brief: productionTextBriefInput(brief, lang, accountId, note),
         buildRequested: true,
         ...textStyleField("scenario"),
         ...(scenarioUnbound || (!scenarioUnpacked && readScenarioUnbound())
@@ -585,14 +627,16 @@ export function WorkshopDrafts({
   const collect = async () => {
     const picked = selected.slice(0, buildCount);
     if (!picked.length || (activeMemoryHooks && !activeMemoryHooks.texts.every((t) => t.trim()))) return;
+    const scope = requestScope.current;
     const before = new Set((drafts ?? []).map((d) => d.id));
     setMaking(true);
     setMakeError("");
     setPhase("writing");
     setPendingPicks([...picked]);
     try {
-      if (scenarioOn && scenarioAvailable) {
+      if (scenarioPicked) {
         const res = await addScenarioDrafts(picked);
+        if (scope !== requestScope.current) return;
         if (res.error) {
           setMakeError(res.error);
           return;
@@ -605,9 +649,9 @@ export function WorkshopDrafts({
         await afterMade(fresh);
         return;
       }
-      const readyChoices = choicesMatch(hookChoices, picked);
+      const readyChoices = choicesMatch(currentHookChoices, picked);
       if (!activeMemoryHooks && !readyChoices) {
-        const codeWord = brief.codeWordMode === "none" ? "" : optionalCodeWord(brief.codeWord);
+        const codeWord = scopedInstagram || brief.codeWordMode === "none" ? "" : optionalCodeWord(brief.codeWord);
         // Генератор хуков отдаёт до 10 текстов за раз, поэтому больше 3 подложек (по 3 варианта)
         // запрашиваем группами: так «со всеми подложками» получает варианты для каждой.
         const perRequest = Math.max(1, Math.floor(10 / HOOK_VARIANTS_PER_BACKING));
@@ -616,19 +660,13 @@ export function WorkshopDrafts({
           const size = Math.min(perRequest, picked.length - from);
           const res = await generate({
             data: {
-              niche: brief.niche || null,
-              nicheSubtype: cleanSubtype(brief.niche, brief.nicheSubtype),
+              ...productionTextBriefInput(brief, lang, accountId, note),
               codeWord: codeWord || "",
-              product: brief.product.slice(0, 200),
-              audience: brief.audience.slice(0, 200),
-              tone: brief.tone,
-              notes: brief.notes.slice(0, 5).map((n) => n.slice(0, 300)),
-              about: brief.about.slice(0, 600),
-              lang,
               count: size * HOOK_VARIANTS_PER_BACKING,
             },
           });
-          if ("unpackRequired" in res && res.unpackRequired) {
+          if (scope !== requestScope.current) return;
+          if ("error" in res && res.error) {
             setMakeError(res.error);
             return;
           }
@@ -638,6 +676,7 @@ export function WorkshopDrafts({
           setMakeError(w.generateError);
           return;
         }
+        setChoiceScope(scope);
         setHookChoices(
           picked.map((b, i) => ({
             path: b.path,
@@ -648,7 +687,7 @@ export function WorkshopDrafts({
         );
         return;
       }
-      const chosen = activeMemoryHooks?.texts ?? hookChoices!.map((c) => c.variants[c.picked] ?? "");
+      const chosen = activeMemoryHooks?.texts ?? currentHookChoices!.map((c) => c.variants[c.picked] ?? "");
       const res = await addDrafts(picked, chosen);
       if (res.error) {
         setMakeError(res.error);
@@ -670,7 +709,6 @@ export function WorkshopDrafts({
     }
   };
 
-  const scenarioPicked = scenarioOn && scenarioAvailable;
   // Сколько роликов можно собрать за раз: отмеченные видео, потолок партии (UPLOAD_MAX) и остаток демо
   // (но не меньше одного, чтобы при исчерпанном демо сервер показал оплату, а не молча блокировал кнопку).
   // «Сделать со всеми подложками»: потолок партии не действует, берём все загруженные
@@ -746,13 +784,13 @@ export function WorkshopDrafts({
   const waitReason = (id: string): string | undefined =>
     making ? f.waitMaking : building !== null && !building.includes(id) ? f.waitSending : undefined;
   // Живое превью: выбранный вариант хука первой подложки, пока вариантов нет - пример текста.
-  const firstChoice = hookChoices?.find((c) => c.path === selected[0]?.path);
+  const firstChoice = currentHookChoices?.find((c) => c.path === selected[0]?.path);
   const previewText = scenarioPicked
     ? samplePreviewText("scenario")
     : activeMemoryHooks ? hookForVideo(activeMemoryHooks.texts[0] ?? "")
       : firstChoice?.variants[firstChoice.picked] ?? samplePreviewText("simple");
   // Текст на превью - ровно тот, что уйдёт в ролик (addDrafts пишет hookForVideo).
-  const awaitingPick = Boolean(hookChoices?.length) && !scenarioPicked && !activeMemoryHooks;
+  const awaitingPick = Boolean(currentHookChoices?.length) && !scenarioPicked && !activeMemoryHooks;
   const buildLabel =
     phase === "writing"
       ? f.buildWriting
@@ -883,7 +921,7 @@ export function WorkshopDrafts({
               <HookModeSwitch
                 value={scenarioPicked ? "scenario" : "simple"}
                 disabled={making}
-                scenarioLocked={!scenarioAvailable}
+                scenarioLocked={!canChooseScenario}
                 labels={{ simple: f.modeSimple, scenario: f.modeScenario, aria: f.typeAria }}
                 onChange={(mode) => toggleScenario(mode === "scenario")}
                 onLockedScenario={() => setScenarioLockOpen(true)}
@@ -892,7 +930,7 @@ export function WorkshopDrafts({
               <p className="min-w-0 text-xs text-muted-foreground" data-testid="workshop-hook-mode-hint">
                 {scenarioPicked
                   ? f.typeScenarioHint
-                  : scenarioAvailable
+                  : canChooseScenario
                     ? f.typeHooksHint
                     : scenarioUnpacked
                       ? f.typeScenarioLater
@@ -936,7 +974,7 @@ export function WorkshopDrafts({
               ) : null}
             </div>
           )}
-          {!scenarioUnpacked && scenarioUnbound && (
+          {!scopedInstagram && !scenarioUnpacked && scenarioUnbound && (
             <div
               className="mt-2 flex min-w-0 flex-col gap-2"
               data-testid="workshop-scenario-unpack"
@@ -972,14 +1010,28 @@ export function WorkshopDrafts({
               />
             </div>
           </div>
-          {authorAccounts && !scenarioPicked && pickedCount > 0 && (
+          {authorAccounts && (pickedCount > 0 || shown.length > 0) && (
+            <div className="mt-3 min-w-0">
+              <ProductionTextSource accounts={authorAccounts} source={activeMemorySource}
+                onSource={changeMemorySource} note={note}
+                onNote={(value) => setMemoryNote({ source: activeMemorySource, value })}
+                disabled={!active || making || building !== null || textWrites.size > 0} />
+              {scopedInstagram && !scenarioPicked && (
+                <p className="mt-1 text-xs text-muted-foreground" data-testid="workshop-caption-optional">
+                  {lang === "en" ? "The caption is optional. You can add it after building the Reel."
+                    : "Описание необязательно. Его можно добавить после сборки ролика."}
+                </p>
+              )}
+            </div>
+          )}
+          {authorAccounts && activeMemorySource && !scenarioPicked && pickedCount > 0 && (
             <div className="mt-3 min-w-0 space-y-2" data-testid="workshop-memory-headlines">
               <ProductionVideoMemory
                 accounts={authorAccounts}
                 format="hook"
-                value={memorySource}
-                onChange={setMemorySource}
-                edited={JSON.stringify([pickedKey, activeMemoryHooks?.texts, hookChoices])}
+                value={activeMemorySource}
+                showPicker={false}
+                edited={JSON.stringify([pickedKey, activeMemoryHooks?.texts, currentHookChoices])}
                 count={pickedCount}
                 disabled={!active || making || building !== null}
                 onDraft={(source, _text, texts) => setMemoryHooks({ source, pickedKey, texts })}
@@ -1004,9 +1056,9 @@ export function WorkshopDrafts({
               ))}
             </div>
           )}
-          {awaitingPick && hookChoices ? (
+          {awaitingPick && currentHookChoices ? (
             <HookVariantPicker
-              choices={hookChoices}
+              choices={currentHookChoices}
               backings={selected}
               disabled={making}
               onPick={(path, index) =>
@@ -1055,7 +1107,7 @@ export function WorkshopDrafts({
           </div>
           <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-4">
             {unbuilt.some((d) => d.style === "scenario") &&
-              (scenarioUnbound || (scenarioDraft && !scenarioKit)) && (
+              !scopedInstagram && (scenarioUnbound || (scenarioDraft && !scenarioKit)) && (
                 <p
                   className="mb-3 min-w-0 rounded-xl bg-muted px-3 py-2 text-sm text-muted-foreground"
                   data-testid="workshop-drafts-niche-note"
@@ -1095,6 +1147,9 @@ export function WorkshopDrafts({
                     draft={d}
                     backing={byPath.get(d.path)}
                     brief={brief}
+                    accountId={accountId}
+                    noteInput={note}
+                    onTextWrite={trackTextWrite}
                     busy={building !== null && building.includes(d.id)}
                     filling={filling && d.autofillPending}
                     registerFlush={registerFlush}
@@ -1266,43 +1321,49 @@ export function WorkshopDrafts({
         >
           <DialogTitle className="flex min-w-0 items-center gap-2 pr-6 text-base font-semibold leading-snug">
             <Lock className="size-4 shrink-0" aria-hidden="true" />
-            {f.scenarioLockTitle}
+            {scenarioSamples === "ready" ? f.scenarioLockTitle : f.modeScenario}
           </DialogTitle>
           <DialogDescription className="min-w-0 text-sm leading-snug" data-testid="workshop-scenario-unpack">
-            {f.scenarioLockText}
+            {scenarioSamples === "ready"
+              ? f.scenarioLockText
+              : scenarioSamples === "loading"
+                ? t.nav.loading
+                : f.typeScenarioLater}
           </DialogDescription>
-          <div className="flex min-w-0 flex-col gap-2">
-            {onOpenUnpack ? (
+          {scenarioSamples === "ready" && (
+            <div className="flex min-w-0 flex-col gap-2">
+              {onOpenUnpack ? (
+                <Button
+                  type="button"
+                  variant="hero"
+                  className="h-12 w-full min-w-0 whitespace-normal"
+                  onClick={() => {
+                    setScenarioLockOpen(false);
+                    onOpenUnpack();
+                  }}
+                  data-testid="workshop-open-unpack"
+                >
+                  {f.toUnpack}
+                </Button>
+              ) : null}
               <Button
                 type="button"
-                variant="hero"
+                variant="outline"
                 className="h-12 w-full min-w-0 whitespace-normal"
                 onClick={() => {
+                  writeScenarioUnbound(true);
+                  setScenarioUnbound(true);
+                  setScenarioAvailable(true);
+                  setScenarioOn(true);
                   setScenarioLockOpen(false);
-                  onOpenUnpack();
+                  void saveScenario({ data: { enabled: true } }).catch(() => undefined);
                 }}
-                data-testid="workshop-open-unpack"
+                data-testid="workshop-assemble-unbound"
               >
-                {f.toUnpack}
+                {f.assembleUnbound}
               </Button>
-            ) : null}
-            <Button
-              type="button"
-              variant="outline"
-              className="h-12 w-full min-w-0 whitespace-normal"
-              onClick={() => {
-                writeScenarioUnbound(true);
-                setScenarioUnbound(true);
-                setScenarioAvailable(true);
-                setScenarioOn(true);
-                setScenarioLockOpen(false);
-                void saveScenario({ data: { enabled: true } }).catch(() => undefined);
-              }}
-              data-testid="workshop-assemble-unbound"
-            >
-              {f.assembleUnbound}
-            </Button>
-          </div>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </section>
@@ -1449,20 +1510,6 @@ function HookVariantPicker({
   );
 }
 
-/** Поля распаковки для сценария - те же, что читает генерация хуков. */
-function scenarioBriefInput(brief: Brief, lang: "ru" | "en") {
-  return {
-    niche: brief.niche || null,
-    nicheSubtype: cleanSubtype(brief.niche, brief.nicheSubtype),
-    product: brief.product.slice(0, 200),
-    audience: brief.audience.slice(0, 200),
-    tone: brief.tone,
-    notes: brief.notes.slice(0, 5).map((n) => n.slice(0, 300)),
-    about: brief.about.slice(0, 600),
-    lang,
-  };
-}
-
 /** Абзацы сценарного текста как поля: не меньше трёх (три плашки на видео). */
 function scenarioBlocks(text: string): string[] {
   const parts = splitScenarioText(text);
@@ -1511,6 +1558,9 @@ function DraftCard({
   draft,
   backing,
   brief,
+  accountId,
+  noteInput: textBriefNote,
+  onTextWrite,
   busy,
   filling,
   registerFlush,
@@ -1523,6 +1573,9 @@ function DraftCard({
   draft: WorkshopDraft;
   backing: ReachBacking | undefined;
   brief: Brief;
+  accountId?: string | null | undefined;
+  noteInput: import("@/lib/production-text-brief").ProductionTextNote;
+  onTextWrite: (id: string, pending: boolean) => void;
   busy: boolean;
   /** Слово, оффер и описание сейчас подбираются. */
   filling: boolean;
@@ -1600,39 +1653,40 @@ function DraftCard({
     return () => registerFlush(draft.id, null);
   }, [draft.id, registerFlush]);
 
+  const currentAccount = useRef({ accountId, generation: 0 });
+  if (currentAccount.current.accountId !== accountId)
+    currentAccount.current = { accountId, generation: currentAccount.current.generation + 1 };
   const another = async () => {
+    const requestedScope = currentAccount.current.generation;
     setWriting(true);
+    onTextWrite(draft.id, true);
     setErr("");
     if (scenario) {
       try {
         const res = await regenerateScenario({
-          data: { id: draft.id, brief: scenarioBriefInput(brief, lang) },
+          data: { id: draft.id, brief: productionTextBriefInput(brief, lang, accountId, textBriefNote) },
         });
+        if (currentAccount.current.generation !== requestedScope) return;
         if (res.ok) onChange(res.draft);
         else setErr(res.error);
       } catch {
         setErr(w.generateError);
       } finally {
         setWriting(false);
+        onTextWrite(draft.id, false);
       }
       return;
     }
     try {
       const res = await generate({
         data: {
-          niche: brief.niche || null,
-          nicheSubtype: cleanSubtype(brief.niche, brief.nicheSubtype),
-          codeWord: optionalCodeWord(word),
-          product: brief.product.slice(0, 200),
-          audience: brief.audience.slice(0, 200),
-          tone: brief.tone,
-          notes: brief.notes.slice(0, 5).map((n) => n.slice(0, 300)),
-          about: brief.about.slice(0, 600),
-          lang,
+          ...productionTextBriefInput(brief, lang, accountId, textBriefNote),
+          codeWord: typeof accountId === "string" ? "" : optionalCodeWord(word),
           count: 1,
         },
       });
-      if ("unpackRequired" in res && res.unpackRequired) {
+      if (currentAccount.current.generation !== requestedScope) return;
+      if ("error" in res && res.error) {
         setErr(res.error);
         return;
       }
@@ -1645,6 +1699,7 @@ function DraftCard({
       setErr(w.generateError);
     } finally {
       setWriting(false);
+      onTextWrite(draft.id, false);
     }
   };
 

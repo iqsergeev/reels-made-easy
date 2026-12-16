@@ -1,11 +1,17 @@
-import { ChevronDown, Sparkles } from "lucide-react";
+import { useId, useState } from "react";
+import { ChevronDown, LockKeyhole, Plug, Sparkles } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useT } from "@/lib/cabinet-i18n";
 import type { OkiTextChatMode } from "@/lib/ai-models";
 
 /** У OKI один текстовый маршрут сервера. Показываем его, но не обещаем выбор между провайдерами. */
-export function ChatModelPicker({ mode }: { mode: OkiTextChatMode | "loading" }) {
+export function ChatModelPicker({ mode, onOpenMcp }: {
+  mode: OkiTextChatMode | "loading";
+  onOpenMcp?: (() => void) | undefined;
+}) {
   const { modelPicker: M } = useT().assistantChat;
+  const [open, setOpen] = useState(false);
+  const smartHintId = useId();
   const label =
     mode === "grok"
       ? "Grok"
@@ -18,7 +24,7 @@ export function ChatModelPicker({ mode }: { mode: OkiTextChatMode | "loading" })
     mode === "grok" ? M.grokHint : mode === "openai-smart" ? M.smartHint : M.unavailableHint;
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -46,6 +52,44 @@ export function ChatModelPicker({ mode }: { mode: OkiTextChatMode | "loading" })
       >
         <p className="text-sm font-semibold">{label}</p>
         <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{hint}</p>
+        {mode === "grok" && (
+          <div className="mt-3 space-y-3 border-t border-border pt-3">
+            <div>
+              <p className="flex items-center gap-2 text-sm font-medium">
+                <Plug className="size-4 shrink-0" aria-hidden="true" />
+                {M.connectMcp}
+              </p>
+              <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{M.connectMcpUnavailable}</p>
+              <a
+                href="/cabinet?section=mcp"
+                onClick={(event) => {
+                  if (!onOpenMcp || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+                  event.preventDefault();
+                  setOpen(false);
+                  onOpenMcp();
+                }}
+                className="mt-1 inline-flex min-h-11 items-center rounded-sm text-[13px] font-medium underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                {M.connectXReels}
+              </a>
+            </div>
+            <div>
+              {/* The MCP dashboard shows inbound client activity, not authorization for OKI to use MCP. */}
+              <button
+                type="button"
+                disabled
+                aria-describedby={smartHintId}
+                className="flex items-center gap-2 text-sm font-medium text-muted-foreground disabled:cursor-not-allowed"
+              >
+                <LockKeyhole className="size-4 shrink-0" aria-hidden="true" />
+                {M.mcpSmart}
+              </button>
+              <p id={smartHintId} className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
+                {M.mcpSmartLocked}
+              </p>
+            </div>
+          </div>
+        )}
       </PopoverContent>
     </Popover>
   );

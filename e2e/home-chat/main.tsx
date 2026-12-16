@@ -47,10 +47,14 @@ const App = () => scene === "sidebar" ? (
     </div>
   </LangProvider>
 ) : (
-  <LangProvider>
+  <LangProvider initialLang={params.get("lang") === "en" ? "en" : "ru"} initialSource="saved">
     <div style={{ height: "100dvh", display: "flex", flexDirection: "column" }} data-testid="cabinet-main">
       <div id="oki-voice-bar-slot" />
-      <AssistantChat {...(scene === "chat" ? { initialTurns: turns } : {})} plan="active" onOpenSection={() => {}} />
+      <AssistantChat
+        {...(scene === "chat" ? { initialTurns: turns } : {})}
+        plan="active"
+        onOpenSection={() => {}}
+      />
     </div>
   </LangProvider>
 );

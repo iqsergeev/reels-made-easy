@@ -57,7 +57,7 @@ describe("«Разбор аккаунта»: заглушка без подпи�
       </LangProvider>,
     );
     const chip = screen.getByTestId("assistant-start-unpack");
-    expect(chip.textContent).toContain("Разбор аккаунта");
+    expect(chip.textContent).toContain("Разобрать аккаунт");
     fireEvent.click(chip);
     const messages = await screen.findAllByText(/Для разбора аккаунта нужна подписка/);
     expect(messages.length).toBeGreaterThan(0);
