@@ -47,10 +47,10 @@ afterEach(() => {
   resetOkiVoiceAvailability();
 });
 
-function wrap(props: Partial<React.ComponentProps<typeof AssistantChat>> = {}) {
+function wrap(props: Partial<React.ComponentProps<typeof AssistantChat>> = {}, lang: "ru" | "en" = "ru") {
   const onReady = vi.fn();
   render(
-    <LangProvider initialLang="ru" initialSource="saved">
+    <LangProvider initialLang={lang} initialSource="saved">
       <AssistantChat onReady={onReady} {...props} />
     </LangProvider>,
   );
@@ -163,8 +163,58 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     fireEvent.click(screen.getByTestId("assistant-start-unpack"));
     expect(await screen.findByText(/Предыдущий разбор от 14 декабря 2026 г. \(данные могли измениться\)/)).toBeTruthy();
     expect(await screen.findByText(/Прежняя подтверждённая сводка/)).toBeTruthy();
-    expect(screen.queryByTestId("oki-guidance-action")).toBeNull();
+    expect(screen.getByTestId("assistant-feed")).toHaveTextContent("Покупка подписки не устранит этот сбой.");
+    const product = screen.getByRole("button", { name: "Рассказать о продукте" });
+    fireEvent.click(product);
+    expect(screen.getByTestId("assistant-input")).toHaveValue("Предложи три хука для Reels прямо в чате.\nЧто продаю:\nКому: ");
     expect(requestAnalysis).toHaveBeenCalledOnce();
+    expect(saveAnalysis).not.toHaveBeenCalled();
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it("после сбоя даёт нейтральную помощь с текущей подпиской только по запросу и открывает раздел, а не оплату", async () => {
+    requestAnalysis.mockResolvedValue({ state: "failed", reason: "billing_unavailable", accountId: "ig-1" });
+    const onOpenSection = vi.fn();
+    const onPickSubscription = vi.fn();
+    wrap({ initialTurns: [], onOpenSection, onPickSubscription, socialAccounts: [{ id: "ig-1", platform: "instagram", username: "test_account" }] });
+    fireEvent.click(screen.getByTestId("assistant-start-unpack"));
+    expect(await screen.findByText(/Покупка подписки не устранит этот сбой/)).toBeVisible();
+    const help = screen.getByRole("button", { name: "Помочь выбрать" });
+    expect(help).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("Подписка xReels")).not.toBeInTheDocument();
+    fireEvent.click(help);
+    expect(help).toHaveAttribute("aria-expanded", "true");
+    const panel = screen.getByRole("region", { name: "Помочь выбрать" });
+    expect(panel).toHaveTextContent("Подписка xReels");
+    expect(panel).toHaveTextContent("1 590 ₽ в месяц");
+    expect(panel).toHaveTextContent("три черновых хука доступны без подписки");
+    expect(panel).not.toHaveTextContent(/1 ?690|4 ?990|2 ?500/);
+    expect(onOpenSection).not.toHaveBeenCalled();
+    expect(onPickSubscription).not.toHaveBeenCalled();
+    expect(requestAnalysis).toHaveBeenCalledOnce();
+    expect(ask).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("oki-billing")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("paywall-card")).not.toBeInTheDocument();
+    const link = screen.getByRole("link", { name: "Посмотреть тарифы" });
+    expect(link).toHaveAttribute("href", "/cabinet?section=subscription");
+    fireEvent.click(link);
+    expect(onOpenSection).toHaveBeenCalledExactlyOnceWith("subscription");
+    expect(onPickSubscription).not.toHaveBeenCalled();
+    fireEvent.click(help);
+    expect(help).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("region", { name: "Помочь выбрать" })).not.toBeInTheDocument();
+  });
+
+  it("отличает реальное ограничение подписки от сбоя и даёт бесплатный вариант без навязчивой оплаты", async () => {
+    requestAnalysis.mockResolvedValue({ state: "unavailable", reason: "subscription", accountId: "ig-1" });
+    wrap({ initialTurns: [], socialAccounts: [{ id: "ig-1", platform: "instagram", username: "test_account" }] }, "en");
+    fireEvent.click(screen.getByTestId("assistant-start-unpack"));
+    expect(await screen.findByText(/Account analysis requires a subscription/)).toBeVisible();
+    expect(screen.getByTestId("assistant-feed")).not.toHaveTextContent("on our side");
+    expect(screen.getByRole("button", { name: "Describe your product" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Help me choose" }));
+    expect(screen.getByRole("region", { name: "Help me choose" })).toHaveTextContent("$19.40 per month");
+    expect(screen.queryByTestId("paywall-card")).not.toBeInTheDocument();
     expect(ask).not.toHaveBeenCalled();
   });
 
@@ -393,6 +443,30 @@ describe("стартовый экран чата", () => {
     expect(onOpenCapability).toHaveBeenCalledExactlyOnceWith({ type: "kind", kind: "images" });
     expect(ask).not.toHaveBeenCalled();
     expect(screen.queryByTestId("oki-billing")).not.toBeInTheDocument();
+  });
+
+  it("показывает справку в колонке поля, оставляет статический пример и возвращает фокус по Escape", async () => {
+    wrap({ initialTurns: [], initialFocusedNewChat: true });
+    const input = screen.getByTestId("assistant-input");
+    const trigger = screen.getByRole("button", { name: "Что ты умеешь?" });
+    expect(screen.getByTestId("assistant-typing")).toBeInTheDocument();
+    fireEvent.click(trigger);
+    const reply = screen.getByRole("region", { name: "Ответ OKI" });
+    expect(screen.getByTestId("assistant-focused-start")).toContainElement(reply);
+    expect(screen.getByTestId("assistant-focused-start")).toContainElement(input);
+    expect(reply).toContainElement(screen.getByRole("heading", { name: "Вот что можно сделать в xReels." }));
+    expect(input).toHaveValue("");
+    expect(input).toHaveAccessibleName(ru.assistantChat.placeholder);
+    expect(input).toHaveAttribute("placeholder", ru.assistantChat.start.focusedExamples[0]);
+    expect(screen.queryByTestId("assistant-typing")).not.toBeInTheDocument();
+    await waitFor(() => expect(reply).toHaveFocus());
+    fireEvent.keyDown(reply, { key: "Escape" });
+    expect(trigger).toHaveFocus();
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("region", { name: "Ответ OKI" })).not.toBeInTheDocument();
+    expect(input).toHaveAttribute("placeholder", ru.assistantChat.placeholder);
+    expect(screen.queryByTestId("assistant-typing")).not.toBeInTheDocument();
+    expect(ask).not.toHaveBeenCalled();
   });
 
   it("кнопка разбора без Instagram даёт варианты и не запускает чужой разбор", () => {
@@ -638,5 +712,17 @@ describe("стартовый экран «Чата» - скидка в чёрн�
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("typed small talk when the request cannot reach the server", () => {
+  it("shows a direct reply with no calendar pitch or section button", async () => {
+    ask.mockRejectedValueOnce(new Error("offline fixture"));
+    wrap({ initialTurns: [] });
+    fireEvent.change(await screen.findByTestId("assistant-input"), { target: { value: "Привет! Как дела?" } });
+    fireEvent.click(screen.getByTestId("assistant-send"));
+    await screen.findByText("Привет! Всё хорошо, спасибо. Как у тебя?");
+    expect(ask).toHaveBeenCalledOnce();
+    expect(screen.getByTestId("assistant-chat").textContent).not.toMatch(/Медиаплан|ближайшая публикация/iu);
   });
 });

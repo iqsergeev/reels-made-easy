@@ -39,6 +39,7 @@ import {
   type BackingsNudgeMemory,
 } from "@/lib/backings-nudge";
 import { fallbackHelpText, startInChatAnswer, type HelpAnswer } from "@/lib/cabinet-help";
+import { okiTextSmallTalk } from "@/lib/oki-text-small-talk";
 import type { ChatSectionId } from "@/lib/cabinet-chat-links";
 import { ChatSectionText } from "./ChatSectionText";
 import { ChatHelpCard } from "./ChatHelpCard";
@@ -110,6 +111,7 @@ import { CharCounter } from "./CharCounter";
 import { useTypingPlaceholder } from "@/lib/typing-placeholder";
 import { useFocusedChatExamples } from "@/lib/focused-chat-examples";
 import { ChatStartCapabilities } from "./ChatStartCapabilities";
+import { OkiAnalysisRecovery } from "./OkiAnalysisRecovery";
 import { OKI_INPUT_MAX } from "@/lib/oki-input";
 import { planLimitReason } from "@/lib/plan-limit";
 import { isDailyLimitMessage } from "@/lib/daily-limit";
@@ -347,6 +349,7 @@ export function AssistantChat({
   const [focusedNewChat, setFocusedNewChat] = useState(initialFocusedNewChat);
   const [focusedReply, setFocusedReply] = useState<"capabilities" | "account" | null>(null);
   const focusedReplyRef = useRef<HTMLDivElement>(null);
+  const focusedCapabilitiesButtonRef = useRef<HTMLButtonElement>(null);
   /** Ходы, ответ на которые на этом показе ленты ещё писался: только их ответ печатается машинкой (1.479). */
   const liveTurnsRef = useRef<Set<string>>(new Set());
   /** Ответы, печать которых уже началась на этом показе: держим машинку до конца, не перезапускаем. */
@@ -779,6 +782,8 @@ export function AssistantChat({
     const lines = own.map((a) => attachmentLine(a, A.attach.attached));
     // Ссылки на вложения не режем лимитом текста: обрезаем только набранный текст.
     const v = [typed.slice(0, MAX_LEN), ...lines].filter(Boolean).join("\n");
+    const voice = isPendingOkiVoiceTurn();
+    const smallTalk = !voice && own.length === 0 ? okiTextSmallTalk(v) : null;
     // Надиктованный текст: останавливаем распознавание до очистки, чтобы поздний результат не вернул текст в поле.
     cancelVoiceDictation();
     cancelChatMic();
@@ -787,7 +792,7 @@ export function AssistantChat({
       setAttachments([]);
     }
     // Идёт распаковка в чате: сообщение - ответ на вопрос OKI, а не вопрос помощнику.
-    if (unpack.canAnswer && own.length === 0 && !startInChatAnswer(v) && !readProductHookDraft(v)) {
+    if (unpack.canAnswer && own.length === 0 && !smallTalk && !startInChatAnswer(v) && !readProductHookDraft(v)) {
       unpack.submit(v);
       return;
     }
@@ -813,7 +818,6 @@ export function AssistantChat({
       setTurns((cur) => cur.map((x) => (x.id === id ? { id, at, user: v, answer } : x)));
     void (async () => {
       try {
-        const voice = isPendingOkiVoiceTurn();
         const res = await askCabinetHelpMaybeVoice({
           question: v,
           context: {
@@ -846,7 +850,7 @@ export function AssistantChat({
         finish(res.ok ? res.answer : { kind: "text", text: res.error || A.error });
       } catch {
         // Запрос не дошёл до сервера (связь, устаревшая вкладка): всё равно даём полезные шаги.
-        finish(startInChatAnswer(v, activeAccountRef.current) ?? { kind: "text", text: fallbackHelpText(v) });
+        finish(startInChatAnswer(v, activeAccountRef.current) ?? { kind: "text", text: smallTalk ?? fallbackHelpText(v) });
       } finally {
         setBusy(false);
         // На телефоне не возвращаем фокус сами: иначе после ответа снова выезжает клавиатура и экран дёргается.
@@ -900,6 +904,11 @@ export function AssistantChat({
     const update = (answer: HelpAnswer) => {
       if (current()) setTurns((cur) => cur.map((turn) => turn.id === id ? { ...turn, answer } : turn));
     };
+    const recovery = (status: string) => {
+      const followup = en ? "What do you sell and who is it for? I can draft three Reel hooks here without analyzing your account."
+        : "Что продаёшь и кому? По этим вводным можно подобрать три черновых хука для Reels прямо здесь, без разбора аккаунта.";
+      update({ kind: "text", cta: "describe_product", text: status + "\n\n" + followup });
+    };
     stickToEndRef.current = true;
     setTurns((cur) => [...cur, { id, at, user, answer: {
       kind: "text", text: en ? "Checking the selected account. The result will appear here." : "Проверяю выбранный аккаунт. Результат появится здесь.",
@@ -931,30 +940,28 @@ export function AssistantChat({
           : "\n\nНе удалось сохранить разбор в истории чата.") });
       } else if (result.state === "failed" && result.reason === "billing_unavailable") {
         const text = en
-          ? "Account analysis is temporarily unavailable because of a billing issue on our side."
-          : "Разбор временно недоступен из-за оплаты на нашей стороне.";
+          ? "Account analysis is temporarily unavailable because of a billing issue on our side. Buying a subscription won’t fix this issue."
+          : "Разбор временно недоступен из-за оплаты на нашей стороне. Покупка подписки не устранит этот сбой.";
         if (result.previous && Number.isFinite(Date.parse(result.previous.analyzedAt))) {
           const date = new Intl.DateTimeFormat(en ? "en-US" : "ru-RU", {
             day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Moscow",
           }).format(new Date(result.previous.analyzedAt));
           const label = en ? `Previous analysis, ${date} (may be out of date):` : `Предыдущий разбор от ${date} (данные могли измениться):`;
-          update({ kind: "text", text: text + "\n\n" + label + "\n" + result.previous.summary });
+          recovery(text + "\n\n" + label + "\n" + result.previous.summary);
         } else {
-          const followup = en ? "What do you sell and who is it for? We can use that to draft three Reel hooks here."
-            : "Что продаёшь и кому? По этим вводным можно подобрать три хука для Reels прямо здесь.";
-          update({ kind: "text", cta: "describe_product", text: text + " " + followup });
+          recovery(text);
         }
       } else if (result.state === "unavailable" && result.reason === "subscription") {
-        update({ kind: "text", text: en ? "Account analysis requires a subscription." : "Для разбора аккаунта нужна подписка." });
+        recovery(en ? "Account analysis requires a subscription." : "Для разбора аккаунта нужна подписка.");
       } else if (result.state === "unavailable" && (result.reason === "no_key" || result.reason === "no_account")) {
-        update({ kind: "text", text: en ? "I can’t analyze this account yet. Check the connection or tell me about your product instead." : "Этот аккаунт пока не получается разобрать. Проверь подключение или расскажи о своём продукте." });
+        recovery(en ? "I can’t analyze this account yet. Check its connection in Social accounts." : "Этот аккаунт пока не получается разобрать. Проверь подключение в разделе «Социальные сети».");
       } else if (result.state === "unavailable" && result.reason === "cooldown") {
-        update({ kind: "text", text: en ? "It’s too early to refresh the analysis. Try again later." : "Обновлять разбор пока рано. Попробуй позже." });
+        recovery(en ? "It’s too early to refresh the analysis. Try again later." : "Обновлять разбор пока рано. Попробуй позже.");
       } else {
-        update({ kind: "text", text: en ? "I couldn’t get the account analysis. Try again later." : "Не получилось получить разбор аккаунта. Попробуй позже." });
+        recovery(en ? "I couldn’t get the account analysis. Try again later." : "Не получилось получить разбор аккаунта. Попробуй позже.");
       }
     }).catch(() => {
-      update({ kind: "text", text: en ? "I couldn’t load the analysis. Try again later." : "Не получилось загрузить разбор. Попробуй позже." });
+      recovery(en ? "I couldn’t load the analysis. Try again later." : "Не получилось загрузить разбор. Попробуй позже.");
     }).finally(() => {
       if (analysisRunRef.current !== run) return;
       analysisRunRef.current = null;
@@ -992,11 +999,32 @@ export function AssistantChat({
 
   const empty = historyLoaded && !switching && turns.length === 0 && !unpack.active;
   const focusedStart = empty && focusedNewChat;
+  const capabilitiesOpen = focusedStart && focusedReply === "capabilities";
   useEffect(() => {
     if (!focusedStart || !focusedReply) return;
     const frame = requestAnimationFrame(() => {
-      focusedReplyRef.current?.focus({ preventScroll: true });
-      focusedReplyRef.current?.scrollIntoView?.({ block: "start" });
+      const reply = focusedReplyRef.current;
+      if (!reply) return;
+      reply.focus({ preventScroll: true });
+      if (focusedReply === "account") {
+        reply.scrollIntoView?.({ block: "start" });
+        return;
+      }
+
+      // Show the start of the guide without scrolling the composer out of sight.
+      const feed = feedRef.current;
+      const form = inputRef.current?.form;
+      const heading = reply.querySelector("h2");
+      if (!feed || !form || !heading) return;
+      const bounds = feed.getBoundingClientRect();
+      const above = form.getBoundingClientRect().top - bounds.top - 8;
+      const below = heading.getBoundingClientRect().bottom - bounds.bottom + 12;
+      const move = above < 0 ? above : Math.min(Math.max(0, below), above);
+      if (Math.abs(move) <= 1) return;
+      const top = feed.scrollTop + move;
+      const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      if (typeof feed.scrollTo === "function") feed.scrollTo({ top, behavior: reduce ? "instant" : "smooth" });
+      else feed.scrollTop = top;
     });
     return () => cancelAnimationFrame(frame);
   }, [focusedReply, focusedStart]);
@@ -1065,6 +1093,7 @@ export function AssistantChat({
   const animating = empty && !focusedStart && !focused && !text && !okiVoiceOpen;
   const typed = useTypingPlaceholder(S.examples, animating);
   const animatedPlaceholder = focusedStart ? focusedExample : animating ? typed : null;
+  const startPlaceholder = capabilitiesOpen && !focused ? S.focusedExamples[0] ?? A.placeholder : A.placeholder;
   const price = getPayMethod(lang === "en" ? "card_foreign" : "card_ru").price.replace(
     / /g,
     "\u00a0",
@@ -1075,6 +1104,7 @@ export function AssistantChat({
   const priceAt = planTitle.indexOf(price);
   /** Прежнее поведение «Новый чат»: прошлые сообщения скрываются меткой времени. */
   const hideOldChat = () => {
+    cancelChatMic();
     const now = Date.now();
     setFocusedNewChat(true);
     setFocusedReply(null);
@@ -1093,6 +1123,7 @@ export function AssistantChat({
    * Пока диалоги недоступны (миграция не применена) - как раньше: прошлые сообщения скрываются.
    */
   const startNewChat = () => {
+    cancelChatMic();
     void Promise.resolve()
       .then(() => startOkiConversation())
       .then((res) => {
@@ -1125,6 +1156,7 @@ export function AssistantChat({
   const closeUnpack = unpack.close;
   useEffect(() => {
     const onNew = () => {
+      cancelChatMic();
       closeUnpack();
       setFocusedNewChat(true);
       setFocusedReply(null);
@@ -1160,6 +1192,7 @@ export function AssistantChat({
     if (initialTurns) return;
     let alive = true;
     const onConversation = (e: Event) => {
+      cancelChatMic();
       const detail = conversationDetail(e);
       setFocusedNewChat(detail.fresh === true);
       setFocusedReply(null);
@@ -1330,7 +1363,7 @@ export function AssistantChat({
         <div className="relative w-full min-w-0 basis-full px-2 pb-1 pt-1.5">
           <textarea
             {...textareaProps}
-            placeholder={animatedPlaceholder !== null ? "" : A.placeholder}
+            placeholder={animatedPlaceholder !== null ? "" : startPlaceholder}
             rows={2}
             className={cn(textareaClass, "min-h-[52px] px-1", focusedStart && "text-[16px]")}
           />
@@ -1489,7 +1522,10 @@ export function AssistantChat({
             <section
               aria-labelledby="assistant-focused-start-title"
               data-testid="assistant-focused-start"
-              className="mx-auto flex min-h-[min(84cqh,620px)] w-full min-w-0 max-w-[688px] flex-col items-center justify-center gap-5 px-4 py-8 text-center sm:px-6"
+              className={cn(
+                "mx-auto flex w-full min-w-0 max-w-[688px] flex-col items-center px-4 text-center sm:px-6",
+                capabilitiesOpen ? "gap-3 pb-5 pt-5 sm:pt-8" : "min-h-[min(84cqh,620px)] justify-center gap-5 py-8",
+              )}
               style={okiVoiceOpen ? { paddingTop: "max(2rem, var(--oki-bar-space, 0px))" } : undefined}
             >
               <h1 id="assistant-focused-start-title" className="flex items-center justify-center gap-2.5 text-balance font-display text-[28px] font-semibold leading-tight tracking-tight sm:text-[38px]">
@@ -1515,6 +1551,7 @@ export function AssistantChat({
                 <button
                   type="button"
                   data-testid="assistant-start-capabilities"
+                  ref={focusedCapabilitiesButtonRef}
                   className={focusedActionClass}
                   onClick={() => toggleFocusedReply("capabilities")}
                   aria-expanded={focusedReply === "capabilities"}
@@ -1524,9 +1561,28 @@ export function AssistantChat({
                   {S.focusedCapabilities}
                 </button>
               </div>
+              {capabilitiesOpen && (
+                <div
+                  ref={focusedReplyRef}
+                  id="assistant-focused-reply"
+                  data-testid="assistant-focused-reply"
+                  tabIndex={-1}
+                  role="region"
+                  aria-label={lang === "en" ? "OKI reply" : "Ответ OKI"}
+                  className={cn(BOT_CARD, "w-full text-left outline-none")}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Escape") return;
+                    e.stopPropagation();
+                    setFocusedReply(null);
+                    focusedCapabilitiesButtonRef.current?.focus({ preventScroll: true });
+                  }}
+                >
+                  <ChatStartCapabilities lang={lang} onOpenSection={onOpenSection} onOpenCapability={onOpenCapability} />
+                </div>
+              )}
             </section>
           )}
-          {focusedStart && focusedReply && (
+          {focusedStart && focusedReply === "account" && (
             <div
               ref={focusedReplyRef}
               id="assistant-focused-reply"
@@ -1537,27 +1593,23 @@ export function AssistantChat({
               className="mx-auto w-full min-w-0 max-w-[688px] px-4 pb-6 outline-none sm:px-6"
             >
               <BotBubble>
-                {focusedReply === "capabilities" ? (
-                  <ChatStartCapabilities lang={lang} onOpenSection={onOpenSection} onOpenCapability={onOpenCapability} />
-                ) : (
-                  <div className="space-y-3">
-                    <p>
-                      {lang === "en"
-                        ? hasInstagram ? "Choose your Instagram account in the menu above to analyze it." : "Connect an Instagram account to analyze it. You can also start by telling me about your product."
-                        : hasInstagram ? "Выбери нужный Instagram в меню аккаунтов над чатом, чтобы его разобрать." : "Чтобы разобрать аккаунт, подключи Instagram. Можно начать и без него: расскажи о своём продукте."}
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      {!hasInstagram && (
-                        <button type="button" className={focusedActionClass} onClick={() => onOpenSection?.("socials")}>
-                          {lang === "en" ? "Connect an account" : "Подключить аккаунт"}
-                        </button>
-                      )}
-                      <button type="button" className={focusedActionClass} onClick={unpack.open}>
-                        {lang === "en" ? "Tell me about your product" : "Рассказать о продукте"}
+                <div className="space-y-3">
+                  <p>
+                    {lang === "en"
+                      ? hasInstagram ? "Choose your Instagram account in the menu above to analyze it." : "Connect an Instagram account to analyze it. You can also start by telling me about your product."
+                      : hasInstagram ? "Выбери нужный Instagram в меню аккаунтов над чатом, чтобы его разобрать." : "Чтобы разобрать аккаунт, подключи Instagram. Можно начать и без него: расскажи о своём продукте."}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {!hasInstagram && (
+                      <button type="button" className={focusedActionClass} onClick={() => onOpenSection?.("socials")}>
+                        {lang === "en" ? "Connect an account" : "Подключить аккаунт"}
                       </button>
-                    </div>
+                    )}
+                    <button type="button" className={focusedActionClass} onClick={unpack.open}>
+                      {lang === "en" ? "Tell me about your product" : "Рассказать о продукте"}
+                    </button>
                   </div>
-                )}
+                </div>
               </BotBubble>
             </div>
           )}
@@ -1812,7 +1864,7 @@ export function AssistantChat({
                         onMore={() => onOpenSection?.("subscription")}
                         onSetup={() => onOpenSection?.("mcp")}
                       />
-                    ) : turn.answer.kind !== "cards" && planLimitReason(turn.answer.text) ? (
+                    ) : turn.answer.kind !== "cards" && !(turn.answer.kind === "text" && turn.answer.cta === "describe_product") && planLimitReason(turn.answer.text) ? (
                       <PlanLimitCard
                         reason={planLimitReason(turn.answer.text) ?? "plan"}
                         onOpenPlan={() => onOpenSection?.("subscription")}
@@ -1833,12 +1885,18 @@ export function AssistantChat({
                             onOpen={onOpenSection}
                           />
                         </BotBubble>
-                        {turn.answer.kind === "text" && turn.answer.cta && (
+                        {turn.answer.kind === "text" && turn.answer.cta === "describe_product" && (
+                          <OkiAnalysisRecovery
+                            lang={lang === "en" ? "en" : "ru"}
+                            active={plan === "active"}
+                            onDescribe={() => applyStarter(productHookDraft(lang === "en" ? "en" : "ru"))}
+                            onOpenSubscription={onOpenSection ? () => onOpenSection("subscription") : undefined}
+                          />
+                        )}
+                        {turn.answer.kind === "text" && turn.answer.cta && turn.answer.cta !== "describe_product" && (
                           <button
                             type="button"
-                            onClick={turn.answer.cta === "describe_product"
-                              ? () => applyStarter(productHookDraft(lang === "en" ? "en" : "ru"))
-                              : turn.answer.cta === "product_reel"
+                            onClick={turn.answer.cta === "product_reel"
                               ? () => applyStarter(lang === "en" ? "Make a Reel about my product: " : "Сделай мне Reels про мой продукт: ")
                               : turn.answer.cta === "analyze_account" && activeAccount?.platform === "instagram"
                                 ? runChatAnalysis
@@ -1847,9 +1905,7 @@ export function AssistantChat({
                             data-testid="oki-guidance-action"
                             className="ml-5 inline-flex min-h-9 cursor-pointer items-center rounded-full border border-border bg-background px-4 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
-                            {turn.answer.cta === "describe_product"
-                              ? lang === "en" ? "Describe your product" : "Рассказать о продукте"
-                              : turn.answer.cta === "product_reel"
+                            {turn.answer.cta === "product_reel"
                               ? lang === "en" ? "Reel about my product" : "Reels про продукт"
                               : turn.answer.cta === "analyze_account" && activeAccount?.platform === "instagram"
                                 ? S.chipUnpack

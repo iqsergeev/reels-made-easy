@@ -3,6 +3,7 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { lazyNamed } from "@/lib/lazy-named";
 import { useEverTrue } from "@/lib/use-ever-true";
 import { SectionLoading } from "@/components/cabinet/SectionLoading";
+import { AppUpdateNotice } from "@/components/AppUpdateNotice";
 import type { PublishNetwork } from "@/lib/publish-targets";
 import type { MusicChoice } from "@/lib/instagram-music";
 import { useServerFn } from "@tanstack/react-start";
@@ -3036,6 +3037,7 @@ function CabinetPage() {
                     data-testid="cabinet-column"
                     className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
                   >
+                    <AppUpdateNotice />
                     {/* Слот панели разговора с OKI: плавает поверх ленты, под шапкой, не сдвигает рабочий чат. */}
                     <div id="oki-voice-bar-slot" data-testid="oki-voice-bar-slot" className="pointer-events-none h-0 overflow-visible" />
                     <main

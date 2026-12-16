@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
+import { AppUpdateNotice } from "@/components/AppUpdateNotice";
 import {
   Accordion,
   AccordionContent,
@@ -143,6 +144,7 @@ function Landing() {
             <ThemeToggle />
           </div>
         </div>
+        <AppUpdateNotice />
       </header>
 
       {/* Герой - один экран: слева заголовок «OKI», подзаголовок, переключатель и кнопка, по центру мягкий серый

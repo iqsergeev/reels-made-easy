@@ -33,6 +33,7 @@ import { Route as GuidesSlugRouteImport } from './routes/guides.$slug'
 import { Route as OauthAuthorizeRouteImport } from './routes/oauth.authorize'
 import { Route as OauthRegisterRouteImport } from './routes/oauth.register'
 import { Route as OauthTokenRouteImport } from './routes/oauth.token'
+import { Route as ApiPublicAppReleaseRouteImport } from './routes/api/public/app-release'
 import { Route as ApiPublicLavaOfferRouteImport } from './routes/api/public/lava-offer'
 import { Route as ApiPublicLavaWebhookRouteImport } from './routes/api/public/lava-webhook'
 import { Route as ApiPublicMaintenanceRouteImport } from './routes/api/public/maintenance'
@@ -174,6 +175,11 @@ const OauthRegisterRoute = OauthRegisterRouteImport.update({
 const OauthTokenRoute = OauthTokenRouteImport.update({
   id: '/oauth/token',
   path: '/oauth/token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicAppReleaseRoute = ApiPublicAppReleaseRouteImport.update({
+  id: '/api/public/app-release',
+  path: '/api/public/app-release',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicLavaOfferRoute = ApiPublicLavaOfferRouteImport.update({
@@ -326,6 +332,7 @@ export interface FileRoutesByFullPath {
   '/oauth/register': typeof OauthRegisterRoute
   '/oauth/token': typeof OauthTokenRoute
   '/guides/': typeof GuidesIndexRoute
+  '/api/public/app-release': typeof ApiPublicAppReleaseRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
   '/api/public/maintenance': typeof ApiPublicMaintenanceRoute
@@ -374,6 +381,7 @@ export interface FileRoutesByTo {
   '/oauth/register': typeof OauthRegisterRoute
   '/oauth/token': typeof OauthTokenRoute
   '/guides': typeof GuidesIndexRoute
+  '/api/public/app-release': typeof ApiPublicAppReleaseRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
   '/api/public/maintenance': typeof ApiPublicMaintenanceRoute
@@ -424,6 +432,7 @@ export interface FileRoutesById {
   '/oauth/register': typeof OauthRegisterRoute
   '/oauth/token': typeof OauthTokenRoute
   '/guides/': typeof GuidesIndexRoute
+  '/api/public/app-release': typeof ApiPublicAppReleaseRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
   '/api/public/maintenance': typeof ApiPublicMaintenanceRoute
@@ -474,6 +483,7 @@ export interface FileRouteTypes {
     | '/oauth/register'
     | '/oauth/token'
     | '/guides/'
+    | '/api/public/app-release'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
     | '/api/public/maintenance'
@@ -522,6 +532,7 @@ export interface FileRouteTypes {
     | '/oauth/register'
     | '/oauth/token'
     | '/guides'
+    | '/api/public/app-release'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
     | '/api/public/maintenance'
@@ -571,6 +582,7 @@ export interface FileRouteTypes {
     | '/oauth/register'
     | '/oauth/token'
     | '/guides/'
+    | '/api/public/app-release'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
     | '/api/public/maintenance'
@@ -619,6 +631,7 @@ export interface RootRouteChildren {
   OauthRegisterRoute: typeof OauthRegisterRoute
   OauthTokenRoute: typeof OauthTokenRoute
   GuidesIndexRoute: typeof GuidesIndexRoute
+  ApiPublicAppReleaseRoute: typeof ApiPublicAppReleaseRoute
   ApiPublicLavaOfferRoute: typeof ApiPublicLavaOfferRoute
   ApiPublicLavaWebhookRoute: typeof ApiPublicLavaWebhookRoute
   ApiPublicMaintenanceRoute: typeof ApiPublicMaintenanceRoute
@@ -812,6 +825,13 @@ declare module '@tanstack/react-router' {
       path: '/oauth/token'
       fullPath: '/oauth/token'
       preLoaderRoute: typeof OauthTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/app-release': {
+      id: '/api/public/app-release'
+      path: '/api/public/app-release'
+      fullPath: '/api/public/app-release'
+      preLoaderRoute: typeof ApiPublicAppReleaseRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/lava-offer': {
@@ -1014,6 +1034,7 @@ const rootRouteChildren: RootRouteChildren = {
   OauthRegisterRoute: OauthRegisterRoute,
   OauthTokenRoute: OauthTokenRoute,
   GuidesIndexRoute: GuidesIndexRoute,
+  ApiPublicAppReleaseRoute: ApiPublicAppReleaseRoute,
   ApiPublicLavaOfferRoute: ApiPublicLavaOfferRoute,
   ApiPublicLavaWebhookRoute: ApiPublicLavaWebhookRoute,
   ApiPublicMaintenanceRoute: ApiPublicMaintenanceRoute,

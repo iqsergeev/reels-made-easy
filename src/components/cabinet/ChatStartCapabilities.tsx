@@ -102,9 +102,9 @@ export function ChatStartCapabilities({
 }) {
   return (
     <div className="space-y-2" data-testid="assistant-start-capability-reply">
-      <p className="font-semibold">
+      <h2 className="font-semibold">
         {lang === "en" ? "Here’s what you can do in xReels." : "Вот что можно сделать в xReels."}
-      </p>
+      </h2>
       <div className="grid gap-1">
         {GROUPS[lang].map((group) => (
           <details key={group.title} className="group min-w-0 rounded-xl border border-border">
