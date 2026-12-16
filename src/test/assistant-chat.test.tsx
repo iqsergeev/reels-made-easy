@@ -34,6 +34,7 @@ import { LangProvider } from "@/lib/i18n";
 import { ru } from "@/lib/cabinet-i18n/ru";
 import { casualHelpText, fallbackHelpText, startInChatAnswer, isGreeting, looksLikeUnpackGate, mentionsProvider, rewriteDirectionToNiche } from "@/lib/cabinet-help";
 import { isChatSectionId } from "@/lib/cabinet-chat-links";
+import { notifyOkiConversationChanged } from "@/lib/chat-session";
 
 afterEach(() => {
   cleanup();
@@ -343,6 +344,113 @@ describe("голос OKI в чате убран", () => {
 });
 
 describe("стартовый экран чата", () => {
+  it("явный «Новый чат»: поле ввода и две кнопки без автоматического каталога или акций", async () => {
+    const onOpenSection = vi.fn();
+    wrap({
+      initialTurns: [],
+      initialFocusedNewChat: true,
+      initialProactive: { userId: "focused", facts: { direction: true, backings: 0, reels: 0, awaiting: 0, socials: 1, keywordBots: 0 } },
+      plan: "demo",
+      onOpenSection,
+    });
+    expect(screen.getByRole("heading", { name: "Привет, я OKI" })).toBeVisible();
+    const input = screen.getByTestId("assistant-input");
+    expect(input).toBeVisible();
+    expect(input).not.toHaveFocus();
+    expect(input).toHaveValue("");
+    expect(input).toHaveAccessibleName(ru.assistantChat.placeholder);
+    expect(screen.getByTestId("assistant-typing")).toHaveAttribute("aria-hidden", "true");
+    fireEvent.focus(input);
+    expect(screen.queryByTestId("assistant-typing")).toBeNull();
+    expect(input).toHaveAttribute("placeholder", ru.assistantChat.placeholder);
+    fireEvent.blur(input);
+    expect(screen.queryByTestId("assistant-typing")).toBeNull();
+    expect(screen.getByTestId("assistant-start-chips").querySelectorAll("button")).toHaveLength(2);
+    expect(screen.getByTestId("assistant-start-unpack")).toHaveTextContent("Разобрать аккаунт");
+    expect(screen.getByTestId("assistant-start-capabilities")).toHaveTextContent("Что ты умеешь?");
+    expect(screen.getByTestId("chat-mode-trigger")).toBeVisible();
+    fireEvent.keyDown(screen.getByTestId("chat-account-trigger"), { key: "Enter" });
+    expect(await screen.findByTestId("chat-account-add")).toBeVisible();
+    for (const id of ["assistant-start-utp", "assistant-starter", "assistant-typing", "capabilities", "assistant-start-plan", "chat-account-connect", "assistant-proactive", "mcp-status-badge", "mcp-status-badge-placeholder"]) {
+      expect(screen.queryByTestId(id), id).not.toBeInTheDocument();
+    }
+    expect(onOpenSection).not.toHaveBeenCalled();
+    expect(ask).not.toHaveBeenCalled();
+    expect(requestAnalysis).not.toHaveBeenCalled();
+  });
+
+  it("показывает справку в ленте только по чипу и открывает конкретный редактор без модели", async () => {
+    const onOpenCapability = vi.fn();
+    wrap({ initialTurns: [], initialFocusedNewChat: true, onOpenCapability });
+    expect(screen.queryByTestId("assistant-focused-reply")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Что ты умеешь?" }));
+    const reply = screen.getByTestId("assistant-start-capability-reply");
+    expect(reply).toContainElement(screen.getByText("Вот что можно сделать в xReels."));
+    expect(reply.querySelectorAll("details")).toHaveLength(6);
+    expect(reply.querySelectorAll("details[open]")).toHaveLength(0);
+    fireEvent.click(screen.getByText("Создать контент"));
+    fireEvent.click(screen.getByRole("button", { name: "Картинки" }));
+    expect(onOpenCapability).toHaveBeenCalledExactlyOnceWith({ type: "kind", kind: "images" });
+    expect(ask).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("oki-billing")).not.toBeInTheDocument();
+  });
+
+  it("кнопка разбора без Instagram даёт варианты и не запускает чужой разбор", () => {
+    const onOpenSection = vi.fn();
+    wrap({ initialTurns: [], initialFocusedNewChat: true, onOpenSection, socialAccounts: [{ id: "tt-a", platform: "tiktok", username: "qa" }] });
+    fireEvent.click(screen.getByRole("button", { name: "Разобрать аккаунт" }));
+    expect(screen.getByTestId("assistant-focused-reply")).toHaveTextContent("Чтобы разобрать аккаунт, подключи Instagram");
+    expect(screen.getByRole("button", { name: "Рассказать о продукте" })).toBeVisible();
+    expect(onOpenSection).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Подключить аккаунт" }));
+    expect(onOpenSection).toHaveBeenCalledExactlyOnceWith("socials");
+    expect(ask).not.toHaveBeenCalled();
+    expect(requestAnalysis).not.toHaveBeenCalled();
+  });
+
+  it("свежий диалог получает компактный экран; переход к истории его снимает", async () => {
+    vi.mocked(getChatHelpTurns).mockResolvedValueOnce({ ok: true, helpTurns: [{
+      id: "before", at: Date.now(), user: "Прошлый диалог", answer: { kind: "text", text: "Старый ответ" },
+    }] } as Awaited<ReturnType<typeof getChatHelpTurns>>);
+    wrap();
+    expect(await screen.findByText("Прошлый диалог")).toBeVisible();
+    act(() => notifyOkiConversationChanged({ id: "new", fresh: true }));
+    expect(await screen.findByTestId("assistant-focused-start")).toBeVisible();
+    expect(screen.queryByText("Прошлый диалог")).toBeNull();
+    expect(screen.getByTestId("assistant-input")).not.toHaveFocus();
+    vi.mocked(getChatHelpTurns).mockResolvedValueOnce({ ok: true, helpTurns: [{
+      id: "before", at: Date.now(), user: "Прошлый диалог", answer: { kind: "text", text: "Старый ответ" },
+    }] } as Awaited<ReturnType<typeof getChatHelpTurns>>);
+    act(() => notifyOkiConversationChanged({ id: "old" }));
+    expect(await screen.findByText("Прошлый диалог")).toBeVisible();
+    expect(screen.queryByTestId("assistant-focused-start")).toBeNull();
+    act(() => notifyOkiConversationChanged({ id: "another-new", fresh: true }));
+    expect(await screen.findByTestId("assistant-focused-start")).toBeVisible();
+    act(() => notifyOkiConversationChanged({ id: "previous-empty" }));
+    expect(await screen.findByTestId("assistant-start-utp")).toBeVisible();
+    expect(screen.queryByTestId("assistant-focused-start")).toBeNull();
+  });
+
+  it("выбор старого чата из меню отменяет отложенный упрощённый экран до загрузки ленты", () => {
+    const cabinet = readFileSync("src/routes/_authenticated/cabinet.tsx", "utf8");
+    const menu = cabinet.slice(cabinet.indexOf("<OkiChatList"), cabinet.indexOf("onPicked={after}"));
+    expect(menu).toMatch(/onOpenChat=\{\(\) => \{\s*setFocusNewChatOnMount\(false\)/);
+  });
+
+  it("на новом экране Enter отправляет, Shift+Enter и ввод через IME не отправляют", async () => {
+    ask.mockResolvedValue({ ok: true, intent: "help", answer: { kind: "text", text: "Готов ответ." } });
+    wrap({ initialTurns: [], initialFocusedNewChat: true });
+    const input = screen.getByTestId("assistant-input");
+    fireEvent.change(input, { target: { value: "Проверка отправки" } });
+    fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    expect(ask).not.toHaveBeenCalled();
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(screen.getByTestId("assistant-feed")).toHaveTextContent("Готов ответ."));
+    expect(ask).toHaveBeenCalledOnce();
+    expect(screen.queryByTestId("assistant-focused-start")).not.toBeInTheDocument();
+  });
+
   it("плашка подписки - оплату; «+» открывает меню вложений", async () => {
     const onOpenSection = vi.fn();
     wrap({ initialTurns: [], plan: "demo", onOpenSection });

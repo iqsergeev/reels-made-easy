@@ -3,6 +3,7 @@ import {
   ArrowDown,
   ArrowUp,
   FileText,
+  Lightbulb,
   Image as ImageIcon,
   Plus,
   ScanSearch,
@@ -107,6 +108,8 @@ import { lastVisitedSection } from "@/lib/oki-feedback";
 import { PlanLimitCard } from "./PlanLimitCard";
 import { CharCounter } from "./CharCounter";
 import { useTypingPlaceholder } from "@/lib/typing-placeholder";
+import { useFocusedChatExamples } from "@/lib/focused-chat-examples";
+import { ChatStartCapabilities } from "./ChatStartCapabilities";
 import { OKI_INPUT_MAX } from "@/lib/oki-input";
 import { planLimitReason } from "@/lib/plan-limit";
 import { isDailyLimitMessage } from "@/lib/daily-limit";
@@ -296,6 +299,7 @@ export function AssistantChat({
   onReady,
   initialTurns,
   initialProactive,
+  initialFocusedNewChat = false,
   plan,
   socialAccounts,
   podlozhkaApi,
@@ -311,6 +315,8 @@ export function AssistantChat({
   initialTurns?: AssistantTurn[];
   /** Тесты: состояние для проактивной подсказки без сервера (null - без подсказки). */
   initialProactive?: ChatProactiveState;
+  /** Только оформление пустого диалога, открытого кнопкой «Новый чат» из другого раздела. */
+  initialFocusedNewChat?: boolean;
   /** Тариф: плашка подписки на стартовом экране - только без активной подписки. */
   plan?: "active" | "demo" | undefined;
   /** Подключённые аккаунты соцсетей - для переключателя аккаунта в шапке «Чата». */
@@ -338,6 +344,9 @@ export function AssistantChat({
    * иначе при открытии чат сначала показывает стартовый экран, потом верх истории и прыгает вниз (1.38x).
    */
   const [historyLoaded, setHistoryLoaded] = useState(Boolean(initialTurns));
+  const [focusedNewChat, setFocusedNewChat] = useState(initialFocusedNewChat);
+  const [focusedReply, setFocusedReply] = useState<"capabilities" | "account" | null>(null);
+  const focusedReplyRef = useRef<HTMLDivElement>(null);
   /** Ходы, ответ на которые на этом показе ленты ещё писался: только их ответ печатается машинкой (1.479). */
   const liveTurnsRef = useRef<Set<string>>(new Set());
   /** Ответы, печать которых уже началась на этом показе: держим машинку до конца, не перезапускаем. */
@@ -847,6 +856,7 @@ export function AssistantChat({
   };
 
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (focusedStart && (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229)) return;
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       send();
@@ -981,6 +991,15 @@ export function AssistantChat({
   };
 
   const empty = historyLoaded && !switching && turns.length === 0 && !unpack.active;
+  const focusedStart = empty && focusedNewChat;
+  useEffect(() => {
+    if (!focusedStart || !focusedReply) return;
+    const frame = requestAnimationFrame(() => {
+      focusedReplyRef.current?.focus({ preventScroll: true });
+      focusedReplyRef.current?.scrollIntoView?.({ block: "start" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focusedReply, focusedStart]);
   // При явном запросе первого шага не подмешиваем вторую воронку, даже пока сервер
   // отвечает и при повторном открытии истории. Обычные подсказки не помечаем закрытыми.
   const latest = turns.at(-1);
@@ -1036,10 +1055,16 @@ export function AssistantChat({
     lastFormTopRef.current = nowTop;
   });
   const S = A.start;
+  const focusedExample = useFocusedChatExamples(
+    S.focusedExamples,
+    focusedStart ? historyConversationIdRef.current ?? `local-new-chat:${sinceMark}` : null,
+    focused || Boolean(text) || okiVoiceOpen || focusedReply !== null,
+  );
   // Подсказка-печатная машинка в пустом поле стартового экрана: примеры печатаются по буквам, пока поле пустое и без фокуса.
   // Пока открыта панель разговора с OKI, подсказка стоит на месте (под панелью ничего не двигается).
-  const animating = empty && !focused && !text && !okiVoiceOpen;
+  const animating = empty && !focusedStart && !focused && !text && !okiVoiceOpen;
   const typed = useTypingPlaceholder(S.examples, animating);
+  const animatedPlaceholder = focusedStart ? focusedExample : animating ? typed : null;
   const price = getPayMethod(lang === "en" ? "card_foreign" : "card_ru").price.replace(
     / /g,
     "\u00a0",
@@ -1051,6 +1076,8 @@ export function AssistantChat({
   /** Прежнее поведение «Новый чат»: прошлые сообщения скрываются меткой времени. */
   const hideOldChat = () => {
     const now = Date.now();
+    setFocusedNewChat(true);
+    setFocusedReply(null);
     unpack.close();
     setSince(now);
     setFocused(false);
@@ -1074,6 +1101,8 @@ export function AssistantChat({
           return;
         }
         setMultiChat(true);
+        setFocusedNewChat(true);
+        setFocusedReply(null);
         unpack.close();
         setTurns([]);
         setFocused(false);
@@ -1097,6 +1126,8 @@ export function AssistantChat({
   useEffect(() => {
     const onNew = () => {
       closeUnpack();
+      setFocusedNewChat(true);
+      setFocusedReply(null);
       setSince(readSince());
       setFocused(false);
       setText("");
@@ -1130,6 +1161,8 @@ export function AssistantChat({
     let alive = true;
     const onConversation = (e: Event) => {
       const detail = conversationDetail(e);
+      setFocusedNewChat(detail.fresh === true);
+      setFocusedReply(null);
       // Позиция в прежнем диалоге - запоминаем до того, как лента сменится.
       const el = feedRef.current;
       if (el && turnsRef.current > 0 && initialScrollDoneRef.current) saveChatScroll(chatKeyRef.current, distanceFromEnd(el));
@@ -1285,6 +1318,7 @@ export function AssistantChat({
       className={cn(
         "chat-capsule relative flex min-w-0 flex-wrap items-end gap-1 text-left",
         start ? "chat-input-card min-h-[68px] w-full p-2.5" : "min-h-[52px] items-center p-1.5",
+        start && focusedStart && "focus-within:ring-2 focus-within:ring-ring/40",
       )}
       onSubmit={(e) => {
         e.preventDefault();
@@ -1296,20 +1330,23 @@ export function AssistantChat({
         <div className="relative w-full min-w-0 basis-full px-2 pb-1 pt-1.5">
           <textarea
             {...textareaProps}
-            placeholder={animating ? "" : A.placeholder}
+            placeholder={animatedPlaceholder !== null ? "" : A.placeholder}
             rows={2}
-            className={cn(textareaClass, "min-h-[52px] px-1")}
+            className={cn(textareaClass, "min-h-[52px] px-1", focusedStart && "text-[16px]")}
           />
           <CharCounter length={text.length} className="absolute right-2 top-0" />
-          {animating && (
+          {animatedPlaceholder !== null && (
             <span
               aria-hidden="true"
               data-testid="assistant-typing"
               // Узкий экран: длинная фраза переносится на следующую строку, а не обрезается (поле в две строки).
-              className="pointer-events-none absolute inset-x-3 top-2 block whitespace-normal break-words text-left text-[14px] leading-normal text-muted-foreground"
+              className={cn(
+                "pointer-events-none absolute inset-x-3 top-2 block whitespace-normal break-words text-left text-[14px] leading-normal text-muted-foreground",
+                focusedStart && "text-[16px] motion-reduce:hidden",
+              )}
             >
-              {typed}
-              <span className="ml-px inline-block w-px animate-pulse bg-muted-foreground align-middle">
+              {animatedPlaceholder}
+              <span className={cn("ml-px inline-block w-px bg-muted-foreground align-middle", !focusedStart && "animate-pulse")}>
                 &nbsp;
               </span>
             </span>
@@ -1366,6 +1403,26 @@ export function AssistantChat({
     </form>
   );
 
+  const firstAction = (
+    <button
+      type="button"
+      data-testid="assistant-start-unpack"
+      onClick={activeAccount?.platform === "instagram" ? runChatAnalysis : unpack.open}
+      disabled={analysisBusy}
+      className={starterChip}
+    >
+      <ScanSearch className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+      <span className="min-w-0 truncate">
+        {activeAccount?.platform === "instagram" ? S.chipUnpack : lang === "en" ? "Tell us about your product" : "Распаковка продукта"}
+      </span>
+    </button>
+  );
+  const focusedActionClass = cn(starterChip, "h-auto min-h-11 whitespace-normal");
+  const toggleFocusedReply = (kind: "account" | "capabilities") => {
+    setFocusedReply((prev) => prev === kind ? null : kind);
+  };
+  const hasInstagram = accounts.some((account) => account.platform === "instagram");
+
   return (
     <div
       className={cn(
@@ -1378,6 +1435,7 @@ export function AssistantChat({
         accounts={accounts}
         active={activeAccount}
         labels={A.account}
+        compact={focusedStart}
         onSelect={selectAccount}
         onConnect={() => onOpenSection?.("socials")}
       />
@@ -1427,7 +1485,83 @@ export function AssistantChat({
           )}
           data-booting={booting ? "true" : undefined}
         >
-          {empty && (
+          {focusedStart && (
+            <section
+              aria-labelledby="assistant-focused-start-title"
+              data-testid="assistant-focused-start"
+              className="mx-auto flex min-h-[min(84cqh,620px)] w-full min-w-0 max-w-[688px] flex-col items-center justify-center gap-5 px-4 py-8 text-center sm:px-6"
+              style={okiVoiceOpen ? { paddingTop: "max(2rem, var(--oki-bar-space, 0px))" } : undefined}
+            >
+              <h1 id="assistant-focused-start-title" className="flex items-center justify-center gap-2.5 text-balance font-display text-[28px] font-semibold leading-tight tracking-tight sm:text-[38px]">
+                <span aria-hidden="true" className="shrink-0">
+                  <OkiFace state={pillState} size={30} testId="assistant-start-face" pulse="live" levelSource={readOkiVoiceLevel} />
+                </span>
+                {S.focusedGreeting}
+              </h1>
+              {composer(true)}
+              <div className="flex flex-wrap justify-center gap-2" role="group" aria-label={S.startersLabel} data-testid="assistant-start-chips">
+                <button
+                  type="button"
+                  data-testid="assistant-start-unpack"
+                  className={focusedActionClass}
+                  disabled={analysisBusy}
+                  onClick={activeAccount?.platform === "instagram" ? runChatAnalysis : () => toggleFocusedReply("account")}
+                  aria-expanded={activeAccount?.platform === "instagram" ? undefined : focusedReply === "account"}
+                  aria-controls={focusedReply === "account" ? "assistant-focused-reply" : undefined}
+                >
+                  <ScanSearch className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                  {S.focusedAnalyze}
+                </button>
+                <button
+                  type="button"
+                  data-testid="assistant-start-capabilities"
+                  className={focusedActionClass}
+                  onClick={() => toggleFocusedReply("capabilities")}
+                  aria-expanded={focusedReply === "capabilities"}
+                  aria-controls={focusedReply === "capabilities" ? "assistant-focused-reply" : undefined}
+                >
+                  <Lightbulb className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                  {S.focusedCapabilities}
+                </button>
+              </div>
+            </section>
+          )}
+          {focusedStart && focusedReply && (
+            <div
+              ref={focusedReplyRef}
+              id="assistant-focused-reply"
+              data-testid="assistant-focused-reply"
+              tabIndex={-1}
+              role="region"
+              aria-label={lang === "en" ? "OKI reply" : "Ответ OKI"}
+              className="mx-auto w-full min-w-0 max-w-[688px] px-4 pb-6 outline-none sm:px-6"
+            >
+              <BotBubble>
+                {focusedReply === "capabilities" ? (
+                  <ChatStartCapabilities lang={lang} onOpenSection={onOpenSection} onOpenCapability={onOpenCapability} />
+                ) : (
+                  <div className="space-y-3">
+                    <p>
+                      {lang === "en"
+                        ? hasInstagram ? "Choose your Instagram account in the menu above to analyze it." : "Connect an Instagram account to analyze it. You can also start by telling me about your product."
+                        : hasInstagram ? "Выбери нужный Instagram в меню аккаунтов над чатом, чтобы его разобрать." : "Чтобы разобрать аккаунт, подключи Instagram. Можно начать и без него: расскажи о своём продукте."}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {!hasInstagram && (
+                        <button type="button" className={focusedActionClass} onClick={() => onOpenSection?.("socials")}>
+                          {lang === "en" ? "Connect an account" : "Подключить аккаунт"}
+                        </button>
+                      )}
+                      <button type="button" className={focusedActionClass} onClick={unpack.open}>
+                        {lang === "en" ? "Tell me about your product" : "Рассказать о продукте"}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </BotBubble>
+            </div>
+          )}
+          {empty && !focusedStart && (
             <div
               className={cn(
                 "relative isolate flex w-full min-w-0 items-start overflow-hidden px-4",
@@ -1499,18 +1633,7 @@ export function AssistantChat({
                   aria-label={S.startersLabel}
                   data-testid="assistant-start-chips"
                 >
-                  <button
-                    type="button"
-                    data-testid="assistant-start-unpack"
-                    onClick={activeAccount?.platform === "instagram" ? runChatAnalysis : unpack.open}
-                    disabled={analysisBusy}
-                    className={starterChip}
-                  >
-                    <ScanSearch className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-                    <span className="min-w-0 truncate">
-                      {activeAccount?.platform === "instagram" ? S.chipUnpack : lang === "en" ? "Tell us about your product" : "Распаковка продукта"}
-                    </span>
-                  </button>
+                  {firstAction}
                   {S.starters.map((st) => (
                     <button
                       key={st.label}
@@ -1591,7 +1714,7 @@ export function AssistantChat({
             </div>
           )}
           {/* «Возможности xReels»: сразу под стартовым экраном, в той же прокрутке - чат уходит вверх, когда листаешь вниз. Только на русском: английских текстов пока нет. */}
-          {empty && !booting && lang !== "en" && (
+          {empty && !focusedStart && !booting && lang !== "en" && (
             <CapabilitiesBlock
               onOpen={(route) => {
                 if (route.type === "oki") {
@@ -1605,7 +1728,7 @@ export function AssistantChat({
           )}
           {/* Мягко ведём по порядку: сначала память, потом подложки (1.338). Только пока память не пройдена.
               Строка стоит под «Возможностями xReels», чтобы на компьютере их начало было видно без прокрутки. */}
-          {empty && !booting && oki && (
+          {empty && !focusedStart && !booting && oki && (
             <p
               className="mx-auto w-full min-w-0 max-w-[760px] px-7 pt-3 text-left text-[13px] leading-snug text-muted-foreground"
               data-testid="assistant-start-path"
@@ -1616,7 +1739,7 @@ export function AssistantChat({
           {/* Первый запуск OKI: шаги текстом в ленте, под «Возможностями xReels». */}
         {/* 1.479: шаг 1 (приветствие «Привет! Я OKI…» и «Подключить аккаунт») не показываем - его заменили подсказки
             для новичка на стартовом экране. Дальнейшие шаги - как раньше, после подключения аккаунта. */}
-        {!booting && !guided && lang !== "en" && firstRun && (firstRun.step >= 2 || accounts.length > 0) && !unpack.active && (
+        {!booting && !focusedStart && !guided && lang !== "en" && firstRun && (firstRun.step >= 2 || accounts.length > 0) && !unpack.active && (
           <div className="mx-auto w-full min-w-0 max-w-[640px] px-4 pt-2">
             <OkiFirstRun
               step={firstRun.step === 1 && accounts.length > 0 ? 2 : firstRun.step}
@@ -1634,9 +1757,9 @@ export function AssistantChat({
           </div>
           )}
           <div
-            className={cn("mx-auto w-full min-w-0 max-w-[640px] space-y-4", empty && "px-4 pt-6")}
+            className={cn("mx-auto w-full min-w-0 max-w-[640px] space-y-4", empty && !focusedStart && "px-4 pt-6")}
           >
-            {empty && oki && oki.welcome && !firstRun && (
+            {empty && !focusedStart && oki && oki.welcome && !firstRun && (
               <OkiWelcome
                 userId={oki.userId}
                 variant="chat"
@@ -1644,7 +1767,7 @@ export function AssistantChat({
                 onHide={() => setOki(null)}
               />
             )}
-            {empty && oki && !oki.welcome && !firstRun && (
+            {empty && !focusedStart && oki && !oki.welcome && !firstRun && (
               <div className="space-y-2" data-testid="assistant-oki">
                 <div className="flex min-w-0 items-end gap-2">
                   <OkiFace state="idle" size={32} label="OKI" />
@@ -1842,7 +1965,7 @@ export function AssistantChat({
               onOpenSubscription={() => onOpenSection?.("subscription")}
             />
             {/* Пока на экране приглашение OKI на память, подсказку «Давай начнём с памяти» не показываем (1.237). */}
-            {!guided && hint && !unpack.active && !(oki && hint.id === "direction") && !turns.some((x) => x.pending) && (
+            {!focusedStart && !guided && hint && !unpack.active && !(oki && hint.id === "direction") && !turns.some((x) => x.pending) && (
               <div className="space-y-2" data-testid="assistant-proactive" data-hint={hint.id}>
                 <div className="flex items-start justify-start gap-1">
                   <div className={cn(bubble, "chat-bot-bubble text-foreground")}>{hint.text}</div>
@@ -1902,6 +2025,7 @@ export function AssistantChat({
             )}
             {/* Мягкая продажа платной: только после подтверждённого профиля, не вместе с другой подсказкой, не чаще раза в сутки. */}
             {!initialTurns &&
+              !focusedStart &&
               !guided &&
               okiReady &&
               hintReady &&
@@ -1916,6 +2040,7 @@ export function AssistantChat({
               )}
             {/* Вопрос про обратную связь: изредка, при тех же условиях, что и продажа; одна инициатива OKI за сессию. Точечно - про раздел, где человек только что был. */}
             {!initialTurns &&
+              !focusedStart &&
               !guided &&
               okiReady &&
               hintReady &&

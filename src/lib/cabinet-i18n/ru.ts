@@ -616,7 +616,7 @@ export const ru = {
       "Хочешь без ограничений? Подключи MCP - это твоя подписка ChatGPT, Grok или Claude, подключённая к xReels. Работаешь через свой ИИ, и лимиты xReels тебя не держат.",
     mcpButton: "Подключить MCP",
     newChat: "Новый чат",
-    chatsList: "Твои чаты",
+    chatsList: "Мои чаты",
     untitledChat: "Новый чат",
     chatDelete: "Удалить чат",
     chatDeleteTitle: "Удалить чат?",
@@ -628,6 +628,10 @@ export const ru = {
     scrollDown: "Вниз",
     start: {
       title: "OKI",
+      focusedGreeting: "Привет, я OKI",
+      focusedExamples: ["Предложи идеи для Reels", "Помоги придумать хук", "Как запланировать публикацию?"],
+      focusedAnalyze: "Разобрать аккаунт",
+      focusedCapabilities: "Что ты умеешь?",
       subtitle: "контент-ассистент",
       // Макет: УТП системы от лица OKI под логотипом нового чата.
       // УТП под логотипом OKI: две строки (правка владельца 14.12).

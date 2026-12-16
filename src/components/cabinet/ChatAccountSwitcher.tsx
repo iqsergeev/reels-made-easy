@@ -52,18 +52,23 @@ export function ChatAccountSwitcher({
   accounts,
   active,
   labels,
+  compact = false,
   onSelect,
   onConnect,
 }: {
   accounts: ChatAccount[];
   active: ChatAccount | null;
   labels: ChatAccountLabels;
+  compact?: boolean;
   onSelect: (id: string | null) => void;
   onConnect: () => void;
 }) {
   return (
     <div
-      className="chat-account-bar flex min-w-0 shrink-0 items-center justify-between gap-2 px-3 py-2 sm:px-4"
+      className={cn(
+        "flex min-w-0 shrink-0 items-center justify-between gap-2 px-3 py-2 sm:px-4",
+        !compact && "chat-account-bar",
+      )}
       data-testid="chat-account-bar"
     >
       <DropdownMenu>
@@ -72,11 +77,14 @@ export function ChatAccountSwitcher({
             type="button"
             data-testid="chat-account-trigger"
             aria-label={labels.menuLabel}
-            className="group inline-flex min-h-10 min-w-0 max-w-[70%] cursor-pointer items-center gap-2 rounded-full px-1.5 pr-2.5 text-left transition-colors hover:bg-muted"
+            className={cn(
+              "group inline-flex min-h-10 min-w-0 max-w-[70%] cursor-pointer items-center gap-2 rounded-full px-1.5 pr-2.5 text-left transition-colors hover:bg-muted",
+              compact && "min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            )}
           >
             <AccountAvatar account={active} />
             <span
-              className="min-w-0 truncate text-[15px] font-semibold text-foreground"
+              className={cn("min-w-0 truncate", compact ? "text-[13px] font-medium text-muted-foreground" : "text-[15px] font-semibold text-foreground")}
               data-testid="chat-account-current"
             >
               {active ? accountHandle(active) : labels.none}
@@ -140,7 +148,7 @@ export function ChatAccountSwitcher({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      {accounts.length === 0 && (
+      {!compact && accounts.length === 0 && (
         <button
           type="button"
           data-testid="chat-account-connect"
