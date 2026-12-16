@@ -1,52 +1,62 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 const CHAR_MS = 31;
 const HOLD_MS = 850;
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
-export function focusedExampleFrame(examples: readonly string[], elapsed: number) {
-  let time = Math.max(0, elapsed);
-  for (const phrase of examples) {
-    const chars = Array.from(phrase);
-    if (!chars.length) continue;
-    const typing = (chars.length - 1) * CHAR_MS;
+function exampleTimings(examples: readonly string[]) {
+  return examples.filter(Boolean).map((text) => {
+    const chars = Array.from(text);
+    return { text, chars, typing: (chars.length - 1) * CHAR_MS };
+  });
+}
+
+function exampleFrame(phrases: ReturnType<typeof exampleTimings>, cycle: number, elapsed: number) {
+  if (cycle === 0) return null;
+  let time = Math.max(0, elapsed) % cycle;
+  for (const { text, chars, typing } of phrases) {
     if (time < typing) {
       const visible = 1 + Math.floor(time / CHAR_MS);
       return { text: chars.slice(0, visible).join(""), delay: visible * CHAR_MS - time };
     }
-    if (time < typing + HOLD_MS) return { text: phrase, delay: typing + HOLD_MS - time };
+    if (time < typing + HOLD_MS) return { text, delay: typing + HOLD_MS - time };
     time -= typing + HOLD_MS;
   }
   return null;
 }
 
-/** Один проход по примерам, только до первого взаимодействия с новым полем. */
+export function focusedExampleFrame(examples: readonly string[], elapsed: number) {
+  const phrases = exampleTimings(examples);
+  const cycle = phrases.reduce((sum, { typing }) => sum + typing + HOLD_MS, 0);
+  return exampleFrame(phrases, cycle, elapsed);
+}
+
+/** Во время ввода, IME и при сниженной анимации оставляем только обычный placeholder. */
 export function useFocusedChatExamples(
   examples: readonly string[],
   chatKey: string | null,
   stop: boolean,
 ): string | null {
   const [frame, setFrame] = useState<{ chatKey: string; text: string } | null>(null);
-  const plays = useRef(new Map<string, { startedAt: number; done: boolean }>());
 
   useEffect(() => {
-    if (chatKey === null) return;
+    if (chatKey === null || stop) {
+      setFrame(null);
+      return;
+    }
     const media = window.matchMedia?.(REDUCED_MOTION);
-    const play = plays.current.get(chatKey) ?? { startedAt: performance.now(), done: false };
-    plays.current.set(chatKey, play);
+    const phrases = exampleTimings(examples);
+    const cycle = phrases.reduce((sum, { typing }) => sum + typing + HOLD_MS, 0);
+    let startedAt = performance.now();
     let timer: number | undefined;
-
     const tick = () => {
       if (timer !== undefined) window.clearTimeout(timer);
-      const current =
-        stop || media?.matches || play.done
-          ? null
-          : focusedExampleFrame(examples, performance.now() - play.startedAt);
-      if (!current) {
-        play.done = true;
+      if (media?.matches || cycle === 0) {
         setFrame(null);
         return;
       }
+      const current = exampleFrame(phrases, cycle, performance.now() - startedAt);
+      if (!current) return;
       setFrame((prev) =>
         prev?.chatKey === chatKey && prev.text === current.text
           ? prev
@@ -54,12 +64,16 @@ export function useFocusedChatExamples(
       );
       timer = window.setTimeout(tick, Math.max(1, current.delay));
     };
+    const reset = () => {
+      startedAt = performance.now();
+      tick();
+    };
 
     tick();
-    media?.addEventListener?.("change", tick);
+    media?.addEventListener?.("change", reset);
     return () => {
       if (timer !== undefined) window.clearTimeout(timer);
-      media?.removeEventListener?.("change", tick);
+      media?.removeEventListener?.("change", reset);
     };
   }, [chatKey, examples, stop]);
 

@@ -67,3 +67,7 @@ export const generateAuthorKit = async () => state();
 export const startDeepUnpack = async () => state();
 export const restartAuthorUnpack = async () => state();
 export const getAuthorUnpackBrief = async () => ({ show: true, started, userId: "demo" });
+
+// Этот стенд не сохраняет память.
+export const getMemoryPortrait = async () => ({ ok: false as const, error: "fixture" });
+export const saveMemoryPortrait = async () => getMemoryPortrait();

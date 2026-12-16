@@ -102,13 +102,11 @@ import { okiBlockFromText, okiBlockText, type OkiBlock } from "@/lib/oki-gate";
 import { okiBillingLine, okiNoCreditsDetails } from "@/lib/credits";
 import { BOT_CARD, USER_BUBBLE } from "./chat-bubbles";
 import { OkiSalesCard } from "./OkiSalesCard";
-import { OkiWelcome } from "./OkiWelcome";
 import { parseWelcome, shouldWelcome, welcomeStorageKey } from "@/lib/oki-welcome";
 import { OkiFeedbackCard } from "./OkiFeedbackCard";
 import { lastVisitedSection } from "@/lib/oki-feedback";
 import { PlanLimitCard } from "./PlanLimitCard";
 import { CharCounter } from "./CharCounter";
-import { useTypingPlaceholder } from "@/lib/typing-placeholder";
 import { useFocusedChatExamples } from "@/lib/focused-chat-examples";
 import { ChatStartCapabilities } from "./ChatStartCapabilities";
 import { OkiAnalysisRecovery } from "./OkiAnalysisRecovery";
@@ -116,11 +114,6 @@ import { OKI_INPUT_MAX } from "@/lib/oki-input";
 import { planLimitReason } from "@/lib/plan-limit";
 import { isDailyLimitMessage } from "@/lib/daily-limit";
 import { useLang } from "@/lib/i18n";
-import { getPayMethod } from "@/lib/lava-methods";
-import { DEMO_VIDEOS } from "@/lib/demo-limit";
-import { DiscountBadge, useDiscountActive } from "./PriceTag";
-import { PRICE_DISCOUNT, oldPrice } from "@/lib/price-discount";
-import { CapabilitiesBlock } from "./CapabilitiesBlock";
 import type { CapabilityRoute } from "@/lib/capabilities";
 import { OkiPodlozhkaFlow, OkiRestoredPodlozhka, type PodlozhkaApi, type PodlozhkaVideo } from "./OkiPodlozhkaFlow";
 
@@ -175,17 +168,39 @@ function BotBubble({
   );
 }
 
-/** Пока помощник готовит ответ: маленький круглый знак xReels и переливающееся слово «Работает». */
+/** Таймер примеров обновляет только поле, не перерисовывает всю ленту. */
+function WelcomeComposerPlaceholder({
+  examples,
+  chatKey,
+  paused,
+  children,
+}: {
+  examples: readonly string[];
+  chatKey: string | null;
+  paused: boolean;
+  children: (hint: string | null) => React.ReactNode;
+}) {
+  return children(useFocusedChatExamples(examples, chatKey, paused));
+}
+
+/** Видимый отклик только до ответа на уже отправленный запрос. */
 function ChatWorking({ label }: { label: string }) {
   return (
     <div
-      className="flex items-center justify-start gap-2.5 py-1 pl-1"
-      role="status"
-      aria-live="polite"
+      className="flex min-w-0 items-center gap-2 py-1 pl-1 text-[13px] font-medium leading-5 text-muted-foreground"
+      aria-hidden="true"
       data-testid="assistant-working"
     >
-      <OkiFace state="thinking" size={28} testId="assistant-working-face" />
-      <span className="chat-working-text text-[13px] font-medium leading-none">{label}</span>
+      <span className="flex shrink-0 items-center gap-1">
+        {[0, 130, 260].map((delay) => (
+          <span
+            key={delay}
+            className="h-1 w-1 rounded-full bg-current motion-safe:animate-pulse"
+            style={{ animationDelay: delay + "ms" }}
+          />
+        ))}
+      </span>
+      <span>{label}</span>
     </div>
   );
 }
@@ -301,7 +316,6 @@ export function AssistantChat({
   onReady,
   initialTurns,
   initialProactive,
-  initialFocusedNewChat = false,
   plan,
   socialAccounts,
   podlozhkaApi,
@@ -317,9 +331,7 @@ export function AssistantChat({
   initialTurns?: AssistantTurn[];
   /** Тесты: состояние для проактивной подсказки без сервера (null - без подсказки). */
   initialProactive?: ChatProactiveState;
-  /** Только оформление пустого диалога, открытого кнопкой «Новый чат» из другого раздела. */
-  initialFocusedNewChat?: boolean;
-  /** Тариф: плашка подписки на стартовом экране - только без активной подписки. */
+  /** Тариф используется в подсказках после ответа OKI. */
   plan?: "active" | "demo" | undefined;
   /** Подключённые аккаунты соцсетей - для переключателя аккаунта в шапке «Чата». */
   socialAccounts?: ChatAccount[] | undefined;
@@ -346,7 +358,7 @@ export function AssistantChat({
    * иначе при открытии чат сначала показывает стартовый экран, потом верх истории и прыгает вниз (1.38x).
    */
   const [historyLoaded, setHistoryLoaded] = useState(Boolean(initialTurns));
-  const [focusedNewChat, setFocusedNewChat] = useState(initialFocusedNewChat);
+  const [historyFailed, setHistoryFailed] = useState(false);
   const [focusedReply, setFocusedReply] = useState<"capabilities" | "account" | null>(null);
   const focusedReplyRef = useRef<HTMLDivElement>(null);
   const focusedCapabilitiesButtonRef = useRef<HTMLButtonElement>(null);
@@ -390,6 +402,7 @@ export function AssistantChat({
     [allTurns, since],
   );
   const [focused, setFocused] = useState(false);
+  const [composing, setComposing] = useState(false);
   const [text, setText] = useState("");
   /** Загруженные через «+» вложения: карточки над полем, в сообщение уходят строкой со ссылкой. */
   const [attachments, setAttachments] = useState<ChatAttachmentItem[]>([]);
@@ -397,6 +410,7 @@ export function AssistantChat({
   /** «Подложка» (этап 1): ходы с видео из «+» - OKI ведёт проект сам, без запроса к модели. */
   const [podlozhka, setPodlozhka] = useState<Record<string, { video: PodlozhkaVideo; request: string; conversationId: string | null }>>({});
   const [busy, setBusy] = useState(false);
+  const [waitingTurnId, setWaitingTurnId] = useState<string | null>(null);
   const feedRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const readyRef = useRef(false);
@@ -601,6 +615,11 @@ export function AssistantChat({
           return;
         }
         historyConversationIdRef.current = res?.conversationId ?? null;
+        // A server-confirmed conversation is never filtered by legacy local "new chat" markers.
+        if (historyConversationIdRef.current) {
+          setMultiChat(true);
+          chatKeyRef.current = chatKey(historyConversationIdRef.current);
+        }
         const now = Date.now();
         const saved: AssistantTurn[] = (res?.helpTurns ?? []).map((x) => ({
           id: x.id,
@@ -618,7 +637,9 @@ export function AssistantChat({
         // В том же обновлении, что и лента: первый кадр сразу финальный.
         setHistoryLoaded(true);
       })
-      .catch(() => {})
+      .catch(() => {
+        if (alive && gen === convGenRef.current) setHistoryFailed(true);
+      })
       .finally(() => {
         if (!alive) return;
         setHistoryLoaded(true);
@@ -813,6 +834,7 @@ export function AssistantChat({
     }
     stickToEndRef.current = true;
     setTurns((cur) => [...cur, { id, at, user: v, pending: true }]);
+    setWaitingTurnId(id);
     setBusy(true);
     const finish = (answer: HelpAnswer) =>
       setTurns((cur) => cur.map((x) => (x.id === id ? { id, at, user: v, answer } : x)));
@@ -852,6 +874,7 @@ export function AssistantChat({
         // Запрос не дошёл до сервера (связь, устаревшая вкладка): всё равно даём полезные шаги.
         finish(startInChatAnswer(v, activeAccountRef.current) ?? { kind: "text", text: smallTalk ?? fallbackHelpText(v) });
       } finally {
+        setWaitingTurnId((current) => (current === id ? null : current));
         setBusy(false);
         // На телефоне не возвращаем фокус сами: иначе после ответа снова выезжает клавиатура и экран дёргается.
         if (!isTouchOnly()) requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
@@ -860,7 +883,7 @@ export function AssistantChat({
   };
 
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (focusedStart && (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229)) return;
+    if (composing || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       send();
@@ -997,8 +1020,9 @@ export function AssistantChat({
     saveChatAccountChoice(id);
   };
 
-  const empty = historyLoaded && !switching && turns.length === 0 && !unpack.active;
-  const focusedStart = empty && focusedNewChat;
+  // Same welcome on first entry, refresh, and an explicitly created chat; never during history restore.
+  const empty = historyLoaded && !switching && !historyFailed && turns.length === 0 && !unpack.active;
+  const focusedStart = empty;
   const capabilitiesOpen = focusedStart && focusedReply === "capabilities";
   useEffect(() => {
     if (!focusedStart || !focusedReply) return;
@@ -1044,7 +1068,7 @@ export function AssistantChat({
     [turns],
   );
   /** Лента ещё грузится (или идёт смена диалога): пустая поверхность без стартового экрана и поля, без промежуточных кадров. */
-  const booting = (!historyLoaded || switching) && !unpack.active;
+  const booting = (!historyLoaded || switching || historyFailed) && !unpack.active;
   const okiVoiceOpen = useOkiVoiceSessionOpen();
   const okiCallState = useOkiVoiceCallState();
   // Лицо OKI в плашке и на старте: в разговоре - состояние голоса, иначе пока готовит ответ - точки, в покое - глаза.
@@ -1083,30 +1107,17 @@ export function AssistantChat({
     lastFormTopRef.current = nowTop;
   });
   const S = A.start;
-  const focusedExample = useFocusedChatExamples(
-    S.focusedExamples,
-    focusedStart ? historyConversationIdRef.current ?? `local-new-chat:${sinceMark}` : null,
-    focused || Boolean(text) || okiVoiceOpen || focusedReply !== null,
-  );
-  // Подсказка-печатная машинка в пустом поле стартового экрана: примеры печатаются по буквам, пока поле пустое и без фокуса.
-  // Пока открыта панель разговора с OKI, подсказка стоит на месте (под панелью ничего не двигается).
-  const animating = empty && !focusedStart && !focused && !text && !okiVoiceOpen;
-  const typed = useTypingPlaceholder(S.examples, animating);
-  const animatedPlaceholder = focusedStart ? focusedExample : animating ? typed : null;
+  const focusedChatKey = focusedStart
+    ? historyConversationIdRef.current ?? `local-new-chat:${sinceMark}`
+    : null;
+  // Под голосовой панелью и во время IME примеры не двигаются и не перекрывают ввод.
+  const pauseFocusedExample = Boolean(text) || composing || okiVoiceOpen || focusedReply === "account";
   const startPlaceholder = capabilitiesOpen && !focused ? S.focusedExamples[0] ?? A.placeholder : A.placeholder;
-  const price = getPayMethod(lang === "en" ? "card_foreign" : "card_ru").price.replace(
-    / /g,
-    "\u00a0",
-  );
-  // Скидка 50% - только показ, как в карточке оплаты; прячется сама после PRICE_DISCOUNT.endsAt.
-  const discount = useDiscountActive();
-  const planTitle = S.planTitle(price);
-  const priceAt = planTitle.indexOf(price);
   /** Прежнее поведение «Новый чат»: прошлые сообщения скрываются меткой времени. */
   const hideOldChat = () => {
     cancelChatMic();
     const now = Date.now();
-    setFocusedNewChat(true);
+    setHistoryFailed(false);
     setFocusedReply(null);
     unpack.close();
     setSince(now);
@@ -1132,7 +1143,7 @@ export function AssistantChat({
           return;
         }
         setMultiChat(true);
-        setFocusedNewChat(true);
+        setHistoryFailed(false);
         setFocusedReply(null);
         unpack.close();
         setTurns([]);
@@ -1158,7 +1169,7 @@ export function AssistantChat({
     const onNew = () => {
       cancelChatMic();
       closeUnpack();
-      setFocusedNewChat(true);
+      setHistoryFailed(false);
       setFocusedReply(null);
       setSince(readSince());
       setFocused(false);
@@ -1194,7 +1205,7 @@ export function AssistantChat({
     const onConversation = (e: Event) => {
       cancelChatMic();
       const detail = conversationDetail(e);
-      setFocusedNewChat(detail.fresh === true);
+      setHistoryFailed(false);
       setFocusedReply(null);
       // Позиция в прежнем диалоге - запоминаем до того, как лента сменится.
       const el = feedRef.current;
@@ -1268,7 +1279,9 @@ export function AssistantChat({
           finishSwitch();
         })
         .catch(() => {
-          if (alive && gen === convGenRef.current) finishSwitch();
+          if (!alive || gen !== convGenRef.current) return;
+          setHistoryFailed(true);
+          finishSwitch();
         });
     };
     window.addEventListener(OKI_CONVERSATION_EVENT, onConversation);
@@ -1337,7 +1350,12 @@ export function AssistantChat({
       resizeComposerInput(e.currentTarget);
     },
     onFocus: () => setFocused(true),
-    onBlur: () => setFocused(false),
+    onBlur: () => {
+      setFocused(false);
+      setComposing(false);
+    },
+    onCompositionStart: () => setComposing(true),
+    onCompositionEnd: () => setComposing(false),
     onKeyDown: onKey,
     maxLength: MAX_LEN,
     "aria-label": A.placeholder,
@@ -1355,36 +1373,46 @@ export function AssistantChat({
       )}
       onSubmit={(e) => {
         e.preventDefault();
-        send();
+        if (!composing) send();
       }}
     >
       {attachStrip}
       {start ? (
-        <div className="relative w-full min-w-0 basis-full px-2 pb-1 pt-1.5">
-          <textarea
-            {...textareaProps}
-            placeholder={animatedPlaceholder !== null ? "" : startPlaceholder}
-            rows={2}
-            className={cn(textareaClass, "min-h-[52px] px-1", focusedStart && "text-[16px]")}
-          />
-          <CharCounter length={text.length} className="absolute right-2 top-0" />
-          {animatedPlaceholder !== null && (
-            <span
-              aria-hidden="true"
-              data-testid="assistant-typing"
-              // Узкий экран: длинная фраза переносится на следующую строку, а не обрезается (поле в две строки).
-              className={cn(
-                "pointer-events-none absolute inset-x-3 top-2 block whitespace-normal break-words text-left text-[14px] leading-normal text-muted-foreground",
-                focusedStart && "text-[16px] motion-reduce:hidden",
+        <WelcomeComposerPlaceholder
+          examples={S.focusedExamples}
+          chatKey={focusedChatKey}
+          paused={pauseFocusedExample}
+        >
+          {(animatedPlaceholder) => (
+            <div className="relative w-full min-w-0 basis-full px-2 pb-1 pt-1.5">
+              <textarea
+                {...textareaProps}
+                placeholder={animatedPlaceholder !== null ? "" : startPlaceholder}
+                rows={2}
+                className={cn(textareaClass, "min-h-[52px] px-1", focusedStart && "text-[16px]")}
+              />
+              <CharCounter length={text.length} className="absolute right-2 top-0" />
+              {animatedPlaceholder !== null && (
+                <span
+                  aria-hidden="true"
+                  data-testid="assistant-typing"
+                  // Узкий экран: длинная фраза переносится на следующую строку, а не обрезается (поле в две строки).
+                  className={cn(
+                    "pointer-events-none absolute inset-x-3 top-2 block whitespace-normal break-words text-left text-[14px] leading-normal text-muted-foreground",
+                    focusedStart && "text-[16px] motion-reduce:hidden",
+                  )}
+                >
+                  {animatedPlaceholder}
+                  {!focused && (
+                    <span className="ml-px inline-block w-px bg-muted-foreground align-middle">
+                      &nbsp;
+                    </span>
+                  )}
+                </span>
               )}
-            >
-              {animatedPlaceholder}
-              <span className={cn("ml-px inline-block w-px bg-muted-foreground align-middle", !focusedStart && "animate-pulse")}>
-                &nbsp;
-              </span>
-            </span>
+            </div>
           )}
-        </div>
+        </WelcomeComposerPlaceholder>
       ) : null}
       <ChatAttachMenu
         labels={A.attach}
@@ -1393,7 +1421,7 @@ export function AssistantChat({
         onUploadingChange={setUploadingAttachment}
         testId={start ? "assistant-start-plus" : "assistant-plus"}
       />
-      {start && <ChatModelPicker mode={textMode} />}
+      {start && <ChatModelPicker mode={textMode} onOpenMcp={onOpenSection ? () => onOpenSection("mcp") : undefined} />}
       {start && <div className="min-w-0 flex-1" aria-hidden="true" />}
       {!start && (
         <div className="relative min-w-0 flex-1 self-center">
@@ -1436,20 +1464,6 @@ export function AssistantChat({
     </form>
   );
 
-  const firstAction = (
-    <button
-      type="button"
-      data-testid="assistant-start-unpack"
-      onClick={activeAccount?.platform === "instagram" ? runChatAnalysis : unpack.open}
-      disabled={analysisBusy}
-      className={starterChip}
-    >
-      <ScanSearch className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-      <span className="min-w-0 truncate">
-        {activeAccount?.platform === "instagram" ? S.chipUnpack : lang === "en" ? "Tell us about your product" : "Распаковка продукта"}
-      </span>
-    </button>
-  );
   const focusedActionClass = cn(starterChip, "h-auto min-h-11 whitespace-normal");
   const toggleFocusedReply = (kind: "account" | "capabilities") => {
     setFocusedReply((prev) => prev === kind ? null : kind);
@@ -1473,6 +1487,9 @@ export function AssistantChat({
         onConnect={() => onOpenSection?.("socials")}
       />
       {/* 1.488: лента и плашка OKI в одном слое - плашка висит над лентой, отдельной полосы над перепиской нет. */}
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only" data-testid="assistant-working-announcement">
+        {turns.some((turn) => turn.pending && !turn.answer && turn.id === waitingTurnId) ? A.working : ""}
+      </div>
       <div className="relative flex min-h-0 flex-1 flex-col" data-testid="assistant-feed-wrap">
       {!empty && !booting && (
         <div
@@ -1496,6 +1513,14 @@ export function AssistantChat({
               <span className="min-w-0 truncate">OKI</span>
             </div>
           )}
+        </div>
+      )}
+      {historyFailed && !unpack.active && (
+        <div className="absolute inset-x-4 top-1/3 z-10 mx-auto w-fit max-w-full text-center" role="alert">
+          <p>{lang === "en" ? "Couldn’t load your chat history." : "Не удалось загрузить историю чата."}</p>
+          <button type="button" className={cn(starterChip, "mt-3")} onClick={() => window.location.reload()}>
+            {lang === "en" ? "Try again" : "Повторить"}
+          </button>
         </div>
       )}
       <div
@@ -1613,184 +1638,7 @@ export function AssistantChat({
               </BotBubble>
             </div>
           )}
-          {empty && !focusedStart && (
-            <div
-              className={cn(
-                "relative isolate flex w-full min-w-0 items-start overflow-hidden px-4",
-                // 1.460: на телефоне стартовый блок по высоте содержимого - «Возможности xReels» видны уже на первом экране.
-                // Ниже - «Возможности xReels», сразу под стартовым блоком: их начало видно уже на первом экране и на компьютере.
-                "min-h-0",
-              )}
-              // Идёт голосовой разговор: панель OKI стоит сверху, стартовый экран опускается под неё и не перекрывается.
-              style={okiVoiceOpen ? { paddingTop: "var(--oki-bar-space, 0px)" } : undefined}
-              data-testid="assistant-start-wrap"
-            >
-              {/* Свечение за стартовым блоком: серое, из токена foreground с малой прозрачностью, плавно уходит в фон страницы без краёв. */}
-              <div
-                aria-hidden="true"
-                data-testid="assistant-glow"
-                className="pointer-events-none absolute inset-0 -z-10"
-              />
-              <section
-                data-testid="assistant-start"
-                className="mx-auto flex w-full min-w-0 max-w-[760px] flex-col items-center gap-5 py-8 text-center sm:py-10 lg:gap-2.5 lg:pb-0 lg:pt-2 max-lg:gap-3 max-lg:pb-0 max-lg:pt-1 max-lg:[@media(max-height:740px)]:gap-1"
-              >
-                {/* Живое лицо OKI над заголовком: фиксированный размер, вокруг ничего не сдвигается. */}
-                {/* Макет: мордочка OKI вместо буквы «O» - «[морда]KI». Отдельного лица над заголовком больше нет. */}
-                <h1
-                  aria-label={S.title}
-                  data-testid="assistant-start-logo"
-                  className="inline-flex items-center justify-center font-display text-[44px] font-bold leading-none tracking-tight sm:text-[56px]"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="relative mr-[0.06em] inline-block shrink-0"
-                    style={{ width: "0.76em", height: "0.76em" }}
-                  >
-                    <OkiFace
-                      state={pillState}
-                      fluid
-                      testId="assistant-start-face"
-                      pulse="live"
-                      levelSource={readOkiVoiceLevel}
-                      className="absolute inset-0"
-                    />
-                  </span>
-                  <span aria-hidden="true">{S.title.slice(1)}</span>
-                </h1>
-                {/* УТП системы от лица OKI: статичное, в две строки - первое и второе предложение отдельно. */}
-                <p
-                  className="-mt-2 w-full max-w-[680px] text-balance text-[clamp(11px,3.4vw,15px)] leading-snug text-muted-foreground sm:text-[17px]"
-                  data-testid="assistant-start-utp"
-                >
-                  <span className="block max-sm:whitespace-nowrap" data-testid="assistant-start-utp-line1">
-                    {S.utpLine1}
-                  </span>{" "}
-                  <span className="block" data-testid="assistant-start-utp-line2">
-                    {S.utpLine2}
-                  </span>
-                </p>
-                <div className="relative flex w-full min-w-0 flex-col items-center">
-                  <div className="relative z-10 w-full min-w-0">{composer(true)}</div>
-                  <McpStatusBadge
-                    variant="tab"
-                    className="-mt-2"
-                    onOpen={() => onOpenSection?.("mcp")}
-                  />
-                </div>
-                {/* Первый шаг остаётся в диалоге: разбор выбранного аккаунта или распаковка без аккаунта. */}
-                <div
-                  className="flex w-full min-w-0 flex-wrap justify-center gap-2"
-                  role="group"
-                  aria-label={S.startersLabel}
-                  data-testid="assistant-start-chips"
-                >
-                  {firstAction}
-                  {S.starters.map((st) => (
-                    <button
-                      key={st.label}
-                      type="button"
-                      data-testid="assistant-starter"
-                      onClick={() => applyStarter(st.text)}
-                      className={starterChip}
-                    >
-                      <span className="min-w-0 truncate">{st.label}</span>
-                    </button>
-                  ))}
-                </div>
-                {/* Стартовый экран занимает весь экран, поэтому напоминание про подложки показываем прямо в нём (1.338). */}
-                {nudge && !hint && !oki && (
-                  <div className="w-full min-w-0 max-w-[560px] text-left">
-                    <BackingsNudgeCard
-                      onAdd={() => {
-                        closeNudge(false);
-                        onOpenSection?.(BACKINGS_NUDGE_SECTION);
-                      }}
-                      onClose={() => closeNudge(true)}
-                    />
-                  </div>
-                )}
-                {plan === "demo" && (
-                  <div
-                    data-testid="assistant-start-plan"
-                    className="mt-1 flex w-full min-w-0 items-center justify-between gap-2 rounded-2xl border border-white/10 bg-black px-3 py-2 text-left text-white lg:gap-3 lg:px-4 lg:py-3"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-[13px] font-semibold leading-snug lg:text-[14px]">
-                        {discount && priceAt >= 0 ? (
-                          <>
-                            {planTitle.slice(0, priceAt)}
-                            <span className="whitespace-nowrap">
-                              <del
-                                data-testid="assistant-start-plan-old"
-                                aria-label={lang === "en" ? "Old price" : "Старая цена"}
-                                className="font-medium text-white/55"
-                              >
-                                {oldPrice(price).replace(/ /g, "\u00a0")}
-                              </del>{" "}
-                              {price}
-                            </span>
-                            {planTitle.slice(priceAt + price.length)}
-                          </>
-                        ) : (
-                          planTitle
-                        )}
-                      </p>
-                      {discount && (
-                        <div
-                          data-testid="assistant-start-plan-discount"
-                          className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 max-lg:mt-0.5 max-lg:gap-x-1.5"
-                        >
-                          <DiscountBadge className="border-white/25 bg-white/10 px-2 text-[11px] text-white max-lg:px-1.5 max-lg:py-0 max-lg:text-[10px] max-lg:leading-4" />
-                          <span className="text-[12px] text-white/60 max-lg:text-[10px]">
-                            {PRICE_DISCOUNT.note[lang === "en" ? "en" : "ru"]}
-                          </span>
-                        </div>
-                      )}
-                      {/* На телефоне описание спрятано, чтобы карточка была вдвое ниже (1.459); для чтения с экрана текст остаётся. */}
-                      <p className="mt-0.5 text-[13px] leading-snug text-white/75 max-lg:sr-only">
-                        {S.planText(DEMO_VIDEOS)}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      data-testid="assistant-start-plan-pay"
-                      onClick={() => onOpenSection?.("subscription")}
-                      className="inline-flex h-10 shrink-0 cursor-pointer items-center rounded-full bg-white px-4 text-[14px] font-semibold text-black transition-opacity hover:opacity-90 max-lg:h-8 max-lg:px-3 max-lg:text-[13px]"
-                    >
-                      {S.planButton}
-                    </button>
-                  </div>
-                )}
-              </section>
-            </div>
-          )}
-          {/* «Возможности xReels»: сразу под стартовым экраном, в той же прокрутке - чат уходит вверх, когда листаешь вниз. Только на русском: английских текстов пока нет. */}
-          {empty && !focusedStart && !booting && lang !== "en" && (
-            <CapabilitiesBlock
-              onOpen={(route) => {
-                if (route.type === "oki") {
-                  const feed = feedRef.current;
-                  feed?.scrollTo({ top: 0, behavior: "smooth" });
-                  feed?.querySelector<HTMLTextAreaElement>('[data-testid="assistant-input"]')?.focus({ preventScroll: true });
-                } else if (route.type === "section") onOpenSection?.(route.id);
-                else onOpenCapability?.(route);
-              }}
-            />
-          )}
-          {/* Мягко ведём по порядку: сначала память, потом подложки (1.338). Только пока память не пройдена.
-              Строка стоит под «Возможностями xReels», чтобы на компьютере их начало было видно без прокрутки. */}
-          {empty && !focusedStart && !booting && oki && (
-            <p
-              className="mx-auto w-full min-w-0 max-w-[760px] px-7 pt-3 text-left text-[13px] leading-snug text-muted-foreground"
-              data-testid="assistant-start-path"
-            >
-              {S.pathHint}
-            </p>
-          )}
-          {/* Первый запуск OKI: шаги текстом в ленте, под «Возможностями xReels». */}
-        {/* 1.479: шаг 1 (приветствие «Привет! Я OKI…» и «Подключить аккаунт») не показываем - его заменили подсказки
-            для новичка на стартовом экране. Дальнейшие шаги - как раньше, после подключения аккаунта. */}
+          {/* Active first-run steps stay in the conversation; the empty welcome owns its entry actions. */}
         {!booting && !focusedStart && !guided && lang !== "en" && firstRun && (firstRun.step >= 2 || accounts.length > 0) && !unpack.active && (
           <div className="mx-auto w-full min-w-0 max-w-[640px] px-4 pt-2">
             <OkiFirstRun
@@ -1808,47 +1656,7 @@ export function AssistantChat({
             />
           </div>
           )}
-          <div
-            className={cn("mx-auto w-full min-w-0 max-w-[640px] space-y-4", empty && !focusedStart && "px-4 pt-6")}
-          >
-            {empty && !focusedStart && oki && oki.welcome && !firstRun && (
-              <OkiWelcome
-                userId={oki.userId}
-                variant="chat"
-                onOpenSection={(id) => (id === "unpack" ? unpack.open() : onOpenSection?.(id))}
-                onHide={() => setOki(null)}
-              />
-            )}
-            {empty && !focusedStart && oki && !oki.welcome && !firstRun && (
-              <div className="space-y-2" data-testid="assistant-oki">
-                <div className="flex min-w-0 items-end gap-2">
-                  <OkiFace state="idle" size={32} label="OKI" />
-                  <div className={BOT_CARD}>
-                    {oki.started
-                      ? "Мы не закончили знакомство. Продолжим здесь, чтобы я мог точнее подобрать идеи для Reels?"
-                      : "Расскажи о своём продукте и клиентах, и я предложу идеи для Reels прямо в чате."}
-                  </div>
-                </div>
-                <div className="flex min-w-0 flex-wrap gap-2 pl-10">
-                  <button
-                    type="button"
-                    onClick={unpack.open}
-                    data-testid="assistant-oki-start"
-                    className="min-h-10 max-w-full cursor-pointer rounded-full bg-foreground px-3.5 py-1.5 text-left text-[13px] font-medium text-background transition-opacity hover:opacity-90"
-                  >
-                    {oki.started ? "Продолжить заполнение памяти" : "Заполнить память"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setOki(null)}
-                    className="min-h-10 cursor-pointer rounded-full px-3 py-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
-                  >
-                    {A.hintLater}
-                  </button>
-                </div>
-              </div>
-            )}
-            {/* 1.479: приветствия «Я помощник xReels…» в начале ленты больше нет - вместо него подсказки на стартовом экране. */}
+          <div className="mx-auto w-full min-w-0 max-w-[640px] space-y-4">
             {turns.map((turn) => (
               <div key={turn.id} className="space-y-2" data-testid="assistant-turn">
                 <UserBubble>{turn.user}</UserBubble>
@@ -2007,7 +1815,7 @@ export function AssistantChat({
                     )}
                   </>
                 ) : turn.pending ? (
-                  <ChatWorking label={A.working} />
+                  waitingTurnId === turn.id && <ChatWorking label={A.working} />
                 ) : (
                   <BotBubble>{A.error}</BotBubble>
                 )}
@@ -2134,7 +1942,7 @@ export function AssistantChat({
           )}
           <div className="mx-auto w-full max-w-[760px]">
             <div className="mb-1 flex min-w-0 flex-wrap items-center justify-between gap-x-2">
-              <ChatModelPicker mode={textMode} />
+              <ChatModelPicker mode={textMode} onOpenMcp={onOpenSection ? () => onOpenSection("mcp") : undefined} />
               <McpStatusBadge onOpen={() => onOpenSection?.("mcp")} />
             </div>
             {composer(false)}
