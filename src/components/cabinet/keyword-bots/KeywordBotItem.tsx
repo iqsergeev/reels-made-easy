@@ -41,12 +41,14 @@ export function KeywordBotItem({
   onToggle,
   onAction,
   onDelete,
+  onRetrySync,
 }: {
   bot: KeywordBot;
   busy?: boolean;
   onToggle: (active: boolean) => void;
   onAction: (action: KeywordBotAction) => void;
   onDelete: () => void;
+  onRetrySync: () => void;
 }) {
   const t = useT().keywordBots;
   const [confirm, setConfirm] = useState(false);
@@ -167,9 +169,17 @@ export function KeywordBotItem({
       </dl>
 
       {bot.syncError && (
-        <p className="mt-3 break-words text-xs text-muted-foreground" role="status">
-          {syncErrorText(t, bot.syncError, t.syncError)}
-        </p>
+        <div className="mt-3">
+          <p className="break-words text-xs text-muted-foreground" role="status">
+            {syncErrorText(t, bot.syncError, t.syncError)}
+          </p>
+          {bot.isActive && !bot.synced && (
+            <button type="button" className="mt-1 min-h-11 text-sm font-medium underline disabled:opacity-50"
+              disabled={busy} onClick={onRetrySync}>
+              {t.retrySync}
+            </button>
+          )}
+        </div>
       )}
 
       <AlertDialog open={confirm} onOpenChange={setConfirm}>

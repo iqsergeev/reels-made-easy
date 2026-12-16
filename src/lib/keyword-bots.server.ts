@@ -236,10 +236,12 @@ export async function deleteZernioAutomations(
 export async function automationStats(
   key: string,
   ids: readonly string[],
+  signal: AbortSignal,
 ): Promise<ZernioAutomationStats[] | null> {
   const out: ZernioAutomationStats[] = [];
   for (const id of ids) {
-    const r = await zernio(key, `/comment-automations/${encodeURIComponent(id)}`);
+    if (signal.aborted) return null;
+    const r = await zernio(key, `/comment-automations/${encodeURIComponent(id)}`, { signal });
     if (r.status !== 200) return null;
     const a =
       (r.body["automation"] as { stats?: ZernioAutomationStats } | undefined) ??

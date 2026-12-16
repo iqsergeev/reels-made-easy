@@ -28,6 +28,7 @@ vi.mock("@/lib/oki-voice.functions", () => ({
   transcribeOkiSpeech: vi.fn(),
 }));
 
+import * as chatAnalysis from "@/lib/chat-account-analysis";
 import { getChatHelpTurns } from "@/lib/onboarding-chat.functions";
 import { AssistantChat } from "@/components/cabinet/AssistantChat";
 import { resetOkiVoiceAvailability } from "@/components/cabinet/OkiVoiceControls";
@@ -162,6 +163,45 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     fireEvent.click(screen.getByTestId("oki-guidance-action"));
     expect((screen.getByTestId("assistant-input") as HTMLTextAreaElement).value).toContain("про мой продукт");
     expect(ask).not.toHaveBeenCalled();
+  });
+
+  it("после долгого разбора проверяет статус того же аккаунта без повторного запуска", async () => {
+    const wait = vi.spyOn(chatAnalysis, "waitForChatAccountAnalysis").mockResolvedValue({
+      accountId: "ig-1", state: "waiting_timeout",
+    });
+    try {
+      requestAnalysis
+        .mockResolvedValueOnce({ state: "pending", accountId: "ig-1", startedAt: null })
+        .mockResolvedValueOnce({ state: "pending", accountId: "ig-1", startedAt: null })
+        .mockResolvedValueOnce({ state: "ready", accountId: "ig-1", analyzedAt: null, summary: "Готовый результат по выбранному аккаунту." });
+      wrap({ initialTurns: [], socialAccounts: [{ id: "ig-1", platform: "instagram", username: "test_account" }] });
+      fireEvent.click(screen.getByTestId("assistant-start-unpack"));
+      fireEvent.click(await screen.findByRole("button", { name: "Проверить статус разбора" }));
+      await waitFor(() => expect(requestAnalysis).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(screen.getByRole("button", { name: "Проверить статус разбора" })).toBeEnabled());
+      fireEvent.click(screen.getByRole("button", { name: "Проверить статус разбора" }));
+      expect(await screen.findByText(/Готовый результат по выбранному аккаунту/)).toBeVisible();
+      expect(requestAnalysis.mock.calls.map(([payload]) => payload.data)).toEqual([
+        { accountId: "ig-1", action: "start", lang: "ru" },
+        { accountId: "ig-1", action: "status", lang: "ru" },
+        { accountId: "ig-1", action: "status", lang: "ru" },
+      ]);
+      expect(screen.getAllByTestId("assistant-turn")).toHaveLength(1);
+      expect(ask).not.toHaveBeenCalled();
+    } finally {
+      wait.mockRestore();
+    }
+  });
+
+  it("не оставляет обещание «проверяю», если сервер вернул другой аккаунт", async () => {
+    requestAnalysis.mockResolvedValue({
+      state: "ready", accountId: "ig-other", analyzedAt: null, summary: "Не тот аккаунт.",
+    });
+    wrap({ initialTurns: [], socialAccounts: [{ id: "ig-1", platform: "instagram", username: "test_account" }] });
+    fireEvent.click(screen.getByTestId("assistant-start-unpack"));
+    expect(await screen.findByText(/Не удалось подтвердить, что разбор относится к выбранному аккаунту/)).toBeVisible();
+    expect(screen.queryByText("Не тот аккаунт.")).not.toBeInTheDocument();
+    expect(saveAnalysis).not.toHaveBeenCalled();
   });
 
   it("показывает сбой оплаты сервиса разбора и открывает описание продукта без повторного запуска", async () => {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, LoaderCircle, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -60,24 +60,51 @@ export function KeywordBotsScreen({
   const [data, setData] = useState<Loaded>({ state: "loading" });
   const [view, setView] = useState<View>({ kind: "list" });
   const [busy, setBusy] = useState<string | null>(null);
+  const [summaryTargets, setSummaryTargets] = useState<KeywordBot[]>([]);
+  const listSequence = useRef(0);
 
   const load = useCallback(async () => {
+    const sequence = ++listSequence.current;
     setData({ state: "loading" });
+    setSummaryTargets([]);
     const res = await api.list().catch(() => null);
+    if (sequence !== listSequence.current) return;
     if (!res || !res.ok)
       setData({ state: "error", notReady: res?.ok === false && res.error === "not_ready" });
-    else
+    else {
       setData({
         state: "ready",
         bots: res.bots,
         accounts: res.accounts,
         workshopWords: res.workshopWords,
       });
+      if (res.accounts.length) setSummaryTargets(res.bots.filter((bot) => !bot.summary).slice(0, 30));
+    }
   }, [api]);
 
   useEffect(() => {
     void load();
+    return () => { listSequence.current += 1; };
   }, [load]);
+
+  useEffect(() => {
+    if (!summaryTargets.length) return;
+    let cancelled = false;
+    const targets = new Map(summaryTargets.map((bot) => [bot.id, bot]));
+    void api.summaries([...targets.keys()]).then((entries) => {
+      if (cancelled || !entries.length) return;
+      const counters = new Map(entries.map(({ id, summary }) => [id, summary]));
+      setData((prev) => prev.state !== "ready" ? prev : {
+        ...prev,
+        bots: prev.bots.map((bot) => {
+          // A slow response must not reinsert or replace a deleted, edited or toggled rule.
+          const summary = targets.get(bot.id) === bot ? counters.get(bot.id) : undefined;
+          return summary ? { ...bot, summary } : bot;
+        }),
+      });
+    }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [api, summaryTargets]);
 
   useEffect(() => {
     window.scrollTo?.({ top: 0 });
@@ -134,6 +161,15 @@ export function KeywordBotsScreen({
       if (res?.ok) replaceBot(res.bot);
       else toast(t.actionError);
     }
+  };
+
+  const onRetrySync = async (bot: KeywordBot) => {
+    setBusy(bot.id);
+    const res = await api.retrySync(bot.id).catch(() => null);
+    setBusy(null);
+    if (!res?.ok) return void toast(t.actionError);
+    replaceBot(res.bot);
+    if (res.bot.syncError) toast(syncErrorText(t, res.bot.syncError, t.syncError));
   };
 
   const onToggle = async (bot: KeywordBot, active: boolean) => {
@@ -298,6 +334,7 @@ export function KeywordBotsScreen({
                   onToggle={(active) => void onToggle(bot, active)}
                   onAction={(a) => void onAction(bot, a)}
                   onDelete={() => void onDelete(bot)}
+                  onRetrySync={() => void onRetrySync(bot)}
                 />
               ))}
             </div>

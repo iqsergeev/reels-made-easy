@@ -33,6 +33,10 @@ const draft = (over: Partial<WorkshopDraft>): WorkshopDraft => ({
   ...over,
 });
 
+it("recognizes the explicit OKI request for a scenario and caption", () => {
+  expect(detectHookMode("Напиши сценарий и описание для ролика")).toBe("scenario");
+});
+
 describe("hook switch", () => {
   it("toggles between simple and scenario", () => {
     expect(toggleHookMode("simple")).toBe("scenario");

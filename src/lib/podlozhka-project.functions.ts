@@ -12,6 +12,8 @@ import { REACH_SOURCE_BUCKET } from "./reach-section";
 import { chatBackingPath } from "./podlozhka-project";
 import { cleanDraftPatch, draftFromRow, WORKSHOP_DRAFTS_MAX, type WorkshopDraft, type WorkshopDraftRow } from "./workshop-drafts";
 
+import { SCENARIO_CAPTION_MAX } from "./scenario-reels";
+
 const COLUMNS =
   "id, object_path, file_name, file_size, content_type, hook_text, caption, code_word, code_word_reward, status, batch_id, last_error, built_at, created_at, updated_at, autofill_done, reel_style";
 
@@ -77,9 +79,10 @@ const modeSchema = z.object({
   id: z.string().uuid(),
   style: z.enum(["simple", "scenario"]),
   hookText: z.string().max(600),
+  caption: z.string().max(SCENARIO_CAPTION_MAX).optional(),
 });
 
-/** Переключатель «Простой / Сценарный» на заготовке: меняем тип и текст вместе, только до сборки. */
+/** Сохраняет тип, хук и переданное описание одним обновлением своей заготовки до сборки. */
 export const setPodlozhkaMode = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => modeSchema.parse(d))
@@ -89,7 +92,10 @@ export const setPodlozhkaMode = createServerFn({ method: "POST" })
       .from("workshop_drafts")
       .update({
         reel_style: data.style,
-        ...cleanDraftPatch({ hookText: data.hookText }, data.style),
+        ...cleanDraftPatch({
+          hookText: data.hookText,
+          ...(data.caption !== undefined ? { caption: data.caption } : {}),
+        }, data.style),
         last_error: null,
         updated_at: new Date().toISOString(),
       })

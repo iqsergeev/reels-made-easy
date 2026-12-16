@@ -116,6 +116,7 @@ import { isDailyLimitMessage } from "@/lib/daily-limit";
 import { useLang } from "@/lib/i18n";
 import type { CapabilityRoute } from "@/lib/capabilities";
 import { OkiPodlozhkaFlow, OkiRestoredPodlozhka, type PodlozhkaApi, type PodlozhkaVideo } from "./OkiPodlozhkaFlow";
+import { hookTopic, type WorkshopDraftFocus } from "@/lib/podlozhka-project";
 
 
 function readSince(): number {
@@ -137,6 +138,8 @@ export type AssistantTurn = {
   pending?: boolean;
   /** OKI не ответил моделью: нет подписки или не настроен ИИ (заглушка с кнопками). */
   blocked?: OkiBlock;
+  /** Локальная кнопка проверки: запрос статуса, а не новый разбор. */
+  analysisCheckAccountId?: string | undefined;
 };
 
 const MAX_LEN = OKI_INPUT_MAX;
@@ -311,6 +314,7 @@ function resizeComposerInput(el: HTMLTextAreaElement | null, max = 128) {
 export function AssistantChat({
   onOpenSection,
   onOpenCapability,
+  onOpenWorkshopDraft,
   onPickSubscription,
   onOpenCalendarDay,
   onReady,
@@ -323,6 +327,7 @@ export function AssistantChat({
   onOpenSection?: ((id: ChatSectionId) => void) | undefined;
   /** Карточка «Возможностей» под стартовым экраном: открыть редактор вида или модуль, платную генерацию не запускает. */
   onOpenCapability?: ((route: CapabilityRoute) => void) | undefined;
+  onOpenWorkshopDraft?: ((draft: WorkshopDraftFocus) => void) | undefined;
   /** «Выбрать подписку» в заглушке: экран подписки поверх чата. Нет - открывается раздел «Подписка». */
   onPickSubscription?: (() => void) | undefined;
   onOpenCalendarDay?: ((day: string | null) => void) | undefined;
@@ -909,46 +914,73 @@ export function AssistantChat({
   const analysisTurnRef = useRef<string | null>(null);
   const [analysisBusy, setAnalysisBusy] = useState(false);
   useEffect(() => () => analysisRunRef.current?.abort(), []);
-  const runChatAnalysis = () => {
+  const runChatAnalysis = (resume?: AssistantTurn) => {
     const owner = activeAccountRef.current;
     if (!owner || owner.platform !== "instagram" || analysisRunRef.current) return;
+    if (resume && resume.analysisCheckAccountId !== owner.id) return;
+    const action = resume ? "status" : "start";
     const run = new AbortController();
     analysisRunRef.current = run;
     setAnalysisBusy(true);
     const gen = convGenRef.current;
     const at = Date.now();
     const conversationId = historyConversationIdRef.current;
-    const id = "analysis-" + at + "-" + Math.random().toString(36).slice(2, 8).padEnd(6, "0");
+    const id = resume?.id ?? ("analysis-" + at + "-" + Math.random().toString(36).slice(2, 8).padEnd(6, "0"));
     analysisTurnRef.current = id;
     const language = lang === "en" ? "en" : "ru";
     const en = language === "en";
     const user = (en ? "Analyze " : "Разбери ") + accountHandle(owner);
     const current = () => !run.signal.aborted && convGenRef.current === gen && activeAccountRef.current?.id === owner.id;
-    const update = (answer: HelpAnswer) => {
-      if (current()) setTurns((cur) => cur.map((turn) => turn.id === id ? { ...turn, answer } : turn));
+    const update = (answer: HelpAnswer, canCheck = false) => {
+      if (current()) setTurns((cur) => cur.map((turn) => turn.id === id
+        ? { ...turn, answer, analysisCheckAccountId: canCheck ? owner.id : undefined }
+        : turn));
     };
+    const pending = () => update({
+      kind: "text", text: en ? "The analysis is still running. You can check its status here." : "Разбор ещё идёт. Статус можно проверить здесь.",
+    }, true);
+    const wrongAccount = () => update({
+      kind: "text", text: en ? "I couldn’t verify that the analysis belongs to the selected account." : "Не удалось подтвердить, что разбор относится к выбранному аккаунту.",
+    }, true);
     const recovery = (status: string) => {
       const followup = en ? "What do you sell and who is it for? I can draft three Reel hooks here without analyzing your account."
         : "Что продаёшь и кому? По этим вводным можно подобрать три черновых хука для Reels прямо здесь, без разбора аккаунта.";
       update({ kind: "text", cta: "describe_product", text: status + "\n\n" + followup });
     };
-    stickToEndRef.current = true;
-    setTurns((cur) => [...cur, { id, at, user, answer: {
+    const checking: HelpAnswer = {
       kind: "text", text: en ? "Checking the selected account. The result will appear here." : "Проверяю выбранный аккаунт. Результат появится здесь.",
-    } }]);
+    };
+    if (resume) update(checking);
+    else {
+      stickToEndRef.current = true;
+      setTurns((cur) => [...cur, { id, at, user, answer: checking }]);
+    }
     const request = (data: ChatAnalysisInput) => requestChatAccountAnalysis({ data });
     void Promise.resolve().then(async () => {
-      let result = await request({ accountId: owner.id, action: "start", lang: language });
-      if (result.accountId !== owner.id || !current()) return;
+      if (!current()) return;
+      let result = await request({ accountId: owner.id, action, lang: language });
+      if (!current()) return;
+      if (result.accountId !== owner.id) {
+        wrongAccount();
+        return;
+      }
       if (result.state === "pending") {
+        if (resume) {
+          pending();
+          return;
+        }
         const ready = await waitForChatAccountAnalysis(request, owner.id, { lang: language, signal: run.signal });
         if (ready.state === "waiting_timeout") {
-          update({ kind: "text", text: en ? "The analysis is still running. You can check it again here later." : "Разбор ещё не готов. Позже можно проверить его здесь." });
+          pending();
           return;
         }
         result = ready;
       }
-      if (result.accountId !== owner.id || !current()) return;
+      if (!current()) return;
+      if (result.accountId !== owner.id) {
+        wrongAccount();
+        return;
+      }
       if (result.state === "ready") {
         // Сохраняем до показа результата: F5 сразу после появления ответа уже безопасен.
         // Не запускаем сохранение для отменённого хода или неизвестного диалога.
@@ -984,7 +1016,9 @@ export function AssistantChat({
         recovery(en ? "I couldn’t get the account analysis. Try again later." : "Не получилось получить разбор аккаунта. Попробуй позже.");
       }
     }).catch(() => {
-      recovery(en ? "I couldn’t load the analysis. Try again later." : "Не получилось загрузить разбор. Попробуй позже.");
+      const error = en ? "I couldn’t load the analysis. Try again later." : "Не получилось загрузить разбор. Попробуй позже.";
+      if (resume) update({ kind: "text", text: error }, true);
+      else recovery(error);
     }).finally(() => {
       if (analysisRunRef.current !== run) return;
       analysisRunRef.current = null;
@@ -1011,8 +1045,10 @@ export function AssistantChat({
       analysisRunRef.current = null;
       setAnalysisBusy(false);
       const turnId = analysisTurnRef.current;
+      const previousAccountId = activeAccountRef.current?.id;
       analysisTurnRef.current = null;
-      setTurns((cur) => cur.map((turn) => turn.id === turnId ? { ...turn, answer: {
+      setTurns((cur) => cur.map((turn) => turn.id === turnId ? {
+        ...turn, analysisCheckAccountId: previousAccountId, answer: {
         kind: "text", text: lang === "en" ? "The selection changed. Select that account again to check its analysis." : "Аккаунт сменился. Чтобы проверить разбор, выбери его снова.",
       } } : turn));
     }
@@ -1566,7 +1602,7 @@ export function AssistantChat({
                   data-testid="assistant-start-unpack"
                   className={focusedActionClass}
                   disabled={analysisBusy}
-                  onClick={activeAccount?.platform === "instagram" ? runChatAnalysis : () => toggleFocusedReply("account")}
+                  onClick={activeAccount?.platform === "instagram" ? () => runChatAnalysis() : () => toggleFocusedReply("account")}
                   aria-expanded={activeAccount?.platform === "instagram" ? undefined : focusedReply === "account"}
                   aria-controls={focusedReply === "account" ? "assistant-focused-reply" : undefined}
                 >
@@ -1693,6 +1729,17 @@ export function AssistantChat({
                             onOpen={onOpenSection}
                           />
                         </BotBubble>
+                        {turn.analysisCheckAccountId && activeAccount?.platform === "instagram" && turn.analysisCheckAccountId === activeAccount.id && (
+                          <button
+                            type="button"
+                            onClick={() => runChatAnalysis(turn)}
+                            disabled={analysisBusy}
+                            data-testid="oki-analysis-check-status"
+                            className="ml-5 inline-flex min-h-11 cursor-pointer items-center rounded-full border border-border bg-background px-4 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                          >
+                            {lang === "en" ? "Check analysis status" : "Проверить статус разбора"}
+                          </button>
+                        )}
                         {turn.answer.kind === "text" && turn.answer.cta === "describe_product" && (
                           <OkiAnalysisRecovery
                             lang={lang === "en" ? "en" : "ru"}
@@ -1707,7 +1754,7 @@ export function AssistantChat({
                             onClick={turn.answer.cta === "product_reel"
                               ? () => applyStarter(lang === "en" ? "Make a Reel about my product: " : "Сделай мне Reels про мой продукт: ")
                               : turn.answer.cta === "analyze_account" && activeAccount?.platform === "instagram"
-                                ? runChatAnalysis
+                                ? () => runChatAnalysis()
                                 : unpack.open}
                             disabled={analysisBusy}
                             data-testid="oki-guidance-action"
@@ -1743,6 +1790,9 @@ export function AssistantChat({
                         video={podlozhka[turn.id]!.video}
                         request={podlozhka[turn.id]!.request}
                         onOpenWorkshop={() => onOpenSection?.("studio")}
+                        onOpenDraft={onOpenWorkshopDraft ? (draft) => onOpenWorkshopDraft({
+                          ...draft, accountId: activeAccount?.platform === "instagram" ? activeAccount.id : null,
+                        }) : undefined}
                         onPersist={podlozhka[turn.id]!.conversationId ? async (draftId) => {
                           const local = podlozhka[turn.id];
                           if (!local?.conversationId) return false;
@@ -1764,6 +1814,11 @@ export function AssistantChat({
                       <OkiRestoredPodlozhka
                         draftId={turn.workshopDraftId}
                         onOpenWorkshop={() => onOpenSection?.("studio")}
+                        onOpenDraft={onOpenWorkshopDraft ? (draft) => onOpenWorkshopDraft({
+                          ...draft,
+                          topic: draft.topic || hookTopic(turn.user),
+                          accountId: activeAccount?.platform === "instagram" ? activeAccount.id : null,
+                        }) : undefined}
                         api={podlozhkaApi}
                       />
                     ) : null}

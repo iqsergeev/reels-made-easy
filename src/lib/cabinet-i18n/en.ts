@@ -2531,6 +2531,7 @@ export const en: CabinetDict = {
     statusOn: "On",
     statusOff: "Off",
     syncError: "The bot isn't replying yet - open «Settings» and save again",
+    retrySync: "Retry connection",
     inboxAddon: "The bot isn't replying yet - setup isn't finished",
     keyPermissions: "The bot isn't replying yet - check the account connection",
     billingRequired: "The bot is temporarily unavailable",

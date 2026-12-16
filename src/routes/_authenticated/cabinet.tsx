@@ -237,6 +237,7 @@ import {
   type KeywordBotWords,
 } from "@/components/cabinet/keyword-bots/words-context";
 import { WorkshopDrafts } from "@/components/cabinet/WorkshopDrafts";
+import type { WorkshopDraftFocus } from "@/lib/podlozhka-project";
 import { KeepMounted } from "@/components/cabinet/KeepMounted";
 import type { CapabilityRoute } from "@/lib/capabilities";
 import { ProductionEditor, ProductionFlowHeader, ProductionStart, isEditorKind, type EditorKind, type ProductionKind } from "@/components/cabinet/ProductionStart";
@@ -350,6 +351,10 @@ function CabinetPage() {
   /** «Производство» (1.438): сетка видов «Что создаём?» или открытый вид «Видео с подложкой».
    * Не запоминаем между заходами (1.439): «Мой контент» и пилюля «Производство» всегда открывают сетку, подложки - только карточка. */
   const [productionView, setProductionView] = useState<"grid" | "backing" | EditorKind>("grid");
+  const [workshopDraftFocus, setWorkshopDraftFocus] = useState<(WorkshopDraftFocus & { userId: string }) | null>(null);
+  useEffect(() => {
+    if (screen !== "start" || productionView !== "backing") setWorkshopDraftFocus(null);
+  }, [screen, productionView]);
   /** Ролики, которые собираются прямо в чате (1.62). */
   const [chatJobs, setChatJobs] = useState<ChatJob[]>([]);
   const chatJobsLoaded = useRef(false);
@@ -2756,11 +2761,20 @@ function CabinetPage() {
   const inWorkCount = queue ? queue.queued + queue.processing : 0;
   /** Вкладка «Производство» в «Моём контенте» (бывший «Цех»): шаги сборки, подложки, заготовки. */
   const openProduction = () => {
+    setWorkshopDraftFocus(null);
     setContentFilter(undefined);
     setProductionView("grid");
     // Не openSection: с готовой партией он вёл на экран «done», а там сетка видов не показывалась (1.439).
     go("start");
     window.scrollTo({ top: 0 });
+  };
+  const openWorkshopDraft = (draft: WorkshopDraftFocus) => {
+    const userId = userIdRef.current;
+    if (!userId) return;
+    openProduction();
+    changeStudioKind(DEFAULT_STUDIO_KIND);
+    setProductionView("backing");
+    setWorkshopDraftFocus({ ...draft, userId });
   };
   /** Шапка «Моего контента» над производством: вкладка готового контента открывает «Мой контент» с этим фильтром. */
   const pickContentTab = (tab: MyContentTab) => {
@@ -3368,6 +3382,8 @@ function CabinetPage() {
                         <WorkshopDrafts
                           key={userIdRef.current ?? "loading"}
                           authorAccounts={socialAccounts}
+                          focusDraft={workshopDraftFocus?.userId === userIdRef.current ? workshopDraftFocus : null}
+                          onFocusDraftClose={() => setWorkshopDraftFocus(null)}
                           active={workshopOn && !productionGrid && !productionEditor}
                           onBusyChange={setWorkshopWorking}
                           autoAccept={autopilotFlags.acceptBackings}
@@ -3703,6 +3719,7 @@ function CabinetPage() {
                           onReady={onChatReady}
                           onOpenSection={openChatSection}
                           onOpenCapability={openCapability}
+                          onOpenWorkshopDraft={openWorkshopDraft}
                           onPickSubscription={openSubscriptionOverlay}
                           onOpenCalendarDay={openCalendarDay}
                           plan={plan === "active" ? "active" : "demo"}

@@ -73,7 +73,7 @@ describe("сценарные ролики на подложках", () => {
     const action = await screen.findByTestId("workshop-assemble-unbound");
     fireEvent.click(action);
     expect(screen.getByTestId("workshop-text-style")).toHaveAttribute("data-mode", "scenario");
-    expect(requests.save).toHaveBeenCalledExactlyOnceWith({ data: { enabled: true } });
+    expect(requests.save).not.toHaveBeenCalled();
     expect(requests.make).not.toHaveBeenCalled();
   });
 

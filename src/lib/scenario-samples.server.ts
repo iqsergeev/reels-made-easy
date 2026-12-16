@@ -11,6 +11,7 @@ import type { HookLang } from "./cabinet-content";
 import { nicheForPrompt } from "./niche-profile";
 import { unpackPromptBlock, type UnpackProfile } from "./unpack";
 import { hasIllustrativeScenarioStart, ILLUSTRATIVE_SCENARIO_RULE } from "./scenario-example";
+import { ScenarioWriteError, shouldStopWorkshopScenarioProvider } from "./workshop-scenario-failure";
 import {
   SCENARIO_COLLECT_ATTEMPTS,
   SCENARIO_COPY_RUN,
@@ -264,12 +265,17 @@ export async function generateSampleScenario(
       const system = brief.promptContext ? instructions + " " + ACCOUNT_ANALYSIS_DATA_RULE : instructions;
       text = await askModel(system, input + extra, options);
     } catch (e) {
-      if (options?.signal?.aborted || attempt === attempts - 1) throw e;
+      if (options?.signal?.aborted) throw e;
+      if (brief.productionExample && (shouldStopWorkshopScenarioProvider(e) || attempt === attempts - 1))
+        throw new ScenarioWriteError("provider_unavailable");
+      if (attempt === attempts - 1) throw e;
       continue;
     }
     let parsed: { paragraphs?: unknown; caption?: unknown };
     try {
-      parsed = JSON.parse(text) as typeof parsed;
+      const decoded: unknown = JSON.parse(text);
+      if (!decoded || typeof decoded !== "object" || Array.isArray(decoded)) throw new Error("Expected a scenario object");
+      parsed = decoded as typeof parsed;
     } catch {
       lastProblem = "ответ не JSON";
       continue;
@@ -315,6 +321,7 @@ export async function generateSampleScenario(
     }
     return { paragraphs, caption };
   }
+  if (brief.productionExample) throw new ScenarioWriteError("invalid_text");
   throw new ScenarioCopyError(`Scenario generation failed: ${lastProblem || "no answer"}`);
 }
 
@@ -339,19 +346,21 @@ export async function generateSampleScenarios(
   options?: SampleScenarioOptions & { samples?: ScenarioSample[] },
 ): Promise<SampleScenarioItem[]> {
   const samples = options?.samples ?? (await loadUsableSamples());
-  if (samples.length < SCENARIO_SAMPLES_MIN) throw new Error("Not enough scenario samples");
+  if (samples.length < SCENARIO_SAMPLES_MIN) {
+    if (brief.productionExample) throw new ScenarioWriteError("samples_unavailable");
+    throw new Error("Not enough scenario samples");
+  }
   const runs = samplesRuns(samples);
   const context = briefContext(brief);
-  return Promise.all(
-    Array.from({ length: count }, (_, i) =>
-      generateSampleScenario(
-        brief,
-        pickScenarioSamples(samples, context, 6 + (i % 3)),
-        runs,
-        options,
-      ),
-    ),
-  );
+  const write = (i: number) =>
+    generateSampleScenario(brief, pickScenarioSamples(samples, context, 6 + (i % 3)), runs, options);
+  // A manual bulk request verifies its first generation before fanning out.
+  // A provider rejection stops the batch without paying for the remaining drafts.
+  if (brief.productionExample && count > 1) {
+    const first = await write(0);
+    return [first, ...await Promise.all(Array.from({ length: count - 1 }, (_, i) => write(i + 1)))];
+  }
+  return Promise.all(Array.from({ length: count }, (_, i) => write(i)));
 }
 
 // ---------- обновление из таблицы ----------

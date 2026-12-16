@@ -3,12 +3,31 @@ import { cleanSubtype, type Brief } from "./cabinet-content";
 export type ProductionTextNote = { topic: string; audience: string };
 export const EMPTY_PRODUCTION_TEXT_NOTE: ProductionTextNote = { topic: "", audience: "" };
 
+export function manualScenarioBriefError(
+  topic: string, audience: string, lang: "ru" | "en",
+): string | null {
+  if (topic.trim() && audience.trim()) return null;
+  return lang === "en"
+    ? "Enter a topic or product and who it's for before writing the stories."
+    : "Укажи тему или продукт и для кого он, чтобы написать сценарии.";
+}
+
 export function productionTextBriefInput(
   brief: Brief,
   lang: "ru" | "en",
   accountId?: string | null,
   note = EMPTY_PRODUCTION_TEXT_NOTE,
+  manualScenario = false,
 ) {
+  if (manualScenario && accountId === null) {
+    return {
+      accountId, manualScenario: true as const,
+      niche: null, nicheSubtype: "", about: "", notes: [] as string[],
+      product: note.topic.trim().slice(0, 200),
+      audience: note.audience.trim().slice(0, 200),
+      tone: brief.tone, lang,
+    };
+  }
   if (typeof accountId === "string") {
     // Cabinet's saved fields have no account ID. A selected Instagram receives only
     // this explicit session brief, not old product/audience data from another scope.

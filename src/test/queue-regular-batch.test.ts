@@ -30,6 +30,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 }));
 
 type Opts = {
+  demo?: boolean;
   usedPaths?: string[];
   copyFail?: boolean;
   assetsError?: { code?: string; message?: string } | null;
@@ -60,7 +61,9 @@ function makeDb(log: string[], opts: Opts = {}) {
     const result = async () => {
       if (table === "profiles") {
         return {
-          data: { subscription_status: "active", subscription_expires_at: "2099-01-01T00:00:00Z" },
+          data: opts.demo
+            ? { subscription_status: "demo", subscription_expires_at: null }
+            : { subscription_status: "active", subscription_expires_at: "2099-01-01T00:00:00Z" },
           error: null,
         };
       }
@@ -209,6 +212,19 @@ describe("queueRegularReelBatch: копии до записи партии", () 
     expect("text_style" in rows[0]![0]!).toBe(false);
   });
 
+  it("queues the exact reviewed Workshop story and caption, without adding a CTA", async () => {
+    const assetRows: Record<string, unknown>[][] = [];
+    const hookText = "Первый блок — точный.\n\nВторой блок.\n\nТретья часть.";
+    const scenarioCaption = "Обновлённое описание — выбрано мной.\n\nВторая строка.";
+    const res = await queueRegularReelBatch({
+      supabase: makeDb([], { assetRows }) as never, ...baseArgs, style: "scenario", reviewedWorkshopScenario: true,
+      assets: [{ ...asset, hookText, scenarioCaption }],
+    });
+    expect(res.ok).toBe(true);
+    expect(assetRows[0]![0]).toMatchObject({ hook_text: hookText, scenario_caption: scenarioCaption });
+    expect(assetRows[0]![0]).not.toHaveProperty("code_word");
+  });
+
   it("миграции 0083 ещё нет: партия всё равно создаётся, без text_style", async () => {
     const assetRows: Record<string, unknown>[][] = [];
     const db = makeDb([], {
@@ -224,4 +240,29 @@ describe("queueRegularReelBatch: копии до записи партии", () 
     expect(assetRows).toHaveLength(2);
     expect("text_style" in assetRows[1]![0]!).toBe(false);
   });
+});
+
+it("queues the demo's first simple or story Reel using only supplied text", async () => {
+  const hookText = "Проверь, что изменилось.\n\nПосмотри, с чего начать.";
+  const scenarioCaption = "Мой пример: маленькое изменение, которое помогло начать.";
+  for (const style of ["simple", "scenario"] as const) {
+    const assetRows: Record<string, unknown>[][] = [];
+    const db = makeDb([], { demo: true, assetRows });
+    const res = await queueRegularReelBatch({
+      supabase: db as never,
+      ...baseArgs,
+      style,
+      assets: [{ ...asset, hookText, ...(style === "scenario" ? { scenarioCaption } : {}) }],
+    });
+    expect(res.ok).toBe(true);
+    expect(assetRows[0]![0]!["hook_text"]).toContain("Проверь, что изменилось.");
+    expect(assetRows[0]![0]!["scenario_caption"]).toBe(style === "scenario" ? scenarioCaption : undefined);
+  }
+  const rejected = await queueRegularReelBatch({
+    supabase: makeDb([], { demo: true }) as never,
+    ...baseArgs,
+    style: "scenario",
+    assets: [{ ...asset, hookText }],
+  });
+  expect(rejected).toMatchObject({ ok: false, error: expect.stringContaining("заголовок и описание") });
 });

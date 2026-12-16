@@ -1,5 +1,6 @@
 import type {
   KeywordBotStatsResult,
+  KeywordBotSummaryEntry,
   ListKeywordBotsResult,
   SaveKeywordBotResult,
 } from "@/lib/keyword-bots.functions";
@@ -8,6 +9,8 @@ import type { KeywordBotPost } from "@/lib/keyword-bots.server";
 
 export type KeywordBotsApi = {
   list: () => Promise<ListKeywordBotsResult>;
+  summaries: (ids: string[]) => Promise<KeywordBotSummaryEntry[]>;
+  retrySync: (id: string) => Promise<SaveKeywordBotResult>;
   save: (id: string | null, draft: KeywordBotDraft) => Promise<SaveKeywordBotResult>;
   setActive: (id: string, active: boolean) => Promise<{ ok: true } | { ok: false; error: string }>;
   duplicate: (id: string, copySuffix: string) => Promise<SaveKeywordBotResult>;
@@ -21,6 +24,8 @@ const fns = () => import("@/lib/keyword-bots.functions");
 
 export const defaultKeywordBotsApi: KeywordBotsApi = {
   list: async () => (await fns()).listKeywordBots(),
+  summaries: async (ids) => (await fns()).keywordBotSummaries({ data: { ids } }),
+  retrySync: async (id) => (await fns()).retryKeywordBotSync({ data: { id } }),
   save: async (id, draft) => (await fns()).saveKeywordBot({ data: { id, draft } }),
   setActive: async (id, active) => (await fns()).setKeywordBotActive({ data: { id, active } }),
   duplicate: async (id, copySuffix) =>

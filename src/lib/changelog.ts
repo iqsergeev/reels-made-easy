@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.500",
+    date: "2026-12-16",
+    bullets: {
+      ru: [
+        "Если разбор аккаунта ещё идёт, проверь его статус прямо в чате. Новый разбор при этом не запустится.",
+        "Сценарий и описание можно проверить и поправить перед сборкой. Из чата OKI открывается нужный черновик в «Производстве».",
+        "«Кодовые слова» открываются до загрузки статистики. Редакторы в «Модулях» загружаются только при открытии.",
+      ],
+      en: [
+        "Check the status of an account analysis in chat while it’s running, without starting it again.",
+        "Review and edit a story and its caption before rendering. OKI chat opens the right draft in Production.",
+        "Keywords open before statistics finish loading. Module editors load only when opened.",
+      ],
+    },
+  },
+  {
     version: "1.499",
     date: "2026-12-16",
     bullets: {

@@ -34,6 +34,7 @@ function mockApi(): Mocked {
     start: vi.fn(async (d) => ({ ok: true as const, draft: row(d.style, d.hookText) })),
     setMode: vi.fn(async (d) => ({ ok: true as const, draft: row(d.style, d.hookText) })),
     setHook: vi.fn(async () => ({ ok: true })),
+    setCaption: vi.fn(),
     build: vi.fn(async () => ({ ok: true })),
     resolveUrl: vi.fn(async () => null),
     saveTurn: vi.fn(async () => ({ ok: true })),
@@ -64,7 +65,8 @@ describe("OKI chat: video -> hooks -> preview -> build on one project", () => {
     expect(api.setMode.mock.calls[0]![0]).toMatchObject({ style: "scenario" });
 
     fireEvent.click(screen.getByTestId("oki-podlozhka-hook-1"));
-    expect(api.setHook).toHaveBeenCalled();
+    await waitFor(() => expect(api.setHook).toHaveBeenCalled());
+    fireEvent.change(screen.getByTestId("oki-scenario-caption"), { target: { value: "Вот короткая история о том, как начать утро." } });
 
     await waitFor(() => expect((screen.getByTestId("oki-podlozhka-build") as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByTestId("oki-podlozhka-build"));
@@ -144,5 +146,77 @@ describe("ready reel retained in the same chat", () => {
     expect(await screen.findByTestId("oki-podlozhka-error")).toBeTruthy();
     expect(onPersist).toHaveBeenCalledExactlyOnceWith(id);
     expect(api.build).not.toHaveBeenCalled();
+  });
+});
+
+describe("first story Reel with a manual caption", () => {
+  const draftId = "11111111-1111-4111-8111-111111111111";
+  const video = { name: "test.mp4", url: "storage://chat-attachments/u1/chat/a.mp4" };
+
+  it("requires a real caption, then persists the selected hook and caption before a single render", async () => {
+    const api = mockApi();
+    const onPersist = vi.fn(async () => true);
+    render(<OkiPodlozhkaFlow video={video} request="сценарный ролик про завтрак" api={api as unknown as PodlozhkaApi} onPersist={onPersist} />);
+    const build = await screen.findByTestId("oki-podlozhka-build");
+    const caption = screen.getByRole("textbox", { name: "Описание ролика (обязательно)" });
+    await waitFor(() => expect(build).toBeEnabled());
+    fireEvent.click(build);
+    expect(screen.getByRole("alert")).toHaveTextContent("Добавь описание");
+    expect(caption).toHaveFocus();
+    expect(api.build).not.toHaveBeenCalled();
+    expect(onPersist).not.toHaveBeenCalled();
+
+    const hook = screen.getByTestId("oki-podlozhka-hook-1");
+    const chosen = hook.textContent ?? "";
+    let saveEarlierHook!: (result: { ok: boolean }) => void;
+    api.setHook.mockImplementationOnce(() => new Promise(resolve => { saveEarlierHook = resolve; }));
+    fireEvent.click(hook);
+    await waitFor(() => expect(api.setHook).toHaveBeenCalledTimes(1));
+    fireEvent.change(caption, { target: { value: "Что изменилось, когда я перенёс завтрак на час раньше." } });
+    fireEvent.click(build);
+    fireEvent.click(build);
+    expect(api.setMode).not.toHaveBeenCalled();
+    expect(api.build).not.toHaveBeenCalled();
+    expect(onPersist).not.toHaveBeenCalled();
+    await act(async () => saveEarlierHook({ ok: true }));
+    await waitFor(() => expect(api.build).toHaveBeenCalledExactlyOnceWith({
+      id: draftId, lang: "ru", approvedScenario: {
+        hookText: chosen,
+        caption: "Что изменилось, когда я перенёс завтрак на час раньше.",
+      },
+    }));
+    expect(onPersist).toHaveBeenCalledExactlyOnceWith(draftId);
+    expect(api.setMode).toHaveBeenCalledExactlyOnceWith({
+      id: draftId, style: "scenario", hookText: chosen, caption: "Что изменилось, когда я перенёс завтрак на час раньше.",
+    });
+    expect(api.setMode.mock.invocationCallOrder[0]).toBeLessThan(onPersist.mock.invocationCallOrder[0]!);
+    expect(onPersist.mock.invocationCallOrder[0]).toBeLessThan(api.build.mock.invocationCallOrder[0]!);
+  });
+
+  it("keeps the caption on a failed save, allows correcting it, and does not enqueue a failed draft", async () => {
+    const api = mockApi();
+    api.setMode.mockResolvedValueOnce({ ok: false, error: "Не удалось сохранить описание." });
+    render(<OkiPodlozhkaFlow video={video} request="сценарный ролик" api={api as unknown as PodlozhkaApi} />);
+    const caption = screen.getByRole("textbox", { name: "Описание ролика (обязательно)" });
+    fireEvent.change(caption, { target: { value: "Черновик описания." } });
+    await waitFor(() => expect(screen.getByTestId("oki-podlozhka-build")).toBeEnabled());
+    fireEvent.click(screen.getByTestId("oki-podlozhka-build"));
+    expect(await screen.findByText("Не удалось сохранить описание.")).toBeVisible();
+    expect(caption).toHaveValue("Черновик описания.");
+    expect(api.build).not.toHaveBeenCalled();
+    fireEvent.change(caption, { target: { value: "Исправленное описание." } });
+    fireEvent.click(screen.getByTestId("oki-podlozhka-build"));
+    await waitFor(() => expect(api.build).toHaveBeenCalledTimes(1));
+    expect(api.setMode).toHaveBeenLastCalledWith(expect.objectContaining({ caption: "Исправленное описание." }));
+  });
+
+  it("keeps a simple first clip free of caption requirements", async () => {
+    const api = mockApi();
+    render(<OkiPodlozhkaFlow video={video} request="ролик про завтрак" api={api as unknown as PodlozhkaApi} />);
+    expect(screen.queryByTestId("oki-scenario-caption")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId("oki-podlozhka-build")).toBeEnabled());
+    fireEvent.click(screen.getByTestId("oki-podlozhka-build"));
+    await waitFor(() => expect(api.build).toHaveBeenCalledTimes(1));
+    expect(api.setMode.mock.calls[0]?.[0]).not.toHaveProperty("caption");
   });
 });

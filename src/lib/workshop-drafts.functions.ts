@@ -30,7 +30,7 @@ import {
   type WorkshopDraftRow,
 } from "./workshop-drafts";
 import { isStaleBuildingWithoutBatch, isStaleRequest } from "./workshop-resume";
-import { cleanScenarioText } from "./scenario-samples";
+import { reviewedWorkshopScenario } from "./workshop-scenario-review";
 import { optionalCodeWord } from "./hook-text";
 import { serializeTextStyle, textStyleColumn, textStyleSchema } from "./text-style";
 
@@ -185,7 +185,7 @@ export const listWorkshopDrafts = createServerFn({ method: "POST" })
   });
 
 export type WorkshopPlayback =
-  | { state: "pending" | "failed" | "unavailable" }
+  | { state: "draft" | "pending" | "failed" | "unavailable" }
   | { state: "ready"; url: string };
 
 /** Read the result of one authenticated chat build, without changing its state. */
@@ -201,7 +201,7 @@ export const getWorkshopPlayback = createServerFn({ method: "POST" })
       .eq("user_id", context.userId)
       .maybeSingle();
     if (draftError || !draft) return { state: "unavailable" };
-    if (draft.status === "draft" && draft.last_error) return { state: "failed" };
+    if (draft.status === "draft") return { state: draft.last_error ? "failed" : "draft" };
     if (!draft.batch_id) return draft.status === "building" ? { state: "pending" } : { state: "unavailable" };
     const { data: batch, error: batchError } = await db
       .from("reel_batches")
@@ -394,7 +394,9 @@ const buildSchema = z.object({
   /** Режим выхода и музыка для собираемых роликов (0060). Свой выбор заготовки - в perDraft. */
   videoOptions: z.unknown().optional(),
   perDraft: z.record(z.string().uuid(), z.unknown()).optional(),
-});
+  approvedScenarios: z.record(ID, reviewedWorkshopScenario).optional(),
+}).refine(({ ids, approvedScenarios }) =>
+  Object.keys(approvedScenarios ?? {}).every((id) => ids.includes(id)), "Invalid approved scenario IDs");
 
 export type WorkshopBuildResult =
   | {
@@ -518,40 +520,49 @@ export const buildWorkshopDrafts = createServerFn({ method: "POST" })
       }
     }
     const now = () => new Date().toISOString();
-    // Захватываем заготовки: draft -> building одним запросом, повторное нажатие их уже не возьмёт.
-    const claim = (patch: Record<string, unknown>) =>
-      db
-        .from("workshop_drafts")
-        .update(patch)
-        .eq("user_id", userId)
-        .eq("status", "draft")
-        .in("id", ids)
-        .neq("hook_text", "")
-        .select(COLUMNS);
-    // Заготовку взяли в сборку - пометка «нажато Собрать» больше не нужна (0082).
-    let { data: claimed, error: claimError } = await claim({
-      status: "building",
-      last_error: null,
-      updated_at: now(),
-      build_requested_at: null,
-    });
-    if (claimError && missingResumeColumn(claimError))
-      ({ data: claimed, error: claimError } = await claim({
-        status: "building",
-        last_error: null,
-        updated_at: now(),
-      }));
-    if (claimError) {
-      logBuildRefused(userId, "claim_failed", ids.length, String(claimError.code ?? "db"));
-      return { ok: false, error: "Не удалось начать сборку. Попробуй ещё раз.", reason: "claim_failed" };
-    }
-    const rows = (claimed ?? []) as WorkshopDraftRow[];
+    const rows: WorkshopDraftRow[] = [];
+    const approved = data.approvedScenarios ?? {};
+    const plainIds = ids.filter((id) => !approved[id]);
+    const performClaim = async (idsToClaim: string[], scenarioId?: string) => {
+      if (!idsToClaim.length) return;
+      const review = scenarioId ? approved[scenarioId] : undefined;
+      const patch = {
+        status: "building", last_error: null, updated_at: now(),
+        ...(review ? { hook_text: review.hookText, caption: review.caption } : {}),
+      };
+      const claim = (values: Record<string, unknown>) => {
+        const base = db.from("workshop_drafts").update(values)
+          .eq("user_id", userId).eq("status", "draft").in("id", idsToClaim);
+        // The content the user just approved is saved in the same statement as
+        // the owner's draft->building claim. A stale blur/save cannot win it.
+        return (review
+          ? base.eq("reel_style", "scenario")
+          : base.neq("reel_style", "scenario").neq("hook_text", "")).select(COLUMNS);
+      };
+      let { data: claimed, error } = await claim({ ...patch, build_requested_at: null });
+      if (error && missingResumeColumn(error)) ({ data: claimed, error } = await claim(patch));
+      if (error) {
+        logBuildRefused(userId, "claim_failed", idsToClaim.length, String(error.code ?? "db"));
+        for (const id of idsToClaim) skipped.push({ id, reason: "claim_failed" });
+        return;
+      }
+      const returned = (claimed ?? []) as WorkshopDraftRow[];
+      rows.push(...returned);
+      const selected = new Set(returned.map(({ id }) => id));
+      for (const id of idsToClaim)
+        if (!selected.has(id)) skipped.push({ id, reason: "nothing_to_build" });
+    };
+    await performClaim(plainIds);
+    for (const id of ids) if (approved[id]) await performClaim([id], id);
     if (!rows.length) {
       logBuildRefused(userId, "nothing_to_build", ids.length, "not in draft status or empty text");
       return {
         ok: false,
-        error: "Нечего собирать: черновик уже в сборке, без текста на видео или удалён. Обнови страницу.",
-        reason: "nothing_to_build",
+        error: skipped.some((s) => s.reason === "claim_failed")
+          ? "Не удалось начать сборку. Попробуй ещё раз."
+          : "Проверь текст и описание в черновике, затем подтверди сборку.",
+        reason: skipped.some((s) => s.reason === "claim_failed") ? "claim_failed" : "nothing_to_build",
+        skipped,
       };
     }
     // Порядок как на экране.
@@ -584,7 +595,7 @@ export const buildWorkshopDrafts = createServerFn({ method: "POST" })
         userId,
         niche: data.niche,
         lang: data.lang,
-        ...(scenario ? { style: "scenario" as const } : {}),
+        ...(scenario ? { style: "scenario" as const, reviewedWorkshopScenario: true } : {}),
         assets: chunk.map((r) => {
           if (scenario) {
             return {
@@ -592,8 +603,8 @@ export const buildWorkshopDrafts = createServerFn({ method: "POST" })
               name: r.file_name,
               size: Number(r.file_size),
               contentType: r.content_type,
-              hookText: cleanScenarioText(r.hook_text),
-              scenarioCaption: cleanCaption(r.caption),
+              hookText: r.hook_text ?? "",
+              scenarioCaption: r.caption ?? "",
               videoOptions: optionsFor(r.id),
               textStyle: serializeTextStyle(r.text_style, "scenario"),
             };
