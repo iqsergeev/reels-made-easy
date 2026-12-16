@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.500",
+    date: "2026-12-16",
+    bullets: {
+      ru: ["Если разбор аккаунта не успел завершиться, его статус можно проверить прямо в той же реплике OKI. Повторный разбор не запускается."],
+      en: ["If an account analysis takes longer, check its status in the same OKI reply without starting another analysis."],
+    },
+  },
+  {
     version: "1.499",
     date: "2026-12-16",
     bullets: {
