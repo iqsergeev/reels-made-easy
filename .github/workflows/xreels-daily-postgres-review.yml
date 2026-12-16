@@ -1,0 +1,51 @@
+name: xReels daily PostgreSQL review
+
+# Deliberately limited to the current same-repository draft. No privileged PR
+# context, deployment environment, provider, artifact, or release trigger.
+on:
+  pull_request:
+    branches: [main]
+    types: [synchronize]
+    paths:
+      - ".github/workflows/xreels-daily-postgres-review.yml"
+      - "ops/daily-scripts-canary/verify-local-postgres.py"
+      - "drizzle/migrations/0103_daily_scripts.sql"
+      - "drizzle/migrations/0104_daily_script_scheduler.sql"
+      - "drizzle/migrations/0106_daily_script_canary_budget.sql"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: xreels-daily-postgres-review-637
+  cancel-in-progress: true
+
+jobs:
+  postgres:
+    name: Unix-socket PostgreSQL concurrency
+    if: >-
+      github.repository_id == '1453749342' &&
+      github.event.pull_request.number == 637 &&
+      github.event.pull_request.draft == true &&
+      github.event.pull_request.head.repo.id == github.event.repository.id &&
+      github.head_ref == 'review/daily-text-library-1499'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Check claims, reservations and delivery with PostgreSQL 16
+        shell: bash
+        env:
+          REVIEW_COMMIT: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$REVIEW_COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$(git rev-parse HEAD)" == "$REVIEW_COMMIT" ]]
+          export PG_LOCAL_BIN=/usr/lib/postgresql/16/bin
+          command test -x "$PG_LOCAL_BIN/postgres"
+          "$PG_LOCAL_BIN/postgres" --version
+          env -i PATH=/usr/bin:/bin LC_ALL=C XREELS_LOCAL_POSTGRES_BIN="$PG_LOCAL_BIN" \
+            /usr/bin/python3 ops/daily-scripts-canary/verify-local-postgres.py

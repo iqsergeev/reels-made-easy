@@ -68,7 +68,11 @@ class Cluster:
     def start(self):
         self.run([self.bins["initdb"], "-D", str(self.data), "-U", "postgres", "-A", "trust", "--no-locale", "-E", "UTF8"])
         options = f"-h '' -p {PORT} -k {self.socket} -c unix_socket_permissions=0700"
-        self.run([self.bins["pg_ctl"], "-D", str(self.data), "-l", str(self.log), "-o", options, "-w", "start"])
+        try:
+            self.run([self.bins["pg_ctl"], "-D", str(self.data), "-l", str(self.log), "-o", options, "-w", "start"])
+        except subprocess.CalledProcessError as error:
+            details = self.log.read_text()[-4000:] if self.log.is_file() else error.stderr
+            raise RuntimeError(f"Unable to start disposable PostgreSQL: {details}") from error
 
     def stop(self):
         if (self.data / "postmaster.pid").is_file():
@@ -135,6 +139,8 @@ class Cluster:
                             AND wait_event_type='Lock'
                         """)
                         if found == "2":
+                            print("Observed two distinct PostgreSQL sessions waiting for the policy row.",
+                                  flush=True)
                             break
                         time.sleep(0.03)
                     else:
@@ -150,6 +156,9 @@ class Cluster:
 
 
 def exercise(pg):
+    equal(pg.sql("SELECT current_setting('listen_addresses') = '' AND inet_server_addr() IS NULL"),
+          "t", "private Unix socket only")
+    print("Disposable PostgreSQL " + pg.sql("SHOW server_version"), flush=True)
     pg.migrate()
     equal(pg.sql(ROLE + "SELECT public.claim_daily_script_canary_jobs() IS NULL"), "t", "default-off")
     pg.sql(f"""
