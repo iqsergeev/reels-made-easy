@@ -1,0 +1,22 @@
+[Unit]
+Description=xReels protected-main web release queue
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+# Local wrapper alone has the existing rootful Docker capability; never expose it
+# through a network listener, SSH command, GitHub-hosted credential or sudo rule.
+ExecStart=/usr/bin/python3 -E -s -B /opt/xreels-release/runner.py --apply
+UMask=0022
+TimeoutStartSec=420
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/xreels-release
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
