@@ -13,6 +13,14 @@ function LineArtScene({ kind }: { kind: ProductionKind }) {
     strokeLinecap: "round" as const,
     strokeLinejoin: "round" as const,
   };
+  if (kind === "teleprompter")
+    return (
+      <g {...stroke}>
+        <rect x="34" y="12" width="52" height="48" rx="6" />
+        <path d="M46 23h28M46 43h28M46 50h14M49 68h22M60 60v8" opacity=".6" />
+        <path d="M46 33h28M23 27l6 6-6 6M97 27l-6 6 6 6" />
+      </g>
+    );
   if (kind === "expert")
     return (
       <g {...stroke}>

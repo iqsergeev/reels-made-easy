@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.493",
+    date: "2026-12-16",
+    bullets: {
+      ru: [
+        "В «Производстве» появился телесуфлёр. Вставь свой текст или открой готовый сценарий и настрой темп чтения и размер текста.",
+        "Для картинок, каруселей и видео можно подготовить редактируемый черновик по выбранной «Памяти» автора или разбору аккаунта.",
+      ],
+      en: [
+        "Production now has a teleprompter. Paste your own text or open a ready script, then adjust reading speed and text size.",
+        "Prepare editable drafts for images, carousels, and videos using the selected author Memory or account analysis.",
+      ],
+    },
+  },
+  {
     version: "1.492",
     date: "2026-12-16",
     bullets: {

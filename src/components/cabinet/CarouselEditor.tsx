@@ -18,6 +18,10 @@ import {
 } from "@/lib/carousel";
 import { carouselAiAccess, planCarousel, saveCarousel, startCarouselBackgrounds, updateCarousel } from "@/lib/carousel.functions";
 import { BgProgress, SlideCanvas, SlideEditDialog, copyText, runExport, useCarouselBackgrounds } from "./CarouselParts";
+import { CONFIRMED_AUTHOR_SOURCE, ProductionAuthorPicker } from "./ProductionAuthorPicker";
+import { selectedProductionAccount } from "@/lib/production-author-copy";
+import { accountHandle, type ChatAccount } from "@/lib/chat-account";
+import { useLang } from "@/lib/i18n";
 
 /** Готовые сценарии: карточка открывает чат карусели с выбранным подходом. */
 export const CAROUSEL_TEMPLATES: { id: string; angle: AngleId; title: string; body: string; topic?: string }[] = [
@@ -83,7 +87,11 @@ function useTicker(on: boolean, max: number, ms: number) {
  * подбор материала и план слайдов с быстрыми ответами -> сборка -> сетка слайдов 4:5 с «Скачать» и «Редактировать»,
  * подпись к посту, архив и PDF. Готовая карусель сохраняется в «Готовый контент».
  */
-export function CarouselEditor({ onOpenReady }: { onOpenReady: () => void }) {
+export function CarouselEditor({ onOpenReady, authorAccounts = [] }: {
+  onOpenReady: () => void;
+  authorAccounts?: readonly ChatAccount[];
+}) {
+  const { lang } = useLang();
   const [phase, setPhase] = useState<Phase>("templates");
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [q, setQ] = useState(0);
@@ -92,6 +100,12 @@ export function CarouselEditor({ onOpenReady }: { onOpenReady: () => void }) {
   const [format, setFormat] = useState<"designer" | "ai">("designer");
   const [answered, setAnswered] = useState<Partial<Record<Q, string>>>({});
   const [plan, setPlan] = useState<PlanText | null>(null);
+  const [authorId, setAuthorId] = useState("");
+  const [authorLabel, setAuthorLabel] = useState("");
+  const planning = useRef(false);
+  const generating = useRef(false);
+  const availableAccounts = useRef(authorAccounts);
+  availableAccounts.current = authorAccounts;
   const [design, setDesign] = useState<{ palette: PaletteId; font: FontId }>({ palette: "night", font: "inter" });
   const [doc, setDoc] = useState<CarouselDoc | null>(null);
   const [savedId, setSavedId] = useState<string | null>(null);
@@ -151,17 +165,37 @@ export function CarouselEditor({ onOpenReady }: { onOpenReady: () => void }) {
   };
   const skip = (key: Q) => answer(key, "Пропустить");
 
-  const send = async (rewrite = false) => {
+  const send = async (rewrite = false, answers = a) => {
+    if (planning.current) return;
+    planning.current = true;
+    const account = selectedProductionAccount(authorAccounts, authorId);
+    const ownMemory = authorId === CONFIRMED_AUTHOR_SOURCE;
+    const source = ownMemory ? { kind: "author" as const }
+      : account ? { kind: "instagram" as const, accountId: account.id }
+      : null;
     setPhase("research");
     if (!rewrite) say({ from: "me", text: "Отправить" });
     const minWait = new Promise((r) => window.setTimeout(r, 3500));
-    const res = await planCarousel({ data: a }).catch(() => null);
+    const res = await planCarousel({ data: { ...answers, lang, ...(source ? { source } : {}) } }).catch(() => null);
     await minWait;
-    if (!res?.ok) {
-      toast.error("Не получилось собрать план. Попробуй ещё раз.");
+    planning.current = false;
+    if (account && !selectedProductionAccount(availableAccounts.current, account.id)) {
       setPhase("review");
       return;
     }
+    if (!res?.ok) {
+      toast.error(res?.error === "no_memory"
+        ? ownMemory
+          ? "Сначала подтверди профиль автора в «Памяти» или выбери «Не использовать»."
+          : "Разбора этого аккаунта пока нет. Можно выбрать «Не использовать» и собрать план без памяти."
+        : res?.error === "memory_plan_unavailable"
+          ? "План из памяти сейчас недоступен. Попробуй позже или выбери «Не использовать»."
+          : "Не получилось собрать план. Попробуй ещё раз.");
+      setPhase("review");
+      return;
+    }
+    setA(answers);
+    setAuthorLabel(account ? "Черновик по памяти " + accountHandle(account) : ownMemory ? "Черновик по твоему профилю автора" : "");
     setPlan(res.plan);
     say({
       from: "agent",
@@ -172,13 +206,15 @@ export function CarouselEditor({ onOpenReady }: { onOpenReady: () => void }) {
   };
 
   const generate = async () => {
-    if (!plan) return;
+    if (!plan || plan.slides.some((slide) => !slide.title.trim()) || generating.current) return;
+    generating.current = true;
     say({ from: "me", text: "Подходит, генерируй" });
     setPhase("generating");
     const next = docFromPlan(a, plan, design);
     const minWait = new Promise((r) => window.setTimeout(r, 3600));
     const res = await saveCarousel({ data: { doc: next } }).catch(() => null);
     await minWait;
+    generating.current = false;
     if (!res?.ok) {
       toast.error(res && "error" in res && res.error === "limit" ? "На сегодня лимит каруселей исчерпан, приходи завтра." : "Не получилось сохранить карусель. Попробуй ещё раз.");
       setPhase("plan");
@@ -229,6 +265,12 @@ export function CarouselEditor({ onOpenReady }: { onOpenReady: () => void }) {
   };
 
   const previewDoc: CarouselDoc | null = plan ? docFromPlan(a, plan, design) : null;
+  const setSlideText = (index: number, patch: Partial<PlanText["slides"][number]>) => {
+    setPlan((current) => current && {
+      ...current,
+      slides: current.slides.map((slide, i) => i === index ? { ...slide, ...patch } : slide),
+    });
+  };
   const key = QUESTIONS[q]!;
 
   if (phase === "templates")
@@ -383,6 +425,9 @@ export function CarouselEditor({ onOpenReady }: { onOpenReady: () => void }) {
               </div>
             ))}
           </dl>
+          <div className="mt-3">
+            <ProductionAuthorPicker accounts={authorAccounts} value={authorId} onChange={setAuthorId} includeOwnAuthor />
+          </div>
           <div className="mt-3 flex gap-2">
             <button type="button" className={ghost} onClick={() => { setAnswered({}); setQ(0); setPhase("asking"); }}>
               Заново
@@ -404,14 +449,55 @@ export function CarouselEditor({ onOpenReady }: { onOpenReady: () => void }) {
       {(phase === "plan" || phase === "generating") && plan && previewDoc && (
         <div className="self-stretch rounded-2xl bg-muted p-3.5 text-[14px]" data-testid="carousel-plan">
           <p className="font-semibold">План карусели: {plan.slides.length} слайдов</p>
+          {authorLabel && <p className="mt-1 text-[13px] text-muted-foreground" data-testid="carousel-author-source">{authorLabel}</p>}
           <ol className="mt-2 flex list-decimal flex-col gap-1.5 pl-5">
             {plan.slides.map((s, i) => (
               <li key={i}>
-                <span className="font-semibold">{s.title}</span>
-                {s.subtitle ? <span className="text-muted-foreground"> - {s.subtitle}</span> : null}
+                {phase === "plan" ? (
+                  <div className="flex flex-col gap-1">
+                    <input
+                      aria-label={`Заголовок слайда ${i + 1}`}
+                      className="rounded-lg border border-border bg-card px-2 py-1 font-semibold"
+                      maxLength={140}
+                      value={s.title}
+                      onChange={(ev) => setSlideText(i, { title: ev.target.value })}
+                    />
+                    <textarea
+                      aria-label={`Текст слайда ${i + 1}`}
+                      className="rounded-lg border border-border bg-card px-2 py-1"
+                      rows={2}
+                      maxLength={400}
+                      value={s.subtitle}
+                      onChange={(ev) => setSlideText(i, { subtitle: ev.target.value })}
+                    />
+                  </div>
+                ) : (
+                  <>
+                    <span className="font-semibold">{s.title}</span>
+                    {s.subtitle ? <span className="text-muted-foreground"> - {s.subtitle}</span> : null}
+                  </>
+                )}
               </li>
             ))}
           </ol>
+          {phase === "plan" && (
+            <div className="mt-3 flex flex-col gap-2">
+              <label className="flex flex-col gap-1">
+                Метка серии
+                <input className="rounded-lg border border-border bg-card px-2 py-1" maxLength={40} value={plan.label} onChange={(ev) => setPlan({ ...plan, label: ev.target.value })} />
+              </label>
+              {a.ctaLast && (
+                <label className="flex flex-col gap-1">
+                  Призыв на последнем слайде
+                  <input className="rounded-lg border border-border bg-card px-2 py-1" maxLength={40} value={plan.cta} onChange={(ev) => setPlan({ ...plan, cta: ev.target.value })} />
+                </label>
+              )}
+              <label className="flex flex-col gap-1">
+                Подпись к посту
+                <textarea className="rounded-lg border border-border bg-card px-2 py-1" rows={3} maxLength={2200} value={plan.caption} onChange={(ev) => setPlan({ ...plan, caption: ev.target.value })} />
+              </label>
+            </div>
+          )}
           <div className="mt-3 flex items-center gap-3">
             <span className="block w-[96px] shrink-0">
               <SlideCanvas doc={previewDoc} index={0} scale={0.2} />
@@ -423,7 +509,7 @@ export function CarouselEditor({ onOpenReady }: { onOpenReady: () => void }) {
 
       {phase === "plan" && (
         <div className="flex flex-wrap justify-end gap-1.5" data-testid="carousel-quick-replies">
-          <button type="button" className={chip(false)} onClick={() => void generate()} data-testid="carousel-generate">
+          <button type="button" className={cn(chip(false), "disabled:cursor-not-allowed disabled:opacity-50")} onClick={() => void generate()} disabled={plan?.slides.some((slide) => !slide.title.trim())} data-testid="carousel-generate">
             Подходит, генерируй
           </button>
           <button type="button" className={chip(false)} onClick={restyle} data-testid="carousel-restyle">
@@ -433,7 +519,7 @@ export function CarouselEditor({ onOpenReady }: { onOpenReady: () => void }) {
             Перепиши текст
           </button>
           {a.slidesCount < 10 && (
-            <button type="button" className={chip(false)} onClick={() => { const n = Math.min(10, a.slidesCount + 1); setA({ ...a, slidesCount: n }); say({ from: "me", text: "Сделай " + n + " слайдов" }); window.setTimeout(() => void send(true), 0); }}>
+            <button type="button" className={chip(false)} onClick={() => { const n = Math.min(10, a.slidesCount + 1); say({ from: "me", text: "Сделай " + n + " слайдов" }); void send(true, { ...a, slidesCount: n }); }}>
               Добавь слайд
             </button>
           )}

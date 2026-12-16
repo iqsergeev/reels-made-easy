@@ -1510,6 +1510,7 @@ export const en: CabinetDict = {
     backToKinds: "Back to types",
     statusReady: "Ready",
     kinds: {
+      teleprompter: { title: "Teleprompter", body: "Read a script one cue at a time at your own pace." },
       expert: { title: "Expert video", body: "Your avatar talks on screen - a reel with no filming." },
       backing: { title: "Video with backing", body: "Your video with a catchy text on top." },
       images: { title: "Images", body: "An image with a strong headline for a post." },

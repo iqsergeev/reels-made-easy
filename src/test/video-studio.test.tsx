@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LangProvider } from "@/lib/i18n";
 import { clampVideoSettings, defaultVideoSettings, hintsFromPrompt, slotsFor, videoPrice, videosLeft } from "@/lib/video-studio";
@@ -6,6 +6,10 @@ import { buildKieTask } from "@/lib/kie-client.server";
 import { videoStudioRu } from "@/lib/video-studio-copy";
 
 const create = vi.fn();
+const memory = vi.hoisted(() => ({ prepare: vi.fn(), expand: vi.fn() }));
+vi.mock("@/lib/production-video-memory.functions", () => ({
+  prepareVideoMemory: (arg: unknown) => memory.prepare(arg),
+}));
 vi.mock("@/lib/content.functions", () => ({
   listGeneratedContent: async () => ({ ok: true, items: [] }),
   createGeneration: (a: unknown) => create(a),
@@ -13,7 +17,7 @@ vi.mock("@/lib/content.functions", () => ({
 }));
 vi.mock("@/lib/credits.functions", () => ({ getMyCredits: async () => ({ ok: true, credits: { balance: 500, allowance: 2500, periodEnd: "" } }) }));
 vi.mock("@/lib/video-studio.functions", () => ({
-  expandVideoPrompt: async () => ({ ok: true, ai: true, reply: "Один плавный кадр на 6 с, 9:16. Проверь карточку и нажми «Создать».", prompt: "A single continuous shot in a quiet cafe" }),
+  expandVideoPrompt: async (...args: unknown[]) => (memory.expand(...args), { ok: true, ai: true, reply: "Один плавный кадр на 6 с, 9:16. Проверь карточку и нажми «Создать».", prompt: "A single continuous shot in a quiet cafe" }),
 }));
 
 import { VideoStudio } from "@/components/cabinet/VideoStudio";
@@ -21,6 +25,8 @@ import { VideoStudio } from "@/components/cabinet/VideoStudio";
 beforeEach(() => {
   window.localStorage.clear();
   create.mockReset();
+  memory.prepare.mockReset();
+  memory.expand.mockReset();
 });
 afterEach(cleanup);
 
@@ -79,4 +85,56 @@ describe("«Видео с нейросетями» (1.443)", () => {
     const arg = create.mock.calls[0]![0] as { data: { model: string; aspect: string; params: Record<string, unknown> } };
     expect(arg.data).toMatchObject({ model: "seedance-2-fast", aspect: "9:16", params: { duration: 6, quality: "720p", sound: false } });
   });
+  it("подсказку даёт только точный Instagram; текст редактируется до платной генерации и не сохраняется в localStorage", async () => {
+    const accounts = [
+      { id: "coffee", username: "coffee", platform: "instagram" as const },
+      { id: "garden", username: "garden", platform: "instagram" as const },
+      { id: "tiktok", username: "cooking", platform: "tiktok" as const },
+    ];
+    memory.prepare.mockResolvedValue({ ok: true, text: "Утро в кофейне", headlines: [] });
+    create.mockResolvedValue({ ok: false, error: "limit" });
+    render(<LangProvider initialLang="ru" initialSource="saved"><VideoStudio authorAccounts={accounts} /></LangProvider>);
+    const details = screen.getByTestId("production-video-memory");
+    fireEvent.click(details.querySelector("summary")!);
+    const picker = screen.getByTestId("production-author-account");
+    const prepare = screen.getByTestId("production-video-memory-prepare") as HTMLButtonElement;
+    expect(prepare.disabled).toBe(true);
+    expect(memory.prepare).not.toHaveBeenCalled();
+    expect(picker.textContent).not.toContain("cooking");
+    fireEvent.change(picker, { target: { value: "coffee" } });
+    fireEvent.click(prepare);
+    const prompt = await screen.findByTestId("video-card-prompt") as HTMLTextAreaElement;
+    expect(prompt.value).toBe("Утро в кофейне");
+    expect(memory.prepare.mock.calls[0]?.[0]).toMatchObject({ data: { source: { kind: "instagram", accountId: "coffee" }, format: "video" } });
+    expect(memory.expand).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+    fireEvent.change(prompt, { target: { value: "Моя финальная правка" } });
+    fireEvent.change(picker, { target: { value: "garden" } });
+    expect(screen.queryByTestId("video-card-prompt")).toBeNull();
+    expect(window.localStorage.getItem("xreels:video-studio:v1")).not.toContain("Моя финальная правка");
+    fireEvent.change(picker, { target: { value: "coffee" } });
+    expect((screen.getByTestId("video-card-prompt") as HTMLTextAreaElement).value).toBe("Моя финальная правка");
+    fireEvent.click(screen.getByTestId("video-create"));
+    await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ prompt: "Моя финальная правка" }) })));
+  });
+
+  it("старый ответ после смены источника не проставляется; профиль автора только по явному выбору", async () => {
+    let finish!: (result: unknown) => void;
+    memory.prepare.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    render(<LangProvider initialLang="ru" initialSource="saved"><VideoStudio authorAccounts={[{ id: "older", username: "older", platform: "instagram" }]} /></LangProvider>);
+    fireEvent.click(screen.getByText("Черновик из Памяти"));
+    const picker = screen.getByTestId("production-author-account");
+    const prepare = screen.getByTestId("production-video-memory-prepare");
+    fireEvent.change(picker, { target: { value: "older" } });
+    fireEvent.click(prepare);
+    fireEvent.change(picker, { target: { value: ":author" } });
+    await act(async () => finish({ ok: true, text: "Не для этого источника", headlines: [] }));
+    expect(screen.queryByTestId("video-card-prompt")).toBeNull();
+    memory.prepare.mockResolvedValue({ ok: false });
+    fireEvent.click(prepare);
+    expect(await screen.findByText("Сначала подтверди профиль автора в «Памяти».")).toBeTruthy();
+    expect(memory.prepare.mock.calls[1]?.[0]).toMatchObject({ data: { source: { kind: "author" } } });
+    expect(create).not.toHaveBeenCalled();
+  });
+
 });
