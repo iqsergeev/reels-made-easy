@@ -533,11 +533,11 @@ describe("стартовый экран чата", () => {
       expect(screen.getByTestId("assistant-start-capability-reply")).toBeVisible();
       for (let round = 0; round < 2; round++) {
         for (const phrase of examples) {
-          const typing = (Array.from(phrase).length - 1) * 31;
+          const typing = (Array.from(phrase).length - 1) * 42;
           advance(typing + 30);
           expect(screen.getByTestId("assistant-typing")).toHaveTextContent(phrase);
           expect(input).toHaveValue("");
-          advance(850 - 30);
+          advance(1450 - 30);
         }
       }
       fireEvent.focus(input);
