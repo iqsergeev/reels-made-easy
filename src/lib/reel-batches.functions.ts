@@ -152,6 +152,8 @@ export async function queueRegularReelBatch(args: {
    * (asset.hookText + asset.scenarioCaption), без кодового слова. Это же поле берёт автопилот.
    */
   style?: ReelStyle;
+  /** Only Workshop has a server-claimed, user-reviewed exact snapshot. */
+  reviewedWorkshopScenario?: boolean;
 }): Promise<QueueRegularReelBatchResult> {
   const { supabase, userId, niche, lang } = args;
   const scenario = args.style === "scenario";
@@ -160,12 +162,14 @@ export async function queueRegularReelBatch(args: {
     ? args.assets.map(({ codeWord: _w, codeWordReward: _r, postCaption: _p, ...asset }) => ({
         ...asset,
         // Сценарий по образцам (1.168): 3 абзаца через пустую строку - сохраняем абзацы как есть.
-        hookText: isParagraphScenario(asset.hookText)
-          ? cleanScenarioText(asset.hookText)
-          : finalizeScenarioHook(asset.hookText ?? ""),
-        scenarioCaption: finalizeScenarioCaption(asset.scenarioCaption ?? "", {
-          keepMentions: true,
-        }),
+        hookText: args.reviewedWorkshopScenario
+          ? asset.hookText
+          : isParagraphScenario(asset.hookText)
+            ? cleanScenarioText(asset.hookText)
+            : finalizeScenarioHook(asset.hookText ?? ""),
+        scenarioCaption: args.reviewedWorkshopScenario
+          ? asset.scenarioCaption
+          : finalizeScenarioCaption(asset.scenarioCaption ?? "", { keepMentions: true }),
       }))
     : args.assets.map((asset) => {
         const caption = (asset.postCaption ?? "").trim().slice(0, SCENARIO_CAPTION_MAX);
@@ -310,9 +314,11 @@ export async function queueRegularReelBatch(args: {
     ...(asset.hookText
       ? {
           hook_text:
-            scenario && isParagraphScenario(asset.hookText)
-              ? cleanScenarioText(asset.hookText)
-              : hookForVideo(asset.hookText, scenario ? HOOK_SCENARIO_MAX : HOOK_TEXT_MAX),
+            scenario && args.reviewedWorkshopScenario
+              ? asset.hookText
+              : scenario && isParagraphScenario(asset.hookText)
+                ? cleanScenarioText(asset.hookText)
+                : hookForVideo(asset.hookText, scenario ? HOOK_SCENARIO_MAX : HOOK_TEXT_MAX),
         }
       : {}),
     ...((scenario ? asset.scenarioCaption : asset.postCaption)

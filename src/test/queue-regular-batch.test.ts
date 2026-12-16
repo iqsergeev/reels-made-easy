@@ -212,6 +212,19 @@ describe("queueRegularReelBatch: копии до записи партии", () 
     expect("text_style" in rows[0]![0]!).toBe(false);
   });
 
+  it("queues the exact reviewed Workshop story and caption, without adding a CTA", async () => {
+    const assetRows: Record<string, unknown>[][] = [];
+    const hookText = "Первый блок — точный.\n\nВторой блок.\n\nТретья часть.";
+    const scenarioCaption = "Обновлённое описание — выбрано мной.\n\nВторая строка.";
+    const res = await queueRegularReelBatch({
+      supabase: makeDb([], { assetRows }) as never, ...baseArgs, style: "scenario", reviewedWorkshopScenario: true,
+      assets: [{ ...asset, hookText, scenarioCaption }],
+    });
+    expect(res.ok).toBe(true);
+    expect(assetRows[0]![0]).toMatchObject({ hook_text: hookText, scenario_caption: scenarioCaption });
+    expect(assetRows[0]![0]).not.toHaveProperty("code_word");
+  });
+
   it("миграции 0083 ещё нет: партия всё равно создаётся, без text_style", async () => {
     const assetRows: Record<string, unknown>[][] = [];
     const db = makeDb([], {

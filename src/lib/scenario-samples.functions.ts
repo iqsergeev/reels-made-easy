@@ -5,6 +5,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { productionTextAccountId } from "./production-text-source";
+import { manualScenarioBriefError } from "./production-text-brief";
+import { scenarioWriteFailure, scenarioWriteMessage } from "./workshop-scenario-failure";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { NICHE_IDS } from "./cabinet-content";
@@ -24,6 +26,7 @@ import { textStyleColumn, textStyleSchema } from "./text-style";
 
 const briefSchema = z.object({
   accountId: productionTextAccountId,
+  manualScenario: z.literal(true).optional(),
   niche: z.enum(NICHE_IDS).nullable(),
   nicheSubtype: z.string().max(200).default(""),
   product: z.string().max(200).default(""),
@@ -32,7 +35,7 @@ const briefSchema = z.object({
   notes: z.array(z.string().max(300)).max(5).default([]),
   about: z.string().max(ABOUT_MAX).default(""),
   lang: z.enum(["ru", "en"]).default("ru"),
-});
+}).refine((data) => !data.manualScenario || data.accountId === null, "Invalid manual scenario source");
 type BriefInput = z.infer<typeof briefSchema>;
 
 const DRAFT_COLUMNS =
@@ -99,6 +102,17 @@ async function scenarioBrief(
   db: SupabaseClient,
   avoid: string[] = [],
 ) {
+  // Explicit “no Instagram” + hand-entered scenario is not the user's saved
+  // Personal Memory. Accept only the two declared fields; ignore other input.
+  if (data.manualScenario) {
+    const error = manualScenarioBriefError(data.product, data.audience, data.lang);
+    if (error) return { ok: false as const, error };
+    return { ok: true as const, brief: {
+      niche: null, nicheSubtype: "", product: data.product.trim(), audience: data.audience.trim(),
+      about: "", notes: [], tone: data.tone, lang: data.lang, handle: "", unpack: null,
+      avoid: [], promptContext: "", productionExample: true,
+    } };
+  }
   const { loadProductionTextContext, productionTextContextError } =
     await import("./production-text-context.server");
   const scoped = await loadProductionTextContext(db, userId, data, "script", { handle: true });
@@ -142,7 +156,12 @@ const itemSchema = z.object({
 export type ScenarioDraftsResult =
   { ok: true; drafts: WorkshopDraft[] } | { ok: false; error: string; unpackRequired?: true };
 
-const GENERATE_ERROR = "Не получилось написать сценарии. Попробуй ещё раз.";
+function workshopScenarioFailure(e: unknown, lang: BriefInput["lang"]): ScenarioDraftsResult & { ok: false } {
+  const reason = scenarioWriteFailure(e);
+  // Validation diagnostics can contain excerpts of sample content. Log only the label.
+  console.error("[workshop-scenario] generation failed", reason);
+  return { ok: false, error: scenarioWriteMessage(reason, lang) };
+}
 
 function unpackScenarioError(lang: "ru" | "en"): string {
   return lang === "en"
@@ -159,8 +178,6 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
         items: z.array(itemSchema).min(1).max(WORKSHOP_ADD_MAX),
         brief: briefSchema,
         allowUnbound: z.boolean().optional(),
-        /** Автопринятие: заготовки уйдут в сборку сами, даже если страницу перезагрузят (0082). */
-        buildRequested: z.boolean().optional(),
         textStyle: textStyleSchema.optional(),
       })
       .parse(d),
@@ -170,7 +187,11 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
     if (data.items.some((it) => !it.path.startsWith(`${userId}/`) || it.path.includes(".."))) {
       return { ok: false, error: "Не удалось подтвердить владельца подложки." };
     }
-    const unbound = data.allowUnbound === true;
+    if (data.brief.manualScenario) {
+      const incomplete = manualScenarioBriefError(data.brief.product, data.brief.audience, data.brief.lang);
+      if (incomplete) return { ok: false, error: incomplete };
+    }
+    const unbound = data.allowUnbound === true || data.brief.manualScenario === true;
     /** Результат экспресса: тексты на подложку, хуки и призыв - подставляем в заготовки «Цеха». */
     let kit: import("./author-unpack").ExpressKit | null = null;
     if (!unbound) {
@@ -215,11 +236,7 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
         ...rest,
       ];
     } catch (e) {
-      console.error(
-        "scenario drafts generation failed",
-        e instanceof Error ? e.message.slice(0, 200) : e,
-      );
-      return { ok: false, error: GENERATE_ERROR };
+      return workshopScenarioFailure(e, data.brief.lang);
     }
     // Приписка про нишу - служебная: она живёт в серой плашке «Цеха», в описание ролика не попадает.
     const rows = data.items.map((it, i) => {
@@ -238,13 +255,9 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
       ...textStyleColumn(data.textStyle, "scenario"),
       };
     });
-    const requested = data.buildRequested ? { build_requested_at: new Date().toISOString() } : {};
-    let { error } = await db
-      .from("workshop_drafts")
-      .insert(rows.map((r) => ({ ...r, ...requested })));
-    // До миграции 0082 поля «нажато Собрать» нет: добавляем как раньше.
-    if (error && /build_requested_at/i.test(error.message ?? ""))
-      ({ error } = await db.from("workshop_drafts").insert(rows));
+    // A text draft is not a render order, including when an older tab sends
+    // buildRequested. Only the separate confirmation can claim this draft.
+    const { error } = await db.from("workshop_drafts").insert(rows);
     if (error) {
       console.error("scenario drafts insert failed", error.message);
       return { ok: false, error: "Не удалось добавить заготовки. Попробуй ещё раз." };
@@ -291,8 +304,8 @@ export const regenerateScenarioDraft = createServerFn({ method: "POST" })
         const prepared = await scenarioBrief(context.userId, data.brief, db, [current.hook_text ?? ""]);
         if (!prepared.ok) return prepared;
         [item] = (await generateSampleScenarios(prepared.brief, 1)) as [{ paragraphs: string[]; caption: string }];
-      } catch {
-        return { ok: false, error: GENERATE_ERROR };
+      } catch (e) {
+        return workshopScenarioFailure(e, data.brief.lang);
       }
       const { data: updated, error } = await db
         .from("workshop_drafts")

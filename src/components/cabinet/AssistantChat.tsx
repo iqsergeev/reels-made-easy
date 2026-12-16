@@ -116,6 +116,7 @@ import { isDailyLimitMessage } from "@/lib/daily-limit";
 import { useLang } from "@/lib/i18n";
 import type { CapabilityRoute } from "@/lib/capabilities";
 import { OkiPodlozhkaFlow, OkiRestoredPodlozhka, type PodlozhkaApi, type PodlozhkaVideo } from "./OkiPodlozhkaFlow";
+import { hookTopic, type WorkshopDraftFocus } from "@/lib/podlozhka-project";
 
 
 function readSince(): number {
@@ -313,6 +314,7 @@ function resizeComposerInput(el: HTMLTextAreaElement | null, max = 128) {
 export function AssistantChat({
   onOpenSection,
   onOpenCapability,
+  onOpenWorkshopDraft,
   onPickSubscription,
   onOpenCalendarDay,
   onReady,
@@ -325,6 +327,7 @@ export function AssistantChat({
   onOpenSection?: ((id: ChatSectionId) => void) | undefined;
   /** Карточка «Возможностей» под стартовым экраном: открыть редактор вида или модуль, платную генерацию не запускает. */
   onOpenCapability?: ((route: CapabilityRoute) => void) | undefined;
+  onOpenWorkshopDraft?: ((draft: WorkshopDraftFocus) => void) | undefined;
   /** «Выбрать подписку» в заглушке: экран подписки поверх чата. Нет - открывается раздел «Подписка». */
   onPickSubscription?: (() => void) | undefined;
   onOpenCalendarDay?: ((day: string | null) => void) | undefined;
@@ -1787,6 +1790,9 @@ export function AssistantChat({
                         video={podlozhka[turn.id]!.video}
                         request={podlozhka[turn.id]!.request}
                         onOpenWorkshop={() => onOpenSection?.("studio")}
+                        onOpenDraft={onOpenWorkshopDraft ? (draft) => onOpenWorkshopDraft({
+                          ...draft, accountId: activeAccount?.platform === "instagram" ? activeAccount.id : null,
+                        }) : undefined}
                         onPersist={podlozhka[turn.id]!.conversationId ? async (draftId) => {
                           const local = podlozhka[turn.id];
                           if (!local?.conversationId) return false;
@@ -1808,6 +1814,11 @@ export function AssistantChat({
                       <OkiRestoredPodlozhka
                         draftId={turn.workshopDraftId}
                         onOpenWorkshop={() => onOpenSection?.("studio")}
+                        onOpenDraft={onOpenWorkshopDraft ? (draft) => onOpenWorkshopDraft({
+                          ...draft,
+                          topic: draft.topic || hookTopic(turn.user),
+                          accountId: activeAccount?.platform === "instagram" ? activeAccount.id : null,
+                        }) : undefined}
                         api={podlozhkaApi}
                       />
                     ) : null}

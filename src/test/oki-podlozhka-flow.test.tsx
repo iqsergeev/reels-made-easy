@@ -34,6 +34,7 @@ function mockApi(): Mocked {
     start: vi.fn(async (d) => ({ ok: true as const, draft: row(d.style, d.hookText) })),
     setMode: vi.fn(async (d) => ({ ok: true as const, draft: row(d.style, d.hookText) })),
     setHook: vi.fn(async () => ({ ok: true })),
+    setCaption: vi.fn(),
     build: vi.fn(async () => ({ ok: true })),
     resolveUrl: vi.fn(async () => null),
     saveTurn: vi.fn(async () => ({ ok: true })),
@@ -178,7 +179,12 @@ describe("first story Reel with a manual caption", () => {
     expect(api.build).not.toHaveBeenCalled();
     expect(onPersist).not.toHaveBeenCalled();
     await act(async () => saveEarlierHook({ ok: true }));
-    await waitFor(() => expect(api.build).toHaveBeenCalledExactlyOnceWith({ id: draftId, lang: "ru" }));
+    await waitFor(() => expect(api.build).toHaveBeenCalledExactlyOnceWith({
+      id: draftId, lang: "ru", approvedScenario: {
+        hookText: chosen,
+        caption: "Что изменилось, когда я перенёс завтрак на час раньше.",
+      },
+    }));
     expect(onPersist).toHaveBeenCalledExactlyOnceWith(draftId);
     expect(api.setMode).toHaveBeenCalledExactlyOnceWith({
       id: draftId, style: "scenario", hookText: chosen, caption: "Что изменилось, когда я перенёс завтрак на час раньше.",

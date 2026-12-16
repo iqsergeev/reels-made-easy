@@ -55,6 +55,7 @@ import type { WorkshopDraft } from "@/lib/workshop-drafts";
 
 afterEach(() => {
   cleanup();
+  window.localStorage.removeItem("xreels:scenario-unbound");
   vi.clearAllMocks();
   api.getWorkshopScenario.mockImplementation(async () => ({
     available: false, enabled: false, unpacked: false, samplesOk: true,
@@ -235,6 +236,33 @@ describe("WorkshopDrafts", () => {
     await waitFor(() => expect(api.buildWorkshopDrafts).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ ids: [d().id] }),
     })));
+  });
+
+  it("without Instagram shows own brief and does not call generation until it is complete", async () => {
+    api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
+    api.getWorkshopScenario.mockResolvedValue({ available: false, enabled: false, samplesOk: true, unpacked: false });
+    api.makeScenarioDrafts.mockResolvedValue({ ok: false, error: "Генерация сценариев временно недоступна." });
+    window.localStorage.setItem("xreels:scenario-unbound", "1");
+    wrap(vi.fn(), vi.fn(), undefined, [backing], vi.fn(), {
+      authorAccounts: [], brief: { ...EMPTY_BRIEF, product: "Старая тема", audience: "Другая аудитория", about: "Старый профиль" },
+    });
+    expect(await screen.findByTestId("workshop-manual-scenario-brief")).toBeVisible();
+    expect(screen.getByLabelText("Тема или продукт")).toHaveValue("");
+    expect(screen.getByLabelText("Для кого")).toHaveValue("");
+    fireEvent.click(screen.getByTestId("workshop-make"));
+    expect(await screen.findByText(/Укажи тему или продукт/)).toBeVisible();
+    expect(api.makeScenarioDrafts).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Тема или продукт"), { target: { value: "Курс керамики" } });
+    fireEvent.change(screen.getByLabelText("Для кого"), { target: { value: "Занятые новички" } });
+    fireEvent.click(screen.getByTestId("workshop-make"));
+    expect(await screen.findByText("Генерация сценариев временно недоступна.")).toBeVisible();
+    expect(api.makeScenarioDrafts).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      data: expect.objectContaining({ brief: expect.objectContaining({
+        manualScenario: true, accountId: null, product: "Курс керамики", audience: "Занятые новички", about: "", notes: [],
+      }) }),
+    }));
+    expect(api.buildWorkshopDrafts).not.toHaveBeenCalled();
+    expect(api.setWorkshopScenario).not.toHaveBeenCalled();
   });
 
   it("uses the same selected source for Workshop scenario creation and manual regeneration", async () => {
@@ -583,12 +611,29 @@ describe("WorkshopDrafts", () => {
     expect(api.addWorkshopDrafts).not.toHaveBeenCalled();
     expect(api.makeScenarioDrafts.mock.calls[0]![0].data.items[0].path).toBe("u/a.mp4");
     await waitFor(() => expect(onMade).toHaveBeenCalled());
-    // 1.436: черновиков нет - сценарный ролик сразу уходит в сборку.
-    await waitFor(() => expect(api.buildWorkshopDrafts).toHaveBeenCalled());
-    expect(api.makeScenarioDrafts.mock.calls[0]![0].data.buildRequested).toBe(true);
+    expect(api.makeScenarioDrafts.mock.calls[0]![0].data).not.toHaveProperty("buildRequested");
+    const box = await screen.findByTestId("workshop-drafts-sheet");
+    expect(box).toBeVisible();
+    expect(screen.getAllByTestId("workshop-scenario-block")).toHaveLength(3);
+    expect(screen.getByLabelText("Описание")).toHaveValue("ЗАГОЛОВОК");
+    expect(api.buildWorkshopDrafts).not.toHaveBeenCalled();
+
+    const field = screen.getByLabelText("Описание");
+    fireEvent.change(field, { target: { value: "" } });
+    expect(screen.getByTestId("workshop-build")).toBeDisabled();
+    fireEvent.change(field, { target: { value: "Моя точная подпись — без автоматических правок." } });
+    fireEvent.change(screen.getAllByTestId("workshop-scenario-block")[1]!, { target: { value: "Новый второй блок." } });
+    fireEvent.click(screen.getByTestId("workshop-build"));
+    await waitFor(() => expect(api.buildWorkshopDrafts).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      data: expect.objectContaining({ ids: [story.id], approvedScenarios: { [story.id]: {
+        hookText: "Абзац один.\n\nНовый второй блок.\n\nАбзац три…",
+        caption: "Моя точная подпись — без автоматических правок.",
+      } } }),
+    })));
+    expect(api.regenerateScenarioDraft).not.toHaveBeenCalled();
   });
 
-  it("with «Автоматически принимать подложки без подтверждения» on, «Собрать» builds right away", async () => {
+  it("review is still required for a scenario when auto-accept was already on", async () => {
     api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
     api.getWorkshopScenario.mockImplementation(async () => ({
       available: true,
@@ -605,10 +650,11 @@ describe("WorkshopDrafts", () => {
     });
     wrap(vi.fn(), vi.fn(), undefined, [backing], vi.fn(), { autoAccept: true });
     const make = await screen.findByTestId("workshop-make");
-    await waitFor(() => expect(make.textContent).toContain("Собрать ролик"));
+    await waitFor(() => expect(make.textContent).toContain("Написать сценарий и описание"));
     fireEvent.click(make);
-    await waitFor(() => expect(api.buildWorkshopDrafts).toHaveBeenCalled());
-    expect(screen.queryByTestId("workshop-review-note")).toBeNull();
+    expect(await screen.findByTestId("workshop-review-note")).toBeVisible();
+    expect(api.buildWorkshopDrafts).not.toHaveBeenCalled();
+    expect(api.setWorkshopScenario).not.toHaveBeenCalled();
   });
 
   it("story text is edited plate by plate and saved as 3 paragraphs", async () => {
@@ -628,7 +674,7 @@ describe("WorkshopDrafts", () => {
     fireEvent.blur(second);
     await waitFor(() =>
       expect(api.updateWorkshopDraft).toHaveBeenCalledWith({
-        data: { id: d().id, hookText: "А.\n\nНовый Б.\n\nВ…" },
+        data: { id: d().id, hookText: "А.\n\nНовый Б.\n\nВ…", caption: d().caption },
       }),
     );
   });

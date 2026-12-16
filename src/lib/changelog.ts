@@ -22,11 +22,13 @@ export const CHANGELOG: ChangelogEntry[] = [
     bullets: {
       ru: [
         "Если разбор аккаунта ещё идёт, проверь его статус прямо в чате. Новый разбор при этом не запустится.",
-        "Для сценарного ролика в чате OKI можно добавить своё описание перед сборкой. Простой ролик собирается как раньше.",
+        "Сценарий и описание можно проверить и поправить перед сборкой. Из чата OKI открывается нужный черновик в «Производстве».",
+        "«Кодовые слова» открываются до загрузки статистики. Редакторы в «Модулях» загружаются только при открытии.",
       ],
       en: [
         "Check the status of an account analysis in chat while it’s running, without starting it again.",
-        "Add your own caption to a story Reel before rendering it in OKI chat. Simple Reels work as before.",
+        "Review and edit a story and its caption before rendering. OKI chat opens the right draft in Production.",
+        "Keywords open before statistics finish loading. Module editors load only when opened.",
       ],
     },
   },

@@ -9,6 +9,14 @@ import type { WorkshopDraft, WorkshopDraftStyle } from "./workshop-drafts";
 
 /** Тип хука в переключателе: «Простой» или «Сценарный». По умолчанию - простой. */
 export type HookMode = WorkshopDraftStyle;
+/** Private navigation state only: never goes in a URL, local storage or another account's chat. */
+export type WorkshopDraftFocus = {
+  id: string;
+  accountId: string | null;
+  topic: string;
+  previewUrl?: string | null;
+};
+
 export const DEFAULT_HOOK_MODE: HookMode = "simple";
 
 /** Подложки из чата лежат в своей папке: по пути отличаем проекты, начатые в чате. */
@@ -38,7 +46,7 @@ export function resolveHookMode(wanted: HookMode, scenarioAvailable: boolean): H
 
 /** OKI не спрашивает тип: «история» или «сценарный» в просьбе - сценарный, иначе простой. */
 export function detectHookMode(text: string): HookMode {
-  return /сценарн|истори|scenario|story/i.test(text) ? "scenario" : "simple";
+  return /сценарн|сценари[йия]|истори|scenario|story/i.test(text) ? "scenario" : "simple";
 }
 
 /** Тема хука из просьбы: «…с хуком про утро без кофе» - «утро без кофе». */

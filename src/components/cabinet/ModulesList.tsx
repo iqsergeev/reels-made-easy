@@ -1,13 +1,22 @@
 import { AudioLines, KeyRound, ScanFace, Send } from "lucide-react";
 import type { ModuleKeyId, ModuleKeysState } from "@/lib/module-keys";
 import { getModuleKeys } from "@/lib/modules.functions";
-import { AvatarStudio } from "./modules/AvatarStudio";
 import { BackButton, MODULE_TITLE, ModuleConnect } from "./modules/ModuleConnect";
-import { ElevenVoices } from "./modules/ElevenVoices";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useT } from "@/lib/cabinet-i18n";
+import { useLang } from "@/lib/i18n";
 import { ZernioAccountsTab, ZernioConnectCard, type ZernioMockState } from "./ZernioConnectMock";
 import { parseZernioMock } from "@/lib/zernio-mock";
+
+// Download each editor only when a connected account opens it, not to draw the three cards.
+const AvatarStudio = lazy(async () => ({ default: (await import("./modules/AvatarStudio")).AvatarStudio }));
+const ElevenVoices = lazy(async () => ({ default: (await import("./modules/ElevenVoices")).ElevenVoices }));
+
+function ToolLoading() {
+  const { lang } = useLang();
+  return <p role="status" className="text-[14px] text-muted-foreground">{lang === "en" ? "Loading…" : "Загружаю…"}</p>;
+}
+
 
 /**
  * «Модули»: внешние сервисы, которые подключаются ключом клиента.
@@ -171,14 +180,20 @@ export function ModulesSection() {
         </p>
         <div className="mt-4 min-w-0 space-y-4">
           {keys === null ? (
-            <p className="text-[14px] text-muted-foreground">Загружаю…</p>
+            <ToolLoading />
           ) : (
             <ModuleConnect module={view} status={st} onChange={(s) => setKeys({ ...keys, [view]: s })} />
           )}
           {st.connected && view === "heygen" && (
-            <AvatarStudio canGenerate={canGenerate} elevenConnected={Boolean(keys?.elevenlabs.connected)} onConnectEleven={() => open("elevenlabs")} />
+            <Suspense fallback={<ToolLoading />}>
+              <AvatarStudio canGenerate={canGenerate} elevenConnected={Boolean(keys?.elevenlabs.connected)} onConnectEleven={() => open("elevenlabs")} />
+            </Suspense>
           )}
-          {st.connected && view === "elevenlabs" && <ElevenVoices />}
+          {st.connected && view === "elevenlabs" && (
+            <Suspense fallback={<ToolLoading />}>
+              <ElevenVoices />
+            </Suspense>
+          )}
         </div>
       </section>
     );

@@ -1,4 +1,4 @@
-import { EMPTY_PRODUCTION_TEXT_NOTE, productionTextBriefInput } from "@/lib/production-text-brief";
+import { EMPTY_PRODUCTION_TEXT_NOTE, manualScenarioBriefError, productionTextBriefInput } from "@/lib/production-text-brief";
 import { ProductionTextSource } from "./ProductionTextSource";
 import type { ChatAccount } from "@/lib/chat-account";
 import { selectedProductionAccount } from "@/lib/production-author-copy";
@@ -44,6 +44,7 @@ import {
 } from "@/lib/hook-text";
 import { SCENARIO_CAPTION_MAX } from "@/lib/scenario-reels";
 import { SCENARIO_TEXT_MAX, splitScenarioText } from "@/lib/scenario-samples";
+import { reviewedWorkshopScenario, type ReviewedWorkshopScenario } from "@/lib/workshop-scenario-review";
 import {
   getWorkshopScenario,
   makeScenarioDrafts,
@@ -87,7 +88,7 @@ import { HookModeSwitch } from "./HookModeSwitch";
 import { PodlozhkaPreview } from "./PodlozhkaPreview";
 import { TextStyleControls } from "./TextStyleControls";
 import { DEFAULT_TEXT_POSITION, resolveTextStyle, serializeTextStyle, type TextStyle, type TextStyleMode } from "@/lib/text-style";
-import { samplePreviewText } from "@/lib/podlozhka-project";
+import { samplePreviewText, type WorkshopDraftFocus } from "@/lib/podlozhka-project";
 import { readScenarioUnbound, writeScenarioUnbound } from "@/lib/scenario-unbound";
 
 /**
@@ -123,12 +124,16 @@ export function WorkshopDrafts({
   active = true,
   onBusyChange,
   authorAccounts,
+  focusDraft,
+  onFocusDraftClose,
   // С 1.436 черновиков нет: «Собрать» всегда сразу собирает, флаг остался только в пропсах для совместимости.
   autoAccept: _autoAccept = false,
 }: {
   backings: readonly ReachBacking[];
   brief: Brief;
   authorAccounts?: readonly ChatAccount[];
+  focusDraft?: WorkshopDraftFocus | null | undefined;
+  onFocusDraftClose?: (() => void) | undefined;
   /** Сколько партий сейчас в работе: меняется - перечитываем статусы заготовок. */
   activeBatches: number;
   /** «Повторить» в полосе сборки: при каждом увеличении снова собираем заготовки после сбоя. */
@@ -223,6 +228,13 @@ export function WorkshopDrafts({
   const [pendingPicks, setPendingPicks] = useState<ReachBacking[]>([]);
   /** Панель «Черновики» (1.297): открывается кнопкой в шаге 1, сама - после «Сгенерировать хуки». */
   const [draftsOpen, setDraftsOpen] = useState(false);
+  const [focusLoad, setFocusLoad] = useState<{
+    request: WorkshopDraftFocus; state: "ready" | "unavailable";
+  } | null>(null);
+  const [focusSource, setFocusSource] = useState<{
+    request: WorkshopDraftFocus; source: string; note: import("@/lib/production-text-brief").ProductionTextNote;
+  } | null>(null);
+  const focusing = active && Boolean(focusDraft);
   /** Сколько черновиков только что сделано и ждут проверки текста (без автопринятия). */
   const [reviewNote, setReviewNote] = useState(0);
   const fillTries = useRef(0);
@@ -230,6 +242,7 @@ export function WorkshopDrafts({
   const [wantedCount, setWantedCount] = useState<number | null>(null);
   /** Сохранение правок открытых карточек перед общей сборкой: id заготовки -> «дописать то, что ещё не ушло». */
   const flushers = useRef(new Map<string, () => Promise<void>>());
+  const scenarioApprovals = useRef(new Map<string, () => ReviewedWorkshopScenario | null>());
   // Сценарные ролики: открываются после подтверждённого профиля в «Распаковке».
   const [scenarioSamples, setScenarioSamples] = useState<"loading" | "ready" | "unavailable">("loading");
   const [scenarioAvailable, setScenarioAvailable] = useState(false);
@@ -256,14 +269,18 @@ export function WorkshopDrafts({
     : activeMemorySource && activeMemorySource !== CONFIRMED_AUTHOR_SOURCE ? activeMemorySource : null;
   const note = memoryNote.source === activeMemorySource ? memoryNote.value : EMPTY_PRODUCTION_TEXT_NOTE;
   const scopedInstagram = typeof accountId === "string";
+  const manualScenario = accountId === null && !activeMemorySource;
   const canChooseScenario = scenarioAvailable || (scopedInstagram && scenarioSamples === "ready");
-  const scenarioPicked = canChooseScenario && (scopedInstagram ? scopedScenarioOn ?? scenarioOn : scenarioOn);
+  // The current Production UI changes a manual mode, not Autopilot settings.
+  const localScenarioChoice = authorAccounts !== undefined;
+  const scenarioPicked = canChooseScenario && (localScenarioChoice ? scopedScenarioOn ?? scenarioOn : scenarioOn);
   const requestScope = useRef(activeMemorySource);
   requestScope.current = activeMemorySource;
   const currentHookChoices = choiceScope === activeMemorySource ? hookChoices : null;
   const changeMemorySource = (source: string) => {
     setMemorySource(source);
     setMemoryNote({ source, value: EMPTY_PRODUCTION_TEXT_NOTE });
+    setScopedScenarioOn(null);
     setHookChoices(null);
     setMakeError("");
   };
@@ -300,7 +317,7 @@ export function WorkshopDrafts({
   }, [loadScenario]);
 
   const toggleScenario = (next: boolean) => {
-    if (scopedInstagram) {
+    if (localScenarioChoice) {
       setScopedScenarioOn(next);
       return;
     }
@@ -321,8 +338,25 @@ export function WorkshopDrafts({
   }, [list]);
 
   useEffect(() => {
-    void reload();
-  }, [reload, activeBatches]);
+    if (!focusing) void reload();
+  }, [reload, activeBatches, focusing]);
+
+  useEffect(() => {
+    if (!active || !focusDraft) return;
+    let alive = true;
+    setDraftsOpen(false);
+    // This is a navigation handoff, never a generation request. Re-read the owner's list
+    // after the chat mutation; a missing/already submitted ID must never open a neighbour.
+    void Promise.resolve().then(() => list()).then((res) => {
+      if (!alive) return;
+      if (res.ok) {
+        setDrafts(res.drafts);
+        setState("ok");
+      }
+      setFocusLoad({ request: focusDraft, state: res.ok ? "ready" : "unavailable" });
+    }).catch(() => { if (alive) setFocusLoad({ request: focusDraft, state: "unavailable" }); });
+    return () => { alive = false; };
+  }, [active, focusDraft, list]);
 
   /** Кодовое слово, оффер и описание подбираются сами - и у новых, и у прежних заготовок (только пустые поля). */
   const runFill = useCallback(async () => {
@@ -350,10 +384,10 @@ export function WorkshopDrafts({
   }, [fill, brief, lang]);
   const hasPendingFill = Boolean(drafts?.some((d) => d.autofillPending));
   useEffect(() => {
-    if (scopedInstagram || !hasPendingFill || filling || fillTries.current >= 4) return;
+    if (focusing || scopedInstagram || !hasPendingFill || filling || fillTries.current >= 4) return;
     fillTries.current += 1;
     void runFill();
-  }, [hasPendingFill, filling, runFill, scopedInstagram]);
+  }, [hasPendingFill, filling, runFill, scopedInstagram, focusing]);
 
   // Пока что-то собирается, раз в 20 секунд сверяем статусы (как обновляется «Сейчас в работе»).
   const hasBuilding = Boolean(drafts?.some((d) => d.status === "building"));
@@ -366,8 +400,9 @@ export function WorkshopDrafts({
   const byPath = useMemo(() => new Map(backings.map((b) => [b.path, b])), [backings]);
   const shown = useMemo(() => visibleDrafts(drafts ?? [], Date.now()), [drafts]);
   // Заготовки с пометкой «нажато Собрать» уже в пути: в «Производится», а не в «Текстах без сборки».
-  const pending = shown.filter((d) => d.status !== "built" && !d.buildRequested);
+  const pending = shown.filter((d) => d.status !== "built" && (!d.buildRequested || d.style === "scenario"));
   const ready = pending.filter(draftReady);
+  const plainReady = ready.filter((draft) => draft.style !== "scenario");
 
   // «Повторить» из полосы сборки (1.172): сверяем статусы и собираем заготовки, которые не собрались.
   const retryDone = useRef(retrySignal);
@@ -386,7 +421,7 @@ export function WorkshopDrafts({
         // берём то, что уже на экране
       }
       const again = fresh
-        .filter((d) => d.status === "draft" && d.failed && draftReady(d))
+        .filter((d) => d.style !== "scenario" && d.status === "draft" && d.failed && draftReady(d))
         .map((d) => d.id);
       if (again.length) void runBuild(again);
       else setDraftsOpen(true);
@@ -394,7 +429,7 @@ export function WorkshopDrafts({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [retrySignal]);
 
-  const runBuild = async (ids: string[]) => {
+  const runBuild = async (ids: string[], approvedScenarios?: Record<string, ReviewedWorkshopScenario>) => {
     setBuilding(ids);
     setError("");
     setNeedPlan(false);
@@ -409,6 +444,7 @@ export function WorkshopDrafts({
           ids,
           niche: brief.niche || null,
           lang,
+          ...(approvedScenarios && Object.keys(approvedScenarios).length ? { approvedScenarios } : {}),
         },
       });
       if (res.drafts) setDrafts(res.drafts);
@@ -455,22 +491,40 @@ export function WorkshopDrafts({
   // довозим их до сборки сами (1.391). Пока идёт обычная цепочка в этой вкладке, не мешаем ей.
   const resumedIds = useRef(new Set<string>());
   useEffect(() => {
-    if (!drafts || making || building !== null || filling) return;
+    if (focusing || !drafts || making || building !== null || filling) return;
     if (!scopedInstagram && hasPendingFill && fillTries.current < 4) return;
-    const ids = resumableDraftIds(scopedInstagram ? drafts.filter((draft) => !draft.autofillPending) : drafts).filter((id) => !resumedIds.current.has(id));
+    const resumable = drafts.filter((draft) => draft.style !== "scenario" && (!scopedInstagram || !draft.autofillPending));
+    const ids = resumableDraftIds(resumable).filter((id) => !resumedIds.current.has(id));
     if (!ids.length) return;
     for (const id of ids) resumedIds.current.add(id);
     void runBuild(ids);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [drafts, making, building, filling, hasPendingFill, scopedInstagram]);
+  }, [drafts, making, building, filling, hasPendingFill, scopedInstagram, focusing]);
 
   const registerFlush = useCallback((id: string, fn: (() => Promise<void>) | null) => {
     if (fn) flushers.current.set(id, fn);
     else flushers.current.delete(id);
   }, []);
 
-  /** Общая кнопка в «Текстах без сборки»: сначала дописываем правки открытых карточек, потом собираем все готовые. */
-  const buildAllDrafts = async () => {
+  const registerScenarioApproval = useCallback((id: string, fn: (() => ReviewedWorkshopScenario | null) | null) => {
+    if (fn) scenarioApprovals.current.set(id, fn);
+    else scenarioApprovals.current.delete(id);
+  }, []);
+
+  /** Scenario approval only exists in an opened editor, never in auto-resume. */
+  const buildAllDrafts = async (reviewVisible = false) => {
+    const approvals: Record<string, ReviewedWorkshopScenario> = {};
+    if (reviewVisible) {
+      for (const draft of ready) {
+        if (draft.style !== "scenario") continue;
+        const approved = scenarioApprovals.current.get(draft.id)?.();
+        if (!approved) {
+          setError(lang === "en" ? "Complete the three story blocks and caption before building." : "Заполни три части сценария и описание перед сборкой.");
+          return;
+        }
+        approvals[draft.id] = approved;
+      }
+    }
     await Promise.all(
       [...flushers.current.values()].map((flush) => flush().catch(() => undefined)),
     );
@@ -484,9 +538,10 @@ export function WorkshopDrafts({
     } catch {
       // берём то, что уже на экране
     }
-    const ids = fresh.filter(draftReady).map((d) => d.id);
+    const ids = fresh.filter(draftReady).filter((d) => d.style !== "scenario" || approvals[d.id]).map((d) => d.id);
+    const confirmed = Object.fromEntries(ids.filter((id) => approvals[id]).map((id) => [id, approvals[id]!]));
     setReviewNote(0);
-    if (ids.length) await runBuild(ids);
+    if (ids.length) await runBuild(ids, confirmed);
   };
 
   /** Выбор вида текста для сервера; совпал с нынешним видом - поле не шлём, заготовка остаётся «как раньше». */
@@ -585,8 +640,7 @@ export function WorkshopDrafts({
           size: b.size,
           contentType: b.contentType,
         })),
-        brief: productionTextBriefInput(brief, lang, accountId, note),
-        buildRequested: true,
+        brief: productionTextBriefInput(brief, lang, accountId, note, manualScenario),
         ...textStyleField("scenario"),
         ...(scenarioUnbound || (!scenarioUnpacked && readScenarioUnbound())
           ? { allowUnbound: true }
@@ -612,10 +666,15 @@ export function WorkshopDrafts({
   };
 
   /** «Подтвердить и собрать» у одного черновика: дописываем его правки и отправляем в сборку. */
-  const buildOne = async (id: string) => {
-    await flushers.current
-      .get(id)?.()
-      .catch(() => undefined);
+  const buildOne = async (id: string, scenario: boolean) => {
+    if (scenario) {
+      const approved = scenarioApprovals.current.get(id)?.();
+      if (!approved) return;
+      setReviewNote(0);
+      await runBuild([id], { [id]: approved });
+      return;
+    }
+    await flushers.current.get(id)?.().catch(() => undefined);
     setReviewNote(0);
     await runBuild([id]);
   };
@@ -627,6 +686,10 @@ export function WorkshopDrafts({
   const collect = async () => {
     const picked = selected.slice(0, buildCount);
     if (!picked.length || (activeMemoryHooks && !activeMemoryHooks.texts.every((t) => t.trim()))) return;
+    if (scenarioPicked && manualScenario) {
+      const incomplete = manualScenarioBriefError(note.topic, note.audience, lang);
+      if (incomplete) { setMakeError(incomplete); return; }
+    }
     const scope = requestScope.current;
     const before = new Set((drafts ?? []).map((d) => d.id));
     setMaking(true);
@@ -645,8 +708,11 @@ export function WorkshopDrafts({
         setWantedCount(null);
         setHookChoices(null);
         setPendingPicks([]);
-        const fresh = res.drafts.filter((d) => !before.has(d.id) && draftReady(d)).map((d) => d.id);
-        await afterMade(fresh);
+        const fresh = res.drafts.filter((d) => !before.has(d.id) && d.style === "scenario");
+        if (fresh.length) {
+          setReviewNote(fresh.length);
+          setDraftsOpen(true);
+        }
         return;
       }
       const readyChoices = choicesMatch(currentHookChoices, picked);
@@ -779,8 +845,25 @@ export function WorkshopDrafts({
   }, [workBusy]);
   useEffect(() => () => busyCb.current?.(false), []);
   const unbuilt = pending.filter((d) => d.status === "draft");
-  // Панель черновиков открыта: ошибки сборки показываем в ней (страница под панелью не видна).
-  const sheetOpen = active && draftsOpen && unbuilt.length > 0;
+  const focusedReady = Boolean(focusDraft && focusLoad?.request === focusDraft && focusLoad.state === "ready");
+  const sheetDrafts = focusing
+    ? focusedReady ? unbuilt.filter((d) => d.id === focusDraft?.id && !d.buildRequested) : []
+    : unbuilt;
+  const scopedFocus = focusDraft
+    ? focusSource?.request === focusDraft ? focusSource : {
+      request: focusDraft, source: focusDraft.accountId ?? "",
+      note: { ...EMPTY_PRODUCTION_TEXT_NOTE, topic: focusDraft.topic },
+    }
+    : null;
+  const focusedAccount = scopedFocus?.source && scopedFocus.source !== CONFIRMED_AUTHOR_SOURCE ? scopedFocus.source : null;
+  const focusedManualScenario = Boolean(focusing && focusedAccount === null && scopedFocus?.source === "");
+  const focusedAccountUnavailable = Boolean(focusedAccount && !selectedProductionAccount(authorAccounts ?? [], focusedAccount));
+  const focusedNote = scopedFocus?.note ?? EMPTY_PRODUCTION_TEXT_NOTE;
+  const focusedBrief = focusedAccount ? brief : {
+    ...brief, product: focusedNote.topic || brief.product, audience: focusedNote.audience || brief.audience,
+  };
+  // Keep the focused sheet explicit even when the draft cannot be found, never show another draft.
+  const sheetOpen = active && (focusing || (draftsOpen && unbuilt.length > 0));
   const waitReason = (id: string): string | undefined =>
     making ? f.waitMaking : building !== null && !building.includes(id) ? f.waitSending : undefined;
   // Живое превью: выбранный вариант хука первой подложки, пока вариантов нет - пример текста.
@@ -796,9 +879,9 @@ export function WorkshopDrafts({
       ? f.buildWriting
       : phase === "sending"
         ? f.buildSending
-        : awaitingPick || scenarioPicked || activeMemoryHooks
-          ? f.build
-          : f.pickHooks;
+        : scenarioPicked
+          ? (lang === "en" ? "Write story and caption" : "Написать сценарий и описание")
+          : awaitingPick || activeMemoryHooks ? f.build : f.pickHooks;
 
   return (
     <section className="min-w-0 max-w-[1100px]" aria-label={f.title} data-testid="workshop-drafts">
@@ -974,7 +1057,7 @@ export function WorkshopDrafts({
               ) : null}
             </div>
           )}
-          {!scopedInstagram && !scenarioUnpacked && scenarioUnbound && (
+          {!scopedInstagram && !manualScenario && !scenarioUnpacked && scenarioUnbound && (
             <div
               className="mt-2 flex min-w-0 flex-col gap-2"
               data-testid="workshop-scenario-unpack"
@@ -1014,7 +1097,11 @@ export function WorkshopDrafts({
             <div className="mt-3 min-w-0">
               <ProductionTextSource accounts={authorAccounts} source={activeMemorySource}
                 onSource={changeMemorySource} note={note}
-                onNote={(value) => setMemoryNote({ source: activeMemorySource, value })}
+                showManualScenario={scenarioPicked && manualScenario}
+                onNote={(value) => {
+                  setMemoryNote({ source: activeMemorySource, value });
+                  setMakeError("");
+                }}
                 disabled={!active || making || building !== null || textWrites.size > 0} />
               {scopedInstagram && !scenarioPicked && (
                 <p className="mt-1 text-xs text-muted-foreground" data-testid="workshop-caption-optional">
@@ -1069,8 +1156,8 @@ export function WorkshopDrafts({
             />
           ) : null}
           <p className="text-xs text-muted-foreground">
-            {selected.length === 0 && !making
-              ? w.pickHint
+            {selected.length === 0 && !making ? w.pickHint : scenarioPicked
+              ? (lang === "en" ? "Review and edit both texts before rendering the Reel." : "Проверь и при необходимости поправь оба текста перед сборкой ролика.")
               : f.buildNoteReview}
           </p>
           {makeError && (
@@ -1091,7 +1178,10 @@ export function WorkshopDrafts({
         </StepCard>
       </ol>
 
-      <Sheet open={sheetOpen} onOpenChange={setDraftsOpen}>
+      <Sheet open={sheetOpen} onOpenChange={(open) => {
+        if (!open && focusing) onFocusDraftClose?.();
+        else setDraftsOpen(open);
+      }}>
         <SheetContent
           side="right"
           className="flex w-full max-w-full flex-col gap-0 p-0 sm:max-w-xl"
@@ -1099,15 +1189,39 @@ export function WorkshopDrafts({
         >
           <div className="min-w-0 border-b border-border px-4 pb-3 pt-4 pr-12">
             <SheetTitle className="text-base font-semibold">
-              {f.draftsTitle(unbuilt.length)}
+              {focusing ? lang === "en" ? "Reel draft from OKI" : "Черновик ролика из OKI" : f.draftsTitle(unbuilt.length)}
             </SheetTitle>
             <SheetDescription className="mt-1 text-xs" data-testid="workshop-drafts-hint">
-              {failedDrafts ? f.draftsHint : f.draftsReviewHint}
+              {focusing
+                ? lang === "en" ? "Review the scenario and caption, then confirm the render separately." : "Проверь сценарий и описание. Сборку подтверди отдельно."
+                : failedDrafts ? f.draftsHint : f.draftsReviewHint}
             </SheetDescription>
           </div>
           <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-4">
-            {unbuilt.some((d) => d.style === "scenario") &&
-              !scopedInstagram && (scenarioUnbound || (scenarioDraft && !scenarioKit)) && (
+            {focusing && sheetDrafts.length === 0 && (
+              <p className="text-sm text-muted-foreground" role="status" data-testid="workshop-focus-status">
+                {focusLoad?.request !== focusDraft
+                  ? t.nav.loading
+                  : lang === "en" ? "This draft is unavailable or has already been submitted." : "Этот черновик недоступен или уже отправлен в сборку."}
+              </p>
+            )}
+            {focusing && sheetDrafts.length > 0 && scopedFocus && (
+              <div className="mb-3 min-w-0">
+                <ProductionTextSource accounts={authorAccounts ?? []} source={scopedFocus.source}
+                  onSource={(source) => setFocusSource({ ...scopedFocus, source, note: { ...EMPTY_PRODUCTION_TEXT_NOTE, topic: focusDraft?.topic ?? "" } })}
+                  note={scopedFocus.note} onNote={(next) => setFocusSource({ ...scopedFocus, note: next })}
+                  disabled={building !== null || textWrites.size > 0}
+                  showManualScenario={focusedManualScenario} />
+                {focusedAccountUnavailable && (
+                  <p role="status" className="mt-2 text-xs text-muted-foreground">
+                    {lang === "en" ? "This Instagram account is no longer available. Pick a different source or write your own text."
+                      : "Этот Instagram-аккаунт больше недоступен. Выбери другой источник или впиши свой текст."}
+                  </p>
+                )}
+              </div>
+            )}
+            {!focusing && unbuilt.some((d) => d.style === "scenario") &&
+              !scopedInstagram && !manualScenario && (scenarioUnbound || (scenarioDraft && !scenarioKit)) && (
                 <p
                   className="mb-3 min-w-0 rounded-xl bg-muted px-3 py-2 text-sm text-muted-foreground"
                   data-testid="workshop-drafts-niche-note"
@@ -1115,13 +1229,13 @@ export function WorkshopDrafts({
                   {f.typeScenarioUnbound}
                 </p>
               )}
-            {reviewNote > 0 && !failedDrafts && (
+            {!focusing && reviewNote > 0 && !failedDrafts && (
               <p
                 className="mb-3 min-w-0 rounded-xl bg-muted px-3 py-2 text-sm"
                 aria-live="polite"
                 data-testid="workshop-review-note"
               >
-                {f.reviewNote(reviewNote)}
+                {lang === "en" ? "The story and caption are ready to review." : "Сценарий и описание готовы. Проверь их перед сборкой."}
               </p>
             )}
             {error && !(needPlan || isPlanLimitError(error)) && (
@@ -1131,7 +1245,7 @@ export function WorkshopDrafts({
                   </p>
                 </div>
             )}
-            {!error && queuedNote > 0 && (
+            {!focusing && !error && queuedNote > 0 && (
               <p
                 className="mb-3 min-w-0 rounded-xl bg-muted px-3 py-2 text-sm"
                 aria-live="polite"
@@ -1141,19 +1255,25 @@ export function WorkshopDrafts({
               </p>
             )}
             <ul className="grid min-w-0 gap-3">
-              {unbuilt.map((d) => (
+              {sheetDrafts.map((d) => (
                 <li key={d.id} className="min-w-0">
                   <DraftCard
                     draft={d}
-                    backing={byPath.get(d.path)}
-                    brief={brief}
-                    accountId={accountId}
-                    noteInput={note}
+                    backing={byPath.get(d.path) ?? (focusing && focusDraft?.previewUrl ? {
+                      path: d.path, name: d.name, size: d.size, contentType: d.contentType, url: focusDraft.previewUrl,
+                    } : undefined)}
+                    brief={focusing ? focusedBrief : brief}
+                    accountId={focusing ? focusedAccount : accountId}
+                    manualScenario={focusing ? focusedManualScenario : manualScenario}
+                    noteInput={focusing ? focusedNote : note}
+                    focused={focusing}
+                    generationDisabled={focusing && focusedAccountUnavailable}
                     onTextWrite={trackTextWrite}
                     busy={building !== null && building.includes(d.id)}
                     filling={filling && d.autofillPending}
                     registerFlush={registerFlush}
-                    onBuild={building !== null || making ? undefined : () => void buildOne(d.id)}
+                    registerScenarioApproval={registerScenarioApproval}
+                    onBuild={building !== null || making ? undefined : () => void buildOne(d.id, d.style === "scenario")}
                     waitReason={waitReason(d.id)}
                     note={refusals[d.id]}
                     onChange={(next) =>
@@ -1165,14 +1285,14 @@ export function WorkshopDrafts({
               ))}
             </ul>
           </div>
-          {ready.length > 1 && (
+          {!focusing && ready.length > 1 && (
             <div className="min-w-0 border-t border-border px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-4">
               <Button
                 variant="hero"
                 size="xl"
                 className="h-12 w-full min-w-0 text-base"
                 disabled={building !== null || making}
-                onClick={() => void buildAllDrafts()}
+                onClick={() => void buildAllDrafts(true)}
                 data-testid="workshop-drafts-build-all"
               >
                 {building ? <LoaderCircle className="animate-spin" /> : <Sparkles />}{" "}
@@ -1244,7 +1364,10 @@ export function WorkshopDrafts({
             reels={reels}
             pending={pendingCards}
             failed={failedReels}
-            onRebuild={building !== null || making ? undefined : (id) => void buildOne(id)}
+            onRebuild={building !== null || making ? undefined : (id) => {
+              if (pending.some((d) => d.id === id && d.style === "scenario")) setDraftsOpen(true);
+              else void buildOne(id, false);
+            }}
             rebuildBusy={building}
             backings={byPath}
             onApprove={approveOne}
@@ -1265,7 +1388,7 @@ export function WorkshopDrafts({
           data-testid="workshop-sticky-build"
         >
           <div className="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
-            {ready.length > 0 && (
+            {plainReady.length > 0 && (
               <Button
                 variant="hero"
                 size="xl"
@@ -1275,12 +1398,12 @@ export function WorkshopDrafts({
                 data-testid="workshop-build-all"
               >
                 {building ? <LoaderCircle className="animate-spin" /> : <Sparkles />}{" "}
-                {f.confirmAll(ready.length)}
+                {f.confirmAll(plainReady.length)}
               </Button>
             )}
-            {(ready.length === 0 || selected.length > 0 || making) && (
+            {(plainReady.length === 0 || selected.length > 0 || making) && (
               <Button
-                variant={ready.length > 0 ? "outline" : "hero"}
+                variant={plainReady.length > 0 ? "outline" : "hero"}
                 size="xl"
                 className="h-14 w-full min-w-0 text-base max-sm:h-11 max-sm:text-[15px] sm:w-auto sm:min-w-[300px]"
                 disabled={making || selected.length === 0 || Boolean(activeMemoryHooks?.texts.some((text) => !text.trim()))}
@@ -1307,6 +1430,7 @@ export function WorkshopDrafts({
           onOpenPlan
             ? () => {
                 setDraftsOpen(false);
+                if (focusing) onFocusDraftClose?.();
                 onOpenPlan();
               }
             : () => setDraftsOpen(false)
@@ -1321,11 +1445,13 @@ export function WorkshopDrafts({
         >
           <DialogTitle className="flex min-w-0 items-center gap-2 pr-6 text-base font-semibold leading-snug">
             <Lock className="size-4 shrink-0" aria-hidden="true" />
-            {scenarioSamples === "ready" ? f.scenarioLockTitle : f.modeScenario}
+            {scenarioSamples === "ready" && !manualScenario ? f.scenarioLockTitle : f.modeScenario}
           </DialogTitle>
           <DialogDescription className="min-w-0 text-sm leading-snug" data-testid="workshop-scenario-unpack">
             {scenarioSamples === "ready"
-              ? f.scenarioLockText
+              ? manualScenario
+                ? (lang === "en" ? "No account or Memory needed. Enter a topic and audience to write a story." : "Аккаунт и Память не нужны. Укажи тему и для кого, чтобы написать сценарий.")
+                : f.scenarioLockText
               : scenarioSamples === "loading"
                 ? t.nav.loading
                 : f.typeScenarioLater}
@@ -1356,7 +1482,8 @@ export function WorkshopDrafts({
                   setScenarioAvailable(true);
                   setScenarioOn(true);
                   setScenarioLockOpen(false);
-                  void saveScenario({ data: { enabled: true } }).catch(() => undefined);
+                  if (localScenarioChoice) setScopedScenarioOn(true);
+                  else void saveScenario({ data: { enabled: true } }).catch(() => undefined);
                 }}
                 data-testid="workshop-assemble-unbound"
               >
@@ -1559,11 +1686,15 @@ function DraftCard({
   backing,
   brief,
   accountId,
+  manualScenario,
   noteInput: textBriefNote,
+  focused = false,
+  generationDisabled = false,
   onTextWrite,
   busy,
   filling,
   registerFlush,
+  registerScenarioApproval,
   onBuild,
   waitReason,
   note,
@@ -1574,13 +1705,17 @@ function DraftCard({
   backing: ReachBacking | undefined;
   brief: Brief;
   accountId?: string | null | undefined;
+  manualScenario: boolean;
   noteInput: import("@/lib/production-text-brief").ProductionTextNote;
+  focused?: boolean;
+  generationDisabled?: boolean;
   onTextWrite: (id: string, pending: boolean) => void;
   busy: boolean;
   /** Слово, оффер и описание сейчас подбираются. */
   filling: boolean;
   /** Общая кнопка сборки просит дописать правки этой карточки перед отправкой. */
   registerFlush: (id: string, fn: (() => Promise<void>) | null) => void;
+  registerScenarioApproval: (id: string, fn: (() => ReviewedWorkshopScenario | null) | null) => void;
   /** «Подтвердить и собрать» только этот черновик; без него кнопка неактивна (идёт другая сборка). */
   onBuild?: (() => void) | undefined;
   /** Почему кнопка сейчас неактивна (отправляется другой черновик, пишутся тексты). */
@@ -1609,16 +1744,25 @@ function DraftCard({
   const [writing, setWriting] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [err, setErr] = useState("");
+  const latestEdit = useRef(0);
   const locked = draft.status !== "draft";
   const covered = useKeywordBotCovers(optionalCodeWord(word));
 
+  const loadedDraft = useRef({ id: draft.id, scenario });
   useEffect(() => {
+    const sameEditor = loadedDraft.current.id === draft.id && loadedDraft.current.scenario === scenario;
+    loadedDraft.current = { id: draft.id, scenario };
+    // A blur-save updates the persisted row asynchronously. Rehydrating an already
+    // open scenario from that response can overwrite a newer visible edit.
+    // Generation is explicit and applies its own pair below; background refreshing
+    // may update status but cannot replace the text being reviewed.
+    if (scenario && sameEditor) return;
     setHook(draft.hookText);
     setBlocks(scenarioBlocks(draft.hookText));
     setCaption(draft.caption);
     setWord(draft.codeWord);
     setReward(draft.reward);
-  }, [draft.id, draft.hookText, draft.caption, draft.codeWord, draft.reward]);
+  }, [draft.id, scenario, draft.hookText, draft.caption, draft.codeWord, draft.reward]);
 
   const save = async (patch: {
     hookText?: string;
@@ -1632,12 +1776,14 @@ function DraftCard({
       (patch.codeWord !== undefined && optionalCodeWord(patch.codeWord) !== draft.codeWord) ||
       (patch.reward !== undefined && patch.reward !== draft.reward);
     if (!changed || locked) return;
+    const edit = latestEdit.current;
     setSaving(true);
     setErr("");
     try {
       const res = await update({ data: { id: draft.id, ...patch } });
-      if (res.ok) onChange(res.draft);
-      else setErr(res.error);
+      if (res.ok) {
+        if (!scenario || edit === latestEdit.current) onChange(res.draft);
+      } else setErr(res.error);
     } catch {
       setErr(w.saveError);
     } finally {
@@ -1648,14 +1794,21 @@ function DraftCard({
   const flushRef = useRef<() => Promise<void>>(async () => undefined);
   flushRef.current = () =>
     save({ hookText: hook, caption, codeWord: optionalCodeWord(word), reward });
+  const review = reviewedWorkshopScenario.safeParse({ hookText: joinBlocks(blocks), caption });
+  const approvalRef = useRef<ReviewedWorkshopScenario | null>(null);
+  approvalRef.current = review.success && !writing && !removing ? review.data : null;
   useEffect(() => {
+    if (scenario) {
+      registerScenarioApproval(draft.id, () => approvalRef.current);
+      return () => registerScenarioApproval(draft.id, null);
+    }
     registerFlush(draft.id, () => flushRef.current());
     return () => registerFlush(draft.id, null);
-  }, [draft.id, registerFlush]);
+  }, [draft.id, registerFlush, registerScenarioApproval, scenario]);
 
-  const currentAccount = useRef({ accountId, generation: 0 });
-  if (currentAccount.current.accountId !== accountId)
-    currentAccount.current = { accountId, generation: currentAccount.current.generation + 1 };
+  const currentAccount = useRef({ accountId, manualScenario, generation: 0 });
+  if (currentAccount.current.accountId !== accountId || currentAccount.current.manualScenario !== manualScenario)
+    currentAccount.current = { accountId, manualScenario, generation: currentAccount.current.generation + 1 };
   const another = async () => {
     const requestedScope = currentAccount.current.generation;
     setWriting(true);
@@ -1663,12 +1816,19 @@ function DraftCard({
     setErr("");
     if (scenario) {
       try {
+        const incomplete = manualScenario ? manualScenarioBriefError(textBriefNote.topic, textBriefNote.audience, lang) : null;
+        if (incomplete) { setErr(incomplete); return; }
         const res = await regenerateScenario({
-          data: { id: draft.id, brief: productionTextBriefInput(brief, lang, accountId, textBriefNote) },
+          data: { id: draft.id, brief: productionTextBriefInput(brief, lang, accountId, textBriefNote, manualScenario) },
         });
         if (currentAccount.current.generation !== requestedScope) return;
-        if (res.ok) onChange(res.draft);
-        else setErr(res.error);
+        if (res.ok && res.draft.id === draft.id && res.draft.style === "scenario") {
+          latestEdit.current += 1;
+          setHook(res.draft.hookText);
+          setBlocks(scenarioBlocks(res.draft.hookText));
+          setCaption(res.draft.caption);
+          onChange(res.draft);
+        } else setErr(res.ok ? w.generateError : res.error);
       } catch {
         setErr(w.generateError);
       } finally {
@@ -1716,6 +1876,7 @@ function DraftCard({
     <article
       className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-card p-3"
       data-testid="workshop-draft"
+      data-draft-id={draft.id}
       data-status={draft.status}
     >
       <div className="flex min-w-0 gap-3">
@@ -1766,10 +1927,11 @@ function DraftCard({
                       const next = blocks.map((x, j) =>
                         j === i ? e.target.value.replace(/\s*\n\s*/g, " ") : x,
                       );
+                      latestEdit.current += 1;
                       setBlocks(next);
                       setHook(joinBlocks(next));
                     }}
-                    onBlur={() => void save({ hookText: joinBlocks(blocks) })}
+                    onBlur={() => void save({ hookText: joinBlocks(blocks), caption })}
                     className="mt-0.5 min-h-0 text-sm"
                     data-testid="workshop-scenario-block"
                   />
@@ -1799,10 +1961,14 @@ function DraftCard({
               variant="ghost"
               size="sm"
               className="self-start px-2"
-              disabled={writing}
+              disabled={writing || saving || generationDisabled}
               onClick={() => void another()}
+              data-testid="workshop-write-draft"
             >
-              {writing ? <LoaderCircle className="animate-spin" /> : <RefreshCw />} {w.another}
+              {writing ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}{" "}
+              {focused && scenario
+                ? lang === "en" ? "Write a scenario and caption" : "Написать сценарий и описание"
+                : w.another}
             </Button>
           )}
         </div>
@@ -1891,10 +2057,15 @@ function DraftCard({
           value={caption}
           maxLength={SCENARIO_CAPTION_MAX}
           rows={scenario ? 5 : 2}
-          placeholder={autoCaption}
-          disabled={locked || filling}
-          onChange={(e) => setCaption(e.target.value)}
-          onBlur={() => void save({ caption })}
+          placeholder={scenario
+            ? focused ? (lang === "en" ? "Write a caption with OKI, or add your own" : "Попроси OKI написать описание или впиши своё") : undefined
+            : autoCaption}
+          disabled={locked || filling || writing}
+          onChange={(e) => {
+            latestEdit.current += 1;
+            setCaption(e.target.value);
+          }}
+          onBlur={() => void save(scenario ? { hookText: joinBlocks(blocks), caption } : { caption })}
           className="mt-1 min-h-0 text-sm"
         />
         {filling && (
@@ -1905,7 +2076,7 @@ function DraftCard({
             <LoaderCircle className="size-3 animate-spin" aria-hidden="true" /> {w.filling}
           </p>
         )}
-        {!caption.trim() && !locked && !filling && (
+        {!scenario && !caption.trim() && !locked && !filling && (
           <p className="mt-1 text-[11px] text-muted-foreground">{w.captionAuto}</p>
         )}
       </div>
@@ -1924,14 +2095,16 @@ function DraftCard({
             variant="hero"
             size="lg"
             className="min-w-0 flex-1 sm:flex-none"
-            disabled={!onBuild || busy || removing || writing || !hook.trim()}
+            disabled={!onBuild || busy || removing || writing || (scenario ? !review.success : !hook.trim())}
             onClick={() => onBuild?.()}
             data-testid="workshop-build"
           >
             {busy ? <LoaderCircle className="animate-spin" /> : <Hammer />} {f.confirmOne}
           </Button>
           {(() => {
-            const reason = note ?? waitReason ?? (!hook.trim() ? f.needHook : "");
+            const reason = note ?? waitReason ?? (scenario && !review.success
+              ? (lang === "en" ? "Complete the three story blocks and caption before building." : "Заполни три части сценария и описание перед сборкой.")
+              : !hook.trim() ? f.needHook : "");
             if (!reason) return null;
             return (
               <p

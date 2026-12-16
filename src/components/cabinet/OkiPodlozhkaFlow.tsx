@@ -9,13 +9,17 @@ import {
   hookTopic,
   stubHookSuggestions,
   type HookMode,
+  type WorkshopDraftFocus,
 } from "@/lib/podlozhka-project";
 import { setPodlozhkaMode, startPodlozhkaFromChat, type PodlozhkaResult } from "@/lib/podlozhka-project.functions";
 import { buildWorkshopDrafts, getWorkshopPlayback, updateWorkshopDraft, type WorkshopPlayback } from "@/lib/workshop-drafts.functions";
-import { cleanCaption, type WorkshopDraft } from "@/lib/workshop-drafts";
-import { SCENARIO_CAPTION_MAX, finalizeScenarioCaption } from "@/lib/scenario-reels";
+import type { WorkshopDraft } from "@/lib/workshop-drafts";
+import { SCENARIO_CAPTION_MAX } from "@/lib/scenario-reels";
+import { cleanScenarioText } from "@/lib/scenario-samples";
 import { HookModeSwitch } from "./HookModeSwitch";
 import { PodlozhkaPreview } from "./PodlozhkaPreview";
+
+type OpenDraft = (draft: Omit<WorkshopDraftFocus, "accountId">) => void;
 
 export type PodlozhkaVideo = { name: string; url: string | null };
 
@@ -24,7 +28,10 @@ export type PodlozhkaApi = {
   start: (d: { chatPath: string; name: string; hookText: string; style: HookMode }) => Promise<PodlozhkaResult>;
   setMode: (d: { id: string; style: HookMode; hookText: string; caption?: string }) => Promise<PodlozhkaResult>;
   setHook: (d: { id: string; hookText: string }) => Promise<{ ok: boolean }>;
-  build: (d: { id: string; lang: "ru" | "en" }) => Promise<{ ok: boolean; error?: string }>;
+  setCaption?: (d: { id: string; caption: string }) => Promise<PodlozhkaResult>;
+  build: (d: {
+    id: string; lang: "ru" | "en"; approvedScenario?: { hookText: string; caption: string };
+  }) => Promise<{ ok: boolean; error?: string }>;
   playback?: (id: string) => Promise<WorkshopPlayback>;
   saveTurn?: (data: import("@/lib/oki-conversations.server").OkiWorkshopTurn) => Promise<{ ok: boolean }>;
   resolveUrl: (ref: string | null) => Promise<string | null>;
@@ -40,8 +47,12 @@ function useDefaultApi(): PodlozhkaApi {
     start: (d) => start({ data: { ...d, contentType: "video/mp4" } }),
     setMode: (d) => setMode({ data: d }),
     setHook: (d) => update({ data: d }),
+    setCaption: (d) => update({ data: d }),
     build: async (d) => {
-      const res = await build({ data: { ids: [d.id], niche: null, lang: d.lang } });
+      const res = await build({ data: {
+        ids: [d.id], niche: null, lang: d.lang,
+        ...(d.approvedScenario ? { approvedScenarios: { [d.id]: d.approvedScenario } } : {}),
+      } });
       return res.ok ? { ok: true } : { ok: false, error: res.error };
     },
     playback: (id) => playback({ data: { id } }),
@@ -80,9 +91,11 @@ function ReadyPlayback({ url, lang }: { url: string; lang: string }) {
 export function OkiRestoredPodlozhka({
   draftId,
   onOpenWorkshop,
+  onOpenDraft,
   api: injected,
 }: {
   draftId: string;
+  onOpenDraft?: OpenDraft | undefined;
   onOpenWorkshop?: (() => void) | undefined;
   api?: PodlozhkaApi | undefined;
 }) {
@@ -104,7 +117,7 @@ export function OkiRestoredPodlozhka({
         // Недоступное соединение не считаем потерей проекта.
       }
       if (stopped) return;
-      if (next?.state === "ready" || next?.state === "failed") {
+      if (next?.state === "ready" || next?.state === "failed" || next?.state === "draft") {
         setResult(next);
       } else if (!playback || ++attempts >= 45 || (next?.state === "unavailable" && attempts >= 2)) {
         setResult({ state: "unavailable" });
@@ -127,13 +140,19 @@ export function OkiRestoredPodlozhka({
           <OkiLine>
             {result.state === "pending"
               ? lang === "en" ? "Checking your reel…" : "Проверяю ролик…"
-              : lang === "en" ? "I couldn’t open the reel here. Check it in Production." : "Не удалось открыть ролик в чате. Проверь его в «Производстве»."}
+              : result.state === "draft"
+                ? lang === "en" ? "The draft is saved in Production. It hasn’t been rendered yet." : "Черновик сохранён в «Производстве». Ролик ещё не собран."
+                : lang === "en" ? "I couldn’t open the reel here. Check it in Production." : "Не удалось открыть ролик в чате. Проверь его в «Производстве»."}
           </OkiLine>
         )}
-        {onOpenWorkshop && (
+        {((result.state === "draft" || result.state === "failed") ? onOpenDraft ?? onOpenWorkshop : onOpenWorkshop) && (
           <button
             type="button"
-            onClick={onOpenWorkshop}
+            onClick={() => {
+              if ((result.state === "draft" || result.state === "failed") && onOpenDraft) {
+                onOpenDraft({ id: draftId, topic: "" });
+              } else onOpenWorkshop?.();
+            }}
             className="min-h-11 rounded-full border border-border px-4 text-sm font-medium"
             data-testid="oki-podlozhka-open-workshop"
           >
@@ -154,11 +173,13 @@ export function OkiPodlozhkaFlow({
   video,
   request,
   onOpenWorkshop,
+  onOpenDraft,
   onPersist,
   api: injected,
 }: {
   video: PodlozhkaVideo;
   request: string;
+  onOpenDraft?: OpenDraft | undefined;
   onPersist?: ((draftId: string) => Promise<boolean>) | undefined;
   onOpenWorkshop?: (() => void) | undefined;
   api?: PodlozhkaApi | undefined;
@@ -170,15 +191,27 @@ export function OkiPodlozhkaFlow({
   apiRef.current = api;
   const [mode, setMode] = useState<HookMode>(() => detectHookMode(request));
   const topic = hookTopic(request);
-  const hooks = stubHookSuggestions(topic, mode);
+  const examples = stubHookSuggestions(topic, mode);
+  const hooks = mode === "scenario" ? examples.map(cleanScenarioText) : examples;
   const captionId = useId();
   const captionRef = useRef<HTMLTextAreaElement>(null);
   const [caption, setCaption] = useState("");
   const [captionError, setCaptionError] = useState(false);
   const editTail = useRef<Promise<void>>(Promise.resolve());
   const submitting = useRef(false);
+  const [openingDraft, setOpeningDraft] = useState(false);
+  const alive = useRef(false);
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; };
+  }, []);
   const [picked, setPicked] = useState(0);
   const [draft, setDraft] = useState<WorkshopDraft | null>(null);
+  const storedDraft = useRef<WorkshopDraft | null>(null);
+  const keepDraft = (next: WorkshopDraft) => {
+    storedDraft.current = next;
+    setDraft(next);
+  };
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [finishedUrl, setFinishedUrl] = useState<string | null>(null);
   const [stage, setStage] = useState<Stage>("draft");
@@ -201,7 +234,7 @@ export function OkiPodlozhkaFlow({
     const first = stubHookSuggestions(hookTopic(request), detectHookMode(request))[0]!;
     void a
       .start({ chatPath, name: video.name, hookText: first, style: detectHookMode(request) })
-      .then((res) => (res.ok ? setDraft(res.draft) : setError(res.error)))
+      .then((res) => (res.ok ? keepDraft(res.draft) : setError(res.error)))
       .catch(() => setError("Не удалось создать проект. Попробуй ещё раз."));
   }, [video.url, video.name, request]);
 
@@ -220,7 +253,7 @@ export function OkiPodlozhkaFlow({
     if (draft) enqueueEdit(async () => {
       const result = await apiRef.current.setMode({ id: draft.id, style: next, hookText: nextText });
       if (!result.ok) throw new Error(editError);
-      setDraft(result.draft);
+      keepDraft(result.draft);
     });
   };
   const pick = (i: number) => {
@@ -231,12 +264,48 @@ export function OkiPodlozhkaFlow({
       if (!result.ok) throw new Error(editError);
     });
   };
+  const openDraft = async () => {
+    if (!draft || !onOpenDraft || submitting.current || mode !== "scenario" || (stage !== "draft" && stage !== "error")) return;
+    submitting.current = true;
+    setOpeningDraft(true);
+    setError("");
+    try {
+      await editTail.current;
+      if (!alive.current) return;
+      if (storedDraft.current?.style !== "scenario") {
+        setError(editError);
+        return;
+      }
+      if (caption.trim()) {
+        // The owner wrote something new in this chat. Save only that field, never
+        // overwrite scenario text that may already have been edited in Production.
+        const saved = await apiRef.current.setCaption?.({ id: draft.id, caption });
+        if (!alive.current) return;
+        if (!saved?.ok) {
+          setError(saved?.error || editError);
+          return;
+        }
+        keepDraft(saved.draft);
+      }
+      setError("");
+      if (onPersist && !(await onPersist(draft.id))) {
+        if (alive.current) setError(lang === "en" ? "Couldn’t link the draft to this chat. Try again." : "Не получилось связать черновик с этим чатом. Попробуй ещё раз.");
+        return;
+      }
+      if (alive.current) onOpenDraft({ id: draft.id, topic, previewUrl: videoUrl });
+    } catch {
+      if (alive.current) setError(editError);
+    } finally {
+      submitting.current = false;
+      if (alive.current) setOpeningDraft(false);
+    }
+  };
   const assemble = async () => {
     if (!draft || submitting.current || (stage !== "draft" && stage !== "error")) return;
-    const scenarioCaption = mode === "scenario"
-      ? finalizeScenarioCaption(cleanCaption(caption), { keepMentions: true })
-      : undefined;
-    if (mode === "scenario" && !scenarioCaption) {
+    // This is the exact manual text displayed at the moment of confirmation, not
+    // a new AI completion or a caption regenerated after the user clicked Build.
+    const approvedScenario = mode === "scenario" ? { hookText: text, caption } : undefined;
+    if (approvedScenario && !approvedScenario.caption.trim()) {
       setCaptionError(true);
       captionRef.current?.focus();
       return;
@@ -251,21 +320,24 @@ export function OkiPodlozhkaFlow({
       // Важно и для простого режима: выбор мог измениться до ответа о создании заготовки.
       const saved = await apiRef.current.setMode({
         id: draft.id, style: mode, hookText: text,
-        ...(scenarioCaption ? { caption: scenarioCaption } : {}),
+        ...(approvedScenario ? { caption: approvedScenario.caption } : {}),
       });
       if (!saved.ok) {
         setStage("error");
         setError(saved.error || editError);
         return;
       }
-      setDraft(saved.draft);
+      keepDraft(saved.draft);
       setError("");
       if (onPersist && !(await onPersist(draft.id))) {
         setStage("error");
         setError(lang === "en" ? "I couldn’t save the project in this chat. Try again." : "Не получилось сохранить проект в этом чате. Попробуй ещё раз.");
         return;
       }
-      const res = await apiRef.current.build({ id: draft.id, lang: lang === "en" ? "en" : "ru" });
+      const res = await apiRef.current.build({
+        id: draft.id, lang: lang === "en" ? "en" : "ru",
+        ...(approvedScenario ? { approvedScenario } : {}),
+      });
       if (res.ok) setStage("queued");
       else {
         setStage("error");
@@ -312,7 +384,7 @@ export function OkiPodlozhkaFlow({
     };
   }, [stage, draftId, lang]);
 
-  const locked = stage !== "draft" && stage !== "error";
+  const locked = openingDraft || (stage !== "draft" && stage !== "error");
 
   return (
     <div className="min-w-0 space-y-3 pl-10" data-testid="oki-podlozhka" data-stage={stage} data-project={draft?.id ?? ""}>
@@ -332,8 +404,26 @@ export function OkiPodlozhkaFlow({
         {draft && <Check className="size-4 shrink-0" aria-hidden="true" />}
       </div>
 
+      {mode === "scenario" && onOpenDraft && (stage === "draft" || stage === "error") && (
+        <div className="min-w-0 space-y-2 rounded-2xl bg-muted p-3">
+          <OkiLine>
+            {lang === "en"
+              ? "Write a scenario and caption in Production. You can review or edit both before building the Reel."
+              : "В «Производстве» можно написать сценарий и описание. Перед сборкой проверь и поправь оба текста."}
+          </OkiLine>
+          <button type="button" onClick={() => void openDraft()} disabled={!draft || locked}
+            className="min-h-11 rounded-full bg-foreground px-4 text-sm font-semibold text-background disabled:opacity-50"
+            data-testid="oki-podlozhka-prepare" aria-busy={openingDraft}>
+            {openingDraft
+              ? lang === "en" ? "Opening Production…" : "Открываю «Производство»…"
+              : lang === "en" ? "Prepare a scenario and caption" : "Подготовить сценарий и описание"}
+          </button>
+        </div>
+      )}
       <OkiLine testId="oki-podlozhka-hooks-lead">
-        {mode === "scenario" ? "Беру сценарный хук. Вот три варианта:" : "Беру простой хук. Вот три варианта:"}
+        {mode === "scenario"
+          ? lang === "en" ? "Example text for the manual option:" : "Примеры текста для ручного варианта:"
+          : lang === "en" ? "Three simple hook options:" : "Беру простой хук. Вот три варианта:"}
       </OkiLine>
       <div role="radiogroup" aria-label="Варианты хука" className="min-w-0 space-y-2" data-testid="oki-podlozhka-hooks">
         {hooks.map((h, i) => (
@@ -358,13 +448,15 @@ export function OkiPodlozhkaFlow({
       <OkiLine>Так будет выглядеть:</OkiLine>
       <div className="w-full max-w-[240px] min-w-0 space-y-2">
         <PodlozhkaPreview videoUrl={videoUrl} text={text} mode={mode} testId="oki-podlozhka-preview" />
-        <HookModeSwitch value={mode} onChange={switchMode} disabled={locked} testId="oki-podlozhka-mode" />
+        <HookModeSwitch value={mode} onChange={switchMode} disabled={locked || !draft} testId="oki-podlozhka-mode" />
       </div>
 
       {mode === "scenario" && (
         <div className="min-w-0 max-w-md space-y-1">
           <label htmlFor={captionId} className="block text-sm font-medium">
-            {lang === "en" ? "Reel caption (required)" : "Описание ролика (обязательно)"}
+            {onOpenDraft
+              ? lang === "en" ? "Your caption (manual option)" : "Своё описание (ручной вариант)"
+              : lang === "en" ? "Reel caption (required)" : "Описание ролика (обязательно)"}
           </label>
           <textarea
             id={captionId}
@@ -372,7 +464,7 @@ export function OkiPodlozhkaFlow({
             data-testid="oki-scenario-caption"
             rows={3}
             maxLength={SCENARIO_CAPTION_MAX}
-            aria-required="true"
+            aria-required={onOpenDraft ? undefined : true}
             aria-invalid={captionError}
             aria-describedby={captionError ? `${captionId}-error` : undefined}
             disabled={locked}
@@ -395,7 +487,7 @@ export function OkiPodlozhkaFlow({
       {stage === "building" ? (
         <div className="flex min-w-0 items-center gap-2 rounded-2xl bg-muted px-3 py-2.5 text-sm" data-testid="oki-podlozhka-progress" aria-live="polite">
           <LoaderCircle className="size-4 shrink-0 animate-spin" aria-hidden="true" />
-          Работает… Пишу текст на видео - в очереди - монтаж
+          {lang === "en" ? "Saving the selected text and sending the Reel to render…" : "Сохраняю выбранный текст и отправляю ролик в сборку…"}
         </div>
       ) : stage === "queued" || stage === "ready" || stage === "checking-ended" ? (
         <div className="min-w-0 space-y-2" data-testid="oki-podlozhka-done" aria-live="polite">
@@ -423,14 +515,16 @@ export function OkiPodlozhkaFlow({
         <div className="flex min-w-0 flex-wrap gap-2">
           <button
             type="button"
-            disabled={!draft}
+            disabled={!draft || openingDraft}
             onClick={() => void assemble()}
             className="min-h-11 rounded-full bg-foreground px-5 text-sm font-semibold text-background disabled:opacity-50"
             data-testid="oki-podlozhka-build"
           >
-            Собрать
+            {mode === "scenario" && onOpenDraft
+              ? lang === "en" ? "Build with my caption" : "Собрать со своим описанием"
+              : lang === "en" ? "Build" : "Собрать"}
           </button>
-          {onOpenWorkshop && draft && (
+          {onOpenWorkshop && draft && (mode !== "scenario" || !onOpenDraft) && (
             <button
               type="button"
               onClick={onOpenWorkshop}
