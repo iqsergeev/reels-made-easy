@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, Film, LoaderCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -12,7 +12,8 @@ import {
 } from "@/lib/podlozhka-project";
 import { setPodlozhkaMode, startPodlozhkaFromChat, type PodlozhkaResult } from "@/lib/podlozhka-project.functions";
 import { buildWorkshopDrafts, getWorkshopPlayback, updateWorkshopDraft, type WorkshopPlayback } from "@/lib/workshop-drafts.functions";
-import type { WorkshopDraft } from "@/lib/workshop-drafts";
+import { cleanCaption, type WorkshopDraft } from "@/lib/workshop-drafts";
+import { SCENARIO_CAPTION_MAX, finalizeScenarioCaption } from "@/lib/scenario-reels";
 import { HookModeSwitch } from "./HookModeSwitch";
 import { PodlozhkaPreview } from "./PodlozhkaPreview";
 
@@ -21,7 +22,7 @@ export type PodlozhkaVideo = { name: string; url: string | null };
 /** Сеть флоу: по умолчанию серверные функции, в тестах и на макете - подмена. */
 export type PodlozhkaApi = {
   start: (d: { chatPath: string; name: string; hookText: string; style: HookMode }) => Promise<PodlozhkaResult>;
-  setMode: (d: { id: string; style: HookMode; hookText: string }) => Promise<PodlozhkaResult>;
+  setMode: (d: { id: string; style: HookMode; hookText: string; caption?: string }) => Promise<PodlozhkaResult>;
   setHook: (d: { id: string; hookText: string }) => Promise<{ ok: boolean }>;
   build: (d: { id: string; lang: "ru" | "en" }) => Promise<{ ok: boolean; error?: string }>;
   playback?: (id: string) => Promise<WorkshopPlayback>;
@@ -170,6 +171,12 @@ export function OkiPodlozhkaFlow({
   const [mode, setMode] = useState<HookMode>(() => detectHookMode(request));
   const topic = hookTopic(request);
   const hooks = stubHookSuggestions(topic, mode);
+  const captionId = useId();
+  const captionRef = useRef<HTMLTextAreaElement>(null);
+  const [caption, setCaption] = useState("");
+  const [captionError, setCaptionError] = useState(false);
+  const editTail = useRef<Promise<void>>(Promise.resolve());
+  const submitting = useRef(false);
   const [picked, setPicked] = useState(0);
   const [draft, setDraft] = useState<WorkshopDraft | null>(null);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
@@ -198,35 +205,77 @@ export function OkiPodlozhkaFlow({
       .catch(() => setError("Не удалось создать проект. Попробуй ещё раз."));
   }, [video.url, video.name, request]);
 
+  const editError = lang === "en" ? "Couldn’t save the hook. Try again." : "Не удалось сохранить хук. Попробуй ещё раз.";
+  const enqueueEdit = (work: () => Promise<void>) => {
+    // Быстрые смены режима и хука не должны перезаписывать выбор из более позднего клика.
+    const next = editTail.current.then(work);
+    editTail.current = next.catch(() => setError(editError));
+  };
   const switchMode = (next: HookMode) => {
+    if (submitting.current) return;
     setMode(next);
     setPicked(0);
+    setCaptionError(false);
     const nextText = stubHookSuggestions(topic, next)[0]!;
-    if (draft) void api.setMode({ id: draft.id, style: next, hookText: nextText }).then((r) => r.ok && setDraft(r.draft));
+    if (draft) enqueueEdit(async () => {
+      const result = await apiRef.current.setMode({ id: draft.id, style: next, hookText: nextText });
+      if (!result.ok) throw new Error(editError);
+      setDraft(result.draft);
+    });
   };
   const pick = (i: number) => {
+    if (submitting.current) return;
     setPicked(i);
-    if (draft) void api.setHook({ id: draft.id, hookText: hooks[i] ?? "" });
+    if (draft) enqueueEdit(async () => {
+      const result = await apiRef.current.setHook({ id: draft.id, hookText: hooks[i] ?? "" });
+      if (!result.ok) throw new Error(editError);
+    });
   };
   const assemble = async () => {
-    if (!draft || (stage !== "draft" && stage !== "error")) return;
+    if (!draft || submitting.current || (stage !== "draft" && stage !== "error")) return;
+    const scenarioCaption = mode === "scenario"
+      ? finalizeScenarioCaption(cleanCaption(caption), { keepMentions: true })
+      : undefined;
+    if (mode === "scenario" && !scenarioCaption) {
+      setCaptionError(true);
+      captionRef.current?.focus();
+      return;
+    }
+    submitting.current = true;
+    setCaptionError(false);
     setStage("building");
     setError("");
     try {
+      await editTail.current;
+      // Один серверный апдейт подтверждает именно показанные хук, режим и описание до очереди.
+      // Важно и для простого режима: выбор мог измениться до ответа о создании заготовки.
+      const saved = await apiRef.current.setMode({
+        id: draft.id, style: mode, hookText: text,
+        ...(scenarioCaption ? { caption: scenarioCaption } : {}),
+      });
+      if (!saved.ok) {
+        setStage("error");
+        setError(saved.error || editError);
+        return;
+      }
+      setDraft(saved.draft);
+      setError("");
       if (onPersist && !(await onPersist(draft.id))) {
         setStage("error");
         setError(lang === "en" ? "I couldn’t save the project in this chat. Try again." : "Не получилось сохранить проект в этом чате. Попробуй ещё раз.");
         return;
       }
-      const res = await api.build({ id: draft.id, lang: lang === "en" ? "en" : "ru" });
+      const res = await apiRef.current.build({ id: draft.id, lang: lang === "en" ? "en" : "ru" });
       if (res.ok) setStage("queued");
       else {
         setStage("error");
-        setError(res.error || "Не удалось собрать. Попробуй ещё раз.");
+        setError(res.error || (lang === "en" ? "Couldn’t start the render. Try again." : "Не удалось собрать. Попробуй ещё раз."));
       }
     } catch {
       setStage("error");
-      setError("Не удалось собрать. Попробуй ещё раз.");
+      setError(lang === "en" ? "Couldn’t start the render. Try again." : "Не удалось собрать. Попробуй ещё раз.");
+    } finally {
+      submitting.current = false;
     }
   };
   const draftId = draft?.id;
@@ -311,6 +360,37 @@ export function OkiPodlozhkaFlow({
         <PodlozhkaPreview videoUrl={videoUrl} text={text} mode={mode} testId="oki-podlozhka-preview" />
         <HookModeSwitch value={mode} onChange={switchMode} disabled={locked} testId="oki-podlozhka-mode" />
       </div>
+
+      {mode === "scenario" && (
+        <div className="min-w-0 max-w-md space-y-1">
+          <label htmlFor={captionId} className="block text-sm font-medium">
+            {lang === "en" ? "Reel caption (required)" : "Описание ролика (обязательно)"}
+          </label>
+          <textarea
+            id={captionId}
+            ref={captionRef}
+            data-testid="oki-scenario-caption"
+            rows={3}
+            maxLength={SCENARIO_CAPTION_MAX}
+            aria-required="true"
+            aria-invalid={captionError}
+            aria-describedby={captionError ? `${captionId}-error` : undefined}
+            disabled={locked}
+            value={caption}
+            placeholder={lang === "en" ? "Tell viewers what the story is about." : "Расскажи своими словами, о чём история."}
+            onChange={(event) => {
+              setCaption(event.target.value);
+              if (captionError) setCaptionError(false);
+            }}
+            className="block w-full min-w-0 resize-y rounded-xl border border-border bg-background px-3 py-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
+          />
+          {captionError && (
+            <p id={`${captionId}-error`} role="alert" className="text-sm text-destructive">
+              {lang === "en" ? "Add a caption to build a story Reel, or switch to Simple." : "Добавь описание для сценарного ролика или выбери «Простой»."}
+            </p>
+          )}
+        </div>
+      )}
 
       {stage === "building" ? (
         <div className="flex min-w-0 items-center gap-2 rounded-2xl bg-muted px-3 py-2.5 text-sm" data-testid="oki-podlozhka-progress" aria-live="polite">

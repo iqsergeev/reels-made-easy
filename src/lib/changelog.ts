@@ -20,8 +20,14 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.500",
     date: "2026-12-16",
     bullets: {
-      ru: ["Если разбор аккаунта не успел завершиться, его статус можно проверить прямо в той же реплике OKI. Повторный разбор не запускается."],
-      en: ["If an account analysis takes longer, check its status in the same OKI reply without starting another analysis."],
+      ru: [
+        "Если разбор аккаунта ещё идёт, проверь его статус прямо в чате. Новый разбор при этом не запустится.",
+        "Для сценарного ролика в чате OKI можно добавить своё описание перед сборкой. Простой ролик собирается как раньше.",
+      ],
+      en: [
+        "Check the status of an account analysis in chat while it’s running, without starting it again.",
+        "Add your own caption to a story Reel before rendering it in OKI chat. Simple Reels work as before.",
+      ],
     },
   },
   {
