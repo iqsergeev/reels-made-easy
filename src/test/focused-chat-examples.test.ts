@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { focusedExampleFrame, useFocusedChatExamples } from "@/lib/focused-chat-examples";
 
 const examples = ["Один", "Два"];
-// A 31 ms type beat for every character after the first; an 850 ms full hint.
-const cycle = (3 + 2) * 31 + 2 * 850;
+// A 42 ms type beat for every character after the first; a 1450 ms full hint.
+const cycle = (3 + 2) * 42 + 2 * 1450;
 
 afterEach(() => {
   cleanup();
@@ -15,9 +15,12 @@ afterEach(() => {
 describe("примеры запроса в новом пустом поле", () => {
   it("печатает варианты по буквам и возвращается к началу после каждого круга", () => {
     expect(focusedExampleFrame(examples, 0)?.text).toBe("О");
-    expect(focusedExampleFrame(examples, 40)?.text).toBe("Од");
-    expect(focusedExampleFrame(examples, 1000)?.text).toBe("Дв");
-    expect(focusedExampleFrame(examples, 2000)?.text).toBe("Один");
+    expect(focusedExampleFrame(examples, 41)?.text).toBe("О");
+    expect(focusedExampleFrame(examples, 42)?.text).toBe("Од");
+    expect(focusedExampleFrame(examples, 1575)?.text).toBe("Один");
+    expect(focusedExampleFrame(examples, 1576)?.text).toBe("Д");
+    expect(focusedExampleFrame(examples, 1618)?.text).toBe("Дв");
+    expect(focusedExampleFrame(examples, 2000)?.text).toBe("Два");
     expect(focusedExampleFrame(examples, 600 + 2 * cycle)?.text).toBe("Один");
     expect(focusedExampleFrame([""], 0)).toBeNull();
 
@@ -29,11 +32,11 @@ describe("примеры запроса в новом пустом поле", ()
     );
     expect(result.current).toBe("О");
     for (let round = 0; round < 2; round++) {
-      advance(120);
+      advance(150);
       expect(result.current).toBe("Один");
-      advance(1000);
+      advance(1550);
       expect(result.current).toBe("Два");
-      advance(cycle - 1120);
+      advance(cycle - 1700);
       expect(result.current).toBe("О");
     }
     rerender({ key: "new-b" });
@@ -52,7 +55,7 @@ describe("примеры запроса в новом пустом поле", ()
     expect(result.current).toBeNull();
     rerender({ stop: false });
     expect(result.current).toBe("О");
-    act(() => vi.advanceTimersByTime(1100));
+    act(() => vi.advanceTimersByTime(1750));
     expect(result.current).toBe("Два");
   });
 

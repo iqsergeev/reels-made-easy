@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
-const CHAR_MS = 31;
-const HOLD_MS = 850;
+const CHAR_MS = 42;
+const HOLD_MS = 1450;
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
 function exampleTimings(examples: readonly string[]) {
