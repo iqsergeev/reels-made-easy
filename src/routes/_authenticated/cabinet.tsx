@@ -41,6 +41,8 @@ import {
   Wand2, Sparkles, Plug, X, Blocks, TrendingUp
 } from "lucide-react";
 import { CabinetSidebar, type SidebarItem } from "@/components/cabinet/CabinetSidebar";
+import { CabinetMobilePrimaryNav } from "@/components/cabinet/CabinetMobilePrimaryNav";
+import { mobilePrimaryDestination } from "@/components/cabinet/mobile-primary-destination";
 import { CreditsBalance } from "@/components/cabinet/CreditsBalance";
 import { holdBoot, releaseBoot } from "@/lib/boot-loader";
 import { InviteFriendButton, ReferralScreen } from "@/components/cabinet/ReferralScreen";
@@ -3807,6 +3809,20 @@ function CabinetPage() {
 
                       {/* Подвала с офертой и политикой в кабинете нет: документы только в «Аккаунт» → «Документы». */}
                     </main>
+                    {loaded && !cabinetClosed && screen !== "onboard" && (
+                      <CabinetMobilePrimaryNav
+                        current={mobilePrimaryDestination(screen, libraryTab)}
+                        onOpen={(target) => {
+                          if (target === "content") pickContentTab("all");
+                          else if (target === "production") openProduction();
+                          else {
+                            // Обычное возвращение в текущий диалог, не новый чат.
+                            setFocusNewChatOnMount(false);
+                            openChat();
+                          }
+                        }}
+                      />
+                    )}
                     {billingOverlay && screen === "chat" && (
                       <div
                         className="fixed inset-0 z-[80] flex flex-col bg-background"

@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.496",
+    date: "2026-12-16",
+    bullets: {
+      ru: ["На телефоне «Мой контент», OKI и «Производство» доступны в нижнем меню. Кнопка OKI возвращает в текущий чат."],
+      en: ["On mobile, My content, OKI and Production are now in the bottom bar. The OKI button returns you to your current chat."],
+    },
+  },
+  {
     version: "1.495",
     date: "2026-12-16",
     bullets: {
