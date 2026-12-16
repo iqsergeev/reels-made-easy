@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.491",
+    date: "2026-12-16",
+    bullets: {
+      ru: [
+        "«Новый чат» остаётся вверху меню. Открытый чат не прыгает в начало списка, а «Твои чаты» прокручивает к первому диалогу, не открывая его.",
+        "На вопрос «С чего начать?» OKI предлагает разбор аккаунта или распаковку продукта прямо в чате.",
+        "В чате видно текущий режим OKI. В «Производстве» на телефоне и компьютере одинаковый стиль карточек.",
+      ],
+      en: [
+        "New chat stays at the top of the menu. Opening a chat keeps it in place. Your chats scrolls to the first conversation without opening it.",
+        "When you ask how to start, OKI offers account analysis or a product brief in the chat.",
+        "Chat shows the current OKI mode. Production cards share the same style on mobile and desktop.",
+      ],
+    },
+  },
+  {
     version: "1.490",
     date: "2026-12-16",
     bullets: {

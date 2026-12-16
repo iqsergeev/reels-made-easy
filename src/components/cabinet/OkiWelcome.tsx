@@ -119,8 +119,8 @@ export function OkiWelcome({
               </button>
             )}
             {picked === "self" && variant === "chat" && (
-              <button type="button" className={primary} data-testid="oki-welcome-go" onClick={() => onOpenSection?.("studio")}>
-                {w.go.studio}
+              <button type="button" className={primary} data-testid="oki-welcome-go" onClick={onHide}>
+                {w.go.continue}
               </button>
             )}
             {picked === "self" && variant === "cabinet" && (

@@ -104,7 +104,7 @@ export function CreditsBalanceView({ credits, error, open, onOpenChange, onOpenS
               </div>
               <p className="mt-4 text-[13px] font-medium text-muted-foreground">{s.enough}</p>
               <ul className="mt-2 grid grid-cols-2 gap-2" data-testid="credits-coverage">
-                {CREDIT_ACTIONS.map((a) => (
+                {CREDIT_ACTIONS.filter((a) => a !== "analysis").map((a) => (
                   <li key={a} className="min-w-0 rounded-2xl border border-border px-3 py-2.5">
                     <div data-testid={`credits-cover-${a}`} className="text-[20px] font-semibold leading-tight tabular-nums">
                       {formatCredits(cover?.[a] ?? 0)}

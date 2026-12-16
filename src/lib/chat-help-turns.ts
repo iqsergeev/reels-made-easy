@@ -15,6 +15,8 @@ export type StoredHelpTurn = {
   answer?: HelpAnswer;
   /** Ссылка на свою заготовку, только в истории конкретного диалога. URL не сохраняем. */
   workshopDraftId?: string;
+  /** Снимок разбора собирает только сервер. Не отправляем его в зеркало обычных сообщений. */
+  analysisAccountId?: string;
 };
 
 /** Сколько последних ходов храним. */
@@ -78,7 +80,10 @@ function cleanAnswerBody(raw: unknown): HelpAnswer | undefined {
   const r = raw as Record<string, unknown>;
   if (r["kind"] === "text") {
     const text = str(r["text"], TEXT_MAX);
-    return text ? { kind: "text", text } : undefined;
+    const cta = r["cta"];
+    return text
+      ? { kind: "text", text, ...(cta === "analyze_account" || cta === "unpack" || cta === "product_reel" ? { cta } : {}) }
+      : undefined;
   }
   if (r["kind"] === "ask_act") {
     const text = str(r["text"], TEXT_MAX);
@@ -113,7 +118,12 @@ export function cleanHelpTurn(raw: unknown): StoredHelpTurn | null {
   const answer = cleanAnswer(r["answer"]);
   const candidate = r["workshopDraftId"];
   const workshopDraftId = typeof candidate === "string" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(candidate) ? candidate : null;
-  return { id, at, user, ...(section ? { section } : {}), ...(answer ? { answer } : {}), ...(workshopDraftId ? { workshopDraftId } : {}) };
+  const account = r["analysisAccountId"];
+  const analysisAccountId = id.startsWith("analysis-") && !workshopDraftId &&
+    answer?.kind === "text" && answer.cta === "product_reel" &&
+    typeof account === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(account) ? account : null;
+  return { id, at, user, ...(section ? { section } : {}), ...(answer ? { answer } : {}),
+    ...(workshopDraftId ? { workshopDraftId } : {}), ...(analysisAccountId ? { analysisAccountId } : {}) };
 }
 
 export function parseHelpTurns(raw: unknown): StoredHelpTurn[] {

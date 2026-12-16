@@ -1,22 +1,41 @@
-import { describe, expect, it } from "vitest";
-import { AI_MODELS, SMART_FAST, SMART_FLAGSHIP, normalizeAiModelChoice, resolveGatewayCall, smartRoute } from "@/lib/ai-models";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { SMART_FAST, SMART_FLAGSHIP, resolveGatewayCall, smartRoute } from "@/lib/ai-models";
 import { stripJsonFence } from "@/lib/cabinet-help.server";
+import { okiTextMode } from "@/lib/oki-text-mode.server";
 
-describe("выбор модели ИИ в «Чате»", () => {
-  it("живые только модели, которые есть в шлюзе: Gemini 3.8 Flash и Gemini 3.1 Pro", () => {
-    const live = AI_MODELS.filter((m) => m.gateway).map((m) => m.id);
-    expect(live).toEqual(["gemini-3.8-flash", "gemini-3.1-pro"]);
+afterEach(() => vi.unstubAllEnvs());
+
+function config(provider?: string, xai?: string, gateway?: string) {
+  vi.stubEnv("AI_PROVIDER", provider);
+  vi.stubEnv("OKI_XAI_API_KEY", xai);
+  vi.stubEnv("LOVABLE_API_KEY", gateway);
+}
+
+describe("настроенный сервером режим текста OKI", () => {
+  it("показывает Grok, когда используется xAI, даже если настроен второй шлюз", () => {
+    config(undefined, "synthetic-grok", "synthetic-gateway");
+    expect(okiTextMode()).toBe("grok");
+    config("xai", "synthetic-grok", undefined);
+    expect(okiTextMode()).toBe("grok");
   });
 
-  it("«Скоро» и неизвестные значения превращаются в «Смарт-режим»", () => {
-    expect(normalizeAiModelChoice("grok-4.7")).toBe("smart");
-    expect(normalizeAiModelChoice("claude-opus-5.5")).toBe("smart");
-    expect(normalizeAiModelChoice("<script>")).toBe("smart");
-    expect(normalizeAiModelChoice(undefined)).toBe("smart");
-    expect(normalizeAiModelChoice("gemini-3.8-flash")).toBe("gemini-3.8-flash");
+  it("показывает только OpenAI Smart для настроенного выбранного шлюза", () => {
+    config("lovable", "synthetic-grok", "synthetic-gateway");
+    expect(okiTextMode()).toBe("openai-smart");
+    config("xai", undefined, "synthetic-gateway");
+    expect(okiTextMode()).toBe("openai-smart");
+    config(undefined, undefined, "synthetic-gateway");
+    expect(okiTextMode()).toBe("openai-smart");
   });
 
-  it("смарт-режим: короткие реплики - быстрая модель, сценарии и длинные - флагман", () => {
+  it("не объявляет доступным явно выбранный шлюз без его ключа", () => {
+    config("lovable", "synthetic-grok", " ");
+    expect(okiTextMode()).toBe("unavailable");
+    config();
+    expect(okiTextMode()).toBe("unavailable");
+  });
+
+  it("короткие реплики идут на быструю модель, сценарии и длинные запросы на флагман", () => {
     expect(smartRoute("привет")).toBe("fast");
     expect(smartRoute("как загрузить подложки?")).toBe("fast");
     expect(smartRoute("напиши сценарий рилса про кофе")).toBe("flagship");
@@ -25,13 +44,14 @@ describe("выбор модели ИИ в «Чате»", () => {
     expect(smartRoute("привет", { casual: true })).toBe("fast");
   });
 
-  it("выбранная живая модель используется как есть, иначе маршрутизация смарт-режима", () => {
-    expect(resolveGatewayCall("gemini-3.8-flash", "напиши сценарий")).toEqual({ surface: "chat", model: "google/gemini-3.8-flash" });
+  it("игнорирует сохранённые Gemini и произвольные ID даже при прямом запросе", () => {
+    expect(resolveGatewayCall("gemini-3.8-flash", "привет")).toEqual(SMART_FAST);
+    expect(resolveGatewayCall("gemini-3.1-pro", "напиши сценарий")).toEqual(SMART_FLAGSHIP);
     expect(resolveGatewayCall("grok-4.7", "привет")).toEqual(SMART_FAST);
     expect(resolveGatewayCall("smart", "напиши сценарий")).toEqual(SMART_FLAGSHIP);
   });
 
-  it("снимает ```json обёртку", () => {
+  it("снимает JSON-обёртку", () => {
     expect(stripJsonFence('```json\n{"a":1}\n```')).toBe('{"a":1}');
     expect(stripJsonFence('{"a":1}')).toBe('{"a":1}');
   });

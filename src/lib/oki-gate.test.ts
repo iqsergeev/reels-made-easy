@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Единственная точка обращения к модели - callAiModelText (шлюз ИИ). Подменяем её: настоящих запросов нет.
 const provider = vi.hoisted(() => ({
-  call: vi.fn(async () => JSON.stringify({ intent: "help", day: null, period: null, answer: "Загрузи подложки в Цехе." })),
+  call: vi.fn(async () => JSON.stringify({ intent: "help", day: null, period: null, answer: "Прикрепи видео прямо в чате." })),
 }));
 vi.mock("./ai-model-call.server", () => ({
   callAiModelText: provider.call,
@@ -31,7 +31,14 @@ vi.mock("./oki-act.server", () => ({
   loadOkiActWithoutAsking: vi.fn(async () => false),
 }));
 
-const gate = vi.hoisted(() => ({ paid: false, admin: false, configured: true }));
+const gate = vi.hoisted(() => ({
+  paid: false,
+  admin: false,
+  configured: true,
+  textMode: "openai-smart" as "openai-smart" | "grok" | "unavailable",
+}));
+// В тестах реальные ключи отключены. Настроенный маршрут имитируем отдельно от прав подписки.
+vi.mock("./oki-text-mode.server", () => ({ okiTextMode: () => gate.textMode }));
 vi.mock("./oki-gate.server", async () => {
   const real = await vi.importActual<typeof import("./oki-gate.server")>("./oki-gate.server");
   return {
@@ -59,6 +66,7 @@ beforeEach(() => {
   gate.paid = false;
   gate.admin = false;
   gate.configured = true;
+  gate.textMode = "openai-smart";
 });
 
 describe("решение заглушки OKI", () => {
@@ -111,14 +119,32 @@ describe("сервер: модель не вызывается без подпи
   it("с подпиской модель вызывается и ответ приходит", async () => {
     gate.paid = true;
     const res = await answerHelp({ question: "Как собрать первый ролик?", context: ctx }, "u1");
-    expect(res.ok).toBe(true);
+    expect(res).toMatchObject({ ok: true, intent: "help", answer: { kind: "text", text: "Прикрепи видео прямо в чате." } });
     expect(provider.call).toHaveBeenCalledTimes(1);
   });
   it("владелец без подписки получает ответ от модели", async () => {
     gate.admin = true;
+    gate.textMode = "grok";
     const res = await answerHelp({ question: "Как собрать первый ролик?", context: ctx }, "u1");
-    expect(res.ok).toBe(true);
+    expect(res).toMatchObject({ ok: true, intent: "help", answer: { kind: "text", text: "Прикрепи видео прямо в чате." } });
     expect(provider.call).toHaveBeenCalledTimes(1);
+  });
+  it("случайная конфигурация ключа не даёт платному чату вызвать недоступный маршрут", async () => {
+    gate.paid = true;
+    gate.textMode = "unavailable";
+    await expect(answerHelp({ question: "Как собрать первый ролик?", context: ctx }, "u1"))
+      .resolves.toMatchObject({ ok: false, blocked: "not_configured" });
+    expect(provider.call).not.toHaveBeenCalled();
+  });
+  it("общая подсказка о старте доступна без ключа, но не открывает ответ модели", async () => {
+    gate.configured = false;
+    gate.textMode = "unavailable";
+    await expect(answerHelp({ question: "Привет, что делать в системе?", context: ctx }, "u1"))
+      .resolves.toMatchObject({ ok: true, intent: "help", answer: { kind: "text", cta: "unpack" } });
+    gate.configured = true;
+    await expect(answerHelp({ question: "Как собрать первый ролик?", context: ctx }, "u1"))
+      .resolves.toMatchObject({ ok: false, blocked: "subscription" });
+    expect(provider.call).not.toHaveBeenCalled();
   });
 
   it("без подписки текст заглушки - понятно про подписку, без «тариф» и длинного тире", async () => {

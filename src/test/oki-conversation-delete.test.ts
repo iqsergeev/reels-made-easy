@@ -58,8 +58,9 @@ class Q {
       return { data: this.single ? row : [row], error: null };
     }
     if (this.op === "update") {
-      rows.filter(hit).forEach((r) => Object.assign(r, this.payload));
+      // SQL UPDATE RETURNING возвращает строки, совпавшие с WHERE до изменения версии.
       const found = rows.filter(hit);
+      found.forEach((r) => Object.assign(r, this.payload));
       return { data: this.single ? (found[0] ?? null) : found, error: null };
     }
     if (this.op === "delete") {
@@ -89,6 +90,7 @@ import {
   loadOkiHistoryFor,
   openOkiConversationFor,
   saveOkiWorkshopTurnFor,
+  saveOkiAnalysisTurnFor,
   syncActiveConversation,
 } from "@/lib/oki-conversations.server";
 
@@ -203,5 +205,108 @@ describe("ролик в истории конкретного диалога", (
     expect(await saveOkiWorkshopTurnFor("changing", payload)).toBe(false);
     expect((await loadOkiHistoryFor("changing", newId)).helpTurns).toEqual([]);
     expect((await loadOkiHistoryFor("changing", oldId)).helpTurns.length).toBeGreaterThan(0);
+  });
+});
+
+describe("разбор в истории выбранного диалога", () => {
+  const now = new Date("2026-12-15T12:00:00Z");
+  const analyzedAt = new Date(now.getTime() - 3_600_000).toISOString();
+  function analysisFixture(userId: string) {
+    const db = { from: (name: string) => new Q(name) };
+    const callModel = vi.fn();
+    const deps = {
+      now: () => now,
+      access: async () => "ok",
+      callModel,
+    } as unknown as import("@/lib/account-analysis.server").AnalysisDeps;
+    tables["profiles"] = [];
+    tables["social_accounts"] = [
+      { user_id: userId, platform: "instagram", zernio_account_id: "A", username: "first" },
+      { user_id: userId, platform: "instagram", zernio_account_id: "B", username: "chosen" },
+      { user_id: "foreign", platform: "instagram", zernio_account_id: "C", username: "other" },
+    ];
+    tables["account_analyses"] = [
+      { user_id: "foreign", account_key: "instagram:B", status: "completed", brand_profile: "PRIVATE", analyzed_at: analyzedAt },
+      { user_id: userId, account_key: "instagram:A", status: "completed", brand_profile: "OTHER", analyzed_at: analyzedAt },
+      { user_id: userId, account_key: "instagram:B", status: "completed", brand_profile: "3. Что заходит\nНовый кадр [вредная ссылка](cabinet:studio)",
+        analyzed_at: analyzedAt, stats: { reels: 7 } },
+    ];
+    const run = (conversationId: string, accountId = "B", version = analyzedAt) =>
+      saveOkiAnalysisTurnFor(db as never, userId, deps, {
+        conversationId, id: "analysis-" + now.getTime() + "-abc123", analyzedAt: version, lang: "ru", accountId,
+      });
+    const read = async (id?: string) =>
+      (await loadOkiHistoryFor(userId, id)).helpTurns.filter(t => t.analysisAccountId);
+    return { run, read, deps, callModel };
+  }
+
+  it("два запроса дают один проверенный снимок; F5, следующий вопрос и возврат не теряют и не переносят его", async () => {
+    const uid = "qa-history";
+    const { oldId, newId } = await setup(uid);
+    const f = analysisFixture(uid);
+    const [a, b] = await Promise.all([f.run(newId), f.run(newId)]);
+    expect(a).toMatchObject({ ok: true, text: expect.stringContaining("Разбор @chosen") });
+    expect(b).toEqual(a);
+    expect(await f.read()).toEqual([expect.objectContaining({
+      analysisAccountId: "B", user: "Разбери @chosen",
+      answer: { kind: "text", cta: "product_reel", text: expect.stringContaining("Новый кадр") },
+    })]);
+    expect(JSON.stringify(await f.read())).not.toMatch(/PRIVATE|OTHER|cabinet:|вредная ссылка/);
+    const next = turn("next", now.getTime() + 1) as import("@/lib/chat-help-turns").StoredHelpTurn;
+    tables["onboarding_chats"]!.find(r => r["user_id"] === uid)!["help_turns"] = [next];
+    await syncActiveConversation(uid, next);
+    const snapshot = await f.read(newId);
+    expect(snapshot).toHaveLength(1);
+    await openOkiConversationFor(uid, oldId);
+    expect(await f.read()).toEqual([]);
+    await openOkiConversationFor(uid, newId);
+    expect(await f.read()).toEqual(snapshot);
+    expect(help(uid)).toEqual([next]);
+    expect(f.callModel).not.toHaveBeenCalled();
+  });
+
+  it("отказывает чужому чату, Instagram, иной версии, неподходящему статусу и закрытой подписке", async () => {
+    const { newId } = await setup("qa-reject");
+    const foreign = await setup("qa-foreign");
+    const f = analysisFixture("qa-reject");
+    expect(await f.run(foreign.newId)).toEqual({ ok: false });
+    expect(await f.run(newId, "C")).toEqual({ ok: false });
+    expect(await f.run(newId, "B", now.toISOString())).toEqual({ ok: false });
+    tables["account_analyses"]![2]!["status"] = "running";
+    expect(await f.run(newId)).toEqual({ ok: false });
+    tables["account_analyses"]![2]!["status"] = "completed";
+    f.deps.access = async () => "subscription";
+    expect(await f.run(newId)).toEqual({ ok: false });
+    expect(await f.read()).toEqual([]);
+    expect(f.callModel).not.toHaveBeenCalled();
+  });
+
+  it("новая версия ленты в другом процессе не перезаписывается устаревшей записью", async () => {
+    const uid = "qa-revision";
+    const { newId } = await setup(uid);
+    const f = analysisFixture(uid);
+    const row = tables["oki_conversations"]!.find(r => r["id"] === newId)!;
+    const concurrent = [turn("other-process", now.getTime())];
+    f.deps.access = async () => {
+      Object.assign(row, { updated_at: now.toISOString(), turns: concurrent });
+      return "ok";
+    };
+    expect(await f.run(newId)).toEqual({ ok: false });
+    expect(row["turns"]).toEqual(concurrent);
+  });
+
+  it("одновременное переключение не меняет адресата, смена аккаунта не перезаписывает старый ход, удаление не заменяет цель", async () => {
+    const uid = "qa-race";
+    const { oldId, newId } = await setup(uid);
+    const f = analysisFixture(uid);
+    const [, res] = await Promise.all([openOkiConversationFor(uid, oldId), f.run(newId)]);
+    expect(res.ok).toBe(true);
+    expect(await f.read()).toEqual([]);
+    expect(await f.run(newId, "A")).toEqual({ ok: false });
+    expect(await f.read(newId)).toHaveLength(1);
+    expect((await deleteOkiConversationFor(uid, newId)).deleted).toBe(true);
+    expect(await f.run(newId)).toEqual({ ok: false });
+    expect(await f.read()).toEqual([]);
+    expect(f.callModel).not.toHaveBeenCalled();
   });
 });

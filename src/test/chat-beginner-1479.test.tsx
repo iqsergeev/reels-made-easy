@@ -2,6 +2,9 @@ import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
+const modelStatus = vi.fn(async (): Promise<import("@/lib/ai-models").OkiTextChatMode> => "openai-smart");
+vi.mock("@/lib/oki-text-mode.functions", () => ({ getOkiTextMode: () => modelStatus() }));
+
 const ask = vi.fn();
 vi.mock("@/lib/cabinet-help.functions", () => ({ askCabinetHelp: (a: unknown) => ask(a) }));
 vi.mock("@/lib/oki-voice-help-client", () => ({
@@ -31,6 +34,8 @@ import { isChatSectionId } from "@/lib/cabinet-chat-links";
 afterEach(() => {
   cleanup();
   ask.mockReset();
+  modelStatus.mockReset();
+  modelStatus.mockResolvedValue("openai-smart");
   voiceStatus.mockReset();
   voiceStatus.mockResolvedValue({ available: false });
   window.localStorage.clear();
@@ -67,7 +72,7 @@ describe("1.479: стартовый экран для новичка", () => {
     expect(screen.queryByTestId("assistant-greeting")).toBeNull();
     const starters = screen.getAllByTestId("assistant-starter");
     expect(starters.map((b) => b.textContent)).toEqual(ru.assistantChat.start.starters.map((s) => s.label));
-    expect(screen.getByTestId("assistant-start-chips").querySelectorAll("button").length).toBe(6);
+    expect(screen.getByTestId("assistant-start-chips").querySelectorAll("button").length).toBe(5);
     fireEvent.click(starters[1]!);
     expect((screen.getByTestId("assistant-input") as HTMLTextAreaElement).value).toBe(ru.assistantChat.start.starters[1]!.text);
     expect(ask).not.toHaveBeenCalled();
@@ -75,13 +80,13 @@ describe("1.479: стартовый экран для новичка", () => {
     expect(screen.getByTestId("assistant-start-utp-line1").textContent).toBe("Делаю видео, картинки, карусели, аватары и озвучку.");
   });
 
-  it("первая кнопка открывает существующий выбор видео, не отправляя запрос", async () => {
+  it("видео остаётся в меню вложений; выбор файла не отправляет запрос", async () => {
     const { onReady } = wrap();
     await waitFor(() => expect(onReady).toHaveBeenCalled());
-    const chip = screen.getByTestId("assistant-start-add-video");
-    expect(screen.getByTestId("assistant-start-chips").querySelector("button")).toBe(chip);
+    expect(screen.queryByTestId("assistant-start-add-video")).toBeNull();
     const clicked = vi.spyOn(screen.getByTestId("chat-attach-input-video"), "click");
-    fireEvent.click(chip);
+    fireEvent.keyDown(screen.getByTestId("assistant-start-plus"), { key: "Enter" });
+    fireEvent.click(await screen.findByTestId("chat-attach-video"));
     expect(clicked).toHaveBeenCalledTimes(1);
     expect(ask).not.toHaveBeenCalled();
     clicked.mockRestore();
@@ -90,6 +95,30 @@ describe("1.479: стартовый экран для новичка", () => {
   it("тексты подсказок: «ты», без длинного тире и сторонних названий", () => {
     const all = JSON.stringify(ru.assistantChat.start.starters) + JSON.stringify(ru.assistantChat.start.examples);
     expect(all).not.toMatch(/—|\bвы\b|\bвас\b|Grok|xAI|Zernio|Virale|Viralia|ChatPlace/i);
+  });
+});
+
+describe("режим ответа берётся с сервера", () => {
+  it("на пустом экране показывается только Grok, старый локальный выбор Gemini не влияет", async () => {
+    window.localStorage.setItem("xreels.chat_ai_model", "gemini-3.8-flash");
+    modelStatus.mockResolvedValue("grok");
+    wrap({ initialTurns: [] });
+    await waitFor(() => expect(screen.getByTestId("chat-model-label")).toHaveTextContent("Grok"));
+    fireEvent.click(screen.getByTestId("chat-mode-trigger"));
+    const menu = await screen.findByTestId("chat-model-menu");
+    expect(menu).toHaveTextContent("Grok");
+    expect(menu).not.toHaveTextContent(/Gemini|OpenAI|Смарт|Скоро/);
+    expect(modelStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it("в начатом чате при недоступности не обещает моделей и показывает статус", async () => {
+    modelStatus.mockResolvedValue("unavailable");
+    wrap({ initialTurns: history });
+    await waitFor(() => expect(screen.getByTestId("chat-model-label")).toHaveTextContent("Модель недоступна"));
+    fireEvent.click(screen.getByTestId("chat-mode-trigger"));
+    const menu = await screen.findByTestId("chat-model-menu");
+    expect(menu).not.toHaveTextContent(/Gemini|OpenAI|Grok|Смарт/);
+    expect(modelStatus).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -105,7 +134,7 @@ describe("1.479: история не печатается машинкой за�
     wrap({ initialTurns: history });
     await screen.findByText("Ответ из истории два");
     expect(screen.getAllByTestId("chat-mode-trigger")).toHaveLength(1);
-    expect(screen.getByTestId("chat-model-label").textContent).toBe(ru.assistantChat.modelPicker.smart);
+    await waitFor(() => expect(screen.getByTestId("chat-model-label").textContent).toBe(ru.assistantChat.modelPicker.smart));
   });
 
   it("новый ответ печатается один раз; повторный показ ленты (remount) - сразу целиком", async () => {

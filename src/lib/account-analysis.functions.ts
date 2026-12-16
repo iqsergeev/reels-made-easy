@@ -44,3 +44,33 @@ export const saveAccountBrandProfile = createServerFn({ method: "POST" })
     if ((await s.realAccess(context.userId)) !== "ok") return { ok: false, error: "subscription" };
     return s.saveBrandProfileText(context.supabase as unknown as SupabaseClient, context.userId, accountKeyOf("instagram", data.accountId), data.text);
   });
+
+/** Ответ и последующая проверка статуса для одного выбранного Instagram в чате. */
+export const requestChatAccountAnalysis = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(z.object({
+    accountId: id,
+    action: z.enum(["start", "status"]),
+    lang: z.enum(["ru", "en"]).default("ru"),
+  }).strict())
+  .handler(async ({ data, context }): Promise<import("./chat-account-analysis").ChatAccountAnalysis> => {
+    const s = await import("./account-analysis.server");
+    return s.chatAccountAnalysis(context.supabase as unknown as SupabaseClient, context.userId, await s.realDeps(), data);
+  });
+
+/** Фиксируем только уже готовый разбор из проверенной строки. Произвольный текст не принимается. */
+export const saveChatAccountAnalysis = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(z.object({
+    conversationId: z.string().uuid(),
+    accountId: id,
+    analyzedAt: z.string().datetime({ offset: true }),
+    id: z.string().regex(/^analysis-\d{13}-[a-z0-9]{6}$/),
+    lang: z.enum(["ru", "en"]),
+  }).strict())
+  .handler(async ({ data, context }): Promise<{ ok: true; text: string } | { ok: false }> => {
+    const [{ saveOkiAnalysisTurnFor }, { realDeps }] = await Promise.all([
+      import("./oki-conversations.server"), import("./account-analysis.server"),
+    ]);
+    return saveOkiAnalysisTurnFor(context.supabase as unknown as SupabaseClient, context.userId, await realDeps(), data);
+  });

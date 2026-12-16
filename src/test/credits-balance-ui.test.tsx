@@ -38,7 +38,7 @@ describe("«ИИ-лимит» в меню", () => {
     expect(within(dlg).getByTestId("credits-used")).toHaveTextContent("Израсходовано 25%");
     expect(within(dlg).getByTestId("credits-cover-carousel")).toHaveTextContent("187");
     expect(within(dlg).getByTestId("credits-cover-video")).toHaveTextContent("37");
-    expect(within(dlg).getByTestId("credits-cover-analysis")).toHaveTextContent("93");
+    expect(within(dlg).queryByTestId("credits-cover-analysis")).toBeNull();
     expect(within(dlg).getByTestId("credits-cover-okiAnswer")).toHaveTextContent("1 875");
     const text = dlg.textContent ?? "";
     expect(text).not.toMatch(/[—–]/);

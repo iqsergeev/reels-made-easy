@@ -44,6 +44,8 @@ vi.mock("./oki-act.server", () => ({
   loadLastAskAct: vi.fn(async () => null),
   loadOkiActWithoutAsking: vi.fn(async () => false),
 }));
+// Провайдер уже подменён выше. Имитируем настроенный маршрут без настоящего ключа.
+vi.mock("./oki-text-mode.server", () => ({ okiTextMode: () => "grok" }));
 vi.mock("./oki-gate.server", async () => {
   const real = await vi.importActual<typeof import("./oki-gate.server")>("./oki-gate.server");
   return {
@@ -156,6 +158,16 @@ describe("сбор расхода из ответа модели", () => {
 });
 
 describe("проверка кредитов до модели и списание после", () => {
+  it("подсказка с чего начать не расходует кредиты или дневной лимит", async () => {
+    bank.balance = 0;
+    await expect(answerHelp({ question: "Привет, что делать в системе?", context: ctx }, "u1", "start"))
+      .resolves.toMatchObject({ ok: true, intent: "help", answer: { kind: "text", cta: "unpack" } });
+    expect(provider.calls).toBe(0);
+    expect(quota.consume).not.toHaveBeenCalled();
+    expect(bank.debits).toEqual([]);
+    expect(bank.rows).toEqual([]);
+  });
+
   it("0 кредитов - отказ, админ проходит всегда", async () => {
     bank.balance = 0;
     expect(await okiCreditsGate("u1")).toMatchObject({ ok: false, reason: "no_credits", balance: 0, info: { credits: 0, balance: 0, plan: "paid", allowance: 2500, periodEnd: PERIOD_END } });

@@ -8,7 +8,7 @@ import { moscowDateKey } from "./calendar-slots";
 import { loadPublications } from "./publish-status.server";
 import { loadSocialAccounts } from "./social-accounts.server";
 import { formatSlotTime } from "./calendar-slots";
-import { ASSISTANT_IDENTITY_EN, ASSISTANT_IDENTITY_RU, fallbackHelpText, isAck, isGreeting, isHelpSection, looksLikeUnpackGate, rewriteDirectionToNiche, isIdentityQuestion, mentionsProvider, type HelpAnswer, type HelpBilling, type HelpCardItem, type HelpContext } from "./cabinet-help";
+import { ASSISTANT_IDENTITY_EN, ASSISTANT_IDENTITY_RU, fallbackHelpText, startInChatAnswer, isAck, isGreeting, isHelpSection, looksLikeUnpackGate, rewriteDirectionToNiche, isIdentityQuestion, mentionsProvider, type HelpAnswer, type HelpBilling, type HelpCardItem, type HelpContext } from "./cabinet-help";
 import { detectOkiAction, okiActPerformText, okiActQuestion, okiActSelfText, parseOkiActChoice, questionLang } from "./oki-act";
 import { loadLastAskAct, loadOkiActWithoutAsking } from "./oki-act.server";
 import type { AccountFacts } from "./next-step";
@@ -172,9 +172,18 @@ export async function answerHelp(
   userId: string,
   turnId?: string | null,
 ): Promise<{ ok: true; intent: "hooks" | "help"; answer: HelpAnswer } | { ok: false; error: string; blocked?: OkiBlock; account?: HelpBilling }> {
+  // Справочный шаг не вызывает модель и доступен без подписки и подключённой соцсети.
+  const start = data.context.section === "chat" ? startInChatAnswer(data.question, data.context.chatAccount) : null;
+  if (start) return { ok: true, intent: "help", answer: start };
   // Серверная заглушка: проверка подписки и ключа ИИ ДО любого обращения к модели (экономит токены).
   const blocked = await (await import("./oki-gate.server")).checkOkiAccess(userId);
   if (blocked) return { ok: false, error: okiBlockText(blocked, questionLang(data.question)), blocked };
+  if (!data.voice && data.context.section === "chat") {
+    const { okiTextMode } = await import("./oki-text-mode.server");
+    if (okiTextMode() === "unavailable") {
+      return { ok: false, error: okiBlockText("not_configured", questionLang(data.question)), blocked: "not_configured" } as const;
+    }
+  }
   const ref: CreditsRef = { admin: false };
   return withCharge(userId, turnId, ref, async () => {
     const res = data.voice ? await answerHelpVoice(data, userId, ref) : await answerHelpPaid(data, userId, ref);
@@ -420,6 +429,12 @@ export async function streamAnswerHelpVoice(
   userId: string,
   emit: (ev: VoiceHelpEvent) => void,
 ): Promise<void> {
+  const start = data.context.section === "chat" ? startInChatAnswer(data.question, data.context.chatAccount) : null;
+  if (start) {
+    emit({ type: "sentence", text: start.text });
+    emit({ type: "done", ok: true, intent: "help", answer: start });
+    return;
+  }
   const blockedVoice = await (await import("./oki-gate.server")).checkOkiAccess(userId);
   if (blockedVoice) {
     emit({ type: "done", ok: false, error: okiBlockText(blockedVoice, questionLang(data.question)), blocked: blockedVoice });

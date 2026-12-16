@@ -43,6 +43,20 @@ describe("список «Твои чаты» (несколько диалого�
     expect(rows[0]!.getAttribute("data-active")).toBe("true");
   });
 
+  it("заголовок прокручивает к первому чату, не открывая диалог", async () => {
+    list.mockResolvedValue({ available: true, activeId: items[0]!.id, items });
+    view();
+    const [first, second] = await screen.findAllByTestId("oki-chat-list-item");
+    const firstScroll = vi.fn();
+    const secondScroll = vi.fn();
+    first!.parentElement!.scrollIntoView = firstScroll;
+    second!.parentElement!.scrollIntoView = secondScroll;
+    fireEvent.click(screen.getByTestId("oki-chat-list-heading"));
+    expect(firstScroll).toHaveBeenCalledOnce();
+    expect(secondScroll).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+  });
+
   it("скрыт, пока диалоги недоступны (миграция не применена) или их нет", async () => {
     list.mockResolvedValue({ available: false, activeId: null, items: [] });
     view();
@@ -66,6 +80,9 @@ describe("список «Твои чаты» (несколько диалого�
     await waitFor(() => expect(onOpenChat).toHaveBeenCalled());
     expect(open).toHaveBeenCalledWith({ data: { id: items[1]!.id } });
     await waitFor(() => expect(onPicked).toHaveBeenCalled());
+    expect(screen.getAllByTestId("oki-chat-list-item").map((row) => row.textContent)).toEqual([
+      "Как подключить Instagram", "Новый чат",
+    ]);
   });
 
   it("1.479: удалить чат - только после «Удалить чат?» и подтверждения; «Отмена» ничего не удаляет", async () => {

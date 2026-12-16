@@ -110,9 +110,18 @@ describe("chat section links in the guide", () => {
     const g = appGuideRu();
     expect(g).toMatch(/\[Название\]\(cabinet:id\)/);
     expect(g).toMatch(/Ссылку ставь только если это уместно по запросу/);
-    expect(g).toMatch(/Поле «Напиши тут» есть только в этом разделе/);
     expect(g).not.toMatch(/с других экранов в него ведёт поле/);
     expect(g).not.toMatch(/нижней панели разделов/);
+  });
+
+  it("does not send beginners to Production or require Memory before starting a Reel in chat", () => {
+    const g = appGuideRu();
+    const chat = g.split("\n").find((line) => line.startsWith("- Чат:"));
+    expect(chat).toMatch(/прикрепить видео из галереи.*результат прямо в диалоге/);
+    expect(chat).toMatch(/Подключать соцсеть для первого шага не надо/);
+    expect(chat).toMatch(/не требуй сначала проходить Память/i);
+    expect(chat).not.toMatch(/Ролики здесь не собираются|предложи \[Производство\]/);
+    expect(g).toMatch(/Для первого ролика предложи прикрепить видео прямо в чате/);
   });
 });
 

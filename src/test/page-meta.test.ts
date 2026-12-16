@@ -19,7 +19,7 @@ function flat(meta: Array<Record<string, string>>): string {
 describe("pageHead", () => {
   it.each(["ru", "en"] as const)("не загружает скриншоты кабинета до прокрутки (%s)", (lang) => {
     const { links } = pageHead("home", lang);
-    expect(links.some((l) => l.rel === "preload" && l.href?.includes("/landing-slider/"))).toBe(false);
+    expect(links.some((l) => l["rel"] === "preload" && l["href"]?.includes("/landing-slider/"))).toBe(false);
   });
 
   it("для главной на русском: бренд xReels, canonical, JSON-LD, без длинного тире и без обещания числа роликов", () => {

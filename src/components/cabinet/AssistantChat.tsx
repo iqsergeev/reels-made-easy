@@ -14,6 +14,8 @@ import { useT } from "@/lib/cabinet-i18n";
 import { askCabinetHelpMaybeVoice } from "@/lib/oki-voice-help-client";
 import { isPendingOkiVoiceTurn } from "@/lib/oki-voice-client";
 import { getChatHelpTurns } from "@/lib/onboarding-chat.functions";
+import { requestChatAccountAnalysis, saveChatAccountAnalysis } from "@/lib/account-analysis.functions";
+import { chatAnalysisAnswer, waitForChatAccountAnalysis, type ChatAnalysisInput } from "@/lib/chat-account-analysis";
 import { HELP_TURN_PENDING_MS } from "@/lib/chat-help-turns";
 import { getChatProactiveState, type ChatProactiveState } from "@/lib/chat-proactive.functions";
 import {
@@ -35,7 +37,7 @@ import {
   shouldShowBackingsNudge,
   type BackingsNudgeMemory,
 } from "@/lib/backings-nudge";
-import { fallbackHelpText, type HelpAnswer } from "@/lib/cabinet-help";
+import { fallbackHelpText, startInChatAnswer, type HelpAnswer } from "@/lib/cabinet-help";
 import type { ChatSectionId } from "@/lib/cabinet-chat-links";
 import { ChatSectionText } from "./ChatSectionText";
 import { ChatHelpCard } from "./ChatHelpCard";
@@ -49,8 +51,10 @@ import {
 import { McpStatusBadge } from "./McpStatusBadge";
 import { ChatAccountSwitcher } from "./ChatAccountSwitcher";
 import { ChatModelPicker } from "./ChatModelPicker";
-import { useChatAiModel } from "@/lib/ai-model-pref";
+import { getOkiTextMode } from "@/lib/oki-text-mode.functions";
+import type { OkiTextChatMode } from "@/lib/ai-models";
 import {
+  accountHandle,
   readChatAccountChoice,
   resolveChatAccount,
   saveChatAccountChoice,
@@ -286,7 +290,6 @@ function resizeComposerInput(el: HTMLTextAreaElement | null, max = 128) {
 
 export function AssistantChat({
   onOpenSection,
-  onOpenAnalysis,
   onOpenCapability,
   onPickSubscription,
   onOpenCalendarDay,
@@ -298,8 +301,6 @@ export function AssistantChat({
   podlozhkaApi,
 }: {
   onOpenSection?: ((id: ChatSectionId) => void) | undefined;
-  /** Кнопка под полем ввода (1.458): «Разбор аккаунта» - раздел или заглушка подписки. Чат и его API не трогает. */
-  onOpenAnalysis?: (() => void) | undefined;
   /** Карточка «Возможностей» под стартовым экраном: открыть редактор вида или модуль, платную генерацию не запускает. */
   onOpenCapability?: ((route: CapabilityRoute) => void) | undefined;
   /** «Выбрать подписку» в заглушке: экран подписки поверх чата. Нет - открывается раздел «Подписка». */
@@ -320,7 +321,15 @@ export function AssistantChat({
   const t = useT();
   const { lang } = useLang();
   const A = t.assistantChat;
-  const [aiModel, setAiModel] = useChatAiModel();
+  const [textMode, setTextMode] = useState<OkiTextChatMode | "loading">("loading");
+  useEffect(() => {
+    let alive = true;
+    void Promise.resolve()
+      .then(() => getOkiTextMode())
+      .then((mode) => { if (alive) setTextMode(mode); })
+      .catch(() => { if (alive) setTextMode("unavailable"); });
+    return () => { alive = false; };
+  }, []);
   /** «Пройти распаковку» прямо в чате: те же вопросы и сохранение, что в разделе «Распаковка». */
   const unpack = useChatUnpack(lang === "en" ? "en" : "ru");
   const [allTurns, setTurns] = useState<AssistantTurn[]>(initialTurns ?? []);
@@ -551,7 +560,8 @@ export function AssistantChat({
 
   const onChip = (chip: ProactiveChip) => {
     closeHint();
-    if (chip.kind === "section") onOpenSection?.(chip.section);
+    if (chip.kind === "section" && chip.section === "unpack") unpack.open();
+    else if (chip.kind === "section") onOpenSection?.(chip.section);
     else send(chip.question);
   };
 
@@ -768,7 +778,7 @@ export function AssistantChat({
       setAttachments([]);
     }
     // Идёт распаковка в чате: сообщение - ответ на вопрос OKI, а не вопрос помощнику.
-    if (unpack.canAnswer && own.length === 0) {
+    if (unpack.canAnswer && own.length === 0 && !startInChatAnswer(v)) {
       unpack.submit(v);
       return;
     }
@@ -808,7 +818,6 @@ export function AssistantChat({
           },
           turn: { id, at, section: "chat", keep: true },
           voice,
-          model: aiModel,
           autoPlayToken: id,
         });
         const blockedKind = res.ok ? undefined : res.blocked;
@@ -828,7 +837,7 @@ export function AssistantChat({
         finish(res.ok ? res.answer : { kind: "text", text: res.error || A.error });
       } catch {
         // Запрос не дошёл до сервера (связь, устаревшая вкладка): всё равно даём полезные шаги.
-        finish({ kind: "text", text: fallbackHelpText(v) });
+        finish(startInChatAnswer(v, activeAccountRef.current) ?? { kind: "text", text: fallbackHelpText(v) });
       } finally {
         setBusy(false);
         // На телефоне не возвращаем фокус сами: иначе после ответа снова выезжает клавиатура и экран дёргается.
@@ -859,6 +868,75 @@ export function AssistantChat({
   );
   const activeAccountRef = useRef<ChatAccount | null>(null);
   activeAccountRef.current = activeAccount;
+  const analysisRunRef = useRef<AbortController | null>(null);
+  const analysisTurnRef = useRef<string | null>(null);
+  const [analysisBusy, setAnalysisBusy] = useState(false);
+  useEffect(() => () => analysisRunRef.current?.abort(), []);
+  const runChatAnalysis = () => {
+    const owner = activeAccountRef.current;
+    if (!owner || owner.platform !== "instagram" || analysisRunRef.current) return;
+    const run = new AbortController();
+    analysisRunRef.current = run;
+    setAnalysisBusy(true);
+    const gen = convGenRef.current;
+    const at = Date.now();
+    const conversationId = historyConversationIdRef.current;
+    const id = "analysis-" + at + "-" + Math.random().toString(36).slice(2, 8).padEnd(6, "0");
+    analysisTurnRef.current = id;
+    const language = lang === "en" ? "en" : "ru";
+    const en = language === "en";
+    const user = (en ? "Analyze " : "Разбери ") + accountHandle(owner);
+    const current = () => !run.signal.aborted && convGenRef.current === gen && activeAccountRef.current?.id === owner.id;
+    const update = (answer: HelpAnswer) => {
+      if (current()) setTurns((cur) => cur.map((turn) => turn.id === id ? { ...turn, answer } : turn));
+    };
+    stickToEndRef.current = true;
+    setTurns((cur) => [...cur, { id, at, user, answer: {
+      kind: "text", text: en ? "Checking the selected account. The result will appear here." : "Проверяю выбранный аккаунт. Результат появится здесь.",
+    } }]);
+    const request = (data: ChatAnalysisInput) => requestChatAccountAnalysis({ data });
+    void Promise.resolve().then(async () => {
+      let result = await request({ accountId: owner.id, action: "start", lang: language });
+      if (result.accountId !== owner.id || !current()) return;
+      if (result.state === "pending") {
+        const ready = await waitForChatAccountAnalysis(request, owner.id, { lang: language, signal: run.signal });
+        if (ready.state === "waiting_timeout") {
+          update({ kind: "text", text: en ? "The analysis is still running. You can check it again here later." : "Разбор ещё не готов. Позже можно проверить его здесь." });
+          return;
+        }
+        result = ready;
+      }
+      if (result.accountId !== owner.id || !current()) return;
+      if (result.state === "ready") {
+        // Сохраняем до показа результата: F5 сразу после появления ответа уже безопасен.
+        // Не запускаем сохранение для отменённого хода или неизвестного диалога.
+        const answer = chatAnalysisAnswer(result.summary, language);
+        const saved = conversationId && result.analyzedAt
+          ? await saveChatAccountAnalysis({ data: {
+              conversationId, id, accountId: owner.id, analyzedAt: result.analyzedAt, lang: language,
+            } }).catch(() => null)
+          : null;
+        update({ ...answer, text: saved?.ok ? saved.text : answer.text + (en
+          ? "\n\nCouldn't save this analysis to chat history."
+          : "\n\nНе удалось сохранить разбор в истории чата.") });
+      } else if (result.state === "unavailable" && result.reason === "subscription") {
+        update({ kind: "text", text: en ? "Account analysis requires a subscription." : "Для разбора аккаунта нужна подписка." });
+      } else if (result.state === "unavailable" && (result.reason === "no_key" || result.reason === "no_account")) {
+        update({ kind: "text", text: en ? "I can’t analyze this account yet. Check the connection or tell me about your product instead." : "Этот аккаунт пока не получается разобрать. Проверь подключение или расскажи о своём продукте." });
+      } else if (result.state === "unavailable" && result.reason === "cooldown") {
+        update({ kind: "text", text: en ? "It’s too early to refresh the analysis. Try again later." : "Обновлять разбор пока рано. Попробуй позже." });
+      } else {
+        update({ kind: "text", text: en ? "I couldn’t get the account analysis. Try again later." : "Не получилось получить разбор аккаунта. Попробуй позже." });
+      }
+    }).catch(() => {
+      update({ kind: "text", text: en ? "I couldn’t load the analysis. Try again later." : "Не получилось загрузить разбор. Попробуй позже." });
+    }).finally(() => {
+      if (analysisRunRef.current !== run) return;
+      analysisRunRef.current = null;
+      analysisTurnRef.current = null;
+      if (!run.signal.aborted) setAnalysisBusy(false);
+    });
+  };
   // Первый запуск ещё на шаге 1, а в текущем чате уже есть переписка: человек не новый, онбординг не нужен.
   useEffect(() => {
     if (firstRun && firstRun.step === 1 && historyLoaded && turns.length > 0) {
@@ -873,11 +951,29 @@ export function AssistantChat({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [firstRun, accounts.length]);
   const selectAccount = (id: string | null) => {
+    if (analysisRunRef.current && activeAccountRef.current?.id !== id) {
+      analysisRunRef.current.abort();
+      analysisRunRef.current = null;
+      setAnalysisBusy(false);
+      const turnId = analysisTurnRef.current;
+      analysisTurnRef.current = null;
+      setTurns((cur) => cur.map((turn) => turn.id === turnId ? { ...turn, answer: {
+        kind: "text", text: lang === "en" ? "The selection changed. Select that account again to check its analysis." : "Аккаунт сменился. Чтобы проверить разбор, выбери его снова.",
+      } } : turn));
+    }
     setAccountChoice(id);
     saveChatAccountChoice(id);
   };
 
   const empty = historyLoaded && !switching && turns.length === 0 && !unpack.active;
+  // При явном запросе первого шага не подмешиваем вторую воронку, даже пока сервер
+  // отвечает и при повторном открытии истории. Обычные подсказки не помечаем закрытыми.
+  const latest = turns.at(-1);
+  const guided = Boolean(latest && (
+    latest.id.startsWith("analysis-") ||
+    (latest.answer?.kind === "text" && latest.answer.cta) ||
+    (latest.pending && startInChatAnswer(latest.user))
+  ));
   // Макет: ответы на вопросы, заданные в этой сессии, печатаются машинкой; история из памяти - сразу целиком.
   // 1.479: машинкой печатается только ответ, пришедший на этом показе ленты и ни разу не напечатанный раньше.
   // История, возврат в чат, смена вкладки и перерисовка - текст сразу целиком (см. chat-typed.ts).
@@ -1023,6 +1119,10 @@ export function AssistantChat({
       const el = feedRef.current;
       if (el && turnsRef.current > 0 && initialScrollDoneRef.current) saveChatScroll(chatKeyRef.current, distanceFromEnd(el));
       const gen = ++convGenRef.current;
+      analysisRunRef.current?.abort();
+      analysisRunRef.current = null;
+      analysisTurnRef.current = null;
+      setAnalysisBusy(false);
       closeUnpack();
       setFocused(false);
       setText("");
@@ -1208,7 +1308,7 @@ export function AssistantChat({
         onUploadingChange={setUploadingAttachment}
         testId={start ? "assistant-start-plus" : "assistant-plus"}
       />
-      {start && <ChatModelPicker value={aiModel} onChange={setAiModel} />}
+      {start && <ChatModelPicker mode={textMode} />}
       {start && <div className="min-w-0 flex-1" aria-hidden="true" />}
       {!start && (
         <div className="relative min-w-0 flex-1 self-center">
@@ -1377,9 +1477,7 @@ export function AssistantChat({
                     onOpen={() => onOpenSection?.("mcp")}
                   />
                 </div>
-                {/* 1.479: подсказки для новичка под полем ввода - вместо приветствия «Привет! Я OKI…».
-                    Нажатие кладёт текст в поле (можно дописать детали) и ставит курсор, отправка - кнопкой «Отправить».
-                    Первая кнопка - «Разбор аккаунта», как и раньше открывает раздел разбора. */}
+                {/* Первый шаг остаётся в диалоге: разбор выбранного аккаунта или распаковка без аккаунта. */}
                 <div
                   className="flex w-full min-w-0 flex-wrap justify-center gap-2"
                   role="group"
@@ -1388,21 +1486,15 @@ export function AssistantChat({
                 >
                   <button
                     type="button"
-                    data-testid="assistant-start-add-video"
-                    onClick={openVideoPicker}
-                    disabled={uploadingAttachment}
-                    className={starterChip}
-                  >
-                    <span className="min-w-0 truncate">{S.plus}</span>
-                  </button>
-                  <button
-                    type="button"
                     data-testid="assistant-start-unpack"
-                    onClick={onOpenAnalysis ?? unpack.open}
+                    onClick={activeAccount?.platform === "instagram" ? runChatAnalysis : unpack.open}
+                    disabled={analysisBusy}
                     className={starterChip}
                   >
                     <ScanSearch className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-                    <span className="min-w-0 truncate">{S.chipUnpack}</span>
+                    <span className="min-w-0 truncate">
+                      {activeAccount?.platform === "instagram" ? S.chipUnpack : lang === "en" ? "Tell us about your product" : "Распаковка продукта"}
+                    </span>
                   </button>
                   {S.starters.map((st) => (
                     <button
@@ -1509,7 +1601,7 @@ export function AssistantChat({
           {/* Первый запуск OKI: шаги текстом в ленте, под «Возможностями xReels». */}
         {/* 1.479: шаг 1 (приветствие «Привет! Я OKI…» и «Подключить аккаунт») не показываем - его заменили подсказки
             для новичка на стартовом экране. Дальнейшие шаги - как раньше, после подключения аккаунта. */}
-        {!booting && lang !== "en" && firstRun && (firstRun.step >= 2 || accounts.length > 0) && !unpack.active && (
+        {!booting && !guided && lang !== "en" && firstRun && (firstRun.step >= 2 || accounts.length > 0) && !unpack.active && (
           <div className="mx-auto w-full min-w-0 max-w-[640px] px-4 pt-2">
             <OkiFirstRun
               step={firstRun.step === 1 && accounts.length > 0 ? 2 : firstRun.step}
@@ -1529,7 +1621,7 @@ export function AssistantChat({
           <div
             className={cn("mx-auto w-full min-w-0 max-w-[640px] space-y-4", empty && "px-4 pt-6")}
           >
-            {oki && oki.welcome && !unpack.active && !firstRun && (
+            {empty && oki && oki.welcome && !firstRun && (
               <OkiWelcome
                 userId={oki.userId}
                 variant="chat"
@@ -1537,14 +1629,14 @@ export function AssistantChat({
                 onHide={() => setOki(null)}
               />
             )}
-            {oki && !oki.welcome && !unpack.active && !firstRun && (
+            {empty && oki && !oki.welcome && !firstRun && (
               <div className="space-y-2" data-testid="assistant-oki">
                 <div className="flex min-w-0 items-end gap-2">
                   <OkiFace state="idle" size={32} label="OKI" />
                   <div className={BOT_CARD}>
                     {oki.started
-                      ? "Это OKI. Мы не закончили знакомство - осталось пару вопросов, и я соберу твой профиль. Потом - подложки в «Производстве»: на них собираются ролики."
-                      : "Если захочешь, познакомимся: сначала память - несколько простых вопросов о тебе и твоих клиентах, потом подложки в «Производстве». Так ролики получаются под тебя."}
+                      ? "Мы не закончили знакомство. Продолжим здесь, чтобы я мог точнее подобрать идеи для Reels?"
+                      : "Расскажи о своём продукте и клиентах, и я предложу идеи для Reels прямо в чате."}
                   </div>
                 </div>
                 <div className="flex min-w-0 flex-wrap gap-2 pl-10">
@@ -1603,6 +1695,25 @@ export function AssistantChat({
                             onOpen={onOpenSection}
                           />
                         </BotBubble>
+                        {turn.answer.kind === "text" && turn.answer.cta && (
+                          <button
+                            type="button"
+                            onClick={turn.answer.cta === "product_reel"
+                              ? () => applyStarter(lang === "en" ? "Make a Reel about my product: " : "Сделай мне Reels про мой продукт: ")
+                              : turn.answer.cta === "analyze_account" && activeAccount?.platform === "instagram"
+                                ? runChatAnalysis
+                                : unpack.open}
+                            disabled={analysisBusy}
+                            data-testid="oki-guidance-action"
+                            className="ml-5 inline-flex min-h-9 cursor-pointer items-center rounded-full border border-border bg-background px-4 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            {turn.answer.cta === "product_reel"
+                              ? lang === "en" ? "Reel about my product" : "Reels про продукт"
+                              : turn.answer.cta === "analyze_account" && activeAccount?.platform === "instagram"
+                                ? S.chipUnpack
+                                : lang === "en" ? "Tell us about your product" : "Распаковка продукта"}
+                          </button>
+                        )}
                         {/* Цена ответа, подписка и остаток из пакета (1.483): только у ответов, где работала модель. Части не рвутся посреди числа. */}
                         {turn.answer.billing ? (
                           <p
@@ -1712,7 +1823,7 @@ export function AssistantChat({
               onOpenSubscription={() => onOpenSection?.("subscription")}
             />
             {/* Пока на экране приглашение OKI на память, подсказку «Давай начнём с памяти» не показываем (1.237). */}
-            {hint && !unpack.active && !(oki && hint.id === "direction") && !turns.some((x) => x.pending) && (
+            {!guided && hint && !unpack.active && !(oki && hint.id === "direction") && !turns.some((x) => x.pending) && (
               <div className="space-y-2" data-testid="assistant-proactive" data-hint={hint.id}>
                 <div className="flex items-start justify-start gap-1">
                   <div className={cn(bubble, "chat-bot-bubble text-foreground")}>{hint.text}</div>
@@ -1761,7 +1872,7 @@ export function AssistantChat({
               </div>
             )}
             {/* Мягкое напоминание про подложки: память заполнена больше суток назад, а подложек нет (1.338). На стартовом экране оно стоит внутри стартового блока. */}
-            {!empty && nudge && !hint && !oki && !turns.some((x) => x.pending) && (
+            {!empty && !guided && nudge && !hint && !oki && !turns.some((x) => x.pending) && (
               <BackingsNudgeCard
                 onAdd={() => {
                   closeNudge(false);
@@ -1772,6 +1883,7 @@ export function AssistantChat({
             )}
             {/* Мягкая продажа платной: только после подтверждённого профиля, не вместе с другой подсказкой, не чаще раза в сутки. */}
             {!initialTurns &&
+              !guided &&
               okiReady &&
               hintReady &&
               !oki &&
@@ -1785,6 +1897,7 @@ export function AssistantChat({
               )}
             {/* Вопрос про обратную связь: изредка, при тех же условиях, что и продажа; одна инициатива OKI за сессию. Точечно - про раздел, где человек только что был. */}
             {!initialTurns &&
+              !guided &&
               okiReady &&
               hintReady &&
               !oki &&
@@ -1821,7 +1934,7 @@ export function AssistantChat({
           )}
           <div className="mx-auto w-full max-w-[760px]">
             <div className="mb-1 flex min-w-0 flex-wrap items-center justify-between gap-x-2">
-              <ChatModelPicker value={aiModel} onChange={setAiModel} />
+              <ChatModelPicker mode={textMode} />
               <McpStatusBadge onOpen={() => onOpenSection?.("mcp")} />
             </div>
             {composer(false)}
