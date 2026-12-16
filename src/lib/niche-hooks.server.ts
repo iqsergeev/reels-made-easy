@@ -1,3 +1,4 @@
+import { accountAnalysisPrompt, ACCOUNT_ANALYSIS_DATA_RULE } from "./production-text-source";
 import type { ResponsesModels } from "@lovable.dev/ai-gateway";
 import { humanizeCaption, humanizeHook } from "./humanize-text";
 import { liveStyleRules, styleVariant } from "./humanize-style";
@@ -59,6 +60,7 @@ export type HookBrief = {
   lang: HookLang;
   /** Полная распаковка: боли, язык аудитории, отличия, тон. Есть - общие заготовки не подставляем. */
   unpack?: UnpackProfile | null;
+  promptContext?: string;
   /** Хуки, которые у человека уже были: не повторять и не пересказывать. */
   avoid?: string[];
 };
@@ -76,6 +78,7 @@ export function briefHooksInput(brief: HookBrief, count: number): string {
     brief.notes.length ? `Наблюдения по Instagram-профилю: ${brief.notes.join("; ")}.` : "",
     `Обращение к зрителю: ${address}.`,
     unpackPromptBlock(brief.unpack, brief.lang),
+    accountAnalysisPrompt(brief.promptContext),
   ]
     .filter(Boolean)
     .join("\n");
@@ -109,7 +112,7 @@ export async function generateBriefHooks(brief: HookBrief, count: number, option
   const language = brief.lang === "en" ? "English" : "Russian";
   const res = await generateResponse({
     model: options?.model ?? "openai/gpt-6-astra",
-    instructions: `You write on-screen hooks for the first frame of Instagram Reels / TikTok. Language: ${language}. Each hook is one punchy line that stops the scroll. Do not include a call to comment, a code word, or any "comment / напиши в комментариях" sentence: that belongs only in the post caption, not on the video. Never use an em dash or en dash (U+2013, U+2014); use a hyphen-minus "-" only. At most ${HOOK_TEXT_MAX} characters each, no hashtags, no emoji. Every hook different. ${HOOK_DIGITS_RULE} ${liveStyleRules(brief.lang)} ${styleVariant(brief.lang).line}`,
+    instructions: `You write on-screen hooks for the first frame of Instagram Reels / TikTok. Language: ${language}. Each hook is one punchy line that stops the scroll. Do not include a call to comment, a code word, or any "comment / напиши в комментариях" sentence: that belongs only in the post caption, not on the video. Never use an em dash or en dash (U+2013, U+2014); use a hyphen-minus "-" only. At most ${HOOK_TEXT_MAX} characters each, no hashtags, no emoji. Every hook different. ${HOOK_DIGITS_RULE} ${liveStyleRules(brief.lang)} ${styleVariant(brief.lang).line} ${brief.promptContext ? ACCOUNT_ANALYSIS_DATA_RULE : ""}`,
     input: briefHooksInput(brief, count),
     text: {
       format: {

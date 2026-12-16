@@ -1,3 +1,5 @@
+import { EMPTY_PRODUCTION_TEXT_NOTE, productionTextBriefInput } from "@/lib/production-text-brief";
+import { ProductionTextSource } from "./ProductionTextSource";
 import { PlanErrorNote } from "./PlanLimitCard";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -12,7 +14,7 @@ import { createReelBatch } from "@/lib/reel-batches.functions";
 import { HOOK_TEXT_MAX, codeWordCall, hookForVideo, normalizeCodeWord, optionalReward } from "@/lib/hook-text";
 import { resolveCodeWords, resolveRewards, retargetHook, type CodeWordMode } from "@/lib/code-words";
 import { CodeWordInput, CodeWordPicker, CodeWordRewardInput } from "./CodeWordPicker";
-import { cleanSubtype, type Brief } from "@/lib/cabinet-content";
+import type { Brief } from "@/lib/cabinet-content";
 import { useLang } from "@/lib/i18n";
 import { useT } from "@/lib/cabinet-i18n";
 import { ReelStylePicker } from "./ReelStylePicker";
@@ -82,22 +84,37 @@ export function HookPreview({
   /** Офферы роликов в том же режиме; пустое — оффер «на все». */
   const [rewards, setRewards] = useState<string[]>(() => clips.map(() => ""));
   const [baseHooks, setHooks] = useState<string[]>(() => clips.map(() => ""));
-  const [memorySources, setMemorySources] = useState<Record<string, string>>({});
+  const [memorySource, setMemorySource] = useState("");
+  const [memoryNote, setMemoryNote] = useState({ source: "", value: EMPTY_PRODUCTION_TEXT_NOTE });
+  const activeMemorySource = memorySource === CONFIRMED_AUTHOR_SOURCE ? memorySource
+    : selectedProductionAccount(authorAccounts ?? [], memorySource)?.id ?? "";
+  const accountId = authorAccounts === undefined ? undefined
+    : activeMemorySource && activeMemorySource !== CONFIRMED_AUTHOR_SOURCE ? activeMemorySource : null;
+  const note = memoryNote.source === activeMemorySource ? memoryNote.value : EMPTY_PRODUCTION_TEXT_NOTE;
+  const scopedInstagram = typeof accountId === "string";
+  const useCodeWords = codeWords && !scopedInstagram;
+  const wordMode = useCodeWords ? mode : "none";
+  const scopeRun = useRef({ scope: activeMemorySource, generation: 0 });
+  if (scopeRun.current.scope !== activeMemorySource)
+    scopeRun.current = { scope: activeMemorySource, generation: scopeRun.current.generation + 1 };
+  const [hooksScope, setHooksScope] = useState("");
+  const shownHooks = hooksScope === activeMemorySource ? baseHooks : [];
+
   const [memoryTitles, setMemoryTitles] = useState<Record<string, { scope: string; text: string } | undefined>>({});
   const memoryTitle = (path: string) => {
-    const source = memorySources[path] ?? "";
+    const source = activeMemorySource;
     const draft = memoryTitles[path];
     if (!draft || draft.scope !== source) return;
     if (source !== CONFIRMED_AUTHOR_SOURCE && !selectedProductionAccount(authorAccounts ?? [], source)) return;
     return draft.text;
   };
-  const hooks = clips.map(({ path }, i) => memoryTitle(path) ?? baseHooks[i] ?? "");
+  const hooks = clips.map(({ path }, i) => memoryTitle(path) ?? shownHooks[i] ?? "");
   const [loading, setLoading] = useState<number | "all" | null>("all");
   const [source, setSource] = useState<"ai" | "templates" | null>(null);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [style, setStyle] = useState<ReelStyle>("simple");
-  const effective = resolveCodeWords(mode, codeWord, words, clips.length);
+  const effective = resolveCodeWords(wordMode, codeWord, words, clips.length);
   /** Какое слово сейчас стоит в каждом хуке — чтобы менять его на новое. */
   const applied = useRef<string[]>(effective);
 
@@ -105,45 +122,41 @@ export function HookPreview({
     (word: string, perReel: string[] | null) =>
       generate({
         data: {
-          niche: brief.niche || null,
-          nicheSubtype: cleanSubtype(brief.niche, brief.nicheSubtype),
+          ...productionTextBriefInput(brief, lang, accountId, note),
           codeWord: word,
           ...(perReel ? { codeWords: perReel } : {}),
-          product: brief.product.slice(0, 200),
-          audience: brief.audience.slice(0, 200),
-          tone: brief.tone,
-          notes: brief.notes.slice(0, 5).map((n) => n.slice(0, 300)),
-          about: brief.about.slice(0, 600),
-          lang,
           count: clips.length,
         },
       }),
-    [generate, brief, clips.length, lang],
+    [generate, brief, clips.length, lang, accountId, note],
   );
 
   const regenerate = useCallback(
     async (index: number | "all", eff: string[]) => {
+      const requested = scopeRun.current.generation;
       setLoading(index);
       setMemoryTitles((current) => index === "all" ? {} : { ...current, [clips[index]!.path]: undefined });
       setError("");
       try {
-        const res = await request(normalizeCodeWord(codeWord), mode === "per_reel" ? eff : null);
-        if ("unpackRequired" in res && res.unpackRequired) {
+        const res = await request(wordMode === "none" ? "" : normalizeCodeWord(codeWord), wordMode === "per_reel" ? eff : null);
+        if (scopeRun.current.generation !== requested) return;
+        if ("error" in res && res.error) {
           setError(res.error);
           return;
         }
         setSource(res.source);
-        setHooks((current) =>
-          index === "all" ? res.hooks : current.map((h, i) => (i === index ? res.hooks[i]! : h)),
-        );
+        setHooksScope(activeMemorySource);
+        setHooks((current) => index === "all" ? res.hooks
+          : clips.map((_, i) => i === index ? res.hooks[i] ?? ""
+            : hooksScope === activeMemorySource ? current[i] ?? "" : ""));
         applied.current = index === "all" ? eff : applied.current.map((w, i) => (i === index ? eff[i]! : w));
       } catch {
-        setError(t.hooks.errGenerate);
+        if (scopeRun.current.generation === requested) setError(t.hooks.errGenerate);
       } finally {
         setLoading(null);
       }
     },
-    [request, t, mode, codeWord, clips],
+    [request, t, wordMode, codeWord, clips, activeMemorySource, hooksScope],
   );
 
   useEffect(() => {
@@ -152,18 +165,39 @@ export function HookPreview({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const changeMemorySource = (next: string) => {
+    setMemorySource(next);
+    setMemoryNote({ source: next, value: EMPTY_PRODUCTION_TEXT_NOTE });
+    setMemoryTitles({});
+    setHooks(clips.map(() => ""));
+    setHooksScope(next);
+    setSource(null);
+    setError("");
+  };
+  useEffect(() => {
+    if (memorySource && !activeMemorySource) {
+      setMemorySource("");
+      setMemoryNote({ source: "", value: EMPTY_PRODUCTION_TEXT_NOTE });
+      setMemoryTitles({});
+      setHooks(clips.map(() => ""));
+      setHooksScope("");
+      setSource(null);
+      setError("");
+    }
+  }, [memorySource, activeMemorySource, clips]);
+
   useEffect(() => () => clips.forEach((c) => URL.revokeObjectURL(c.previewUrl)), [clips]);
 
   /** Слова поменялись: меняем их во всех хуках, не дожидаясь генерации. */
   function applyWords(nextMode = mode, nextWord = codeWord, nextWords = words) {
-    const eff = resolveCodeWords(nextMode, nextWord, nextWords, clips.length);
+    const eff = resolveCodeWords(useCodeWords ? nextMode : "none", nextWord, nextWords, clips.length);
     // Снимок до обновления: функция в setHooks выполнится позже, когда ref уже новый.
     const prev = applied.current;
     setHooks((current) =>
       current.map((h, i) => (h ? retargetHook(h, prev[i] ?? eff[i]!, eff[i]!, lang, brief.tone) : h)),
     );
     applied.current = eff;
-    if (!codeWords) return eff;
+    if (!useCodeWords) return eff;
     onCodeWord({
       codeWord: nextMode === "none" ? "" : normalizeCodeWord(nextWord),
       codeWordMode: nextMode,
@@ -173,7 +207,7 @@ export function HookPreview({
   }
 
   async function confirm() {
-    const eff = resolveCodeWords(mode, codeWord, words, clips.length);
+    const eff = resolveCodeWords(wordMode, codeWord, words, clips.length);
     const final = hooks.map((h, i) => hookForVideo(memoryTitle(clips[i]!.path) === undefined
       ? retargetHook(h, applied.current[i] ?? eff[i]!, eff[i]!, lang, brief.tone)
       : h));
@@ -182,9 +216,9 @@ export function HookPreview({
     setSubmitting(true);
     setError("");
     try {
-      const word = mode === "none" ? "" : normalizeCodeWord(codeWord);
-      const gifts = resolveRewards(mode, reward, rewards, clips.length);
-      if (codeWords) {
+      const word = wordMode === "none" ? "" : normalizeCodeWord(codeWord);
+      const gifts = resolveRewards(wordMode, reward, rewards, clips.length);
+      if (useCodeWords) {
         void storeCodeWord({
           data: { ...(word ? { codeWord: word } : {}), mode, reward },
         }).catch(() => undefined);
@@ -201,8 +235,8 @@ export function HookPreview({
             ...(eff[i] ? { codeWord: eff[i] } : {}),
             ...(gifts[i] ? { codeWordReward: gifts[i] } : {}),
           })),
-          niche: brief.niche || null,
-          nicheSubtype: cleanSubtype(brief.niche, brief.nicheSubtype),
+          niche: scopedInstagram ? null : brief.niche || null,
+          nicheSubtype: productionTextBriefInput(brief, lang, accountId, note).nicheSubtype,
           lang,
         },
       });
@@ -226,10 +260,19 @@ export function HookPreview({
       <h1 className="mt-2 text-[32px] leading-tight">{title ?? t.hooks.title}</h1>
       {styles && <ReelStylePicker value={style} onChange={setStyle} disabled={submitting} />}
 
+      {authorAccounts && (
+        <div className="mt-3 max-w-[500px]">
+          <ProductionTextSource accounts={authorAccounts} source={activeMemorySource} onSource={changeMemorySource}
+            note={note} onNote={(value) => setMemoryNote({ source: activeMemorySource, value })}
+            disabled={busy} />
+        </div>
+      )}
       {styles && style === "scenario" ? (
         <ScenarioPreview
           clips={clips}
           brief={brief}
+          accountId={accountId}
+          note={note}
           onQueued={onQueued}
           onBack={onBack}
           confirmLabel={confirmLabel}
@@ -238,7 +281,7 @@ export function HookPreview({
       ) : (
       <>
       <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-end">
-        {codeWords && (
+        {useCodeWords && (
         <CodeWordPicker
           mode={mode}
           word={codeWord}
@@ -319,26 +362,26 @@ export function HookPreview({
               onChange={(e) => {
                 const text = e.target.value;
                 if (memoryTitle(clip.path) !== undefined)
-                  setMemoryTitles((cur) => ({ ...cur, [clip.path]: { scope: memorySources[clip.path]!, text } }));
-                else setHooks((cur) => cur.map((h, j) => (j === i ? text : h)));
+                  setMemoryTitles((cur) => ({ ...cur, [clip.path]: { scope: activeMemorySource, text } }));
+                else {
+                  setHooksScope(activeMemorySource);
+                  setHooks((cur) => clips.map((_, j) => j === i ? text : hooksScope === activeMemorySource ? cur[j] ?? "" : ""));
+                }
               }}
               className="text-sm"
             />
-            {authorAccounts && (
+            {authorAccounts && activeMemorySource && (
               <ProductionVideoMemory
                 accounts={authorAccounts}
                 format="hook"
-                value={memorySources[clip.path] ?? ""}
-                onChange={(scope) => {
-                  setMemorySources((cur) => ({ ...cur, [clip.path]: scope }));
-                  setMemoryTitles((cur) => ({ ...cur, [clip.path]: undefined }));
-                }}
+                value={activeMemorySource}
+                showPicker={false}
                 disabled={submitting || loading === "all" || loading === i}
                 edited={hooks[i] ?? ""}
                 onDraft={(scope, text) => setMemoryTitles((cur) => ({ ...cur, [clip.path]: { scope, text } }))}
               />
             )}
-            {mode === "per_reel" && (
+            {wordMode === "per_reel" && (
               <div className="grid gap-2">
                 <CodeWordInput
                   index={i}

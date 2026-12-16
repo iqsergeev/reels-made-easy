@@ -93,16 +93,46 @@ describe("HookPreview in the new-user funnel", () => {
       { id: "garden", platform: "instagram", username: "garden" },
     ]);
     await waitFor(() => expect(screen.getAllByText("Первый хук").length).toBeGreaterThan(0));
+    const picker = screen.getByTestId("production-author-account");
+    fireEvent.change(picker, { target: { value: "coffee" } });
+    expect(generate).toHaveBeenCalledTimes(1);
     const box = screen.getAllByTestId("production-video-memory")[0]!;
     fireEvent.click(box.querySelector("summary")!);
-    const picker = within(box).getByTestId("production-author-account");
-    fireEvent.change(picker, { target: { value: "coffee" } });
     fireEvent.click(within(box).getByTestId("production-video-memory-prepare"));
     await waitFor(() => expect((document.getElementById("hook-0") as HTMLTextAreaElement).value).toBe("Из разбора кофейни"));
-    expect((document.getElementById("hook-1") as HTMLTextAreaElement).value).toBe("Второй хук");
+    expect((document.getElementById("hook-1") as HTMLTextAreaElement).value).toBe("");
     expect(queue).not.toHaveBeenCalled();
     fireEvent.change(picker, { target: { value: "garden" } });
-    expect((document.getElementById("hook-0") as HTMLTextAreaElement).value).toBe("Первый хук");
+    expect((document.getElementById("hook-0") as HTMLTextAreaElement).value).toBe("");
+    expect(generate).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: /Перегенерировать все/i }));
+    await waitFor(() => expect(generate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ accountId: "garden" }) }),
+    ));
+  });
+
+  it("does not save or queue global topic, code words or rewards for a selected Instagram", async () => {
+    const { onCodeWord, onQueued } = renderPreview(true, vi.fn(), vi.fn(), [
+      { id: "coffee", platform: "instagram", username: "coffee" },
+    ]);
+    await waitFor(() => expect(screen.getAllByText("Первый хук").length).toBeGreaterThan(0));
+    fireEvent.change(screen.getByTestId("production-author-account"), { target: { value: "coffee" } });
+    expect(screen.queryByText("Кодовое слово")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Перегенерировать все/i }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /Собрать видео/i })).not.toBeDisabled());
+    expect(generate).toHaveBeenLastCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ accountId: "coffee", codeWord: "", niche: null, nicheSubtype: "" }),
+    }));
+    fireEvent.click(screen.getByRole("button", { name: /Собрать видео/i }));
+    await waitFor(() => expect(onQueued).toHaveBeenCalled());
+    const [[{ data }]] = queue.mock.calls as unknown as [[{ data: { niche: string | null; nicheSubtype: string; assets: Record<string, unknown>[] } }]];
+    expect(data).toMatchObject({ niche: null, nicheSubtype: "" });
+    for (const asset of data.assets) {
+      expect(asset).not.toHaveProperty("codeWord");
+      expect(asset).not.toHaveProperty("codeWordReward");
+    }
+    expect(save).not.toHaveBeenCalled();
+    expect(onCodeWord).not.toHaveBeenCalled();
   });
 
 });

@@ -1268,7 +1268,7 @@ export const ru = {
     uploadMore: "Загрузить ещё",
     uploading: (p: number) => `Загружаем видео… ${p}%`,
     uploadError: "Не получилось загрузить видео. Попробуй ещё раз.",
-    videoOnly: "Нужно видео: MP4 или MOV.",
+    videoOnly: "Нужно видео: MP4, MOV или WebM.",
     loadError: "Не удалось загрузить подложки.",
     retry: "Повторить",
     countLine: (n: number) => `Подложки для видео: ${n}`,

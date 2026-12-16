@@ -1,5 +1,6 @@
+import { productionTextBriefInput, type ProductionTextNote } from "@/lib/production-text-brief";
 import { PlanErrorNote } from "./PlanLimitCard";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { LoaderCircle, RefreshCw, Sparkles } from "lucide-react";
 import { Button, cabinetCtaClass, cabinetCtaLgClass, cabinetStickyBarClass } from "@/components/ui/button";
@@ -10,11 +11,12 @@ import { createReelBatch } from "@/lib/reel-batches.functions";
 import { generateScenarioPreview } from "@/lib/scenario-reels.functions";
 import { SCENARIO_CAPTION_MAX, SCENARIO_HOOK_MAX, finalizeScenarioHook } from "@/lib/scenario-reels";
 import { sanitizeDashes } from "@/lib/hook-text";
-import { cleanSubtype, type Brief } from "@/lib/cabinet-content";
+import type { Brief } from "@/lib/cabinet-content";
 import { useLang } from "@/lib/i18n";
 import { useT } from "@/lib/cabinet-i18n";
 
 type Item = { hook: string; caption: string };
+const emptyItems = (clips: UploadedClip[]): Item[] => clips.map(() => ({ hook: "", caption: "" }));
 
 /**
  * «Сценарные ролики»: на каждую подложку - придуманная история клиента из ниши.
@@ -24,6 +26,8 @@ type Item = { hook: string; caption: string };
 export function ScenarioPreview({
   clips,
   brief,
+  accountId,
+  note,
   onQueued,
   onBack,
   confirmLabel,
@@ -31,6 +35,8 @@ export function ScenarioPreview({
 }: {
   clips: UploadedClip[];
   brief: Brief;
+  accountId?: string | null | undefined;
+  note?: ProductionTextNote;
   onQueued: () => void;
   onBack: () => void;
   confirmLabel?: string | undefined;
@@ -40,30 +46,29 @@ export function ScenarioPreview({
   const t = useT();
   const generate = useServerFn(generateScenarioPreview);
   const queueBatch = useServerFn(createReelBatch);
-  const [items, setItems] = useState<Item[]>(() => clips.map(() => ({ hook: "", caption: "" })));
-  const [loading, setLoading] = useState<number | "all" | null>("all");
-  const [error, setError] = useState("");
+  const [state, setItems] = useState(() => ({ accountId, items: emptyItems(clips) }));
+  const items = state.accountId === accountId ? state.items : emptyItems(clips);
+  const scope = useRef({ accountId, generation: 0 });
+  if (scope.current.accountId !== accountId)
+    scope.current = { accountId, generation: scope.current.generation + 1 };
+  const [loading, setLoading] = useState<number | "all" | null>(typeof accountId === "string" ? null : "all");
+  const [failure, setFailure] = useState({ accountId, error: "" });
+  const error = failure.accountId === accountId ? failure.error : "";
   const [submitting, setSubmitting] = useState(false);
 
   const base = useCallback(
     () => ({
-      niche: brief.niche || null,
-      nicheSubtype: cleanSubtype(brief.niche, brief.nicheSubtype),
-      product: brief.product.slice(0, 200),
-      audience: brief.audience.slice(0, 200),
-      tone: brief.tone,
-      notes: brief.notes.slice(0, 5).map((n) => n.slice(0, 300)),
-      about: brief.about.slice(0, 600),
-      lang,
+      ...productionTextBriefInput(brief, lang, accountId, note),
       count: clips.length,
     }),
-    [brief, lang, clips.length],
+    [brief, lang, clips.length, accountId, note],
   );
 
   const regenerate = useCallback(
     async (index: number | "all") => {
+      const requested = scope.current.generation;
       setLoading(index);
-      setError("");
+      setFailure({ accountId, error: "" });
       try {
         const res = await generate({
           data:
@@ -71,33 +76,31 @@ export function ScenarioPreview({
               ? base()
               : { ...base(), index, avoid: items.filter((_, i) => i !== index).map((it) => it.hook).filter(Boolean) },
         });
+        if (scope.current.generation !== requested) return;
         if (!res.ok) {
-          setError(res.error);
+          setFailure({ accountId, error: res.error });
           return;
         }
-        setItems((cur) =>
-          index === "all"
-            ? clips.map((_, i) => res.items[i] ?? cur[i] ?? { hook: "", caption: "" })
-            : cur.map((it, i) => (i === index ? res.items[0] ?? it : it)),
-        );
+        setItems({ accountId, items: items.map((item, i) => index === "all"
+          ? res.items[i] ?? item : i === index ? res.items[0] ?? item : item) });
       } catch {
-        setError(t.hooks.scenarioErr);
+        if (scope.current.generation === requested) setFailure({ accountId, error: t.hooks.scenarioErr });
       } finally {
         setLoading(null);
       }
     },
-    [generate, base, items, clips, t],
+    [generate, base, items, t, accountId],
   );
 
   useEffect(() => {
-    void regenerate("all");
-    // Истории пишем один раз при открытии вида.
+    if (typeof accountId !== "string") void regenerate("all");
+    // Исходный автозапуск старого просмотра сохраняется; выбранный IG требует явного нажатия.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function confirm() {
     setSubmitting(true);
-    setError("");
+    setFailure({ accountId, error: "" });
     try {
       const result = await queueBatch({
         data: {
@@ -110,18 +113,18 @@ export function ScenarioPreview({
             hookText: finalizeScenarioHook(items[i]!.hook),
             scenarioCaption: sanitizeDashes(items[i]!.caption).trim(),
           })),
-          niche: brief.niche || null,
-          nicheSubtype: cleanSubtype(brief.niche, brief.nicheSubtype),
+          niche: base().niche,
+          nicheSubtype: base().nicheSubtype,
           lang,
         },
       });
       if (!result.ok) {
-        setError(t.serverError(result.error));
+        setFailure({ accountId, error: t.serverError(result.error) });
         return;
       }
       onQueued();
     } catch {
-      setError(t.hooks.errStart);
+      setFailure({ accountId, error: t.hooks.errStart });
     } finally {
       setSubmitting(false);
     }
@@ -171,7 +174,7 @@ export function ScenarioPreview({
                 maxLength={SCENARIO_HOOK_MAX}
                 rows={5}
                 disabled={writing}
-                onChange={(e) => setItems((cur) => cur.map((it, j) => (j === i ? { ...it, hook: e.target.value } : it)))}
+                onChange={(e) => setItems({ accountId, items: items.map((it, j) => j === i ? { ...it, hook: e.target.value } : it) })}
                 className="text-sm"
               />
               <details className="rounded-md border border-border px-2 py-1.5">
@@ -182,7 +185,7 @@ export function ScenarioPreview({
                   maxLength={SCENARIO_CAPTION_MAX}
                   rows={12}
                   disabled={writing}
-                  onChange={(e) => setItems((cur) => cur.map((it, j) => (j === i ? { ...it, caption: e.target.value } : it)))}
+                  onChange={(e) => setItems({ accountId, items: items.map((it, j) => j === i ? { ...it, caption: e.target.value } : it) })}
                   className="mt-2 text-[13px]"
                 />
               </details>

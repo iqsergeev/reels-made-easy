@@ -1,4 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { productionTextAccountId } from "./production-text-source";
 import { z } from "zod";
 import { NICHE_IDS } from "./cabinet-content";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -6,6 +8,7 @@ import { ABOUT_MAX } from "./brief-infer";
 import { SCENARIO_HOOK_MAX } from "./scenario-reels";
 
 const input = z.object({
+  accountId: productionTextAccountId,
   niche: z.enum(NICHE_IDS).nullable(),
   nicheSubtype: z.string().max(200).default(""),
   product: z.string().max(200).default(""),
@@ -30,29 +33,22 @@ export const generateScenarioPreview = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => input.parse(d))
   .handler(async ({ data, context }): Promise<ScenarioPreviewResult> => {
     // Полная распаковка обязательна для сценариев (0050). Нет миграции или сбой - не блокируем.
-    const { requireUnpack, requireCabinet, loadUnpackProfile, loadRecentHooks, hooksForPrompt } =
+    const { requireUnpack, requireCabinet } =
       await import("./unpack.server");
     // Сценарии в Студии - только когда экспресс-распаковка пройдена целиком.
     const blocked =
       (await requireUnpack(context.userId, data.lang)) ??
       (await requireCabinet(context.userId, data.lang));
     if (blocked) return blocked;
-    const [unpack, recent] = await Promise.all([
-      loadUnpackProfile(context.userId),
-      loadRecentHooks(context.userId),
-    ]);
-    // Ник для «❤️ Подпишись @…»: только подключённый Instagram (0013). Нет колонки или аккаунта - без @.
-    let handle = "";
-    try {
-      const { data: row } = await context.supabase
-        .from("profiles")
-        .select("instagram_username")
-        .eq("user_id", context.userId)
-        .maybeSingle();
-      handle = String((row as { instagram_username?: string | null } | null)?.instagram_username ?? "").replace(/^@+/, "").trim();
-    } catch {
-      handle = "";
-    }
+    const { loadProductionTextContext, productionTextContextError } =
+      await import("./production-text-context.server");
+    const scoped = await loadProductionTextContext(
+      context.supabase as unknown as SupabaseClient, context.userId, data, "script",
+      { history: true, handle: true },
+    );
+    const error = productionTextContextError(scoped, data.lang);
+    if (error) return { ok: false, error };
+    const { unpack, handle, history, promptContext } = scoped;
     const brief = {
       niche: data.niche,
       nicheSubtype: data.nicheSubtype,
@@ -64,7 +60,9 @@ export const generateScenarioPreview = createServerFn({ method: "POST" })
       lang: data.lang,
       handle,
       unpack,
-      history: hooksForPrompt(recent),
+      history,
+      promptContext,
+      productionExample: true,
     };
     try {
       const { generateScenarioItem, generateScenarioItems } = await import("./scenario-reels.server");

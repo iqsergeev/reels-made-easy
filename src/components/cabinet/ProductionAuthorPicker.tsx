@@ -10,12 +10,14 @@ export function ProductionAuthorPicker({
   onChange,
   disabled,
   includeOwnAuthor = false,
+  noneLabel,
 }: {
   accounts: readonly ChatAccount[];
   value: string;
   onChange: (id: string) => void;
   disabled?: boolean;
   includeOwnAuthor?: boolean;
+  noneLabel?: string;
 }) {
   const { lang } = useLang();
   const en = lang === "en";
@@ -32,7 +34,7 @@ export function ProductionAuthorPicker({
         onChange={(event) => onChange(event.target.value)}
         disabled={disabled}
       >
-        <option value="">{en ? "Do not use" : "Не использовать"}</option>
+        <option value="">{noneLabel ?? (en ? "Do not use" : "Не использовать")}</option>
         {includeOwnAuthor && <option value={CONFIRMED_AUTHOR_SOURCE}>{en ? "My confirmed author profile" : "Мой подтверждённый профиль автора"}</option>}
         {instagram.map((account) => (
           <option key={account.id} value={account.id}>

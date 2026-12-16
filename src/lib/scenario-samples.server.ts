@@ -1,3 +1,4 @@
+import { accountAnalysisPrompt, ACCOUNT_ANALYSIS_DATA_RULE } from "./production-text-source";
 /**
  * «Сценарные ролики» по образцам (1.168): база образцов, обновление из таблицы владельца,
  * распознавание текста с кадра, генерация 3 абзацев + описания и выбор трека для воркера.
@@ -9,6 +10,7 @@ import type { ResponsesModels } from "@lovable.dev/ai-gateway";
 import type { HookLang } from "./cabinet-content";
 import { nicheForPrompt } from "./niche-profile";
 import { unpackPromptBlock, type UnpackProfile } from "./unpack";
+import { hasIllustrativeScenarioStart, ILLUSTRATIVE_SCENARIO_RULE } from "./scenario-example";
 import {
   SCENARIO_COLLECT_ATTEMPTS,
   SCENARIO_COPY_RUN,
@@ -90,6 +92,9 @@ export type SampleScenarioBrief = {
   lang: HookLang;
   handle?: string | null;
   unpack?: UnpackProfile | null;
+  promptContext?: string;
+  /** Workshop UI only: text must read as an example, not the author’s case. */
+  productionExample?: boolean;
   /** Уже написанные тексты: не повторяем сюжеты. */
   avoid?: string[];
 };
@@ -136,8 +141,13 @@ export function sampleScenarioPrompt(
     brief.product && `Что продаёт автор: ${brief.product}.`,
     brief.audience && `Для кого: ${brief.audience}.`,
     brief.notes.length ? `Наблюдения по профилю: ${brief.notes.join("; ")}.` : "",
-    personal ? "Это личный блог: история из жизни автора, без клиентов, договоров и продаж." : "",
+    personal
+      ? brief.productionExample
+        ? "Это личный блог: условная повседневная ситуация, а не случай автора; без клиентов и продаж."
+        : "Это личный блог: история из жизни автора, без клиентов, договоров и продаж."
+      : "",
     unpackPromptBlock(brief.unpack, brief.lang),
+    accountAnalysisPrompt(brief.promptContext),
     handle ? `Ник для призыва подписаться: @${handle}.` : "Ника нет: призыв подписаться без @.",
   ]
     .filter(Boolean)
@@ -150,13 +160,19 @@ export function sampleScenarioPrompt(
     `- Образцы (${samples.length} шт., только как пример структуры и ритма, содержание брать нельзя):\n\n${examplesBlock(samples)}`,
     "",
     "НА ПОДЛОЖКЕ - РОВНО 3 АБЗАЦА",
-    `Абзац 1 - завязка и конфликт. ${p1.target[0]}-${p1.target[1]} символов, максимум ${p1.max}. 2-3 предложения, прошедшее время, первое лицо, род как у автора. Место и свидетели (при всех, за столом, на планёрке, при клиентах), близкий человек или долгие отношения с числом лет, факт против обвинения или ожидания, резкая реплика героя прямой речью в «ёлочках».`,
+    brief.productionExample
+      ? `Абзац 1 - завязка и конфликт. ${p1.target[0]}-${p1.target[1]} символов, максимум ${p1.max}. Начни с «Представь:» или «Допустим,». Условный герой, узнаваемая ситуация и простая деталь; не пиши от первого лица автора и не придумывай точные суммы, годы, цитаты или результаты.`
+      : `Абзац 1 - завязка и конфликт. ${p1.target[0]}-${p1.target[1]} символов, максимум ${p1.max}. 2-3 предложения, прошедшее время, первое лицо, род как у автора. Место и свидетели (при всех, за столом, на планёрке, при клиентах), близкий человек или долгие отношения с числом лет, факт против обвинения или ожидания, резкая реплика героя прямой речью в «ёлочках».`,
     `Абзац 2 - молчаливая реакция другой стороны. ${p2.target[0]}-${p2.target[1]} символов, максимум ${p2.max}, 1 предложение: действие вместо слов, без объяснений.`,
     `Абзац 3 - обрыв. ${p3.target[0]}-${p3.target[1]} символов, максимум ${p3.max}, 1 предложение, кончается тремя точками «...»: маркер времени (а через неделю, а утром), новый человек или деталь, намёк, что герой ошибся. Ответа не давать.`,
     "",
     "ОПИСАНИЕ (ПОДПИСЬ) - 1200-1900 символов, ориентир 1500",
-    "1. ЗАГОЛОВОК КАПСОМ: 1-2 предложения до 200 символов, пересказ зацепки другими словами.",
-    "2. Пять блоков 1️⃣ 2️⃣ 3️⃣ 4️⃣ 5️⃣, короткие абзацы по 1-3 предложения, реплики отдельными строками в «ёлочках»: 1️⃣ сцена подробно; 2️⃣ эскалация, фраза с подложки, молчание другой стороны; 3️⃣ сдвиг, новая информация; 4️⃣ раскрытие, что было на самом деле; 5️⃣ итог.",
+    brief.productionExample
+      ? "1. ЗАГОЛОВОК КАПСОМ: начни с «ПРЕДСТАВЬ:» или «ДОПУСТИМ,» и сохрани условный характер ситуации. До 200 символов."
+      : "1. ЗАГОЛОВОК КАПСОМ: 1-2 предложения до 200 символов, пересказ зацепки другими словами.",
+    brief.productionExample
+      ? "2. Пять блоков 1️⃣ 2️⃣ 3️⃣ 4️⃣ 5️⃣ по 1-3 предложения: условная ситуация, выбор, поворот и полезный шаг. Не выдавай её за реальный случай автора или клиента."
+      : "2. Пять блоков 1️⃣ 2️⃣ 3️⃣ 4️⃣ 5️⃣, короткие абзацы по 1-3 предложения, реплики отдельными строками в «ёлочках»: 1️⃣ сцена подробно; 2️⃣ эскалация, фраза с подложки, молчание другой стороны; 3️⃣ сдвиг, новая информация; 4️⃣ раскрытие, что было на самом деле; 5️⃣ итог.",
     "3. МОРАЛЬ КАПСОМ: 1 предложение до 150 символов - позиция автора в его направлении.",
     "4. Вопрос к зрителю на «ты»: «А у тебя было такое?», «А ты бы так смог?» (свои слова, не копируй).",
     `5. Призыв подписаться на «ты»${handle ? ` с ником @${handle}` : ""} и одной фразой, о чём блог.`,
@@ -165,9 +181,13 @@ export function sampleScenarioPrompt(
     "- Обращение к зрителю только на «ты». Хэштеги не ставь.",
     variant ? `- ${variant.line}` : "",
     "- Капсом только заголовок и мораль. На подложке капс не используй, кроме одного слова-усилителя.",
-    "- История принадлежит направлению автора: его клиенты, коллеги, команда, семья, ситуации из памяти.",
+    brief.productionExample
+      ? "- Данные разбора и брифа задают тему и аудиторию, а не подтверждают опыт. Если фактов мало, покажи типичную задачу и полезный шаг без точных чисел и цитат."
+      : "- История принадлежит направлению автора: его клиенты, коллеги, команда, семья, ситуации из памяти.",
     "- Не выдумывай регалии, дипломы, количество клиентов, доходы и результаты, которых нет в памяти. Не обещай результат зрителю.",
-    "- Новые люди, места, суммы, реплики и развязка. Без оскорблений, насилия, интимных подробностей и реальных публичных людей.",
+    brief.productionExample
+      ? "- Не добавляй реальные имена, места и деньги. Без оскорблений, насилия и интимных подробностей."
+      : "- Новые люди, места, суммы, реплики и развязка. Без оскорблений, насилия, интимных подробностей и реальных публичных людей.",
     avoid.length ? `- Не повторяй эти сюжеты: ${avoid.join(" | ")}` : "",
     "",
     'ВЫХОД - строго JSON: {"paragraphs": ["абзац 1", "абзац 2", "абзац 3"], "caption": "описание целиком с переносами строк"}',
@@ -233,12 +253,16 @@ export async function generateSampleScenario(
   const attempts = Math.max(1, options?.attempts ?? 4);
   // Вариант стиля свой у каждого текста: ритм и лексика не сходятся в один шаблон.
   const input = sampleScenarioPrompt(brief, samples, styleVariant("ru"));
+  const instructions = brief.productionExample
+    ? INSTRUCTIONS.replace("короткая история от первого лица", "явно условная ситуация, не от лица автора") + " " + ILLUSTRATIVE_SCENARIO_RULE
+    : INSTRUCTIONS;
   let lastProblem = "";
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     const extra = lastProblem ? `\n\nПрошлый вариант отклонён: ${lastProblem}. Напиши заново.` : "";
     let text = "";
     try {
-      text = await askModel(INSTRUCTIONS, input + extra, options);
+      const system = brief.promptContext ? instructions + " " + ACCOUNT_ANALYSIS_DATA_RULE : instructions;
+      text = await askModel(system, input + extra, options);
     } catch (e) {
       if (options?.signal?.aborted || attempt === attempts - 1) throw e;
       continue;
@@ -254,6 +278,12 @@ export async function generateSampleScenario(
       fitParagraph(p, SCENARIO_PARAGRAPH_LIMITS[i]!.max),
     );
     const caption = cleanScenarioCaption(parsed.caption);
+    // The sample writer currently returns Russian in both locales. Validate the text it actually writes.
+    if (brief.productionExample &&
+        (!hasIllustrativeScenarioStart(paragraphs[0] ?? "", "ru") || !hasIllustrativeScenarioStart(caption, "ru"))) {
+      lastProblem = "в начале подложки и описания должно быть «Представь:» или «Допустим,»";
+      continue;
+    }
     const problems = [
       ...scenarioParagraphProblems(paragraphs),
       ...scenarioCaptionProblems(caption),
@@ -298,6 +328,7 @@ export function briefContext(brief: SampleScenarioBrief): string {
     brief.audience,
     ...brief.notes,
     unpackPromptBlock(brief.unpack, brief.lang),
+    brief.promptContext ?? "",
   ].join(" ");
 }
 

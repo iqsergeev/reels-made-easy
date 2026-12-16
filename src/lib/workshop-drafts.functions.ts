@@ -259,6 +259,8 @@ const addSchema = z.object({
     .max(WORKSHOP_ADD_MAX),
   /** «Собрать» с автопринятием: заготовки уйдут в сборку сами, даже если страницу перезагрузят (0082). */
   buildRequested: z.boolean().optional(),
+  /** Scoped manual texts do not get global descriptions/CTA after creation. */
+  skipAutofill: z.boolean().optional(),
 });
 
 export type WorkshopMutationResult =
@@ -301,6 +303,7 @@ export const addWorkshopDrafts = createServerFn({ method: "POST" })
       hook_text: cleanHookText(it.hookText),
       caption: cleanCaption(it.caption),
       ...cleanDraftPatch({ codeWord: it.codeWord, reward: it.reward }),
+      ...(data.skipAutofill ? { autofill_done: true } : {}),
       ...textStyleColumn(it.textStyle, "simple"),
     }));
     const requested = data.buildRequested ? { build_requested_at: new Date().toISOString() } : {};
