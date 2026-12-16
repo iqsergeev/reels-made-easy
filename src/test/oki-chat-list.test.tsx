@@ -34,13 +34,17 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-describe("список «Твои чаты» (несколько диалогов OKI)", () => {
+describe("список «Мои чаты» (несколько диалогов OKI)", () => {
   it("показывает диалоги в порядке сервера, пустое название - «Новый чат»", async () => {
     list.mockResolvedValue({ available: true, activeId: items[0]!.id, items });
     view();
     const rows = await screen.findAllByTestId("oki-chat-list-item");
     expect(rows.map((r) => r.textContent)).toEqual(["Как подключить Instagram", "Новый чат"]);
     expect(rows[0]!.getAttribute("data-active")).toBe("true");
+    expect(screen.getByTestId("oki-chat-list-heading")).toHaveTextContent("Мои чаты");
+    for (const row of rows) {
+      expect(row).toHaveClass("h-9", "w-full", "text-[13px]");
+    }
   });
 
   it("заголовок прокручивает к первому чату, не открывая диалог", async () => {

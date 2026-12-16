@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.494",
+    date: "2026-12-16",
+    bullets: {
+      ru: [
+        "В «Новом чате» главное теперь поле ввода. Примеры запросов печатаются, пока ты не начал писать.",
+        "Кнопки «Разобрать аккаунт» и «Что ты умеешь?» помогают начать. Справка открывается прямо в чате.",
+        "В меню теперь «Мои чаты»: подписи диалогов стали компактнее, а размер кнопок не изменился.",
+      ],
+      en: [
+        "New Chat puts the message field first. Example prompts type out until you start writing.",
+        "Use Analyze an account or What can you do? to get started. The guide opens right in the chat.",
+        "The sidebar now says My chats, with smaller titles and the same tap targets.",
+      ],
+    },
+  },
+  {
     version: "1.493",
     date: "2026-12-16",
     bullets: {

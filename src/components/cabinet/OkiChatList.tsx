@@ -198,7 +198,7 @@ export function OkiChatList({
                   data-testid="oki-chat-list-item"
                   data-active={it.active ? "true" : "false"}
                   className={cn(
-                    "flex h-9 w-full min-w-0 cursor-pointer items-center gap-2 rounded-xl py-0 pl-3 pr-10 text-left text-[14px] text-[var(--side-text)] transition-colors hover:bg-[var(--side-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "flex h-9 w-full min-w-0 cursor-pointer items-center gap-2 rounded-xl py-0 pl-3 pr-10 text-left text-[13px] text-[var(--side-text)] transition-colors hover:bg-[var(--side-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     current && "bg-[var(--side-active)]",
                     busyId === it.id && "opacity-60",
                   )}
