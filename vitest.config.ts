@@ -8,7 +8,7 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
-    include: ["src/**/*.{test,spec}.{ts,tsx}", "worker/**/*.test.mjs"],
+    include: ["src/**/*.{test,spec}.{ts,tsx}", "worker/**/*.test.mjs", "ops/daily-scripts-canary/tick.test.mjs"],
   },
   resolve: {
     alias: { "@": path.resolve(__dirname, "./src") },

@@ -8,6 +8,7 @@ import type { GatewayCall } from "./ai-models";
 import { selectedDailyTopics } from "./daily-script-topics";
 import { buildDailyModelRequest, type DailyModelRequest } from "./daily-script-model.server";
 import { dailyBatchKey, dailyPrompt, presentDailyScripts, type DailyScript } from "./daily-scripts";
+import { DAILY_CANARY_MODEL } from "./daily-script-canary-policy";
 
 const uuid = z.string().uuid();
 const jobs = z
@@ -47,7 +48,7 @@ type Dependencies = {
   enabled?: boolean;
   schedulerToken?: string;
   provider?: {
-    mode: "sandbox";
+    mode: "sandbox" | "metered-xai";
     model: GatewayCall;
     dispatch: (request: DailyModelRequest, key: string) => Promise<string>;
   };
@@ -67,14 +68,22 @@ function response(status: number, body: Record<string, string | number>) {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }
 
-/** Scheduler entry point, not mounted. Never takes user, account or model input from HTTP. */
+/** Authenticate before opening the elevated data connection. */
+export function dailyScriptTickFailure(request: Request, password: string): Response | null {
+  if (request.method !== "POST") return response(405, { state: "method_not_allowed" });
+  if (!authentic(request, password)) return response(401, { state: "unauthorized" });
+  if (request.body !== null) return response(400, { state: "unexpected_body" });
+  return null;
+}
+
+/** Scheduler core. Never takes user, account or model input from HTTP. */
 export function createDailyScriptWorker(deps: Dependencies) {
   const { provider, authorize, schedulerToken } = deps;
   const configured =
     deps.enabled === true &&
-    provider?.mode === "sandbox" &&
-    provider.model?.surface === "responses" &&
-    /^sandbox\/[a-z0-9._-]{1,60}$/u.test(provider.model.model) &&
+    provider?.model?.surface === "responses" &&
+    ((provider.mode === "sandbox" && /^sandbox\/[a-z0-9._-]{1,60}$/u.test(provider.model.model)) ||
+      (provider.mode === "metered-xai" && provider.model.model === DAILY_CANARY_MODEL)) &&
     typeof provider.dispatch === "function" &&
     typeof authorize === "function" &&
     typeof schedulerToken === "string" &&
@@ -179,9 +188,8 @@ export function createDailyScriptWorker(deps: Dependencies) {
 
   return async (request: Request): Promise<Response> => {
     if (!configured) return response(503, { state: "disabled" });
-    if (request.method !== "POST") return response(405, { state: "method_not_allowed" });
-    if (!authentic(request, schedulerToken!)) return response(401, { state: "unauthorized" });
-    if (request.body !== null) return response(400, { state: "unexpected_body" });
+    const rejection = dailyScriptTickFailure(request, schedulerToken!);
+    if (rejection) return rejection;
     try {
       const claimed = await rpc("claim_daily_script_jobs", {});
       if (claimed === null) return response(503, { state: "disabled" });

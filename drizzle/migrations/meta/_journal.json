@@ -694,6 +694,13 @@
       "when": 1795034000104,
       "tag": "0104_daily_script_scheduler",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1795034000106,
+      "tag": "0106_daily_script_canary_budget",
+      "breakpoints": true
     }
   ]
 }

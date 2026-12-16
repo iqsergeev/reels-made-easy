@@ -27,11 +27,12 @@ export const getDailyScriptFeed = createServerFn({ method: "POST" })
   .inputValidator((v: unknown) => readDailyScope.parse(v))
   .handler(async ({ data, context }): Promise<DailyFeed | null> => {
     if (process.env["XREELS_DAILY_SCRIPTS_UI"] !== "true") return null;
-    const { readDailyFeed, stagedDailyScriptGate } = await import("./daily-script-feed.server");
+    const { readDailyFeed } = await import("./daily-script-feed.server");
+    const { dailyScriptCanaryGate } = await import("./daily-script-canary.server");
     return readDailyFeed(
       context.supabase as unknown as SupabaseClient,
       { userId: context.userId, accountId: data.accountId },
-      stagedDailyScriptGate,
+      dailyScriptCanaryGate,
     );
   });
 
@@ -40,14 +41,14 @@ export const setDailyScriptSettings = createServerFn({ method: "POST" })
   .inputValidator((v: unknown) => dailyChange.parse(v))
   .handler(async ({ data, context }): Promise<boolean> => {
     if (process.env["XREELS_DAILY_SCRIPTS_UI"] !== "true") return false;
-    const { changeDailySettings, stagedDailyScriptGate } =
-      await import("./daily-script-feed.server");
+    const { changeDailySettings } = await import("./daily-script-feed.server");
+    const { dailyScriptCanaryGate } = await import("./daily-script-canary.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     return changeDailySettings(
       context.supabase as unknown as SupabaseClient,
       supabaseAdmin as unknown as SupabaseClient,
       context.userId,
       data,
-      stagedDailyScriptGate,
+      dailyScriptCanaryGate,
     );
   });

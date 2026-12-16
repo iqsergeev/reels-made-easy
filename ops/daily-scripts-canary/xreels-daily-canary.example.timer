@@ -1,0 +1,11 @@
+[Unit]
+Description=Check xReels canary queue every 15 minutes (not installed)
+
+[Timer]
+OnCalendar=*-*-* *:00/15:00 UTC
+Persistent=false
+AccuracySec=30s
+Unit=xreels-daily-canary.service
+
+[Install]
+WantedBy=timers.target
