@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.492",
+    date: "2026-12-16",
+    bullets: {
+      ru: ["Если свежий разбор недоступен, OKI показывает прошлый или предлагает три черновых хука по описанию продукта."],
+      en: ["If a fresh analysis is unavailable, OKI shows the previous one or suggests three draft hooks based on your product description."],
+    },
+  },
+  {
     version: "1.491",
     date: "2026-12-16",
     bullets: {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { chatAccountAnalysis, type AnalysisDeps } from "@/lib/account-analysis.server";
-import { waitForChatAccountAnalysis, type ChatAnalysisInput } from "@/lib/chat-account-analysis";
+import { localProductHookAnswer, productHookDraft, waitForChatAccountAnalysis, type ChatAnalysisInput } from "@/lib/chat-account-analysis";
 
 const NOW = new Date("2026-12-15T12:00:00Z");
 const selectedId = "selected-ig";
@@ -186,6 +186,56 @@ describe("selected account chat analysis", () => {
     expect(f.rpc).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { error: "ai_402", kind: "model" },
+    { error: "ai_402", kind: "billing_unavailable" },
+  ])("returns an explicit safe billing cause for $kind without re-claiming the recent job", async ({ error, kind }) => {
+    const f = fixture({ social_accounts: linked, account_analyses: [{
+      ...report(selectedId, "failed", 6_000),
+      error, brand_profile: null, updated_at: NOW.toISOString(),
+      stats: { run: { fail: { kind, step: "llm", message: "private-support-detail", at: NOW.toISOString() } } },
+    }] });
+    const expected = { accountId: selectedId, state: "failed", reason: "billing_unavailable" };
+    expect(await f.run("status")).toEqual(expected);
+    expect(await f.run("start")).toEqual(expected);
+    expect(f.ownKey).not.toHaveBeenCalled();
+    expect(f.deps.workspace).not.toHaveBeenCalled();
+    expect(f.rpc).not.toHaveBeenCalled();
+    expect(f.callModel).not.toHaveBeenCalled();
+  });
+
+  it("returns only an actual previous report of the selected account with its original date, not partial work", async () => {
+    const former = report(selectedId, "failed", 26 * 60 * 60_000);
+    const f = fixture({ social_accounts: linked, account_analyses: [
+      { ...report(firstId), brand_profile: "Другой аккаунт" },
+      { ...former, error: "ai_402", stats: { run: { partial: "Неоконченный ответ модели", fail: { kind: "billing_unavailable", at: NOW.toISOString() } } } },
+    ] });
+    const result = await f.run();
+    expect(result).toMatchObject({ state: "failed", reason: "billing_unavailable", previous: {
+      analyzedAt: former.analyzed_at, summary: expect.stringContaining("Разбор @chosen"),
+    } });
+    expect(JSON.stringify(result)).not.toMatch(/Другой аккаунт|Неоконченный ответ|first|402|Роликов в разборе/u);
+    expect(f.rpc).not.toHaveBeenCalled();
+    const noDate = fixture({ social_accounts: linked, account_analyses: [
+      { ...former, analyzed_at: null, error: "ai_402" },
+    ] });
+    expect(await noDate.run("status")).toEqual({ accountId: selectedId, state: "failed", reason: "billing_unavailable" });
+  });
+
+  it("an explicit click after a billing pause can check for recovery", async () => {
+    const older = new Date(NOW.getTime() - 16 * 60_000).toISOString();
+    const f = fixture({ social_accounts: linked, account_analyses: [{
+      ...report(selectedId, "failed", 16 * 60_000),
+      error: "ai_402", brand_profile: null, updated_at: older,
+      stats: { run: { fail: { kind: "billing_unavailable", at: older } } },
+    }] });
+    expect(await f.run("status")).toMatchObject({ state: "failed", reason: "billing_unavailable" });
+    expect(f.rpc).not.toHaveBeenCalled();
+    expect(await f.run("start")).toMatchObject({ state: "pending" });
+    expect(f.rpc).toHaveBeenCalledOnce();
+    await Promise.all(f.jobs);
+  });
+
   it("does not start while an existing analysis is running, and reports real analysis expiry", async () => {
     const running = fixture({
       social_accounts: linked,
@@ -289,5 +339,21 @@ describe("chat status polling", () => {
     await vi.advanceTimersByTimeAsync(30);
     await expect(poll).resolves.toEqual({ accountId: selectedId, state: "waiting_timeout" });
     expect(request).toHaveBeenCalledOnce();
+  });
+});
+
+
+describe("аварийный текст о продукте", () => {
+  it("не придумывает факты, спрашивает недостающие поля и готовит только три локальных хука", () => {
+    expect(localProductHookAnswer(productHookDraft("ru"))?.text).toBe("Допиши в двух строках, что продаёшь и кому.");
+    expect(localProductHookAnswer("Предложи хуки")).toBeNull();
+    const question = productHookDraft("ru").replace("Что продаю:", "Что продаю: Курс по керамике [ссылка](https://example.test/hidden)")
+      .replace("Кому:", "Кому: начинающим мастерам (cabinet:studio)");
+    const answer = localProductHookAnswer(question)?.text ?? "";
+    expect(answer.split("\n")).toHaveLength(4);
+    expect(answer).toContain("Черновые хуки (без разбора аккаунта)");
+    expect(answer).toContain("Курс по керамике");
+    expect(answer).toContain("начинающим мастерам");
+    expect(answer).not.toMatch(/example|cabinet:|https:|hidden|гаранти|тысяч/i);
   });
 });

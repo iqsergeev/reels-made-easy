@@ -45,6 +45,24 @@ describe("фактический маршрут текста OKI", () => {
     expect(stubs.xai).not.toHaveBeenCalled();
   });
 
+  it("аварийный ответ про продукт не звонит ни одной модели даже при недоступном маршруте", async () => {
+    stubs.access.mockResolvedValue("not_configured");
+    stubs.mode.mockReturnValue("unavailable");
+    const question = "Предложи три хука для Reels прямо в чате.\nЧто продаю: Курс по керамике\nКому: начинающим мастерам";
+    const result = await answerHelp({ question, context: { section: "chat" } }, "synthetic-user", "draft-1");
+    expect(result).toMatchObject({ ok: true, intent: "help", answer: { kind: "text", text: expect.stringContaining("Черновые хуки (без разбора аккаунта)") } });
+    if (!result.ok || result.answer.kind !== "text") throw new Error("expected local draft");
+    expect(result.answer.text.split("\n")).toHaveLength(4);
+    expect(result.answer.text).toContain("Курс по керамике");
+    expect(result.answer.text).toContain("начинающим мастерам");
+    expect(result.answer).not.toHaveProperty("billing");
+    expect(stubs.access).not.toHaveBeenCalled();
+    expect(stubs.mode).not.toHaveBeenCalled();
+    expect(stubs.xai).not.toHaveBeenCalled();
+    expect(stubs.gatewayResponses).not.toHaveBeenCalled();
+    expect(stubs.gatewayChat).not.toHaveBeenCalled();
+  });
+
   it("на шлюзе старый Gemini не меняет ни API, ни выбранную OpenAI-модель", async () => {
     for (const [question, route] of [
       ["Привет", SMART_FAST],

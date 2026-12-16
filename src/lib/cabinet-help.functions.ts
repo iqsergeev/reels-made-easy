@@ -1,3 +1,4 @@
+import { localProductHookAnswer } from "./chat-account-analysis";
 import { createServerFn } from "@tanstack/react-start";
 import { OKI_INPUT_MAX } from "@/lib/oki-input";
 import { keepAlive } from "./keep-alive.server";
@@ -175,6 +176,10 @@ export async function answerHelp(
   // Справочный шаг не вызывает модель и доступен без подписки и подключённой соцсети.
   const start = data.context.section === "chat" ? startInChatAnswer(data.question, data.context.chatAccount) : null;
   if (start) return { ok: true, intent: "help", answer: start };
+  // Пользователь сам отправил оба поля аварийной формы. Только текстовые заготовки:
+  // без вызова провайдера, квоты, кредитов, публикации или записи в «Память».
+  const productDraft = data.context.section === "chat" ? localProductHookAnswer(data.question) : null;
+  if (productDraft) return { ok: true, intent: "help", answer: productDraft };
   // Серверная заглушка: проверка подписки и ключа ИИ ДО любого обращения к модели (экономит токены).
   const blocked = await (await import("./oki-gate.server")).checkOkiAccess(userId);
   if (blocked) return { ok: false, error: okiBlockText(blocked, questionLang(data.question)), blocked };

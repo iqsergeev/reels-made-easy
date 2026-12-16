@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ANALYSIS_REELS_FOR_MODEL,
   BRAND_PROFILE_TARGET,
@@ -149,6 +149,22 @@ describe("«Разбор аккаунта» 1.480: быстрее и понят�
     expect(run.fail.kind).toBe("timeout");
     expect(run.fail.step).toBe("llm");
     expect(run.partial).toContain("Кто автор");
+  });
+
+  it("HTTP 402 модели отличает от подписки и не повторяет запрос ни на какой модели", async () => {
+    const transport = vi.fn(async () => ({ status: 402, json: { error: "private-support-detail" } }));
+    __setXaiTestDeps({ paidCheck: async () => true, transport });
+    const writes: Write[] = [];
+    const { realCallModel } = await import("@/lib/account-analysis.server");
+    expect(await runAnalysisJob("u1", { id: "acc1", username: "demo" }, "k", deps(writes, { callModel: realCallModel }))).toBe("failed");
+    expect(transport).toHaveBeenCalledTimes(1);
+    const failed = updates(writes).find((u) => u["status"] === "failed");
+    expect(failed).toMatchObject({ error: "ai_402", stats: { run: { fail: {
+      kind: "billing_unavailable", step: "llm", message: "analysis provider billing unavailable",
+    } } } });
+    expect(JSON.stringify(failed)).not.toContain("private-support-detail");
+    const { XaiHttpError } = await import("@/lib/ai-client.server");
+    expect(classifyAnalysisError(new XaiHttpError(402), "fetch_reels").kind).toBe("provider");
   });
 
   it("ошибка сервера ИИ - model, сбой сервиса статистики - provider, пустой ответ - parse", async () => {

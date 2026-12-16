@@ -35,7 +35,9 @@ const fmt = (n: number | null | undefined) => (typeof n === "number" ? n.toLocal
 const fmtDate = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString("ru-RU", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Moscow" }) : "";
 
+const BILLING_UNAVAILABLE = "Разбор временно недоступен из-за оплаты на нашей стороне.";
 const ERROR_TEXT: Record<string, string> = {
+  ai_402: BILLING_UNAVAILABLE,
   reels_not_connected: "Статистика аккаунта пока недоступна. Как только она появится, запусти разбор снова.",
   reels_pending: "Статистика аккаунта ещё загружается. Попробуй через пару часов.",
   reels_unavailable: "Не получилось забрать рилсы аккаунта. Попробуй позже.",
@@ -49,6 +51,7 @@ const ERROR_TEXT: Record<string, string> = {
 const errorText = (code: string | null) => (code && ERROR_TEXT[code]) || "Разбор не удался. Попробуй ещё раз чуть позже.";
 
 const START_ERROR: Record<string, string> = {
+  billing_unavailable: BILLING_UNAVAILABLE,
   busy: "Разбор уже идёт.",
   cooldown: "Разбор можно запускать раз в сутки.",
   no_account: "Сначала подключи аккаунт Instagram.",

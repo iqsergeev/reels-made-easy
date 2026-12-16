@@ -8,6 +8,7 @@ import type { ChatAccountAnalysis, ChatAnalysisInput, ChatAnalysisLang } from ".
 import {
   ANALYSIS_MODEL,
   ANALYSIS_COOLDOWN_MS,
+  ANALYSIS_STALE_MS,
   clampProfile,
   BRAND_PROFILE_MAX,
   ANALYSIS_REELS_STORED,
@@ -45,7 +46,7 @@ export type AnalysisStats = {
 };
 
 export type AnalysisStep = "fetch_reels" | "audience" | "followers" | "save_reels" | "llm" | "save";
-export type AnalysisFailKind = "timeout" | "provider" | "model" | "parse" | "save" | "internal";
+export type AnalysisFailKind = "timeout" | "provider" | "model" | "billing_unavailable" | "parse" | "save" | "internal";
 export type AnalysisRunInfo = {
   startedAt?: string | null;
   finishedAt?: string | null;
@@ -486,6 +487,8 @@ export function classifyAnalysisError(e: unknown, step: AnalysisStep | "start"):
   const name = e instanceof Error ? e.name : "";
   const msg = e instanceof Error ? e.message : String(e ?? "");
   const status = e && typeof e === "object" && "status" in e ? Number((e as { status: unknown }).status) : NaN;
+  // Ошибка оплаты именно у модели, а не у подписки пользователя или у провайдера статистики.
+  if (step === "llm" && status === 402) return { kind: "billing_unavailable", message: "analysis provider billing unavailable" };
   const message = safeErrorMessage(e);
   if (name === "TimeoutError" || name === "AbortError" || /timeout|timed out|aborted/i.test(msg)) return { kind: "timeout", message };
   if (step === "llm") return { kind: "model", message: Number.isFinite(status) ? "ai http " + status : message };
@@ -624,7 +627,20 @@ function sanitizePartial(text: string, allowed: string[]): string {
 
 export type StartResult =
   | { ok: true; status: "queued" }
-  | { ok: false; error: "subscription" | "not_configured" | "no_key" | "no_account" | "busy" | "cooldown" | "not_ready" | "load"; nextAt?: string | null };
+  | { ok: false; error: "subscription" | "not_configured" | "no_key" | "no_account" | "busy" | "cooldown" | "not_ready" | "load" | "billing_unavailable"; nextAt?: string | null };
+
+function billingUnavailable(code: string | null | undefined, kind: AnalysisFailKind | undefined): boolean {
+  // ai_402 уже есть в сохранённых результатах предыдущих выпусков.
+  return code === "ai_402" || kind === "billing_unavailable";
+}
+
+/** Не запускаем снова заведомо непринятый запрос при повторных кликах. После паузы нужен новый явный запуск. */
+function recentBillingFailure(row: Row | null, now: Date): boolean {
+  const fail = row?.stats?.run?.fail;
+  if (row?.status !== "failed" || !billingUnavailable(row.error, fail?.kind)) return false;
+  const age = now.getTime() - Date.parse(fail?.at ?? row.updated_at ?? row.started_at ?? "");
+  return Number.isFinite(age) && age < ANALYSIS_STALE_MS;
+}
 
 /** Запуск: доступ, свой ключ, аккаунт из своего пространства, атомарный claim (раз в сутки), разбор в фоне. */
 export async function startAnalysis(
@@ -666,6 +682,7 @@ async function queueAnalysis(
   opts: { bio?: string | null | undefined; wait?: boolean | undefined } = {},
 ): Promise<StartResult> {
   const akey = accountKeyOf("instagram", account.id);
+  if (recentBillingFailure(row, deps.now())) return { ok: false, error: "billing_unavailable" };
   if (row && row.status !== "connected") {
     const gate = analysisGate(row as Parameters<typeof analysisGate>[0], deps.now());
     if (!gate.ok) return { ok: false, error: gate.reason, nextAt: gate.nextAt };
@@ -750,6 +767,14 @@ function chatStatus(accountId: string, username: string | null, view: SavedAnaly
     return { accountId, state: "ready", analyzedAt: view.analyzedAt, username: normalizeNick(username), summary: analysisChatSummary(view, username, lang) };
   }
   const kind = view.stats.run?.fail?.kind;
+  if (billingUnavailable(view.error, kind)) {
+    // При сбое новый текст хранится в stats.run.partial, не в brand_profile. Не используем
+    // ни частичный результат, ни другую строку: view уже прочитан по user_id + точному account_key.
+    const previous = view.analyzedAt && Number.isFinite(Date.parse(view.analyzedAt)) && view.brandProfile.trim()
+      ? { analyzedAt: view.analyzedAt, summary: analysisChatSummary(view, username, lang) }
+      : null;
+    return { accountId, state: "failed", reason: "billing_unavailable", ...(previous ? { previous } : {}) };
+  }
   return {
     accountId, state: "failed",
     reason: kind === "timeout" || view.error === "stale" || view.error === "timeout" ? "timeout"
@@ -811,7 +836,7 @@ export async function chatAccountAnalysis(
     const row = stored.data as Row | null;
     const now = deps.now();
     const current = chatStatus(accountId, selected.username, analysisViewOf(row, now), lang);
-    if (action === "status" || current.state === "pending") return current;
+    if (action === "status" || current.state === "pending" || recentBillingFailure(row, now)) return current;
     if (current.state === "ready" && current.analyzedAt) {
       const age = now.getTime() - Date.parse(current.analyzedAt);
       if (Number.isFinite(age) && age < ANALYSIS_COOLDOWN_MS) return current;
@@ -822,6 +847,7 @@ export async function chatAccountAnalysis(
     if (!account) return { accountId, state: "unavailable", reason: "no_account" };
     const queued = await queueAnalysis(deps, userId, account, key, row);
     if (queued.ok) return { accountId, state: "pending", startedAt: deps.now().toISOString() };
+    if (queued.error === "billing_unavailable") return { accountId, state: "failed", reason: "billing_unavailable" };
     if (queued.error === "busy" || queued.error === "cooldown") {
       // Другой таб/ручной экран уже мог завершить задачу между чтением и атомарным claim.
       const newer = await read();

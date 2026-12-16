@@ -13,6 +13,7 @@ export type ChatAccountAnalysis = { accountId: string } & (
   | { state: "pending"; startedAt: string | null }
   | { state: "idle" }
   | { state: "failed"; reason: "timeout" | "provider" | "analysis" }
+  | { state: "failed"; reason: "billing_unavailable"; previous?: { analyzedAt: string; summary: string } }
   | { state: "unavailable"; reason: ChatAnalysisUnavailable; nextAt?: string | null }
 );
 export type RequestChatAnalysis = (input: ChatAnalysisInput) => Promise<ChatAccountAnalysis>;
@@ -95,6 +96,57 @@ export async function waitForChatAccountAnalysis(
     });
   }
   return { accountId, state: "waiting_timeout" };
+}
+
+const productQuestions = {
+  ru: ["Предложи три хука для Reels прямо в чате.", "Что продаю:", "Кому:"],
+  en: ["Suggest three Reel hooks here in chat.", "What I sell:", "Who it is for:"],
+} as const;
+
+export function productHookDraft(lang: ChatAnalysisLang) {
+  return productQuestions[lang].join("\n") + " ";
+}
+
+function productHookFact(lines: string[], label: string) {
+  const fact = lines.find((line) => line.startsWith(label))?.slice(label.length) ?? "";
+  return fact.replace(/https?:\/\/\S+/giu, "")
+    .replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/gu, " ")
+    .replace(/[{}<>()[\]#*_`«»“”"]/gu, "").replace(/\b(?:cabinet|javascript):\S+/giu, "")
+    .replace(/[—–]/gu, "-").replace(/\s+/gu, " ").trim().slice(0, 120);
+}
+
+export function readProductHookDraft(question: string): { lang: ChatAnalysisLang; product: string; audience: string } | null {
+  const lines = question.split(/\r?\n/u).map((line) => line.trim());
+  for (const lang of ["ru", "en"] as const) {
+    const [opening, product, audience] = productQuestions[lang];
+    if (lines[0] !== opening) continue;
+    return { lang, product: productHookFact(lines, product), audience: productHookFact(lines, audience) };
+  }
+  return null;
+}
+
+/** Аварийный текстовый маршрут: только введённые человеком товар и аудитория, без модели или действий. */
+export function localProductHookAnswer(question: string): { kind: "text"; text: string } | null {
+  const draft = readProductHookDraft(question);
+  if (!draft) return null;
+  const { lang, product, audience } = draft;
+  if (!product || !audience) return { kind: "text", text: lang === "en"
+    ? "Fill in both lines: what you sell and who it's for."
+    : "Допиши в двух строках, что продаёшь и кому." };
+  const lines = lang === "en"
+    ? [
+        "Draft hooks (without account analysis)",
+        `1. “${audience}”: how do you tell if “${product}” is right for you?`,
+        `2. What should you check before choosing “${product}”?`,
+        `3. Curious about “${product}”? Start with this question: what do you actually need it for?`,
+      ]
+    : [
+        "Черновые хуки (без разбора аккаунта)",
+        `1. «${audience}»: как понять, подойдёт ли тебе «${product}»?`,
+        `2. Что проверить перед тем, как выбрать «${product}»?`,
+        `3. Присматриваешься к «${product}»? Начни с вопроса: какую задачу ты хочешь решить?`,
+      ];
+  return { kind: "text", text: lines.join("\n") };
 }
 
 /** Один текст для новой карточки и для истории. В API сохранения этот текст не принимается. */
