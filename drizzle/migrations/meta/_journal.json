@@ -680,6 +680,55 @@
       "when": 1795034000097,
       "tag": "0097_oki_usage_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1795034000098,
+      "tag": "0098_billing_v2_storage",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1795034000099,
+      "tag": "0099_billing_v2_start_checkout",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1795034000100,
+      "tag": "0100_billing_v2_trial_reels",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1795034000101,
+      "tag": "0101_billing_v2_trial_admission",
+      "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1795034000102,
+      "tag": "0102_billing_v2_recurring",
+      "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1795034000105,
+      "tag": "0105_billing_v2_release_boundary",
+      "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1795034000107,
+      "tag": "0107_billing_v2_credit_usage",
+      "breakpoints": true
     }
   ]
 }
