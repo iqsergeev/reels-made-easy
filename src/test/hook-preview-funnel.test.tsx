@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
-const { generate, save, queue } = vi.hoisted(() => ({
+const { generate, save, queue, prepare } = vi.hoisted(() => ({
   generate: vi.fn(async () => ({ hooks: ["Первый хук", "Второй хук"], codeWord: "ГАЙД", source: "ai" as const })),
   save: vi.fn(async () => ({ ok: true })),
   queue: vi.fn(async () => ({ ok: true })),
+  prepare: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
@@ -14,6 +15,8 @@ vi.mock("@/lib/hook-preview.functions", () => ({
 }));
 vi.mock("@/lib/reel-batches.functions", () => ({ createReelBatch: queue }));
 vi.mock("@/lib/scenario-reels.functions", () => ({ generateScenarioPreview: vi.fn() }));
+
+vi.mock("@/lib/production-video-memory.functions", () => ({ prepareVideoMemory: prepare }));
 
 import { HookPreview } from "@/components/cabinet/HookPreview";
 import { EMPTY_BRIEF } from "@/lib/cabinet-content";
@@ -27,7 +30,8 @@ const clips = ["a", "b"].map((p) => ({
   previewUrl: `https://example.test/${p}.mp4`,
 }));
 
-function renderPreview(codeWords: boolean, onCodeWord = vi.fn(), onQueued = vi.fn()) {
+function renderPreview(codeWords: boolean, onCodeWord = vi.fn(), onQueued = vi.fn(),
+  authorAccounts?: React.ComponentProps<typeof HookPreview>["authorAccounts"]) {
   render(
     <LangProvider initialLang="ru" initialSource="saved">
       <HookPreview
@@ -43,6 +47,7 @@ function renderPreview(codeWords: boolean, onCodeWord = vi.fn(), onQueued = vi.f
         onQueued={onQueued}
         onBack={() => undefined}
         codeWords={codeWords}
+        {...(authorAccounts ? { authorAccounts } : {})}
         confirmLabel="Собрать видео"
       />
     </LangProvider>,
@@ -59,6 +64,7 @@ describe("HookPreview in the new-user funnel", () => {
   it("shows no code words and builds without them", async () => {
     const { onCodeWord, onQueued } = renderPreview(false);
     await waitFor(() => expect(screen.getAllByText("Первый хук").length).toBeGreaterThan(0));
+    expect(screen.queryAllByTestId("production-video-memory")).toHaveLength(0);
     expect(document.body.textContent).not.toMatch(
       /кодов|Что получит подписчик|В подписи к ролику|ГАЙД/i,
     );
@@ -80,4 +86,23 @@ describe("HookPreview in the new-user funnel", () => {
     await waitFor(() => expect(screen.getAllByText("Первый хук").length).toBeGreaterThan(0));
     expect(screen.getByText("Кодовое слово")).toBeInTheDocument();
   });
+  it("кабинетный ручной заголовок привязан к этой подложке и выбранной Памяти", async () => {
+    prepare.mockResolvedValue({ ok: true, text: "Из разбора кофейни", headlines: ["Из разбора кофейни"] });
+    renderPreview(true, vi.fn(), vi.fn(), [
+      { id: "coffee", platform: "instagram", username: "coffee" },
+      { id: "garden", platform: "instagram", username: "garden" },
+    ]);
+    await waitFor(() => expect(screen.getAllByText("Первый хук").length).toBeGreaterThan(0));
+    const box = screen.getAllByTestId("production-video-memory")[0]!;
+    fireEvent.click(box.querySelector("summary")!);
+    const picker = within(box).getByTestId("production-author-account");
+    fireEvent.change(picker, { target: { value: "coffee" } });
+    fireEvent.click(within(box).getByTestId("production-video-memory-prepare"));
+    await waitFor(() => expect((document.getElementById("hook-0") as HTMLTextAreaElement).value).toBe("Из разбора кофейни"));
+    expect((document.getElementById("hook-1") as HTMLTextAreaElement).value).toBe("Второй хук");
+    expect(queue).not.toHaveBeenCalled();
+    fireEvent.change(picker, { target: { value: "garden" } });
+    expect((document.getElementById("hook-0") as HTMLTextAreaElement).value).toBe("Первый хук");
+  });
+
 });

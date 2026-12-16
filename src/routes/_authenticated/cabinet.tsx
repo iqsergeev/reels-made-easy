@@ -236,7 +236,7 @@ import {
 import { WorkshopDrafts } from "@/components/cabinet/WorkshopDrafts";
 import { KeepMounted } from "@/components/cabinet/KeepMounted";
 import type { CapabilityRoute } from "@/lib/capabilities";
-import { ProductionEditor, ProductionFlowHeader, ProductionStart, type ProductionKind } from "@/components/cabinet/ProductionStart";
+import { ProductionEditor, ProductionFlowHeader, ProductionStart, isEditorKind, type EditorKind, type ProductionKind } from "@/components/cabinet/ProductionStart";
 import { BuildProgressStrip } from "@/components/cabinet/BuildProgressStrip";
 import { StatsStub } from "@/components/cabinet/StatsStub";
 import { StatsPreview } from "@/components/cabinet/StatsPreview";
@@ -346,7 +346,7 @@ function CabinetPage() {
   const [contentFilter, setContentFilter] = useState<ContentFilter | undefined>(undefined);
   /** «Производство» (1.438): сетка видов «Что создаём?» или открытый вид «Видео с подложкой».
    * Не запоминаем между заходами (1.439): «Мой контент» и пилюля «Производство» всегда открывают сетку, подложки - только карточка. */
-  const [productionView, setProductionView] = useState<"grid" | "backing" | "images" | "neural" | "carousels">("grid");
+  const [productionView, setProductionView] = useState<"grid" | "backing" | EditorKind>("grid");
   /** Ролики, которые собираются прямо в чате (1.62). */
   const [chatJobs, setChatJobs] = useState<ChatJob[]>([]);
   const chatJobsLoaded = useRef(false);
@@ -2399,9 +2399,9 @@ function CabinetPage() {
   /** «Производство» без выбранного вида: сетка «Что создаём?» вместо шагов (1.438). Нарезка и прочие экраны - сразу шаги. */
   const productionGrid =
     effectiveStudioKind === "regular" && loaded && !cabinetClosed && screen === "start" && productionView === "grid";
-  /** Редактор вида «Картинки» / «Видео с нейросетями» с нижней панелью генерации (1.439). */
+  /** Открытый редактор в «Производстве», включая телесуфлёр. */
   const productionEditor =
-    effectiveStudioKind === "regular" && loaded && !cabinetClosed && screen === "start" && (productionView === "images" || productionView === "neural" || productionView === "carousels")
+    effectiveStudioKind === "regular" && loaded && !cabinetClosed && screen === "start" && isEditorKind(productionView)
       ? productionView
       : null;
   // И на «start», и на «done» (после сборки «Цех» открывается экраном «done»).
@@ -3206,7 +3206,7 @@ function CabinetPage() {
                             <OkiWelcomeGate onOpenSection={openChatSection} />
                           </Suspense>
                         )}
-                      {/* «Мой контент» → «Производство» (1.438, вариант 1): пилюли, «Что создаём?» с пятью видами и нижняя панель генерации.
+                      {/* «Мой контент» → «Производство» (1.438, вариант 1): пилюли, «Что создаём?» с выбором инструмента.
                           Открытый вид - шапка «← Видео с подложкой», ниже прежние шаги производства. */}
                       {loaded && !cabinetClosed && isReelsScreen(screen) &&
                         (productionGrid ? (
@@ -3214,7 +3214,7 @@ function CabinetPage() {
                             readyItems={approvedItems.length}
                             waiting={workshopWaitingCount}
                             onPickKind={(kind: ProductionKind) => {
-                              if (kind === "backing" || kind === "images" || kind === "neural" || kind === "carousels") {
+                              if (kind === "backing" || isEditorKind(kind)) {
                                 setProductionView(kind);
                                 window.scrollTo({ top: 0 });
                               }
@@ -3228,7 +3228,9 @@ function CabinetPage() {
                           />
                         ) : productionEditor ? (
                           <ProductionEditor
+                            key={userIdRef.current ?? "loading"}
                             kind={productionEditor}
+                            authorAccounts={socialAccounts}
                             onBack={() => {
                               setProductionView("grid");
                               window.scrollTo({ top: 0 });
@@ -3354,7 +3356,9 @@ function CabinetPage() {
                       {/* Экран «Цеха» живёт в кабинете после первого показа (скрытый вне «Цеха»): заготовки, отметки и идущая сборка не теряются при переходах. */}
                       <KeepMounted on={workshopOn} allowed={loaded && !cabinetClosed} testId="workshop-keep">
                         <WorkshopDrafts
-                          active={workshopOn}
+                          key={userIdRef.current ?? "loading"}
+                          authorAccounts={socialAccounts}
+                          active={workshopOn && !productionGrid && !productionEditor}
                           onBusyChange={setWorkshopWorking}
                           autoAccept={autopilotFlags.acceptBackings}
                           demoRemaining={plan === "active" ? undefined : demoRemaining}
@@ -3455,6 +3459,8 @@ function CabinetPage() {
                         screen === "hooks" &&
                         clips.length > 0 && (
                           <HookPreview
+                            key={userIdRef.current ?? "loading"}
+                            authorAccounts={socialAccounts}
                             clips={clips}
                             brief={brief}
                             styles

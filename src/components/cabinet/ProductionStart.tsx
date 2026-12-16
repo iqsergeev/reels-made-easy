@@ -12,10 +12,19 @@ import { readGeneratedCache, writeGeneratedCache } from "@/lib/generated-cache";
 import { CarouselEditor } from "./CarouselEditor";
 import { VideoStudio } from "./VideoStudio";
 import { isCarouselBackground } from "@/lib/carousel";
+import { Teleprompter } from "./Teleprompter";
 import { ProductionKindLineArt } from "./ProductionKindLineArt";
+import type { ChatAccount } from "@/lib/chat-account";
 
 /** Виды во вкладке «Производство» (1.438, вариант 1). */
-export const PRODUCTION_KINDS = ["backing", "images", "neural", "carousels", "expert"] as const;
+export const PRODUCTION_KINDS = [
+  "backing",
+  "images",
+  "neural",
+  "carousels",
+  "teleprompter",
+  "expert",
+] as const;
 export type ProductionKind = (typeof PRODUCTION_KINDS)[number];
 
 /**
@@ -33,9 +42,12 @@ const KIND_PRODUCT: Partial<Record<ProductionKind, WorkshopProduct>> = {
 /** Редактор «Карусели» (1.441): дизайнерская карусель без платной генерации. */
 export const CAROUSEL_EDITOR_ENABLED = true;
 
-/** Виды, у которых есть свой редактор с нижней панелью генерации. */
-export const EDITOR_KINDS = ["images", "neural", "carousels"] as const;
+/** Виды со своим редактором, отдельно от сборки подложек. */
+export const EDITOR_KINDS = ["images", "neural", "carousels", "teleprompter"] as const;
 export type EditorKind = (typeof EDITOR_KINDS)[number];
+export function isEditorKind(kind: string): kind is EditorKind {
+  return EDITOR_KINDS.some((editor) => editor === kind);
+}
 const EDITOR_GROUPS: Record<"images" | "neural", readonly ContentModelGroup[]> = { images: ["image"], neural: ["video"] };
 
 export function isProductionKindOpen(kind: ProductionKind): boolean {
@@ -50,10 +62,11 @@ const TILE_ACCENTS: Record<ProductionKind, string> = {
   images: "text-emerald-700 dark:text-emerald-300",
   neural: "text-brand",
   carousels: "text-rose-700 dark:text-rose-300",
+  teleprompter: "text-cyan-700 dark:text-cyan-300",
   expert: "text-muted-foreground",
 };
 
-/** «Что создаём?»: единые плитки, две колонки на телефоне и пять на компьютере. */
+/** «Что создаём?»: единые плитки, две колонки на телефоне и шесть на широком экране. */
 export function ProductionKindsGrid({
   onPick,
   waiting = 0,
@@ -71,7 +84,10 @@ export function ProductionKindsGrid({
         {c.createTitle}
       </h2>
       <p className="mt-1 text-[12px] leading-snug text-muted-foreground lg:text-[14px]">{c.createLead}</p>
-      <ul data-testid="production-kinds-grid" className="mt-2.5 grid grid-cols-2 gap-2.5 auto-rows-fr lg:mt-4 lg:grid-cols-5 lg:gap-3">
+      <ul
+        data-testid="production-kinds-grid"
+        className="mt-2.5 grid grid-cols-2 gap-2.5 auto-rows-fr lg:mt-4 lg:grid-cols-3 lg:gap-3 xl:grid-cols-6"
+      >
         {PRODUCTION_KINDS.map((kind) => {
           const open = isProductionKindOpen(kind);
           const info = c.kinds[kind];
@@ -119,7 +135,7 @@ export function ProductionKindsGrid({
 }
 
 /**
- * Вкладка «Производство» (1.438): пилюли «Производство | Готовый контент» и «Что создаём?» с пятью видами.
+ * Вкладка «Производство» (1.438): пилюли «Производство | Готовый контент» и «Что создаём?» с выбором вида.
  * Панели генерации на этом экране нет (1.439): она открывается только в редакторе вида.
  */
 export function ProductionStart({
@@ -170,22 +186,31 @@ export function ProductionEditor({
   onBack,
   onCreated,
   onOpenChat,
+  authorAccounts = [],
 }: {
   kind: EditorKind;
   onBack: () => void;
   onCreated: () => void;
   onOpenChat: () => void;
+  authorAccounts?: readonly ChatAccount[];
 }) {
   const t = useT();
+  if (kind === "teleprompter")
+    return (
+      <div className="w-full min-w-0" data-testid="production-editor-teleprompter">
+        <ProductionFlowHeader title={t.myContent.kinds.teleprompter.title} onBack={onBack} />
+        <Teleprompter />
+      </div>
+    );
   // «Картинки» (1.442): лента с карточкой генерации, результат прямо в ленте.
   if (kind === "images")
     return (
       <div className="flex min-h-[calc(100dvh-9rem)] w-full min-w-0 flex-col max-lg:min-h-[calc(100dvh-7rem)]" data-testid="production-editor-images">
         <ProductionFlowHeader title={t.myContent.kinds.images.title} onBack={onBack} />
-        <ImageStudio />
+        <ImageStudio authorAccounts={authorAccounts} />
       </div>
     );
-  return <NeuralEditor kind={kind} onBack={onBack} onCreated={onCreated} onOpenChat={onOpenChat} />;
+  return <NeuralEditor kind={kind} onBack={onBack} onCreated={onCreated} onOpenChat={onOpenChat} authorAccounts={authorAccounts} />;
 }
 
 function NeuralEditor({
@@ -193,11 +218,13 @@ function NeuralEditor({
   onBack,
   onCreated,
   onOpenChat,
+  authorAccounts,
 }: {
-  kind: EditorKind;
+  kind: Exclude<EditorKind, "teleprompter">;
   onBack: () => void;
   onCreated: () => void;
   onOpenChat: () => void;
+  authorAccounts: readonly ChatAccount[];
 }) {
   const t = useT();
   const [generated, setGenerated] = useState<GeneratedItem[]>([]);
@@ -217,9 +244,9 @@ function NeuralEditor({
     <div className="flex min-h-[calc(100dvh-9rem)] w-full min-w-0 flex-col max-lg:min-h-[calc(100dvh-7rem)]" data-testid={"production-editor-" + kind}>
       <ProductionFlowHeader title={t.myContent.kinds[kind].title} onBack={onBack} />
       {kind === "carousels" ? (
-        <CarouselEditor onOpenReady={onCreated} />
+        <CarouselEditor onOpenReady={onCreated} authorAccounts={authorAccounts} />
       ) : kind === "neural" ? (
-        <VideoStudio />
+        <VideoStudio authorAccounts={authorAccounts} />
       ) : (
       <ContentGenerationPanel key={kind} groups={EDITOR_GROUPS[kind]} onCreated={onCreated} onOpenChat={onOpenChat} galleryImages={visible} />
       )}

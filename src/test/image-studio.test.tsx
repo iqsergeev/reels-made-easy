@@ -5,7 +5,10 @@ import { aspectFromPrompt, contentModel, estimateCost, imageStudioDefaults, imag
 import { buildKieTask } from "@/lib/kie-client.server";
 import type { GeneratedItem } from "@/lib/content.functions";
 
-const state = vi.hoisted(() => ({ list: [] as unknown[], create: vi.fn() }));
+const state = vi.hoisted(() => ({ list: [] as unknown[], create: vi.fn(), prepare: vi.fn() }));
+vi.mock("@/lib/production-author-copy.functions", () => ({
+  prepareImagePrompt: (arg: unknown) => state.prepare(arg),
+}));
 vi.mock("@/lib/content.functions", () => ({
   listGeneratedContent: async () => ({ ok: true, items: state.list, live: true }),
   createGeneration: (arg: unknown) => state.create(arg),
@@ -27,6 +30,7 @@ function item(p: Partial<GeneratedItem>): GeneratedItem {
 beforeEach(() => {
   state.list = [];
   state.create = vi.fn();
+  state.prepare.mockReset();
 });
 afterEach(cleanup);
 
@@ -81,6 +85,50 @@ describe("история ленты", () => {
 });
 
 describe("редактор «Картинки» (1.442)", () => {
+  it("подготавливает редактируемый текст только из выбранного аккаунта, генерация только по «Создать»", async () => {
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <ImageStudio authorAccounts={[
+          { id: "coffee", username: "coffee", platform: "instagram" },
+          { id: "bikes", username: "bikes", platform: "instagram" },
+          { id: "social", username: "social", platform: "tiktok" },
+        ]} />
+      </LangProvider>,
+    );
+    const account = screen.getByTestId("production-author-account") as HTMLSelectElement;
+    expect(account.value).toBe("");
+    expect([...account.options].map((o) => o.value)).toEqual(["", ":author", "coffee", "bikes"]);
+    expect(state.prepare).not.toHaveBeenCalled();
+    state.prepare.mockResolvedValue({ ok: true, prompt: "Обложка к посту.\n\nВизуальный стиль: горный велосипед на рассвете." });
+    fireEvent.change(account, { target: { value: "bikes" } });
+    fireEvent.change(screen.getByTestId("studio-input"), { target: { value: "Обложка к посту" } });
+    fireEvent.click(screen.getByTestId("studio-send"));
+    const prompt = await screen.findByTestId("studio-card-prompt");
+    expect(prompt).toHaveValue("Обложка к посту.\n\nВизуальный стиль: горный велосипед на рассвете.");
+    expect(state.prepare).toHaveBeenCalledExactlyOnceWith({ data: { source: { kind: "instagram", accountId: "bikes" }, brief: "Обложка к посту", lang: "ru" } });
+    expect(screen.getByTestId("studio-author-source")).toHaveTextContent("@bikes");
+    expect(state.create).not.toHaveBeenCalled();
+    fireEvent.change(prompt, { target: { value: "Обложка: велосипед в зелёном лесу" } });
+    state.create.mockResolvedValue({ ok: true, items: [item({ prompt: "Обложка: велосипед в зелёном лесу" })] });
+    fireEvent.click(screen.getByTestId("studio-create"));
+    await waitFor(() => expect(state.create).toHaveBeenCalledTimes(1));
+    expect(state.create.mock.calls[0]?.[0].data.prompt).toBe("Обложка: велосипед в зелёном лесу");
+  });
+
+  it("без Instagram предлагает явный профиль автора и готовит черновик даже без запроса", async () => {
+    wrap();
+    const account = screen.getByTestId("production-author-account");
+    const send = screen.getByTestId("studio-send");
+    expect(send).toBeDisabled();
+    fireEvent.change(account, { target: { value: ":author" } });
+    expect(state.prepare).not.toHaveBeenCalled();
+    state.prepare.mockResolvedValue({ ok: true, prompt: "Создай обложку для тренера по плаванию." });
+    fireEvent.click(send);
+    expect(await screen.findByTestId("studio-card-prompt")).toHaveValue("Создай обложку для тренера по плаванию.");
+    expect(state.prepare).toHaveBeenCalledExactlyOnceWith({ data: { source: { kind: "author" }, brief: "", lang: "ru" } });
+    expect(state.create).not.toHaveBeenCalled();
+  });
+
   it("запрос -> пересказ и карточка; параметры, цена, «Создать», картинка в ленте и просмотр", async () => {
     wrap();
     const input = screen.getByTestId("studio-input");
@@ -89,6 +137,7 @@ describe("редактор «Картинки» (1.442)", () => {
     expect(screen.queryByTestId("studio-card")).toBeNull();
     fireEvent.keyDown(input, { key: "Enter" });
     const card = await screen.findByTestId("studio-card");
+    expect(state.prepare).not.toHaveBeenCalled();
     expect(screen.getByTestId("studio-restate").textContent).toContain("9:16");
     expect(within(card).getByTestId("studio-chip-model").textContent).toContain("Nano Banana Pro");
     expect(within(card).getByTestId("studio-chip-size").textContent).toContain("2K");

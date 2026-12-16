@@ -18,6 +18,10 @@ import { useT } from "@/lib/cabinet-i18n";
 import { ReelStylePicker } from "./ReelStylePicker";
 import { HookStatText } from "./HookStatText";
 import { ScenarioPreview } from "./ScenarioPreview";
+import type { ChatAccount } from "@/lib/chat-account";
+import { selectedProductionAccount } from "@/lib/production-author-copy";
+import { CONFIRMED_AUTHOR_SOURCE } from "./ProductionAuthorPicker";
+import { ProductionVideoMemory } from "./ProductionVideoMemory";
 import type { ReelStyle } from "@/lib/scenario-reels";
 
 /**
@@ -39,6 +43,7 @@ export function HookPreview({
   codeWords = true,
   stickyBarClassName,
   styles = false,
+  authorAccounts,
 }: {
   clips: UploadedClip[];
   brief: Brief;
@@ -60,6 +65,7 @@ export function HookPreview({
   stickyBarClassName?: string | undefined;
   /** Кабинет: выбор «Простые ролики / Сценарные ролики». В воронке его нет. */
   styles?: boolean;
+  authorAccounts?: readonly ChatAccount[];
 }) {
   const { lang } = useLang();
   const t = useT();
@@ -75,7 +81,17 @@ export function HookPreview({
   const [words, setWords] = useState<string[]>(() => clips.map(() => ""));
   /** Офферы роликов в том же режиме; пустое — оффер «на все». */
   const [rewards, setRewards] = useState<string[]>(() => clips.map(() => ""));
-  const [hooks, setHooks] = useState<string[]>(() => clips.map(() => ""));
+  const [baseHooks, setHooks] = useState<string[]>(() => clips.map(() => ""));
+  const [memorySources, setMemorySources] = useState<Record<string, string>>({});
+  const [memoryTitles, setMemoryTitles] = useState<Record<string, { scope: string; text: string } | undefined>>({});
+  const memoryTitle = (path: string) => {
+    const source = memorySources[path] ?? "";
+    const draft = memoryTitles[path];
+    if (!draft || draft.scope !== source) return;
+    if (source !== CONFIRMED_AUTHOR_SOURCE && !selectedProductionAccount(authorAccounts ?? [], source)) return;
+    return draft.text;
+  };
+  const hooks = clips.map(({ path }, i) => memoryTitle(path) ?? baseHooks[i] ?? "");
   const [loading, setLoading] = useState<number | "all" | null>("all");
   const [source, setSource] = useState<"ai" | "templates" | null>(null);
   const [error, setError] = useState("");
@@ -108,6 +124,7 @@ export function HookPreview({
   const regenerate = useCallback(
     async (index: number | "all", eff: string[]) => {
       setLoading(index);
+      setMemoryTitles((current) => index === "all" ? {} : { ...current, [clips[index]!.path]: undefined });
       setError("");
       try {
         const res = await request(normalizeCodeWord(codeWord), mode === "per_reel" ? eff : null);
@@ -126,7 +143,7 @@ export function HookPreview({
         setLoading(null);
       }
     },
-    [request, t, mode, codeWord],
+    [request, t, mode, codeWord, clips],
   );
 
   useEffect(() => {
@@ -157,8 +174,10 @@ export function HookPreview({
 
   async function confirm() {
     const eff = resolveCodeWords(mode, codeWord, words, clips.length);
-    const final = hooks.map((h, i) => hookForVideo(retargetHook(h, applied.current[i] ?? eff[i]!, eff[i]!, lang, brief.tone)));
-    setHooks(final);
+    const final = hooks.map((h, i) => hookForVideo(memoryTitle(clips[i]!.path) === undefined
+      ? retargetHook(h, applied.current[i] ?? eff[i]!, eff[i]!, lang, brief.tone)
+      : h));
+    setHooks((base) => base.map((h, i) => memoryTitle(clips[i]!.path) === undefined ? final[i]! : h));
     applied.current = eff;
     setSubmitting(true);
     setError("");
@@ -297,9 +316,28 @@ export function HookPreview({
               maxLength={HOOK_TEXT_MAX}
               rows={3}
               disabled={loading === "all" || loading === i}
-              onChange={(e) => setHooks((cur) => cur.map((h, j) => (j === i ? e.target.value : h)))}
+              onChange={(e) => {
+                const text = e.target.value;
+                if (memoryTitle(clip.path) !== undefined)
+                  setMemoryTitles((cur) => ({ ...cur, [clip.path]: { scope: memorySources[clip.path]!, text } }));
+                else setHooks((cur) => cur.map((h, j) => (j === i ? text : h)));
+              }}
               className="text-sm"
             />
+            {authorAccounts && (
+              <ProductionVideoMemory
+                accounts={authorAccounts}
+                format="hook"
+                value={memorySources[clip.path] ?? ""}
+                onChange={(scope) => {
+                  setMemorySources((cur) => ({ ...cur, [clip.path]: scope }));
+                  setMemoryTitles((cur) => ({ ...cur, [clip.path]: undefined }));
+                }}
+                disabled={submitting || loading === "all" || loading === i}
+                edited={hooks[i] ?? ""}
+                onDraft={(scope, text) => setMemoryTitles((cur) => ({ ...cur, [clip.path]: { scope, text } }))}
+              />
+            )}
             {mode === "per_reel" && (
               <div className="grid gap-2">
                 <CodeWordInput

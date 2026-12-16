@@ -1,3 +1,7 @@
+import type { ChatAccount } from "@/lib/chat-account";
+import { selectedProductionAccount } from "@/lib/production-author-copy";
+import { CONFIRMED_AUTHOR_SOURCE } from "./ProductionAuthorPicker";
+import { ProductionVideoMemory } from "./ProductionVideoMemory";
 import { isPlanLimitError } from "@/lib/plan-limit";
 import { PlanLimitDialog } from "./PlanLimitCard";
 import {
@@ -69,6 +73,7 @@ import type { CabinetBatch, CabinetCalendarItem } from "@/lib/cabinet.functions"
 import { workshopReels } from "@/lib/workshop-stages";
 import { failedDrafts as failedDraftList, resumableDraftIds } from "@/lib/workshop-resume";
 import { Switch } from "@/components/ui/switch";
+import { ScenarioReaderButton } from "./ScenarioReaderButton";
 import { BackingThumb } from "./BackingThumb";
 import {
   WorkshopReelsList,
@@ -115,11 +120,13 @@ export function WorkshopDrafts({
   demoRemaining,
   active = true,
   onBusyChange,
+  authorAccounts,
   // С 1.436 черновиков нет: «Собрать» всегда сразу собирает, флаг остался только в пропсах для совместимости.
   autoAccept: _autoAccept = false,
 }: {
   backings: readonly ReachBacking[];
   brief: Brief;
+  authorAccounts?: readonly ChatAccount[];
   /** Сколько партий сейчас в работе: меняется - перечитываем статусы заготовок. */
   activeBatches: number;
   /** «Повторить» в полосе сборки: при каждом увеличении снова собираем заготовки после сбоя. */
@@ -224,6 +231,11 @@ export function WorkshopDrafts({
   const [scenarioLockOpen, setScenarioLockOpen] = useState(false);
   /** Варианты хуков на отмеченные подложки: после «Сгенерировать хуки», до сборки. */
   const [hookChoices, setHookChoices] = useState<HookChoice[] | null>(null);
+  const [memorySource, setMemorySource] = useState("");
+  const [memoryHooks, setMemoryHooks] = useState<{ source: string; pickedKey: string; texts: string[] } | null>(null);
+  const activeMemorySource = memorySource === CONFIRMED_AUTHOR_SOURCE
+    ? memorySource
+    : selectedProductionAccount(authorAccounts ?? [], memorySource)?.id ?? "";
   /** Вид текста на ролике (фон и выравнивание) - свой для простого и сценарного режима; нет - прежний вид. */
   const [textStyles, setTextStyles] = useState<Partial<Record<TextStyleMode, TextStyle>>>({});
 
@@ -572,7 +584,7 @@ export function WorkshopDrafts({
    */
   const collect = async () => {
     const picked = selected.slice(0, buildCount);
-    if (!picked.length) return;
+    if (!picked.length || (activeMemoryHooks && !activeMemoryHooks.texts.every((t) => t.trim()))) return;
     const before = new Set((drafts ?? []).map((d) => d.id));
     setMaking(true);
     setMakeError("");
@@ -594,7 +606,7 @@ export function WorkshopDrafts({
         return;
       }
       const readyChoices = choicesMatch(hookChoices, picked);
-      if (!readyChoices) {
+      if (!activeMemoryHooks && !readyChoices) {
         const codeWord = brief.codeWordMode === "none" ? "" : optionalCodeWord(brief.codeWord);
         // Генератор хуков отдаёт до 10 текстов за раз, поэтому больше 3 подложек (по 3 варианта)
         // запрашиваем группами: так «со всеми подложками» получает варианты для каждой.
@@ -636,7 +648,7 @@ export function WorkshopDrafts({
         );
         return;
       }
-      const chosen = hookChoices!.map((c) => c.variants[c.picked] ?? "");
+      const chosen = activeMemoryHooks?.texts ?? hookChoices!.map((c) => c.variants[c.picked] ?? "");
       const res = await addDrafts(picked, chosen);
       if (res.error) {
         setMakeError(res.error);
@@ -645,6 +657,7 @@ export function WorkshopDrafts({
       onMade?.(picked.map((b) => b.path));
       setWantedCount(null);
       setHookChoices(null);
+      setMemoryHooks(null);
       setPendingPicks([]);
       const fresh = res.drafts.filter((d) => !before.has(d.id) && draftReady(d)).map((d) => d.id);
       await afterMade(fresh);
@@ -672,9 +685,12 @@ export function WorkshopDrafts({
     .slice(0, buildCount)
     .map((b) => b.path)
     .join("|");
+  const activeMemoryHooks = !scenarioPicked && activeMemorySource && memoryHooks?.source === activeMemorySource
+    && memoryHooks.pickedKey === pickedKey && memoryHooks.texts.length === buildCount ? memoryHooks : null;
   useEffect(() => {
     setHookChoices(null);
-  }, [pickedKey, scenarioPicked]);
+    setMemoryHooks(null);
+  }, [pickedKey, scenarioPicked, activeMemorySource]);
   const failedDrafts = pending.some((d) => d.failed);
   // Подтверждение одно - на черновике («Подтвердить и собрать», 1.305): готовый ролик сам уходит в «Мой контент».
   // Идущую сборку (очередь, монтаж, «пишу описание») показываем карточкой «Производится» (1.391): после перезагрузки
@@ -726,22 +742,23 @@ export function WorkshopDrafts({
   useEffect(() => () => busyCb.current?.(false), []);
   const unbuilt = pending.filter((d) => d.status === "draft");
   // Панель черновиков открыта: ошибки сборки показываем в ней (страница под панелью не видна).
-  const sheetOpen = draftsOpen && unbuilt.length > 0;
+  const sheetOpen = active && draftsOpen && unbuilt.length > 0;
   const waitReason = (id: string): string | undefined =>
     making ? f.waitMaking : building !== null && !building.includes(id) ? f.waitSending : undefined;
   // Живое превью: выбранный вариант хука первой подложки, пока вариантов нет - пример текста.
   const firstChoice = hookChoices?.find((c) => c.path === selected[0]?.path);
   const previewText = scenarioPicked
     ? samplePreviewText("scenario")
-    : (firstChoice?.variants[firstChoice.picked] ?? samplePreviewText("simple"));
+    : activeMemoryHooks ? hookForVideo(activeMemoryHooks.texts[0] ?? "")
+      : firstChoice?.variants[firstChoice.picked] ?? samplePreviewText("simple");
   // Текст на превью - ровно тот, что уйдёт в ролик (addDrafts пишет hookForVideo).
-  const awaitingPick = Boolean(hookChoices?.length) && !scenarioPicked;
+  const awaitingPick = Boolean(hookChoices?.length) && !scenarioPicked && !activeMemoryHooks;
   const buildLabel =
     phase === "writing"
       ? f.buildWriting
       : phase === "sending"
         ? f.buildSending
-        : awaitingPick || scenarioPicked
+        : awaitingPick || scenarioPicked || activeMemoryHooks
           ? f.build
           : f.pickHooks;
 
@@ -955,6 +972,38 @@ export function WorkshopDrafts({
               />
             </div>
           </div>
+          {authorAccounts && !scenarioPicked && pickedCount > 0 && (
+            <div className="mt-3 min-w-0 space-y-2" data-testid="workshop-memory-headlines">
+              <ProductionVideoMemory
+                accounts={authorAccounts}
+                format="hook"
+                value={memorySource}
+                onChange={setMemorySource}
+                edited={JSON.stringify([pickedKey, activeMemoryHooks?.texts, hookChoices])}
+                count={pickedCount}
+                disabled={!active || making || building !== null}
+                onDraft={(source, _text, texts) => setMemoryHooks({ source, pickedKey, texts })}
+              />
+              {activeMemoryHooks?.texts.map((text, i) => (
+                <label key={selected[i]?.path ?? i} className="block min-w-0 space-y-1 text-sm">
+                  <span>{lang === "en" ? "Headline" : "Заголовок"} {i + 1}</span>
+                  <Textarea
+                    rows={2}
+                    value={text}
+                    maxLength={HOOK_TEXT_MAX}
+                    disabled={making || building !== null}
+                    data-testid="workshop-memory-headline"
+                    onChange={(event) => {
+                      const next = event.target.value;
+                      setMemoryHooks((current) => current && current === activeMemoryHooks
+                        ? { ...current, texts: current.texts.map((saved, j) => j === i ? next : saved) }
+                        : current);
+                    }}
+                  />
+                </label>
+              ))}
+            </div>
+          )}
           {awaitingPick && hookChoices ? (
             <HookVariantPicker
               choices={hookChoices}
@@ -990,7 +1039,7 @@ export function WorkshopDrafts({
         </StepCard>
       </ol>
 
-      <Sheet open={draftsOpen && unbuilt.length > 0} onOpenChange={setDraftsOpen}>
+      <Sheet open={sheetOpen} onOpenChange={setDraftsOpen}>
         <SheetContent
           side="right"
           className="flex w-full max-w-full flex-col gap-0 p-0 sm:max-w-xl"
@@ -1179,7 +1228,7 @@ export function WorkshopDrafts({
                 variant={ready.length > 0 ? "outline" : "hero"}
                 size="xl"
                 className="h-14 w-full min-w-0 text-base max-sm:h-11 max-sm:text-[15px] sm:w-auto sm:min-w-[300px]"
-                disabled={making || selected.length === 0}
+                disabled={making || selected.length === 0 || Boolean(activeMemoryHooks?.texts.some((text) => !text.trim()))}
                 onClick={() => void collect()}
                 data-testid="workshop-make"
               >
@@ -1703,6 +1752,10 @@ function DraftCard({
           )}
         </div>
       </div>
+
+      {scenario && (
+        <ScenarioReaderButton script={joinBlocks(blocks)} disabled={writing} />
+      )}
 
       {draft.failed && draft.status === "draft" && (
         <p className="text-xs text-destructive">{w.failed}</p>

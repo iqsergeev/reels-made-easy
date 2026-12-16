@@ -72,7 +72,7 @@ describe("«Цех» → вкладка «Производство» в «Моё
     expect(onPick).toHaveBeenCalledWith("production");
   });
 
-  it("«Что создаём?»: пять видов, четыре вида открыты, «Экспертное видео» под замком", () => {
+  it("«Что создаём?»: шесть видов, телесуфлёр открыт, «Экспертное видео» под замком", () => {
     const onPick = vi.fn();
     render(
       <LangProvider initialLang="ru" initialSource="saved">
@@ -90,6 +90,9 @@ describe("«Цех» → вкладка «Производство» в «Моё
       fireEvent.click(screen.getByTestId("production-kind-" + k));
     }
     expect(onPick).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("production-kind-teleprompter"));
+    expect(onPick).toHaveBeenCalledWith("teleprompter");
+    onPick.mockClear();
     // «Видео с нейросетями» открыто с 1.443.
     fireEvent.click(screen.getByTestId("production-kind-neural"));
     expect(onPick).toHaveBeenCalledWith("neural");
@@ -108,7 +111,7 @@ describe("«Цех» → вкладка «Производство» в «Моё
     expect(NEURAL_EDITOR_ENABLED).toBe(true);
   });
 
-  it("у всех пяти плиток одинаковая ширина на телефоне, название перед иллюстрацией на всех экранах", () => {
+  it("у всех шести плиток одинаковая ширина на телефоне, название перед иллюстрацией на всех экранах", () => {
     render(
       <LangProvider initialLang="ru" initialSource="saved">
         <ProductionKindsGrid onPick={vi.fn()} />
@@ -116,7 +119,7 @@ describe("«Цех» → вкладка «Производство» в «Моё
     );
     const grid = screen.getByTestId("production-kinds-grid");
     expect(grid.classList.contains("grid-cols-2")).toBe(true);
-    expect(grid.classList.contains("lg:grid-cols-5")).toBe(true);
+    expect(grid.classList.contains("xl:grid-cols-6")).toBe(true);
     for (const kind of PRODUCTION_KINDS) {
       const tile = screen.getByTestId("production-kind-" + kind);
       expect(tile.parentElement?.className).not.toContain("col-span");
@@ -136,7 +139,7 @@ describe("«Цех» → вкладка «Производство» в «Моё
         <ProductionKindsGrid onPick={vi.fn()} />
       </LangProvider>,
     );
-    for (const [kind, accent] of [["neural", "text-brand"], ["expert", "text-muted-foreground"], ["backing", "text-sky-700"], ["images", "text-emerald-700"], ["carousels", "text-rose-700"]] as const) {
+    for (const [kind, accent] of [["teleprompter", "text-cyan-700"], ["neural", "text-brand"], ["expert", "text-muted-foreground"], ["backing", "text-sky-700"], ["images", "text-emerald-700"], ["carousels", "text-rose-700"]] as const) {
       const art = screen.getByTestId("production-kind-" + kind).querySelector("[data-lineart-kind]");
       expect(art?.classList.contains(accent)).toBe(true);
       expect(art?.className).not.toMatch(/(?:max-)?lg:text-/);
@@ -166,7 +169,9 @@ describe("«Цех» → вкладка «Производство» в «Моё
     expect(open).toContain('go("start")');
     expect(open).not.toContain('openSection("start")');
     expect(cab).not.toContain("sessionStorage.getItem(PRODUCTION_VIEW_KEY");
-    expect(cab).toContain('useState<"grid" | "backing" | "images" | "neural" | "carousels">("grid")');
+    expect(cab).toContain('useState<"grid" | "backing" | EditorKind>("grid")');
+    expect(cab).toContain('if (kind === "backing" || isEditorKind(kind))');
+    expect(cab).toContain('screen === "start" && isEditorKind(productionView)');
     expect(cab).toContain('onBrand={loaded && screen !== "onboard" ? () => openProduction() : undefined}');
   });
 });

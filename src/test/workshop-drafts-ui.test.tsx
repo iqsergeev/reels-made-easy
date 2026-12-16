@@ -13,11 +13,13 @@ const api = vi.hoisted(() => ({
   updateWorkshopDraft: vi.fn(),
   fillWorkshopDrafts: vi.fn(),
   generateHookPreview: vi.fn(),
+  prepareMemory: vi.fn(),
   getWorkshopScenario: vi.fn(async () => ({ available: false, enabled: false })),
   setWorkshopScenario: vi.fn(async () => ({ ok: true })),
   makeScenarioDrafts: vi.fn(),
   regenerateScenarioDraft: vi.fn(),
 }));
+vi.mock("@/lib/production-video-memory.functions", () => ({ prepareVideoMemory: api.prepareMemory }));
 vi.mock("@/lib/scenario-samples.functions", () => ({
   getWorkshopScenario: api.getWorkshopScenario,
   setWorkshopScenario: api.setWorkshopScenario,
@@ -114,6 +116,64 @@ async function openDrafts() {
 }
 
 describe("WorkshopDrafts", () => {
+  it("reads just the selected draft's spoken blocks, without a build or regeneration", async () => {
+    api.listWorkshopDrafts.mockResolvedValue({
+      ok: true,
+      drafts: [
+        d({
+          style: "scenario",
+          hookText: "Первый кадр.\n\nВторой кадр.\n\nПоследняя мысль.",
+          caption: "Описание, не зачитывать.",
+        }),
+      ],
+    });
+    wrap();
+    await openDrafts();
+    fireEvent.click(await screen.findByTestId("open-teleprompter"));
+    expect(await screen.findByTestId("speech-current")).toHaveTextContent("Первый кадр.");
+    fireEvent.click(screen.getByRole("button", { name: "Дальше" }));
+    expect(screen.getByTestId("speech-current")).toHaveTextContent("Второй кадр.");
+    expect(screen.getByTestId("speech-reader")).not.toHaveTextContent("Описание");
+    fireEvent.click(screen.getByRole("button", { name: "Закрыть" }));
+    expect(screen.getByTestId("workshop-drafts-sheet")).toBeInTheDocument();
+    expect(api.makeScenarioDrafts).not.toHaveBeenCalled();
+    expect(api.buildWorkshopDrafts).not.toHaveBeenCalled();
+    expect(api.regenerateScenarioDraft).not.toHaveBeenCalled();
+  });
+
+
+  it("заголовок из Памяти идёт в ручной редактор подложки и только после явного «Собрать» в сборку", async () => {
+    api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
+    api.prepareMemory.mockResolvedValue({ ok: true, text: "Кофе: с чего начать?", headlines: ["Кофе: с чего начать?"] });
+    api.addWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [d({ hookText: "Мой заголовок" })] });
+    api.fillWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
+    api.buildWorkshopDrafts.mockResolvedValue({ ok: true, built: 1, drafts: [] });
+    wrap(vi.fn(), vi.fn(), undefined, [backing], vi.fn(), { authorAccounts: [
+      { id: "coffee", platform: "instagram", username: "coffee" },
+      { id: "other", platform: "instagram", username: "other" },
+    ] });
+    fireEvent.click(screen.getByText("Черновик из Памяти"));
+    const picker = screen.getByTestId("production-author-account");
+    fireEvent.change(picker, { target: { value: "coffee" } });
+    fireEvent.click(screen.getByTestId("production-video-memory-prepare"));
+    const draft = await screen.findByTestId("workshop-memory-headline") as HTMLTextAreaElement;
+    expect(draft.value).toBe("Кофе: с чего начать?");
+    expect(api.prepareMemory.mock.calls[0]?.[0]).toMatchObject({ data: { source: { kind: "instagram", accountId: "coffee" }, format: "hook", count: 1 } });
+    expect(api.generateHookPreview).not.toHaveBeenCalled();
+    expect(api.addWorkshopDrafts).not.toHaveBeenCalled();
+    expect(api.buildWorkshopDrafts).not.toHaveBeenCalled();
+    fireEvent.change(picker, { target: { value: "other" } });
+    expect(screen.queryByTestId("workshop-memory-headline")).toBeNull();
+    fireEvent.change(picker, { target: { value: "coffee" } });
+    expect(screen.queryByTestId("workshop-memory-headline")).toBeNull();
+    fireEvent.click(screen.getByTestId("production-video-memory-prepare"));
+    fireEvent.change(await screen.findByTestId("workshop-memory-headline"), { target: { value: "Мой заголовок" } });
+    expect(screen.getByTestId("workshop-live-preview-hook").textContent).toBe("Мой заголовок");
+    fireEvent.click(screen.getByTestId("workshop-make"));
+    await waitFor(() => expect(api.addWorkshopDrafts).toHaveBeenCalled());
+    expect(api.addWorkshopDrafts.mock.calls[0]?.[0]?.data.items[0].hookText).toBe("Мой заголовок");
+    expect(api.generateHookPreview).not.toHaveBeenCalled();
+  });
   it("is one linear flow: 2 steps (video, «Собрать») with a live preview, the reels list has no «Ролики в цехе» heading", async () => {
     api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
     wrap();

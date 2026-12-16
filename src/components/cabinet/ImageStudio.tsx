@@ -25,6 +25,11 @@ import {
 import { uploadChatAttachment, storageRef } from "@/lib/chat-attachments";
 import { createGeneration, listGeneratedContent, type GeneratedItem } from "@/lib/content.functions";
 import { VoiceDictationButton, cancelVoiceDictation } from "./VoiceDictationButton";
+import { CONFIRMED_AUTHOR_SOURCE, ProductionAuthorPicker } from "./ProductionAuthorPicker";
+import { selectedProductionAccount } from "@/lib/production-author-copy";
+import { accountHandle, type ChatAccount } from "@/lib/chat-account";
+import { prepareImagePrompt } from "@/lib/production-author-copy.functions";
+import { useLang } from "@/lib/i18n";
 
 /**
  * Редактор «Картинки» (1.442): лента как в чате.
@@ -45,6 +50,7 @@ export type StudioTurn = {
   phase: "draft" | "creating" | "sent";
   draft: Draft;
   ids: string[];
+  authorLabel?: string;
 };
 
 const IMAGE_MODELS = CONTENT_MODELS.filter((m) => m.group === "image");
@@ -321,6 +327,7 @@ export function ImageGenerationCard({
           <textarea
             value={d.prompt}
             disabled={locked}
+            maxLength={4000}
             onChange={(e) => onChange({ ...d, prompt: e.target.value })}
             aria-label={s.promptAria}
             rows={2}
@@ -548,14 +555,25 @@ function ResultTiles({ turn, items, onOpen }: { turn: StudioTurn; items: Record<
   );
 }
 
-export function ImageStudio() {
+export function ImageStudio({ authorAccounts = [] }: { authorAccounts?: readonly ChatAccount[] }) {
   const t = useT();
+  const { lang } = useLang();
   const c = t.myContent;
   const s = c.studio;
   const [turns, setTurns] = useState<StudioTurn[]>([]);
   const [items, setItems] = useState<Record<string, GeneratedItem>>({});
   const [all, setAll] = useState<GeneratedItem[]>([]);
   const [text, setText] = useState("");
+  const [authorId, setAuthorId] = useState("");
+  const [preparing, setPreparing] = useState(false);
+  const preparingRef = useRef(false);
+  const availableAccounts = useRef(authorAccounts);
+  availableAccounts.current = authorAccounts;
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const [attach, setAttach] = useState<StudioRef | null>(null);
   const [refOpen, setRefOpen] = useState(false);
   const [lightbox, setLightbox] = useState<{ list: GeneratedItem[]; index: number } | null>(null);
@@ -609,18 +627,48 @@ export function ImageStudio() {
 
   const scrollEnd = () => window.setTimeout(() => endRef.current?.scrollIntoView?.({ block: "end", behavior: "smooth" }), 50);
 
-  const send = () => {
+  const send = async () => {
     const prompt = text.trim();
-    if (!prompt) return;
+    const ownMemory = authorId === CONFIRMED_AUTHOR_SOURCE;
+    const account = selectedProductionAccount(authorAccounts, authorId);
+    if ((!prompt && !ownMemory && !account) || preparingRef.current) return;
     cancelVoiceDictation();
+    let editablePrompt = prompt;
+    const source = ownMemory ? { kind: "author" as const }
+      : account ? { kind: "instagram" as const, accountId: account.id }
+      : null;
+    if (source) {
+      preparingRef.current = true;
+      setPreparing(true);
+      try {
+        const draft = await prepareImagePrompt({ data: { source, brief: prompt, lang } });
+        if (!mounted.current || (account && !selectedProductionAccount(availableAccounts.current, account.id))) return;
+        if (!draft.ok) {
+          toast.error(ownMemory
+            ? lang === "en" ? "Confirm your author profile in Memory first." : "Сначала подтверди профиль автора в «Памяти»."
+            : lang === "en" ? "No usable memory for this account. Select “Do not use” to continue with your text." : "Для этого аккаунта пока нет подходящей памяти. Выбери «Не использовать», чтобы продолжить со своим текстом.");
+          return;
+        }
+        editablePrompt = draft.prompt;
+      } catch {
+        if (mounted.current) toast.error(c.error);
+        return;
+      } finally {
+        preparingRef.current = false;
+        if (mounted.current) setPreparing(false);
+      }
+    }
     const settings = imageStudioDefaults(prompt);
     const turn: StudioTurn = {
       key: "t-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7),
-      prompt,
+      prompt: prompt || (lang === "en" ? "Prepare a draft from memory" : "Подготовь черновик по памяти"),
       aspect: settings.aspect,
       phase: "draft",
-      draft: { modelId: IMAGE_STUDIO_DEFAULT_MODEL, settings, prompt, ref: attach },
+      draft: { modelId: IMAGE_STUDIO_DEFAULT_MODEL, settings, prompt: editablePrompt, ref: attach },
       ids: [],
+      ...(source ? { authorLabel: account
+        ? (lang === "en" ? "Draft from the memory of " : "Черновик по памяти ") + accountHandle(account)
+        : lang === "en" ? "Draft from your author profile" : "Черновик по твоему профилю автора" } : {}),
     };
     setTurns((cur) => [...cur, turn]);
     setText("");
@@ -677,6 +725,8 @@ export function ImageStudio() {
   };
 
   const gallery = useMemo(() => all.filter((g) => g.kind === "image" && g.url && !g.hidden), [all]);
+  const authorSelected = authorId === CONFIRMED_AUTHOR_SOURCE || Boolean(selectedProductionAccount(authorAccounts, authorId));
+  const sendLabel = authorSelected ? (lang === "en" ? "Prepare draft" : "Подготовить черновик") : s.send;
 
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col" data-testid="image-studio">
@@ -713,6 +763,11 @@ export function ImageStudio() {
               <p className="text-[14px] [overflow-wrap:anywhere]" data-testid="studio-restate">
                 {s.restate(tr.aspect, s.aspectUses[tr.aspect] ?? "")}
               </p>
+              {tr.authorLabel && (
+                <p className="text-[13px] text-muted-foreground" data-testid="studio-author-source">
+                  {tr.authorLabel}
+                </p>
+              )}
               <ImageGenerationCard
                 turn={tr}
                 gallery={gallery}
@@ -731,18 +786,21 @@ export function ImageStudio() {
 
       <div className="sticky bottom-0 z-30 -mx-1 bg-gradient-to-t from-background from-70% to-transparent px-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3" data-testid="studio-composer">
         <div className="mx-auto w-full max-w-[760px] rounded-[26px] border border-border bg-card p-2 shadow-lg">
+          <ProductionAuthorPicker accounts={authorAccounts} value={authorId} onChange={setAuthorId} disabled={preparing} includeOwnAuthor />
           {attach ? (
             <div className="mb-1.5 flex px-1">
-              <RefThumb value={attach} className="size-14" onRemove={() => setAttach(null)} />
+              <RefThumb value={attach} className="size-14" {...(!preparing ? { onRemove: () => setAttach(null) } : {})} />
             </div>
           ) : null}
           <textarea
             value={text}
+            disabled={preparing}
+            maxLength={4000}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
-                send();
+                void send();
               }
             }}
             placeholder={s.placeholder}
@@ -752,16 +810,17 @@ export function ImageStudio() {
             data-testid="studio-input"
           />
           <div className="mt-1 flex items-center gap-1.5">
-            <button type="button" className={COMPOSER_BTN} aria-label={s.attach} title={s.attach} onClick={() => setRefOpen(true)} data-testid="studio-attach">
+            <button type="button" className={COMPOSER_BTN} aria-label={s.attach} title={s.attach} onClick={() => setRefOpen(true)} disabled={preparing} data-testid="studio-attach">
               <Plus className="size-[18px]" aria-hidden="true" />
             </button>
             <div className="ml-auto flex items-center gap-1.5">
-              <VoiceDictationButton value={text} onChange={setText} compact />
-              <button type="button" className={COMPOSER_SEND} aria-label={s.send} title={s.send} disabled={!text.trim()} onClick={send} data-testid="studio-send">
+              {!preparing && <VoiceDictationButton value={text} onChange={setText} compact />}
+              <button type="button" className={COMPOSER_SEND} aria-label={sendLabel} title={sendLabel} disabled={preparing || (!text.trim() && !authorSelected)} onClick={() => void send()} data-testid="studio-send">
                 <ArrowUp className="size-[18px]" aria-hidden="true" />
               </button>
             </div>
           </div>
+          {preparing && <p role="status" className="mt-1 px-2 text-[13px] text-muted-foreground">{lang === "en" ? "Preparing your draft" : "Готовлю черновик"}</p>}
         </div>
       </div>
 

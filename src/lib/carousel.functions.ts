@@ -5,6 +5,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { productionMemorySourceSchema } from "./production-memory-source";
 import {
   ANGLES,
   ANGLE_LABELS,
@@ -30,6 +31,8 @@ const answersSchema = z.object({
   showNumbers: z.boolean(),
   ctaLast: z.boolean(),
   notes: z.string().max(1000),
+  source: productionMemorySourceSchema.optional(),
+  lang: z.enum(["ru", "en"]).default("ru"),
 });
 
 const PLAN_SCHEMA = {
@@ -56,7 +59,11 @@ const PLAN_SCHEMA = {
 const PLAN_DAILY_CAP = 30;
 const planCalls = new Map<string, { day: string; n: number }>();
 
-async function aiPlan(a: CarouselAnswers, userId: string, niche: string): Promise<PlanText | null> {
+async function aiPlan(
+  a: CarouselAnswers & { lang: "ru" | "en" },
+  userId: string,
+  author: { instructions: string; input: string } | null,
+): Promise<PlanText | null> {
   const { checkOkiAccess } = await import("./oki-gate.server");
   if ((await checkOkiAccess(userId)) !== null) return null;
   const day = new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
@@ -66,7 +73,7 @@ async function aiPlan(a: CarouselAnswers, userId: string, niche: string): Promis
   planCalls.set(userId, { day, n: n + 1 });
   const { callAiModelText } = await import("./ai-model-call.server");
   const instructions = [
-    "Ты пишешь текст для карусели в Instagram на русском языке. Обращение на «ты».",
+    a.lang === "en" ? "Write the Instagram carousel in English." : "Ты пишешь текст для карусели в Instagram на русском языке. Обращение на «ты».",
     "Ровно " + a.slidesCount + " слайдов: первый - обложка с цепляющим заголовком, последний - вывод и призыв.",
     "Заголовок слайда до 8 слов, подзаголовок 1-3 коротких предложения. Только короткое тире «-», никогда длинное.",
     "Не выдумывай цифры и исследования: если факта нет, пиши качественный тезис.",
@@ -77,7 +84,6 @@ async function aiPlan(a: CarouselAnswers, userId: string, niche: string): Promis
   const input = [
     "Тема или услуга: " + (a.topic || "тема автора"),
     "Подход: " + ANGLE_LABELS[a.angle],
-    niche ? "Об авторе: " + niche : "",
     a.notes ? "Пожелания: " + a.notes : "",
   ]
     .filter(Boolean)
@@ -85,16 +91,16 @@ async function aiPlan(a: CarouselAnswers, userId: string, niche: string): Promis
   try {
     const text = await callAiModelText({
       call: { surface: "responses", model: "openai/gpt-5.4-mini" },
-      instructions,
-      input,
+      instructions: author ? instructions + "\n" + author.instructions : instructions,
+      input: author ? input + "\n\n" + author.input : input,
       json: { name: "carousel_plan", schema: PLAN_SCHEMA as unknown as Record<string, unknown> },
       maxOutputTokens: 1600,
       userId,
       kind: "carousel-plan",
     });
     return normalizePlan(JSON.parse(text), a.slidesCount);
-  } catch (e) {
-    console.error("carousel plan ai failed", e instanceof Error ? e.message : "error");
+  } catch {
+    console.error("carousel plan ai failed");
     return null;
   }
 }
@@ -103,17 +109,19 @@ export const planCarousel = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => answersSchema.parse(d))
   .handler(async ({ data, context }) => {
-    let niche = "";
-    try {
-      const { data: p } = await context.supabase.from("profiles").select("brief_product, brief_audience").eq("user_id", context.userId).maybeSingle();
-      const row = (p ?? {}) as { brief_product?: string | null; brief_audience?: string | null };
-      niche = [row.brief_product, row.brief_audience].filter(Boolean).join(", ").slice(0, 300);
-    } catch {
-      niche = "";
-    }
-    const ai = await aiPlan(data, context.userId, niche);
-    const plan = ai ?? fallbackPlan(data);
-    return { ok: true as const, plan, ai: Boolean(ai) };
+    const author = data.source
+      ? await (await import("./author-context.server")).loadAuthorContext(context.supabase, {
+        userId: context.userId,
+        accountId: data.source.kind === "author" ? null : data.source.accountId,
+        format: "carousel",
+        purpose: "draft",
+        lang: data.lang,
+      })
+      : null;
+    if (data.source && !author) return { ok: false as const, error: "no_memory" as const };
+    const ai = await aiPlan(data, context.userId, author);
+    if (author && !ai) return { ok: false as const, error: "memory_plan_unavailable" as const };
+    return { ok: true as const, plan: ai ?? fallbackPlan(data), ai: Boolean(ai) };
   });
 
 const docSchema = z.object({ doc: z.unknown() });

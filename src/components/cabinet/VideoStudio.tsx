@@ -8,6 +8,10 @@ import { contentModel, videoAspects, videoQualities, type ContentSlot } from "@/
 import { uploadChatAttachment, storageRef } from "@/lib/chat-attachments";
 import { createGeneration, listGeneratedContent, type GeneratedItem } from "@/lib/content.functions";
 import { getMyCredits } from "@/lib/credits.functions";
+import type { ChatAccount } from "@/lib/chat-account";
+import { selectedProductionAccount } from "@/lib/production-author-copy";
+import { CONFIRMED_AUTHOR_SOURCE } from "./ProductionAuthorPicker";
+import { ProductionVideoMemory } from "./ProductionVideoMemory";
 import { expandVideoPrompt } from "@/lib/video-studio.functions";
 import {
   clampVideoSettings,
@@ -32,6 +36,8 @@ type Entry = {
   /** draft - карточка ждёт «Создать»; sent - задача создана, ждём itemId. */
   state: "thinking" | "draft" | "creating" | "sent";
   itemId?: string;
+  /** Черновики из Памяти видны только в точном источнике и не сохраняются в localStorage. */
+  memoryScope?: string;
 };
 
 const STORE_KEY = "xreels:video-studio:v1";
@@ -40,7 +46,7 @@ function loadEntries(): Entry[] {
   try {
     const raw = window.localStorage.getItem(STORE_KEY);
     const list = raw ? (JSON.parse(raw) as Entry[]) : [];
-    return Array.isArray(list) ? list.map((e) => (e.state === "thinking" || e.state === "creating" ? { ...e, state: "draft" as const } : e)) : [];
+    return Array.isArray(list) ? list.filter((e) => !e.memoryScope).map((e) => (e.state === "thinking" || e.state === "creating" ? { ...e, state: "draft" as const } : e)) : [];
   } catch {
     return [];
   }
@@ -362,11 +368,16 @@ function ResultBlock({ entry, item }: { entry: Entry; item: GeneratedItem | unde
  * (слоты, подробный промпт, модель, длительность, формат, качество, звук, цена) -> «Создать» -> сводка и серая заглушка,
  * потом плеер. Лента хранится в браузере, статус задачи - на сервере, поэтому перезагрузка не теряет видео.
  */
-export function VideoStudio() {
+export function VideoStudio({ authorAccounts = [] }: { authorAccounts?: readonly ChatAccount[] }) {
   const c = useCopy();
   const [entries, setEntries] = useState<Entry[]>([]);
   const [items, setItems] = useState<GeneratedItem[]>([]);
   const [text, setText] = useState("");
+  const [memoryScope, setMemoryScope] = useState("");
+  const activeMemoryScope = memoryScope === CONFIRMED_AUTHOR_SOURCE
+    ? memoryScope
+    : selectedProductionAccount(authorAccounts, memoryScope)?.id ?? "";
+  const visibleEntries = entries.filter((entry) => !entry.memoryScope || entry.memoryScope === activeMemoryScope);
   const [balance, setBalance] = useState<number | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const loadedRef = useRef(false);
@@ -381,7 +392,7 @@ export function VideoStudio() {
   useEffect(() => {
     if (!loadedRef.current) return;
     try {
-      window.localStorage.setItem(STORE_KEY, JSON.stringify(entries.slice(-12)));
+      window.localStorage.setItem(STORE_KEY, JSON.stringify(entries.filter((entry) => !entry.memoryScope).slice(-12)));
     } catch {
       /* приватный режим */
     }
@@ -406,7 +417,7 @@ export function VideoStudio() {
   }, [waiting]);
 
   const patch = (id: string, p: Partial<Entry>) => setEntries((list) => list.map((e) => (e.id === id ? { ...e, ...p } : e)));
-  const scrollEnd = () => window.setTimeout(() => endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }), 60);
+  const scrollEnd = () => window.setTimeout(() => endRef.current?.scrollIntoView?.({ behavior: "smooth", block: "end" }), 60);
 
   const send = async (value?: string) => {
     const user = (value ?? text).trim();
@@ -425,7 +436,26 @@ export function VideoStudio() {
     scrollEnd();
   };
 
+  const addMemoryDraft = (scope: string, prompt: string) => {
+    if (scope !== activeMemoryScope) return;
+    const en = c === videoStudioEn;
+    const user = text.trim() || (en ? "Draft from Memory" : "Черновик из Памяти");
+    setEntries((list) => [...list, {
+      id: crypto.randomUUID(),
+      user,
+      reply: en ? "Edit the draft and create the video when ready." : "Проверь текст и нажми «Создать», когда будешь готов.",
+      prompt,
+      settings: defaultVideoSettings(user),
+      refs: {},
+      state: "draft",
+      memoryScope: scope,
+    }]);
+    setText("");
+    scrollEnd();
+  };
+
   const create = async (e: Entry) => {
+    if (e.memoryScope && e.memoryScope !== activeMemoryScope) return;
     patch(e.id, { state: "creating" });
     scrollEnd();
     const params: Record<string, string | number | boolean> = { duration: e.settings.duration, quality: e.settings.quality, sound: e.settings.sound };
@@ -452,7 +482,7 @@ export function VideoStudio() {
   return (
     <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col" data-testid="video-studio">
       <div className="mx-auto flex w-full min-w-0 max-w-[760px] flex-1 flex-col gap-4 pb-4">
-        {entries.length === 0 ? (
+        {visibleEntries.length === 0 ? (
           <div className="py-6 text-center lg:py-10" data-testid="video-studio-empty">
             <Sparkles className="mx-auto size-7 text-muted-foreground" aria-hidden="true" />
             <h2 className="mt-2 text-[18px] font-bold lg:text-[22px]">{c.emptyTitle}</h2>
@@ -466,7 +496,7 @@ export function VideoStudio() {
             </div>
           </div>
         ) : (
-          entries.map((e) => (
+          visibleEntries.map((e) => (
             <div key={e.id} className="flex min-w-0 flex-col gap-2" data-testid="video-entry">
               <div className="ml-auto max-w-[85%] whitespace-pre-wrap break-words rounded-2xl bg-muted px-3.5 py-2 text-[14px]">{e.user}</div>
               {e.state === "thinking" ? (
@@ -484,6 +514,16 @@ export function VideoStudio() {
           ))
         )}
         <div ref={endRef} />
+      </div>
+      <div className="mx-auto mb-2 w-full min-w-0 max-w-[760px]">
+        <ProductionVideoMemory
+          accounts={authorAccounts}
+          value={memoryScope}
+          onChange={setMemoryScope}
+          format="video"
+          brief={text}
+          onDraft={addMemoryDraft}
+        />
       </div>
       <form
         className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 mx-auto mt-auto flex w-full min-w-0 max-w-[760px] items-end gap-2 rounded-3xl border border-border bg-card/95 p-2 shadow-lg backdrop-blur"
