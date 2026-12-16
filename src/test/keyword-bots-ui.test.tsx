@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 vi.mock("@/lib/keyword-bots.functions", () => ({
   listKeywordBots: vi.fn(),
+  keywordBotSummaries: vi.fn(),
+  retryKeywordBotSync: vi.fn(),
   saveKeywordBot: vi.fn(),
   setKeywordBotActive: vi.fn(),
   duplicateKeywordBot: vi.fn(),
@@ -36,6 +38,8 @@ const bot = (p: Partial<KeywordBot> = {}): KeywordBot => ({
 function api(over: Partial<KeywordBotsApi> = {}, bots: KeywordBot[] = [bot()], accounts = [{ platform: "instagram" as const, id: "acc_1", username: "alex.sergeev_live" }]): KeywordBotsApi {
   return {
     list: vi.fn(async () => ({ ok: true as const, bots, accounts, workshopWords: ["ГАЙД"] })),
+    summaries: vi.fn(async () => []),
+    retrySync: vi.fn(async () => ({ ok: true as const, bot: bot() })),
     save: vi.fn(async (_id, draft) => ({ ok: true as const, bot: bot({ ...draft, id: "22222222-2222-4222-8222-222222222222", summary: null }) })),
     setActive: vi.fn(async () => ({ ok: true as const })),
     duplicate: vi.fn(),
@@ -77,6 +81,40 @@ describe("«Кодовые слова»: список ботов", () => {
     expect(within(card).getByText("12")).toBeTruthy();
     expect(within(card).getByText("25%")).toBeTruthy();
     expect(within(card).getByText("15")).toBeTruthy();
+  });
+
+  it("shows rules and opens their editor without waiting for provider counters", async () => {
+    const current = bot({ summary: null });
+    let finish!: (value: Awaited<ReturnType<KeywordBotsApi["summaries"]>>) => void;
+    const slow = new Promise<Awaited<ReturnType<KeywordBotsApi["summaries"]>>>((resolve) => {
+      finish = resolve;
+    });
+    const a = api({ summaries: vi.fn(() => slow) }, [current]);
+    wrap(<KeywordBotsScreen api={a} />);
+    const card = await screen.findByTestId("keyword-bot-item");
+    expect(a.summaries).toHaveBeenCalledWith([current.id]);
+    expect(screen.getByTestId("keyword-bot-create")).toBeEnabled();
+    expect(within(card).getAllByText("-")).toHaveLength(3);
+    openMenu();
+    fireEvent.click(await screen.findByText("Редактировать"));
+    expect(await screen.findByText("Шаг 2 из 3")).toBeInTheDocument();
+    await act(async () => finish([{ id: current.id, summary: { contacts: 7, conversion: 25, runs: 15 } }]));
+    expect(screen.getByText("Шаг 2 из 3")).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Назад"));
+    expect(within(await screen.findByTestId("keyword-bot-item")).getByText("7")).toBeInTheDocument();
+  });
+
+  it("does not reconnect a failed rule just because the page was opened", async () => {
+    const broken = bot({ syncError: "unavailable", synced: false, summary: null });
+    const a = api({}, [broken]);
+    wrap(<KeywordBotsScreen api={a} />);
+    const retry = await screen.findByRole("button", { name: "Повторить подключение" });
+    expect(a.retrySync).not.toHaveBeenCalled();
+    expect(a.save).not.toHaveBeenCalled();
+    fireEvent.click(retry);
+    await waitFor(() => expect(a.retrySync).toHaveBeenCalledOnce());
+    expect(a.retrySync).toHaveBeenCalledWith(broken.id);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Повторить подключение" })).toBeNull());
   });
 
   it("three-dots menu has all actions; delete needs confirmation", async () => {

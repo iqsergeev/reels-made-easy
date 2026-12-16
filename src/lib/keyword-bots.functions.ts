@@ -21,6 +21,7 @@ import {
   type KeywordBotFunnel,
   type KeywordBotLog,
   type KeywordBotPlatform,
+  type KeywordBotSummary,
 } from "./keyword-bots";
 import type { KeywordBotPost, KeywordBotRow } from "./keyword-bots.server";
 
@@ -76,15 +77,16 @@ async function admin(): Promise<SupabaseClient> {
 /** Подключённые аккаунты Instagram (все) и страница Facebook. */
 async function loadAccounts(db: SupabaseClient, userId: string): Promise<KeywordBotAccount[]> {
   const { loadSocialAccounts } = await import("./social-accounts.server");
-  const { items } = await loadSocialAccounts(db, userId);
+  const [{ items }, { data }] = await Promise.all([
+    loadSocialAccounts(db, userId),
+    db.from("profiles")
+      .select("zernio_facebook_account_id, facebook_page_name")
+      .eq("user_id", userId)
+      .maybeSingle(),
+  ]);
   const out: KeywordBotAccount[] = items
     .filter((i) => i.platform === "instagram")
     .map((i) => ({ platform: "instagram" as const, id: i.id, username: i.username }));
-  const { data } = await db
-    .from("profiles")
-    .select("zernio_facebook_account_id, facebook_page_name")
-    .eq("user_id", userId)
-    .maybeSingle();
   const fb = data as {
     zernio_facebook_account_id?: string | null;
     facebook_page_name?: string | null;
@@ -117,52 +119,54 @@ export const listKeywordBots = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<ListKeywordBotsResult> => {
     const db = await admin();
-    const { BOT_COLUMNS, automationStats, loadWorkshopWords, toKeywordBot, summaryFromStats } =
-      await import("./keyword-bots.server");
-    const { data, error } = await db
-      .from("keyword_bots")
-      .select(BOT_COLUMNS)
-      .eq("user_id", context.userId)
-      .order("created_at", { ascending: true });
-    if (error) return { ok: false, error: missingTable(error) ? "not_ready" : "load" };
-    const [accounts, workshopWords] = await Promise.all([
+    const { BOT_COLUMNS, loadWorkshopWords, toKeywordBot } = await import("./keyword-bots.server");
+    // The rules and editor load from our own database. No integration calls or writes on page entry.
+    const [{ data, error }, accounts, workshopWords] = await Promise.all([
+      db.from("keyword_bots")
+        .select(BOT_COLUMNS)
+        .eq("user_id", context.userId)
+        .order("created_at", { ascending: true }),
       loadAccounts(db, context.userId),
       loadWorkshopWords(db, context.userId),
     ]);
-    const { zernioKeyOf } = await import("./zernio-key.server");
-    const key = await zernioKeyOf(context.userId);
-    let rows = (data ?? []) as unknown as KeywordBotRow[];
-    // Боты, которые не дошли до Zernio (например, Inbox включили позже), пробуем запустить снова.
-    const stuck = key
-      ? rows.filter((r) => r.is_active && r.sync_error && !(r.zernio_automation_ids ?? []).length)
-      : [];
-    if (key && stuck.length) {
-      const { saveAndSync } = await import("./keyword-bots.server");
-      const { ensureUserProfile } = await import("./zernio.server");
-      const retried = new Map<string, KeywordBotRow>();
-      for (const r of stuck.slice(0, 3)) {
-        retried.set(
-          r.id,
-          await saveAndSync({
-            admin: db,
-            key,
-            userId: context.userId,
-            row: r,
-            workshopWords,
-            profileId: () => ensureUserProfile(key, context.userId),
-          }),
-        );
-      }
-      rows = rows.map((r) => retried.get(r.id) ?? r);
-    }
-    const bots = await Promise.all(
-      rows.map(async (r) => {
-        const ids = r.zernio_automation_ids ?? [];
-        const stats = key && ids.length ? await automationStats(key, ids) : null;
-        return toKeywordBot(r, stats ? summaryFromStats(stats) : null);
-      }),
-    );
+    if (error) return { ok: false, error: missingTable(error) ? "not_ready" : "load" };
+    const bots = ((data ?? []) as unknown as KeywordBotRow[]).map((row) => toKeywordBot(row, null));
     return { ok: true, bots, accounts, workshopWords };
+  });
+
+export type KeywordBotSummaryEntry = { id: string; summary: KeywordBotSummary };
+
+/** Read-only, best-effort counters. Never wait for these before showing the rules. */
+export const keywordBotSummaries = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ ids: z.array(ID).max(30) }).parse(d))
+  .handler(async ({ data, context }): Promise<KeywordBotSummaryEntry[]> => {
+    if (!data.ids.length) return [];
+    const db = await admin();
+    const { data: rows, error } = await db
+      .from("keyword_bots")
+      .select("id, zernio_automation_ids")
+      .eq("user_id", context.userId)
+      .in("id", data.ids);
+    if (error) return [];
+    const synced = ((rows ?? []) as Array<{
+      id: string;
+      zernio_automation_ids: string[] | null;
+    }>).filter((row) => row.zernio_automation_ids?.length);
+    if (!synced.length) return [];
+    const [{ zernioKeyOf }, { automationStats, summaryFromStats }] = await Promise.all([
+      import("./zernio-key.server"),
+      import("./keyword-bots.server"),
+    ]);
+    const key = await zernioKeyOf(context.userId);
+    if (!key) return [];
+    // One deadline for the batch, including each sequential GET for a rule with selected posts.
+    const signal = AbortSignal.timeout(8_000);
+    const results = await Promise.all(synced.map(async (row) => {
+      const stats = await automationStats(key, row.zernio_automation_ids ?? [], signal);
+      return stats ? { id: row.id, summary: summaryFromStats(stats) } : null;
+    }));
+    return results.filter((entry) => entry !== null);
   });
 
 export type SaveKeywordBotResult =
@@ -221,6 +225,39 @@ export const saveKeywordBot = createServerFn({ method: "POST" })
     const key = await zernioKeyOf(context.userId);
     const { ensureUserProfile } = await import("./zernio.server");
     const words = await loadWorkshopWords(db, context.userId);
+    const synced = await saveAndSync({
+      admin: db,
+      key,
+      userId: context.userId,
+      row,
+      workshopWords: words,
+      profileId: () => ensureUserProfile(key ?? "", context.userId),
+    });
+    return { ok: true, bot: toKeywordBot(synced, null) };
+  });
+
+/** Reconnect the latest saved rule, not a possibly outdated form snapshot. */
+export const retryKeywordBotSync = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: ID }).parse(d))
+  .handler(async ({ data, context }): Promise<SaveKeywordBotResult> => {
+    const db = await admin();
+    const row = await ownBot(db, context.userId, data.id);
+    if (!row) return { ok: false, error: "not_found" };
+    const [{ zernioKeyOf }, { loadWorkshopWords, saveAndSync, toKeywordBot }, { ensureUserProfile }] =
+      await Promise.all([
+        import("./zernio-key.server"),
+        import("./keyword-bots.server"),
+        import("./zernio.server"),
+      ]);
+    if (!row.is_active || !row.sync_error) return { ok: true, bot: toKeywordBot(row, null) };
+    const [key, words, accounts] = await Promise.all([
+      zernioKeyOf(context.userId),
+      loadWorkshopWords(db, context.userId),
+      loadAccounts(db, context.userId),
+    ]);
+    if (!accounts.some((a) => a.id === row.zernio_account_id && a.platform === row.platform))
+      return { ok: false, error: "account_not_connected" };
     const synced = await saveAndSync({
       admin: db,
       key,
