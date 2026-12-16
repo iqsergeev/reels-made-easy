@@ -926,6 +926,18 @@ html[data-oki-voice-open="true"] [data-testid="cabinet-main"] *::after {
   position: fixed;
 }
 
+/* Mobile navigation reserves its own safe-area, never overlaps the composer or feed. */
+@media (max-width: 1023px) {
+  [data-testid="cabinet-mobile-primary-nav"] {
+    padding-inline: max(0.5rem, env(safe-area-inset-left)) max(0.5rem, env(safe-area-inset-right));
+    padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
+  }
+  :root[data-keyboard] [data-testid="cabinet-mobile-primary-nav"] { display: none; }
+  [data-testid="cabinet-column"]:has([data-testid="cabinet-mobile-primary-nav"]) [data-testid="assistant-composer"] {
+    padding-bottom: 0.5rem;
+  }
+}
+
 /* Клавиатура открыта: убираем safe-area снизу у полей ввода - они стоят прямо над клавиатурой, без зазора. */
 :root[data-keyboard] [data-testid="cabinet-bottom-bar"],
 :root[data-keyboard] [data-testid="onb-composer"] {

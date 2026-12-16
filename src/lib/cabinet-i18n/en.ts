@@ -165,6 +165,7 @@ export const en: CabinetDict = {
     allAccounts: "All accounts",
   },
   nav: {
+    primaryNavigation: "Main destinations",
     calendar: "Media plan",
     socials: "Social networks",
     direction: "Niche",

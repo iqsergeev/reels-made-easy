@@ -124,6 +124,7 @@ export const ru = {
     allAccounts: "Все аккаунты",
   },
   nav: {
+    primaryNavigation: "Основные разделы",
     calendar: "Медиаплан",
     socials: "Социальные сети",
     direction: "Ниша",
