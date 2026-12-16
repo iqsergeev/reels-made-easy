@@ -15,7 +15,7 @@ import { askCabinetHelpMaybeVoice } from "@/lib/oki-voice-help-client";
 import { isPendingOkiVoiceTurn } from "@/lib/oki-voice-client";
 import { getChatHelpTurns } from "@/lib/onboarding-chat.functions";
 import { requestChatAccountAnalysis, saveChatAccountAnalysis } from "@/lib/account-analysis.functions";
-import { chatAnalysisAnswer, waitForChatAccountAnalysis, type ChatAnalysisInput } from "@/lib/chat-account-analysis";
+import { chatAnalysisAnswer, productHookDraft, readProductHookDraft, waitForChatAccountAnalysis, type ChatAnalysisInput } from "@/lib/chat-account-analysis";
 import { HELP_TURN_PENDING_MS } from "@/lib/chat-help-turns";
 import { getChatProactiveState, type ChatProactiveState } from "@/lib/chat-proactive.functions";
 import {
@@ -778,7 +778,7 @@ export function AssistantChat({
       setAttachments([]);
     }
     // Идёт распаковка в чате: сообщение - ответ на вопрос OKI, а не вопрос помощнику.
-    if (unpack.canAnswer && own.length === 0 && !startInChatAnswer(v)) {
+    if (unpack.canAnswer && own.length === 0 && !startInChatAnswer(v) && !readProductHookDraft(v)) {
       unpack.submit(v);
       return;
     }
@@ -919,6 +919,21 @@ export function AssistantChat({
         update({ ...answer, text: saved?.ok ? saved.text : answer.text + (en
           ? "\n\nCouldn't save this analysis to chat history."
           : "\n\nНе удалось сохранить разбор в истории чата.") });
+      } else if (result.state === "failed" && result.reason === "billing_unavailable") {
+        const text = en
+          ? "Account analysis is temporarily unavailable because of a billing issue on our side."
+          : "Разбор временно недоступен из-за оплаты на нашей стороне.";
+        if (result.previous && Number.isFinite(Date.parse(result.previous.analyzedAt))) {
+          const date = new Intl.DateTimeFormat(en ? "en-US" : "ru-RU", {
+            day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Moscow",
+          }).format(new Date(result.previous.analyzedAt));
+          const label = en ? `Previous analysis, ${date} (may be out of date):` : `Предыдущий разбор от ${date} (данные могли измениться):`;
+          update({ kind: "text", text: text + "\n\n" + label + "\n" + result.previous.summary });
+        } else {
+          const followup = en ? "What do you sell and who is it for? We can use that to draft three Reel hooks here."
+            : "Что продаёшь и кому? По этим вводным можно подобрать три хука для Reels прямо здесь.";
+          update({ kind: "text", cta: "describe_product", text: text + " " + followup });
+        }
       } else if (result.state === "unavailable" && result.reason === "subscription") {
         update({ kind: "text", text: en ? "Account analysis requires a subscription." : "Для разбора аккаунта нужна подписка." });
       } else if (result.state === "unavailable" && (result.reason === "no_key" || result.reason === "no_account")) {
@@ -1698,7 +1713,9 @@ export function AssistantChat({
                         {turn.answer.kind === "text" && turn.answer.cta && (
                           <button
                             type="button"
-                            onClick={turn.answer.cta === "product_reel"
+                            onClick={turn.answer.cta === "describe_product"
+                              ? () => applyStarter(productHookDraft(lang === "en" ? "en" : "ru"))
+                              : turn.answer.cta === "product_reel"
                               ? () => applyStarter(lang === "en" ? "Make a Reel about my product: " : "Сделай мне Reels про мой продукт: ")
                               : turn.answer.cta === "analyze_account" && activeAccount?.platform === "instagram"
                                 ? runChatAnalysis
@@ -1707,7 +1724,9 @@ export function AssistantChat({
                             data-testid="oki-guidance-action"
                             className="ml-5 inline-flex min-h-9 cursor-pointer items-center rounded-full border border-border bg-background px-4 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
-                            {turn.answer.cta === "product_reel"
+                            {turn.answer.cta === "describe_product"
+                              ? lang === "en" ? "Describe your product" : "Рассказать о продукте"
+                              : turn.answer.cta === "product_reel"
                               ? lang === "en" ? "Reel about my product" : "Reels про продукт"
                               : turn.answer.cta === "analyze_account" && activeAccount?.platform === "instagram"
                                 ? S.chipUnpack

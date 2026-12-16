@@ -61,7 +61,7 @@ export type HelpBilling = {
 };
 
 export type HelpAnswer = (
-  | { kind: "text"; text: string; cta?: "analyze_account" | "unpack" | "product_reel" }
+  | { kind: "text"; text: string; cta?: "analyze_account" | "unpack" | "product_reel" | "describe_product" }
   | { kind: "cards"; summary: string; items: HelpCardItem[]; more: number; calendarDay?: string | null }
   | { kind: "ask_act"; text: string; action: OkiActKind }
 ) & { billing?: HelpBilling };

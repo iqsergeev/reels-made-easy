@@ -132,6 +132,41 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     expect(ask).not.toHaveBeenCalled();
   });
 
+  it("показывает сбой оплаты сервиса разбора и открывает описание продукта без повторного запуска", async () => {
+    requestAnalysis
+      .mockResolvedValueOnce({ state: "pending", accountId: "ig-1", startedAt: null })
+      .mockResolvedValueOnce({ state: "failed", accountId: "ig-1", reason: "billing_unavailable" });
+    wrap({ initialTurns: [], socialAccounts: [{ id: "ig-1", platform: "instagram", username: "test_account" }] });
+    fireEvent.click(screen.getByTestId("assistant-start-unpack"));
+    expect(await screen.findByText(/Разбор временно недоступен из-за оплаты на нашей стороне/)).toBeTruthy();
+    expect(screen.getByTestId("assistant-feed")).not.toHaveTextContent(/402|grok|xai/i);
+    const cta = screen.getByTestId("oki-guidance-action");
+    expect(cta).toHaveTextContent("Рассказать о продукте");
+    await waitFor(() => expect(cta).not.toBeDisabled());
+    fireEvent.click(cta);
+    expect(screen.getByTestId("assistant-input")).toHaveValue("Предложи три хука для Reels прямо в чате.\nЧто продаю:\nКому: ");
+    expect(screen.getByTestId("assistant-feed")).toHaveTextContent("Что продаёшь и кому?");
+    expect(requestAnalysis.mock.calls.map(([r]) => r.data.action)).toEqual(["start", "status"]);
+    expect(saveAnalysis).not.toHaveBeenCalled();
+    expect(ask).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("oki-billing")).toBeNull();
+  });
+
+
+  it("показывает дату предыдущего разбора и не выдаёт его за свежий", async () => {
+    requestAnalysis.mockResolvedValue({
+      state: "failed", reason: "billing_unavailable", accountId: "ig-1",
+      previous: { analyzedAt: "2026-12-14T12:00:00Z", summary: "Разбор @test_account\nПрежняя подтверждённая сводка" },
+    });
+    wrap({ initialTurns: [], socialAccounts: [{ id: "ig-1", platform: "instagram", username: "test_account" }] });
+    fireEvent.click(screen.getByTestId("assistant-start-unpack"));
+    expect(await screen.findByText(/Предыдущий разбор от 14 декабря 2026 г. \(данные могли измениться\)/)).toBeTruthy();
+    expect(await screen.findByText(/Прежняя подтверждённая сводка/)).toBeTruthy();
+    expect(screen.queryByTestId("oki-guidance-action")).toBeNull();
+    expect(requestAnalysis).toHaveBeenCalledOnce();
+    expect(ask).not.toHaveBeenCalled();
+  });
+
   it("ждёт ответ сохранения в конкретном чате, не отправляя свой текст серверу", async () => {
     const conversationId = "22222222-2222-4222-8222-222222222222";
     const analyzedAt = "2026-12-15T12:00:00Z";
