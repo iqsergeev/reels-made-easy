@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.495",
+    date: "2026-12-16",
+    bullets: {
+      ru: [
+        "OKI отвечает на короткие приветствия без лишних подсказок. Диктовка печатает по мере распознавания там, где это умеет браузер; в остальных случаях текст появляется после остановки.",
+        "Справка OKI открывается рядом с полем ввода. Если разбор аккаунта недоступен, можно описать продукт или посмотреть условия текущей подписки.",
+        "Когда выходит новая версия, xReels предлагает обновить страницу и предупреждает о несохранённых изменениях.",
+      ],
+      en: [
+        "OKI answers short greetings directly. Dictation types as you speak where supported, or transcribes after you stop recording.",
+        "The OKI guide opens next to the message box. If account analysis is unavailable, you can describe your product or see the current subscription terms.",
+        "When a new version is available, xReels offers to reload and warns about unsaved changes.",
+      ],
+    },
+  },
+  {
     version: "1.494",
     date: "2026-12-16",
     bullets: {

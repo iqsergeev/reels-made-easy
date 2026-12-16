@@ -244,12 +244,13 @@
 }
 .cinematic-site {
   /* Высота закреплённого меню и нижней кнопки «Начать бесплатно». */
-  --landing-header-height: 3.25rem;
+  --landing-header-base-height: 3.25rem;
+  --landing-header-height: var(--landing-header-base-height);
   --landing-cta-height: calc(4rem + env(safe-area-inset-bottom, 0px));
   padding-bottom: calc(90px + env(safe-area-inset-bottom));
 }
 @media (min-width: 640px) {
-  .cinematic-site { --landing-header-height: 4rem; }
+  .cinematic-site { --landing-header-base-height: 4rem; }
 }
 /* Главная как презентация: каждый блок - один экран, прокрутка прищёлкивается к блоку (CSS scroll-snap на документе,
    без внутреннего fixed-контейнера: так в iPhone Safari нет скачков). Блок = min 100svh, содержимое по центру;
@@ -351,6 +352,13 @@ html[data-landing] {
   .landing-dot { width: 1.7rem; height: 1.55rem; }
   .landing-dot > i { height: 0.85rem; }
   .landing-dot[aria-current="true"] > i { height: 1.3rem; }
+}
+/* Only add room under the existing fixed home header when the update row is present. */
+:root:not([data-keyboard]) .cinematic-site:has(> header [data-testid="app-update-notice"]) {
+  --landing-header-height: calc(var(--landing-header-base-height) + 45px);
+}
+@media (max-width: 1023px) {
+  :root[data-keyboard] [data-testid="app-update-notice"] { display: none; }
 }
 .cinematic-hero {
   /* Подложка стартового экрана «Чата» (свечение, точки, градиент снизу) на тёмной серебристой 3D-сцене с OKI -

@@ -7,6 +7,25 @@ import { newSttRequestId, transcribeOkiAudio } from "@/lib/oki-stt-client";
 import { transcribeWithRetry } from "@/lib/oki-stt-retry";
 import { stripOkiNoiseTags } from "@/lib/oki-noise-tags";
 import { OKI_STT_MAX_SECONDS } from "@/lib/oki-voice";
+import { useLang } from "@/lib/i18n";
+import { useComposerBrowserDictation } from "@/lib/use-composer-browser-dictation";
+
+const COPY = {
+  ru: {
+    browser: "Диктовать в браузере",
+    browserNote: "Слова появятся по мере распознавания. Браузер может использовать свой сервис.",
+    afterStop: "Текст появится после остановки записи.",
+    useRecorder: "Браузер не смог распознать речь. Нажми ещё раз: текст появится после остановки.",
+    permission: "Жду доступа к микрофону…",
+  },
+  en: {
+    browser: "Dictate in the browser",
+    browserNote: "Words appear as they’re recognized. Your browser may use its own speech service.",
+    afterStop: "Text appears after you stop recording.",
+    useRecorder: "Browser dictation is unavailable. Tap again to transcribe after recording.",
+    permission: "Waiting for microphone access…",
+  },
+} as const;
 
 /** Сброс записи при отправке сообщения: запись останавливается, её результат в поле не попадёт. */
 const micResets = new Set<() => void>();
@@ -24,9 +43,9 @@ function pickMime(): string {
 const fmt = (s: number) => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 
 /**
- * Микрофон в поле ввода чата: нажал - идёт запись (красная кнопка и таймер), нажал ещё раз - запись уходит на то же
- * распознавание, что и раньше у голоса OKI (/api/oki-stt, лимиты и подписка проверяет сервер), текст попадает в поле.
- * Сообщение само не отправляется: текст можно поправить и отправить кнопкой.
+ * Диктовка текста чата по явному нажатию. Браузер может вернуть текст в процессе речи.
+ * Для неподдерживаемых браузеров сохраняется запись с обработкой после остановки.
+ * Ни один вариант сам не отправляет сообщение.
  */
 export function ChatMicButton({
   value,
@@ -43,7 +62,16 @@ export function ChatMicButton({
 }) {
   const t = useT();
   const V = t.okiVoice;
-  const [phase, setPhase] = useState<"idle" | "recording" | "processing">("idle");
+  const { lang } = useLang();
+  const copy = COPY[lang];
+  const browser = useComposerBrowserDictation({
+    value,
+    onChange,
+    lang,
+    ...(onInserted ? { onInserted } : {}),
+  });
+  const cancelBrowser = browser.cancel;
+  const [phase, setPhase] = useState<"idle" | "starting" | "recording" | "processing">("idle");
   const [secs, setSecs] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const valueRef = useRef(value);
@@ -68,6 +96,7 @@ export function ChatMicButton({
   useEffect(() => {
     const reset = () => {
       epochRef.current += 1;
+      startingRef.current = false;
       const rec = recRef.current;
       recRef.current = null;
       if (rec && rec.state !== "inactive") {
@@ -79,12 +108,21 @@ export function ChatMicButton({
         }
       }
       release();
+      cancelBrowser();
       setPhase("idle");
+      setNotice(null);
       setSecs(0);
     };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") reset();
+    };
     micResets.add(reset);
+    window.addEventListener("pagehide", reset);
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       micResets.delete(reset);
+      window.removeEventListener("pagehide", reset);
+      document.removeEventListener("visibilitychange", onVisibility);
       epochRef.current += 1;
       const rec = recRef.current;
       recRef.current = null;
@@ -98,7 +136,7 @@ export function ChatMicButton({
       }
       release();
     };
-  }, []);
+  }, [cancelBrowser]);
 
   useEffect(() => {
     if (!notice) return;
@@ -107,9 +145,9 @@ export function ChatMicButton({
   }, [notice]);
 
   const finish = async (epoch: number, chunks: Blob[], mime: string) => {
+    if (epoch !== epochRef.current) return;
     release();
     recRef.current = null;
-    if (epoch !== epochRef.current) return;
     const blob = new Blob(chunks, { type: mime || "audio/webm" });
     if (blob.size < 200) {
       setPhase("idle");
@@ -148,25 +186,32 @@ export function ChatMicButton({
   const start = async () => {
     if (disabled || startingRef.current) return;
     setNotice(null);
-    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === "undefined"
+    ) {
       setNotice(V.unavailable);
       return;
     }
     startingRef.current = true;
+    setPhase("starting");
     const epoch = ++epochRef.current;
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
+      if (epoch !== epochRef.current) return;
       startingRef.current = false;
+      setPhase("idle");
       setNotice(V.micDenied);
       return;
     }
-    startingRef.current = false;
     if (epoch !== epochRef.current) {
       stream.getTracks().forEach((tr) => tr.stop());
       return;
     }
+    startingRef.current = false;
     const mime = pickMime();
     const chunks: Blob[] = [];
     let rec: MediaRecorder;
@@ -174,6 +219,7 @@ export function ChatMicButton({
       rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
     } catch {
       stream.getTracks().forEach((tr) => tr.stop());
+      setPhase("idle");
       setNotice(V.unavailable);
       return;
     }
@@ -183,7 +229,15 @@ export function ChatMicButton({
     rec.onstop = () => void finish(epoch, chunks, rec.mimeType || mime);
     streamRef.current = stream;
     recRef.current = rec;
-    rec.start();
+    try {
+      rec.start();
+    } catch {
+      recRef.current = null;
+      release();
+      setPhase("idle");
+      setNotice(V.unavailable);
+      return;
+    }
     setSecs(0);
     setPhase("recording");
     let n = 0;
@@ -207,8 +261,48 @@ export function ChatMicButton({
     }
   };
 
-  const recording = phase === "recording";
-  const processing = phase === "processing";
+  const browserActive = browser.phase !== "idle";
+  const currentPhase = browserActive ? browser.phase : phase;
+  const recording = currentPhase === "recording";
+  const processing = currentPhase === "processing";
+  const starting = currentPhase === "starting";
+  const capturing = recording || starting;
+  const hint = recording ? (browserActive ? copy.browserNote : copy.afterStop) : null;
+  const browserNotice =
+    browser.notice === "unavailable"
+      ? copy.useRecorder
+      : browser.notice === "denied"
+        ? V.micDenied
+        : browser.notice === "noSpeech"
+          ? V.noSpeech
+          : null;
+  const status = processing
+    ? V.thinking
+    : starting
+      ? copy.permission
+      : (notice ?? browserNotice ?? hint);
+
+  function toggle() {
+    if (processing || (disabled && !capturing)) return;
+    if (browserActive) {
+      browser.stop();
+      return;
+    }
+    if (recording) {
+      stop();
+      return;
+    }
+    if (starting) {
+      // Browser permission may resolve after the user cancels: release those tracks immediately.
+      epochRef.current += 1;
+      startingRef.current = false;
+      setPhase("idle");
+      return;
+    }
+    setNotice(null);
+    if (!browser.tryStart()) void start();
+  }
+
   return (
     <div className="relative flex shrink-0 items-center gap-1.5">
       {recording && (
@@ -217,36 +311,56 @@ export function ChatMicButton({
           className="inline-flex items-center gap-1.5 text-[13px] tabular-nums text-red-500"
           aria-live="off"
         >
-          <span className="size-2 animate-pulse rounded-full bg-red-500 motion-reduce:animate-none" aria-hidden="true" />
-          {fmt(secs)}
+          <span
+            className="size-2 animate-pulse rounded-full bg-red-500 motion-reduce:animate-none"
+            aria-hidden="true"
+          />
+          {fmt(browserActive ? browser.secs : secs)}
         </span>
       )}
       <button
         type="button"
         data-testid="chat-mic"
-        data-phase={phase}
-        onClick={() => (recording ? stop() : void start())}
-        disabled={disabled || processing}
-        aria-pressed={recording}
-        aria-label={recording ? t.chatFlow.voiceStop : processing ? V.thinking : t.chatFlow.voiceStart}
-        title={recording ? t.chatFlow.voiceStop : t.chatFlow.voiceStart}
-        className={cn(COMPOSER_BTN, className, recording && "!bg-red-600 !text-white hover:!bg-red-700")}
+        data-phase={currentPhase}
+        onClick={toggle}
+        disabled={processing || (disabled && !capturing)}
+        aria-pressed={capturing}
+        aria-label={
+          capturing
+            ? t.chatFlow.voiceStop
+            : processing
+              ? V.thinking
+              : browser.available
+                ? copy.browser
+                : t.chatFlow.voiceStart
+        }
+        title={
+          capturing ? t.chatFlow.voiceStop : browser.available ? copy.browserNote : copy.afterStop
+        }
+        className={cn(
+          COMPOSER_BTN,
+          className,
+          capturing && "!bg-red-600 !text-white hover:!bg-red-700",
+        )}
       >
         {processing ? (
-          <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-        ) : recording ? (
+          <LoaderCircle
+            className="size-4 animate-spin motion-reduce:animate-none"
+            aria-hidden="true"
+          />
+        ) : capturing ? (
           <Square className="size-3.5 fill-current" aria-hidden="true" />
         ) : (
           <Mic className="size-5" aria-hidden="true" />
         )}
       </button>
-      {(processing || notice) && (
+      {status && (
         <p
           role="status"
           data-testid="chat-mic-notice"
           className="absolute bottom-full right-0 z-20 mb-2 w-56 rounded-xl border border-border bg-background px-3 py-2 text-[13px] leading-snug text-foreground shadow-md"
         >
-          {processing ? V.thinking : notice}
+          {status}
         </p>
       )}
     </div>
