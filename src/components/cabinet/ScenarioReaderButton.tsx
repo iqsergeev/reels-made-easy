@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import { ScanText } from "lucide-react";
 import { useLang } from "@/lib/i18n";
 import { useT } from "@/lib/cabinet-i18n";
@@ -13,10 +13,12 @@ export function ScenarioReaderButton({
   script,
   disabled,
   className,
+  children,
 }: {
   script: string;
   disabled?: boolean;
   className?: string;
+  children?: ReactNode;
 }) {
   const { lang } = useLang();
   const title = useT().myContent.kinds.teleprompter.title;
@@ -27,16 +29,22 @@ export function ScenarioReaderButton({
   return (
     <Dialog open={open} onOpenChange={(value) => setOpened(value ? script : null)}>
       <DialogTrigger asChild>
-        <Button
-          className={className}
-          type="button"
-          variant="outline"
-          disabled={disabled || !speechWords(script)}
-          data-testid="open-teleprompter"
-        >
-          <ScanText aria-hidden />
-          {lang === "ru" ? "Открыть телесуфлёр" : "Open teleprompter"}
-        </Button>
+        {children ? (
+          <button type="button" className={className} disabled={disabled || !speechWords(script)} data-testid="open-teleprompter">
+            {children}
+          </button>
+        ) : (
+          <Button
+            className={className}
+            type="button"
+            variant="outline"
+            disabled={disabled || !speechWords(script)}
+            data-testid="open-teleprompter"
+          >
+            <ScanText aria-hidden />
+            {lang === "ru" ? "Открыть телесуфлёр" : "Open teleprompter"}
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent
         aria-describedby={undefined}

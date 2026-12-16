@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { useT } from "@/lib/cabinet-i18n";
@@ -13,8 +13,12 @@ import { CarouselEditor } from "./CarouselEditor";
 import { VideoStudio } from "./VideoStudio";
 import { isCarouselBackground } from "@/lib/carousel";
 import { Teleprompter } from "./Teleprompter";
+import { useLang } from "@/lib/i18n";
+import { DAILY_TEXT_LIBRARY_ENABLED, dailyTextLibraryCopy } from "@/lib/daily-text-library-copy";
 import { ProductionKindLineArt } from "./ProductionKindLineArt";
 import type { ChatAccount } from "@/lib/chat-account";
+
+const DailyTextLibrary = lazy(() => import("./DailyScriptsPanel").then((m) => ({ default: m.DailyScriptsPanel })));
 
 /** Виды во вкладке «Производство» (1.438, вариант 1). */
 export const PRODUCTION_KINDS = [
@@ -78,6 +82,7 @@ export function ProductionKindsGrid({
   const t = useT();
   const c = t.myContent;
   const p = t.workshopProducts;
+  const { lang } = useLang();
   return (
     <section className="mt-5 min-w-0 max-lg:mt-3" aria-labelledby="production-kinds-title" data-testid="production-kinds">
       <h2 id="production-kinds-title" className="text-[18px] font-bold leading-tight lg:text-[22px]">
@@ -90,7 +95,7 @@ export function ProductionKindsGrid({
       >
         {PRODUCTION_KINDS.map((kind) => {
           const open = isProductionKindOpen(kind);
-          const info = c.kinds[kind];
+          const info = kind === "teleprompter" && DAILY_TEXT_LIBRARY_ENABLED ? dailyTextLibraryCopy[lang] : c.kinds[kind];
           return (
             <li key={kind} className="min-w-0">
               <button
@@ -195,11 +200,16 @@ export function ProductionEditor({
   authorAccounts?: readonly ChatAccount[];
 }) {
   const t = useT();
+  const { lang } = useLang();
   if (kind === "teleprompter")
     return (
       <div className="w-full min-w-0" data-testid="production-editor-teleprompter">
-        <ProductionFlowHeader title={t.myContent.kinds.teleprompter.title} onBack={onBack} />
-        <Teleprompter />
+        <ProductionFlowHeader title={DAILY_TEXT_LIBRARY_ENABLED ? dailyTextLibraryCopy[lang].title : t.myContent.kinds.teleprompter.title} onBack={onBack} />
+        {DAILY_TEXT_LIBRARY_ENABLED ? (
+          <Suspense fallback={<p role="status">{lang === "ru" ? "Загружаю тексты…" : "Loading scripts…"}</p>}>
+            <DailyTextLibrary />
+          </Suspense>
+        ) : <Teleprompter />}
       </div>
     );
   // «Картинки» (1.442): лента с карточкой генерации, результат прямо в ленте.
