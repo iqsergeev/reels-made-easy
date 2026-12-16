@@ -8,13 +8,18 @@ export const prepareVideoMemory = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => videoMemoryInput.parse(data))
   .handler(async ({ data, context }) => {
     const { loadAuthorContext } = await import("./author-context.server");
-    const author = await loadAuthorContext(context.supabase, {
+    const accountId = data.source.kind === "author" ? null : data.source.accountId;
+    const req = {
       userId: context.userId,
-      accountId: data.source.kind === "author" ? null : data.source.accountId,
+      accountId,
       format: data.format,
-      purpose: "draft",
+      purpose: "draft" as const,
       lang: data.lang,
-    });
+    };
+    const author = accountId !== null && data.format === "hook"
+      ? (await import("./production-text-context.server").then((m) =>
+          m.loadRecentProductionInstagramContext(context.supabase, { ...req, accountId })))?.author ?? null
+      : await loadAuthorContext(context.supabase, req);
     const draft = author && videoDraftFromMemory(author.facts, data.format, data.brief, data.lang, data.count);
     return draft ? { ok: true as const, ...draft } : { ok: false as const };
   });

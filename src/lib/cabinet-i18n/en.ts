@@ -1283,7 +1283,7 @@ export const en: CabinetDict = {
     uploadMore: "Upload more",
     uploading: (p: number) => `Uploading video… ${p}%`,
     uploadError: "Couldn't upload the video. Please try again.",
-    videoOnly: "A video is needed: MP4 or MOV.",
+    videoOnly: "A video is needed: MP4, MOV, or WebM.",
     loadError: "Couldn't load your clips.",
     retry: "Retry",
     countLine: (n: number) => `Video backgrounds: ${n}`,

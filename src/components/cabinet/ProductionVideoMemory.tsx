@@ -16,6 +16,7 @@ export function ProductionVideoMemory({
   edited = "",
   count = 1,
   disabled = false,
+  showPicker = true,
 }: {
   accounts: readonly ChatAccount[];
   format: VideoMemoryFormat;
@@ -27,6 +28,7 @@ export function ProductionVideoMemory({
   /** Текст поля на момент нажатия: не затираем правки, сделанные во время запроса. */
   edited?: string;
   disabled?: boolean;
+  showPicker?: boolean;
 }) {
   const { lang } = useLang();
   const en = lang === "en";
@@ -92,7 +94,7 @@ export function ProductionVideoMemory({
         {en ? "Draft from Memory" : "Черновик из Памяти"}
       </summary>
       <div className="mt-2 flex min-w-0 flex-col gap-2">
-        <ProductionAuthorPicker
+        {showPicker && <ProductionAuthorPicker
           accounts={accounts}
           includeOwnAuthor
           value={choice}
@@ -103,7 +105,7 @@ export function ProductionVideoMemory({
             (onChange ?? setPicked)(source);
           }}
           disabled={disabled}
-        />
+        />}
         <button
           type="button"
           className="min-h-9 w-fit rounded-lg border border-border px-2.5 py-1 font-semibold hover:bg-muted disabled:opacity-50"

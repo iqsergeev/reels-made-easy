@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.499",
+    date: "2026-12-16",
+    bullets: {
+      ru: [
+        "В «Производстве» заголовки и сценарии учитывают свежий разбор выбранного Instagram. Без разбора можно указать тему и для кого снимаешь.",
+        "Сценарные примеры теперь явно помечены. Если образцы недоступны, «Производство» показывает это сразу.",
+      ],
+      en: [
+        "Production uses the selected Instagram account’s recent analysis for headlines and scripts. If there’s no analysis, enter a topic and audience.",
+        "Scenario examples are clearly labeled, and Production tells you when templates aren’t available.",
+      ],
+    },
+  },
+  {
     version: "1.498",
     date: "2026-12-16",
     bullets: {

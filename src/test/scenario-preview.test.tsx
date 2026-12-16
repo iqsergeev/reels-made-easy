@@ -23,6 +23,7 @@ vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/hook-preview.functions", () => ({ generateHookPreview: generate, saveCodeWord: save }));
 vi.mock("@/lib/scenario-reels.functions", () => ({ generateScenarioPreview: scenario }));
 vi.mock("@/lib/reel-batches.functions", () => ({ createReelBatch: queue }));
+vi.mock("@/lib/production-video-memory.functions", () => ({ prepareVideoMemory: vi.fn() }));
 
 import { HookPreview } from "@/components/cabinet/HookPreview";
 import { EMPTY_BRIEF } from "@/lib/cabinet-content";
