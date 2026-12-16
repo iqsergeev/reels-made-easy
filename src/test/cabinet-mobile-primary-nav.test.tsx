@@ -50,7 +50,7 @@ describe("мобильное нижнее меню кабинета", () => {
     const binding = source.slice(start, source.indexOf("/>", start));
     expect(binding).toContain('pickContentTab("all")');
     expect(binding).toContain("openProduction()");
-    expect(binding).toMatch(/setFocusNewChatOnMount\(false\);\s*openChat\(\);/);
+    expect(binding).toContain("openChat();");
     expect(binding).not.toMatch(
       /createOkiConversation|startOkiConversation|go\("calendar",\s*"calendar"\)/,
     );

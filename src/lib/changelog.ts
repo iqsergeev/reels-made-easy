@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.497",
+    date: "2026-12-16",
+    bullets: {
+      ru: [
+        "Пустой чат OKI сразу показывает новое приветствие и по кругу подсказывает, что спросить про свои видео.",
+        "Пока OKI готовит ответ, в чате видно «OKI думает…».",
+        "В меню моделей видно подключение MCP. Smart пока недоступен: внешний MCP для OKI ещё не поддерживается.",
+      ],
+      en: [
+        "Empty OKI chats now open with the new welcome and rotating examples about your own clips.",
+        "The chat shows “OKI is thinking…” while a reply is on its way.",
+        "The model menu shows MCP setup. Smart is unavailable until OKI supports external MCP connections.",
+      ],
+    },
+  },
+  {
     version: "1.496",
     date: "2026-12-16",
     bullets: {

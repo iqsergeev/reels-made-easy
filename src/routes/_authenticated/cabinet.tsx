@@ -608,10 +608,8 @@ function CabinetPage() {
   const [loadError, setLoadError] = useState(false);
   /** Первая лента чата пришла: до этого заставка не снимается. */
   const [chatReady, setChatReady] = useState(false);
-  const [focusNewChatOnMount, setFocusNewChatOnMount] = useState(false);
   const onChatReady = useCallback(() => {
     setChatReady(true);
-    setFocusNewChatOnMount(false);
   }, []);
   const [refreshing, setRefreshing] = useState(false);
   const [outputs, setOutputs] = useState<CabinetOutput[]>([]);
@@ -2922,7 +2920,6 @@ function CabinetPage() {
                               .then(() => startOkiConversation())
                               .then((res) => {
                                 if (screen !== "chat") {
-                                  setFocusNewChatOnMount(true);
                                   go("chat");
                                 }
                                 if (res?.available) notifyOkiConversationChanged({ id: res.activeId, fresh: true });
@@ -2931,7 +2928,6 @@ function CabinetPage() {
                               })
                               .catch(() => {
                                 if (screen !== "chat") {
-                                  setFocusNewChatOnMount(true);
                                   go("chat");
                                 }
                                 requestNewChat();
@@ -2945,7 +2941,6 @@ function CabinetPage() {
                             <OkiChatList
                               chatOpen={screen === "chat"}
                               onOpenChat={() => {
-                                setFocusNewChatOnMount(false);
                                 if (screen !== "chat") go("chat");
                               }}
                               onPicked={after}
@@ -3706,7 +3701,6 @@ function CabinetPage() {
                       {loaded && screen === "chat" && (
                         <Suspense fallback={<SectionLoading />}><AssistantChat
                           onReady={onChatReady}
-                          initialFocusedNewChat={focusNewChatOnMount}
                           onOpenSection={openChatSection}
                           onOpenCapability={openCapability}
                           onPickSubscription={openSubscriptionOverlay}
@@ -3817,7 +3811,6 @@ function CabinetPage() {
                           else if (target === "production") openProduction();
                           else {
                             // Обычное возвращение в текущий диалог, не новый чат.
-                            setFocusNewChatOnMount(false);
                             openChat();
                           }
                         }}

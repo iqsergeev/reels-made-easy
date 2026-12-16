@@ -86,6 +86,7 @@ describe("«Обновить память» прямо в чате", () => {
     });
     wrap({ initialTurns: [], onOpenSection });
     fireEvent.click(screen.getByTestId("assistant-start-unpack"));
+    fireEvent.click(screen.getByRole("button", { name: "Рассказать о продукте" }));
     // Выбор режима - быстрые ответы-кнопки в самом чате.
     fireEvent.click(await screen.findByTestId("chat-unpack-full"));
     expect(await screen.findByText(q1.text)).toBeTruthy();

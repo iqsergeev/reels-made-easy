@@ -23,7 +23,7 @@ describe("Пустой чат: без подсказки при вводе и с
         <AssistantChat onReady={onReady} />
       </LangProvider>,
     );
-    await waitFor(() => expect(screen.getByTestId("assistant-start")).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId("assistant-focused-start")).toBeTruthy());
     expect(screen.queryByTestId("assistant-typing-hint")).toBeNull();
 
     const input = screen.getByTestId("assistant-input");
@@ -39,7 +39,7 @@ describe("Пустой чат: без подсказки при вводе и с
     expect(document.body.textContent).not.toContain("Что сделаем сегодня");
     expect(document.body.textContent).not.toContain("Допиши мысль");
     // Поле по-прежнему на стартовом экране, по центру.
-    expect(screen.getByTestId("assistant-start")).toBeTruthy();
+    expect(screen.getByTestId("assistant-focused-start")).toBeTruthy();
     expect(screen.queryByTestId("assistant-composer")).toBeNull();
 
     // Стираем по частям и полностью - подсказки нет.
@@ -48,9 +48,11 @@ describe("Пустой чат: без подсказки при вводе и с
     fireEvent.change(input, { target: { value: "" } });
     expect(screen.queryByTestId("assistant-typing-hint")).toBeNull();
     expect(document.body.textContent).not.toContain("Допиши мысль");
-    // «Возможности xReels» идут сразу под стартовым блоком, до шагов первого запуска.
-    const caps = screen.getByTestId("capabilities");
-    const start = screen.getByTestId("assistant-start-wrap");
-    expect(start.compareDocumentPosition(caps) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Справка встроена в тот же стартовый экран и не открывается сама.
+    expect(screen.queryByTestId("assistant-start-capability-reply")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Что ты умеешь?" }));
+    expect(screen.getByTestId("assistant-focused-start")).toContainElement(
+      screen.getByTestId("assistant-start-capability-reply"),
+    );
   });
 });
