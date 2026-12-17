@@ -6,6 +6,8 @@ import { cn } from "@/lib/utils";
 
 export type { MobilePrimaryScreen } from "./mobile-primary-destination";
 
+export const MOBILE_PRODUCTION_ACTION_DOCK_ID = "mobile-production-action-dock";
+
 export function CabinetMobilePrimaryNav({
   current,
   onOpen,
@@ -20,6 +22,10 @@ export function CabinetMobilePrimaryNav({
     { id: "production", label: t.myContent.production, Icon: Clapperboard },
   ] as const;
   return (
+    <>
+    {/* Слоты не перекрывают ленту: док и меню занимают свои строки под прокруткой. */}
+    <div id={MOBILE_PRODUCTION_ACTION_DOCK_ID} data-testid="mobile-production-action-dock"
+      className="relative z-30 shrink-0 border-t border-border bg-background px-4 py-2 empty:hidden sm:px-6 lg:hidden" />
     <nav
       aria-label={t.nav.primaryNavigation}
       data-testid="cabinet-mobile-primary-nav"
@@ -58,5 +64,6 @@ export function CabinetMobilePrimaryNav({
         );
       })}
     </nav>
+    </>
   );
 }

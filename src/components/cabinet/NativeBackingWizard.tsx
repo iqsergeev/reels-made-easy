@@ -1,6 +1,8 @@
 import { NativeCaptionAction } from "./NativeCaptionAction";
 import { rankedHooks } from "@/lib/backing-performance";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { MOBILE_PRODUCTION_ACTION_DOCK_ID } from "./CabinetMobilePrimaryNav";
 import { useServerFn } from "@tanstack/react-start";
 import { ChevronLeft, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -118,6 +120,18 @@ export function NativeBackingWizard({
   const build = useServerFn(buildWorkshopDrafts);
   const saveReview = useServerFn(saveNativeWorkshopReview);
   const group = useId();
+  const [actionDock, setActionDock] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!active || typeof window.matchMedia !== "function") {
+      setActionDock(null);
+      return;
+    }
+    const desktop = window.matchMedia("(min-width: 64rem)");
+    const sync = () => setActionDock(desktop.matches ? null : document.getElementById(MOBILE_PRODUCTION_ACTION_DOCK_ID));
+    sync();
+    desktop.addEventListener?.("change", sync);
+    return () => desktop.removeEventListener?.("change", sync);
+  }, [active]);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const focusNext = useRef(false);
   const task = useRef<PreparedJob | null>(null);
@@ -604,12 +618,16 @@ export function NativeBackingWizard({
     }
   }
 
-  const footer = (label: string, action: () => void, disabled: boolean, n?: number) => (
-    <Button type="button" onClick={action} disabled={disabled} size="lg" data-testid="native-backing-next"
-      className="mt-5 min-h-12 w-full rounded-xl bg-foreground font-semibold text-background hover:bg-foreground/90">
-      {label}{n ? <span className="rounded-full bg-background/15 px-1.5 text-[11px]">{n}</span> : null}
-    </Button>
-  );
+  const footer = (label: string, action: () => void, disabled: boolean, n?: number) => {
+    const dock = active ? actionDock : null;
+    const button = (
+      <Button type="button" onClick={action} disabled={disabled} size="lg" data-testid="native-backing-next"
+        className={cn("min-h-12 w-full rounded-xl bg-foreground font-semibold text-background hover:bg-foreground/90", !dock && "mt-5")}>
+        {label}{n ? <span className="rounded-full bg-background/15 px-1.5 text-[11px]">{n}</span> : null}
+      </Button>
+    );
+    return dock ? createPortal(button, dock) : button;
+  };
   const notice = (
     <>
       {message && <p role="alert" className="mt-2 text-sm text-destructive">{message}</p>}
