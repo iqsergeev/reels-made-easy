@@ -160,7 +160,13 @@ export function ReelMatrix() {
           : "Показать 4 варианта";
   const [activeScene, activeHook] = pairs[count] ?? pairs[0];
   return (
-    <section className="block demo-panel" ref={panel} id="demo" data-landing-slide="demo">
+    <section
+      className="block demo-panel"
+      ref={panel}
+      id="demo"
+      tabIndex={-1}
+      data-landing-slide="demo"
+    >
       <div>
         <h2>
           {en

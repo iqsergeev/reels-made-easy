@@ -2,42 +2,33 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CHANGELOG } from "@/lib/changelog";
 
-describe("landing snap scrolling and sticky CTA", () => {
+describe("native scrolling on public pages and sticky CTA", () => {
   const styles = readFileSync("src/styles.css", "utf8");
-  const index = readFileSync("src/routes/showcase.tsx", "utf8");
+  const index = readFileSync("src/routes/index.tsx", "utf8");
+  const showcase = readFileSync("src/routes/showcase.tsx", "utf8");
+  const shell = readFileSync("src/components/landing/site/Site.tsx", "utf8");
+  const siteCss = readFileSync("src/components/landing/site/site.css", "utf8");
+  const demo = readFileSync("src/components/landing/site/ReelDemo.tsx", "utf8");
   const controls = readFileSync("src/components/landing/PageControls.tsx", "utf8");
-  const snap = styles.split("html[data-landing]")[1]?.split(".cinematic-hero {")[0] ?? "";
   const hero =
     styles.split(".cinematic-hero {")[1]?.split(':root[data-theme="light"] .cinematic-hero')[0] ??
     "";
 
-  it("uses the same CSS proximity snap as /presentation on the document, not a fixed inner scroller", () => {
-    expect(styles).toContain("html[data-landing]");
-    expect(snap).toContain("scroll-snap-type: y proximity");
-    expect(styles).toContain("scroll-snap-align: start");
-    expect(index).toContain('root.setAttribute("data-landing", "")');
-    expect(index).toContain('removeAttribute("data-landing")');
-    expect(index).not.toMatch(/position:\s*fixed[\s\S]{0,80}xp-deck/);
+  it("never enables scroll snap, page-key interception or side indicators in the public routes", () => {
+    for (const source of [index, showcase, shell]) {
+      expect(source).not.toMatch(
+        /LandingSlides|slideNav|landing-dots|setAttribute\(["']data-landing["']/,
+      );
+    }
+    expect(siteCss).not.toMatch(/scroll-snap-|\.landing-dots/);
   });
 
-  it("points to the current homepage demo instead of repeating it in the examples gallery", () => {
-    expect(index).toContain('href="/#demo"');
-    expect(index).not.toContain("assembly-screen");
-  });
-
-  it("does not stretch short sections to a full empty screen, and lets the footer follow the final CTA", () => {
-    expect(snap).not.toContain("landing-snap-end");
-    expect(index).not.toContain("landing-snap-end");
-    expect(snap).toContain(".cinematic-site > footer");
-    expect(snap).toContain("scroll-snap-align: none");
-    expect(snap).toContain(".cinematic-site > #buy");
-    expect(snap).toContain("scroll-snap-align: start");
-    // No blanket min-height on every section: only designed full-screens fill the viewport.
-    const blanket =
-      styles
-        .split(".cinematic-site > section:not(.cinematic-hero):not(.assembly-screen)")[1]
-        ?.slice(0, 200) ?? "";
-    expect(blanket).not.toContain("min-height: 100svh");
+  it("keeps anchors focusable without targeting normal Tab navigation", () => {
+    expect(showcase).toContain('href="/#demo"');
+    expect(shell).toContain('href="/#formats"');
+    expect(shell).toMatch(/id="formats"\s+tabIndex=\{-1\}/);
+    expect(demo).toMatch(/id="demo"\s+tabIndex=\{-1\}/);
+    expect(siteCss).toContain("scroll-margin-top:");
   });
 
   it("does not reserve space under the hero for the hidden first-screen sticky button", () => {

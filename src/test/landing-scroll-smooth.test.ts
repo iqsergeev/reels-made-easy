@@ -13,7 +13,9 @@ describe("landing scroll smoothness", () => {
   it("pauses the OKI face wave and resets the loop when the block is off screen", () => {
     expect(face).toContain('data-visible={visible ? "true" : "false"}');
     expect(face).toContain("if (!visible && step !== 0) setStep(0)");
-    expect(styles).toContain('.oki-landing-face[data-visible="false"] * { animation-play-state: paused !important; }');
+    expect(styles).toContain(
+      '.oki-landing-face[data-visible="false"] * { animation-play-state: paused !important; }',
+    );
   });
 
   it("keeps the OKI stage as its own paint area", () => {
@@ -36,10 +38,6 @@ describe("landing scroll smoothness", () => {
     expect(controls).not.toContain("backdrop-blur");
     const dots = styles.split(".landing-dots {")[1]?.split("}")[0] ?? "";
     expect(dots).not.toContain("backdrop-filter");
-  });
-
-  it("keeps the scroll snap on the document", () => {
-    expect(styles).toContain("scroll-snap-type: y proximity");
   });
 
   it("has a 1.455 changelog entry with at most 3 bullets and no long dash", () => {

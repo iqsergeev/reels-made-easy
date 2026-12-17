@@ -8,18 +8,15 @@ import { persistLang, useLang, type Lang } from "@/lib/i18n";
 import { CONTENT } from "@/lib/landing-content";
 import { SELLER, SELLER_LINE } from "@/lib/legal";
 import { ThemeToggle, TELEGRAM_CHANNEL_URL } from "../PageControls";
-import { LandingSlides } from "../LandingSlides";
 import { formatIds, siteCopy, type FormatId } from "./copy";
 import "./site.css";
 
 export function Site({
   children,
-  slideNav = false,
   localeLink,
   footerDisclaimer,
 }: {
   children: ReactNode;
-  slideNav?: boolean;
   /** Articles and FAQ live at language-specific URLs, so their language control is a real link. */
   localeLink?: { lang: Lang; href: string; title: string };
   footerDisclaimer?: string | null;
@@ -56,12 +53,6 @@ export function Site({
       document.removeEventListener("keydown", escape);
     };
   }, []);
-  useEffect(() => {
-    if (!slideNav) return;
-    const root = document.documentElement;
-    root.setAttribute("data-landing", "");
-    return () => root.removeAttribute("data-landing");
-  }, [slideNav]);
   const nav = (
     <>
       <a href="/products/oki">OKI</a>
@@ -150,7 +141,6 @@ export function Site({
           </small>
         </div>
       </footer>
-      {slideNav && <LandingSlides />}
     </div>
   );
 }
@@ -159,7 +149,7 @@ export function Formats({ except }: { except?: FormatId }) {
   const { lang } = useLang();
   const { formats } = siteCopy[lang];
   return (
-    <section className="block" id="formats" data-landing-slide="formats">
+    <section className="block" id="formats" tabIndex={-1} data-landing-slide="formats">
       <h2>
         {except
           ? lang === "en"

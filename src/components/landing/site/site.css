@@ -771,9 +771,6 @@
 [data-theme="light"] .xr-site .circle svg {
   filter: none;
 }
-.xr-site {
-  scroll-behavior: auto;
-}
 .xr-site button {
   font: inherit;
   color: inherit;
@@ -1845,9 +1842,6 @@
 .xr-site #order-form {
   scroll-margin-top: 92px;
 }
-.xr-site .home > section {
-  scroll-snap-align: start;
-}
 .xr-site .home .hero {
   padding-block: 42px;
 }
@@ -2070,21 +2064,8 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  html[data-landing]:has(.xr-site) {
-    scroll-snap-type: none;
-  }
   .xr-site * {
     animation: none !important;
     transition: none !important;
-  }
-}
-
-.xr-site .landing-dots {
-  --landing-header-height: 86px;
-  --landing-cta-height: 76px;
-}
-@media (max-width: 840px) {
-  .xr-site .landing-dots {
-    display: none;
   }
 }

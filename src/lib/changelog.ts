@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.506",
+    date: "2026-12-17",
+    bullets: {
+      ru: ["Главная и страница с примерами прокручиваются свободно, без прилипания к блокам."],
+      en: ["Scroll freely through the homepage and examples without snapping to sections."],
+    },
+  },
+  {
     version: "1.505",
     date: "2026-12-17",
     bullets: {
