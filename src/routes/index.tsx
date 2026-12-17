@@ -43,7 +43,7 @@ function Landing() {
 
   return (
     <>
-      <Site slideNav>
+      <Site>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: homeJsonLdScript(lang) }}

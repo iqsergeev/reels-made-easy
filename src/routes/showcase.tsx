@@ -7,7 +7,6 @@ import { DeferredMosaic, DeferredVideo, LandingMedia } from "@/components/landin
 import { ProductLineTicker } from "@/components/landing/ProductLineTicker";
 import { useLang } from "@/lib/i18n";
 import { Wordmark } from "@/components/Wordmark";
-import { LandingSlides } from "@/components/landing/LandingSlides";
 import activityVideo from "@/assets/account-activity.mp4.asset.json";
 import activityPoster from "@/assets/account-activity.jpg.asset.json";
 import accountStats from "@/assets/account-stats-10-days.png.asset.json";
@@ -55,12 +54,6 @@ function Showcase() {
     });
     io.observe(gallery);
     return () => io.disconnect();
-  }, []);
-
-  useEffect(() => {
-    const root = document.documentElement;
-    root.setAttribute("data-landing", "");
-    return () => root.removeAttribute("data-landing");
   }, []);
 
   return (
@@ -261,7 +254,6 @@ function Showcase() {
         </Button>
       </div>
       <StickyPaymentButton />
-      <LandingSlides />
     </div>
   );
 }
