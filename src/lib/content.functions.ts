@@ -9,6 +9,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { CONTENT_MODELS, contentModel, kindOfModel } from "./content-models";
 import { isHeygenTask } from "./avatar-video";
+import { YAPPING_RECORDING_MODEL } from "./yapping-recording";
 import { CONTENT_GENERATION_LIVE, buildKieTask, startGeneration, type KieRefs } from "./kie-client.server";
 
 export type ContentParams = Record<string, string | number | boolean | string[]>;
@@ -96,7 +97,15 @@ export const listGeneratedContent = createServerFn({ method: "GET" })
         .then((m) => m.resolveHeygenRows(context.userId, rows))
         .catch(() => new Map<string, string>());
       heygenRowUrls = heygenUrls;
-      urls = await gen.signGenerated(rows.filter((r) => r.status === "ready" && r.file_path).map((r) => r.file_path!)).catch(() => new Map());
+      urls = await gen.signGenerated(rows.filter((r) => r.status === "ready" && r.file_path && r.model !== YAPPING_RECORDING_MODEL).map((r) => r.file_path!)).catch(() => new Map());
+    }
+    // These files are private user uploads, not provider outputs. Their links do not depend on the AI flag.
+    const recordings = rows.filter((r) => r.model === YAPPING_RECORDING_MODEL && r.kind === "video" && r.status === "ready");
+    if (recordings.length) {
+      const signed = await import("./yapping-recording.server")
+        .then(({ signYappingRecordings }) => signYappingRecordings(context.userId, recordings))
+        .catch(() => new Map<string, string>());
+      for (const [path, url] of signed) urls.set(path, url);
     }
     return {
       ok: true as const,

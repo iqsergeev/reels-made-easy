@@ -5,16 +5,16 @@ import { useLang } from "@/lib/i18n";
 import { speechSeconds } from "@/lib/teleprompter";
 import { prepareYapingScript } from "@/lib/yaping.functions";
 
-const Reader = lazy(() => import("./SpeechReader"));
+const Recorder = lazy(() => import("./YappingRecorder").then((module) => ({ default: module.YappingRecorder })));
 
 const copy = {
   ru: {
     title: "Яппинг",
-    label: "Сценарий и телесуфлёр",
+    label: "Сценарий, телесуфлёр и запись",
     headline: "Говори в кадре. Текст на экране.",
-    lead: "xReels напишет короткий сценарий по твоей нише. Просто открой его и начни читать.",
+    lead: "xReels напишет сценарий по твоей нише. Читай его с экрана и запиши ролик на фронтальную камеру.",
     start: "Подготовить сценарий",
-    hint: "Без брифа, записи и доступа к камере.",
+    hint: "Без брифа. Видео сохраняется в «Мой контент».",
     another: "Новый сценарий",
     ready: "Сценарий готов",
     seconds: "сек. чтения",
@@ -28,11 +28,11 @@ const copy = {
   },
   en: {
     title: "Yapping",
-    label: "Script and teleprompter",
+    label: "Script, teleprompter, and recording",
     headline: "Speak to camera. The script is on screen.",
-    lead: "xReels writes a short script for your niche. Open it and start reading.",
+    lead: "xReels writes a script for your niche. Read it on screen while recording with your front camera.",
     start: "Write a script",
-    hint: "No brief, recording, or camera access.",
+    hint: "No brief. Your video saves to My Content.",
     another: "New script",
     ready: "Your script is ready",
     seconds: "sec reading time",
@@ -47,7 +47,7 @@ const copy = {
 } as const;
 
 /** Optional initial text is used in an isolated, local UI fixture, never from the URL. */
-export function Yaping({ initialScript }: { initialScript?: string | undefined } = {}) {
+export function Yaping({ initialScript, onOpenContent }: { initialScript?: string | undefined; onOpenContent?: (() => void) | undefined } = {}) {
   const { lang } = useLang();
   const t = copy[lang];
   const sequence = useRef(0);
@@ -57,9 +57,10 @@ export function Yaping({ initialScript }: { initialScript?: string | undefined }
   );
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
+  const [recordingBusy, setRecordingBusy] = useState(false);
 
   async function generate() {
-    if (inFlight.current) return;
+    if (inFlight.current || recordingBusy) return;
     inFlight.current = true;
     setPending(true);
     setMessage("");
@@ -84,7 +85,7 @@ export function Yaping({ initialScript }: { initialScript?: string | undefined }
             <span className="rounded-full border border-border bg-card px-3 py-1 text-xs text-muted-foreground tabular-nums">≈ {speechSeconds(script.text)} {t.seconds}</span>
           </div>
           <Suspense fallback={<div role="status">{t.opening}</div>}>
-            <Reader key={script.id} script={script.text} lang={lang} cameraEnabled={false} />
+            <Recorder key={script.id} script={script.text} lang={lang} disabled={pending} onBusyChange={setRecordingBusy} onOpenContent={onOpenContent} />
           </Suspense>
           <details className="rounded-2xl border border-border bg-card">
             <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">
@@ -107,7 +108,7 @@ export function Yaping({ initialScript }: { initialScript?: string | undefined }
         </div>
       )}
       {script && (
-        <Button type="button" onClick={() => void generate()} disabled={pending} variant="outline" className="h-12 w-full rounded-full">
+        <Button type="button" onClick={() => void generate()} disabled={pending || recordingBusy} variant="outline" className="h-12 w-full rounded-full">
           {pending ? t.pending : t.another}
         </Button>
       )}

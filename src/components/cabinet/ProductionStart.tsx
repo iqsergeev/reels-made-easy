@@ -215,7 +215,7 @@ export function ProductionEditor({
     return (
       <div className="w-full min-w-0" data-testid="production-editor-teleprompter">
         <ProductionFlowHeader title={yapingAccess ? t.subscriptionPage.launch.yaping : t.myContent.kinds.teleprompter.title} onBack={onBack} />
-        {yapingAccess ? <Teleprompter mode="yaping" /> : <Teleprompter />}
+        {yapingAccess ? <Teleprompter mode="yaping" onOpenContent={onCreated} /> : <Teleprompter />}
       </div>
     );
   // «Картинки» (1.442): лента с карточкой генерации, результат прямо в ленте.

@@ -687,6 +687,13 @@
       "when": 1795034000098,
       "tag": "0098_verified_production_purchases",
       "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1795034000099,
+      "tag": "0099_yapping_recordings",
+      "breakpoints": true
     }
   ]
 }

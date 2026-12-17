@@ -1,0 +1,152 @@
+import {
+  isYappingRecordingPath, looksLikeYappingRecording, validYappingRecordingSize, yappingRecordingMime,
+  yappingRecordingPath, YAPPING_RECORDING_BUCKET, type YappingRecordingMime,
+} from "./yapping-recording";
+
+type ErrorCode = "invalid" | "locked" | "limit" | "expired" | "not_uploaded" | "unavailable";
+type Failure = { ok: false; error: ErrorCode };
+type Saved = { ok: true; id: string; state: "ready" };
+type Pending = { ok: true; state: "upload"; path: string; token: string };
+type Ticket = { userId: string; mime: string; byteSize: number; finalized: boolean; createdAt: string };
+type Request = { id: string; mime: YappingRecordingMime; size: number };
+
+const fail = (error: ErrorCode): Failure => ({ ok: false, error });
+const ready = (id: string): Saved => ({ ok: true, id, state: "ready" });
+const decodeError = (value: string | null | undefined): ErrorCode =>
+  value === "invalid" || value === "limit" || value === "expired" || value === "not_uploaded" ? value : "unavailable";
+const READ_LIMIT = 4096;
+
+export type YappingRecordingDeps = {
+  allowed: (ownerId: string) => Promise<boolean>;
+  reserve: (userId: string, request: Request) => Promise<string | null>;
+  signedUpload: (path: string) => Promise<string | null>;
+  load: (userId: string, id: string) => Promise<Ticket | null>;
+  objectInfo: (path: string) => Promise<{ size: number; mime: string } | null>;
+  readHeader: (path: string) => Promise<Uint8Array | null>;
+  commit: (ownerId: string, id: string) => Promise<string | null>;
+};
+
+const real: YappingRecordingDeps = {
+  allowed: async (ownerId) => (await import("./yaping-entitlement.server")).canUseYapingProduction(ownerId),
+  reserve: async (userId, input) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin.rpc("reserve_yapping_recording", {
+      p_user_id: userId, p_recording_id: input.id, p_mime_type: input.mime, p_byte_size: input.size,
+    });
+    return error ? null : data;
+  },
+  signedUpload: async (path) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin.storage
+      .from(YAPPING_RECORDING_BUCKET).createSignedUploadUrl(path, { upsert: false });
+    return error ? null : data.token;
+  },
+  load: async (userId, id) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin.from("yapping_recording_uploads")
+      .select("user_id,mime_type,byte_size,finalized_at,created_at").eq("id", id).eq("user_id", userId).maybeSingle();
+    return error || !data ? null : {
+      userId: data.user_id, mime: data.mime_type, byteSize: data.byte_size, finalized: data.finalized_at !== null, createdAt: data.created_at,
+    };
+  },
+  objectInfo: async (path) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin.storage.from(YAPPING_RECORDING_BUCKET).info(path);
+    if (error || !data) return null;
+    const size: unknown = data.size ?? data.metadata?.["size"];
+    // Older self-hosted Storage installations may supply mimetype in metadata.
+    const mime: unknown = data.contentType ?? data.metadata?.["mimetype"] ?? data.metadata?.["mimeType"];
+    return typeof size === "number" && typeof mime === "string" ? { size, mime } : null;
+  },
+  readHeader: async (path) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin.storage.from(YAPPING_RECORDING_BUCKET).createSignedUrl(path, 30);
+    if (error || !data?.signedUrl) return null;
+    const response = await fetch(data.signedUrl, {
+      headers: { Range: "bytes=0-" + String(READ_LIMIT - 1) },
+      redirect: "error",
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!response.ok) return null;
+    const reader = response.body?.getReader();
+    if (!reader) return null;
+    // Stop reading at the bound even if this installation ignored Range.
+    const result = new Uint8Array(READ_LIMIT);
+    let offset = 0;
+    try {
+      while (offset < result.length) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        const bytes = chunk.value.subarray(0, result.length - offset);
+        result.set(bytes, offset);
+        offset += bytes.length;
+      }
+    } finally {
+      await reader.cancel().catch(() => undefined);
+    }
+    return result.subarray(0, offset);
+  },
+  commit: async (ownerId, id) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin.rpc("commit_yapping_recording", { p_user_id: ownerId, p_recording_id: id });
+    return error ? null : data;
+  },
+};
+
+export async function beginYappingRecording(ownerId: string, input: Request, deps = real): Promise<Saved | Pending | Failure> {
+  const path = yappingRecordingPath(ownerId, input.id, input.mime);
+  if (!path || !validYappingRecordingSize(input.size) || yappingRecordingMime(input.mime) !== input.mime) return fail("invalid");
+  try {
+    if (!(await deps.allowed(ownerId))) return fail("locked");
+    const status = await deps.reserve(ownerId, input);
+    if (status === "ready") return ready(input.id);
+    if (status !== "upload") return fail(decodeError(status));
+    const token = await deps.signedUpload(path);
+    return token ? { ok: true, state: "upload", path, token } : fail("unavailable");
+  } catch {
+    return fail("unavailable");
+  }
+}
+
+export async function finalizeYappingRecording(ownerId: string, id: string, deps = real): Promise<Saved | Failure> {
+  if (!yappingRecordingPath(ownerId, id, "video/mp4")) return fail("invalid");
+  try {
+    if (!(await deps.allowed(ownerId))) return fail("locked");
+    const ticket = await deps.load(ownerId, id);
+    if (!ticket || ticket.userId !== ownerId) return fail("invalid");
+    if (ticket.finalized) return ready(id);
+    if (!(Date.parse(ticket.createdAt) >= Date.now() - 4 * 60 * 60 * 1000)) return fail("expired");
+    const mime = yappingRecordingMime(ticket.mime);
+    if (!mime || !validYappingRecordingSize(ticket.byteSize)) return fail("invalid");
+    const path = yappingRecordingPath(ownerId, id, mime)!;
+    const info = await deps.objectInfo(path);
+    if (!info) return fail("not_uploaded");
+    if (info.size !== ticket.byteSize || yappingRecordingMime(info.mime) !== mime) return fail("invalid");
+    const header = await deps.readHeader(path);
+    if (!header || !looksLikeYappingRecording(header, mime)) return fail("invalid");
+    const result = await deps.commit(ownerId, id);
+    return result === "ready" ? ready(id) : fail(decodeError(result));
+  } catch {
+    return fail("unavailable");
+  }
+}
+
+/** Allows playback in the library even after feature rollout ends or the creator's plan changes. */
+async function issueRecordingReadUrls(paths: string[]) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  // Same lifetime as existing private generated videos so a kept-open library remains playable.
+  const { data } = await supabaseAdmin.storage.from(YAPPING_RECORDING_BUCKET).createSignedUrls(paths, 7 * 86_400);
+  return data ?? [];
+}
+
+export async function signYappingRecordings(
+  ownerId: string, rows: readonly { id: string; user_id?: string | undefined; file_path: string | null }[],
+  sign: (paths: string[]) => Promise<readonly { path?: string | null; signedUrl?: string | null }[]> = issueRecordingReadUrls,
+): Promise<Map<string, string>> {
+  const paths = rows.flatMap((row) => row.user_id === ownerId && row.file_path &&
+    isYappingRecordingPath(row.file_path, ownerId, row.id) ? [row.file_path] : []);
+  const out = new Map<string, string>();
+  if (!paths.length) return out;
+  for (const item of await sign(paths)) if (item.path && item.signedUrl && paths.includes(item.path)) out.set(item.path, item.signedUrl);
+  return out;
+}

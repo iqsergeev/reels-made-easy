@@ -107,26 +107,17 @@ export const siteCopy = {
       },
       teleprompter: {
         label: "Яппинг · Телесуфлёр",
-        teaser: "Получи сценарий и прочитай его с экрана",
-        heading: "Сценарий от xReels. Читай с экрана.",
+        teaser: "Сценарий, чтение и запись в одном окне",
+        heading: "Читай с экрана и снимай на фронтальную камеру.",
         description:
-          "xReels пишет текст под твою тему. Открой готовый сценарий в телесуфлёре и читай его прямо с экрана. Отдельная программа не нужна.",
-        cta: "Начать в xReels",
-        note: "Телесуфлёр показывает текст. Видео записывай отдельно.",
-        how: "От темы до записи",
+          "xReels готовит сценарий по твоей нише. Текст открывается в телесуфлёре, а запись включается по твоей кнопке.",
+        cta: "Посмотреть кабинет",
+        note: "Готовим запуск в подписке «Подложки».",
+        how: "От сценария до готового видео",
         steps: [
-          [
-            "Задай тему",
-            "Скажи, о чём снимешь ролик и кому он адресован. xReels предложит сценарий.",
-          ],
-          [
-            "Открой телесуфлёр",
-            "В карточке сценария нажми «Открыть телесуфлёр». Не нужно копировать текст в другое приложение.",
-          ],
-          [
-            "Читай в своём темпе",
-            "Настрой размер букв и скорость, а затем запиши ролик привычным способом.",
-          ],
+          ["Получи сценарий", "Нажми «Подготовить сценарий». xReels возьмёт контекст из сохранённой ниши."],
+          ["Начни запись", "Разреши фронтальную камеру и микрофон, затем читай текст с экрана в своём темпе."],
+          ["Найди готовый дубль", "После остановки видео сохраняется в «Мой контент». Оно не публикуется автоматически."],
         ],
         guide: ["Как придумать начало для Reels", "/guides/huki-dlya-rils"],
       },
@@ -212,7 +203,7 @@ export const siteCopy = {
       ],
       [
         "Как работает Яппинг?",
-        "xReels пишет сценарий. Нажми «Открыть телесуфлёр» в карточке сценария и читай текст с экрана. Отдельный суфлёр не нужен. Видео записывай отдельно.",
+        "Яппинг готовит сценарий по сохранённой нише. После запуска функции ты сможешь читать его с экрана и записывать себя на фронтальную камеру. Готовый дубль останется в «Моём контенте».",
       ],
       [
         "Уже можно сделать видео с аватаром?",
@@ -354,24 +345,18 @@ export const siteCopy = {
         ],
       },
       teleprompter: {
-        label: "Teleprompter",
-        teaser: "Get a script and read it on screen",
-        heading: "Get a script. Read it to camera.",
+        label: "Yapping · Teleprompter",
+        teaser: "Script, read and record in one place",
+        heading: "Read from the screen and record with your front camera.",
         description:
-          "xReels writes a script for your topic. Open it in the built-in teleprompter and read it straight from the screen. No separate app needed.",
-        cta: "Get started",
-        note: "The teleprompter displays your script. Record separately.",
-        how: "From topic to take",
+          "xReels writes a script for your niche. It opens in the teleprompter, and recording begins only when you press Start recording.",
+        cta: "Open workspace",
+        note: "Coming to the Backing Videos plan.",
+        how: "From script to finished video",
         steps: [
-          [
-            "Pick a topic",
-            "Tell xReels what you want to cover and who it’s for. It will draft a script.",
-          ],
-          [
-            "Open the teleprompter",
-            "Launch it from the script card, without copying the text to another app.",
-          ],
-          ["Read at your own pace", "Set the size and pace, then record the way you normally do."],
+          ["Get a script", "Select Write a script. xReels uses your saved niche."],
+          ["Start recording", "Allow access to the front camera and mic, then read at your own pace."],
+          ["Find your finished take", "When you stop recording, the video saves to My Content. It isn’t published automatically."],
         ],
         guide: ["Write a hook for your next Reel", "/en/guides/reels-hooks"],
       },
@@ -459,7 +444,7 @@ export const siteCopy = {
       ],
       [
         "How does the teleprompter work?",
-        "Create a script in xReels, then open the teleprompter from the script card to read it. You don’t need another teleprompter app. Record your video separately.",
+        "Yapping writes a script for your saved niche. Once it launches, you’ll be able to read from the screen and record with the front camera. Your finished take will be saved to My Content.",
       ],
       [
         "Can I make an avatar video today?",

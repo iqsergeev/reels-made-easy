@@ -164,6 +164,33 @@ export type Database = {
         }
         Relationships: []
       }
+      yapping_recording_uploads: {
+        Row: {
+          id: string
+          user_id: string
+          mime_type: string
+          byte_size: number
+          created_at: string
+          finalized_at: string | null
+        }
+        Insert: {
+          id: string
+          user_id: string
+          mime_type: string
+          byte_size: number
+          created_at?: string
+          finalized_at?: string | null
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          mime_type?: string
+          byte_size?: number
+          created_at?: string
+          finalized_at?: string | null
+        }
+        Relationships: []
+      }
       verified_production_purchases: {
         Row: {
           contract_id: string
@@ -2061,6 +2088,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      reserve_yapping_recording: {
+        Args: { p_user_id: string; p_recording_id: string; p_mime_type: string; p_byte_size: number }
+        Returns: string
+      }
+      commit_yapping_recording: {
+        Args: { p_user_id: string; p_recording_id: string }
+        Returns: string
+      }
+
       _autopilot_conditions: { Args: { p_user: string }; Returns: boolean }
       apply_lava_addon: {
         Args: {

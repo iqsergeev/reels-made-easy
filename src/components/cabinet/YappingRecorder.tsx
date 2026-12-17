@@ -1,0 +1,180 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Check, Download, Video, Square } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { saveYappingRecording, YAPPING_RECORDING_MAX_BYTES } from "@/lib/yapping-recording-client";
+import { useYappingRecorder, YAPPING_RECORDING_MAX_SECONDS } from "@/lib/use-yapping-recorder";
+import SpeechReader from "./SpeechReader";
+
+const copy = {
+  ru: {
+    start: "Начать запись",
+    waiting: "Жду доступ к камере и микрофону…",
+    stop: "Остановить и сохранить",
+    finishing: "Завершаю запись…",
+    recording: "Идёт запись",
+    hint: "Камера и микрофон включатся по кнопке. После «Остановить и сохранить» видео попадёт в «Мой контент». До 3 минут.",
+    front: "Браузер выбрал не фронтальную камеру. Выбери фронтальную и попробуй ещё раз.",
+    unsupported: "Этот браузер не умеет записывать видео. Попробуй открыть xReels в другом браузере.",
+    permission: "Нет доступа к камере и микрофону. Разреши их в браузере и попробуй снова.",
+    failed: "Не получилось записать видео. Попробуй ещё раз.",
+    empty: "Запись пустая. Начни ещё раз.",
+    videoLabel: "Твой записанный ролик",
+    saving: "Сохраняю в «Мой контент»…",
+    saved: "Видео сохранено в «Мой контент»",
+    unsaved: "Видео готово. Сохрани его в «Мой контент» или скачай.",
+    saveError: "Не удалось сохранить видео. Повтори сохранение или скачай ролик.",
+    tooBig: "Видео слишком большое для кабинета. Его можно скачать.",
+    save: "Сохранить видео",
+    retry: "Повторить сохранение",
+    download: "Скачать видео",
+    repeat: "Записать ещё",
+    open: "Открыть «Мой контент»",
+    discard: "Отбросить дубль",
+  },
+  en: {
+    start: "Start recording",
+    waiting: "Waiting for camera and microphone…",
+    stop: "Stop and save",
+    finishing: "Finishing the recording…",
+    recording: "Recording",
+    hint: "Camera and microphone start when you press record. Stop and save sends your video to My Content. Up to 3 minutes.",
+    front: "The browser selected a different camera. Select the front camera and try again.",
+    unsupported: "This browser can't record video. Try opening xReels in another browser.",
+    permission: "Camera and microphone access was denied. Allow both in your browser and try again.",
+    failed: "Couldn't record a video. Try again.",
+    empty: "The recording was empty. Try again.",
+    videoLabel: "Your recorded video",
+    saving: "Saving into My Content…",
+    saved: "Saved into My Content",
+    unsaved: "Your video is ready to save into My Content or download.",
+    saveError: "Couldn't save your video. Retry saving or download the clip.",
+    tooBig: "The video is too large for My Content. You can still download it.",
+    save: "Save video",
+    retry: "Retry saving",
+    download: "Download video",
+    repeat: "Record again",
+    open: "Open My Content",
+    discard: "Discard take",
+  },
+} as const;
+
+type SaveState = "ready" | "saving" | "saved" | "error";
+export function YappingRecorder({
+  script,
+  lang,
+  onBusyChange,
+  disabled = false,
+  onOpenContent,
+}: {
+  script: string;
+  lang: "ru" | "en";
+  onBusyChange?: (busy: boolean) => void;
+  disabled?: boolean;
+  onOpenContent?: (() => void) | undefined;
+}) {
+  const t = copy[lang];
+  const [recording, setRecording] = useState<Blob | null>(null);
+  const [saveState, setSaveState] = useState<SaveState>("ready");
+  const [url, setUrl] = useState("");
+  const saving = useRef(false);
+  const save = useCallback(async (blob: Blob) => {
+    if (saving.current || blob.size > YAPPING_RECORDING_MAX_BYTES) return;
+    saving.current = true;
+    setSaveState("saving");
+    try {
+      await saveYappingRecording(blob);
+      setSaveState("saved");
+    } catch {
+      setSaveState("error");
+    } finally {
+      saving.current = false;
+    }
+  }, []);
+  const capture = useYappingRecorder((blob, autoSave) => {
+    setRecording(blob);
+    setSaveState("ready");
+    if (autoSave) void save(blob);
+  });
+  const active = capture.phase === "recording";
+  const waiting = capture.phase === "permission" || capture.phase === "starting";
+  const finishing = capture.phase === "finishing";
+  const unsaved = Boolean(recording && saveState !== "saved");
+  useEffect(() => { onBusyChange?.(active || waiting || finishing || unsaved); }, [active, waiting, finishing, unsaved, onBusyChange]);
+  useEffect(() => {
+    if (!recording) return;
+    const localUrl = URL.createObjectURL(recording);
+    setUrl(localUrl);
+    return () => URL.revokeObjectURL(localUrl);
+  }, [recording]);
+  const dismiss = () => {
+    setRecording(null);
+    setSaveState("ready");
+    setUrl("");
+  };
+
+  if (recording) {
+    const oversized = recording.size > YAPPING_RECORDING_MAX_BYTES;
+    const status = oversized ? t.tooBig : saveState === "saving" ? t.saving : saveState === "saved" ? t.saved
+      : saveState === "error" ? t.saveError : t.unsaved;
+    return (
+      <section className="grid min-w-0 gap-4 rounded-[22px] border border-border bg-card p-4 sm:p-6" aria-label={t.videoLabel}>
+        <p role="status" className="flex items-center gap-2 text-sm font-semibold">
+          {saveState === "saved" && <Check className="size-4" aria-hidden="true" />}{status}
+        </p>
+        {url && <video src={url} controls playsInline preload="auto" className="mx-auto max-h-[58dvh] w-full max-w-[360px] rounded-2xl bg-[#151515]" aria-label={t.videoLabel} />}
+        <div className="flex flex-wrap items-center gap-2">
+          {saveState === "saved" && (
+            <Button asChild className="rounded-full">
+              <a href="/cabinet?section=content" onClick={(event) => {
+                if (!onOpenContent || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                onOpenContent();
+              }}>{t.open}</a>
+            </Button>
+          )}
+          {!oversized && saveState !== "saved" && saveState !== "saving" && (
+            <Button type="button" onClick={() => void save(recording)} className="rounded-full">
+              {saveState === "error" ? t.retry : t.save}
+            </Button>
+          )}
+          {url && (
+            <Button asChild variant="outline" className="rounded-full">
+              <a href={url} download={recording.type === "video/mp4" ? "xreels-yapping.mp4" : "xreels-yapping.webm"}>
+                <Download className="size-4" aria-hidden="true" />{t.download}
+              </a>
+            </Button>
+          )}
+          {saveState !== "saving" && (
+            <Button type="button" variant="ghost" onClick={dismiss} className="rounded-full">
+              {saveState === "saved" ? t.repeat : t.discard}
+            </Button>
+          )}
+        </div>
+      </section>
+    );
+  }
+
+  const clock = `${Math.floor(capture.seconds / 60)}:${String(capture.seconds % 60).padStart(2, "0")}`;
+  return <SpeechReader script={script} lang={lang} cameraEnabled={false} recording={{
+    active,
+    stream: capture.stream,
+    controls: (
+      <div className="grid gap-2">
+        {active && <p className="flex items-center justify-center gap-2 text-sm font-semibold tabular-nums">
+          <span className="size-2.5 rounded-full bg-red-500" aria-hidden="true" /><span role="status">{t.recording}</span><span>· {clock} / {YAPPING_RECORDING_MAX_SECONDS / 60}:00</span>
+        </p>}
+        <Button
+          type="button"
+          className="h-12 w-full rounded-full bg-peach font-semibold text-peach-foreground hover:bg-peach hover:brightness-105"
+          disabled={(!active && disabled) || waiting || finishing}
+          onClick={() => active ? capture.stop(true) : void capture.start()}
+        >
+          {active ? <Square className="size-4" aria-hidden="true" /> : <Video className="size-4" aria-hidden="true" />}
+          {active ? t.stop : waiting ? t.waiting : finishing ? t.finishing : t.start}
+        </Button>
+        {capture.error && <p role="status" className="text-sm text-destructive">{t[capture.error]}</p>}
+        {!active && !waiting && !finishing && <p className="text-xs text-muted-foreground">{t.hint}</p>}
+      </div>
+    ),
+  }} />;
+}
