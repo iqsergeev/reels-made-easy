@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useT } from "@/lib/cabinet-i18n";
+import { useLang } from "@/lib/i18n";
 import { createVideoUpload } from "@/lib/resumable-upload";
 import {
   BACKING_UPLOAD_CONCURRENCY,
@@ -436,6 +437,7 @@ type ViewProps = {
   onUploadMore?: (() => void) | undefined;
   autopilot?: (AutopilotPanelState & { onOpen: () => void }) | undefined;
   hideUpload?: boolean | undefined;
+  wizard?: boolean | undefined;
   /** Тумблер «Сделать со всеми подложками» включён: все подложки отмечены, ручной выбор закрыт. */
   useAll?: boolean | undefined;
 };
@@ -471,8 +473,11 @@ export function SharedBackingsView({
   autopilot,
   hideUpload = false,
   useAll = false,
+  wizard = false,
 }: ViewProps) {
   const t = useT();
+  const { lang } = useLang();
+  const w = (ru: string, en: string) => lang === "en" ? en : ru;
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
@@ -696,7 +701,7 @@ export function SharedBackingsView({
     </Dialog>
   );
 
-  if (waiting || collapsed) {
+  if (!wizard && (waiting || collapsed)) {
     return (
       <section
         aria-label={t.backings.title}
@@ -769,11 +774,34 @@ export function SharedBackingsView({
       onDragLeave={onDragLeave}
       onDrop={onDrop}
       className={cn(
-        "mb-6 w-full min-w-0 max-w-[900px] rounded-xl border bg-card p-3 sm:p-4",
+        wizard ? "w-full min-w-0" : "mb-6 w-full min-w-0 max-w-[900px] rounded-xl border bg-card p-3 sm:p-4",
         dragging ? "border-brand" : "border-border",
         className,
       )}
     >
+      {wizard ? (
+        <>
+          <label htmlFor={inputId} role="button" tabIndex={0} onKeyDown={onPickerKey}
+            data-testid="native-backing-upload"
+            className={cn("flex min-h-44 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed bg-background p-4 text-center",
+              dragging ? "border-brand" : "border-input")}>
+            <span className="grid size-11 place-items-center rounded-xl bg-muted"><Upload className="size-5" aria-hidden="true" /></span>
+            <strong className="text-sm">{w("Подложки для видео", "Backing clips")}</strong>
+            <span className="text-xs text-muted-foreground">{w("Видео сохраняются в твоей библиотеке подложек.", "Clips are saved to your backing library.")}</span>
+            <span className="mt-1 rounded-xl border px-4 py-2 text-sm font-semibold">
+              {backings.length ? w("Добавить ещё", "Add more") : w("Выбрать видео", "Choose videos")}
+            </span>
+          </label>
+          {(backings.length > 0 || uploads.length > 0) && (
+            <div className="mt-4 flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold">{w("Твои подложки", "Your backing clips")}</h3>
+              <span className="rounded-full bg-muted px-2 py-1 text-xs font-medium" aria-live="polite">
+                {w(`Выбрано: ${selectedPaths.length} из ${backings.length}`, `Selected: ${selectedPaths.length} of ${backings.length}`)}
+              </span>
+            </div>
+          )}
+        </>
+      ) : <>
       <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-x-3 sm:gap-y-1">
         {backings.length > 0 ? (
           <button
@@ -816,6 +844,7 @@ export function SharedBackingsView({
       </div>
       <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{t.backings.hint}</p>
       <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{t.backings.dropHint}</p>
+      </>}
       {autopilot && (
         <AutopilotStatusIndicator className="mt-3 border-t border-border pt-3" state={autopilot} onOpen={autopilot.onOpen} />
       )}
@@ -828,7 +857,7 @@ export function SharedBackingsView({
         </div>
       ) : (
         <div id={listId} className="-mx-3 mt-3 flex snap-x scroll-px-3 gap-2.5 overflow-x-auto px-3 pb-1 sm:-mx-4 sm:scroll-px-4 sm:px-4">
-          <label
+          {!wizard && <label
             htmlFor={inputId}
             role="button"
             tabIndex={0}
@@ -840,7 +869,7 @@ export function SharedBackingsView({
           >
             <Upload className="size-5 text-brand" aria-hidden="true" />
             {t.backings.uploadNew}
-          </label>
+          </label>}
           {uploads.map((item) => (
             <div key={item.id} className="relative w-[88px] shrink-0 snap-start sm:w-[100px]">
               <div className="relative aspect-[9/16] w-full overflow-hidden rounded-lg border-2 border-dashed border-input bg-stage">
@@ -932,7 +961,8 @@ export function SharedBackingsView({
                     <Check className="size-4" aria-hidden="true" />
                   </button>
                 )}
-                {allowDelete && !asking && (
+                {wizard && <p className="mt-1 truncate text-[11px] text-muted-foreground" title={b.name}>{b.name}</p>}
+              {allowDelete && !asking && (
                   <button
                     type="button"
                     aria-label={t.backings.deleteLabel(b.name)}
@@ -976,7 +1006,7 @@ export function SharedBackingsView({
       )}
       {error && <p className="mt-2 text-sm text-destructive" role="alert">{error}</p>}
       {notice && <p className="mt-2 text-sm text-muted-foreground" role="status">{notice}</p>}
-      {empty && (
+      {empty && !wizard && (
         <div className="mt-3 min-w-0" data-testid="backings-empty-cta">
           <p className="text-[15px] font-semibold leading-snug">{t.backings.emptyTitle}</p>
           <p className="mt-1 text-sm text-muted-foreground">{t.backings.none}</p>
@@ -1021,12 +1051,14 @@ export function SharedBackings({
   onUploadMore,
   autopilot,
   hideUpload = false,
+  wizard = false,
 }: {
   store: BackingLibrary;
   className?: string | undefined;
   onUploadMore?: (() => void) | undefined;
   autopilot?: (AutopilotPanelState & { onOpen: () => void }) | undefined;
   hideUpload?: boolean | undefined;
+  wizard?: boolean | undefined;
 }) {
   const t = useT();
   const view = (
@@ -1044,6 +1076,7 @@ export function SharedBackings({
       onUploadMore={onUploadMore}
       autopilot={autopilot}
       hideUpload={hideUpload}
+      wizard={wizard}
       useAll={store.useAllBackings}
     />
   );

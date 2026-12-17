@@ -10,9 +10,12 @@ const brief: ScenarioBrief = {
   niche: null, product: "курс домашней керамики", audience: "новички с маленькой кухней",
   tone: "ty", notes: [], lang: "ru", productionExample: true,
 };
-const body = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣"].map((n) => `${n} ${
-  "Выбери маленькую доску. Подготовь поверхность и проверь, где удобно держать глину. Обсуди с собой, что проще повторить завтра: замесить кусок или открыть пакет. ".repeat(2).trim()
-}`).join("\n\n");
+const storyBlocks = ["Начинающий мастер готовит первую кружку, но открытая пачка глины занимает место, а мокрая тряпка капает на кухонный стол. Большой стол ему не нужен, нужна поверхность, которую можно быстро убрать после лепки.",
+  "Вместо того чтобы освобождать всю кухню, мастер уносит пачку на полку и находит небольшой поднос. Он кладёт туда кусок глины и дощечку, чтобы не возвращаться за каждым предметом по отдельности.",
+  "Когда мастер перекладывает дощечку на поднос, становится понятно, почему подложка не держалась: она стояла под углом на краю стола. На твёрдой поверхности легче сохранить форму кружки и не оставить грязных следов.",
+  "Представь, что кружка ещё мягкая, а стол уже нужен для ужина. Вместо того чтобы брать её руками, мастер поднимает весь поднос и освобождает стол, не смяв то, что только что вылепил.",
+  "Если лепишь дома впервые, начни с простой проверки: поднос должен вмещать дощечку и свободно помещаться там, где работу не заденут. Подготовь это место до того, как откроешь глину."];
+const body = storyBlocks.map((block, i) => `${i + 1}️⃣ ${block}`).join("\n\n");
 const title = "Представь: новичок хочет лепить дома, но свободен только угол кухонного стола. Под руку попалась лишняя ДОСКА (и место для глины внезапно нашлось рядом):";
 const personalTitle = title.replace("Представь: новичок", "Мой клиент");
 const caption = `ПРЕДСТАВЬ: НА КУХНЕ МОЖНО НАЙТИ УГОЛОК ДЛЯ ЛЕПКИ.\n\n${body}`;
@@ -20,7 +23,7 @@ const personalCaption = `МОЙ КЛИЕНТ НАШЁЛ МЕСТО ДЛЯ ЛЕП
 const paragraphs = [
   "Представь: новичок решил лепить дома, но на кухне остался только угол стола. Он пробует начать с небольшой дощечки и простой глины.",
   "Вместо того чтобы освободить всю кухню, он аккуратно переложил пакет на полку.",
-  "Когда дверь шкафчика закрылась, на рабочем месте стало видно кое-что важное...",
+  "Когда дверь шкафчика закрылась, пустой поднос поместился на краю стола вместе с дощечкой...",
 ];
 const reply = (hook: string, text: string) => ({ output_text: JSON.stringify({ hook, caption: text }) });
 
@@ -69,5 +72,21 @@ describe("manual scenario framing", () => {
     expect(ask).toHaveBeenCalledTimes(2);
     expect(ask.mock.calls[0]?.[0]).toContain("не от лица автора");
     expect(ask.mock.calls[1]?.[1]).toContain("Прошлый вариант отклонён");
+  });
+
+  it("uses the same attempt budget to reject an empty teaser and repeated caption", async () => {
+    const teaser = paragraphs.slice(0, 2).concat("Когда дверь шкафчика закрылась, на рабочем месте стало видно кое-что важное...");
+    const repeatedBody = storyBlocks.map((_, i) => `${i + 1}️⃣ ${storyBlocks[0]}`).join("\n\n");
+    const ask = vi.fn<(instructions: string, input: string) => Promise<string>>()
+      .mockResolvedValueOnce(JSON.stringify({ paragraphs: teaser, caption }))
+      .mockResolvedValueOnce(JSON.stringify({ paragraphs, caption: `ПРЕДСТАВЬ: ЛЕПКА НА КУХНЕ.\n\n${repeatedBody}` }))
+      .mockResolvedValueOnce(JSON.stringify({ paragraphs, caption }));
+    const developed = await generateSampleScenario(brief, [], new Set(), { ask, attempts: 3 });
+    expect(ask).toHaveBeenCalledTimes(3);
+    expect(ask.mock.calls[0]?.[1]).toContain("действие и последствие");
+    expect(ask.mock.calls[0]?.[1]).toContain("доведи историю до развязки");
+    expect(ask.mock.calls[1]?.[1]).toContain("безликий обрыв");
+    expect(ask.mock.calls[2]?.[1]).toContain("повторяет один абзац");
+    expect(developed).toEqual({ paragraphs, caption });
   });
 });

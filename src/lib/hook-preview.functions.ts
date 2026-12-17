@@ -10,12 +10,14 @@ import { applyCodeWords } from "./code-words";
 import { ABOUT_MAX } from "./brief-infer";
 import { freshHooks } from "./unpack";
 import { explicitBriefHookFallback } from "./hook-brief-fallback";
+import { HOOK_ANGLES, backingHookTopicFromReport, type HookAngle } from "./offline-backing-hooks";
 
 const nicheEnum = z.enum(NICHE_IDS);
 
 const input = z.object({
   accountId: productionTextAccountId,
   manualScenario: z.literal(true).optional(),
+  workshopPatterns: z.literal(true).optional(),
   niche: nicheEnum.nullable(),
   nicheSubtype: z.string().max(200).default(""),
   codeWord: z.string().max(CODE_WORD_MAX * 2),
@@ -28,7 +30,10 @@ const input = z.object({
   codeWords: z.array(z.string().max(CODE_WORD_MAX * 2)).max(10).optional(),
   lang: z.enum(["ru", "en"]).default("ru"),
   count: z.number().int().min(1).max(10),
-}).refine((data) => !data.manualScenario || data.accountId === null, "Invalid manual brief source");
+})
+  .refine((data) => !data.manualScenario || data.accountId === null, "Invalid manual brief source")
+  .refine((data) => !data.workshopPatterns || (typeof data.accountId === "string" && !data.manualScenario),
+    "Workshop patterns require a selected account");
 
 /** Хуки для предпросмотра перед сборкой: через AI gateway, при сбое - заготовки направления.
  *  Призыв с кодовым словом в хук не входит: он только в подписи к ролику. */
@@ -74,10 +79,32 @@ export async function hookPreviewFor(userId: string, data: HookPreviewInput, db?
       await import("./production-text-context.server");
     const scoped = await loadProductionTextContext(db, context.userId, explicitOnly
       ? { ...data, niche: null, nicheSubtype: "", about: "", notes: [] } : data, "hook", { history: true });
+    if (data.workshopPatterns) {
+      const issue = scoped.accountUnavailable ? productionTextContextError(scoped, data.lang) : null;
+      if (issue || !scoped.promptContext) return {
+        hooks: [] as string[], codeWord: "", source: "templates" as const,
+        ...(issue ? { error: issue } : {}),
+      };
+      const topic = backingHookTopicFromReport(scoped.fallbackTopic);
+      let angles: HookAngle[] = [];
+      try {
+        const { generateBriefHooks } = await import("./niche-hooks.server");
+        const raw = await generateBriefHooks({
+          niche: null, product: "", audience: "", codeWord: "", unpack: null, notes: [], about: "",
+          tone: data.tone, lang: data.lang, promptContext: scoped.promptContext,
+        }, Math.min(data.count, HOOK_ANGLES.length), { workshopPatternsOnly: true, maxRetries: 0 });
+        angles = [...new Set(raw.filter((value): value is HookAngle =>
+          typeof value === "string" && HOOK_ANGLES.includes(value as HookAngle)))];
+      } catch { /* Failure stays on the editorial bank, without another call. */ }
+      return {
+        hooks: [] as string[], codeWord: "", source: "templates" as const,
+        ...(topic === "general" && !angles.length ? {} : { workshopHookBank: { topic, angles } }),
+      };
+    }
     const error = productionTextContextError(scoped, data.lang);
     if (error) return { hooks: [] as string[], codeWord, source: "templates" as const, error };
     const { unpack, recent, history, promptContext } = scoped;
-    const { accountId: _accountId, manualScenario: _manual, ...requestBrief } = data;
+    const { accountId: _accountId, manualScenario: _manual, workshopPatterns: _workshop, ...requestBrief } = data;
     const explicitBrief = explicitOnly
       ? { ...requestBrief, niche: null, nicheSubtype: "", about: "", notes: [] }
       : requestBrief;

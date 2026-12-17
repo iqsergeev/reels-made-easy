@@ -33,6 +33,7 @@ import {
 } from "./workshop-drafts";
 import { isStaleBuildingWithoutBatch, isStaleRequest } from "./workshop-resume";
 import { reviewedWorkshopScenario } from "./workshop-scenario-review";
+import { reviewedWorkshopHeadline } from "./workshop-headline-review";
 import { optionalCodeWord } from "./hook-text";
 import { serializeTextStyle, textStyleColumn, textStyleSchema } from "./text-style";
 
@@ -468,8 +469,10 @@ const buildSchema = z.object({
   videoOptions: z.unknown().optional(),
   perDraft: z.record(z.string().uuid(), z.unknown()).optional(),
   approvedScenarios: z.record(ID, reviewedWorkshopScenario).optional(),
-}).refine(({ ids, approvedScenarios }) =>
-  Object.keys(approvedScenarios ?? {}).every((id) => ids.includes(id)), "Invalid approved scenario IDs");
+  approvedHeadlines: z.record(ID, reviewedWorkshopHeadline).optional(),
+}).refine(({ ids, approvedScenarios, approvedHeadlines }) =>
+  Object.keys(approvedScenarios ?? {}).every((id) => ids.includes(id) && !approvedHeadlines?.[id]) &&
+  Object.keys(approvedHeadlines ?? {}).every((id) => ids.includes(id)), "Invalid approved draft IDs");
 
 export type WorkshopBuildResult =
   | {
@@ -595,21 +598,26 @@ export const buildWorkshopDrafts = createServerFn({ method: "POST" })
     const now = () => new Date().toISOString();
     const rows: WorkshopDraftRow[] = [];
     const approved = data.approvedScenarios ?? {};
-    const plainIds = ids.filter((id) => !approved[id]);
-    const performClaim = async (idsToClaim: string[], scenarioId?: string) => {
+    const headlines = data.approvedHeadlines ?? {};
+    const plainIds = ids.filter((id) => !approved[id] && !headlines[id]);
+    const performClaim = async (idsToClaim: string[], reviewId?: string) => {
       if (!idsToClaim.length) return;
-      const review = scenarioId ? approved[scenarioId] : undefined;
+      const scenario = reviewId ? approved[reviewId] : undefined;
+      const headline = reviewId ? headlines[reviewId] : undefined;
+      const review = scenario ?? headline;
       const patch = {
         status: "building", last_error: null, updated_at: now(),
         ...(review ? { hook_text: review.hookText, caption: review.caption } : {}),
+        ...(headline ? { autofill_done: true } : {}),
       };
       const claim = (values: Record<string, unknown>) => {
         const base = db.from("workshop_drafts").update(values)
           .eq("user_id", userId).eq("status", "draft").in("id", idsToClaim);
         // The content the user just approved is saved in the same statement as
         // the owner's draft->building claim. A stale blur/save cannot win it.
-        return (review
+        return (scenario
           ? base.eq("reel_style", "scenario")
+          : headline ? base.eq("reel_style", "simple").eq("code_word", "").eq("code_word_reward", "")
           : base.neq("reel_style", "scenario").neq("hook_text", "")).select(COLUMNS);
       };
       let { data: claimed, error } = await claim({ ...patch, build_requested_at: null });
@@ -626,7 +634,7 @@ export const buildWorkshopDrafts = createServerFn({ method: "POST" })
         if (!selected.has(id)) skipped.push({ id, reason: "nothing_to_build" });
     };
     await performClaim(plainIds);
-    for (const id of ids) if (approved[id]) await performClaim([id], id);
+    for (const id of ids) if (approved[id] || headlines[id]) await performClaim([id], id);
     if (!rows.length) {
       logBuildRefused(userId, "nothing_to_build", ids.length, "not in draft status or empty text");
       return {
@@ -684,13 +692,14 @@ export const buildWorkshopDrafts = createServerFn({ method: "POST" })
           }
           const word = r.code_word ?? "";
           const reward = r.code_word_reward ?? "";
-          const caption = cleanCaption(r.caption);
+          const reviewed = headlines[r.id];
+          const caption = reviewed ? reviewed.caption : cleanCaption(r.caption);
           return {
             path: r.object_path,
             name: r.file_name,
             size: Number(r.file_size),
             contentType: r.content_type,
-            hookText: cleanHookText(r.hook_text),
+            hookText: reviewed ? reviewed.hookText : cleanHookText(r.hook_text),
             ...(word ? { codeWord: word } : {}),
             ...(word && reward ? { codeWordReward: reward } : {}),
             ...(caption ? { postCaption: caption } : {}),

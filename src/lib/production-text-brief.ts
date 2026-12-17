@@ -1,4 +1,14 @@
 import { cleanSubtype, type Brief } from "./cabinet-content";
+import type { WorkshopStoryIdea } from "./workshop-story-ideas";
+
+export function preparedWorkshopStoryBrief(
+  accountId: string | null,
+  idea: WorkshopStoryIdea,
+  lang: "ru" | "en",
+  tone: Brief["tone"],
+) {
+  return { accountId, preparedStoryIdea: idea, lang, tone, niche: null as null };
+}
 
 export type ProductionTextNote = { topic: string; audience: string };
 export const EMPTY_PRODUCTION_TEXT_NOTE: ProductionTextNote = { topic: "", audience: "" };

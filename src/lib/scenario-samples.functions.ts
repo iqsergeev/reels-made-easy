@@ -24,10 +24,13 @@ import {
 import { joinScenarioText, SCENARIO_SAMPLES_MIN } from "./scenario-samples";
 import { kitCaption, kitComplete } from "./author-unpack";
 import { textStyleColumn, textStyleSchema } from "./text-style";
+import { rotateWorkshopStoryIdea, WORKSHOP_STORY_IDEAS, workshopStoryIdea } from "./workshop-story-ideas";
+import type { SampleScenarioItem } from "./scenario-samples.server";
 
 const briefSchema = z.object({
   accountId: productionTextAccountId,
   manualScenario: z.literal(true).optional(),
+  preparedStoryIdea: z.enum(WORKSHOP_STORY_IDEAS).optional(),
   niche: z.enum(NICHE_IDS).nullable(),
   nicheSubtype: z.string().max(200).default(""),
   product: z.string().max(200).default(""),
@@ -36,7 +39,10 @@ const briefSchema = z.object({
   notes: z.array(z.string().max(300)).max(5).default([]),
   about: z.string().max(ABOUT_MAX).default(""),
   lang: z.enum(["ru", "en"]).default("ru"),
-}).refine((data) => !data.manualScenario || data.accountId === null, "Invalid manual scenario source");
+})
+  .refine((data) => !data.manualScenario || data.accountId === null, "Invalid manual scenario source")
+  .refine((data) => !data.preparedStoryIdea || (data.accountId !== undefined && !data.manualScenario),
+    "Choose a connected Instagram account or no account for a prepared story");
 type BriefInput = z.infer<typeof briefSchema>;
 
 const DRAFT_COLUMNS =
@@ -103,6 +109,9 @@ async function scenarioBrief(
   db: SupabaseClient,
   avoid: string[] = [],
 ) {
+  // This is a guided opt-in, not Personal Memory. Owned backing metadata
+  // describes the file, not what happens in it, so use a ready editable example.
+  if (data.preparedStoryIdea && data.accountId === null) return { ok: true as const, usePrepared: true as const };
   // Explicit “no Instagram” + hand-entered scenario is not the user's saved
   // Personal Memory. Accept only the two declared fields; ignore other input.
   if (data.manualScenario) {
@@ -117,17 +126,19 @@ async function scenarioBrief(
   const { loadProductionTextContext, productionTextContextError } =
     await import("./production-text-context.server");
   const scoped = await loadProductionTextContext(db, userId, data, "script", { handle: true });
+  if (data.preparedStoryIdea && !scoped.accountUnavailable && !scoped.promptContext)
+    return { ok: true as const, usePrepared: true as const };
   const error = productionTextContextError(scoped, data.lang);
   if (error) return { ok: false as const, error };
   const { unpack, handle, promptContext } = scoped;
   return { ok: true as const, brief: {
-    niche: data.niche,
-    nicheSubtype: data.nicheSubtype,
-    product: data.product,
-    audience: data.audience,
+    niche: data.preparedStoryIdea ? null : data.niche,
+    nicheSubtype: data.preparedStoryIdea ? "" : data.nicheSubtype,
+    product: data.preparedStoryIdea ? "" : data.product,
+    audience: data.preparedStoryIdea ? "" : data.audience,
     tone: data.tone,
-    notes: data.notes,
-    about: data.about,
+    notes: data.preparedStoryIdea ? [] : data.notes,
+    about: data.preparedStoryIdea ? "" : data.about,
     lang: data.lang,
     handle,
     unpack,
@@ -135,6 +146,36 @@ async function scenarioBrief(
     promptContext,
     productionExample: true,
   } };
+}
+
+type StorySource = Extract<Awaited<ReturnType<typeof scenarioBrief>>, { ok: true }>;
+
+async function writeWorkshopStories(
+  source: StorySource, data: BriefInput, count: number, previous?: string,
+): Promise<{ items: SampleScenarioItem[]; usedPreparedStory: boolean }> {
+  const prepared = () => {
+    const idea = data.preparedStoryIdea;
+    if (!idea) throw new Error("Missing prepared story selection");
+    const first = previous && joinScenarioText(workshopStoryIdea(idea, data.lang).paragraphs) === previous ? 1 : 0;
+    return {
+      items: Array.from({ length: count }, (_, i) => {
+        const example = workshopStoryIdea(rotateWorkshopStoryIdea(idea, i + first), data.lang);
+        return { paragraphs: [...example.paragraphs], caption: example.caption };
+      }),
+      usedPreparedStory: true,
+    };
+  };
+  if (!source.brief) return prepared();
+  try {
+    const { generateSampleScenarios } = await import("./scenario-samples.server");
+    return { items: await generateSampleScenarios(source.brief, count), usedPreparedStory: false };
+  } catch (error) {
+    // A verified account analysis is always tried first. Local examples do not
+    // retry a blocked provider or create another metered request.
+    if (!data.preparedStoryIdea || scenarioWriteFailure(error) === "unexpected") throw error;
+    console.warn("[workshop-scenario] used prepared example", scenarioWriteFailure(error));
+    return prepared();
+  }
 }
 
 const itemSchema = z.object({
@@ -155,7 +196,7 @@ const itemSchema = z.object({
 });
 
 export type ScenarioDraftsResult =
-  | { ok: true; drafts: WorkshopDraft[]; createdIds?: string[] }
+  | { ok: true; drafts: WorkshopDraft[]; createdIds?: string[]; usedPreparedStory?: boolean }
   | { ok: false; error: string; unpackRequired?: true };
 
 function workshopScenarioFailure(e: unknown, lang: BriefInput["lang"]): ScenarioDraftsResult & { ok: false } {
@@ -205,7 +246,7 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
       if ("ready" in previous) return { ok: true, createdIds: requestIds, drafts: previous.ready.map(draftFromRow) };
       if ("error" in previous) return { ok: false, error: "Не удалось проверить черновики. Попробуй ещё раз." };
     }
-    const unbound = data.allowUnbound === true || data.brief.manualScenario === true;
+    const unbound = data.allowUnbound === true || data.brief.manualScenario === true || Boolean(data.brief.preparedStoryIdea);
     /** Результат экспресса: тексты на подложку, хуки и призыв - подставляем в заготовки «Цеха». */
     let kit: import("./author-unpack").ExpressKit | null = null;
     if (!unbound) {
@@ -231,22 +272,22 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
         error: `В производстве можно держать до ${WORKSHOP_DRAFTS_MAX} заготовок. Собери или удали лишние.`,
       };
     }
-    const { generateSampleScenarios } = await import("./scenario-samples.server");
-    let items: { paragraphs: string[]; caption: string; fromKit?: boolean }[];
+    let items: SampleScenarioItem[];
+    let usedPreparedStory = false;
     try {
       const fromKit = Math.min(kit?.stories.length ?? 0, data.items.length);
       const prepared = data.items.length > fromKit ? await scenarioBrief(userId, data.brief, db) : null;
       if (prepared && !prepared.ok) return prepared;
       const rest = prepared
-        ? await generateSampleScenarios(prepared.brief, data.items.length - fromKit)
-        : [];
+        ? await writeWorkshopStories(prepared, data.brief, data.items.length - fromKit)
+        : { items: [], usedPreparedStory: false };
+      usedPreparedStory = rest.usedPreparedStory;
       items = [
         ...Array.from({ length: fromKit }, (_, i) => ({
           paragraphs: kit!.stories[i]!.paragraphs,
           caption: kitCaption(kit!, i),
-          fromKit: true,
         })),
-        ...rest,
+        ...rest.items,
       ];
     } catch (e) {
       return workshopScenarioFailure(e, data.brief.lang);
@@ -296,6 +337,7 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
       ok: true,
       createdIds: rows.map((row) => row.id),
       drafts: ((list ?? []) as WorkshopDraftRow[]).map(draftFromRow),
+      ...(usedPreparedStory ? { usedPreparedStory: true } : {}),
     };
     });
   });
@@ -308,7 +350,7 @@ export const regenerateScenarioDraft = createServerFn({ method: "POST" })
     async ({
       data,
       context,
-    }): Promise<{ ok: true; draft: WorkshopDraft } | { ok: false; error: string }> => {
+    }): Promise<{ ok: true; draft: WorkshopDraft; usedPreparedStory?: boolean } | { ok: false; error: string }> => {
       const db = await admin();
       const { data: row } = await db
         .from("workshop_drafts")
@@ -325,12 +367,14 @@ export const regenerateScenarioDraft = createServerFn({ method: "POST" })
       if (!current || current.reel_style !== "scenario" || current.status !== "draft") {
         return { ok: false, error: "Заготовка уже собирается или её нет." };
       }
-      const { generateSampleScenarios } = await import("./scenario-samples.server");
-      let item: { paragraphs: string[]; caption: string };
+      let item: SampleScenarioItem;
+      let usedPreparedStory = false;
       try {
         const prepared = await scenarioBrief(context.userId, data.brief, db, [current.hook_text ?? ""]);
         if (!prepared.ok) return prepared;
-        [item] = (await generateSampleScenarios(prepared.brief, 1)) as [{ paragraphs: string[]; caption: string }];
+        const result = await writeWorkshopStories(prepared, data.brief, 1, current.hook_text);
+        item = result.items[0]!;
+        usedPreparedStory = result.usedPreparedStory;
       } catch (e) {
         return workshopScenarioFailure(e, data.brief.lang);
       }
@@ -348,7 +392,7 @@ export const regenerateScenarioDraft = createServerFn({ method: "POST" })
         .select(DRAFT_COLUMNS)
         .maybeSingle();
       if (error || !updated) return { ok: false, error: "Не удалось сохранить. Попробуй ещё раз." };
-      return { ok: true, draft: draftFromRow(updated as WorkshopDraftRow) };
+      return { ok: true, draft: draftFromRow(updated as WorkshopDraftRow), ...(usedPreparedStory ? { usedPreparedStory: true } : {}) };
     },
   );
 

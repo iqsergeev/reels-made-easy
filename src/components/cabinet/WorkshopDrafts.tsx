@@ -1,4 +1,4 @@
-import { EMPTY_PRODUCTION_TEXT_NOTE, manualScenarioBriefError, productionTextBriefInput } from "@/lib/production-text-brief";
+import { EMPTY_PRODUCTION_TEXT_NOTE, manualScenarioBriefError, preparedWorkshopStoryBrief, productionTextBriefInput } from "@/lib/production-text-brief";
 import { ProductionTextSource } from "./ProductionTextSource";
 import type { ChatAccount } from "@/lib/chat-account";
 import { selectedProductionAccount } from "@/lib/production-author-copy";
@@ -85,11 +85,13 @@ import {
 } from "./WorkshopReelsList";
 import { useKeywordBotCovers } from "./keyword-bots/words-context";
 import { HookModeSwitch } from "./HookModeSwitch";
+import { NativeBackingWizard } from "./NativeBackingWizard";
 import { PodlozhkaPreview } from "./PodlozhkaPreview";
 import { TextStyleControls } from "./TextStyleControls";
 import { DEFAULT_TEXT_POSITION, resolveTextStyle, serializeTextStyle, type TextStyle, type TextStyleMode } from "@/lib/text-style";
 import { samplePreviewText, type WorkshopDraftFocus } from "@/lib/podlozhka-project";
 import { readScenarioUnbound, writeScenarioUnbound } from "@/lib/scenario-unbound";
+import { WORKSHOP_STORY_IDEAS, workshopStoryIdea, type WorkshopStoryIdea } from "@/lib/workshop-story-ideas";
 
 /**
  * «Цех» - заготовки, которые ещё не собраны (0054): подложка, текст на видео, описание,
@@ -126,12 +128,16 @@ export function WorkshopDrafts({
   authorAccounts,
   focusDraft,
   onFocusDraftClose,
+  nativeWizard,
+  nativeBackingsSlot,
   // С 1.436 черновиков нет: «Собрать» всегда сразу собирает, флаг остался только в пропсах для совместимости.
   autoAccept: _autoAccept = false,
 }: {
   backings: readonly ReachBacking[];
   brief: Brief;
   authorAccounts?: readonly ChatAccount[];
+  nativeWizard?: { ownerId: string; show: boolean } | undefined;
+  nativeBackingsSlot?: ReactNode;
   focusDraft?: WorkshopDraftFocus | null | undefined;
   onFocusDraftClose?: (() => void) | undefined;
   /** Сколько партий сейчас в работе: меняется - перечитываем статусы заготовок. */
@@ -204,6 +210,8 @@ export function WorkshopDrafts({
   const [autoError, setAutoError] = useState(false);
   const [drafts, setDrafts] = useState<WorkshopDraft[] | null>(null);
   const [state, setState] = useState<"ok" | "load" | "not_ready">("ok");
+  const [nativeBusy, setNativeBusy] = useState(false);
+  const [nativeStage, setNativeStage] = useState<1 | 2 | 3>(1);
   const [building, setBuilding] = useState<string[] | null>(null);
   const [error, setError] = useState("");
   const [queuedNote, setQueuedNote] = useState(0);
@@ -244,6 +252,8 @@ export function WorkshopDrafts({
   const focusing = active && Boolean(focusDraft);
   /** Сколько черновиков только что сделано и ждут проверки текста (без автопринятия). */
   const [reviewNote, setReviewNote] = useState(0);
+  const [preparedReview, setPreparedReview] = useState(false);
+  const [storyIdea, setStoryIdea] = useState<WorkshopStoryIdea>(WORKSHOP_STORY_IDEAS[0]);
   const fillTries = useRef(0);
   /** Сколько роликов собрать за один раз: null - все отмеченные (в пределах лимита). */
   const [wantedCount, setWantedCount] = useState<number | null>(null);
@@ -277,9 +287,12 @@ export function WorkshopDrafts({
   const note = memoryNote.source === activeMemorySource ? memoryNote.value : EMPTY_PRODUCTION_TEXT_NOTE;
   const scopedInstagram = typeof accountId === "string";
   const manualScenario = accountId === null && !activeMemorySource;
-  const canChooseScenario = scenarioAvailable || (scopedInstagram && scenarioSamples === "ready");
-  // The current Production UI changes a manual mode, not Autopilot settings.
+  // Guided scenarios can use the exact account report or ready text without a
+  // topic form, saved Memory, sample-library readiness or a browser opt-in.
+  // Explicit use of Personal Memory stays on its existing path.
   const guided = authorAccounts !== undefined;
+  const preparedStoryMode = guided && (scopedInstagram || manualScenario);
+  const canChooseScenario = scenarioAvailable || preparedStoryMode;
   const localScenarioChoice = guided;
   const profile = selectedProductionAccount(authorAccounts ?? [], accountId ?? "");
   const scenarioPicked = canChooseScenario && (localScenarioChoice ? scopedScenarioOn ?? scenarioOn : scenarioOn);
@@ -289,6 +302,7 @@ export function WorkshopDrafts({
   const changeMemorySource = (source: string) => {
     setMemorySource(source);
     setMemoryNote({ source, value: EMPTY_PRODUCTION_TEXT_NOTE });
+    setStoryIdea(WORKSHOP_STORY_IDEAS[0]);
     setScopedScenarioOn(null);
     setHookChoices(null);
     setMakeError("");
@@ -649,13 +663,15 @@ export function WorkshopDrafts({
       // Сервер принимает до WORKSHOP_ADD_MAX подложек за раз: «со всеми подложками» шлём частями.
       let drafts: WorkshopDraft[] = [];
       const createdIds: string[] = [];
+      let usedPreparedStory = false;
       for (let from = 0; from < all.length; from += WORKSHOP_ADD_MAX) {
         const part = await addScenarioDrafts(all.slice(from, from + WORKSHOP_ADD_MAX), requestId);
         drafts = mergeWorkshopDrafts(drafts, part.drafts);
         createdIds.push(...(part.createdIds ?? []));
-        if (part.error) return { error: part.error, drafts, createdIds };
+        usedPreparedStory ||= Boolean(part.usedPreparedStory);
+        if (part.error) return { error: part.error, drafts, createdIds, usedPreparedStory };
       }
-      return { error: "", drafts, createdIds: createdIds.length ? createdIds : undefined };
+      return { error: "", drafts, createdIds: createdIds.length ? createdIds : undefined, usedPreparedStory };
     }
     const picked = all;
     const res = await makeScenario({
@@ -666,7 +682,9 @@ export function WorkshopDrafts({
           size: b.size,
           contentType: b.contentType,
         })),
-        brief: productionTextBriefInput(brief, lang, accountId, note, manualScenario),
+        brief: preparedStoryMode
+          ? preparedWorkshopStoryBrief(accountId ?? null, storyIdea, lang, brief.tone)
+          : productionTextBriefInput(brief, lang, accountId, note, manualScenario),
         ...(requestId ? { requestId } : {}),
         ...textStyleField("scenario"),
         ...(scenarioUnbound || (!scenarioUnpacked && readScenarioUnbound())
@@ -677,7 +695,7 @@ export function WorkshopDrafts({
     if (!res.ok) return { error: res.error, drafts: [] };
     setDrafts((previous) => guided ? mergeWorkshopDrafts(previous ?? [], res.drafts) : res.drafts);
     setState("ok");
-    return { error: "", drafts: res.drafts, createdIds: res.createdIds };
+    return { error: "", drafts: res.drafts, createdIds: res.createdIds, usedPreparedStory: res.usedPreparedStory };
   };
 
   /** В кабинете открываем только что созданные черновики на проверку. */
@@ -725,20 +743,21 @@ export function WorkshopDrafts({
     const picked = selected.slice(0, buildCount);
     if (collecting.current || submitting.current || !picked.length ||
       (activeMemoryHooks && !activeMemoryHooks.texts.every((t) => t.trim()))) return;
-    if (manualScenario) {
+    if (manualScenario && !scenarioPicked) {
       const incomplete = manualScenarioBriefError(note.topic, note.audience, lang);
       if (incomplete) { setMakeError(incomplete); return; }
     }
     const scope = requestScope.current;
     const before = new Set((drafts ?? []).map((d) => d.id));
     // Stable within a failed/retried creation (including partially accepted chunks).
-    const requestKey = JSON.stringify([scope, scenarioPicked, note.topic, note.audience, lang]);
+    const requestKey = JSON.stringify([scope, scenarioPicked, note.topic, note.audience, lang, scenarioPicked ? storyIdea : null]);
     if (guided && creationRequest.current?.scope !== requestKey)
       creationRequest.current = { scope: requestKey, id: crypto.randomUUID() };
     const requestId = guided ? creationRequest.current?.id : undefined;
     collecting.current = true;
     setMaking(true);
     setMakeError("");
+    setPreparedReview(false);
     setPhase("writing");
     setPendingPicks([...picked]);
     try {
@@ -757,6 +776,7 @@ export function WorkshopDrafts({
             d.style === "scenario",
         );
         if (fresh.length) {
+          setPreparedReview(Boolean(res.usedPreparedStory));
           onMade?.([...new Set(picked.filter((b) => fresh.some((d) => d.path === b.path)).map((b) => b.path))]);
           if (guided) {
             fresh.forEach((d) => reviewSources.current.set(d.id, activeMemorySource));
@@ -900,8 +920,8 @@ export function WorkshopDrafts({
   const busyCb = useRef(onBusyChange);
   busyCb.current = onBusyChange;
   useEffect(() => {
-    busyCb.current?.(workBusy);
-  }, [workBusy]);
+    busyCb.current?.(nativeBusy || workBusy);
+  }, [workBusy, nativeBusy]);
   useEffect(() => () => busyCb.current?.(false), []);
   const unbuilt = pending.filter((d) => d.status === "draft");
   const focusedReady = Boolean(focusDraft && focusLoad?.request === focusDraft && focusLoad.state === "ready");
@@ -914,6 +934,7 @@ export function WorkshopDrafts({
   useEffect(() => {
     if (!draftsOpen || (reviewIds && !sheetDrafts.length)) {
       setReviewIds(null);
+      setPreparedReview(false);
       if (draftsOpen) setDraftsOpen(false);
     }
   }, [draftsOpen, reviewIds, sheetDrafts.length]);
@@ -937,7 +958,9 @@ export function WorkshopDrafts({
   // Живое превью: выбранный вариант хука первой подложки, пока вариантов нет - пример текста.
   const firstChoice = currentHookChoices?.find((c) => c.path === selected[0]?.path);
   const previewText = scenarioPicked
-    ? samplePreviewText("scenario")
+    ? manualScenario && preparedStoryMode
+      ? joinBlocks(workshopStoryIdea(storyIdea, lang).paragraphs)
+      : samplePreviewText("scenario")
     : activeMemoryHooks ? hookForVideo(activeMemoryHooks.texts[0] ?? "")
       : firstChoice?.variants[firstChoice.picked] ?? samplePreviewText("simple");
   // Текст на превью - ровно тот, что уйдёт в ролик (addDrafts пишет hookForVideo).
@@ -948,7 +971,9 @@ export function WorkshopDrafts({
       : phase === "sending"
         ? f.buildSending
         : scenarioPicked
-          ? (lang === "en" ? "Write story and caption" : "Написать сценарий и описание")
+          ? manualScenario && preparedStoryMode
+            ? (lang === "en" ? "Review story and caption" : "К сценарию и описанию")
+            : (lang === "en" ? "Write story and caption" : "Написать сценарий и описание")
           : awaitingPick || activeMemoryHooks
             ? guided
               ? lang === "en"
@@ -959,7 +984,40 @@ export function WorkshopDrafts({
 
   return (
     <section className="min-w-0 max-w-[1100px]" aria-label={f.title} data-testid="workshop-drafts">
-      <ol className="min-w-0 space-y-3" aria-label={f.stepsAria}>
+      {nativeWizard && (
+        <div className={nativeWizard.show && !focusing ? "mb-4 min-w-0" : "hidden"}>
+          <NativeBackingWizard ownerId={nativeWizard.ownerId} active={active && nativeWizard.show && !focusing}
+            selected={selected} accounts={authorAccounts ?? []} demoRemaining={demoRemaining}
+            slot={<>
+              {nativeBackingsSlot}
+              {(onUseAllBackings || onAutoBackings) && nativeWizard.show && (
+                <details className="mt-3 rounded-xl border bg-background p-3 text-sm">
+                  <summary className="cursor-pointer font-semibold">
+                    {lang === "en" ? "Backing settings" : "Настройки подложек"}
+                  </summary>
+                  {onUseAllBackings && <label className="flex min-h-11 items-center gap-2">
+                    <Switch checked={useAllBackings} onCheckedChange={onUseAllBackings} disabled={autoBackings}
+                      aria-label={f.useAllBackings} />
+                    {f.useAllBackings}
+                  </label>}
+                  {onAutoBackings && <label className="flex min-h-11 items-center gap-2">
+                    <Switch checked={autoBackings} onCheckedChange={onAutoBackings} disabled={autoBackingsBusy}
+                      aria-label={f.autoBackings} aria-describedby="native-backing-auto-hint" />
+                    <span>{f.autoBackings}<small className="block text-muted-foreground" id="native-backing-auto-hint">{f.autoBackingsHint}</small></span>
+                  </label>}
+                </details>
+              )}
+            </>} onBusy={setNativeBusy} onStepChange={setNativeStage} onOpenPlan={onOpenPlan} onMade={onMade} onQueued={onQueued}
+            onSaved={(fresh) => setDrafts((previous) => mergeWorkshopDrafts(previous ?? [], fresh))} />
+        </div>
+      )}
+      {nativeWizard?.show && !focusing && nativeStage === 1 && unbuilt.length > 0 && (
+        <Button type="button" variant="outline" size="sm" onClick={() => setDraftsOpen(true)} className="mb-3"
+          data-testid="native-backing-saved-drafts">
+          {f.draftsTitle(unbuilt.length)}
+        </Button>
+      )}
+      {!nativeWizard?.show && <ol className="min-w-0 space-y-3" aria-label={f.stepsAria}>
         <StepCard
           n={1}
           title={guided ? (lang === "en" ? "Video" : "Видео") : f.step1Title}
@@ -1075,6 +1133,7 @@ export function WorkshopDrafts({
                 onSource={changeMemorySource}
                 note={note}
                 showManualScenario={manualScenario}
+                hideTopicFields={scenarioPicked && preparedStoryMode}
                 onNote={(value) => {
                   setHookChoices(null);
                   setMemoryHooks(null);
@@ -1107,8 +1166,8 @@ export function WorkshopDrafts({
                       ? "Author memory"
                       : "Память автора"
                     : lang === "en"
-                      ? "Your topic and audience"
-                      : "Твоя тема и аудитория"}
+                      ? scenarioPicked ? "Ready story example" : "Your topic and audience"
+                      : scenarioPicked ? "Готовый пример сценария" : "Твоя тема и аудитория"}
               </p>
               <Button
                 type="button"
@@ -1151,6 +1210,31 @@ export function WorkshopDrafts({
                       ? f.typeScenarioLater
                       : f.typeHooksHint}
               </p>
+              {scenarioPicked && preparedStoryMode && selected.length > 0 && (
+                <fieldset className="space-y-2" disabled={making} data-testid="workshop-story-ideas">
+                  <legend className="text-sm font-medium">
+                    {lang === "en" ? "Ready story examples" : "Готовые варианты сценария"}
+                  </legend>
+                  <p className="text-xs text-muted-foreground">
+                    {scopedInstagram
+                      ? lang === "en"
+                        ? "We'll use the selected account's recent analysis if available. Otherwise, start with a ready example."
+                        : "Если есть свежий разбор выбранного аккаунта, возьмём его. Иначе можно начать с готового примера."
+                      : lang === "en"
+                        ? "Choose an example or continue with the first one. We haven't analyzed the video. You can edit both texts next."
+                        : "Выбери пример или оставь первый. Видео не анализировали. Текст и описание можно поправить дальше."}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {WORKSHOP_STORY_IDEAS.map((idea) => (
+                      <label key={idea} className="flex min-h-10 items-center gap-2 rounded-lg border px-2 py-1 text-xs">
+                        <input type="radio" name="workshop-story-idea" value={idea} checked={storyIdea === idea}
+                          onChange={() => { setStoryIdea(idea); setMakeError(""); }} />
+                        {workshopStoryIdea(idea, lang).label}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
               <details open={!guided || undefined}>
                 <summary className="cursor-pointer py-2 text-sm">
                   {lang === "en" ? "Customize" : "Настроить"}
@@ -1340,7 +1424,7 @@ export function WorkshopDrafts({
             </p>
           )}
         </StepCard>
-      </ol>
+      </ol>}
 
       <Sheet open={sheetOpen} onOpenChange={(open) => {
         if (!open && focusing) onFocusDraftClose?.();
@@ -1379,6 +1463,13 @@ export function WorkshopDrafts({
             </SheetDescription>
           </div>
           <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-4">
+            {!focusing && preparedReview && (
+              <p className="mb-2 text-xs text-muted-foreground" data-testid="workshop-prepared-story-note">
+                {lang === "en"
+                  ? "Ready examples are not based on video or account analysis. You can edit the story and caption before rendering."
+                  : "Готовые примеры не основаны на разборе видео или аккаунта. Текст и описание можно отредактировать перед сборкой."}
+              </p>
+            )}
             {focusing && sheetDrafts.length === 0 && (
               <p className="text-sm text-muted-foreground" role="status" data-testid="workshop-focus-status">
                 {focusLoad?.request !== focusDraft
@@ -1454,6 +1545,7 @@ export function WorkshopDrafts({
                     brief={focusing ? focusedBrief : brief}
                     accountId={focusing ? focusedAccount : accountId}
                     manualScenario={focusing ? focusedManualScenario : manualScenario}
+                    preparedStoryIdea={!focusing && preparedStoryMode ? storyIdea : undefined}
                     noteInput={focusing ? focusedNote : note}
                     focused={focusing}
                     generationDisabled={
@@ -1525,7 +1617,7 @@ export function WorkshopDrafts({
         </div>
       ) : (
         <>
-          {autoApprove && (
+          {autoApprove && (!nativeWizard?.show || nativeStage === 1) && (
             <div
               className="mt-6 flex min-w-0 items-start justify-between gap-3 rounded-2xl border border-border bg-card p-4"
               data-testid="workshop-auto-approve"
@@ -1554,7 +1646,7 @@ export function WorkshopDrafts({
               </span>
             </div>
           )}
-          <WorkshopReelsList
+          {(!nativeWizard?.show || nativeStage === 1) && <WorkshopReelsList
             reels={reels}
             pending={pendingCards}
             failed={failedReels}
@@ -1572,13 +1664,13 @@ export function WorkshopDrafts({
             onSaveCaption={onSaveCaption}
             captionEditable={captionEditable}
             onOpenLibrary={onOpenLibrary}
-          />
+          />}
         </>
       )}
 
       {/* Главная кнопка «Цеха» закреплена внизу видимой области (sticky в прокручиваемом main): всегда видна на телефоне
           и компьютере, остаётся в колонке контента справа от меню. Панель - в потоке, поэтому последние карточки под ней не прячутся. */}
-      {active && (
+      {active && !nativeWizard?.show && (
         <div
           // Нижний отступ main («Цех» прокручивается в нём) - max(2rem, safe-area): липкая граница считается от него,
           // поэтому сдвигаем панель на этот отступ вниз, чтобы она стояла вплотную к низу экрана, и сами держим safe-area.
@@ -1706,7 +1798,12 @@ export function WorkshopDrafts({
   );
 }
 
-type MadeDrafts = { error: string; drafts: WorkshopDraft[]; createdIds?: string[] | undefined };
+type MadeDrafts = {
+  error: string;
+  drafts: WorkshopDraft[];
+  createdIds?: string[] | undefined;
+  usedPreparedStory?: boolean | undefined;
+};
 
 function mergeWorkshopDrafts(before: readonly WorkshopDraft[], incoming: readonly WorkshopDraft[]): WorkshopDraft[] {
   const grouped = new Map(incoming.map((draft) => [draft.id, draft]));
@@ -1913,6 +2010,7 @@ function DraftCard({
   brief,
   accountId,
   manualScenario,
+  preparedStoryIdea,
   noteInput: textBriefNote,
   focused = false,
   generationDisabled = false,
@@ -1935,6 +2033,7 @@ function DraftCard({
   username: string;
   accountId?: string | null | undefined;
   manualScenario: boolean;
+  preparedStoryIdea?: WorkshopStoryIdea | undefined;
   noteInput: import("@/lib/production-text-brief").ProductionTextNote;
   focused?: boolean;
   generationDisabled?: boolean;
@@ -2087,9 +2186,10 @@ function DraftCard({
     return () => registerFlush(draft.id, null);
   }, [draft.id, registerFlush, registerScenarioApproval, scenario]);
 
-  const currentAccount = useRef({ accountId, manualScenario, generation: 0 });
-  if (currentAccount.current.accountId !== accountId || currentAccount.current.manualScenario !== manualScenario)
-    currentAccount.current = { accountId, manualScenario, generation: currentAccount.current.generation + 1 };
+  const currentAccount = useRef({ accountId, manualScenario, preparedStoryIdea, generation: 0 });
+  if (currentAccount.current.accountId !== accountId ||
+      currentAccount.current.manualScenario !== manualScenario || currentAccount.current.preparedStoryIdea !== preparedStoryIdea)
+    currentAccount.current = { accountId, manualScenario, preparedStoryIdea, generation: currentAccount.current.generation + 1 };
   const another = async () => {
     const requestedScope = currentAccount.current.generation;
     setWriting(true);
@@ -2097,10 +2197,13 @@ function DraftCard({
     setErr("");
     if (scenario) {
       try {
-        const incomplete = manualScenario ? manualScenarioBriefError(textBriefNote.topic, textBriefNote.audience, lang) : null;
+        const incomplete = manualScenario && !preparedStoryIdea
+          ? manualScenarioBriefError(textBriefNote.topic, textBriefNote.audience, lang) : null;
         if (incomplete) { setErr(incomplete); return; }
         const res = await regenerateScenario({
-          data: { id: draft.id, brief: productionTextBriefInput(brief, lang, accountId, textBriefNote, manualScenario) },
+          data: { id: draft.id, brief: preparedStoryIdea
+            ? preparedWorkshopStoryBrief(accountId ?? null, preparedStoryIdea, lang, brief.tone)
+            : productionTextBriefInput(brief, lang, accountId, textBriefNote, manualScenario) },
         });
         if (currentAccount.current.generation !== requestedScope) return;
         if (res.ok && res.draft.id === draft.id && res.draft.style === "scenario") {
