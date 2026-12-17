@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.510",
+    date: "2026-12-17",
+    bullets: {
+      ru: ["В «Моём контенте» полный кадр видео виден в карточке и при выборе ролика, без запуска."],
+      en: ["In My Content, see an uncropped video preview in the card and details without pressing Play."],
+    },
+  },
+  {
     version: "1.509",
     date: "2026-12-17",
     bullets: {
