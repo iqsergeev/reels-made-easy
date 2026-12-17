@@ -47,7 +47,7 @@ export const OFERTA: LegalDoc = {
     {
       title: "4. Стоимость и порядок оплаты",
       paragraphs: [
-        "Стоимость Подписки составляет 1 590 рублей за один месяц. Для оплаты в иностранной валюте действует цена, указанная на странице оплаты.",
+        "Цена, валюта и период новой Подписки указываются до оплаты. Условия ранее оформленных Подписок не изменяются.",
         "Оплата производится через платёжный сервис lava.top. Исполнитель не получает и не хранит данные банковских карт Пользователя.",
         "Подписка продлевается автоматически каждый месяц путём списания очередного платежа, пока Пользователь её не отменит.",
         "Пользователь вправе отменить автоматическое продление в любой момент через платёжный сервис lava.top или обратившись к Исполнителю по адресу " +
@@ -302,7 +302,7 @@ export const OFERTA_EN: LegalDoc = {
     {
       title: "4. Price and payment procedure",
       paragraphs: [
-        "The Subscription price is 1,590 rubles per month. For payment in foreign currency, the price shown on the payment page applies.",
+        "The price, currency and billing period of a new Subscription are shown before payment. Previously purchased Subscriptions retain their terms.",
         "Payment is made through the lava.top payment service. The Contractor does not receive or store the User's bank card data.",
         "The Subscription renews automatically every month by charging the next payment until the User cancels it.",
         "The User may cancel automatic renewal at any time through the lava.top payment service or by contacting the Contractor at " +

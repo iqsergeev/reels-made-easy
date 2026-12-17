@@ -176,11 +176,6 @@ const HOME_FEATURES: Record<Lang, string[]> = {
   ],
 };
 
-const HOME_OFFER: Record<Lang, string> = {
-  ru: "Первые три ролика бесплатно, дальше подписка в месяц",
-  en: "First three reels free, then a monthly subscription",
-};
-
 export function homeJsonLd(lang: Lang) {
   const description = META[lang].home.description;
   const inLanguage = lang === "en" ? "en" : "ru";
@@ -215,12 +210,6 @@ export function homeJsonLd(lang: Lang) {
         description,
         inLanguage,
         featureList: HOME_FEATURES[lang],
-        offers: {
-          "@type": "Offer",
-          price: "1590",
-          priceCurrency: "RUB",
-          description: HOME_OFFER[lang],
-        },
         publisher: { "@id": `${SITE_ORIGIN}/#organization` },
       },
     ],

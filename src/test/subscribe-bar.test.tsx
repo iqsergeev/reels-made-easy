@@ -22,9 +22,9 @@ afterEach(() => {
 describe("SubscribeBar", () => {
   it("shows the price inside the mobile button and stays shrinkable", () => {
     const { onSubscribe } = renderBar();
-    const button = screen.getByRole("button", { name: /Оформить подписку/ });
-    expect(button.textContent).toContain("Оформить подписку");
-    expect(button.textContent?.replaceAll("\u00A0", " ")).toContain("1 590 ₽/мес");
+    const button = screen.getByRole("button", { name: /Посмотреть подписку/ });
+    expect(button.textContent).toContain("Посмотреть подписку");
+    expect(button.textContent?.replaceAll("\u00A0", " ")).toContain("1 690 ₽/мес");
     expect(button.querySelector("svg")).not.toBeNull();
     expect(button.className).toMatch(/whitespace-normal/);
     expect(button.className).toMatch(/min-w-0/);
