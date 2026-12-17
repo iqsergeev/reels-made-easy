@@ -1,4 +1,3 @@
-import { SUBSCRIPTION_PRICE } from "@/lib/plan";
 /**
  * Тексты и кнопки для Telegram: те же ответы, что в чате кабинета, только простым текстом.
  * Ссылки помощника [Подписка](cabinet:subscription) превращаются в кнопки под сообщением.
@@ -202,7 +201,7 @@ export function upsellReelsMessage(t: CabinetDict): TgMessage {
   return {
     text: R.upsellAfterReels,
     // Одно сообщение - одна кнопка с ценой (как закреплённая кнопка в чате кабинета).
-    buttons: [[{ text: t.chatFlow.subscribePinned(SUBSCRIPTION_PRICE), url: cabinetUrl("subscription") }]],
+    buttons: [[{ text: t.subscribeBar.button, url: cabinetUrl("subscription") }]],
   };
 }
 

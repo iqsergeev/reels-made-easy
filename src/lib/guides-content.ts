@@ -7088,7 +7088,7 @@ export const PRODUCT_FAQ: Record<GuideLang, GuideFaq[]> = {
     },
     {
       q: "Сколько стоит xReels?",
-      a: "Первые три ролика бесплатно, карта не нужна. Дальше подписка 1 590 ₽ в месяц, отменить можно в любой момент. Своя подписка на ИИ не нужна - хуки пишутся на стороне сервиса.",
+      a: "Первые три ролика бесплатно, карта не нужна. В подписку «Базовый» за 1 690 ₽ в месяц входят подложки и Яппинг. Продажи пока не открыты. Своя подписка на ИИ не нужна - хуки пишутся на стороне сервиса.",
     },
     {
       q: "Чем xReels отличается от видеоредактора?",
@@ -7134,7 +7134,7 @@ export const PRODUCT_FAQ: Record<GuideLang, GuideFaq[]> = {
     },
     {
       q: "How much does xReels cost?",
-      a: "Your first three reels are free, no card needed. After that it is 1,590 ₽ a month, cancel anytime. You don't need your own AI subscription.",
+      a: "Your first three reels are free, no card needed. Basic, priced at RUB 1,690 a month, includes backing videos and Yapping. Sales are not open yet. You don't need your own AI subscription.",
     },
     {
       q: "Do I need to install anything?",

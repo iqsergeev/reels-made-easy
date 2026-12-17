@@ -215,7 +215,7 @@ const ru = {
     ],
     [
       "Сколько это стоит?",
-      "Первые ролики бесплатно: регистрируешься и забираешь три готовых ролика. Дальше подписка 1 590 ₽ в месяц, отменить можно в любой момент. Своя подписка на ИИ не нужна - хуки пишутся на нашей стороне.",
+      "Первые ролики бесплатно: регистрируешься и забираешь три готовых ролика. В подписку «Базовый» за 1 690 ₽ в месяц входят подложки и Яппинг. Продажи пока не открыты. Своя подписка на ИИ не нужна - хуки пишутся на нашей стороне.",
     ],
     [
       "Нужно что-то устанавливать?",
@@ -235,10 +235,10 @@ const ru = {
     "Регистрируешься, загружаешь видео из галереи - и забираешь готовые ролики. Карта не нужна.",
   priceEyebrow: "Сколько стоит",
   oldPrice: "3 590 ₽",
-  price: "1 590 ₽",
+  price: "1 690 ₽",
   discountEnds: "Скидка сгорит через",
   freePrice: "Бесплатно",
-  freeAfter: "дальше 1 590 ₽ в месяц, отменить можно в любой момент",
+  freeAfter: "в «Базовом» за 1 690 ₽ в месяц будут подложки и Яппинг. Оплата пока не открыта",
   freeFormTitle: "Готов попробовать?",
   freeCta: "Собрать первые ролики",
   freeConsent: [
@@ -587,7 +587,7 @@ const en: Content = {
     ],
     [
       "What does it cost?",
-      "The first reels are free: sign up and take three finished reels. After that it is 1,590 ₽ a month, cancel anytime. You don't need your own AI subscription - the hooks are written on our side.",
+      "The first reels are free: sign up and take three finished reels. Basic, priced at RUB 1,690 a month, includes backing videos and Yapping. Sales are not open yet. You don't need your own AI subscription - the hooks are written on our side.",
     ],
     [
       "Do I need to install anything?",
@@ -606,9 +606,9 @@ const en: Content = {
   buyText: "Sign up, drop in videos from your gallery and take the finished reels. No card needed.",
   priceEyebrow: "Pricing",
   oldPrice: "$43.80",
-  price: "$19.40",
+  price: "RUB 1,690",
   freePrice: "Free",
-  freeAfter: "then 1,590 ₽ a month, cancel anytime",
+  freeAfter: "Basic, priced at RUB 1,690 a month, will include backing videos and Yapping. Sales are not open yet",
   freeFormTitle: "Ready to try?",
   freeCta: "Make my first reels",
   freeConsent: ["By signing up you agree to the ", "offer", " and the ", "privacy policy", "."],

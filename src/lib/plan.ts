@@ -11,7 +11,7 @@ import { DEMO_VIDEOS } from "./demo-limit";
 import { supabase } from "@/integrations/supabase/client";
 import { getAuthUser } from "@/lib/auth-user";
 import { hasActiveSubscription } from "./subscription";
-import { getPayMethod } from "./lava-methods";
+import { LAUNCH_SUBSCRIPTION_RUB } from "./production-launch";
 import type { Lang } from "./i18n";
 
 export type Plan = "demo" | "active";
@@ -20,11 +20,11 @@ export type Plan = "demo" | "active";
 export const DEMO_REELS = DEMO_VIDEOS;
 
 /** Цена подписки. Держать в соответствии с офертой в lava.top. */
-export const SUBSCRIPTION_PRICE = "1 590 ₽";
+export const SUBSCRIPTION_PRICE = LAUNCH_SUBSCRIPTION_RUB.backings;
 
 /** Цена для языка кабинета: на английском — валютная цена оферты (как на лендинге). */
 export function subscriptionPrice(lang: Lang): string {
-  return lang === "en" ? getPayMethod("card_foreign").price : SUBSCRIPTION_PRICE;
+  return lang === "en" ? "RUB 1,690" : SUBSCRIPTION_PRICE;
 }
 
 export async function currentPlan(): Promise<Plan> {

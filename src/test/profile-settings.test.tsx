@@ -229,7 +229,7 @@ describe("«Подписка»", () => {
     expect(screen.getByTestId("launch-plan-full")).toHaveTextContent(/Чуть позже.*4\s990.*Яппинг/);
     expect(within(launch).queryByRole("button")).toBeNull();
     expect(within(launch).queryByRole("link")).toBeNull();
-    expect(screen.getByLabelText("paywall-card")).toBeInTheDocument();
+    expect(screen.queryByLabelText("paywall-card")).toBeNull();
     expect(within(launch).queryByText("скидка 50%")).toBeNull();
   });
 
@@ -237,7 +237,7 @@ describe("«Подписка»", () => {
     subscription({ plan: "demo" });
     expect(screen.getByTestId("subscription-screen")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Подписка");
-    expect(screen.getByLabelText("paywall-card")).toBeInTheDocument();
+    expect(screen.queryByLabelText("paywall-card")).toBeNull();
     const plan = document.getElementById(SUBSCRIPTION_ANCHOR)!;
     expect(plan).not.toHaveTextContent("Подписка действует");
     expect(plan).not.toHaveTextContent("Демо");
@@ -245,17 +245,17 @@ describe("«Подписка»", () => {
     expect(screen.queryByText(/тариф, срок и оплата/i)).toBeNull();
   });
 
-  it("shows the plan end for paid users and «Продлить» in the last five days", () => {
+  it("shows the plan end for paid users without creating another subscription", () => {
     const { onRenew } = subscription({
       plan: "active",
             subscriptionExpiresAt: "2026-11-19T07:00:00.000Z",
     });
     const plan = document.getElementById(SUBSCRIPTION_ANCHOR)!;
-    expect(plan).toHaveTextContent("Полный доступ");
+    expect(plan).toHaveTextContent("Подписка активна");
     expect(plan).toHaveTextContent("Подписка действует до 19 ноября 2026 г.");
     expect(screen.queryByLabelText("paywall-card")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Продлить" }));
-    expect(onRenew).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "Продлить" })).toBeNull();
+    expect(onRenew).not.toHaveBeenCalled();
   });
 
   it("shows the payment card when a paid user is renewing", () => {
@@ -264,7 +264,7 @@ describe("«Подписка»", () => {
             renewing: true,
       subscriptionExpiresAt: "2026-11-19T07:00:00.000Z",
     });
-    expect(screen.getByLabelText("paywall-card")).toBeInTheDocument();
+    expect(screen.queryByLabelText("paywall-card")).toBeNull();
   });
 
   it("renders in English", () => {
@@ -281,7 +281,7 @@ describe("«Подписка»", () => {
     subscription({ plan: "demo", embedded: true });
     expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Подписка");
-    expect(screen.getByLabelText("paywall-card")).toBeInTheDocument();
+    expect(screen.queryByLabelText("paywall-card")).toBeNull();
     expect(document.getElementById(SUBSCRIPTION_ANCHOR)).toBeTruthy();
   });
 
@@ -315,9 +315,9 @@ describe("Studio gates to profile settings", () => {
     const onOpenPlan = vi.fn();
     wrap(<DemoPaywall onOpenPlan={onOpenPlan} />);
     expect(screen.queryByLabelText("paywall-card")).toBeNull();
-    expect(screen.getByText("Подписку можно оформить в разделе «Подписка» в меню.")).toBeInTheDocument();
+    expect(screen.getByText("Условия «Базового» можно посмотреть в разделе «Подписка» в меню.")).toBeInTheDocument();
     expect(screen.queryByText(/в чате/)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Оформить подписку/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Посмотреть подписку/ }));
     expect(onOpenPlan).toHaveBeenCalledTimes(1);
   });
 
@@ -351,7 +351,7 @@ describe("Studio gates to profile settings", () => {
   it("used-up demo: no plan cards in Studio, a button to the plan section", () => {
     const onOpenProfile = ready({ plan: "demo", demoRemaining: 0 });
     expect(screen.queryByLabelText("paywall-card")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Оформить подписку/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Посмотреть подписку/ }));
     expect(onOpenProfile).toHaveBeenCalledWith("plan");
   });
 });

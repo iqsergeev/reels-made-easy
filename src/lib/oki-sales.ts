@@ -13,7 +13,8 @@ import { UNCLEAR, firstToShoot, type AuthorProfile, type Scenario } from "./auth
 import { sanitizeDashes } from "./hook-text";
 
 /** Цена подписки: та же, что SUBSCRIPTION_PRICE в plan.ts (тест следит, чтобы не разъехались; plan.ts тянет браузерный клиент, на сервер его не берём). */
-export const OKI_PRICE = "1 590 ₽";
+import { LAUNCH_SUBSCRIPTION_RUB } from "./production-launch";
+export const OKI_PRICE = LAUNCH_SUBSCRIPTION_RUB.backings;
 
 export type SalesPoint = "profile" | "scenarios" | "chat" | "limit";
 
@@ -63,7 +64,7 @@ export const SALES_SNOOZE_MS = SALES_SNOOZE_DAYS * 24 * 60 * 60 * 1000;
  */
 export const SALES_FACTS_RU: readonly string[] = [
   "Бесплатно: вся «Память» (интервью, профиль автора, 5 сценариев), подтверждённый профиль заполняет «Нишу» и работает в хуках, заголовках, описаниях и сценариях; сборка роликов из подложек - до 5 подложек суммарно; можно подключить по одному аккаунту Instagram и TikTok.",
-  `Подписка ${OKI_PRICE} в месяц, оплата картой, отменить можно в любой момент. Она открывает: сборки роликов без ограничения в 5 подложек и по одному заголовку на подложку; публикацию роликов из кабинета в Instagram и TikTok сразу или по расписанию в «Медиаплане» (3 слота в день, время можно менять); автопилот публикации - сам собирает ролики из подложек по профилю и ставит подтверждённые в медиаплан; столько аккаунтов Instagram и TikTok, сколько нужно; для Instagram - пробные Reels или основная лента и трендовая музыка.`,
+  `В «Базовом» за ${OKI_PRICE} в месяц: ролики из своих подложек, разбор аккаунта, хуки и сценарии, Яппинг с телесуфлёром и записью. Продажи ещё не открыты. Автопубликация и остальные продукты не входят в «Базовый».`,
   "От подписки НЕ зависит: память, профиль и сценарии. Не обещай, что в платной OKI общается больше или глубже, и не обещай просмотры, клиентов или доход.",
 ];
 
@@ -91,7 +92,7 @@ export function salesFactsRu(): string {
 export function salesBriefRu(): string {
   return [
     "Правила мягкой продажи: цель - чтобы человек сам спросил про подписку. Про платное сам не заговаривай (мягкое предложение кабинет показывает сам, не чаще раза в сутки) и предлагай его только после того, как ты уже что-то реально сделал для человека бесплатно. Никаких «купи», срочности, скидок и давления; отказался - согласись, всё собранное остаётся с ним. На прямой вопрос отвечай честно и только по фактам, ссылку [Подписка](cabinet:subscription) давай только тогда. Подписчику ничего не продавай.",
-    `Факты: бесплатно - «Память», профиль и 5 сценариев (никогда не называй их платными), сборка роликов до 5 подложек суммарно, по одному аккаунту Instagram и TikTok. Подписка ${OKI_PRICE} в месяц, отмена в любой момент: сборки без лимита, публикация в Instagram и TikTok сразу или по расписанию, автопилот публикации, сколько угодно аккаунтов, пробные Reels и трендовая музыка. Не обещай, что в платной OKI общается больше или глубже, и не обещай просмотры, клиентов или доход.`,
+    `Факты: «Базовый» за ${OKI_PRICE} в месяц включает подложки, разбор аккаунта, хуки, сценарии и Яппинг с телесуфлёром и записью. Продажи ещё не открыты; остальное не входит в тариф. Не обещай просмотры, клиентов или доход.`,
   ].join("\n");
 }
 
@@ -192,60 +193,21 @@ export function salesMade(c: SalesContext, lang: Lang = "ru"): string {
  * Без цены и ссылки на оплату - только вопрос «рассказать?». Показывается после первого результата.
  */
 export function salesTeaser(point: SalesPoint, c: SalesContext, lang: Lang = "ru"): string {
-  const pain = c.pain;
   const made = salesMade(c, lang);
-  if (lang === "en") {
-    switch (point) {
-      case "profile":
-        return `${c.summary ? `We talked, and here is what I understood about you: ${c.summary}.\n\n` : ""}Look at what I've already done: I ${made}. I can also make your videos go out on their own - build them from your backing videos, put them in the Media plan and publish. That needs the plan. Want me to explain how it works?`;
-      case "scenarios":
-        return `Look at what I did for you: I ${made}. Filming the scripts is on you, and that's fine. I can also build videos and publish them without daily fuss - that needs the plan. Want me to explain?`;
-      case "limit":
-        return "Your 3 free backing videos are already in use. Building from new videos needs the plan. Everything you've made and your profile stay with you. Want me to tell you what the plan gives you personally?";
-      default:
-        return `Look at what I've already done: I ${made}. I can also make your topic work every day without manual posting - that needs the plan. Want me to explain?`;
-    }
-  }
-  switch (point) {
-    case "profile":
-      return `${c.summary ? `Мы пообщались, и вот что я про тебя понял: ${c.summary}.\n\n` : ""}Смотри, что я уже сделал: ${made}. А ещё я умею выпускать ролики сами: собирать из твоих подложек, ставить в медиаплан и публиковать${pain ? `, чтобы клиенты регулярно слышали про «${pain}»` : ""}. Для этого нужна подписка. Рассказать, как это устроено?`;
-    case "scenarios":
-      return `Смотри, что я для тебя сделал: ${made}. Снимать сценарии придётся самому - это нормально. А ещё я умею собирать ролики${pain ? ` про «${pain}»` : ""} и выпускать их сами, без ежедневной возни - для этого нужна подписка. Рассказать?`;
-    case "limit":
-      return `Три бесплатные подложки уже в деле, и новые видео в ролики можно собирать только с подпиской. Всё, что собрано, и твой профиль остаются с тобой. Рассказать, что подписка даёт именно тебе?`;
-    default:
-      return `Смотри, что я уже сделал: ${made}. А ещё я умею делать так, чтобы${pain ? ` тема «${pain}»` : " твоя тема"} выходила каждый день без ручной публикации - для этого нужна подписка. Рассказать?`;
-  }
+  if (point === "limit") return lang === "en"
+    ? "Your free backing-video limit is used up. Your work stays with you. Want to see what Basic includes?"
+    : "Бесплатный лимит подложек исчерпан. Всё, что ты сделал, сохранено. Рассказать, что входит в «Базовый»?";
+  if (lang === "en") return `Here's what I've already done: I ${made}. Want to see what Basic adds for backing videos and Yapping?`;
+  const profile = point === "profile" && c.summary ? `${c.summary}. ` : "";
+  const theme = c.pain ? ` про «${c.pain}»` : "";
+  return `${profile}Смотри, что я уже сделал: ${made}. Рассказать, как «Базовый» помогает собирать ролики${theme} из подложек и записывать их в Яппинге?`;
 }
 
-/** Ответ на «Расскажи подробнее»: честно, что бесплатно, что за подпиской, и что это значит ему. */
 export function salesDetails(c: SalesContext, lang: Lang = "ru"): string {
-  if (lang === "en") {
-    return [
-      "Honestly, here is how it works. Memory, your profile and the 5 scripts are free and stay with you.",
-      `The plan (${OKI_PRICE} a month, cancel any time) opens what is closed now:`,
-      "- publishing your videos to Instagram and TikTok at once or on a schedule in the Media plan;",
-      "- autopilot: it builds videos from your backing videos using your profile and puts the confirmed ones into the Media plan;",
-      "- builds without the 3-video limit.",
-      c.hook ? `For you that means, for example: your hook “${c.hook}” can reach people without waiting until you get to it.` : "",
-    ]
-      .filter(Boolean)
-      .join("\n");
-  }
-  return [
-    "Честно, как это устроено. Память, твой профиль и 5 сценариев бесплатны и остаются с тобой.",
-    `Подписка (${OKI_PRICE} в месяц, отменить можно в любой момент) открывает то, что сейчас закрыто:`,
-    "- публикацию роликов в Instagram и TikTok сразу или по расписанию в «Медиаплане»;",
-    "- автопилот: он сам собирает ролики из твоих подложек по твоему профилю и ставит подтверждённые в медиаплан;",
-    "- сборки без лимита в 5 подложек и по одному заголовку или сценарию на подложку.",
-    c.hook
-      ? `Для тебя это, например, так: хук «${c.hook}» уйдёт к людям, не дожидаясь, пока ты до него доберёшься.`
-      : c.pain
-        ? `Для тебя это значит, что тема «${c.pain}» звучит регулярно, а не когда есть время.`
-        : "",
-  ]
-    .filter(Boolean)
-    .join("\n");
+  if (lang === "en")
+    return "Basic (RUB 1,690/month): Reels from your footage, account analysis, hooks, scripts and Yapping with a teleprompter and front-camera recording. Sales are not open yet.";
+  const example = c.hook ? ` Например, «${c.hook}» можно использовать в ролике из своей подложки.` : "";
+  return `Память, профиль и сценарии бесплатны и остаются с тобой. «Базовый» (${OKI_PRICE} в месяц): Reels из своих подложек, разбор аккаунта, хуки, сценарии и Яппинг с телесуфлёром и записью на фронтальную камеру. Оплата пока не открыта.${example}`;
 }
 
 export function salesLater(lang: Lang = "ru"): string {
@@ -259,14 +221,10 @@ export function planFallbackText(c: SalesContext | null, lang: Lang = "ru"): str
   const link = lang === "en" ? "[Plan](cabinet:subscription)" : "[Подписка](cabinet:subscription)";
   if (c?.paid)
     return lang === "en"
-      ? "Your plan is active: building without limits, publishing, autopilot and as many Instagram and TikTok accounts as you need."
-      : "У тебя подписка уже активна: сборки без ограничений, публикация, автопилот и столько аккаунтов Instagram и TikTok, сколько нужно.";
-  const personal = c?.pain
-    ? ` Для тебя это значит, что тема «${c.pain}» будет выходить регулярно, а не когда дойдут руки.`
-    : "";
-  if (lang === "en")
-    return `Memory, your profile and scripts are free. The plan (${OKI_PRICE} a month, cancel any time) adds publishing to Instagram and TikTok, autopilot that builds videos from your backing videos and schedules them, and builds without the 3-video limit. Details and payment: ${link}.`;
-  return `Память, профиль и сценарии бесплатны. Подписка (${OKI_PRICE} в месяц, отменить можно в любой момент) добавляет публикацию в Instagram и TikTok, автопилот, который собирает ролики из подложек и ставит их в медиаплан, и сборки без лимита в 3 подложки.${personal} Всё подробно и оплата - в разделе ${link}.`;
+      ? "Your subscription is active. Review its features in Subscription."
+      : "Подписка уже активна. Её условия можно посмотреть в разделе «Подписка».";
+  const theme = c?.pain && lang === "ru" ? ` Можешь собрать ролик на тему «${c.pain}».` : "";
+  return `${salesDetails(c ?? EMPTY_SALES_CONTEXT, lang)}${theme} ${link}.`;
 }
 
 /** Память показов (в браузере). */
