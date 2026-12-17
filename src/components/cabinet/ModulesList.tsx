@@ -1,4 +1,4 @@
-import { AudioLines, KeyRound, ScanFace, Send } from "lucide-react";
+import { AudioLines, KeyRound, Lock, ScanFace, Send } from "lucide-react";
 import type { ModuleKeyId, ModuleKeysState } from "@/lib/module-keys";
 import { getModuleKeys } from "@/lib/modules.functions";
 import { BackButton, MODULE_TITLE, ModuleConnect } from "./modules/ModuleConnect";
@@ -45,7 +45,9 @@ export function ModulesList({
   zernioMock = null,
   keys = null,
   onOpen,
+  productionLocked = false,
 }: {
+  productionLocked?: boolean;
   compact?: boolean;
   /** Статус своих ключей HeyGen и ElevenLabs (маска); null - ещё читаем. */
   keys?: ModuleKeysState | null;
@@ -54,7 +56,8 @@ export function ModulesList({
   /** Показ состояния Zernio для разработки (?mock=zernio-<состояние>). Без параметра - боевая карточка. */
   zernioMock?: ZernioMockState | null;
 }) {
-  const c = useT().modules;
+  const t = useT();
+  const c = t.modules;
   return (
     <ul
       className={
@@ -111,11 +114,12 @@ export function ModulesList({
               <button
                 type="button"
                 onClick={() => onOpen?.(id)}
-                disabled={!onOpen}
+                disabled={productionLocked || !onOpen}
                 className="inline-flex h-10 w-full items-center justify-center rounded-xl bg-primary px-4 text-[14px] font-semibold text-primary-foreground disabled:opacity-50"
                 data-testid={"module-connect-" + id}
               >
-                {keys?.[id].connected ? (id === "heygen" ? "Создать видео" : "Открыть") : "Добавить ключ"}
+                {productionLocked && <Lock className="mr-1.5 size-3" aria-hidden="true" />}
+                {productionLocked ? t.subscriptionPage.launch.later : keys?.[id].connected ? (id === "heygen" ? "Создать видео" : "Открыть") : "Добавить ключ"}
               </button>
             </div>
           </li>
@@ -134,7 +138,7 @@ function viewFromUrl(): ModuleView {
 
 /** Отдельный раздел кабинета «Модули» (?section=modules): пункт «Модули» в боковой панели и в меню профиля.
  * ?module=heygen | elevenlabs - экран модуля (подключение ключом, затем «Видео с аватаром» или голоса). */
-export function ModulesSection() {
+export function ModulesSection({ legacyAccess = true }: { legacyAccess?: boolean }) {
   const c = useT().modules;
   // Макет Zernio: читаем ?mock= после загрузки в браузере, чтобы не было расхождения с сервером.
   const [zernioMock, setZernioMock] = useState<ZernioMockState | null>(null);
@@ -164,7 +168,7 @@ export function ModulesSection() {
     window.history.pushState(window.history.state, "", window.location.pathname + (s ? "?" + s : ""));
     window.scrollTo({ top: 0 });
   };
-  if (view !== "list") {
+  if (legacyAccess && view !== "list") {
     const st = keys?.[view] ?? { connected: false, mask: null };
     return (
       <section className="mx-auto w-full min-w-0 max-w-[1000px] overflow-x-hidden" data-testid={"module-screen-" + view}>
@@ -211,7 +215,7 @@ export function ModulesSection() {
         <p className="mt-1.5 max-w-[620px] text-[14px] leading-snug text-muted-foreground">{c.lead}</p>
       </header>
       <div className="mt-4">
-        <ModulesList zernioMock={zernioMock} keys={keys} onOpen={(id) => open(id)} />
+        <ModulesList zernioMock={zernioMock} keys={keys} productionLocked={!legacyAccess} onOpen={(id) => open(id)} />
       </div>
     </section>
   );

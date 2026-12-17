@@ -314,6 +314,7 @@ function resizeComposerInput(el: HTMLTextAreaElement | null, max = 128) {
 export function AssistantChat({
   onOpenSection,
   onOpenCapability,
+  legacyProductionAccess = true,
   onOpenWorkshopDraft,
   onPickSubscription,
   onOpenCalendarDay,
@@ -326,6 +327,7 @@ export function AssistantChat({
 }: {
   onOpenSection?: ((id: ChatSectionId) => void) | undefined;
   /** Карточка «Возможностей» под стартовым экраном: открыть редактор вида или модуль, платную генерацию не запускает. */
+  legacyProductionAccess?: boolean;
   onOpenCapability?: ((route: CapabilityRoute) => void) | undefined;
   onOpenWorkshopDraft?: ((draft: WorkshopDraftFocus) => void) | undefined;
   /** «Выбрать подписку» в заглушке: экран подписки поверх чата. Нет - открывается раздел «Подписка». */
@@ -1638,7 +1640,7 @@ export function AssistantChat({
                     focusedCapabilitiesButtonRef.current?.focus({ preventScroll: true });
                   }}
                 >
-                  <ChatStartCapabilities lang={lang} onOpenSection={onOpenSection} onOpenCapability={onOpenCapability} />
+                  <ChatStartCapabilities lang={lang} onOpenSection={onOpenSection} onOpenCapability={onOpenCapability} legacyProductionAccess={legacyProductionAccess} />
                 </div>
               )}
             </section>

@@ -1,4 +1,4 @@
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Lock } from "lucide-react";
 import type { ChatSectionId } from "@/lib/cabinet-chat-links";
 import type { CapabilityRoute } from "@/lib/capabilities";
 import type { Lang } from "@/lib/i18n";
@@ -95,7 +95,9 @@ export function ChatStartCapabilities({
   lang,
   onOpenSection,
   onOpenCapability,
+  legacyProductionAccess = true,
 }: {
+  legacyProductionAccess?: boolean;
   lang: Lang;
   onOpenSection?: ((id: ChatSectionId) => void) | undefined;
   onOpenCapability?: ((route: CapabilityRoute) => void) | undefined;
@@ -116,23 +118,41 @@ export function ChatStartCapabilities({
               />
             </summary>
             <div className="space-y-2 px-3 pb-3 pt-1">
-              <ChatSectionText text={group.text} onOpen={onOpenSection} />
+              <ChatSectionText
+                text={!legacyProductionAccess && group.tools?.[0]?.route.type === "kind"
+                  ? lang === "en"
+                    ? "Use [Production](cabinet:studio) to make a Reel from your own footage. Other formats are coming later."
+                    : "В [Производстве](cabinet:studio) можно собрать ролик из своего видео. Другие форматы откроются позже."
+                  : !legacyProductionAccess && group.tools?.[0]?.route.type === "module"
+                    ? lang === "en"
+                      ? "Connect your social account in [Modules](cabinet:modules). Avatar video and voiceover are coming later."
+                      : "Подключи соцсеть в [Модулях](cabinet:modules). Видео с аватаром и озвучка откроются позже."
+                    : group.text}
+                onOpen={onOpenSection}
+              />
               {group.tools?.length ? (
                 <div className="flex flex-wrap gap-1.5">
-                  {group.tools.map((tool) => (
-                    <button
+                  {group.tools.map((tool) => {
+                    const locked = !legacyProductionAccess &&
+                      (tool.route.type === "module" || (tool.route.type === "kind" && tool.route.kind !== "backing"));
+                    return (
+                      <button
                       type="button"
                       key={tool.label}
+                      disabled={locked}
                       onClick={() =>
                         onOpenCapability
                           ? onOpenCapability(tool.route)
                           : onOpenSection?.(tool.fallback)
                       }
-                      className="min-h-10 rounded-full border border-border px-3 text-left font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-border px-3 text-left font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:text-muted-foreground"
                     >
+                      {locked && <Lock className="size-3" aria-hidden="true" />}
                       {tool.label}
-                    </button>
-                  ))}
+                      {locked && <span className="text-xs">{lang === "en" ? "Coming soon" : "Чуть позже"}</span>}
+                      </button>
+                  );
+                })}
                 </div>
               ) : null}
             </div>

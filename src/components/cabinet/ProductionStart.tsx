@@ -50,7 +50,8 @@ export function isEditorKind(kind: string): kind is EditorKind {
 }
 const EDITOR_GROUPS: Record<"images" | "neural", readonly ContentModelGroup[]> = { images: ["image"], neural: ["video"] };
 
-export function isProductionKindOpen(kind: ProductionKind): boolean {
+export function isProductionKindOpen(kind: ProductionKind, legacyAccess = false): boolean {
+  if (kind !== "backing" && !legacyAccess) return false;
   if (kind === "neural") return NEURAL_EDITOR_ENABLED;
   if (kind === "carousels") return CAROUSEL_EDITOR_ENABLED;
   const product = KIND_PRODUCT[kind];
@@ -70,7 +71,9 @@ const TILE_ACCENTS: Record<ProductionKind, string> = {
 export function ProductionKindsGrid({
   onPick,
   waiting = 0,
+  legacyAccess = false,
 }: {
+  legacyAccess?: boolean;
   onPick: (kind: ProductionKind) => void;
   /** Сколько роликов «Видео с подложкой» ждут проверки. */
   waiting?: number;
@@ -89,26 +92,30 @@ export function ProductionKindsGrid({
         className="mt-2.5 grid grid-cols-2 gap-2.5 auto-rows-fr lg:mt-4 lg:grid-cols-3 lg:gap-3 xl:grid-cols-6"
       >
         {PRODUCTION_KINDS.map((kind) => {
-          const open = isProductionKindOpen(kind);
+          const open = isProductionKindOpen(kind, legacyAccess);
           const info = c.kinds[kind];
+          const upcomingYaping = kind === "teleprompter" && !open;
+          const title = upcomingYaping ? t.subscriptionPage.launch.yaping : info.title;
+          const body = upcomingYaping ? t.subscriptionPage.launch.yapingDescription : info.body;
           return (
             <li key={kind} className="min-w-0">
               <button
                 type="button"
                 data-testid={"production-kind-" + kind}
                 data-locked={open ? undefined : "true"}
-                title={info.body}
-                aria-description={info.body}
-                aria-label={open ? info.title : p.lockedAria(info.title)}
+                title={body}
+                aria-description={body}
+                aria-disabled={!open || undefined}
+                aria-label={open ? title : p.lockedAria(title)}
                 onClick={() => {
                   if (open) onPick(kind);
-                  else toast(p.lockedToast, { id: "workshop-product-locked" });
+                  else toast(t.subscriptionPage.launch.later, { id: "workshop-product-locked" });
                 }}
                 className="group relative flex size-full min-w-0 cursor-pointer flex-col gap-1.5 rounded-[22px] border border-border bg-card p-3 text-left transition-colors hover:border-foreground/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring min-h-36 lg:min-h-32"
               >
                 <span className="block min-w-0">
                   <span className="block min-w-0 text-[15px] leading-tight font-semibold break-words lg:text-[14px]">
-                    {info.title}
+                    {title}
                   </span>
                   {kind === "backing" && waiting > 0 && (
                     <span className="mt-1 inline-flex rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold" data-testid="production-kind-waiting">
@@ -121,7 +128,7 @@ export function ProductionKindsGrid({
                   {!open && (
                     <span className="absolute right-0 bottom-0 inline-flex items-center gap-1 rounded-full bg-background/90 px-1.5 py-0.5 text-[10px] font-semibold text-foreground">
                       <Lock className="size-2.5" aria-hidden="true" />
-                      {c.soon}
+                      {t.subscriptionPage.launch.later}
                     </span>
                   )}
                 </span>
@@ -144,7 +151,9 @@ export function ProductionStart({
   onPickKind,
   onPickTab,
   onOpenMediaplan,
+  legacyAccess = false,
 }: {
+  legacyAccess?: boolean;
   /** Сколько подтверждённых роликов в готовом контенте (без генераций). */
   readyItems: number;
   waiting?: number;
@@ -172,7 +181,7 @@ export function ProductionStart({
   return (
     <div className="w-full min-w-0" data-testid="production-tab">
       <MyContentHeader active="production" onPick={onPickTab} readyCount={readyItems + visible.length} onOpenMediaplan={onOpenMediaplan} />
-      <ProductionKindsGrid onPick={onPickKind} waiting={waiting ?? 0} />
+      <ProductionKindsGrid onPick={onPickKind} waiting={waiting ?? 0} legacyAccess={legacyAccess} />
     </div>
   );
 }

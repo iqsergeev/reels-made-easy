@@ -118,6 +118,8 @@ export const createGeneration = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
+    const { canUseLegacyProduction } = await import("./production-launch.server");
+    if (!(await canUseLegacyProduction(context.userId))) return { ok: false as const, error: "later" as const };
     const model = contentModel(data.model);
     if (model.later) return { ok: false as const, error: "later" as const };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
