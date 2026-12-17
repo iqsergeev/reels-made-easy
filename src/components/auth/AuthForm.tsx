@@ -105,14 +105,20 @@ export function AuthForm({ mode, verifyLink = false }: { mode: Mode; verifyLink?
 
   async function sendCode(): Promise<boolean> {
     setBusy(true);
-    const result = await requestEmailCode(email, lang);
-    setBusy(false);
-    if (!result.ok) {
-      setFormError(result.message);
+    try {
+      const result = await requestEmailCode(email, lang);
+      if (!result.ok) {
+        setFormError(result.message);
+        return false;
+      }
+      setSentAt(Date.now());
+      return true;
+    } catch {
+      setFormError(copy.sendCodeNetworkError);
       return false;
+    } finally {
+      setBusy(false);
     }
-    setSentAt(Date.now());
-    return true;
   }
 
   async function onSubmitEmail(e: FormEvent<HTMLFormElement>) {

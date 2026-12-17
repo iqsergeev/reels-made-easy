@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.513",
+    date: "2026-12-17",
+    bullets: {
+      ru: ["Если запрос кода входа не отвечает, форма подсказывает, что делать дальше, вместо бесконечного ожидания."],
+      en: ["If the sign-in code request stalls, the form now tells you what to do next."],
+    },
+  },
+  {
     version: "1.512",
     date: "2026-12-17",
     bullets: {

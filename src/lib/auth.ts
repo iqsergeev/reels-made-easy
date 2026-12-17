@@ -9,6 +9,7 @@ export type AuthResult = { ok: true } | { ok: false; message: string };
 
 /** Аккаунты подключены — предупреждение в формах не показывается. */
 export const AUTH_READY = true;
+export const EMAIL_CODE_WAIT_MS = 15_000;
 
 function translate(message: string, lang: Lang = "ru"): string {
   const t = cabinetDict(lang).auth;
@@ -25,16 +26,28 @@ function translate(message: string, lang: Lang = "ru"): string {
  * (shouldCreateUser), язык кладём в данные нового аккаунта. В письме есть и код, и ссылка.
  */
 export async function requestEmailCode(email: string, lang: Lang = "ru"): Promise<AuthResult> {
-  const { error } = await supabase.auth.signInWithOtp({
-    email: email.trim(),
-    options: {
-      shouldCreateUser: true,
-      emailRedirectTo: `${window.location.origin}/cabinet`,
-      data: { locale: lang },
-    },
-  });
-  if (error) return { ok: false, message: translate(error.message, lang) };
-  return { ok: true };
+  let alarm: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const attempt = supabase.auth.signInWithOtp({
+      email: email.trim(),
+      options: {
+        shouldCreateUser: true,
+        emailRedirectTo: `${window.location.origin}/cabinet`,
+        data: { locale: lang },
+      },
+    });
+    const deadline = new Promise<null>((resolve) => {
+      alarm = setTimeout(() => resolve(null), EMAIL_CODE_WAIT_MS);
+    });
+    const response = await Promise.race([attempt, deadline]);
+    if (!response) return { ok: false, message: authCopy(lang).sendCodeTimeout };
+    if (response.error) return { ok: false, message: translate(response.error.message, lang) };
+    return { ok: true };
+  } catch {
+    return { ok: false, message: authCopy(lang).sendCodeNetworkError };
+  } finally {
+    if (alarm !== undefined) clearTimeout(alarm);
+  }
 }
 
 /** Шаг 2: проверяем код из письма. При успехе сессия уже открыта. */
