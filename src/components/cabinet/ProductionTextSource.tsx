@@ -5,7 +5,7 @@ import type { ProductionTextNote } from "@/lib/production-text-brief";
 import { CONFIRMED_AUTHOR_SOURCE, ProductionAuthorPicker } from "./ProductionAuthorPicker";
 
 export function ProductionTextSource({
-  accounts, source, onSource, note, onNote, disabled, showManualScenario = false,
+  accounts, source, onSource, note, onNote, disabled, showManualScenario = false, hideTopicFields = false,
 }: {
   accounts: readonly ChatAccount[];
   source: string;
@@ -14,6 +14,7 @@ export function ProductionTextSource({
   onNote: (note: ProductionTextNote) => void;
   disabled: boolean;
   showManualScenario?: boolean;
+  hideTopicFields?: boolean;
 }) {
   const { lang } = useLang();
   const en = lang === "en";
@@ -35,7 +36,7 @@ export function ProductionTextSource({
     <div className="min-w-0 space-y-2" data-testid="production-text-source">
       <ProductionAuthorPicker accounts={accounts} includeOwnAuthor value={source} onChange={onSource}
         noneLabel={en ? "No Instagram account" : "Без Instagram-аккаунта"} disabled={disabled} />
-      {showManualScenario && !source ? (
+      {!hideTopicFields && (showManualScenario && !source ? (
         <div className="space-y-2 text-[13px]" data-testid="workshop-manual-scenario-brief">
           <p className="text-muted-foreground">{en
               ? "The text uses only your topic and audience, not saved Memory."
@@ -48,7 +49,7 @@ export function ProductionTextSource({
           <summary className="cursor-pointer font-medium">{en ? "Specify the topic and audience" : "Указать тему и для кого"}</summary>
           <div className="mt-2">{fields}</div>
         </details>
-      ) : null}
+      ) : null)}
     </div>
   );
 }

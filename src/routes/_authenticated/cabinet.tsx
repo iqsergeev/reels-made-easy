@@ -3381,6 +3381,8 @@ function CabinetPage() {
                       <KeepMounted on={workshopOn} allowed={loaded && !cabinetClosed} testId="workshop-keep">
                         <WorkshopDrafts
                           key={userIdRef.current ?? "loading"}
+                          nativeWizard={{ ownerId: userIdRef.current ?? "", show: productionView === "backing" && effectiveStudioKind === "regular" }}
+                          nativeBackingsSlot={<SharedBackings store={backingStore} className="mb-0" wizard />}
                           authorAccounts={socialAccounts}
                           focusDraft={workshopDraftFocus?.userId === userIdRef.current ? workshopDraftFocus : null}
                           onFocusDraftClose={() => setWorkshopDraftFocus(null)}

@@ -40,11 +40,11 @@ afterEach(() => {
 });
 
 const noMemory = { available: false, enabled: false, unpacked: false };
-function enter() {
+function enter(guided = false) {
   render(
     <LangProvider initialLang="ru" initialSource="saved">
       <WorkshopDrafts backings={[]} selected={[]} brief={EMPTY_BRIEF} activeBatches={0}
-        onQueued={() => {}} onOpenUnpack={() => {}} authorAccounts={[]} />
+        onQueued={() => {}} onOpenUnpack={() => {}} {...(guided ? { authorAccounts: [] } : {})} />
     </LangProvider>,
   );
 }
@@ -66,13 +66,15 @@ describe("сценарные ролики на подложках", () => {
     expect(screen.getByTestId("workshop-text-style")).toHaveAttribute("data-mode", "simple");
   });
 
-  it("при готовых образцах можно выбрать сценарный вариант без аккаунта и Памяти", async () => {
-    requests.status.mockResolvedValue({ ...noMemory, samplesOk: true });
-    enter();
-    fireEvent.click(screen.getByTestId("workshop-hook-mode-scenario"));
-    const action = await screen.findByTestId("workshop-assemble-unbound");
-    fireEvent.click(action);
+  it("в новом сценарном режиме без аккаунта доступны готовые тексты даже без образцов", async () => {
+    requests.status.mockResolvedValue({ ...noMemory, samplesOk: false });
+    enter(true);
+    const mode = screen.getByTestId("workshop-hook-mode-scenario");
+    await waitFor(() => expect(mode).not.toBeDisabled());
+    fireEvent.click(mode);
     expect(screen.getByTestId("workshop-text-style")).toHaveAttribute("data-mode", "scenario");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(window.localStorage.getItem("xreels:scenario-unbound")).toBeNull();
     expect(requests.save).not.toHaveBeenCalled();
     expect(requests.make).not.toHaveBeenCalled();
   });
