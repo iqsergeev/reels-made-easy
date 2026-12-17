@@ -33,7 +33,11 @@ import {
 } from "./workshop-drafts";
 import { isStaleBuildingWithoutBatch, isStaleRequest } from "./workshop-resume";
 import { reviewedWorkshopScenario } from "./workshop-scenario-review";
-import { optionalCodeWord } from "./hook-text";
+import { reviewedWorkshopHeadline } from "./workshop-headline-review";
+import { NATIVE_REVIEW_COLUMN, NATIVE_REVIEW_MARKER, withNativeWorkshopReview } from "./workshop-review-marker";
+import { SCENARIO_TEXT_MAX } from "./scenario-samples";
+import { HOOK_TEXT_MAX, optionalCodeWord } from "./hook-text";
+import { SCENARIO_CAPTION_MAX } from "./scenario-reels";
 import { serializeTextStyle, textStyleColumn, textStyleSchema } from "./text-style";
 
 const COLUMNS =
@@ -245,6 +249,7 @@ const briefSchema = z.object({
 
 const addSchema = z.object({
   requestId: ID.optional(),
+  nativeReview: z.literal(true).optional(),
   captionBrief: briefSchema
     .extend({ accountId: productionTextAccountId, manualScenario: z.literal(true).optional() })
     .refine((data) => !data.manualScenario || data.accountId === null, "Invalid manual caption source")
@@ -280,7 +285,8 @@ const addSchema = z.object({
   buildRequested: z.boolean().optional(),
   /** Scoped manual texts do not get global descriptions/CTA after creation. */
   skipAutofill: z.boolean().optional(),
-});
+}).refine((data) => !data.nativeReview || (data.requestId && data.skipAutofill && !data.buildRequested &&
+  !data.captionBrief && data.items.every((item) => !item.codeWord && !item.reward)), "Invalid native review request");
 
 export type WorkshopMutationResult =
   | { ok: true; drafts: WorkshopDraft[]; createdIds?: string[] }
@@ -298,7 +304,7 @@ export const addWorkshopDrafts = createServerFn({ method: "POST" })
     }
     if (data.requestId && new Set(paths).size !== paths.length)
       return { ok: false, error: "Выбери каждую подложку один раз." };
-    const requestIds = data.requestId ? workshopRequestIds(userId, "simple", data.requestId, paths) : null;
+    const requestIds = data.requestId ? workshopRequestIds(userId, "simple", data.requestId, paths, data.nativeReview) : null;
     return prepareWorkshopRequest(requestIds, async () => {
     const db = await admin();
     if (requestIds) {
@@ -367,7 +373,9 @@ export const addWorkshopDrafts = createServerFn({ method: "POST" })
       caption: cleanCaption(it.caption || captions[i] || ""),
       ...cleanDraftPatch({ codeWord: it.codeWord, reward: it.reward }),
       ...(data.captionBrief || data.skipAutofill ? { autofill_done: true } : {}),
-      ...textStyleColumn(it.textStyle, "simple"),
+      ...(data.nativeReview
+        ? { text_style: withNativeWorkshopReview(textStyleColumn(it.textStyle, "simple").text_style) }
+        : textStyleColumn(it.textStyle, "simple")),
     }));
     const requested = data.buildRequested && !data.captionBrief ? { build_requested_at: new Date().toISOString() } : {};
     let { error } = await db
@@ -430,6 +438,7 @@ export const updateWorkshopDraft = createServerFn({ method: "POST" })
         .eq("id", data.id)
         .eq("user_id", context.userId)
         .eq("status", "draft")
+        .is(NATIVE_REVIEW_COLUMN, null)
         .select(COLUMNS)
         .maybeSingle();
       if (error || !row)
@@ -443,6 +452,37 @@ export const updateWorkshopDraft = createServerFn({ method: "POST" })
   );
 
 /** Удаляет заготовку (подложка остаётся в «Твоих подложках»). Собирающуюся удалить нельзя. */
+const nativeDraftVersion = z.string().datetime({ offset: true }).nullable();
+const nativeDraftSave = z.object({
+  id: ID,
+  style: z.enum(["simple", "scenario"]),
+  expectedUpdatedAt: nativeDraftVersion,
+  hookText: z.string().max(SCENARIO_TEXT_MAX),
+  caption: z.string().max(SCENARIO_CAPTION_MAX),
+}).strict().refine(({ style, hookText }) => style !== "simple" || hookText.length <= HOOK_TEXT_MAX,
+  "Headline is too long");
+
+/** Store the native review's unmodified text, with a compare-and-set lock.
+ * Legacy editors keep their existing cleanDraftPatch semantics. */
+export const saveNativeWorkshopReview = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => nativeDraftSave.parse(data))
+  .handler(async ({ data, context }): Promise<{ ok: true; draft: WorkshopDraft } | { ok: false; reason: "changed" | "failure" }> => {
+    const db = await admin();
+    const previous = data.expectedUpdatedAt ? Date.parse(data.expectedUpdatedAt) : 0;
+    const updated_at = new Date(Math.max(Date.now(), previous + 1)).toISOString();
+    const base = db.from("workshop_drafts").update({
+      hook_text: data.hookText, caption: data.caption, updated_at,
+    }).eq("id", data.id).eq("user_id", context.userId).eq("status", "draft").eq("reel_style", data.style)
+      .eq(NATIVE_REVIEW_COLUMN, NATIVE_REVIEW_MARKER);
+    const scoped = data.style === "simple" ? base.eq("code_word", "").eq("code_word_reward", "") : base;
+    const query = data.expectedUpdatedAt === null ? scoped.is("updated_at", null) : scoped.eq("updated_at", data.expectedUpdatedAt);
+    const { data: row, error } = await query.select(COLUMNS).maybeSingle();
+    if (error) return { ok: false, reason: "failure" };
+    if (!row) return { ok: false, reason: "changed" };
+    return { ok: true, draft: draftFromRow(row as WorkshopDraftRow) };
+  });
+
 export const deleteWorkshopDraft = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ id: ID }).parse(d))
@@ -468,8 +508,15 @@ const buildSchema = z.object({
   videoOptions: z.unknown().optional(),
   perDraft: z.record(z.string().uuid(), z.unknown()).optional(),
   approvedScenarios: z.record(ID, reviewedWorkshopScenario).optional(),
-}).refine(({ ids, approvedScenarios }) =>
-  Object.keys(approvedScenarios ?? {}).every((id) => ids.includes(id)), "Invalid approved scenario IDs");
+  approvedHeadlines: z.record(ID, reviewedWorkshopHeadline).optional(),
+  nativeDraftVersions: z.record(ID, nativeDraftVersion).optional(),
+}).refine(({ ids, approvedScenarios, approvedHeadlines, nativeDraftVersions }) =>
+  Object.keys(approvedScenarios ?? {}).every((id) => ids.includes(id) && !approvedHeadlines?.[id]) &&
+  Object.keys(approvedHeadlines ?? {}).every((id) => ids.includes(id)) &&
+  (!nativeDraftVersions || (
+    ids.every((id) => Object.hasOwn(nativeDraftVersions, id) && (approvedHeadlines?.[id] || approvedScenarios?.[id])) &&
+    Object.keys(nativeDraftVersions).every((id) => ids.includes(id))
+  )), "Invalid approved draft IDs");
 
 export type WorkshopBuildResult =
   | {
@@ -595,22 +642,33 @@ export const buildWorkshopDrafts = createServerFn({ method: "POST" })
     const now = () => new Date().toISOString();
     const rows: WorkshopDraftRow[] = [];
     const approved = data.approvedScenarios ?? {};
-    const plainIds = ids.filter((id) => !approved[id]);
-    const performClaim = async (idsToClaim: string[], scenarioId?: string) => {
+    const headlines = data.approvedHeadlines ?? {};
+    const plainIds = ids.filter((id) => !approved[id] && !headlines[id]);
+    const performClaim = async (idsToClaim: string[], reviewId?: string) => {
       if (!idsToClaim.length) return;
-      const review = scenarioId ? approved[scenarioId] : undefined;
+      const scenario = reviewId ? approved[reviewId] : undefined;
+      const headline = reviewId ? headlines[reviewId] : undefined;
+      const review = scenario ?? headline;
       const patch = {
         status: "building", last_error: null, updated_at: now(),
         ...(review ? { hook_text: review.hookText, caption: review.caption } : {}),
+        ...(headline ? { autofill_done: true } : {}),
       };
       const claim = (values: Record<string, unknown>) => {
         const base = db.from("workshop_drafts").update(values)
           .eq("user_id", userId).eq("status", "draft").in("id", idsToClaim);
         // The content the user just approved is saved in the same statement as
         // the owner's draft->building claim. A stale blur/save cannot win it.
-        return (review
+        const style = scenario
           ? base.eq("reel_style", "scenario")
-          : base.neq("reel_style", "scenario").neq("hook_text", "")).select(COLUMNS);
+          : headline ? base.eq("reel_style", "simple").eq("code_word", "").eq("code_word_reward", "")
+          : base.neq("reel_style", "scenario").neq("hook_text", "");
+        const expected = reviewId ? data.nativeDraftVersions?.[reviewId] : undefined;
+        const native = expected === undefined ? style.is(NATIVE_REVIEW_COLUMN, null)
+          : style.eq(NATIVE_REVIEW_COLUMN, NATIVE_REVIEW_MARKER);
+        return (expected === undefined ? native
+          : expected === null ? native.is("updated_at", null)
+          : native.eq("updated_at", expected)).select(COLUMNS);
       };
       let { data: claimed, error } = await claim({ ...patch, build_requested_at: null });
       if (error && missingResumeColumn(error)) ({ data: claimed, error } = await claim(patch));
@@ -626,15 +684,22 @@ export const buildWorkshopDrafts = createServerFn({ method: "POST" })
         if (!selected.has(id)) skipped.push({ id, reason: "nothing_to_build" });
     };
     await performClaim(plainIds);
-    for (const id of ids) if (approved[id]) await performClaim([id], id);
+    for (const id of ids) if (approved[id] || headlines[id]) await performClaim([id], id);
     if (!rows.length) {
       logBuildRefused(userId, "nothing_to_build", ids.length, "not in draft status or empty text");
+      const latest = data.nativeDraftVersions
+        ? await db.from("workshop_drafts").select(COLUMNS).eq("user_id", userId).in("id", ids)
+        : null;
       return {
         ok: false,
         error: skipped.some((s) => s.reason === "claim_failed")
           ? "Не удалось начать сборку. Попробуй ещё раз."
-          : "Проверь текст и описание в черновике, затем подтверди сборку.",
+          : data.nativeDraftVersions
+            ? data.lang === "en" ? "A draft changed or is already rendering. Reopen it to review the current version."
+              : "Черновик изменился или уже ушёл в сборку. Открой его снова, чтобы проверить текущую версию."
+            : "Проверь текст и описание в черновике, затем подтверди сборку.",
         reason: skipped.some((s) => s.reason === "claim_failed") ? "claim_failed" : "nothing_to_build",
+        ...(latest?.data ? { drafts: (latest.data as unknown as WorkshopDraftRow[]).map(draftFromRow) } : {}),
         skipped,
       };
     }
@@ -684,13 +749,14 @@ export const buildWorkshopDrafts = createServerFn({ method: "POST" })
           }
           const word = r.code_word ?? "";
           const reward = r.code_word_reward ?? "";
-          const caption = cleanCaption(r.caption);
+          const reviewed = headlines[r.id];
+          const caption = reviewed ? reviewed.caption : cleanCaption(r.caption);
           return {
             path: r.object_path,
             name: r.file_name,
             size: Number(r.file_size),
             contentType: r.content_type,
-            hookText: cleanHookText(r.hook_text),
+            hookText: reviewed ? reviewed.hookText : cleanHookText(r.hook_text),
             ...(word ? { codeWord: word } : {}),
             ...(word && reward ? { codeWordReward: reward } : {}),
             ...(caption ? { postCaption: caption } : {}),
@@ -759,6 +825,7 @@ export const fillWorkshopDrafts = createServerFn({ method: "POST" })
       .eq("status", "draft")
       .eq("autofill_done", false)
       .neq("reel_style", "scenario")
+      .is(NATIVE_REVIEW_COLUMN, null)
       .order("created_at", { ascending: true })
       .limit(WORKSHOP_AUTOFILL_BATCH);
     if (error) return { ok: false, error: missingTable(error) ? "not_ready" : "load" };
