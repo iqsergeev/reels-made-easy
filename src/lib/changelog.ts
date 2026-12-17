@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.514",
+    date: "2026-12-17",
+    bullets: {
+      ru: ["В мобильном мастере подложек главная кнопка остаётся над нижним меню. Кадры подложек видны без нажатия Play."],
+      en: ["The main action stays above the bottom menu on mobile. Backing video thumbnails show a frame without pressing Play."],
+    },
+  },
+  {
     version: "1.513",
     date: "2026-12-17",
     bullets: {
