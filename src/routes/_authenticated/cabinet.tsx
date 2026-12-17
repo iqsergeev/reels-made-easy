@@ -596,13 +596,15 @@ function CabinetPage() {
   const shown = effectiveFeatures(features, viewAsActive ? viewAs : "off");
   const plan: Plan = viewAsActive && viewAs === "user-nosub" ? "demo" : realPlan;
   const [productionEntitlement, setProductionEntitlement] = useState<{
-    userId: string; allowed: boolean; verifiedOffer: "backings" | "full" | null;
+    userId: string; allowed: boolean; fullToolsAllowed: boolean; verifiedOffer: "backings" | "full" | null;
   } | null>(null);
   const ownProductionEntitlement = !viewAsActive && productionEntitlement?.userId === userIdRef.current
     ? productionEntitlement : null;
   const yapingAccess = (realPlan === "active" || features.admin) && Boolean(ownProductionEntitlement?.allowed);
   const legacyProductionAccess = hasLegacyProductionAccess({
-    activeLegacy: plan === "active" && ownProductionEntitlement?.verifiedOffer !== "backings",
+    activeLegacy: plan === "active" && (viewAsActive
+      ? true
+      : ownProductionEntitlement?.fullToolsAllowed === true && ownProductionEntitlement.verifiedOffer !== "backings"),
     admin: shown.admin,
   });
   const [email, setEmail] = useState<string | null>(null);
@@ -2397,14 +2399,15 @@ function CabinetPage() {
   // Пока флаги не загрузились, не сбрасываем ?studio=reach|expert: иначе админ потеряет глубокую ссылку.
   const resolvedStudioKind = resolveStudioKind(studioKind, !loaded || showTrendExpert);
   // «Охватные» (трендовые) ролики живут в отдельном пункте «В тренде», не во вкладке «Производство» (1.437).
-  const effectiveStudioKind: StudioKind = resolvedStudioKind === "reach" ? "regular" : resolvedStudioKind;
+  const effectiveStudioKind: StudioKind = resolvedStudioKind === "reach" ||
+    (resolvedStudioKind === "cuts" && !legacyProductionAccess) ? "regular" : resolvedStudioKind;
   /** Экрана «Собираем ролики» вместо «Цеха» больше нет: прогресс - плашка BuildProgressStrip, «Цех» остаётся рабочим. */
   useEffect(() => {
     if (loaded && screen === "queued" && effectiveStudioKind === "regular")
       setScreen(batch && !activeBatches.length ? "done" : "start");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, screen, effectiveStudioKind]);
-  const studioTabs = visibleStudioKinds(showTrendExpert).filter((kind) => kind !== "reach");
+  const studioTabs = visibleStudioKinds(showTrendExpert).filter((kind) => kind !== "reach" && (kind !== "cuts" || legacyProductionAccess));
   /** Новая сборка в «Студии» закрыта до полной распаковки. «Нарезка видео» от неё не зависит. */
   const studioGated =
     unpackBlocked && effectiveStudioKind !== "cuts" && (screen === "start" || screen === "hooks");
@@ -2415,7 +2418,7 @@ function CabinetPage() {
   useEffect(() => {
     const userId = userIdRef.current;
     if (!loaded || !userId || viewAsActive || (realPlan !== "active" && !features.admin)) return;
-    if (screen !== "start" && screen !== "chat") return;
+    if (!isReelsScreen(screen) && screen !== "chat") return;
     let current = true;
     void loadYapingProductionAccess()
       .then((access) => {
@@ -3630,7 +3633,7 @@ function CabinetPage() {
                       {effectiveStudioKind === "cuts" && loaded && isReelsScreen(screen) && (
                         // Только по подписке; владелец/админ - без неё (в режиме «как пользователь без подписки» - замок).
                         <Suspense fallback={<SectionLoading />}><VideoCutsStudio
-                          locked={plan !== "active" && !(features.admin && !viewAsActive)}
+                          locked={!legacyProductionAccess}
                           onOpenPlan={() => openProfile("plan")}
                           connected={{
                             instagram,

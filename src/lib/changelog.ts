@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.512",
+    date: "2026-12-17",
+    bullets: {
+      ru: ["Продукты полного тарифа закрыты для базовой подписки, в том числе при открытии по старой ссылке."],
+      en: ["Full-plan tools stay locked on the basic plan, including when opened through an old link."],
+    },
+  },
+  {
     version: "1.511",
     date: "2026-12-17",
     bullets: {
