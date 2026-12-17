@@ -30,3 +30,9 @@ export function parseVerifyLink(search: string): VerifyLink | null {
     code: isCompleteCode(code) && (params.get("code") ?? "").length <= EMAIL_CODE_MAX_LENGTH + 4 ? code : "",
   };
 }
+
+/** Canonical email links carry only a hash in the fragment (never in HTTP logs). */
+export function parseVerifyTokenHash(fragment: string): string | null {
+  const match = /^#token_hash=([a-f0-9]{56,64})$/i.exec(fragment);
+  return match?.[1] ?? null;
+}

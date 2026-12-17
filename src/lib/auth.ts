@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { forgetAuthUser, getAuthUser } from "@/lib/auth-user";
 import { cabinetDict } from "./cabinet-i18n";
 import { authCopy } from "./auth-copy";
+import { parseVerifyTokenHash } from "./auth-verify-link";
 import type { Lang } from "./i18n";
 
 export type AuthResult = { ok: true } | { ok: false; message: string };
@@ -64,6 +65,28 @@ export async function verifyEmailCode(
   if (error) return { ok: false, message: translate(error.message, lang) };
   forgetAuthUser(supabase);
   return { ok: true };
+}
+
+/** Confirm the canonical link after an explicit click. Never log the credential or retry. */
+export async function verifyEmailLinkHash(tokenHash: string, lang: Lang = "ru"): Promise<AuthResult> {
+  const copy = authCopy(lang);
+  if (parseVerifyTokenHash(`#token_hash=${tokenHash}`) !== tokenHash) return { ok: false, message: copy.code.linkFailed };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const attempt = supabase.auth.verifyOtp({ token_hash: tokenHash, type: "email" });
+    const deadline = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), EMAIL_CODE_WAIT_MS);
+    });
+    const response = await Promise.race([attempt, deadline]);
+    if (!response) return { ok: false, message: copy.code.linkConnection };
+    if (response.error) return { ok: false, message: copy.code.linkFailed };
+    forgetAuthUser(supabase);
+    return { ok: true };
+  } catch {
+    return { ok: false, message: copy.code.linkConnection };
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
 }
 
 /** Почта вошедшего — ею подписан кабинет. null, если сессии нет. */

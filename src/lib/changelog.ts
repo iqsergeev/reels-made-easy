@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.515",
+    date: "2026-12-18",
+    bullets: {
+      ru: ["Кнопка в новом письме открывает вход на xreels.one. Подтверди вход на странице или введи код вручную."],
+      en: ["New sign-in emails open xreels.one. Confirm on the page or enter the code manually."],
+    },
+  },
+  {
     version: "1.514",
     date: "2026-12-17",
     bullets: {
