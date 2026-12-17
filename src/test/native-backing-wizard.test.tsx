@@ -15,6 +15,7 @@ vi.mock("@/lib/hook-preview.functions", () => ({ generateHookPreview: api.hookSo
 vi.mock("@/lib/use-backing-poster", () => ({ sendBackingPoster: vi.fn(), useBackingPosterSaver: () => undefined }));
 
 import { NativeBackingWizard } from "@/components/cabinet/NativeBackingWizard";
+import { CabinetMobilePrimaryNav } from "@/components/cabinet/CabinetMobilePrimaryNav";
 import { LangProvider } from "@/lib/i18n";
 import type { WorkshopDraft } from "@/lib/workshop-drafts";
 
@@ -32,15 +33,19 @@ const accounts = [
   { id: "clay", username: "qa_clay", platform: "instagram" as const },
   { id: "estate", username: "qa_estate", platform: "instagram" as const },
 ];
-function start(selected: ReachBacking[] = clips, count?: number, verifiedDrafts?: WorkshopDraft[]) {
+function start(selected: ReachBacking[] = clips, count?: number, verifiedDrafts?: WorkshopDraft[], withDock = false) {
   const onMade = vi.fn(), onSaved = vi.fn(), onQueued = vi.fn();
-  const content = (which = accounts) => <LangProvider initialLang="ru" initialSource="saved">
-    <NativeBackingWizard ownerId="qa-owner" active accounts={which} backings={clips} savedDrafts={verifiedDrafts}
+  const content = (which = accounts, active = true) => <LangProvider initialLang="ru" initialSource="saved">
+    <main>
+    <NativeBackingWizard ownerId="qa-owner" active={active} accounts={which} backings={clips} savedDrafts={verifiedDrafts}
       selected={selected} slot={<button type="button">Выбрать видео</button>} demoRemaining={count}
       onMade={onMade} onSaved={onSaved} onQueued={onQueued} />
+    </main>
+    {withDock && <CabinetMobilePrimaryNav current="production" onOpen={() => {}} />}
   </LangProvider>;
   const page = render(content());
-  return { onMade, onSaved, onQueued, unmount: page.unmount, accounts: (which: typeof accounts) => page.rerender(content(which)) };
+  return { onMade, onSaved, onQueued, unmount: page.unmount, accounts: (which: typeof accounts) => page.rerender(content(which)),
+    active: (active: boolean) => page.rerender(content(accounts, active)) };
 }
 const next = () => fireEvent.click(screen.getByTestId("native-backing-next"));
 const pick = (index: number) => fireEvent.click(screen.getByTestId(`native-backing-clip-${index}`));
@@ -48,6 +53,42 @@ const choices = () => within(screen.getByRole("group", { name: "Варианты
 afterEach(() => { cleanup(); sessionStorage.clear(); vi.resetAllMocks(); });
 
 describe("native video backing wizard", () => {
+  it("docks only the current primary action above mobile navigation, then restores inline on desktop", async () => {
+    const desktop = Object.assign(new EventTarget(), { matches: false });
+    vi.stubGlobal("matchMedia", () => desktop);
+    try {
+      const flow = start(clips, undefined, undefined, true);
+      const dock = screen.getByTestId("mobile-production-action-dock");
+      const nav = screen.getByTestId("cabinet-mobile-primary-nav");
+      const primary = () => screen.getByTestId("native-backing-next");
+      expect(dock.nextElementSibling).toBe(nav);
+      expect(dock).toContainElement(primary());
+      expect(primary()).toHaveTextContent("Выбрать хуки");
+      next();
+      expect(dock).toContainElement(primary());
+      expect(primary()).toHaveTextContent("Проверить перед сборкой");
+
+      api.add.mockImplementation(async ({ data }) => ({ ok: true, createdIds: ids,
+        drafts: data.items.map((it: { hookText: string; caption: string }, i: number) => row(clips[i]!, i, it.hookText, it.caption)),
+      }));
+      next();
+      expect(await screen.findByTestId("native-backing-step-3")).toBeVisible();
+      expect(dock).toContainElement(primary());
+      expect(primary()).toHaveTextContent("Собрать Reels");
+      expect(api.build).not.toHaveBeenCalled();
+
+      act(() => { desktop.matches = true; desktop.dispatchEvent(new Event("change")); });
+      expect(dock).toBeEmptyDOMElement();
+      expect(screen.getByTestId("native-backing-step-3")).toContainElement(primary());
+      act(() => { desktop.matches = false; desktop.dispatchEvent(new Event("change")); });
+      expect(dock).toContainElement(primary());
+      flow.active(false);
+      expect(dock).toBeEmptyDOMElement();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("two videos get independent hooks, then reviewed edits only render after the explicit click", async () => {
     const callbacks = start();
     expect(screen.queryByTestId("native-backing-step-2")).toBeNull();
