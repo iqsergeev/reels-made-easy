@@ -49,7 +49,11 @@ const copy = {
   },
 } as const;
 
-export default function SpeechReader({ script, lang }: { script: string; lang: "ru" | "en" }) {
+export default function SpeechReader({
+  script,
+  lang,
+  cameraEnabled = true,
+}: { script: string; lang: "ru" | "en"; cameraEnabled?: boolean }) {
   const t = copy[lang];
   const cues = useMemo(() => buildSpeechCues(script), [script]);
   const [mirrored, setMirrored] = useState(false);
@@ -271,38 +275,42 @@ export default function SpeechReader({ script, lang }: { script: string; lang: "
           />
         </label>
       </div>
-      <div className="flex flex-wrap justify-center gap-2">
-        <Button
-          type="button"
-          variant={mirrored ? "secondary" : "outline"}
-          className="h-11 flex-1 rounded-full px-3"
-          aria-pressed={mirrored}
-          onClick={() => setMirrored(!mirrored)}
-        >
-          <FlipHorizontal aria-hidden /> {t.mirror}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          className="h-11 flex-1 rounded-full px-3"
-          disabled={camera === "waiting"}
-          onClick={() => {
-            if (camera === "on") {
-              stopCamera();
-              setCamera("off");
-            } else void startCamera();
-          }}
-        >
-          {camera === "on" ? <VideoOff aria-hidden /> : <Video aria-hidden />}
-          {camera === "on" ? t.cameraOff : camera === "waiting" ? t.cameraPending : t.cameraOn}
-        </Button>
-      </div>
-      {camera === "error" && (
-        <p role="status" className="text-sm">
-          {t.cameraNotAvailable}
-        </p>
+      {cameraEnabled && (
+        <>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button
+              type="button"
+              variant={mirrored ? "secondary" : "outline"}
+              className="h-11 flex-1 rounded-full px-3"
+              aria-pressed={mirrored}
+              onClick={() => setMirrored(!mirrored)}
+            >
+              <FlipHorizontal aria-hidden /> {t.mirror}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 flex-1 rounded-full px-3"
+              disabled={camera === "waiting"}
+              onClick={() => {
+                if (camera === "on") {
+                  stopCamera();
+                  setCamera("off");
+                } else void startCamera();
+              }}
+            >
+              {camera === "on" ? <VideoOff aria-hidden /> : <Video aria-hidden />}
+              {camera === "on" ? t.cameraOff : camera === "waiting" ? t.cameraPending : t.cameraOn}
+            </Button>
+          </div>
+          {camera === "error" && (
+            <p role="status" className="text-sm">
+              {t.cameraNotAvailable}
+            </p>
+          )}
+          <p className="text-xs leading-relaxed text-muted-foreground">{t.privacy}</p>
+        </>
       )}
-      <p className="text-xs leading-relaxed text-muted-foreground">{t.privacy}</p>
     </section>
   );
 }
