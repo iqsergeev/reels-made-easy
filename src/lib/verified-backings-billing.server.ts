@@ -26,14 +26,17 @@ export function backingsBillingOptions(env: Record<string, string | undefined> =
   const host = env["LAVA_BACKINGS_PAYMENT_HOST"]?.trim().toLowerCase() ?? "";
   const legacy = (env["LAVA_VERIFIED_LEGACY_PRODUCT_IDS"] ?? "").split(",")
     .map((s) => UUID.safeParse(s.trim().toLowerCase()));
-  const resourcesAreDistinct = productId.success && offerId.success &&
+  const sharedProduct = productId.success && legacy.some((id) => id.success && id.data === productId.data);
+  const sharedReady = env["LAVA_VERIFIED_SHARED_LEGACY_ROOTS_READY"] === "1";
+  const resourcesReady = productId.success && offerId.success &&
     productId.data !== offerId.data && legacy.length > 0 &&
-    legacy.every((id) => id.success && id.data !== productId.data);
+    legacy.every((id) => id.success) && (!sharedProduct || sharedReady) &&
+    (!sharedReady || sharedProduct);
   const requested = env["LAVA_VERIFIED_BACKINGS_RECONCILE"] === "1";
-  const routesReady = requested && resourcesAreDistinct;
+  const routesReady = requested && resourcesReady;
   const hostValid = /^(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]+$/.test(host);
   return {
-    requested, enabled: routesReady,
+    requested, enabled: routesReady, sharedProduct,
     legacyProductIds: legacy.flatMap((id) => id.success ? [id.data] : []),
     productId: productId.success ? productId.data : null,
     offerId: offerId.success ? offerId.data : null,
@@ -169,6 +172,7 @@ const reverseEvent = z.object({
 type ReconcileDeps = {
   options: ReturnType<typeof backingsBillingOptions>;
   byContract: (contractId: string) => Promise<BoundCheckout | null>;
+  legacyByRoot?: (contractId: string) => Promise<{ productId: string; offerId: string; email: string } | null>;
   lookupInvoice: (contractId: string) => Promise<unknown>;
   apply: (event: ApplyEvent) => Promise<string | null>;
 };
@@ -211,7 +215,25 @@ export async function reconcileVerifiedBackingsWebhook(raw: unknown, eventType: 
       (invoice.type === "SUBSCRIPTION_FIRST_INVOICE" && parent !== null)) return response(422);
   const root = parent ?? child;
   const checkout = await deps.byContract(root);
-  if (!checkout) return response(409); // webhook retries do not open unknown contracts
+  if (!checkout) {
+    // A shared product ID does not prove the old plan. Only an independently
+    // verified provider root may reach the existing legacy handler.
+    if (!deps.options.sharedProduct || !deps.legacyByRoot) return response(409);
+    const legacy = await deps.legacyByRoot(root);
+    if (!legacy) return response(409);
+    if (legacy.productId !== productId || legacy.offerId === deps.options.offerId ||
+        legacy.email !== invoice.buyer.email) return response(422);
+    if ("data" in e) {
+      if (e.data.product.tier_id.toLowerCase() !== legacy.offerId ||
+          e.data.customer_email !== legacy.email) return response(422);
+    } else {
+      const eventParent = e.parentContractId?.toLowerCase() ?? null;
+      if (e.buyer.email !== legacy.email || eventParent !== parent ||
+          (e.eventType === "payment.success" && parent !== null) ||
+          (e.eventType === "subscription.recurring.payment.success" && parent === null)) return response(422);
+    }
+    return null;
+  }
   if (checkout.rootContractId !== root || checkout.offerId !== deps.options.offerId || checkout.productId !== productId ||
     checkout.productName !== invoice.product.name || checkout.offerName !== invoice.product.offer ||
     checkout.email !== invoice.buyer.email) return response(422);

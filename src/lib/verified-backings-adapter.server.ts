@@ -56,6 +56,13 @@ export function backingsWebhookRouter() {
           productId: row.product_id, offerId: row.offer_id, productName: row.product_name, offerName: row.offer_name,
         } : null;
       },
+      legacyByRoot: async (rootId) => {
+        const { data, error } = await db.from("verified_legacy_lava_roots")
+          .select("product_id,offer_id,buyer_email")
+          .eq("root_contract_id", rootId).maybeSingle();
+        if (error) throw new Error("Could not resolve verified legacy Lava root");
+        return data ? { productId: data.product_id, offerId: data.offer_id, email: data.buyer_email } : null;
+      },
       lookupInvoice: async (contractId) => {
         if (!apiKey) return null;
         const response = await fetch("https://gate.lava.top/api/v2/invoices/" + contractId, {

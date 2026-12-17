@@ -122,3 +122,16 @@ REVOKE ALL ON FUNCTION public.reserve_verified_backings_checkout(uuid,uuid,text,
 REVOKE ALL ON FUNCTION public.apply_verified_backings_event(uuid,uuid,text,timestamptz,timestamptz) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.reserve_verified_backings_checkout(uuid,uuid,text,uuid,uuid,text,text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.apply_verified_backings_event(uuid,uuid,text,timestamptz,timestamptz) TO service_role;
+
+-- Privileged, verified import only: canonical merchant roots, not profile/child IDs.
+-- Do not populate this table from a webhook, receipt amount, title, or profile fallback.
+CREATE TABLE IF NOT EXISTS public.verified_legacy_lava_roots (
+  root_contract_id uuid PRIMARY KEY,
+  product_id uuid NOT NULL,
+  offer_id uuid NOT NULL,
+  buyer_email text NOT NULL CHECK (buyer_email = lower(trim(buyer_email)) AND length(buyer_email) BETWEEN 3 AND 255),
+  verified_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.verified_legacy_lava_roots ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.verified_legacy_lava_roots FROM PUBLIC, anon, authenticated, service_role;
+GRANT SELECT ON TABLE public.verified_legacy_lava_roots TO service_role;

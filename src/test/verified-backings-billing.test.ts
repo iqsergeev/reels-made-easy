@@ -222,3 +222,50 @@ describe("authenticated callback reconciliation", () => {
     expect(deps.apply).toHaveBeenLastCalledWith({ checkoutId: ids.checkout, contractId: ids.root, kind: "revoke", eventAt: createdAt, expiresAt: createdAt });
   });
 });
+
+describe("subscription levels sharing a Lava product", () => {
+  const sharedEnv = {
+    ...env, LAVA_VERIFIED_LEGACY_PRODUCT_IDS: ids.product + "," + ids.addons,
+    LAVA_VERIFIED_SHARED_LEGACY_ROOTS_READY: "1",
+  };
+  const renewal = { ...success, eventType: "subscription.recurring.payment.success", contractId: ids.renewal, parentContractId: ids.root };
+  function setupShared() {
+    const deps = {
+      ...setupReconcile(), options: backingsBillingOptions(sharedEnv),
+      legacyByRoot: vi.fn(async (_: string) => ({ productId: ids.product, offerId: ids.old, email: "owner@example.com" })),
+    };
+    deps.lookupInvoice.mockResolvedValue({ ...invoice, id: ids.renewal, type: "SUBSCRIPTION_RENEWAL", parentInvoice: { id: ids.root } });
+    return deps;
+  }
+  it("is opt-in; enabling the legacy database proof gate cannot alone issue sales", async () => {
+    expect(backingsBillingOptions({ ...sharedEnv, LAVA_VERIFIED_SHARED_LEGACY_ROOTS_READY: undefined })).toMatchObject({ enabled: false, canIssue: false });
+    expect(backingsBillingOptions({ ...sharedEnv, LAVA_VERIFIED_BACKINGS_ISSUE: undefined })).toMatchObject({ enabled: true, canIssue: false, sharedProduct: true });
+  });
+  it("prioritizes a bound Basic checkout over legacy registration on the same root", async () => {
+    const deps = setupShared();
+    expect((await reconcileVerifiedBackingsWebhook(renewal, renewal.eventType, deps))?.status).toBe(200);
+    expect(deps.byContract).toHaveBeenCalledExactlyOnceWith(ids.root);
+    expect(deps.legacyByRoot).not.toHaveBeenCalled();
+    expect(deps.apply).toHaveBeenCalledTimes(1);
+  });
+  it("only passes an independently registered legacy root with matching buyer and provider parent", async () => {
+    const deps = setupShared();
+    deps.byContract.mockResolvedValue(null);
+    expect(await reconcileVerifiedBackingsWebhook(renewal, renewal.eventType, deps)).toBeNull();
+    expect(deps.legacyByRoot).toHaveBeenCalledExactlyOnceWith(ids.root);
+    expect((await reconcileVerifiedBackingsWebhook({ ...renewal, parentContractId: ids.old }, renewal.eventType, deps))?.status).toBe(422);
+    expect((await reconcileVerifiedBackingsWebhook({ ...renewal, buyer: { email: "other@example.com" } }, renewal.eventType, deps))?.status).toBe(422);
+    deps.legacyByRoot.mockResolvedValueOnce({ productId: ids.product, offerId: ids.offer, email: "owner@example.com" });
+    expect((await reconcileVerifiedBackingsWebhook(renewal, renewal.eventType, deps))?.status).toBe(422);
+    expect(deps.apply).not.toHaveBeenCalled();
+  });
+  it("quarantines unbound Basic or legacy-lookalike roots; a merchant lookup failure is not a legacy decision", async () => {
+    const deps = setupShared();
+    deps.byContract.mockResolvedValue(null);
+    deps.legacyByRoot.mockImplementationOnce(async () => null as never);
+    expect((await reconcileVerifiedBackingsWebhook(renewal, renewal.eventType, deps))?.status).toBe(409);
+    deps.lookupInvoice.mockResolvedValue(null);
+    expect((await reconcileVerifiedBackingsWebhook(renewal, renewal.eventType, deps))?.status).toBe(502);
+    expect(deps.apply).not.toHaveBeenCalled();
+  });
+});

@@ -191,6 +191,12 @@ export type Database = {
         }
         Relationships: []
       }
+      verified_legacy_lava_roots: {
+        Row: { root_contract_id: string; product_id: string; offer_id: string; buyer_email: string; verified_at: string }
+        Insert: { root_contract_id: string; product_id: string; offer_id: string; buyer_email: string; verified_at?: string }
+        Update: never
+        Relationships: []
+      }
       verified_backings_checkouts: {
         Row: {
           id: string
