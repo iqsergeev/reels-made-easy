@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.516",
+    date: "2026-12-18",
+    bullets: {
+      ru: ["В кабинете показана подписка «Базовый» за 1 690 ₽: подложки и Яппинг. «Полный доступ» за 4 990 ₽ закрыт. Продажи «Базового» пока не открыты."],
+      en: ["The cabinet now shows the Basic plan with backing videos and Yapping. Full Access stays locked and Basic checkout is not yet open."],
+    },
+  },
+  {
     version: "1.515",
     date: "2026-12-18",
     bullets: {

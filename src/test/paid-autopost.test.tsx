@@ -14,7 +14,7 @@ import { subscriptionDaysLeft, subscriptionRenewSoon } from "@/lib/subscription"
 
 // 16 Nov 2026, 10:00 MSK.
 const now = new Date("2026-11-16T07:00:00.000Z");
-const HINT = "Автопубликация входит в подписку 1 590 ₽ · один аккаунт Instagram";
+const HINT = "Автопубликация не входит в «Базовый» · доступ зависит от подписки";
 
 function wrap(node: React.ReactNode) {
   return render(

@@ -48,18 +48,39 @@ export function findOffers(items: unknown[], id: string): LavaOfferInfo[] {
   return out;
 }
 
+const LAVA_PRODUCTS = new URL("https://gate.lava.top/api/v2/products");
+const MAX_PRODUCT_PAGES = 20;
+
+function productPageUrl(raw: string): URL {
+  const page = new URL(raw, LAVA_PRODUCTS);
+  if (page.origin !== LAVA_PRODUCTS.origin || page.pathname !== LAVA_PRODUCTS.pathname ||
+      page.username || page.password || page.hash) {
+    throw new Error("Untrusted LavaTop product page");
+  }
+  page.searchParams.set("showAllSubscriptionPeriods", "true");
+  return page;
+}
+
 export async function loadLavaOffers(apiKey: string, id: string, fetcher: typeof fetch = fetch): Promise<LavaOfferInfo[]> {
   const found: LavaOfferInfo[] = [];
-  let url: string | null = "https://gate.lava.top/api/v2/products?showAllSubscriptionPeriods=true";
-  for (let page = 0; url && page < 20; page += 1) {
-    const res: Response = await fetcher(url, {
+  const visited = new Set<string>();
+  let url: URL | null = productPageUrl(LAVA_PRODUCTS.href);
+  for (let page = 0; url && page < MAX_PRODUCT_PAGES; page += 1) {
+    if (visited.has(url.href)) throw new Error("Repeated LavaTop product page");
+    visited.add(url.href);
+    const res: Response = await fetcher(url.href, {
       headers: { "X-Api-Key": apiKey, Accept: "application/json" },
-      signal: AbortSignal.timeout(8000),
+      redirect: "error", signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) throw new Error(`lava products ${res.status}`);
-    const body = (await res.json()) as { items?: unknown[]; nextPage?: string | null };
-    found.push(...findOffers(body.items ?? [], id));
-    url = body.nextPage && body.nextPage.startsWith("https://gate.lava.top/") ? body.nextPage : null;
+    const body = (await res.json()) as { items?: unknown; nextPage?: unknown } | null;
+    if (!body || !Array.isArray(body.items) ||
+        (body.nextPage != null && typeof body.nextPage !== "string")) {
+      throw new Error("Invalid LavaTop product page");
+    }
+    found.push(...findOffers(body.items, id));
+    url = body.nextPage ? productPageUrl(body.nextPage) : null;
   }
+  if (url) throw new Error("Incomplete LavaTop product list");
   return found;
 }

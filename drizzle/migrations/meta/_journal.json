@@ -694,6 +694,13 @@
       "when": 1795034000099,
       "tag": "0099_yapping_recordings",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1795034000100,
+      "tag": "0100_verified_backings_checkout",
+      "breakpoints": true
     }
   ]
 }

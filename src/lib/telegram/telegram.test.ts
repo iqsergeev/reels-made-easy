@@ -502,7 +502,7 @@ describe("telegram bot - экспресс: направление, подлож�
     expect(m.text).toBe(ru.onboardingChat.results.upsellAfterReels);
     expect(m.buttons).toHaveLength(1);
     expect(m.buttons?.[0]).toHaveLength(1);
-    expect(m.buttons?.[0]?.[0]?.text).toBe("Оформить подписку за 1 590 ₽");
+    expect(m.buttons?.[0]?.[0]?.text).toBe("Посмотреть подписку");
   });
 
   it("дубль в бот: после направления - задание на подложки, хуки - только после подложек", () => {

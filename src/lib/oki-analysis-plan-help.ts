@@ -1,4 +1,4 @@
-import { getPayMethod } from "./lava-methods";
+import { INTERNATIONAL_SUBSCRIPTION_PRICE_NOTICE, LAUNCH_SUBSCRIPTION_RUB } from "./production-launch";
 import type { ChatAnalysisLang } from "./chat-account-analysis";
 
 type PublishedOffer = {
@@ -23,9 +23,9 @@ const copy = {
     unavailable:
       "Сейчас не могу подтвердить условия. Актуальная информация есть в разделе «Подписка».",
     legacy:
-      "Если регулярно собираешь Reels из своих видео и хочешь публиковать по расписанию, посмотри условия текущей подписки.",
-    current: "Подписка xReels",
-    backings: "Подложки",
+      "Включает подложки и Яппинг. Оплата пока не открыта.",
+    current: "Базовый",
+    backings: "Базовый",
     backingsDetails: "Для роликов на основе твоих видео.",
     full: "Полный доступ",
     fullDetails: "Для работы с ИИ-инструментами.",
@@ -37,9 +37,9 @@ const copy = {
     active: "Your subscription is already active. You can review its terms in your account.",
     unavailable: "I can’t confirm the terms right now. Check Subscription for current details.",
     legacy:
-      "If you regularly make Reels from your own videos and want to schedule posts, review the current subscription.",
-    current: "xReels subscription",
-    backings: "Backing clips",
+      "Includes backing videos and Yapping. Sales are not open yet.",
+    current: "Basic",
+    backings: "Basic",
     backingsDetails: "For Reels made from your own clips.",
     full: "Full access",
     fullDetails: "For using AI tools.",
@@ -56,15 +56,15 @@ export function okiAnalysisPlanHelp(
   const t = copy[lang];
   if (active) return { intro: t.active, offers: [] };
   if (catalog.mode === "current_subscription") {
-    // Same localized prices as the existing subscription page, not the staging packages.
-    const method = lang === "en" ? "card_foreign" : "card_ru";
     return {
       intro: t.free,
       offers: [
         {
           id: "current_subscription",
           label: t.current,
-          price: `${getPayMethod(method).price} ${t.perMonth}`,
+          price: lang === "en"
+            ? INTERNATIONAL_SUBSCRIPTION_PRICE_NOTICE
+            : `${LAUNCH_SUBSCRIPTION_RUB.backings} ${t.perMonth}`,
           details: t.legacy,
         },
       ],

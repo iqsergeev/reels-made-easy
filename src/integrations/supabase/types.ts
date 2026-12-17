@@ -191,6 +191,49 @@ export type Database = {
         }
         Relationships: []
       }
+      verified_legacy_lava_roots: {
+        Row: { root_contract_id: string; product_id: string; offer_id: string; buyer_email: string; verified_at: string }
+        Insert: { root_contract_id: string; product_id: string; offer_id: string; buyer_email: string; verified_at?: string }
+        Update: never
+        Relationships: []
+      }
+      verified_backings_checkouts: {
+        Row: {
+          id: string
+          user_id: string
+          buyer_email: string
+          product_id: string
+          offer_id: string
+          product_name: string
+          offer_name: string
+          state: string
+          root_contract_id: string | null
+          payment_url: string | null
+          event_at: string | null
+          created_at: string
+        }
+        Insert: {
+          id: string
+          user_id: string
+          buyer_email: string
+          product_id: string
+          offer_id: string
+          product_name: string
+          offer_name: string
+          state?: string
+          root_contract_id?: string | null
+          payment_url?: string | null
+          event_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          state?: string
+          root_contract_id?: string | null
+          payment_url?: string | null
+          event_at?: string | null
+        }
+        Relationships: []
+      }
       verified_production_purchases: {
         Row: {
           contract_id: string
@@ -2088,6 +2131,20 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      reserve_verified_backings_checkout: {
+        Args: {
+          p_id: string; p_user_id: string; p_email: string; p_product_id: string
+          p_offer_id: string; p_product_name: string; p_offer_name: string
+        }
+        Returns: string
+      }
+      apply_verified_backings_event: {
+        Args: {
+          p_checkout_id: string; p_contract_id: string; p_event_kind: string; p_event_at: string; p_expires_at: string
+        }
+        Returns: string
+      }
+
       reserve_yapping_recording: {
         Args: { p_user_id: string; p_recording_id: string; p_mime_type: string; p_byte_size: number }
         Returns: string

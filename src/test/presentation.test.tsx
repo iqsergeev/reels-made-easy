@@ -72,7 +72,7 @@ describe("страница /presentation", () => {
     expect(modules.points.join(" ")).toMatch(/Claude/);
     expect(modules.points.join(" ")).toMatch(/ElevenLabs/);
     expect(modules.points.join(" ")).toMatch(/HeyGen/);
-    expect(modules.lead).toMatch(/1 590/);
+    expect(modules.lead).toMatch(/Базовый/);
     const rest = JSON.stringify(PRESENTATION_SLIDES.filter((s) => s.id !== "modules"));
     expect(rest).not.toMatch(/[—–]/);
     expect(rest).not.toMatch(/zernio|openai|google|gpt|sora|veo|kling|runway|heygen/i);
