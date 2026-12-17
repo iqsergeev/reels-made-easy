@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   backingsBillingOptions, exactBackingsOffer, openVerifiedBackingsCheckout, reconcileVerifiedBackingsWebhook,
-  requestBackingsCheckout,
+  requestBackingsCheckout, readBackingsCheckoutAvailability,
 } from "@/lib/verified-backings-billing.server";
 import { handleLavaWebhook } from "@/lib/lava-webhook.server";
 
@@ -11,6 +11,7 @@ const env = {
   LAVA_BACKINGS_PRODUCT_ID: ids.product, LAVA_BACKINGS_OFFER_ID: ids.offer, LAVA_BACKINGS_PAYMENT_HOST: "pay.example",
   LAVA_VERIFIED_LEGACY_PRODUCT_IDS: ids.old + "," + ids.addons, LAVA_VERIFIED_BACKINGS_RECONCILE: "1",
   LAVA_VERIFIED_BACKINGS_ISSUE: "1", YAPING_ENABLED: "1",
+  LAVA_VERIFIED_BACKINGS_REVIEWED_PAIR: ids.product + ":" + ids.offer,
 };
 const options = backingsBillingOptions(env);
 const listing = {
@@ -267,5 +268,42 @@ describe("subscription levels sharing a Lava product", () => {
     deps.lookupInvoice.mockResolvedValue(null);
     expect((await reconcileVerifiedBackingsWebhook(renewal, renewal.eventType, deps))?.status).toBe(502);
     expect(deps.apply).not.toHaveBeenCalled();
+  });
+});
+
+describe("authenticated read-only checkout availability", () => {
+  const merchantEnv = { ...env, LAVA_API_KEY: "fixture-merchant", LAVA_WEBHOOK_KEY: "fixture-webhook" };
+  const authUser = { ...account, email_confirmed_at: createdAt };
+  function setupRead() {
+    return { isEligible: vi.fn(async () => true), loadOffers: vi.fn(async () => [listing]) };
+  }
+  it("requires the exact approved pair and independent issue/auth/routing gates before any merchant or database read", async () => {
+    const d = setupRead();
+    for (const override of [
+      { LAVA_VERIFIED_BACKINGS_REVIEWED_PAIR: undefined },
+      { LAVA_BACKINGS_OFFER_ID: ids.old },
+      { LAVA_VERIFIED_BACKINGS_ISSUE: undefined },
+      { LAVA_VERIFIED_LEGACY_PRODUCT_IDS: ids.product },
+      { LAVA_WEBHOOK_KEY: undefined },
+    ]) expect(await readBackingsCheckoutAvailability(ids.owner, authUser, { ...merchantEnv, ...override }, d)).toEqual({ available: false });
+    expect(await readBackingsCheckoutAvailability(ids.old, authUser, merchantEnv, d)).toEqual({ available: false });
+    expect(await readBackingsCheckoutAvailability(ids.owner, { ...authUser, email_confirmed_at: undefined }, merchantEnv, d)).toEqual({ available: false });
+    expect(d.loadOffers).not.toHaveBeenCalled();
+    expect(d.isEligible).not.toHaveBeenCalled();
+  });
+  it("only reads merchant terms for an eligible account and returns just a boolean", async () => {
+    const d = setupRead();
+    d.isEligible.mockResolvedValueOnce(false);
+    expect(await readBackingsCheckoutAvailability(ids.owner, authUser, merchantEnv, d)).toEqual({ available: false });
+    expect(d.loadOffers).not.toHaveBeenCalled();
+    expect(await readBackingsCheckoutAvailability(ids.owner, authUser, merchantEnv, d)).toEqual({ available: true });
+    expect(d.isEligible).toHaveBeenLastCalledWith(ids.owner);
+    expect(d.loadOffers).toHaveBeenCalledExactlyOnceWith("fixture-merchant", ids.offer);
+  });
+  it("fails closed on a changed monthly price, missing offer, or unavailable merchant", async () => {
+    const d = setupRead();
+    d.loadOffers.mockResolvedValueOnce([{ ...listing, prices: [{ amount: 1590, currency: "RUB", periodicity: "MONTHLY" }] }])
+      .mockResolvedValueOnce([]).mockRejectedValueOnce(new Error("fixture outage"));
+    for (let i = 0; i < 3; i++) expect(await readBackingsCheckoutAvailability(ids.owner, authUser, merchantEnv, d)).toEqual({ available: false });
   });
 });

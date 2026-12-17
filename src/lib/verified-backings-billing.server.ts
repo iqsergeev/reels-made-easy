@@ -34,13 +34,18 @@ export function backingsBillingOptions(env: Record<string, string | undefined> =
     (!sharedReady || sharedProduct);
   const requested = env["LAVA_VERIFIED_BACKINGS_RECONCILE"] === "1";
   const routesReady = requested && resourcesReady;
+  // Operational approval covers the exact product/offer pair after permitted
+  // first-payment/renewal evidence and storefront bypass exclusion. Changing
+  // either ID invalidates issuance without disabling existing reconciliation.
+  const termsReviewed = productId.success && offerId.success &&
+    env["LAVA_VERIFIED_BACKINGS_REVIEWED_PAIR"] === productId.data + ":" + offerId.data;
   const hostValid = /^(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]+$/.test(host);
   return {
     requested, enabled: routesReady, sharedProduct,
     legacyProductIds: legacy.flatMap((id) => id.success ? [id.data] : []),
     productId: productId.success ? productId.data : null,
     offerId: offerId.success ? offerId.data : null,
-    canIssue: routesReady && hostValid && env["YAPING_ENABLED"] === "1" && env["LAVA_VERIFIED_BACKINGS_ISSUE"] === "1",
+    canIssue: routesReady && termsReviewed && hostValid && env["YAPING_ENABLED"] === "1" && env["LAVA_VERIFIED_BACKINGS_ISSUE"] === "1",
     host,
   };
 }
@@ -58,6 +63,32 @@ export function exactBackingsOffer(
     productId: item.productId, offerId: item.offerId, productName: item.productTitle.trim(),
     offerName: item.offerName.trim(), paymentHost: configured.host,
   };
+}
+
+export type BackingsCheckoutAvailability = { available: boolean };
+export const backingsCheckoutClosed = (): BackingsCheckoutAvailability => ({ available: false });
+
+/** Read-only hint. POST checkout always rechecks state and performs the atomic reservation. */
+export async function readBackingsCheckoutAvailability(
+  userId: string,
+  authUser: { id: string; email?: string; email_confirmed_at?: string } | null,
+  env: Record<string, string | undefined>,
+  deps: {
+    isEligible: (userId: string) => Promise<boolean>;
+    loadOffers: (apiKey: string, offerId: string) => Promise<LavaOfferInfo[]>;
+  },
+): Promise<BackingsCheckoutAvailability> {
+  const opts = backingsBillingOptions(env);
+  const apiKey = env["LAVA_API_KEY"];
+  if (!opts.canIssue || !opts.offerId || !apiKey || !env["LAVA_WEBHOOK_KEY"] ||
+      !UUID.safeParse(userId).success || authUser?.id !== userId ||
+      !EMAIL.safeParse(authUser.email).success || !authUser.email_confirmed_at) return backingsCheckoutClosed();
+  try {
+    if (!(await deps.isEligible(userId))) return backingsCheckoutClosed();
+    return { available: Boolean(exactBackingsOffer(await deps.loadOffers(apiKey, opts.offerId), opts)) };
+  } catch {
+    return backingsCheckoutClosed();
+  }
 }
 
 const createReply = z.object({
