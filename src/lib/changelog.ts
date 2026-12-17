@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.504",
+    date: "2026-12-17",
+    bullets: {
+      ru: [
+        "На главной можно посмотреть, как видео из телефона и хук складываются в готовый Reels.",
+        "У форматов, медиаплана и интеграций появились отдельные страницы с примерами.",
+        "Обновили оформление статей, вопросов и юридических документов в обеих темах и на обоих языках.",
+      ],
+      en: [
+        "The homepage shows how a clip from your phone and a hook come together in a Reel.",
+        "Content formats, the media plan and integrations have their own pages with examples.",
+        "Guides, FAQs and legal documents have a matching design in both themes and languages.",
+      ],
+    },
+  },
+  {
     version: "1.500",
     date: "2026-12-16",
     bullets: {

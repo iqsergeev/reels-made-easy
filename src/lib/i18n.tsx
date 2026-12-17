@@ -53,10 +53,6 @@ export function LangProvider({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    document.documentElement.lang = lang;
-  }, [lang]);
-
   const setLang = (l: Lang) => {
     setLangState(l);
     persistLang(l);

@@ -40,25 +40,25 @@ describe("pageHead", () => {
         { property: "og:site_name", content: "xReels" },
         {
           title:
-            "xReels на проводе - беру на себя всё, что не хочется делать руками",
+            "xReels | Собери Reels из видео на телефоне",
         },
         {
           property: "og:title",
-          content: "xReels на проводе - беру на себя всё, что не хочется делать руками",
+          content: "xReels | Собери Reels из видео на телефоне",
         },
         {
           name: "twitter:title",
-          content: "xReels на проводе - беру на себя всё, что не хочется делать руками",
+          content: "xReels | Собери Reels из видео на телефоне",
         },
         {
           name: "description",
           content:
-            "xReels сам разбирает твои видео, пишет хуки и собирает готовые Reels. Снимать и монтировать не нужно.",
+            "OKI предложит хук и сценарий. Поправь текст, собери ролик и добавь его в медиаплан. Всё в одном окне xReels.",
         },
         {
           property: "og:description",
           content:
-            "xReels собирает Reels с хуками из твоих подложек. Автопилот публикует в Instagram и TikTok.",
+            "Собери Reels из видео на телефоне. OKI предложит хук, сценарий и описание, а ты выберешь, что оставить.",
         },
         { property: "og:image", content: HOME_OG_IMAGE },
         { property: "og:image:width", content: "1200" },
@@ -86,15 +86,15 @@ describe("pageHead", () => {
       expect.arrayContaining([
         {
           title:
-            "xReels on the line - I take on everything you don't want to do by hand",
+            "xReels | Turn the videos on your phone into Reels",
         },
         {
           property: "og:title",
-          content: "xReels on the line - I take on everything you don't want to do by hand",
+          content: "xReels | Turn the videos on your phone into Reels",
         },
         {
           name: "twitter:title",
-          content: "xReels on the line - I take on everything you don't want to do by hand",
+          content: "xReels | Turn the videos on your phone into Reels",
         },
       ]),
     );

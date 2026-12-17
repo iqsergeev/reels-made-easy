@@ -29,7 +29,7 @@ describe("product line ticker", () => {
   it("stops and scrolls inside itself when motion is reduced", () => {
     const css = readFileSync("src/styles.css", "utf8");
     expect(css).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.product-ticker \{ overflow-x: auto; \}/);
-    const index = readFileSync("src/routes/index.tsx", "utf8");
+    const index = readFileSync("src/routes/showcase.tsx", "utf8");
     expect(index).toContain("<ProductLineTicker");
   });
 });

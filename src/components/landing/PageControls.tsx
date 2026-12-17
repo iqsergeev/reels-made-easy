@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useContent } from "@/lib/landing-content";
+import { CONTENT, useContent } from "@/lib/landing-content";
+import { useLang, type Lang } from "@/lib/i18n";
 import { useSiteTheme } from "@/lib/theme";
 
 /** Быстрый переключатель в шапке: тёмная ↔ светлая. «Как в системе» выбирается в настройках. */
@@ -12,9 +13,10 @@ export const landingCtaClass =
 
 export const TELEGRAM_CHANNEL_URL = "https://t.me/x_reels";
 
-export function ThemeToggle() {
+export function ThemeToggle({ lang }: { lang?: Lang } = {}) {
   const { theme, setChoice } = useSiteTheme();
-  const c = useContent();
+  const preferredLang = useLang().lang;
+  const c = CONTENT[lang ?? preferredLang];
   const light = theme === "light";
   const label = light ? c.themeDark : c.themeLight;
   return (

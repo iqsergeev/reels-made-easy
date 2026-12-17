@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 describe("landing media keeps its size before files load", () => {
-  const index = readFileSync("src/routes/index.tsx", "utf8");
+  const index = readFileSync("src/routes/showcase.tsx", "utf8");
   const styles = readFileSync("src/styles.css", "utf8");
   const hero = styles.split(".cinematic-hero {")[1]?.split(":root[data-theme")[0] ?? "";
   const media = readFileSync("src/components/landing/LandingMedia.tsx", "utf8");

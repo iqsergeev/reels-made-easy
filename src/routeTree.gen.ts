@@ -20,6 +20,7 @@ import { Route as PresentationRouteImport } from './routes/presentation'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as ShowcaseRouteImport } from './routes/showcase'
 import { Route as DotwellKnownSplatRouteImport } from './routes/[.]well-known/$'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedCabinetRouteImport } from './routes/_authenticated/cabinet'
@@ -33,6 +34,7 @@ import { Route as GuidesSlugRouteImport } from './routes/guides.$slug'
 import { Route as OauthAuthorizeRouteImport } from './routes/oauth.authorize'
 import { Route as OauthRegisterRouteImport } from './routes/oauth.register'
 import { Route as OauthTokenRouteImport } from './routes/oauth.token'
+import { Route as ProductsSlugRouteImport } from './routes/products.$slug'
 import { Route as ApiPublicAppReleaseRouteImport } from './routes/api/public/app-release'
 import { Route as ApiPublicLavaOfferRouteImport } from './routes/api/public/lava-offer'
 import { Route as ApiPublicLavaWebhookRouteImport } from './routes/api/public/lava-webhook'
@@ -112,6 +114,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ShowcaseRoute = ShowcaseRouteImport.update({
+  id: '/showcase',
+  path: '/showcase',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DotwellKnownSplatRoute = DotwellKnownSplatRouteImport.update({
   id: '/.well-known/$',
   path: '/.well-known/$',
@@ -175,6 +182,11 @@ const OauthRegisterRoute = OauthRegisterRouteImport.update({
 const OauthTokenRoute = OauthTokenRouteImport.update({
   id: '/oauth/token',
   path: '/oauth/token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProductsSlugRoute = ProductsSlugRouteImport.update({
+  id: '/products/$slug',
+  path: '/products/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicAppReleaseRoute = ApiPublicAppReleaseRouteImport.update({
@@ -319,6 +331,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/showcase': typeof ShowcaseRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/cabinet': typeof AuthenticatedCabinetRoute
@@ -331,6 +344,7 @@ export interface FileRoutesByFullPath {
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/oauth/register': typeof OauthRegisterRoute
   '/oauth/token': typeof OauthTokenRoute
+  '/products/$slug': typeof ProductsSlugRoute
   '/guides/': typeof GuidesIndexRoute
   '/api/public/app-release': typeof ApiPublicAppReleaseRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
@@ -368,6 +382,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/showcase': typeof ShowcaseRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/cabinet': typeof AuthenticatedCabinetRoute
@@ -380,6 +395,7 @@ export interface FileRoutesByTo {
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/oauth/register': typeof OauthRegisterRoute
   '/oauth/token': typeof OauthTokenRoute
+  '/products/$slug': typeof ProductsSlugRoute
   '/guides': typeof GuidesIndexRoute
   '/api/public/app-release': typeof ApiPublicAppReleaseRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
@@ -419,6 +435,7 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/showcase': typeof ShowcaseRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/cabinet': typeof AuthenticatedCabinetRoute
@@ -431,6 +448,7 @@ export interface FileRoutesById {
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/oauth/register': typeof OauthRegisterRoute
   '/oauth/token': typeof OauthTokenRoute
+  '/products/$slug': typeof ProductsSlugRoute
   '/guides/': typeof GuidesIndexRoute
   '/api/public/app-release': typeof ApiPublicAppReleaseRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
@@ -470,6 +488,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/register'
     | '/reset-password'
+    | '/showcase'
     | '/.well-known/$'
     | '/admin'
     | '/cabinet'
@@ -482,6 +501,7 @@ export interface FileRouteTypes {
     | '/oauth/authorize'
     | '/oauth/register'
     | '/oauth/token'
+    | '/products/$slug'
     | '/guides/'
     | '/api/public/app-release'
     | '/api/public/lava-offer'
@@ -519,6 +539,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/register'
     | '/reset-password'
+    | '/showcase'
     | '/.well-known/$'
     | '/admin'
     | '/cabinet'
@@ -531,6 +552,7 @@ export interface FileRouteTypes {
     | '/oauth/authorize'
     | '/oauth/register'
     | '/oauth/token'
+    | '/products/$slug'
     | '/guides'
     | '/api/public/app-release'
     | '/api/public/lava-offer'
@@ -569,6 +591,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/register'
     | '/reset-password'
+    | '/showcase'
     | '/.well-known/$'
     | '/_authenticated/admin'
     | '/_authenticated/cabinet'
@@ -581,6 +604,7 @@ export interface FileRouteTypes {
     | '/oauth/authorize'
     | '/oauth/register'
     | '/oauth/token'
+    | '/products/$slug'
     | '/guides/'
     | '/api/public/app-release'
     | '/api/public/lava-offer'
@@ -620,6 +644,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   RegisterRoute: typeof RegisterRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  ShowcaseRoute: typeof ShowcaseRoute
   DotwellKnownSplatRoute: typeof DotwellKnownSplatRoute
   ApiOkiSpeechRoute: typeof ApiOkiSpeechRoute
   ApiOkiSttRoute: typeof ApiOkiSttRoute
@@ -630,6 +655,7 @@ export interface RootRouteChildren {
   OauthAuthorizeRoute: typeof OauthAuthorizeRoute
   OauthRegisterRoute: typeof OauthRegisterRoute
   OauthTokenRoute: typeof OauthTokenRoute
+  ProductsSlugRoute: typeof ProductsSlugRoute
   GuidesIndexRoute: typeof GuidesIndexRoute
   ApiPublicAppReleaseRoute: typeof ApiPublicAppReleaseRoute
   ApiPublicLavaOfferRoute: typeof ApiPublicLavaOfferRoute
@@ -736,6 +762,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/showcase': {
+      id: '/showcase'
+      path: '/showcase'
+      fullPath: '/showcase'
+      preLoaderRoute: typeof ShowcaseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/.well-known/$': {
       id: '/.well-known/$'
       path: '/.well-known/$'
@@ -825,6 +858,13 @@ declare module '@tanstack/react-router' {
       path: '/oauth/token'
       fullPath: '/oauth/token'
       preLoaderRoute: typeof OauthTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/products/$slug': {
+      id: '/products/$slug'
+      path: '/products/$slug'
+      fullPath: '/products/$slug'
+      preLoaderRoute: typeof ProductsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/app-release': {
@@ -1023,6 +1063,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   RegisterRoute: RegisterRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  ShowcaseRoute: ShowcaseRoute,
   DotwellKnownSplatRoute: DotwellKnownSplatRoute,
   ApiOkiSpeechRoute: ApiOkiSpeechRoute,
   ApiOkiSttRoute: ApiOkiSttRoute,
@@ -1033,6 +1074,7 @@ const rootRouteChildren: RootRouteChildren = {
   OauthAuthorizeRoute: OauthAuthorizeRoute,
   OauthRegisterRoute: OauthRegisterRoute,
   OauthTokenRoute: OauthTokenRoute,
+  ProductsSlugRoute: ProductsSlugRoute,
   GuidesIndexRoute: GuidesIndexRoute,
   ApiPublicAppReleaseRoute: ApiPublicAppReleaseRoute,
   ApiPublicLavaOfferRoute: ApiPublicLavaOfferRoute,

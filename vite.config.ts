@@ -8,6 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadEnv, type Plugin } from "vite";
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { requireBrowserSupabaseConfig } from "./ops/web-dry-run/browser-supabase";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -16,8 +17,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const serverEnvPlugin = (): Plugin => ({
   name: "load-server-env",
   enforce: "pre",
-  config(_config, { mode }) {
+  config(_config, { command, mode }) {
     const serverEnv = loadEnv(mode, process.cwd(), "");
+    if (command === "build") requireBrowserSupabaseConfig(serverEnv);
     Object.assign(process.env, serverEnv);
   },
 });
