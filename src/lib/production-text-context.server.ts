@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadSelectedInstagramContext } from "./author-context.server";
 import type { AuthorContextInput } from "./author-context";
 import { hooksForPrompt, loadRecentHooks, loadUnpackProfile } from "./unpack.server";
+import { manualScenarioBriefError } from "./production-text-brief";
 
 // A completed analysis can still be viewed later, but do not use old observations in
 // a fresh Production prompt. The 15-minute analysis stale threshold is for running jobs.
@@ -14,6 +15,7 @@ export function loadRecentProductionInstagramContext(
 }
 
 type Input = {
+  manualScenario?: boolean | undefined;
   accountId?: string | null | undefined;
   niche?: string | null;
   nicheSubtype?: string;
@@ -56,8 +58,9 @@ export async function loadProductionTextContext(
       needsBrief: Boolean(chosen && !chosen.author && !hasProductionTextBrief(input)),
     };
   }
+  const manualBrief = input.accountId === null && input.manualScenario === true;
   const [unpack, recent] = await Promise.all([
-    loadUnpackProfile(userId),
+    manualBrief ? null : loadUnpackProfile(userId),
     opts.history && input.accountId === undefined ? loadRecentHooks(userId) : Promise.resolve([] as string[]),
   ]);
   let handle = "";
@@ -67,12 +70,17 @@ export async function loadProductionTextContext(
       if (!row.error) handle = String(row.data?.["instagram_username"] ?? "").replace(/^@+/, "").trim();
     } catch { /* Older clients continue without a handle. */ }
   }
-  return { unpack, recent, history: hooksForPrompt(recent), handle, promptContext: "", fallbackTopic: "", fallbackAudience: "", accountUnavailable: false, needsBrief: false };
+  return {
+    unpack, recent, history: hooksForPrompt(recent), handle, promptContext: "",
+    fallbackTopic: "", fallbackAudience: "", accountUnavailable: false, needsBrief: false,
+    manualBriefError: manualBrief ? manualScenarioBriefError(input.product ?? "", input.audience ?? "", input.lang) : null,
+  };
 }
 
 export function productionTextContextError(
-  context: { accountUnavailable: boolean; needsBrief: boolean }, lang: Input["lang"],
+  context: { accountUnavailable: boolean; needsBrief: boolean; manualBriefError?: string | null | undefined }, lang: Input["lang"],
 ): string | null {
+  if (context.manualBriefError) return context.manualBriefError;
   if (context.accountUnavailable) return lang === "en"
     ? "This Instagram account is unavailable. Choose a connected account or continue without one."
     : "Этот Instagram-аккаунт недоступен. Выбери подключённый аккаунт или продолжи без аккаунта.";

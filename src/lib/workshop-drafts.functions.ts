@@ -1,3 +1,5 @@
+import { productionTextAccountId } from "./production-text-source";
+import { prepareWorkshopRequest, readWorkshopRequest, workshopRequestIds } from "./workshop-draft-request.server";
 /**
  * «Цех»: серверные функции заготовок (0054). Писать в workshop_drafts может только сервер
  * (админ-клиент после проверки владельца). Сборка идёт через ту же очередь, что и
@@ -229,7 +231,24 @@ export const getWorkshopPlayback = createServerFn({ method: "POST" })
       : { state: "unavailable" };
   });
 
+const briefSchema = z.object({
+  niche: z.enum(NICHE_IDS).nullable(),
+  nicheSubtype: z.string().max(200).default(""),
+  codeWord: z.string().max(60).default(""),
+  product: z.string().max(200).default(""),
+  audience: z.string().max(200).default(""),
+  tone: z.enum(["ty", "vy"]).default("ty"),
+  notes: z.array(z.string().max(300)).max(5).default([]),
+  about: z.string().max(ABOUT_MAX).default(""),
+  lang: z.enum(["ru", "en"]).default("ru"),
+});
+
 const addSchema = z.object({
+  requestId: ID.optional(),
+  captionBrief: briefSchema
+    .extend({ accountId: productionTextAccountId, manualScenario: z.literal(true).optional() })
+    .refine((data) => !data.manualScenario || data.accountId === null, "Invalid manual caption source")
+    .optional(),
   items: z
     .array(
       z.object({
@@ -264,7 +283,7 @@ const addSchema = z.object({
 });
 
 export type WorkshopMutationResult =
-  | { ok: true; drafts: WorkshopDraft[] }
+  | { ok: true; drafts: WorkshopDraft[]; createdIds?: string[] }
   | { ok: false; error: string; code?: "not_ready" | "limit" | "not_found" };
 
 /** Добавляет заготовки из своих подложек. Файл не копируется: строка ссылается на подложку. */
@@ -273,10 +292,20 @@ export const addWorkshopDrafts = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => addSchema.parse(d))
   .handler(async ({ data, context }): Promise<WorkshopMutationResult> => {
     const userId = context.userId;
-    if (data.items.some((it) => !it.path.startsWith(`${userId}/`) || it.path.includes(".."))) {
+    const paths = data.items.map((it) => it.path);
+    if (paths.some((path) => !path.startsWith(`${userId}/`) || path.includes(".."))) {
       return { ok: false, error: "Не удалось подтвердить владельца подложки." };
     }
+    if (data.requestId && new Set(paths).size !== paths.length)
+      return { ok: false, error: "Выбери каждую подложку один раз." };
+    const requestIds = data.requestId ? workshopRequestIds(userId, "simple", data.requestId, paths) : null;
+    return prepareWorkshopRequest(requestIds, async () => {
     const db = await admin();
+    if (requestIds) {
+      const previous = await readWorkshopRequest(db, userId, requestIds, COLUMNS, "simple");
+      if ("ready" in previous) return { ok: true, createdIds: requestIds, drafts: previous.ready.map(draftFromRow) };
+      if ("error" in previous) return { ok: false, error: "Не удалось проверить черновики. Попробуй ещё раз." };
+    }
     const { count, error: countError } = await db
       .from("workshop_drafts")
       .select("id", { count: "exact", head: true })
@@ -294,31 +323,75 @@ export const addWorkshopDrafts = createServerFn({ method: "POST" })
         code: "limit",
       };
     }
-    const rows = data.items.map((it) => ({
+    const captions: string[] = [];
+    if (data.captionBrief) {
+      const supplied = data.captionBrief;
+      const brief = typeof supplied.accountId === "string" || supplied.manualScenario
+        ? { ...supplied, niche: null, nicheSubtype: "", about: "", notes: [], codeWord: "" }
+        : supplied;
+      const { loadProductionTextContext, productionTextContextError } =
+        await import("./production-text-context.server");
+      const scoped = await loadProductionTextContext(db, userId, brief, "hook");
+      const issue = productionTextContextError(scoped, brief.lang);
+      if (issue) return { ok: false, error: issue };
+      const { generateDraftExtras } = await import("./niche-hooks.server");
+      try {
+        const pending = data.items.flatMap((it, i) => {
+          const hook = cleanHookText(it.hookText);
+          return !it.caption.trim() && hook ? [{ i, hook }] : [];
+        });
+        for (let i = 0; i < pending.length; i += WORKSHOP_AUTOFILL_BATCH) {
+          const part = pending.slice(i, i + WORKSHOP_AUTOFILL_BATCH);
+          const extras = await generateDraftExtras(
+            { ...brief, unpack: scoped.unpack, promptContext: scoped.promptContext },
+            part.map(({ hook }) => ({ hook })),
+            { preparedCaption: true },
+          );
+          if (extras.length === part.length) extras.forEach((extra, j) => {
+            captions[part[j]!.i] = extra.caption;
+          });
+        }
+      } catch {
+        // Keep the editable draft available when the caption service is offline.
+        console.warn("Workshop caption generation unavailable");
+      }
+    }
+    const rows = data.items.map((it, i) => ({
+      id: requestIds?.[i] ?? crypto.randomUUID(),
       user_id: userId,
       object_path: it.path,
       file_name: it.name,
       file_size: it.size,
       content_type: it.contentType,
       hook_text: cleanHookText(it.hookText),
-      caption: cleanCaption(it.caption),
+      caption: cleanCaption(it.caption || captions[i] || ""),
       ...cleanDraftPatch({ codeWord: it.codeWord, reward: it.reward }),
-      ...(data.skipAutofill ? { autofill_done: true } : {}),
+      ...(data.captionBrief || data.skipAutofill ? { autofill_done: true } : {}),
       ...textStyleColumn(it.textStyle, "simple"),
     }));
-    const requested = data.buildRequested ? { build_requested_at: new Date().toISOString() } : {};
+    const requested = data.buildRequested && !data.captionBrief ? { build_requested_at: new Date().toISOString() } : {};
     let { error } = await db
       .from("workshop_drafts")
       .insert(rows.map((r) => ({ ...r, ...requested })));
     // До миграции 0082 поля нет: добавляем как раньше, без пометки.
     if (error && missingResumeColumn(error)) ({ error } = await db.from("workshop_drafts").insert(rows));
     if (error) {
+      if (error.code === "23505" && requestIds) {
+        const previous = await readWorkshopRequest(db, userId, requestIds, COLUMNS, "simple");
+        if ("ready" in previous) return { ok: true, createdIds: requestIds, drafts: previous.ready.map(draftFromRow) };
+      }
       console.error("workshop drafts insert failed", error.message);
       return { ok: false, error: "Не удалось добавить заготовки. Попробуй ещё раз." };
     }
     if (data.items.some((it) => it.codeWord.trim())) await syncCodeWordBots(db, userId);
     const list = await loadDrafts(db, userId);
-    return list.ok ? list : { ok: false, error: "Не удалось обновить производство. Обнови страницу." };
+    if (list.ok) return { ...list, createdIds: rows.map((row) => row.id) };
+    if (requestIds) {
+      const saved = await readWorkshopRequest(db, userId, requestIds, COLUMNS, "simple");
+      if ("ready" in saved) return { ok: true, createdIds: requestIds, drafts: saved.ready.map(draftFromRow) };
+    }
+    return { ok: false, error: "Не удалось обновить производство. Попробуй ещё раз." };
+    });
   });
 
 const updateSchema = z.object({
@@ -666,17 +739,7 @@ export const buildWorkshopDrafts = createServerFn({ method: "POST" })
     return { ok: true, built, drafts: list.ok ? list.drafts : [], ...(skipped.length ? { skipped } : {}) };
   });
 
-const briefSchema = z.object({
-  niche: z.enum(NICHE_IDS).nullable(),
-  nicheSubtype: z.string().max(200).default(""),
-  codeWord: z.string().max(60).default(""),
-  product: z.string().max(200).default(""),
-  audience: z.string().max(200).default(""),
-  tone: z.enum(["ty", "vy"]).default("ty"),
-  notes: z.array(z.string().max(300)).max(5).default([]),
-  about: z.string().max(ABOUT_MAX).default(""),
-  lang: z.enum(["ru", "en"]).default("ru"),
-});
+
 
 /**
  * Дописывает пустые поля заготовок: кодовое слово, «что получит подписчик» и описание с призывом.

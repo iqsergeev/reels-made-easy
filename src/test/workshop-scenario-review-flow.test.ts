@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeScenarioDrafts } from "@/lib/scenario-samples.functions";
-import { buildWorkshopDrafts } from "@/lib/workshop-drafts.functions";
+import { addWorkshopDrafts, buildWorkshopDrafts } from "@/lib/workshop-drafts.functions";
 
 const mocks = vi.hoisted(() => ({ from: vi.fn(), model: vi.fn(), memory: vi.fn(), author: vi.fn(), queue: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({
@@ -74,7 +74,7 @@ function setup(count = 5) {
       maybeSingle: async () => read(),
       insert: async (records: Any[]) => {
         changes.push(...records);
-        row = { id, status: "draft", ...records[0] };
+        row = { id, status: "draft", reel_style: "simple", ...records[0] };
         return { error: null };
       },
       update: (patch: Any) => { pending = patch; return chain; },
@@ -92,6 +92,44 @@ const call = (fn: unknown, data: unknown) => (
 afterEach(() => { vi.resetAllMocks(); vi.restoreAllMocks(); });
 
 describe("Workshop scenario review, actual functions and synthetic provider", () => {
+  it("coalesces the same scenario request and returns its committed draft without a model retry", async () => {
+    const store = setup();
+    mocks.model.mockResolvedValue(goodReply());
+    const args = {
+      requestId: "33333333-3333-4333-8333-333333333333", items: [syntheticClip], brief: manual,
+    };
+    const [first, duplicate] = await Promise.all([call(makeScenarioDrafts, args), call(makeScenarioDrafts, args)]);
+    expect(first).toMatchObject({ ok: true, createdIds: [expect.any(String)] });
+    expect(duplicate).toEqual(first);
+    expect(await call(makeScenarioDrafts, args)).toEqual(first);
+    expect(store.changes).toHaveLength(1);
+    expect(mocks.model).toHaveBeenCalledTimes(1);
+    expect(mocks.queue).not.toHaveBeenCalled();
+  });
+
+  it("deduplicates a simple guided caption request and never turns it into an automatic render", async () => {
+    const store = setup();
+    mocks.model.mockResolvedValue({ output_text: JSON.stringify({
+      items: [{ caption: "Начни с глины и простой доски.", codeWord: "СЛОВО", reward: "лишний оффер" }],
+    }) });
+    const args = {
+      requestId: "44444444-4444-4444-8444-444444444444",
+      items: [{ ...syntheticClip, hookText: "Зачем новичку небольшая доска?" }],
+      captionBrief: manual, buildRequested: true,
+    };
+    const first = await call(addWorkshopDrafts, args);
+    expect(first).toMatchObject({ ok: true, createdIds: [expect.any(String)], drafts: [
+      { caption: "Начни с глины и простой доски.", codeWord: "", reward: "", buildRequested: false },
+    ] });
+    expect(await call(addWorkshopDrafts, args)).toEqual(first);
+    expect(mocks.model).toHaveBeenCalledTimes(1);
+    expect(mocks.model.mock.calls[0]?.[0].input).not.toMatch(/Старый профиль|Старая память/);
+    expect(mocks.memory).not.toHaveBeenCalled();
+    expect(mocks.queue).not.toHaveBeenCalled();
+    expect(store.changes).toHaveLength(1);
+    expect(store.current()).not.toHaveProperty("build_requested_at");
+  });
+
   it("rejects missing explicit topic/audience before reading Memory or calling any provider", async () => {
     const store = setup();
     expect(await call(makeScenarioDrafts, { items: [syntheticClip], brief: { ...manual, audience: " " } }))
@@ -127,7 +165,15 @@ describe("Workshop scenario review, actual functions and synthetic provider", ()
     const store = setup();
     mocks.model.mockResolvedValue(goodReply());
     const result = await call(makeScenarioDrafts, { items: [syntheticClip], brief: manual, buildRequested: true });
-    expect(result).toMatchObject({ ok: true, drafts: [{ id, hookText: paragraphs.join("\n\n"), caption: caption.trim(), buildRequested: false }] });
+    const id = String(store.current()!["id"]);
+    expect(id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(result).toMatchObject({
+      ok: true,
+      createdIds: [id],
+      drafts: [
+        { id, hookText: paragraphs.join("\n\n"), caption: caption.trim(), buildRequested: false },
+      ],
+    });
     expect(mocks.model).toHaveBeenCalledTimes(1);
     const storyPrompt = mocks.model.mock.calls[0]?.[0].input;
     expect(storyPrompt).toContain("Курс керамики");

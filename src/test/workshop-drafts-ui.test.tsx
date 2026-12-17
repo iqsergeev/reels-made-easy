@@ -218,7 +218,24 @@ describe("WorkshopDrafts", () => {
   it("builds a selected-account simple Reel without using the global caption sweep", async () => {
     api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
     api.generateHookPreview.mockResolvedValue({ hooks: ["Кофе дома", "Утренний кофе", "Простой рецепт"], source: "ai" });
-    api.addWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [d({ hookText: "Кофе дома", caption: "", codeWord: "", reward: "", autofillPending: false })] });
+    const row = d({
+      hookText: "Кофе дома",
+      caption: "Попробуй свежий помол.",
+      codeWord: "",
+      reward: "",
+      autofillPending: false,
+    });
+    api.addWorkshopDrafts.mockResolvedValue({
+      ok: true,
+      createdIds: [row.id],
+      drafts: [
+        row,
+        d({
+          id: "22222222-2222-4222-8222-222222222222",
+          hookText: "Другой черновик с тем же видео",
+        }),
+      ],
+    });
     api.buildWorkshopDrafts.mockResolvedValue({ ok: true, built: 1, drafts: [] });
     wrap(vi.fn(), vi.fn(), undefined, [backing], vi.fn(), {
       authorAccounts: [{ id: "coffee", platform: "instagram", username: "coffee" }],
@@ -233,6 +250,34 @@ describe("WorkshopDrafts", () => {
       data: expect.objectContaining({ skipAutofill: true, items: [expect.objectContaining({ caption: "", hookText: "Кофе дома" })] }),
     })));
     expect(api.fillWorkshopDrafts).not.toHaveBeenCalled();
+    const request = api.addWorkshopDrafts.mock.calls[0]![0].data;
+    expect(request.buildRequested).toBeFalsy();
+    expect(request.captionBrief.accountId).toBe("coffee");
+    const render = await screen.findByTestId("workshop-build");
+    expect(api.buildWorkshopDrafts).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Кодовое слово"));
+    expect(render).toBeDisabled();
+    fireEvent.click(screen.getByText("Упомянуть профиль"));
+    expect(screen.getByLabelText("Имя профиля")).toHaveValue("coffee");
+    fireEvent.change(screen.getByLabelText("Имя профиля"), { target: { value: "@coffee_video" } });
+    expect(screen.getByText("@coffee_video")).toBeVisible();
+    expect(screen.getAllByTestId("workshop-draft")).toHaveLength(1);
+    expect(screen.queryByTestId("workshop-drafts-build-all")).toBeNull();
+    api.updateWorkshopDraft.mockResolvedValueOnce({ ok: false, error: "Сбой записи" });
+    fireEvent.click(render);
+    expect(await screen.findByText("Сбой записи")).toBeVisible();
+    expect(api.updateWorkshopDraft).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          id: row.id,
+          caption: "Попробуй свежий помол.\n\n@coffee_video",
+        }),
+      }),
+    );
+    expect(api.buildWorkshopDrafts).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Без призыва"));
+    expect(screen.queryByText("@coffee_video")).toBeNull();
+    fireEvent.click(render);
     await waitFor(() => expect(api.buildWorkshopDrafts).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ ids: [d().id] }),
     })));
