@@ -7,10 +7,10 @@ export async function canUseLegacyProduction(userId: string): Promise<boolean> {
       import("@/integrations/supabase/client.server"), import("./user-features"), import("./unpack.server"),
     ]);
     const features = await loadUserFeatures(supabaseAdmin, userId);
-    return hasLegacyProductionAccess({
-      admin: features.admin,
-      activeLegacy: !features.admin && await loadUnpackPaid(userId),
-    });
+    if (features.admin) return true;
+    const { resolveVerifiedProductionOffer } = await import("./yaping-entitlement.server");
+    if ((await resolveVerifiedProductionOffer(userId)) === "backings") return false;
+    return hasLegacyProductionAccess({ admin: false, activeLegacy: await loadUnpackPaid(userId) });
   } catch {
     return false;
   }

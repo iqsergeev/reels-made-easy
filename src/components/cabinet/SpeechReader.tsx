@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -17,6 +17,8 @@ const copy = {
     step: "Фраза",
     play: "Начать чтение",
     pause: "Пауза",
+    pauseText: "Пауза текста",
+    resumeText: "Продолжить текст",
     prev: "Назад",
     next: "Дальше",
     reset: "С начала",
@@ -34,6 +36,8 @@ const copy = {
     step: "Cue",
     play: "Start reading",
     pause: "Pause",
+    pauseText: "Pause text",
+    resumeText: "Resume text",
     prev: "Previous",
     next: "Next",
     reset: "Restart",
@@ -53,7 +57,13 @@ export default function SpeechReader({
   script,
   lang,
   cameraEnabled = true,
-}: { script: string; lang: "ru" | "en"; cameraEnabled?: boolean }) {
+  recording,
+}: {
+  script: string;
+  lang: "ru" | "en";
+  cameraEnabled?: boolean;
+  recording?: { stream: MediaStream | null; active: boolean; controls: ReactNode };
+}) {
   const t = copy[lang];
   const cues = useMemo(() => buildSpeechCues(script), [script]);
   const [mirrored, setMirrored] = useState(false);
@@ -70,6 +80,18 @@ export default function SpeechReader({
   const length = cues.length;
   const elapsed = useRef(0);
   const started = useRef<number | null>(null);
+  const isRecording = recording?.active;
+  const recordingStream = recording?.stream;
+  const cameraVisible = camera === "on" || Boolean(recordingStream);
+  useEffect(() => {
+    if (isRecording === undefined) return;
+    if (isRecording) {
+      elapsed.current = 0;
+      started.current = null;
+      setIndex(0);
+    }
+    setPlaying(isRecording);
+  }, [isRecording]);
   function rememberPosition() {
     if (started.current !== null && cueTime) {
       elapsed.current = Math.min(
@@ -124,8 +146,8 @@ export default function SpeechReader({
     };
   }, [stopCamera]);
   useEffect(() => {
-    if (camera === "on" && videoRef.current) videoRef.current.srcObject = streamRef.current;
-  }, [camera]);
+    if (videoRef.current) videoRef.current.srcObject = recordingStream ?? streamRef.current;
+  }, [camera, recordingStream]);
 
   async function startCamera() {
     const request = ++requestRef.current;
@@ -160,7 +182,7 @@ export default function SpeechReader({
         ref={current}
         tabIndex={-1}
       >
-        {camera === "on" && (
+        {cameraVisible && (
           <video
             ref={videoRef}
             aria-label={t.cameraPreview}
@@ -172,7 +194,7 @@ export default function SpeechReader({
         )}
         <div
           className="mx-auto my-2 max-w-[52ch] rounded-xl px-4 py-3 text-center"
-          style={{ backgroundColor: camera === "on" ? "#000c" : undefined }}
+          style={{ backgroundColor: cameraVisible ? "#000c" : undefined }}
         >
           <p className="mb-3 text-xs font-medium text-white/75 tabular-nums">
             {t.step} {index + 1} / {length}
@@ -199,6 +221,7 @@ export default function SpeechReader({
           <div className="h-full bg-peach" style={{ width: ((index + 1) / length) * 100 + "%" }} />
         </div>
       </div>
+      {recording?.controls}
       <div className="flex items-center justify-center gap-2">
         <Button
           type="button"
@@ -212,14 +235,14 @@ export default function SpeechReader({
         </Button>
         <Button
           type="button"
-          className="h-11 max-w-60 flex-1 rounded-full bg-peach px-2 font-semibold text-peach-foreground hover:bg-peach hover:brightness-105"
+          className={recording ? "h-11 max-w-60 flex-1 rounded-full border border-border bg-card px-2 text-foreground hover:bg-muted" : "h-11 max-w-60 flex-1 rounded-full bg-peach px-2 font-semibold text-peach-foreground hover:bg-peach hover:brightness-105"}
           onClick={() => {
             if (playing) rememberPosition();
             setPlaying(!playing);
           }}
         >
           {playing ? <Pause aria-hidden /> : <Play aria-hidden />}
-          {playing ? t.pause : t.play}
+          {recording?.active ? (playing ? t.pauseText : t.resumeText) : (playing ? t.pause : t.play)}
         </Button>
         <Button
           type="button"

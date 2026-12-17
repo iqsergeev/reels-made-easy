@@ -82,6 +82,7 @@ describe("правила", () => {
     expect(await checkAvatarAccess("u", { isAdmin: async () => false, isPaid: async () => false })).toBe("subscription");
     expect(await checkAvatarAccess("u", { isAdmin: async () => true, isPaid: async () => false })).toBeNull();
     expect(await checkAvatarAccess("u", { isAdmin: async () => false, isPaid: async () => true })).toBeNull();
+    expect(await checkAvatarAccess("u", { isAdmin: async () => false, isPaid: async () => true, onlyBackings: async () => true })).toBe("subscription");
   });
   it("общего ключа сайта нет, ключи не логируются, аватар не вернулся в панель генерации", () => {
     for (const f of ["src/lib/heygen.server.ts", "src/lib/elevenlabs.server.ts", "src/lib/module-keys.server.ts", "src/lib/modules.functions.ts"]) {

@@ -1,0 +1,143 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it, vi } from "vitest";
+import {
+  isYappingRecordingPath, looksLikeYappingRecording, validYappingRecordingSize, yappingRecordingMime,
+  yappingRecordingPath, YAPPING_RECORDING_MAX_BYTES,
+} from "@/lib/yapping-recording";
+import { beginYappingRecording, finalizeYappingRecording, signYappingRecordings, type YappingRecordingDeps } from "@/lib/yapping-recording.server";
+
+const owner = "11111111-1111-4111-8111-111111111111";
+const other = "22222222-2222-4222-8222-222222222222";
+const id = "33333333-3333-4333-8333-333333333333";
+const path = owner + "/" + id + ".mp4";
+const request = { id, mime: "video/mp4" as const, size: 1800 };
+const mp4 = new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112, 105, 115, 111, 53, 0, 0, 0, 0, 105, 115, 111, 53, 109, 112, 52, 49]);
+const webm = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0, 0, 0, 0x42, 0x82, 0x84, 0x77, 0x65, 0x62, 0x6d, 0x00]);
+function setup() {
+  const ticket = { userId: owner, mime: "video/mp4", byteSize: 1800, finalized: false, createdAt: new Date().toISOString() };
+  const deps = {
+    allowed: vi.fn<YappingRecordingDeps["allowed"]>(async () => true),
+    reserve: vi.fn<YappingRecordingDeps["reserve"]>(async () => "upload"),
+    signedUpload: vi.fn<YappingRecordingDeps["signedUpload"]>(async () => "mock-scoped-upload"),
+    load: vi.fn<YappingRecordingDeps["load"]>(async () => ticket),
+    objectInfo: vi.fn<YappingRecordingDeps["objectInfo"]>(async () => ({ size: 1800, mime: "video/mp4" })),
+    readHeader: vi.fn<YappingRecordingDeps["readHeader"]>(async () => mp4),
+    commit: vi.fn<YappingRecordingDeps["commit"]>(async () => "ready"),
+  } satisfies YappingRecordingDeps;
+  return { deps, ticket };
+}
+
+describe("recorded video boundaries", () => {
+  it("supports Safari and Chromium recording formats and no audio/HTML/MOV", () => {
+    expect(yappingRecordingMime('video/mp4;codecs=avc1,mp4a')).toBe("video/mp4");
+    expect(yappingRecordingMime('VIDEO/WEBM; codecs="vp8,opus"')).toBe("video/webm");
+    for (const mime of ["video/quicktime", "audio/webm", "text/html", ""]) expect(yappingRecordingMime(mime)).toBeNull();
+    expect(validYappingRecordingSize(16)).toBe(true);
+    expect(validYappingRecordingSize(YAPPING_RECORDING_MAX_BYTES)).toBe(true);
+    for (const size of [NaN, Infinity, -1, 15, 16.5, YAPPING_RECORDING_MAX_BYTES + 1]) expect(validYappingRecordingSize(size)).toBe(false);
+  });
+  it("does not accept a renamed image, WebM declared as MP4, or non-WebM EBML", () => {
+    expect(looksLikeYappingRecording(mp4, "video/mp4")).toBe(true);
+    expect(looksLikeYappingRecording(webm, "video/webm")).toBe(true);
+    expect(looksLikeYappingRecording(webm, "video/mp4")).toBe(false);
+    expect(looksLikeYappingRecording(new Uint8Array(40), "video/mp4")).toBe(false);
+    const bad = webm.slice();
+    bad[14] = 0xff;
+    expect(looksLikeYappingRecording(bad, "video/webm")).toBe(false);
+  });
+  it("builds a canonical owner path; there is no caller-provided path", () => {
+    expect(yappingRecordingPath(owner, id, "video/mp4")).toBe(path);
+    for (const invalid of ["../" + owner, "/" + owner, "not-an-id"]) {
+      expect(yappingRecordingPath(invalid, id, "video/mp4")).toBeNull();
+      expect(yappingRecordingPath(owner, invalid, "video/mp4")).toBeNull();
+    }
+    expect(isYappingRecordingPath(path, owner, id)).toBe(true);
+    expect(isYappingRecordingPath(path, other, id)).toBe(false);
+    expect(isYappingRecordingPath(path + "?token=oops", owner, id)).toBe(false);
+    expect(looksLikeYappingRecording(mp4.slice(0, 10), "video/mp4")).toBe(false);
+  });
+});
+
+describe("reservation and finalization", () => {
+  it("never allocates a slot or token for disabled or ineligible access", async () => {
+    const { deps } = setup();
+    deps.allowed.mockResolvedValue(false);
+    expect(await beginYappingRecording(owner, request, deps)).toEqual({ ok: false, error: "locked" });
+    expect(await finalizeYappingRecording(owner, id, deps)).toEqual({ ok: false, error: "locked" });
+    expect(deps.reserve).not.toHaveBeenCalled();
+    expect(deps.load).not.toHaveBeenCalled();
+    expect(deps.signedUpload).not.toHaveBeenCalled();
+  });
+  it("returns only the owner-bound path plus scoped upload token for reserved slots", async () => {
+    const { deps } = setup();
+    expect(await beginYappingRecording(owner, request, deps)).toEqual({ ok: true, state: "upload", path, token: "mock-scoped-upload" });
+    expect(deps.reserve).toHaveBeenCalledExactlyOnceWith(owner, request);
+    expect(deps.signedUpload).toHaveBeenCalledExactlyOnceWith(path);
+  });
+  it("does not allocate storage for over-cap or expired reservations", async () => {
+    const { deps } = setup();
+    deps.reserve.mockResolvedValueOnce("limit").mockResolvedValueOnce("expired");
+    await expect(beginYappingRecording(owner, request, deps)).resolves.toEqual({ ok: false, error: "limit" });
+    await expect(beginYappingRecording(owner, request, deps)).resolves.toEqual({ ok: false, error: "expired" });
+    expect(deps.signedUpload).not.toHaveBeenCalled();
+  });
+  it("does not read or commit another person's uploaded file", async () => {
+    const { deps } = setup();
+    expect(await finalizeYappingRecording(other, id, deps)).toEqual({ ok: false, error: "invalid" });
+    expect(deps.load).toHaveBeenCalledExactlyOnceWith(other, id);
+    expect(deps.objectInfo).not.toHaveBeenCalled();
+    expect(deps.commit).not.toHaveBeenCalled();
+  });
+  it("rejects unuploaded, substituted and corrupted data before touching the library", async () => {
+    const { deps } = setup();
+    deps.objectInfo.mockResolvedValueOnce(null);
+    await expect(finalizeYappingRecording(owner, id, deps)).resolves.toEqual({ ok: false, error: "not_uploaded" });
+    deps.objectInfo.mockResolvedValueOnce({ size: 120, mime: "video/mp4" });
+    await expect(finalizeYappingRecording(owner, id, deps)).resolves.toEqual({ ok: false, error: "invalid" });
+    deps.objectInfo.mockResolvedValueOnce({ size: 1800, mime: "video/webm" });
+    await expect(finalizeYappingRecording(owner, id, deps)).resolves.toEqual({ ok: false, error: "invalid" });
+    deps.readHeader.mockResolvedValueOnce(webm);
+    await expect(finalizeYappingRecording(owner, id, deps)).resolves.toEqual({ ok: false, error: "invalid" });
+    expect(deps.commit).not.toHaveBeenCalled();
+  });
+  it("lets a lost success response retry with the same id and no new token or commit", async () => {
+    const { deps, ticket } = setup();
+    expect(await finalizeYappingRecording(owner, id, deps)).toEqual({ ok: true, id, state: "ready" });
+    deps.load.mockResolvedValue({ ...ticket, finalized: true });
+    deps.reserve.mockResolvedValue("ready");
+    expect(await finalizeYappingRecording(owner, id, deps)).toEqual({ ok: true, id, state: "ready" });
+    expect(await beginYappingRecording(owner, request, deps)).toEqual({ ok: true, id, state: "ready" });
+    expect(deps.commit).toHaveBeenCalledExactlyOnceWith(owner, id);
+    expect(deps.objectInfo).toHaveBeenCalledExactlyOnceWith(path);
+    expect(deps.signedUpload).not.toHaveBeenCalled();
+  });
+  it("expires abandoned recordings before looking in storage", async () => {
+    const { deps, ticket } = setup();
+    deps.load.mockResolvedValue({ ...ticket, createdAt: "2020-01-01T00:00:00Z" });
+    expect(await finalizeYappingRecording(owner, id, deps)).toEqual({ ok: false, error: "expired" });
+    expect(deps.objectInfo).not.toHaveBeenCalled();
+  });
+  it("signs only exact ready recording paths belonging to this account", async () => {
+    const foreign = other + "/" + id + ".webm";
+    const sign = vi.fn(async () => [{ path, signedUrl: "owner-link" }, { path: foreign, signedUrl: "wrong" }]);
+    const urls = await signYappingRecordings(owner, [
+      { id, user_id: owner, file_path: path },
+      { id, user_id: owner, file_path: foreign },
+      { id, user_id: other, file_path: path },
+      { id, file_path: path + "?token=abc" },
+      { id, user_id: owner, file_path: owner + "/../" + id + ".mp4" },
+    ], sign);
+    expect(sign).toHaveBeenCalledExactlyOnceWith([path]);
+    expect([...urls]).toEqual([[path, "owner-link"]]);
+  });
+
+  it("keeps camera access private and provider-free", () => {
+    const sql = readFileSync("drizzle/migrations/0099_yapping_recordings.sql", "utf8");
+    const library = readFileSync("src/lib/content.functions.ts", "utf8");
+    expect(sql).toContain("'yapping-recordings', false, 41943040");
+    expect(sql).toContain("FROM PUBLIC, anon, authenticated");
+    expect(sql).toContain("'yapping-recording', '', 'ready', recording_path, NULL");
+    expect(library.indexOf("const recordings = rows.filter")).toBeGreaterThan(library.indexOf("urls = await gen.signGenerated"));
+    expect(library).toContain("signYappingRecordings(context.userId, recordings)");
+  });
+});

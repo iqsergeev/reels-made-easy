@@ -7,10 +7,13 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
 import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
 import { contentModel } from "@/lib/content-models";
+import { withDownloadName } from "@/lib/saved-video";
+import { YAPPING_RECORDING_MODEL } from "@/lib/yapping-recording";
 import { listGeneratedContent, setGeneratedHidden, updateCarousel, type GeneratedItem } from "@/lib/content.functions";
 import type { LibraryFilter } from "@/lib/mediaplan";
 import { LibraryGrid } from "./LibraryGrid";
 import { HoverVideoThumb } from "./hover-video";
+import { ReadyReelPreview } from "./ReadyReelPreview";
 import { readGeneratedCache, writeGeneratedCache } from "@/lib/generated-cache";
 import { MyContentHeader } from "./MyContentTabs";
 import { isCarouselBackground, parseDoc, type CarouselDoc } from "@/lib/carousel";
@@ -134,6 +137,13 @@ export function MyContent({
     return list.sort((a, b) => b.at - a.at);
   }, [filter, generated, visibleGen, items]);
 
+  const isYappingRecording = (g: GeneratedItem) => g.kind === "video" && g.model === YAPPING_RECORDING_MODEL;
+  const modelLabel = (g: GeneratedItem) => isYappingRecording(g) ? c.yappingRecording : contentModel(g.model).name;
+  const downloadProps = (g: GeneratedItem) => {
+    if (!g.url || !isYappingRecording(g)) return { href: g.url ?? undefined, download: true };
+    const name = /\.webm(?:[?#]|$)/i.test(g.url) ? "xreels-yapping.webm" : "xreels-yapping.mp4";
+    return { href: withDownloadName(g.url, name), download: name };
+  };
   const typeLabel = (g: GeneratedItem) =>
     g.kind === "image" ? c.typeImage : g.kind === "carousel" ? c.typeCarousel : g.kind === "avatar" ? c.typeAvatar : c.typeVideo;
   const resolution = (g: GeneratedItem) => {
@@ -233,7 +243,9 @@ export function MyContent({
         <button type="button" onClick={() => setOpen(g)} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left">
           <span className="relative block h-16 w-12 shrink-0 overflow-hidden rounded-lg bg-muted lg:h-[72px] lg:w-[54px]">
             {g.url ? (
-              g.kind === "image" ? <img src={g.url} alt="" className="size-full object-cover" /> : <HoverVideoThumb src={g.url} />
+              g.kind === "image" ? <img src={g.url} alt="" className="size-full object-cover" />
+                : isYappingRecording(g) ? <ReadyReelPreview src={g.url} controls={false} fit="contain" />
+                : <HoverVideoThumb src={g.url} />
             ) : (
               <Icon className="absolute left-1/2 top-1/2 size-5 -translate-x-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             )}
@@ -243,9 +255,9 @@ export function MyContent({
               <Icon className="size-3" aria-hidden="true" />
               {typeLabel(g)}
             </span>
-            <span className="mt-1 block truncate text-[14px] font-semibold">{g.prompt || contentModel(g.model).name}</span>
+            <span className="mt-1 block truncate text-[14px] font-semibold">{g.prompt || modelLabel(g)}</span>
             <span className="mt-0.5 flex min-w-0 items-center gap-2 text-[12px] text-muted-foreground">
-              <span className="truncate">{[dateText(g.createdAt), contentModel(g.model).name, resolution(g)].filter(Boolean).join(" · ")}</span>
+              <span className="truncate">{[dateText(g.createdAt), isYappingRecording(g) ? "" : modelLabel(g), resolution(g)].filter(Boolean).join(" · ")}</span>
               {statusBadge(g, "lg:hidden")}
             </span>
           </span>
@@ -255,8 +267,7 @@ export function MyContent({
           className={cn(rowBtn, !g.url && "pointer-events-none opacity-50")}
           aria-label={c.download}
           title={c.download}
-          href={g.url ?? undefined}
-          download
+          {...downloadProps(g)}
           aria-disabled={!g.url}
         >
           <Download className="size-4" aria-hidden="true" />
@@ -392,11 +403,13 @@ export function MyContent({
                 <DialogTitle className="text-[14px] font-normal text-muted-foreground">
                   <span title={new Date(open.createdAt).toLocaleString(t.locale)}>{ago(open.createdAt)}</span>
                 </DialogTitle>
-                <div>
-                  <div className="text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">{c.prompt}</div>
-                  <p className="mt-1 whitespace-pre-wrap break-words text-[14px]">{open.prompt}</p>
-                </div>
-                <span className="inline-flex w-fit rounded-full border border-border px-3 py-1 text-[13px] font-semibold">{contentModel(open.model).name}</span>
+                {!isYappingRecording(open) && (
+                  <div>
+                    <div className="text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">{c.prompt}</div>
+                    <p className="mt-1 whitespace-pre-wrap break-words text-[14px]">{open.prompt}</p>
+                  </div>
+                )}
+                <span className="inline-flex w-fit rounded-full border border-border px-3 py-1 text-[13px] font-semibold">{modelLabel(open)}</span>
                 <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[13px]">
                   {resolution(open) ? (<><dt className="text-muted-foreground">{c.quality}</dt><dd>{resolution(open)}</dd></>) : null}
                   {open.aspect ? (<><dt className="text-muted-foreground">{c.aspect}</dt><dd>{open.aspect}</dd></>) : null}
@@ -411,12 +424,13 @@ export function MyContent({
                   ))}
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <button type="button" onClick={useAsRef} className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-foreground px-4 text-[14px] font-semibold text-background">
-                    <ImagePlus className="size-4" aria-hidden="true" /> {c.useAsRef}
-                  </button>
+                  {!isYappingRecording(open) && (
+                    <button type="button" onClick={useAsRef} className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-foreground px-4 text-[14px] font-semibold text-background">
+                      <ImagePlus className="size-4" aria-hidden="true" /> {c.useAsRef}
+                    </button>
+                  )}
                   <a
-                    href={open.url ?? undefined}
-                    download
+                    {...downloadProps(open)}
                     aria-disabled={!open.url}
                     className={cn("inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-border px-4 text-[14px] font-semibold", !open.url && "pointer-events-none opacity-50")}
                   >

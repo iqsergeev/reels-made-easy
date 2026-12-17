@@ -225,8 +225,8 @@ describe("«Подписка»", () => {
   it("показывает новые цены отдельно, без перехода к оплате нового полного доступа", () => {
     subscription({ plan: "demo" });
     const launch = screen.getByTestId("launch-subscriptions");
-    expect(screen.getByTestId("launch-plan-backings")).toHaveTextContent(/1\s690.*Разбор аккаунта/);
-    expect(screen.getByTestId("launch-plan-full")).toHaveTextContent(/Чуть позже.*4\s990.*Япинг/);
+    expect(screen.getByTestId("launch-plan-backings")).toHaveTextContent(/1\s690.*Разбор аккаунта.*Яппинг/);
+    expect(screen.getByTestId("launch-plan-full")).toHaveTextContent(/Чуть позже.*4\s990.*Яппинг/);
     expect(within(launch).queryByRole("button")).toBeNull();
     expect(within(launch).queryByRole("link")).toBeNull();
     expect(screen.getByLabelText("paywall-card")).toBeInTheDocument();

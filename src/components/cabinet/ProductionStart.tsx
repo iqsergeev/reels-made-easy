@@ -50,7 +50,8 @@ export function isEditorKind(kind: string): kind is EditorKind {
 }
 const EDITOR_GROUPS: Record<"images" | "neural", readonly ContentModelGroup[]> = { images: ["image"], neural: ["video"] };
 
-export function isProductionKindOpen(kind: ProductionKind, legacyAccess = false): boolean {
+export function isProductionKindOpen(kind: ProductionKind, legacyAccess = false, yapingAccess = false): boolean {
+  if (kind === "teleprompter") return legacyAccess || yapingAccess;
   if (kind !== "backing" && !legacyAccess) return false;
   if (kind === "neural") return NEURAL_EDITOR_ENABLED;
   if (kind === "carousels") return CAROUSEL_EDITOR_ENABLED;
@@ -72,8 +73,10 @@ export function ProductionKindsGrid({
   onPick,
   waiting = 0,
   legacyAccess = false,
+  yapingAccess = false,
 }: {
   legacyAccess?: boolean;
+  yapingAccess?: boolean;
   onPick: (kind: ProductionKind) => void;
   /** Сколько роликов «Видео с подложкой» ждут проверки. */
   waiting?: number;
@@ -92,9 +95,9 @@ export function ProductionKindsGrid({
         className="mt-2.5 grid grid-cols-2 gap-2.5 auto-rows-fr lg:mt-4 lg:grid-cols-3 lg:gap-3 xl:grid-cols-6"
       >
         {PRODUCTION_KINDS.map((kind) => {
-          const open = isProductionKindOpen(kind, legacyAccess);
+          const open = isProductionKindOpen(kind, legacyAccess, yapingAccess);
           const info = c.kinds[kind];
-          const upcomingYaping = kind === "teleprompter" && !open;
+          const upcomingYaping = kind === "teleprompter" && (yapingAccess || !legacyAccess);
           const title = upcomingYaping ? t.subscriptionPage.launch.yaping : info.title;
           const body = upcomingYaping ? t.subscriptionPage.launch.yapingDescription : info.body;
           return (
@@ -152,8 +155,10 @@ export function ProductionStart({
   onPickTab,
   onOpenMediaplan,
   legacyAccess = false,
+  yapingAccess = false,
 }: {
   legacyAccess?: boolean;
+  yapingAccess?: boolean;
   /** Сколько подтверждённых роликов в готовом контенте (без генераций). */
   readyItems: number;
   waiting?: number;
@@ -181,7 +186,7 @@ export function ProductionStart({
   return (
     <div className="w-full min-w-0" data-testid="production-tab">
       <MyContentHeader active="production" onPick={onPickTab} readyCount={readyItems + visible.length} onOpenMediaplan={onOpenMediaplan} />
-      <ProductionKindsGrid onPick={onPickKind} waiting={waiting ?? 0} legacyAccess={legacyAccess} />
+      <ProductionKindsGrid onPick={onPickKind} waiting={waiting ?? 0} legacyAccess={legacyAccess} yapingAccess={yapingAccess} />
     </div>
   );
 }
@@ -196,8 +201,10 @@ export function ProductionEditor({
   onCreated,
   onOpenChat,
   authorAccounts = [],
+  yapingAccess = false,
 }: {
   kind: EditorKind;
+  yapingAccess?: boolean;
   onBack: () => void;
   onCreated: () => void;
   onOpenChat: () => void;
@@ -207,8 +214,8 @@ export function ProductionEditor({
   if (kind === "teleprompter")
     return (
       <div className="w-full min-w-0" data-testid="production-editor-teleprompter">
-        <ProductionFlowHeader title={t.myContent.kinds.teleprompter.title} onBack={onBack} />
-        <Teleprompter />
+        <ProductionFlowHeader title={yapingAccess ? t.subscriptionPage.launch.yaping : t.myContent.kinds.teleprompter.title} onBack={onBack} />
+        {yapingAccess ? <Teleprompter mode="yaping" onOpenContent={onCreated} /> : <Teleprompter />}
       </div>
     );
   // «Картинки» (1.442): лента с карточкой генерации, результат прямо в ленте.

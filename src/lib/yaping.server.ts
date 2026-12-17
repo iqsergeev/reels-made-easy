@@ -15,9 +15,24 @@ type Niche = {
 type Code = "locked" | "missing-niche" | "busy" | "failed";
 export type YapingResult = { ok: true; script: string } | { ok: false; code: Code };
 
+/** Allow separate authorized accounts to work independently. Space is bounded per process. */
+export function createYapingLimiter(
+  { intervalMs = 45_000, maxActive = 1_000 }: { intervalMs?: number; maxActive?: number } = {},
+) {
+  const nextByAccount = new Map<string, number>();
+  return (userId: string, now = Date.now()): boolean => {
+    for (const [id, next] of nextByAccount) if (next <= now) nextByAccount.delete(id);
+    if (nextByAccount.has(userId) || nextByAccount.size >= maxActive) return false;
+    nextByAccount.set(userId, now + intervalMs);
+    return true;
+  };
+}
+
+export const takeGenerationSlot = createYapingLimiter();
+
 type Dependencies = {
   enabled: boolean;
-  isAdmin: () => Promise<boolean>;
+  canUse: () => Promise<boolean>;
   readProfile: () => Promise<Niche | null>;
   takeSlot: () => boolean;
   writeScript: (instructions: string, input: string) => Promise<string>;
@@ -28,7 +43,7 @@ const clean = (s: string | null, limit: number) => (s ?? "").replace(/\s+/g, " "
 export async function prepareYaping(lang: Lang, deps: Dependencies): Promise<YapingResult> {
   if (!deps.enabled) return { ok: false, code: "locked" };
   try {
-    if (!(await deps.isAdmin())) return { ok: false, code: "locked" };
+    if (!(await deps.canUse())) return { ok: false, code: "locked" };
     const row = await deps.readProfile();
     if (!row) return { ok: false, code: "missing-niche" };
     const fields = {

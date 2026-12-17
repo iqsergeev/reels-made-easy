@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.511",
+    date: "2026-12-17",
+    bullets: {
+      ru: ["В карточке подписки «Подложки» теперь указан Яппинг: сценарий, телесуфлёр и запись видео. Подключение новой подписки пока закрыто."],
+      en: ["The Backing Videos plan now lists Yapping: a script, teleprompter and video recording. The new subscription is not open for purchase yet."],
+    },
+  },
+  {
     version: "1.510",
     date: "2026-12-17",
     bullets: {

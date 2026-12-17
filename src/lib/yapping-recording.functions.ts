@@ -1,0 +1,20 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { YAPPING_RECORDING_MAX_BYTES, YAPPING_RECORDING_MIMES } from "./yapping-recording";
+
+export const beginYappingRecordingUpload = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({
+    id: z.string().uuid(),
+    mime: z.enum(YAPPING_RECORDING_MIMES),
+    size: z.number().int().min(16).max(YAPPING_RECORDING_MAX_BYTES),
+  }).strict().parse(input))
+  .handler(async ({ context, data }) =>
+    (await import("./yapping-recording.server")).beginYappingRecording(context.userId, data));
+
+export const finishYappingRecordingUpload = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).strict().parse(input))
+  .handler(async ({ context, data }) =>
+    (await import("./yapping-recording.server")).finalizeYappingRecording(context.userId, data.id));

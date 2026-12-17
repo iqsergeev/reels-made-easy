@@ -108,6 +108,20 @@ describe("«Цех» → вкладка «Производство» в «Моё
     expect(isProductionKindOpen("neural", true)).toBe(NEURAL_EDITOR_ENABLED);
   });
 
+  it("у подтверждённых «Подложек» открывает Яппинг, не открывая остальные инструменты", () => {
+    const onPick = vi.fn();
+    render(<LangProvider initialLang="ru" initialSource="saved">
+      <ProductionKindsGrid onPick={onPick} legacyAccess={false} yapingAccess />
+    </LangProvider>);
+    const tile = screen.getByTestId("production-kind-teleprompter");
+    expect(tile).toHaveTextContent("Яппинг");
+    expect(tile).not.toHaveAttribute("data-locked");
+    fireEvent.click(tile);
+    expect(onPick).toHaveBeenCalledExactlyOnceWith("teleprompter");
+    expect(screen.getByTestId("production-kind-neural")).toHaveAttribute("data-locked", "true");
+    expect(screen.getByTestId("production-kind-images")).toHaveAttribute("data-locked", "true");
+  });
+
   it("у всех шести плиток одинаковая ширина на телефоне, название перед иллюстрацией на всех экранах", () => {
     render(
       <LangProvider initialLang="ru" initialSource="saved">
@@ -167,7 +181,7 @@ describe("«Цех» → вкладка «Производство» в «Моё
     expect(open).not.toContain('openSection("start")');
     expect(cab).not.toContain("sessionStorage.getItem(PRODUCTION_VIEW_KEY");
     expect(cab).toContain('useState<"grid" | "backing" | EditorKind>("grid")');
-    expect(cab).toContain('(kind === "backing" || isEditorKind(kind)) && isProductionKindOpen(kind, legacyProductionAccess)');
+    expect(cab).toContain('(kind === "backing" || isEditorKind(kind)) && isProductionKindOpen(kind, legacyProductionAccess, yapingAccess)');
     expect(cab).toContain('screen === "start" && isEditorKind(productionView)');
     expect(cab).toContain('onBrand={loaded && screen !== "onboard" ? () => openProduction() : undefined}');
   });
