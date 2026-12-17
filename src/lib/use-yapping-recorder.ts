@@ -158,7 +158,7 @@ export function useYappingRecorder(onComplete: (blob: Blob, autoSave: boolean) =
           return;
         }
         setPhase("idle");
-        const blob = new Blob(session.chunks, { type: mime.split(";", 1)[0] });
+        const blob = new Blob(session.chunks, { type: mime.toLowerCase().startsWith("video/mp4") ? "video/mp4" : "video/webm" });
         onCompleteRef.current(blob, session.autoSave && blob.size <= YAPPING_RECORDING_MAX_BYTES);
       });
       captured.getTracks().forEach((track) => track.addEventListener("ended", () => stop(false), { once: true }));
