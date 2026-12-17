@@ -60,19 +60,24 @@ const real: () => Dependencies = () => ({
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error } = await supabaseAdmin.from("profiles")
       .select("subscription_status,subscription_expires_at,lava_contract_id").eq("user_id", userId).maybeSingle();
-    return error ? null : data;
+    if (error) throw new Error("Production entitlement lookup failed");
+    return data;
   },
   loadPurchase: async (userId, contractId) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error } = await supabaseAdmin.from("verified_production_purchases")
       .select("user_id,contract_id,provider,offer_id").eq("user_id", userId).eq("contract_id", contractId).maybeSingle();
-    return error ? null : data;
+    if (error) throw new Error("Production entitlement lookup failed");
+    return data;
   },
 });
 
 /** Independent of the Yaping rollout: a verified Backings purchase never unlocks Full tools. */
-export async function resolveVerifiedProductionOffer(userId: string, deps = real()): Promise<VerifiedProductionOffer | null> {
+export async function resolveVerifiedProductionOffer(userId: string, deps = real(), strict = false): Promise<VerifiedProductionOffer | null> {
   const configured = configuredOffers(deps.offers);
+  if (strict && ((deps.offers.backings && !configured.backings) || (deps.offers.full && !configured.full))) {
+    throw new Error("Invalid configured production offer");
+  }
   if (!uuid(userId) || (!configured.backings && !configured.full)) return null;
   try {
     const profile = await deps.loadProfile(userId);
@@ -80,7 +85,8 @@ export async function resolveVerifiedProductionOffer(userId: string, deps = real
     if (!profile || !contractId || !hasActiveSubscription(profile, deps.now)) return null;
     const purchase = await deps.loadPurchase(userId, contractId);
     return verifiedProductionOffer(userId, profile, purchase, deps.offers, deps.now);
-  } catch {
+  } catch (error) {
+    if (strict) throw error;
     // Missing verification data is not a paid entitlement.
     return null;
   }

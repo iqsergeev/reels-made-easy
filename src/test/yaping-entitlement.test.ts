@@ -72,6 +72,22 @@ describe("Яппинг: подтверждённая подписка", () => {
       .toEqual({ allowed: false, verifiedOffer: null });
   });
 
+  it("при сбое проверки не считает базовую покупку старой полной подпиской", async () => {
+    const broken = { ...make(), loadPurchase: async () => { throw new Error("DB"); } };
+    await expect(resolveVerifiedProductionOffer(USER, broken, true)).rejects.toThrow("DB");
+    await expect(resolveVerifiedProductionOffer(USER, make(), true)).resolves.toBe("backings");
+    await expect(resolveVerifiedProductionOffer(USER, { ...make(), loadPurchase: async () => null }, true)).resolves.toBeNull();
+  });
+
+  it("проверяет право на полные продукты до постановки нарезки в очередь", () => {
+    const route = readFileSync("src/lib/video-cuts.functions.ts", "utf8").split("export const startVideoCut")[1] ?? "";
+    const gate = route.indexOf("canUseLegacyProduction(context.userId)");
+    expect(gate).toBeGreaterThan(0);
+    expect(gate).toBeLessThan(route.indexOf('.from("video_cut_jobs")'));
+    const endpoint = readFileSync("src/lib/yaping-entitlement.functions.ts", "utf8");
+    expect(endpoint).toContain("canUseLegacyProduction(context.userId)");
+  });
+
   it("не принимает покупку или пользователя из браузера", () => {
     const sql = readFileSync("drizzle/migrations/0098_verified_production_purchases.sql", "utf8");
     expect(sql).toMatch(/ENABLE ROW LEVEL SECURITY/);

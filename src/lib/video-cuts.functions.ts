@@ -77,7 +77,8 @@ export const startVideoCut = createServerFn({ method: "POST" })
     const id = parseYoutubeId(data.url);
     if (!id) return { ok: false, error: "invalid_url" };
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
-    if (!(await canUseVideoCuts(db, context.userId)))
+    const { canUseLegacyProduction } = await import("./production-launch.server");
+    if (!(await canUseVideoCuts(db, context.userId)) || !(await canUseLegacyProduction(context.userId)))
       return { ok: false, error: "subscription_required" };
     const { count: active, error: activeError } = await db
       .from("video_cut_jobs")

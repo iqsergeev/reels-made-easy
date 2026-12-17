@@ -5,5 +5,10 @@ export const getYapingProductionAccess = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { readYapingEntitlement } = await import("./yaping-entitlement.server");
-    return readYapingEntitlement(context.userId);
+    const { canUseLegacyProduction } = await import("./production-launch.server");
+    const [yaping, fullToolsAllowed] = await Promise.all([
+      readYapingEntitlement(context.userId),
+      canUseLegacyProduction(context.userId),
+    ]);
+    return { ...yaping, fullToolsAllowed };
   });
