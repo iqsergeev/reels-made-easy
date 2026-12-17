@@ -9,21 +9,21 @@ describe("landing on phones", () => {
   const slides = readFileSync("src/components/landing/LandingSlides.tsx", "utf8");
   const mobile = styles.split("/* Лендинг на телефоне: один блок - один экран")[1]?.split("/* Галерея на компьютере")[0] ?? "";
 
-  it("shows the OKI title and the content assistant subtitle on the first screen, in both languages", () => {
-    expect(CONTENT.ru.heroTitle).toBe("OKI");
-    expect(CONTENT.ru.heroSub).toBe("контент-ассистент");
-    expect(CONTENT.en.heroTitle).toBe("OKI");
-    expect(CONTENT.en.heroSub).toBe("content assistant");
+  it("leads with the selected phone-video promise in both languages", () => {
+    expect(CONTENT.ru.heroTitle).toBe("Собери Reels из видео, которые уже есть у тебя в телефоне");
+    expect(CONTENT.en.heroTitle).toBe("Turn the videos on your phone into Reels");
+    expect(CONTENT.ru.heroSub).toContain("в одном окне");
+    expect(CONTENT.en.heroSub).toContain("in one place");
     expect(index).toContain("{c.heroTitle}");
     expect(index).toContain("{c.heroSub}");
   });
 
-  it("shows no OKI picture in the hero, only the grey glow, and keeps the Autopilot switch and the start button", () => {
+  it("puts the visual result and a single start action above the fold instead of a static chat", () => {
     expect(index).not.toContain("oki-hero.webp");
     expect(index).not.toContain("cinematic-hero-scene");
-    expect(index).toContain('data-testid="assistant-glow"');
     expect(index).toContain('id="hero-start-button"');
-    expect(index).toContain("<HeroAutopilot />");
+    expect(index).toContain("ReelDemo");
+    expect(index).not.toContain("HeroAutopilot");
     expect(styles).not.toContain("cinematic-hero-scene");
   });
 

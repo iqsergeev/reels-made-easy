@@ -5,7 +5,7 @@ import { CHANGELOG } from "@/lib/changelog";
 // 1.455: прокрутка главной без рывков - тяжёлые и бесконечные эффекты работают только на экране.
 describe("landing scroll smoothness", () => {
   const styles = readFileSync("src/styles.css", "utf8");
-  const index = readFileSync("src/routes/index.tsx", "utf8");
+  const index = readFileSync("src/routes/showcase.tsx", "utf8");
   const face = readFileSync("src/components/landing/OkiLandingFace.tsx", "utf8");
   const assembly = readFileSync("src/components/landing/AssemblyDemo.tsx", "utf8");
   const controls = readFileSync("src/components/landing/PageControls.tsx", "utf8");

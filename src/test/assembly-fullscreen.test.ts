@@ -2,23 +2,14 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { DESKTOP_SCENE, MOBILE_SCENE } from "@/lib/assembly-demo";
 
-describe("landing assembly block is fullscreen", () => {
-  const index = readFileSync("src/routes/index.tsx", "utf8");
-  const styles = readFileSync("src/styles.css", "utf8");
+describe("public examples use the reviewed assembly demo", () => {
+  const index = readFileSync("src/routes/showcase.tsx", "utf8");
   const demo = readFileSync("src/components/landing/AssemblyDemo.tsx", "utf8");
-  const screen = styles.split(".assembly-screen {")[1]?.split(".assembly-screen .assembly-demo {")[0] ?? "";
 
-  it("gives the assembly block its own full-viewport section without side padding", () => {
-    expect(index).toContain('data-assembly-screen="1"');
-    expect(index).toContain('className="assembly-screen"');
-    expect(index).toMatch(/<section className="assembly-screen"[\s\S]*?<AssemblyDemo \/>/);
-    expect(screen).toContain("min-height: 100svh");
-    expect(screen).not.toContain("100dvh");
-    expect(screen).not.toContain("100vh");
-    expect(screen).toContain("padding-top: var(--landing-header-height)");
-    expect(screen).toContain("padding-bottom: var(--landing-cta-height)");
-    expect(screen).toContain("overflow-x: hidden");
-    expect(screen).not.toMatch(/padding-left|padding-right/);
+  it("links to the small comparison without mounting the old batch canvas", () => {
+    expect(index).toContain('href="/#demo"');
+    expect(index).not.toContain("AssemblyDemo");
+    expect(index).not.toMatch(/demoHooks|demoNote|900/);
   });
 
   it("draws the animation without a framed card", () => {

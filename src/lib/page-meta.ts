@@ -5,7 +5,8 @@ export const SITE_ORIGIN = "https://xreels.fun";
 
 export const HOME_OG_IMAGE = `${SITE_ORIGIN}/og-share.png`;
 
-type PageId = "home" | "login" | "register" | "oferta" | "privacy" | "forgot-password" | "reset-password";
+type PageId =
+  "home" | "login" | "register" | "oferta" | "privacy" | "forgot-password" | "reset-password";
 
 export const PAGE_PATH: Record<PageId, string> = {
   home: "/",
@@ -60,10 +61,10 @@ const META: Record<
 > = {
   ru: {
     home: {
-      title: "xReels на проводе - беру на себя всё, что не хочется делать руками",
+      title: "xReels | Собери Reels из видео на телефоне",
       description:
-        "xReels сам разбирает твои видео, пишет хуки и собирает готовые Reels. Снимать и монтировать не нужно.",
-      ogTitle: "xReels на проводе - беру на себя всё, что не хочется делать руками",
+        "OKI предложит хук и сценарий. Поправь текст, собери ролик и добавь его в медиаплан. Всё в одном окне xReels.",
+      ogTitle: "xReels | Собери Reels из видео на телефоне",
     },
     login: {
       title: "Вход - xReels",
@@ -98,10 +99,10 @@ const META: Record<
   },
   en: {
     home: {
-      title: "xReels on the line - I take on everything you don't want to do by hand",
+      title: "xReels | Turn the videos on your phone into Reels",
       description:
-        "xReels sorts your videos, writes hooks and assembles ready Reels. No filming or editing needed.",
-      ogTitle: "xReels on the line - I take on everything you don't want to do by hand",
+        "OKI suggests a hook and a script. Edit the text, build a Reel and add it to your calendar, all in one place.",
+      ogTitle: "xReels | Turn the videos on your phone into Reels",
     },
     login: {
       title: "Sign in - xReels",
@@ -137,8 +138,8 @@ const META: Record<
 };
 
 const HOME_OG_DESCRIPTION: Record<Lang, string> = {
-  ru: "xReels собирает Reels с хуками из твоих подложек. Автопилот публикует в Instagram и TikTok.",
-  en: "xReels builds Reels with hooks from your clips. Autopilot posts to Instagram and TikTok.",
+  ru: "Собери Reels из видео на телефоне. OKI предложит хук, сценарий и описание, а ты выберешь, что оставить.",
+  en: "Turn a phone clip into a Reel. OKI suggests a hook, script and caption. You choose what to keep.",
 };
 
 /** Описание с нарезкой - оставляем, чтобы можно было вернуть флаг. */
@@ -244,10 +245,22 @@ export function langFromHeadMatches(matches: ReadonlyArray<{ loaderData?: unknow
 export function pageHead(
   page: PageId,
   lang: Lang,
-  extra?: { ogImage?: string; noIndex?: boolean; path?: string },
+  extra?: {
+    ogImage?: string;
+    noIndex?: boolean;
+    path?: string;
+    title?: string;
+    description?: string;
+  },
 ) {
-  const meta = META[lang][page];
-  const ogDescription = page === "home" ? homeOgDescription(lang) : meta.description;
+  const defaults = META[lang][page];
+  const meta = {
+    title: extra?.title ?? defaults.title,
+    description: extra?.description ?? defaults.description,
+    ogTitle: extra?.title ?? defaults.ogTitle,
+  };
+  const ogDescription =
+    extra?.description ?? (page === "home" ? homeOgDescription(lang) : meta.description);
   const path = extra?.path ?? PAGE_PATH[page];
   const canonical = siteUrl(path);
   const ogImage = extra?.ogImage ?? HOME_OG_IMAGE;

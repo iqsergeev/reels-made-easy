@@ -169,7 +169,12 @@ function RootComponent() {
     installChunkReload();
   }, []);
   // Клавиатура на телефоне: поле ввода стоит над ней, а не посреди экрана.
-  useVisualViewportVars(useRouterState({ select: (st) => st.location.pathname }));
+  const pathname = useRouterState({ select: (st) => st.location.pathname });
+  useVisualViewportVars(pathname);
+  const { lang } = useLang();
+  useEffect(() => {
+    document.documentElement.lang = fixedLangForPath(pathname) ?? lang;
+  }, [lang, pathname]);
 
   return (
     <QueryClientProvider client={queryClient}>

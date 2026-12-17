@@ -639,4 +639,48 @@
     <changefreq>monthly</changefreq>
     <priority>0.3</priority>
   </url>
+  <url>
+    <loc>https://xreels.fun/products/backing</loc>
+    <changefreq>weekly</changefreq>
+  </url>
+  <url>
+    <loc>https://xreels.fun/products/images</loc>
+    <changefreq>weekly</changefreq>
+  </url>
+  <url>
+    <loc>https://xreels.fun/products/carousels</loc>
+    <changefreq>weekly</changefreq>
+  </url>
+  <url>
+    <loc>https://xreels.fun/products/neural</loc>
+    <changefreq>weekly</changefreq>
+  </url>
+  <url>
+    <loc>https://xreels.fun/products/teleprompter</loc>
+    <changefreq>weekly</changefreq>
+  </url>
+  <url>
+    <loc>https://xreels.fun/products/expert</loc>
+    <changefreq>weekly</changefreq>
+  </url>
+  <url>
+    <loc>https://xreels.fun/products/oki</loc>
+    <changefreq>weekly</changefreq>
+  </url>
+  <url>
+    <loc>https://xreels.fun/products/plan</loc>
+    <changefreq>weekly</changefreq>
+  </url>
+  <url>
+    <loc>https://xreels.fun/products/connections</loc>
+    <changefreq>weekly</changefreq>
+  </url>
+  <url>
+    <loc>https://xreels.fun/products/articles</loc>
+    <changefreq>weekly</changefreq>
+  </url>
+  <url>
+    <loc>https://xreels.fun/showcase</loc>
+    <changefreq>monthly</changefreq>
+  </url>
 </urlset>

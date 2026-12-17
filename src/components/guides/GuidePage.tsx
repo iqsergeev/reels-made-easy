@@ -1,4 +1,7 @@
 import type { ReactNode } from "react";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
+import { Site } from "@/components/landing/site/Site";
+import "@/components/landing/site/reading.css";
 import {
   GUIDES,
   PRODUCT_FAQ,
@@ -37,7 +40,8 @@ const UI: Record<
     howTo: "Пошагово",
     related: "Читай также",
     ctaTitle: "Собери первые ролики бесплатно",
-    ctaText: "Загрузи видео из галереи - xReels напишет хуки под твою нишу и соберёт готовые Reels. Карта не нужна.",
+    ctaText:
+      "Загрузи видео из галереи - xReels напишет хуки под твою нишу и соберёт готовые Reels. Карта не нужна.",
     ctaButton: "Начать бесплатно",
     otherLang: "English",
     allGuides: "Все статьи",
@@ -50,92 +54,58 @@ const UI: Record<
     howTo: "Step by step",
     related: "Read next",
     ctaTitle: "Make your first reels free",
-    ctaText: "Upload videos from your camera roll - xReels writes hooks for your niche and builds ready Reels. No card needed.",
+    ctaText:
+      "Upload videos from your camera roll - xReels writes hooks for your niche and builds ready Reels. No card needed.",
     ctaButton: "Start free",
     otherLang: "Русский",
     allGuides: "All guides",
   },
 };
 
-function Brand() {
-  return (
-    <span className="font-display text-lg font-bold tracking-tight">
-      xReels<span className="text-brand">.</span>
-    </span>
-  );
-}
-
 function Shell({
   lang,
   otherLangHref,
   jsonLd,
+  kind = "article",
   children,
 }: {
   lang: GuideLang;
-  otherLangHref?: string;
+  otherLangHref: string;
   jsonLd: unknown;
+  kind?: "article" | "hub" | "faq";
   children: ReactNode;
 }) {
-  const t = UI[lang];
   return (
-    <div lang={lang} className="min-h-screen overflow-x-hidden bg-background text-foreground">
+    <Site
+      localeLink={{ lang, href: otherLangHref, title: UI[lang].otherLang }}
+      footerDisclaimer={lang === "ru" ? RU_DISCLAIMER : null}
+    >
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldScript(jsonLd) }} />
-      <header className="border-b border-border px-5 py-4">
-        <div className="mx-auto flex max-w-[760px] flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <a href="/" aria-label="xReels">
-            <Brand />
-          </a>
-          <nav className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-            <a className="underline-offset-2 hover:text-foreground hover:underline" href={guidePath(lang)}>
-              {t.hub}
-            </a>
-            <a className="underline-offset-2 hover:text-foreground hover:underline" href={faqPath(lang)}>
-              {t.faq}
-            </a>
-            {otherLangHref ? (
-              <a
-                className="underline-offset-2 hover:text-foreground hover:underline"
-                href={otherLangHref}
-                hrefLang={lang === "en" ? "ru" : "en"}
-              >
-                {t.otherLang}
-              </a>
-            ) : null}
-          </nav>
-        </div>
-      </header>
-      <main className="mx-auto max-w-[760px] break-words px-5 pb-16 pt-8">{children}</main>
-      <footer className="border-t border-border px-5 py-6 text-xs text-muted-foreground">
-        <div className="mx-auto max-w-[760px] space-y-2">
-          <p>
-            <a className="underline underline-offset-2" href="/">
-              xreels.fun
-            </a>
-            {" · "}
-            <a className="underline underline-offset-2" href={guidePath(lang)}>
-              {t.allGuides}
-            </a>
-            {" · "}
-            <a className="underline underline-offset-2" href={faqPath(lang)}>
-              {t.faq}
-            </a>
-          </p>
-          {lang === "ru" ? <p>{RU_DISCLAIMER}</p> : null}
-        </div>
-      </footer>
-    </div>
+      <main lang={lang} className={"wrap reading reading-page-" + kind}>
+        {children}
+      </main>
+    </Site>
   );
 }
 
-function Crumbs({ lang, items }: { lang: GuideLang; items: Array<{ name: string; href?: string }> }) {
+function Crumbs({
+  lang,
+  items,
+}: {
+  lang: GuideLang;
+  items: Array<{ name: string; href?: string }>;
+}) {
   return (
-    <nav aria-label={lang === "en" ? "Breadcrumbs" : "Навигация"} className="text-sm text-muted-foreground">
+    <nav aria-label={lang === "en" ? "Breadcrumbs" : "Навигация"} className="reading-crumbs">
       <ol className="flex flex-wrap items-center gap-x-2 gap-y-1">
         {items.map((it, i) => (
           <li key={it.name} className="flex min-w-0 items-center gap-2">
             {i > 0 ? <span aria-hidden>/</span> : null}
             {it.href ? (
-              <a className="underline-offset-2 hover:text-foreground hover:underline" href={it.href}>
+              <a
+                className="underline-offset-2 hover:text-foreground hover:underline"
+                href={it.href}
+              >
                 {it.name}
               </a>
             ) : (
@@ -150,11 +120,11 @@ function Crumbs({ lang, items }: { lang: GuideLang; items: Array<{ name: string;
 
 function FaqList({ faq, title }: { faq: GuideFaq[]; title?: string }) {
   return (
-    <section className="mt-10">
+    <section className="reading-faq">
       {title ? <h2 className="text-[22px] leading-tight">{title}</h2> : null}
-      <div className="mt-2">
+      <div className="reading-faq-list">
         {faq.map((f) => (
-          <div key={f.q} className="mt-5">
+          <div key={f.q} className="reading-faq-item">
             <h3 className="text-[17px] font-semibold leading-snug">{f.q}</h3>
             <p className="mt-2 leading-relaxed">{f.a}</p>
           </div>
@@ -167,14 +137,11 @@ function FaqList({ faq, title }: { faq: GuideFaq[]; title?: string }) {
 function Cta({ lang }: { lang: GuideLang }) {
   const t = UI[lang];
   return (
-    <aside className="mt-12 rounded-2xl border border-border p-5 sm:p-6">
+    <aside className="reading-cta">
       <p className="text-[20px] font-semibold leading-tight">{t.ctaTitle}</p>
       <p className="mt-2 leading-relaxed text-muted-foreground">{t.ctaText}</p>
-      <a
-        href="/register"
-        className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
-      >
-        {t.ctaButton}
+      <a href="/register" className="cta">
+        {t.ctaButton} <ArrowRight size={18} aria-hidden />
       </a>
     </aside>
   );
@@ -193,7 +160,7 @@ export function GuideArticle({ guide }: { guide: Guide }) {
       otherLangHref={guide.alternate ? guidePath(other, guide.alternate) : guidePath(other)}
       jsonLd={guideJsonLd(guide)}
     >
-      <article>
+      <article className="reading-body">
         <Crumbs
           lang={lang}
           items={[
@@ -202,11 +169,11 @@ export function GuideArticle({ guide }: { guide: Guide }) {
             { name: guide.h1 },
           ]}
         />
-        <h1 className="mt-4 text-[28px] leading-tight sm:text-[34px]">{guide.h1}</h1>
-        <p className="mt-5 text-[17px] leading-relaxed">{guide.lead}</p>
+        <h1 className="reading-title">{guide.h1}</h1>
+        <p className="reading-lead">{guide.lead}</p>
 
         {guide.sections.map((s) => (
-          <section key={s.h} className="mt-9">
+          <section key={s.h} className="reading-section">
             <h2 className="text-[22px] leading-tight">{s.h}</h2>
             {s.p?.map((text, i) => (
               <p key={i} className="mt-3 leading-relaxed">
@@ -224,7 +191,7 @@ export function GuideArticle({ guide }: { guide: Guide }) {
         ))}
 
         {guide.howTo ? (
-          <section className="mt-9">
+          <section className="reading-section">
             <h2 className="text-[22px] leading-tight">{guide.howTo.name}</h2>
             <p className="mt-2 text-sm text-muted-foreground">{t.howTo}</p>
             <ol className="mt-3 list-decimal space-y-3 pl-5 leading-relaxed">
@@ -242,7 +209,7 @@ export function GuideArticle({ guide }: { guide: Guide }) {
         <Cta lang={lang} />
 
         {related.length ? (
-          <section className="mt-12">
+          <section className="reading-related">
             <h2 className="text-[20px] leading-tight">{t.related}</h2>
             <ul className="mt-3 space-y-2">
               {related.map((g) => (
@@ -265,25 +232,25 @@ export function GuidesHub({ lang }: { lang: GuideLang }) {
   const c = HUB_COPY[lang];
   const other: GuideLang = lang === "en" ? "ru" : "en";
   return (
-    <Shell lang={lang} otherLangHref={guidePath(other)} jsonLd={hubJsonLd(lang)}>
+    <Shell lang={lang} otherLangHref={guidePath(other)} jsonLd={hubJsonLd(lang)} kind="hub">
       <Crumbs lang={lang} items={[{ name: t.home, href: "/" }, { name: t.hub }]} />
-      <h1 className="mt-4 text-[28px] leading-tight sm:text-[34px]">{c.h1}</h1>
-      <p className="mt-5 text-[17px] leading-relaxed">{c.lead}</p>
-      <ul className="mt-8 space-y-6">
+      <h1 className="reading-title">{c.h1}</h1>
+      <p className="reading-lead">{c.lead}</p>
+      <ul className="reading-cards">
         {GUIDES[lang].map((g) => (
-          <li key={g.slug}>
+          <li key={g.slug} className="reading-card">
             <h2 className="text-[20px] leading-tight">
-              <a className="underline underline-offset-2" href={guidePath(lang, g.slug)}>
-                {g.h1}
+              <a href={guidePath(lang, g.slug)}>
+                {g.h1} <ArrowUpRight size={20} aria-hidden />
               </a>
             </h2>
             <p className="mt-2 leading-relaxed text-muted-foreground">{g.description}</p>
           </li>
         ))}
-        <li>
+        <li className="reading-card">
           <h2 className="text-[20px] leading-tight">
-            <a className="underline underline-offset-2" href={faqPath(lang)}>
-              {FAQ_COPY[lang].h1}
+            <a href={faqPath(lang)}>
+              {FAQ_COPY[lang].h1} <ArrowUpRight size={20} aria-hidden />
             </a>
           </h2>
           <p className="mt-2 leading-relaxed text-muted-foreground">{FAQ_COPY[lang].description}</p>
@@ -299,24 +266,26 @@ export function ProductFaq({ lang }: { lang: GuideLang }) {
   const c = FAQ_COPY[lang];
   const other: GuideLang = lang === "en" ? "ru" : "en";
   return (
-    <Shell lang={lang} otherLangHref={faqPath(other)} jsonLd={faqJsonLd(lang)}>
+    <Shell lang={lang} otherLangHref={faqPath(other)} jsonLd={faqJsonLd(lang)} kind="faq">
       <Crumbs lang={lang} items={[{ name: t.home, href: "/" }, { name: t.faq }]} />
-      <h1 className="mt-4 text-[28px] leading-tight sm:text-[34px]">{c.h1}</h1>
-      <p className="mt-5 text-[17px] leading-relaxed">{c.lead}</p>
-      <FaqList faq={PRODUCT_FAQ[lang]} />
-      <Cta lang={lang} />
-      <section className="mt-12">
-        <h2 className="text-[20px] leading-tight">{t.allGuides}</h2>
-        <ul className="mt-3 space-y-2">
-          {GUIDES[lang].map((g) => (
-            <li key={g.slug}>
-              <a className="underline underline-offset-2" href={guidePath(lang, g.slug)}>
-                {g.h1}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <h1 className="reading-title">{c.h1}</h1>
+      <p className="reading-lead">{c.lead}</p>
+      <div className="reading-body">
+        <FaqList faq={PRODUCT_FAQ[lang]} />
+        <Cta lang={lang} />
+        <section className="reading-related">
+          <h2 className="text-[20px] leading-tight">{t.allGuides}</h2>
+          <ul className="mt-3 space-y-2">
+            {GUIDES[lang].map((g) => (
+              <li key={g.slug}>
+                <a href={guidePath(lang, g.slug)}>
+                  {g.h1} <ArrowUpRight size={20} aria-hidden />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
     </Shell>
   );
 }
