@@ -8,7 +8,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: { auth: { signInWithOtp: sb.signInWithOtp, verifyOtp: sb.verifyOtp, getUser: vi.fn(), onAuthStateChange: vi.fn() } },
 }));
 
-import { requestEmailCode, verifyEmailCode } from "@/lib/auth";
+import { EMAIL_CODE_WAIT_MS, requestEmailCode, verifyEmailCode } from "@/lib/auth";
 
 beforeEach(() => {
   sb.signInWithOtp.mockReset();
@@ -35,6 +35,27 @@ describe("requestEmailCode", () => {
     });
     const res = await requestEmailCode("a@b.co", "ru");
     expect(res).toEqual({ ok: false, message: "Слишком много попыток, попробуй через минуту" });
+  });
+});
+
+describe("requestEmailCode: slow or failed connection", () => {
+  it("returns an error after the wait limit without retrying", async () => {
+    vi.useFakeTimers();
+    try {
+      sb.signInWithOtp.mockReturnValue(new Promise(() => {}));
+      const pending = requestEmailCode("a@b.co", "ru");
+      await vi.advanceTimersByTimeAsync(EMAIL_CODE_WAIT_MS);
+      await expect(pending).resolves.toMatchObject({ ok: false, message: expect.stringContaining("задерживается") });
+      expect(sb.signInWithOtp).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("handles a rejected request without leaving it pending", async () => {
+    sb.signInWithOtp.mockRejectedValue(new TypeError("fetch failed"));
+    await expect(requestEmailCode("a@b.co", "ru")).resolves.toMatchObject({ ok: false, message: expect.stringContaining("Проверь интернет") });
+    expect(sb.signInWithOtp).toHaveBeenCalledTimes(1);
   });
 });
 
