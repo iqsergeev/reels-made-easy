@@ -680,6 +680,27 @@
       "when": 1795034000097,
       "tag": "0097_oki_usage_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1795034000103,
+      "tag": "0103_daily_scripts",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1795034000104,
+      "tag": "0104_daily_script_scheduler",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1795034000106,
+      "tag": "0106_daily_script_canary_budget",
+      "breakpoints": true
     }
   ]
 }

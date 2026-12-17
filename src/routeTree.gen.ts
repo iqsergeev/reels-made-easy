@@ -50,6 +50,7 @@ import { Route as ApiPublicWorkerCompleteRouteImport } from './routes/api/public
 import { Route as ApiPublicWorkerCutsClaimRouteImport } from './routes/api/public/worker/cuts-claim'
 import { Route as ApiPublicWorkerCutsCompleteRouteImport } from './routes/api/public/worker/cuts-complete'
 import { Route as ApiPublicWorkerCutsFailRouteImport } from './routes/api/public/worker/cuts-fail'
+import { Route as ApiPublicWorkerDailyScriptsRouteImport } from './routes/api/public/worker/daily-scripts'
 import { Route as ApiPublicWorkerFailRouteImport } from './routes/api/public/worker/fail'
 import { Route as ApiPublicWorkerReachClaimAnalysisRouteImport } from './routes/api/public/worker/reach-claim-analysis'
 import { Route as ApiPublicWorkerReachCompleteAnalysisRouteImport } from './routes/api/public/worker/reach-complete-analysis'
@@ -268,6 +269,12 @@ const ApiPublicWorkerCutsFailRoute = ApiPublicWorkerCutsFailRouteImport.update({
   path: '/api/public/worker/cuts-fail',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicWorkerDailyScriptsRoute =
+  ApiPublicWorkerDailyScriptsRouteImport.update({
+    id: '/api/public/worker/daily-scripts',
+    path: '/api/public/worker/daily-scripts',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicWorkerFailRoute = ApiPublicWorkerFailRouteImport.update({
   id: '/api/public/worker/fail',
   path: '/api/public/worker/fail',
@@ -361,6 +368,7 @@ export interface FileRoutesByFullPath {
   '/api/public/worker/cuts-claim': typeof ApiPublicWorkerCutsClaimRoute
   '/api/public/worker/cuts-complete': typeof ApiPublicWorkerCutsCompleteRoute
   '/api/public/worker/cuts-fail': typeof ApiPublicWorkerCutsFailRoute
+  '/api/public/worker/daily-scripts': typeof ApiPublicWorkerDailyScriptsRoute
   '/api/public/worker/fail': typeof ApiPublicWorkerFailRoute
   '/api/public/worker/reach-claim-analysis': typeof ApiPublicWorkerReachClaimAnalysisRoute
   '/api/public/worker/reach-complete-analysis': typeof ApiPublicWorkerReachCompleteAnalysisRoute
@@ -412,6 +420,7 @@ export interface FileRoutesByTo {
   '/api/public/worker/cuts-claim': typeof ApiPublicWorkerCutsClaimRoute
   '/api/public/worker/cuts-complete': typeof ApiPublicWorkerCutsCompleteRoute
   '/api/public/worker/cuts-fail': typeof ApiPublicWorkerCutsFailRoute
+  '/api/public/worker/daily-scripts': typeof ApiPublicWorkerDailyScriptsRoute
   '/api/public/worker/fail': typeof ApiPublicWorkerFailRoute
   '/api/public/worker/reach-claim-analysis': typeof ApiPublicWorkerReachClaimAnalysisRoute
   '/api/public/worker/reach-complete-analysis': typeof ApiPublicWorkerReachCompleteAnalysisRoute
@@ -465,6 +474,7 @@ export interface FileRoutesById {
   '/api/public/worker/cuts-claim': typeof ApiPublicWorkerCutsClaimRoute
   '/api/public/worker/cuts-complete': typeof ApiPublicWorkerCutsCompleteRoute
   '/api/public/worker/cuts-fail': typeof ApiPublicWorkerCutsFailRoute
+  '/api/public/worker/daily-scripts': typeof ApiPublicWorkerDailyScriptsRoute
   '/api/public/worker/fail': typeof ApiPublicWorkerFailRoute
   '/api/public/worker/reach-claim-analysis': typeof ApiPublicWorkerReachClaimAnalysisRoute
   '/api/public/worker/reach-complete-analysis': typeof ApiPublicWorkerReachCompleteAnalysisRoute
@@ -518,6 +528,7 @@ export interface FileRouteTypes {
     | '/api/public/worker/cuts-claim'
     | '/api/public/worker/cuts-complete'
     | '/api/public/worker/cuts-fail'
+    | '/api/public/worker/daily-scripts'
     | '/api/public/worker/fail'
     | '/api/public/worker/reach-claim-analysis'
     | '/api/public/worker/reach-complete-analysis'
@@ -569,6 +580,7 @@ export interface FileRouteTypes {
     | '/api/public/worker/cuts-claim'
     | '/api/public/worker/cuts-complete'
     | '/api/public/worker/cuts-fail'
+    | '/api/public/worker/daily-scripts'
     | '/api/public/worker/fail'
     | '/api/public/worker/reach-claim-analysis'
     | '/api/public/worker/reach-complete-analysis'
@@ -621,6 +633,7 @@ export interface FileRouteTypes {
     | '/api/public/worker/cuts-claim'
     | '/api/public/worker/cuts-complete'
     | '/api/public/worker/cuts-fail'
+    | '/api/public/worker/daily-scripts'
     | '/api/public/worker/fail'
     | '/api/public/worker/reach-claim-analysis'
     | '/api/public/worker/reach-complete-analysis'
@@ -672,6 +685,7 @@ export interface RootRouteChildren {
   ApiPublicWorkerCutsClaimRoute: typeof ApiPublicWorkerCutsClaimRoute
   ApiPublicWorkerCutsCompleteRoute: typeof ApiPublicWorkerCutsCompleteRoute
   ApiPublicWorkerCutsFailRoute: typeof ApiPublicWorkerCutsFailRoute
+  ApiPublicWorkerDailyScriptsRoute: typeof ApiPublicWorkerDailyScriptsRoute
   ApiPublicWorkerFailRoute: typeof ApiPublicWorkerFailRoute
   ApiPublicWorkerReachClaimAnalysisRoute: typeof ApiPublicWorkerReachClaimAnalysisRoute
   ApiPublicWorkerReachCompleteAnalysisRoute: typeof ApiPublicWorkerReachCompleteAnalysisRoute
@@ -972,6 +986,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWorkerCutsFailRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/worker/daily-scripts': {
+      id: '/api/public/worker/daily-scripts'
+      path: '/api/public/worker/daily-scripts'
+      fullPath: '/api/public/worker/daily-scripts'
+      preLoaderRoute: typeof ApiPublicWorkerDailyScriptsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/worker/fail': {
       id: '/api/public/worker/fail'
       path: '/api/public/worker/fail'
@@ -1091,6 +1112,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicWorkerCutsClaimRoute: ApiPublicWorkerCutsClaimRoute,
   ApiPublicWorkerCutsCompleteRoute: ApiPublicWorkerCutsCompleteRoute,
   ApiPublicWorkerCutsFailRoute: ApiPublicWorkerCutsFailRoute,
+  ApiPublicWorkerDailyScriptsRoute: ApiPublicWorkerDailyScriptsRoute,
   ApiPublicWorkerFailRoute: ApiPublicWorkerFailRoute,
   ApiPublicWorkerReachClaimAnalysisRoute:
     ApiPublicWorkerReachClaimAnalysisRoute,
