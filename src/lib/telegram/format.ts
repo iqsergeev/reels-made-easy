@@ -1,4 +1,5 @@
 import { SUBSCRIPTION_PRICE } from "@/lib/plan";
+import { SITE_ORIGIN } from "../site-origin";
 /**
  * Тексты и кнопки для Telegram: те же ответы, что в чате кабинета, только простым текстом.
  * Ссылки помощника [Подписка](cabinet:subscription) превращаются в кнопки под сообщением.
@@ -11,7 +12,7 @@ import { guessDirection, onbVerdict, type OnbState, type OnbStep } from "../onbo
 import { subtypeLabel } from "../niche-label";
 import type { NicheId } from "../cabinet-content";
 
-export const SITE_URL = "https://xreels.fun";
+export const SITE_URL = SITE_ORIGIN;
 /** Лимит Bot API на текст сообщения - 4096, берём с запасом. */
 export const TG_TEXT_MAX = 4000;
 

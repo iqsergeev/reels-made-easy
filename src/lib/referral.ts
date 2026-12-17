@@ -1,7 +1,9 @@
+import { SITE_ORIGIN } from "./site-origin";
+
 /**
  * Реферальная программа: чистые помощники без сети.
  *
- * Ссылка вида https://xreels.fun/?ref=<код>. Код из адреса сохраняем в браузере
+ * Ссылка вида https://xreels.one/?ref=<код>. Код из адреса сохраняем в браузере
  * (localStorage + cookie, REF_TTL_DAYS) до регистрации, потом привязываем к новому
  * аккаунту (claim_referral, миграция 0023). Самореферал и старые аккаунты отсекает база.
  */
@@ -90,6 +92,11 @@ export function clearRefCookie(): string {
 /** Ссылка для приглашения. */
 export function referralLink(origin: string, code: string): string {
   return `${origin.replace(/\/+$/, "")}/?${REF_PARAM}=${encodeURIComponent(code)}`;
+}
+
+/** All newly visible invitations use the canonical site, not the current tab origin. */
+export function canonicalReferralLink(code: string): string {
+  return referralLink(SITE_ORIGIN, code);
 }
 
 /**

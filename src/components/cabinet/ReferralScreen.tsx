@@ -7,7 +7,7 @@ import { useLang } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import {
   formatRub,
-  referralLink,
+  canonicalReferralLink,
   referralShareData,
   referralShareMessage,
   type ReferralHistoryItem,
@@ -67,19 +67,18 @@ function formatDate(iso: string, lang: string): string {
 export type ReferralScreenViewProps = {
   summary: ReferralSummary | null;
   history: ReferralHistoryItem[];
-  origin: string;
   loading?: boolean;
   /** navigator.share есть (обычно телефон). Без него «Поделиться» копирует оффер со ссылкой. */
   canShare?: boolean;
 };
 
 /** Раздел «Пригласи друга»: ссылка, как работает, статистика и начисления. */
-export function ReferralScreenView({ summary, history, origin, loading, canShare }: ReferralScreenViewProps) {
+export function ReferralScreenView({ summary, history, loading, canShare }: ReferralScreenViewProps) {
   const t = useT();
   const { lang } = useLang();
   const r = t.referralPage;
   const [copied, setCopied] = useState<"ok" | "fail" | null>(null);
-  const link = summary ? referralLink(origin, summary.code) : "";
+  const link = summary ? canonicalReferralLink(summary.code) : "";
   const percent = summary?.percent ?? 20;
 
   const copy = async () => {
@@ -278,7 +277,6 @@ export function ReferralScreen() {
     <ReferralScreenView
       summary={summary}
       history={history}
-      origin={typeof window === "undefined" ? "" : window.location.origin}
       loading={loading}
       canShare={canShare}
     />

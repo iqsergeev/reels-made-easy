@@ -1,7 +1,9 @@
 import type { Lang } from "./lang-detect";
 import { YOUTUBE_CUTS_ENABLED } from "@/lib/features";
 
-export const SITE_ORIGIN = "https://xreels.fun";
+import { SITE_ORIGIN } from "./site-origin";
+
+export { SITE_ORIGIN } from "./site-origin";
 
 export const HOME_OG_IMAGE = `${SITE_ORIGIN}/og-share.png`;
 

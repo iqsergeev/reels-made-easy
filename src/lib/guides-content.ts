@@ -286,7 +286,7 @@ const RU_GUIDES: Guide[] = [
       name: "Как собрать Reels в xReels",
       description: "Пять шагов: от регистрации до готовых роликов и автопубликации.",
       steps: [
-        { name: "Зарегистрируйся", text: "Создай аккаунт на xreels.fun. Карта не нужна, первые три ролика собираются бесплатно." },
+        { name: "Зарегистрируйся", text: "Создай аккаунт на xreels.one. Карта не нужна, первые три ролика собираются бесплатно." },
         {
           name: "Расскажи про свою нишу",
           text: "Напиши в чате одной фразой, чем занимаешься, или пройди быструю память. Можно надиктовать голосом.",
@@ -4851,7 +4851,7 @@ const EN_GUIDES: Guide[] = [
       name: "How to build reels in xReels",
       description: "Five steps from sign-up to ready reels and autoposting.",
       steps: [
-        { name: "Sign up", text: "Create an account at xreels.fun. No card needed, your first three reels are free." },
+        { name: "Sign up", text: "Create an account at xreels.one. No card needed, your first three reels are free." },
         { name: "Describe your niche", text: "Tell the chat in one sentence what you do, or take the quick memory. You can dictate by voice." },
         {
           name: "Upload videos from your camera roll",

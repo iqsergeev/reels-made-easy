@@ -23,6 +23,9 @@ describe("auth emails are Russian xReels", () => {
     ];
     for (const html of pages) {
       expect(html).toMatch(cyr);
+      expect(html).toContain('href="https://t.me/xreels_one_support"');
+      expect(html).toContain("@xreels_one_support");
+      expect(html).not.toContain("@trygrowing_support");
       expect(html).not.toMatch(/[—–]/);
       expect(html).toContain("xReels");
       expect(html).not.toMatch(/Reels Made Easy/);
@@ -43,6 +46,15 @@ describe("auth emails are Russian xReels", () => {
       expect(html).not.toMatch(/[—–]/);
     }
     expect(magic).toContain("Твой код для входа");
+  });
+
+  it("shows the new public footer without rewriting a previously issued auth callback", async () => {
+    for (const host of ["xreels.fun", "app.trygrowig.com", "xreels.one"]) {
+      const callback = `https://${host}/auth/verify?token=synthetic`;
+      const html = await render(<MagicLinkEmail siteName="xReels" confirmationUrl={callback} token="482916" />);
+      expect(html).toContain(`href="${callback}"`);
+      expect(html).toContain('href="https://xreels.one"');
+    }
   });
 
   it("without a code the emails fall back to the link only", async () => {

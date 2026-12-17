@@ -12,10 +12,11 @@ import {
   Text,
 } from "@react-email/components";
 import type { ReactNode } from "react";
+import { SITE_ORIGIN } from "../site-origin";
+import { SUPPORT_TELEGRAM_HANDLE, SUPPORT_TELEGRAM_URL } from "../support-contact";
 
 export const BRAND_NAME = "xReels";
-export const BRAND_SITE = "https://xreels.fun";
-export const BRAND_SUPPORT = "@trygrowing_support";
+export const BRAND_SITE = SITE_ORIGIN;
 
 /** Цвета как на сайте: кнопка #d4ff3a, внешний фон письма только #ffffff. */
 export const emailColors = {
@@ -163,7 +164,10 @@ export function BrandEmail({
             </Link>
             .
             <br />
-            Помощь: Telegram {BRAND_SUPPORT}
+            Помощь: Telegram{" "}
+            <Link href={SUPPORT_TELEGRAM_URL} style={{ color: emailColors.muted }}>
+              {SUPPORT_TELEGRAM_HANDLE}
+            </Link>
           </Text>
         </Container>
       </Body>

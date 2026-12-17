@@ -101,7 +101,7 @@ describe("Аккаунт: почта", () => {
     expect(screen.queryByText("Сменить почту")).toBeNull();
     expect(screen.queryByLabelText("Новая почта")).toBeNull();
     const support = screen.getByText(/Сменить почту можно через поддержку/);
-    expect(support.querySelector("a")).toHaveAttribute("href", "https://t.me/trygrowing_support");
+    expect(support.querySelector("a")).toHaveAttribute("href", "https://t.me/xreels_one_support");
     fireEvent.click(screen.getByRole("button", { name: "Подтвердить" }));
     expect(await screen.findByText(/Отправили письмо на a@b\.c/)).toBeInTheDocument();
     expect(srv.request).toHaveBeenCalledWith({ data: { origin: window.location.origin } });
