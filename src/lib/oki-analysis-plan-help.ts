@@ -1,4 +1,4 @@
-import { LAUNCH_SUBSCRIPTION_RUB } from "./production-launch";
+import { INTERNATIONAL_SUBSCRIPTION_PRICE_NOTICE, LAUNCH_SUBSCRIPTION_RUB } from "./production-launch";
 import type { ChatAnalysisLang } from "./chat-account-analysis";
 
 type PublishedOffer = {
@@ -56,15 +56,15 @@ export function okiAnalysisPlanHelp(
   const t = copy[lang];
   if (active) return { intro: t.active, offers: [] };
   if (catalog.mode === "current_subscription") {
-    // Same localized prices as the existing subscription page, not the staging packages.
-    const price = lang === "en" ? "RUB 1,690" : LAUNCH_SUBSCRIPTION_RUB.backings;
     return {
       intro: t.free,
       offers: [
         {
           id: "current_subscription",
           label: t.current,
-          price: `${price} ${t.perMonth}`,
+          price: lang === "en"
+            ? INTERNATIONAL_SUBSCRIPTION_PRICE_NOTICE
+            : `${LAUNCH_SUBSCRIPTION_RUB.backings} ${t.perMonth}`,
           details: t.legacy,
         },
       ],

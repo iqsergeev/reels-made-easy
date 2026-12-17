@@ -7134,7 +7134,7 @@ export const PRODUCT_FAQ: Record<GuideLang, GuideFaq[]> = {
     },
     {
       q: "How much does xReels cost?",
-      a: "Your first three reels are free, no card needed. Basic, priced at RUB 1,690 a month, includes backing videos and Yapping. Sales are not open yet. You don't need your own AI subscription.",
+      a: "Your first three reels are free, no card needed. Basic will include backing videos and Yapping. The price will be available at launch. Sales are not open yet. You don't need your own AI subscription.",
     },
     {
       q: "Do I need to install anything?",

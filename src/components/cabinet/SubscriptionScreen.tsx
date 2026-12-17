@@ -4,7 +4,7 @@ import { useT } from "@/lib/cabinet-i18n";
 import { SUBSCRIPTION_ANCHOR } from "@/lib/profile-sections";
 import type { Plan } from "@/lib/plan";
 import { useLang } from "@/lib/i18n";
-import { FULL_MONTHLY_CREDITS, LAUNCH_SUBSCRIPTION_RUB } from "@/lib/production-launch";
+import { FULL_MONTHLY_CREDITS, INTERNATIONAL_SUBSCRIPTION_PRICE_NOTICE, LAUNCH_SUBSCRIPTION_RUB } from "@/lib/production-launch";
 
 export type SubscriptionScreenProps = {
   plan: Plan;
@@ -91,7 +91,7 @@ function LaunchSubscriptions() {
                 <span className="text-sm font-medium text-muted-foreground">{t.paywall.perMonth}</span>
               </p>
             ) : (
-              <p className="mt-3 text-sm font-semibold">{id === "backings" ? "RUB 1,690" : "RUB 4,990"} · {t.paywall.perMonth}</p>
+              <p className="mt-3 text-sm font-semibold">{INTERNATIONAL_SUBSCRIPTION_PRICE_NOTICE}</p>
             )}
             <ul className="mt-4 list-disc space-y-1 pl-4 text-sm">
               {(id === "backings" ? c.backingsIncludes : [...c.fullIncludes, c.credits(FULL_MONTHLY_CREDITS)])

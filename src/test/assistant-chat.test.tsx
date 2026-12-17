@@ -284,7 +284,7 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     expect(screen.getByTestId("assistant-feed")).not.toHaveTextContent("on our side");
     expect(screen.getByRole("button", { name: "Describe your product" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Help me choose" }));
-    expect(screen.getByRole("region", { name: "Help me choose" })).toHaveTextContent("RUB 1,690 per month");
+    expect(screen.getByRole("region", { name: "Help me choose" })).toHaveTextContent("Price available at launch");
     expect(screen.queryByTestId("paywall-card")).not.toBeInTheDocument();
     expect(ask).not.toHaveBeenCalled();
   });

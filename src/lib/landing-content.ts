@@ -587,7 +587,7 @@ const en: Content = {
     ],
     [
       "What does it cost?",
-      "The first reels are free: sign up and take three finished reels. Basic, priced at RUB 1,690 a month, includes backing videos and Yapping. Sales are not open yet. You don't need your own AI subscription - the hooks are written on our side.",
+      "The first reels are free: sign up and take three finished reels. Basic will include backing videos and Yapping. The price will be available at launch. Sales are not open yet. You don't need your own AI subscription - the hooks are written on our side.",
     ],
     [
       "Do I need to install anything?",
@@ -606,9 +606,9 @@ const en: Content = {
   buyText: "Sign up, drop in videos from your gallery and take the finished reels. No card needed.",
   priceEyebrow: "Pricing",
   oldPrice: "$43.80",
-  price: "RUB 1,690",
+  price: "Price available at launch",
   freePrice: "Free",
-  freeAfter: "Basic, priced at RUB 1,690 a month, will include backing videos and Yapping. Sales are not open yet",
+  freeAfter: "Basic will include backing videos and Yapping. The price will be available at launch",
   freeFormTitle: "Ready to try?",
   freeCta: "Make my first reels",
   freeConsent: ["By signing up you agree to the ", "offer", " and the ", "privacy policy", "."],

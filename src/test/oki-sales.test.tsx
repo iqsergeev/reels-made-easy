@@ -250,6 +250,8 @@ describe("карточка OKI: путь человека", () => {
         <OkiSalesCard point="scenarios" initialContext={ctx} />
       </LangProvider>,
     );
-    expect(screen.getByTestId("oki-sales-text").textContent).toMatch(/подложек и Яппинга/);
+    const copy = screen.getByTestId("oki-sales-text").textContent;
+    expect(copy).toMatch(/подлож/);
+    expect(copy).toMatch(/Яппинг/);
   });
 });

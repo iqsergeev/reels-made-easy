@@ -44,7 +44,7 @@ export function SubscribeBar({
           <div className="text-xs text-muted-foreground">
             <span className="whitespace-nowrap">
               {subscriptionPrice(lang)}
-              {t.subscribeBar.perMonth}
+              {lang === "ru" && t.subscribeBar.perMonth}
             </span>{" "}
           </div>
         </div>
@@ -58,10 +58,10 @@ export function SubscribeBar({
           <span className="min-w-0 text-center">
             {t.subscribeBar.button}
             {/* Цена не рвётся («₽/мес» не уезжает на вторую строку): на 375px вся надпись в одну строку. */}
-            <span className="whitespace-nowrap md:hidden">
+            <span className={cn("md:hidden", lang === "ru" && "whitespace-nowrap")}>
               {" ·\u00A0"}
-              {subscriptionPrice(lang).replaceAll(" ", "\u00A0")}
-              {t.subscribeBar.perMonth}
+              {lang === "ru" ? subscriptionPrice(lang).replaceAll(" ", "\u00A0") : subscriptionPrice(lang)}
+              {lang === "ru" && t.subscribeBar.perMonth}
             </span>
           </span>
         </Button>

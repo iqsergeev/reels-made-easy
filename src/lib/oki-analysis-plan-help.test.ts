@@ -7,7 +7,7 @@ describe("помощь с подпиской после разбора", () => {
       expect.objectContaining({ id: "current_subscription", price: "1 690 ₽ в месяц" }),
     ]);
     expect(okiAnalysisPlanHelp("en", false).offers).toEqual([
-      expect.objectContaining({ id: "current_subscription", price: "RUB 1,690 per month" }),
+      expect.objectContaining({ id: "current_subscription", price: "Price available at launch" }),
     ]);
     expect(okiAnalysisPlanHelp("ru", true)).toEqual({
       intro: expect.stringMatching(/уже активна/u),

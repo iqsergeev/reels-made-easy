@@ -163,14 +163,13 @@ describe("localized helpers", () => {
   it("validation messages follow the language", () => {
     expect(validateNewEmail("bad@", null, "en")).toMatch(/typo/);
   });
-  it("English price uses the foreign offer price", () => {
+  it("English shows no unverified currency quote", () => {
     expect(subscriptionPrice("ru")).toBe("1 690 ₽");
-    expect(subscriptionPrice("en")).toBe("RUB 1,690");
+    expect(subscriptionPrice("en")).toBe("Price available at launch");
     expect(SUBSCRIPTION_PRICE).toBe("1 690 ₽");
   });
   it("subscription checkout names the 1 690 ₽ price", () => {
     expect(ru.paywall.subscribeFor(SUBSCRIPTION_PRICE)).toBe("Оформить подписку за 1 690 ₽");
-    expect(en.paywall.subscribeFor(subscriptionPrice("en"))).toBe("Subscribe for RUB 1,690");
     expect(ru.paywall.includes(3)).toContain("Автопубликация в подключенный аккаунт - отдельно, 600 ₽/мес за аккаунт");
     expect(en.paywall.includes(3)).toContain("Autoposting to a connected account is extra - $7.32/mo per account");
     expect(ru.paywall.includes(3)[0]).toContain("Сборки роликов с хуками из твоих подложек без ограничения по числу сборок");

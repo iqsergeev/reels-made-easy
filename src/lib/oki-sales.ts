@@ -205,7 +205,7 @@ export function salesTeaser(point: SalesPoint, c: SalesContext, lang: Lang = "ru
 
 export function salesDetails(c: SalesContext, lang: Lang = "ru"): string {
   if (lang === "en")
-    return "Basic (RUB 1,690/month): Reels from your footage, account analysis, hooks, scripts and Yapping with a teleprompter and front-camera recording. Sales are not open yet.";
+    return "Basic: Reels from your footage, account analysis, hooks, scripts and Yapping with a teleprompter and front-camera recording. The price will be available at launch. Sales are not open yet.";
   const example = c.hook ? ` Например, «${c.hook}» можно использовать в ролике из своей подложки.` : "";
   return `Память, профиль и сценарии бесплатны и остаются с тобой. «Базовый» (${OKI_PRICE} в месяц): Reels из своих подложек, разбор аккаунта, хуки, сценарии и Яппинг с телесуфлёром и записью на фронтальную камеру. Оплата пока не открыта.${example}`;
 }
