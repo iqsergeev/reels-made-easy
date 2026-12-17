@@ -287,7 +287,7 @@ describe("authenticated read-only checkout availability", () => {
       { LAVA_WEBHOOK_KEY: undefined },
     ]) expect(await readBackingsCheckoutAvailability(ids.owner, authUser, { ...merchantEnv, ...override }, d)).toEqual({ available: false });
     expect(await readBackingsCheckoutAvailability(ids.old, authUser, merchantEnv, d)).toEqual({ available: false });
-    expect(await readBackingsCheckoutAvailability(ids.owner, { ...authUser, email_confirmed_at: undefined }, merchantEnv, d)).toEqual({ available: false });
+    expect(await readBackingsCheckoutAvailability(ids.owner, { id: ids.owner, email: account.email }, merchantEnv, d)).toEqual({ available: false });
     expect(d.loadOffers).not.toHaveBeenCalled();
     expect(d.isEligible).not.toHaveBeenCalled();
   });
