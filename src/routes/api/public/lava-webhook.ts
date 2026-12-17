@@ -9,8 +9,10 @@ export const Route = createFileRoute("/api/public/lava-webhook")({
           const { supabaseAdmin: admin } = await import("@/integrations/supabase/client.server");
           const { loadAddonConfig } = await import("@/lib/account-addons.server");
           const addonConfig = await loadAddonConfig(admin);
+          const { backingsWebhookRouter } = await import("@/lib/verified-backings-adapter.server");
           return await handleLavaWebhook(request, {
             addonOfferName: addonConfig.offerName,
+            reconcileVerified: backingsWebhookRouter(),
             applyAddon: async (addon) => {
               // Доплата за аккаунт (миграция 0039). Без миграции - это не доплата, как раньше.
               const { data, error } = await admin.rpc("apply_lava_addon", {
