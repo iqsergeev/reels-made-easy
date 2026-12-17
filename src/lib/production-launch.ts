@@ -7,4 +7,6 @@ export function hasLegacyProductionAccess(access: { activeLegacy: boolean; admin
 }
 
 export const LAUNCH_SUBSCRIPTION_RUB = { backings: "1 690 ₽", full: "4 990 ₽" } as const;
+/** International checkout prices are not confirmed; never quote a converted RUB amount. */
+export const INTERNATIONAL_SUBSCRIPTION_PRICE_NOTICE = "Price available at launch";
 export const FULL_MONTHLY_CREDITS = 2500;

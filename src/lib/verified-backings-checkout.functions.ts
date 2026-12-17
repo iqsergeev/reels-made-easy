@@ -1,9 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-/** Intentionally not used by the storefront while the real merchant offer/renewal remain unverified. */
+/** State-changing route: explicit confirmation of the Russian monthly terms is required. */
 export const startVerifiedBackingsCheckout = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({
+    locale: z.literal("ru"),
+    recurringConsent: z.literal("basic-rub-1690-monthly-v1"),
+  }).strict().parse(input))
   .handler(async ({ context }) => {
     const { backingsBillingOptions } = await import("./verified-backings-billing.server");
     if (!backingsBillingOptions().canIssue) return { ok: false as const, error: "closed" as const };
@@ -17,6 +22,7 @@ export const startVerifiedBackingsCheckout = createServerFn({ method: "POST" })
 /** Authenticated, per-account, read-only Basic checkout hint: no invoice, URL or secret is returned. */
 export const getVerifiedBackingsCheckoutAvailability = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ locale: z.literal("ru") }).strict().parse(input))
   .handler(async ({ context }) => {
     const { setResponseHeader } = await import("@tanstack/react-start/server");
     setResponseHeader("Cache-Control", "private, no-store");

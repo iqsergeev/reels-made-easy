@@ -109,10 +109,10 @@ describe("cabinet dictionaries", () => {
     expect(ru.calendar.weekdays).toEqual(["П", "В", "С", "Ч", "П", "С", "В"]);
     expect(en.calendar.weekdays).toEqual(["M", "T", "W", "T", "F", "S", "S"]);
     expect(ru.calendar.autopostHint).toBe(
-      "Автопубликация входит в подписку 1 590 ₽ · один аккаунт Instagram",
+      "Автопубликация не входит в «Базовый» · доступ зависит от подписки",
     );
     expect(en.calendar.autopostHint).toBe(
-      "Autoposting is included in the 1,590 ₽ subscription · one Instagram account",
+      "Automatic publishing is not included in Basic · access depends on your subscription",
     );
     expect(Object.keys(en.memes.clips).sort()).toEqual(Object.keys(ru.memes.clips).sort());
   });
@@ -163,14 +163,13 @@ describe("localized helpers", () => {
   it("validation messages follow the language", () => {
     expect(validateNewEmail("bad@", null, "en")).toMatch(/typo/);
   });
-  it("English price uses the foreign offer price", () => {
-    expect(subscriptionPrice("ru")).toBe("1 590 ₽");
-    expect(subscriptionPrice("en")).toBe("$19.40");
-    expect(SUBSCRIPTION_PRICE).toBe("1 590 ₽");
+  it("English shows no unverified currency quote", () => {
+    expect(subscriptionPrice("ru")).toBe("1 690 ₽");
+    expect(subscriptionPrice("en")).toBe("Price available at launch");
+    expect(SUBSCRIPTION_PRICE).toBe("1 690 ₽");
   });
-  it("subscription checkout names the 1 590 ₽ price", () => {
-    expect(ru.paywall.subscribeFor(SUBSCRIPTION_PRICE)).toBe("Оформить подписку за 1 590 ₽");
-    expect(en.paywall.subscribeFor(subscriptionPrice("en"))).toBe("Subscribe for $19.40");
+  it("subscription checkout names the 1 690 ₽ price", () => {
+    expect(ru.paywall.subscribeFor(SUBSCRIPTION_PRICE)).toBe("Оформить подписку за 1 690 ₽");
     expect(ru.paywall.includes(3)).toContain("Автопубликация в подключенный аккаунт - отдельно, 600 ₽/мес за аккаунт");
     expect(en.paywall.includes(3)).toContain("Autoposting to a connected account is extra - $7.32/mo per account");
     expect(ru.paywall.includes(3)[0]).toContain("Сборки роликов с хуками из твоих подложек без ограничения по числу сборок");

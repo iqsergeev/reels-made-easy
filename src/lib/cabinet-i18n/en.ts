@@ -440,7 +440,7 @@ export const en: CabinetDict = {
   referralPage: {
     title: "Invite a friend",
     lead: (p) =>
-      `Share your link. When a friend pays for a subscription for the first time, you get ${p}% of the amount - 318 ₽ from a 1590 ₽ subscription. One reward per friend, renewals don't count.`,
+      `Share your link. When a friend pays for a subscription for the first time, you get ${p}% of the amount. One reward per friend, renewals don't count.`,
     linkLabel: "Your link",
     copy: "Copy",
     copied: "Copied",
@@ -484,12 +484,20 @@ export const en: CabinetDict = {
   subscriptionPage: {
     title: "Subscription",
     launch: {
+      basicOpen: "Basic is available in the Russian version. Full access is coming later.",
+      recurringConsent: "I agree to pay RUB 1,690 and renew automatically at RUB 1,690 per month until canceled. You can cancel renewal in LavaTop.",
+      checkoutButton: "Continue to payment",
+      checkoutBusy: "Preparing payment…",
+      checkoutUncertain: "We couldn’t confirm the invoice status. Check LavaTop or contact support before paying again.",
+      checkoutClosed: "Checkout is currently unavailable for this account. Check your subscription status.",
       title: "New subscriptions",
       pending: "The new plans aren't on sale yet. Existing subscriptions keep their current terms.",
-      backings: "Backing videos",
-      backingsIncludes: ["Turn your own footage into Reels", "Account analysis, hooks and scripts", "Yapping: script, teleprompter and video recording"],
+      backings: "Basic",
+      active: "Subscription active",
+      existingBilling: "Your current subscription keeps its terms. Manage payments with the provider where you subscribed.",
+      backingsIncludes: ["Turn your own footage into Reels", "Account analysis, hooks and scripts", "Yapping: a script, teleprompter and front-camera recording. The video is saved in My Content."],
       full: "Full access",
-      fullIncludes: ["Everything in Backing videos", "AI and avatar video, images, carousels and voiceover", "Yapping: script, teleprompter and video recording"],
+      fullIncludes: ["Everything in Basic", "AI and avatar video, images, carousels and voiceover", "Yapping: a script, teleprompter and front-camera recording. The video is saved in My Content."],
       credits: (n: number) => `${n.toLocaleString("en-US")} monthly credits`,
       later: "Coming soon",
       yaping: "Yapping",
@@ -1855,7 +1863,7 @@ export const en: CabinetDict = {
     slotsDay: (times) => `Slots: ${times}`,
     empty: "No ready reels yet - they'll show up here on their own.",
     emptyAction: "Make reels",
-    autopostHint: "Autoposting is included in the 1,590 ₽ subscription · one Instagram account",
+    autopostHint: "Automatic publishing is not included in Basic · access depends on your subscription",
     autopilot: "publishing autopilot on",
     disconnect: "Disconnect Instagram",
     disconnectError: "Couldn't disconnect Instagram. Try again.",
@@ -2125,10 +2133,10 @@ export const en: CabinetDict = {
 
   subscribeBar: {
     aria: "Subscription",
-    title: "Full access",
+    title: "Basic",
     perMonth: "/mo",
     noWatermark: "",
-    button: "Subscribe",
+    button: "See subscription",
   },
 
   payment: {
@@ -2153,9 +2161,9 @@ export const en: CabinetDict = {
     demoLeft: (n) => (n > 0 ? `${n} demo ${reelWord(n)} left.` : "The demo is used up."),
     accountTitle: "Account",
     toInstagram: "Connect Instagram",
-    toPlan: "Subscribe",
+    toPlan: "See subscription",
     instagramGate: "Instagram is connected in Socials.",
-    planGate: "You can subscribe in the «Subscription» section of the menu.",
+    planGate: "See what Basic includes in the Subscription section of the menu.",
     renewGate: (n) =>
       n > 0 ? `Your plan ends in ${n} ${n === 1 ? "day" : "days"}.` : "Your plan ends today.",
   },

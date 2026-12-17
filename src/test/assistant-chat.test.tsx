@@ -256,10 +256,10 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     fireEvent.click(help);
     expect(help).toHaveAttribute("aria-expanded", "true");
     const panel = screen.getByRole("region", { name: "Помочь выбрать" });
-    expect(panel).toHaveTextContent("Подписка xReels");
-    expect(panel).toHaveTextContent("1 590 ₽ в месяц");
+    expect(panel).toHaveTextContent("Базовый");
+    expect(panel).toHaveTextContent("1 690 ₽ в месяц");
     expect(panel).toHaveTextContent("три черновых хука доступны без подписки");
-    expect(panel).not.toHaveTextContent(/1 ?690|4 ?990|2 ?500/);
+    expect(panel).not.toHaveTextContent(/1 ?590|4 ?990|2 ?500/);
     expect(onOpenSection).not.toHaveBeenCalled();
     expect(onPickSubscription).not.toHaveBeenCalled();
     expect(requestAnalysis).toHaveBeenCalledOnce();
@@ -284,7 +284,7 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     expect(screen.getByTestId("assistant-feed")).not.toHaveTextContent("on our side");
     expect(screen.getByRole("button", { name: "Describe your product" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Help me choose" }));
-    expect(screen.getByRole("region", { name: "Help me choose" })).toHaveTextContent("$19.40 per month");
+    expect(screen.getByRole("region", { name: "Help me choose" })).toHaveTextContent("Price available at launch");
     expect(screen.queryByTestId("paywall-card")).not.toBeInTheDocument();
     expect(ask).not.toHaveBeenCalled();
   });

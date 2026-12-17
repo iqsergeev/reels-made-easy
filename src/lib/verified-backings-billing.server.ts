@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isLavaCheckoutHost } from "./verified-backings-redirect";
 import type { LavaOfferInfo } from "./lava-offer-info.server";
 
 const UUID = z.string().uuid();
@@ -39,7 +40,7 @@ export function backingsBillingOptions(env: Record<string, string | undefined> =
   // either ID invalidates issuance without disabling existing reconciliation.
   const termsReviewed = productId.success && offerId.success &&
     env["LAVA_VERIFIED_BACKINGS_REVIEWED_PAIR"] === productId.data + ":" + offerId.data;
-  const hostValid = /^(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]+$/.test(host);
+  const hostValid = isLavaCheckoutHost(host);
   return {
     requested, enabled: routesReady, sharedProduct,
     legacyProductIds: legacy.flatMap((id) => id.success ? [id.data] : []),

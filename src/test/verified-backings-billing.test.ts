@@ -8,7 +8,7 @@ import { handleLavaWebhook } from "@/lib/lava-webhook.server";
 const id = (n: number) => "11111111-2222-4333-8444-" + String(n).padStart(12, "0");
 const ids = { owner: id(1), old: id(2), addons: id(3), product: id(4), offer: id(5), root: id(6), renewal: id(7), checkout: id(8) };
 const env = {
-  LAVA_BACKINGS_PRODUCT_ID: ids.product, LAVA_BACKINGS_OFFER_ID: ids.offer, LAVA_BACKINGS_PAYMENT_HOST: "pay.example",
+  LAVA_BACKINGS_PRODUCT_ID: ids.product, LAVA_BACKINGS_OFFER_ID: ids.offer, LAVA_BACKINGS_PAYMENT_HOST: "pay.lava.top",
   LAVA_VERIFIED_LEGACY_PRODUCT_IDS: ids.old + "," + ids.addons, LAVA_VERIFIED_BACKINGS_RECONCILE: "1",
   LAVA_VERIFIED_BACKINGS_ISSUE: "1", YAPING_ENABLED: "1",
   LAVA_VERIFIED_BACKINGS_REVIEWED_PAIR: ids.product + ":" + ids.offer,
@@ -22,7 +22,7 @@ const offer = exactBackingsOffer([listing], options)!;
 const account = { id: ids.owner, email: "Owner@Example.com", emailConfirmed: true };
 const createdAt = "2026-12-17T17:00:00Z";
 const expiresAt = "2027-01-16T17:00:00Z";
-const paymentUrl = "https://pay.example/mock-checkout";
+const paymentUrl = "https://pay.lava.top/mock-checkout";
 const invoice = {
   id: ids.root, type: "SUBSCRIPTION_FIRST_INVOICE", datetime: createdAt, status: "COMPLETED",
   buyer: { email: account.email }, product: { name: listing.productTitle, offer: listing.offerName },
@@ -55,12 +55,14 @@ function setupCheckout() {
 describe("closed-by-default checkout configuration", () => {
   it("leaves legacy alone without configuration and requires exact routing and feature flags to issue", () => {
     expect(backingsBillingOptions({})).toMatchObject({ requested: false, enabled: false, canIssue: false });
+    expect(backingsBillingOptions({ ...env, LAVA_BACKINGS_PAYMENT_HOST: "lava.top.example.test" }))
+      .toMatchObject({ enabled: true, canIssue: false });
     expect(backingsBillingOptions({ ...env, LAVA_VERIFIED_BACKINGS_ISSUE: "0" })).toMatchObject({ enabled: true, canIssue: false });
     expect(backingsBillingOptions({ ...env, YAPING_ENABLED: "0" })).toMatchObject({ enabled: true, canIssue: false });
     expect(backingsBillingOptions({ ...env, LAVA_VERIFIED_LEGACY_PRODUCT_IDS: ids.product })).toMatchObject({ requested: true, enabled: false, canIssue: false });
   });
   it("requires the verified product and exactly 1690 RUB monthly; names or a matching numerical price elsewhere are insufficient", () => {
-    expect(offer).toMatchObject({ offerId: ids.offer, productId: ids.product, paymentHost: "pay.example" });
+    expect(offer).toMatchObject({ offerId: ids.offer, productId: ids.product, paymentHost: "pay.lava.top" });
     for (const mismatch of [
       { ...listing, productType: "DIGITAL_PRODUCT" }, { ...listing, offerId: ids.old },
       { ...listing, prices: [{ amount: 1590, currency: "RUB", periodicity: "MONTHLY" }] },
@@ -82,7 +84,7 @@ describe("closed-by-default checkout configuration", () => {
     fetcher.mockResolvedValueOnce(new Response("5xx", { status: 502 }));
     expect(await requestBackingsCheckout(offer, "owner@example.com", "test", fetcher)).toBeNull();
     expect(fetcher).toHaveBeenCalledOnce();
-    fetcher.mockResolvedValueOnce(Response.json({ id: ids.root, status: "new", amountTotal: { amount: 1690, currency: "RUB" }, paymentUrl: "https://pay.example.evil.test/" }));
+    fetcher.mockResolvedValueOnce(Response.json({ id: ids.root, status: "new", amountTotal: { amount: 1690, currency: "RUB" }, paymentUrl: "https://pay.lava.top.evil.test/" }));
     expect(await requestBackingsCheckout(offer, "owner@example.com", "test", fetcher)).toBeNull();
   });
   it("returns the URL only after durable owner-bound contract association", async () => {

@@ -82,7 +82,7 @@ describe("мягкая продажа OKI: тексты", () => {
       expect(text).toMatch(/\?$/);
       if (point !== "limit") {
         expect(text).toContain("Смотри, что я");
-        expect(text).toContain("нужна подписка");
+        expect(text).toContain("Базовый");
       }
     }
   });
@@ -98,8 +98,8 @@ describe("мягкая продажа OKI: тексты", () => {
     expect(text).toContain("бесплатны и остаются с тобой");
     expect(text).toContain(OKI_PRICE);
     expect(text).toContain(ctx.hook);
-    expect(text).toMatch(/публикацию/);
-    expect(text).toMatch(/автопилот/);
+    expect(text).toMatch(/Яппинг/);
+    expect(text).toMatch(/Оплата пока не открыта/);
     expect(salesTextOk(text)).toBe(true);
     expect(text).not.toMatch(/[—–]/);
     expect(text).not.toMatch(/глубже|второй мозг/i);
@@ -250,6 +250,8 @@ describe("карточка OKI: путь человека", () => {
         <OkiSalesCard point="scenarios" initialContext={ctx} />
       </LangProvider>,
     );
-    expect(screen.getByTestId("oki-sales-text").textContent).toMatch(/Снимать сценарии придётся самому/);
+    const copy = screen.getByTestId("oki-sales-text").textContent;
+    expect(copy).toMatch(/подлож/);
+    expect(copy).toMatch(/Яппинг/);
   });
 });
