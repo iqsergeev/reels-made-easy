@@ -31,6 +31,10 @@ export const AUTH_COPY = {
     emailTypo: "Похоже, в адресе почты опечатка",
     code: {
       title: "Введи код из письма",
+      confirmLink: "Вход в xReels",
+      confirmLinkLead: "Подтверди, что хочешь войти по ссылке из письма.",
+      confirmLinkButton: "Подтвердить вход",
+      linkConnection: "Не удалось подтвердить вход. Если кабинет не открылся, запроси новый код.",
       lead: (email: string) =>
         `Мы отправили код на ${email}. Он действует недолго. Письма нет - проверь «Спам».`,
       label: "Код из письма",
@@ -78,6 +82,10 @@ export const AUTH_COPY = {
     emailTypo: "That email address looks like a typo",
     code: {
       title: "Enter the code from the email",
+      confirmLink: "Sign in to xReels",
+      confirmLinkLead: "Confirm you want to sign in using the link in your email.",
+      confirmLinkButton: "Confirm sign-in",
+      linkConnection: "Could not confirm sign-in. If the dashboard did not open, request a new code.",
       lead: (email: string) =>
         `We sent a code to ${email}. It works for a short time. No email - check Spam.`,
       label: "Code from the email",
