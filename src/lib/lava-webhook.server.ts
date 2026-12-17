@@ -92,6 +92,8 @@ type Dependencies = {
   webhookKey?: string | undefined;
   apiKey?: string | undefined;
   fetchInvoice: typeof fetch;
+  /** Optional new checkout router: run only after secret and bounded envelope verification. */
+  reconcileVerified?: ((raw: unknown, eventType: string) => Promise<Response | null>) | undefined;
   apply: (update: SubscriptionUpdate) => Promise<string | null>;
   /**
    * Доплата за аккаунт: ищет событие среди своих контрактов доплат. 'not_addon' - это не доплата,
@@ -125,6 +127,10 @@ export async function handleLavaWebhook(request: Request, deps: Dependencies): P
   if (!type.success) return new Response("Invalid event", { status: 400 });
   const name = type.data.eventType ?? type.data.event_type;
   if (!name) return new Response("Missing event type", { status: 400 });
+  if (type.data.eventType && type.data.event_type && type.data.eventType !== type.data.event_type)
+    return new Response("Conflicting event type", { status: 400 });
+  const handled = await deps.reconcileVerified?.(raw, name);
+  if (handled) return handled;
   if (!["payment.success", "subscription.recurring.payment.success", "subscription.cancelled"].includes(name)) {
     return new Response("Ignored", { status: 200 });
   }
