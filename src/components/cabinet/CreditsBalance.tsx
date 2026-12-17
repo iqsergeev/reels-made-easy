@@ -144,19 +144,27 @@ export function CreditsBalance({ onOpenSubscription, className }: { onOpenSubscr
   const [credits, setCredits] = useState<CreditsSummary | null>(null);
   const [error, setError] = useState(false);
   const [open, setOpen] = useState(false);
+  const [hidden, setHidden] = useState(false);
   const load = useCallback(() => {
     getMyCredits()
       .then((res) => {
         if (res.ok) {
+          setHidden(false);
           setCredits(res.credits);
           setError(false);
-        } else setError(true);
+        } else if (res.hidden) {
+          setCredits(null);
+          setHidden(true);
+        } else {
+          setError(true);
+        }
       })
       .catch(() => setError(true));
   }, []);
   useEffect(() => {
     load();
   }, [load]);
+  if (hidden) return null;
   return (
     <CreditsBalanceView
       credits={credits}

@@ -29,6 +29,12 @@ export const createLavaInvoice = createServerFn({ method: "POST" })
     const apiKey = process.env["LAVA_API_KEY"];
     if (!apiKey) return { ok: false as const, error: "Оплата временно недоступна" };
     const subscription = data.kind === "subscription";
+    if (subscription && process.env["XREELS_BILLING_V2_RELEASE_MODE"] === "sandbox") {
+      const { resolveAppBillingRelease } = await import("./billing-v2-release.server");
+      const decision = await resolveAppBillingRelease({ email: data.email });
+      if (decision.kind !== "legacy")
+        return { ok: false as const, error: "Оплата временно недоступна" };
+    }
     // СБП lava.top принимает только для разовых покупок - подписку им не оформить.
     if (subscription && !isSubscriptionPayMethod(data.method)) {
       return { ok: false as const, error: "Подписку можно оплатить только картой" };

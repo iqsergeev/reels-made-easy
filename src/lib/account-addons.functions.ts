@@ -25,6 +25,12 @@ export const startAddonCheckout = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => inputSchema.parse(d))
   .handler(async ({ data, context }) => {
+    if (process.env["XREELS_BILLING_V2_RELEASE_MODE"] === "sandbox") {
+      const { resolveAppBillingRelease } = await import("./billing-v2-release.server");
+      const decision = await resolveAppBillingRelease({ userId: context.userId });
+      if (decision.kind !== "legacy")
+        return { ok: false as const, error: "Оплата временно недоступна" };
+    }
     const { supabaseAdmin: admin } = await import("@/integrations/supabase/client.server");
     const { loadAddonConfig, loadAddonRows, isAddonOwner } =
       await import("./account-addons.server");
