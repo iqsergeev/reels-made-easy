@@ -22,14 +22,14 @@ const make = () => ({
   loadPurchase: vi.fn(async () => purchase),
 });
 
-describe("Япинг: подтверждённая подписка", () => {
-  it("открывает Япинг у «Подложек» и у полного доступа", async () => {
+describe("Яппинг: подтверждённая подписка", () => {
+  it("открывает Яппинг у «Подложек» и у полного доступа", async () => {
     expect(await readYapingEntitlement(USER, make())).toEqual({ allowed: true, verifiedOffer: "backings" });
     expect(await readYapingEntitlement(USER, { ...make(), loadPurchase: async () => ({ ...purchase, offer_id: OFFER_FULL }) }))
       .toEqual({ allowed: true, verifiedOffer: "full" });
   });
 
-  it("определяет Фулл/Подложки независимо от выключенного Япинга и не делает админ-проверку", async () => {
+  it("определяет Фулл/Подложки независимо от выключенного Яппинга и не делает админ-проверку", async () => {
     const deps = { ...make(), enabled: false };
     expect(await readYapingEntitlement(USER, deps)).toEqual({ allowed: false, verifiedOffer: "backings" });
     expect(await resolveVerifiedProductionOffer(USER, deps)).toBe("backings");
@@ -41,7 +41,7 @@ describe("Япинг: подтверждённая подписка", () => {
       .toEqual({ allowed: false, verifiedOffer: null });
   });
 
-  it("старый админ-пилот не открывает Япинг подписчикам, если запуск не разрешён", async () => {
+  it("старый админ-пилот не открывает Яппинг подписчикам, если запуск не разрешён", async () => {
     const deps = { ...make(), enabled: false, pilotEnabled: true };
     expect(await readYapingEntitlement(USER, deps)).toEqual({ allowed: false, verifiedOffer: "backings" });
     expect(await readYapingEntitlement(USER, { ...deps, isAdmin: async () => true }))

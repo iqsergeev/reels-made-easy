@@ -108,13 +108,13 @@ describe("«Цех» → вкладка «Производство» в «Моё
     expect(isProductionKindOpen("neural", true)).toBe(NEURAL_EDITOR_ENABLED);
   });
 
-  it("у подтверждённых «Подложек» открывает Япинг, не открывая остальные инструменты", () => {
+  it("у подтверждённых «Подложек» открывает Яппинг, не открывая остальные инструменты", () => {
     const onPick = vi.fn();
     render(<LangProvider initialLang="ru" initialSource="saved">
       <ProductionKindsGrid onPick={onPick} legacyAccess={false} yapingAccess />
     </LangProvider>);
     const tile = screen.getByTestId("production-kind-teleprompter");
-    expect(tile).toHaveTextContent("Япинг");
+    expect(tile).toHaveTextContent("Яппинг");
     expect(tile).not.toHaveAttribute("data-locked");
     fireEvent.click(tile);
     expect(onPick).toHaveBeenCalledExactlyOnceWith("teleprompter");

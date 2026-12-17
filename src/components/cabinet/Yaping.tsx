@@ -9,7 +9,7 @@ const Reader = lazy(() => import("./SpeechReader"));
 
 const copy = {
   ru: {
-    title: "Япинг",
+    title: "Яппинг",
     label: "Сценарий и телесуфлёр",
     headline: "Говори в кадре. Текст на экране.",
     lead: "xReels напишет короткий сценарий по твоей нише. Просто открой его и начни читать.",
@@ -21,13 +21,13 @@ const copy = {
     allText: "Весь текст",
     pending: "Пишу сценарий…",
     opening: "Открываю телесуфлёр…",
-    locked: "Япинг пока недоступен для этого аккаунта.",
+    locked: "Яппинг пока недоступен для этого аккаунта.",
     "missing-niche": "В памяти пока нет ниши. Если у тебя есть разбор аккаунта, сначала добавь его в память.",
     busy: "Сценарий уже готовится или только что был запрошен. Попробуй чуть позже.",
     failed: "Не получилось написать сценарий. Попробуй ещё раз.",
   },
   en: {
-    title: "Yaping",
+    title: "Yapping",
     label: "Script and teleprompter",
     headline: "Speak to camera. The script is on screen.",
     lead: "xReels writes a short script for your niche. Open it and start reading.",
@@ -39,7 +39,7 @@ const copy = {
     allText: "Full script",
     pending: "Writing the script…",
     opening: "Opening the teleprompter…",
-    locked: "Yaping is not available for this account yet.",
+    locked: "Yapping is not available for this account yet.",
     "missing-niche": "No saved niche yet. If you have an account analysis, add it to your saved context first.",
     busy: "A script is already being prepared or was just requested. Try again in a bit.",
     failed: "Couldn't write the script. Try again.",
