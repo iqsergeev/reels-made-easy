@@ -80,7 +80,7 @@ describe("Яппинг: подтверждённая подписка", () => {
   });
 
   it("проверяет право на полные продукты до постановки нарезки в очередь", () => {
-    const route = readFileSync("src/lib/video-cuts.functions.ts", "utf8").split("export const startVideoCut")[1];
+    const route = readFileSync("src/lib/video-cuts.functions.ts", "utf8").split("export const startVideoCut")[1] ?? "";
     const gate = route.indexOf("canUseLegacyProduction(context.userId)");
     expect(gate).toBeGreaterThan(0);
     expect(gate).toBeLessThan(route.indexOf('.from("video_cut_jobs")'));
