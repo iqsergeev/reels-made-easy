@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.508",
+    date: "2026-12-17",
+    bullets: {
+      ru: ["Новые реферальные ссылки ведут на xreels.one. В кабинете обновился контакт поддержки."],
+      en: ["New referral links point to xreels.one. The support contact in the dashboard has been updated."],
+    },
+  },
+  {
     version: "1.506",
     date: "2026-12-17",
     bullets: {

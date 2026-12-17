@@ -27,10 +27,10 @@ afterEach(cleanup);
 
 describe("«Пригласи друга»", () => {
   it("new user: link, copy, 20% explanation, zero stats and an empty history", () => {
-    wrap(<ReferralScreenView summary={fresh} history={[]} origin="https://xreels.fun" />);
+    wrap(<ReferralScreenView summary={fresh} history={[]} />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Пригласи друга");
     const input = screen.getByTestId("referral-link") as HTMLInputElement;
-    expect(input.value).toBe("https://xreels.fun/?ref=abcd1234");
+    expect(input.value).toBe("https://xreels.one/?ref=abcd1234");
     expect(input).toHaveAttribute("readonly");
     expect(input.className).toMatch(/text-\[16px\]/);
     expect(screen.getByRole("button", { name: "Скопировать" })).toBeInTheDocument();
@@ -47,7 +47,7 @@ describe("«Пригласи друга»", () => {
       "Доступные начисления выплачиваются вручную. Чтобы получить их, напиши администратору.",
     );
     const admin = screen.getByRole("link", { name: "Написать администратору" });
-    expect(admin).toHaveAttribute("href", "https://t.me/trygrowing_support");
+    expect(admin).toHaveAttribute("href", "https://t.me/xreels_one_support");
     expect(screen.queryByText(/появятся позже/)).toBeNull();
     const text = document.body.textContent ?? "";
     expect(text).not.toMatch(/—|партия/i);
@@ -58,7 +58,6 @@ describe("«Пригласи друга»", () => {
       <ReferralScreenView
         summary={{ ...fresh, clicks: 5, invited: 2, paid: 1, hold: 318, earned: 318 }}
         history={[{ at: "2026-11-20T10:00:00Z", amount: 318, payment: 1590, friend: "iq***@gmail.com", status: "hold", holdUntil: "2026-12-04T10:00:00Z" }]}
-        origin="https://xreels.fun"
         canShare
       />,
     );
@@ -74,38 +73,38 @@ describe("«Пригласи друга»", () => {
   it("copies the link", async () => {
     const writeText = vi.fn(async () => undefined);
     Object.assign(navigator, { clipboard: { writeText } });
-    wrap(<ReferralScreenView summary={fresh} history={[]} origin="https://xreels.fun" />);
+    wrap(<ReferralScreenView summary={fresh} history={[]} />);
     fireEvent.click(screen.getByRole("button", { name: "Скопировать" }));
-    expect(writeText).toHaveBeenCalledWith("https://xreels.fun/?ref=abcd1234");
+    expect(writeText).toHaveBeenCalledWith("https://xreels.one/?ref=abcd1234");
     expect(await screen.findByRole("button", { name: "Скопировано" })).toBeInTheDocument();
   });
 
   it("shares the offer in text and the link only in url", async () => {
     const shareFn = vi.fn(async (_d: ShareData) => undefined);
     Object.assign(navigator, { share: shareFn, canShare: () => true });
-    wrap(<ReferralScreenView summary={fresh} history={[]} origin="https://xreels.fun" canShare />);
+    wrap(<ReferralScreenView summary={fresh} history={[]} canShare />);
     fireEvent.click(screen.getByRole("button", { name: "Поделиться" }));
     await vi.waitFor(() => expect(shareFn).toHaveBeenCalledOnce());
     const data = shareFn.mock.calls[0]![0];
-    expect(data.url).toBe("https://xreels.fun/?ref=abcd1234");
+    expect(data.url).toBe("https://xreels.one/?ref=abcd1234");
     expect(data.title).toBeUndefined();
     expect(data.text).toMatch(/^Я делаю Reels в xReels/);
     expect(data.text).toMatch(/направление/);
-    expect(data.text).not.toMatch(/https?:|xreels\.fun|—|партия|ниш|42|14×3|скидк|бонус/i);
+    expect(data.text).not.toMatch(/https?:|xreels\.one|—|партия|ниш|42|14×3|скидк|бонус/i);
     Object.assign(navigator, { share: undefined, canShare: undefined });
   });
 
   it("without share copies the offer with the link, «Скопировать» copies only the link", async () => {
     const writeText = vi.fn(async (_s: string) => undefined);
     Object.assign(navigator, { clipboard: { writeText }, share: undefined });
-    wrap(<ReferralScreenView summary={fresh} history={[]} origin="https://xreels.fun" />);
+    wrap(<ReferralScreenView summary={fresh} history={[]} />);
     fireEvent.click(screen.getByRole("button", { name: "Поделиться" }));
     expect(await screen.findByTestId("referral-share-copied")).toHaveTextContent(/скопировано/);
     const msg = writeText.mock.calls[0]![0];
-    expect(msg).toMatch(/^Я делаю Reels[\s\S]*Попробуй по моей ссылке:\nhttps:\/\/xreels\.fun\/\?ref=abcd1234$/);
-    expect(msg.match(/xreels\.fun/g)).toHaveLength(1);
+    expect(msg).toMatch(/^Я делаю Reels[\s\S]*Попробуй по моей ссылке:\nhttps:\/\/xreels\.one\/\?ref=abcd1234$/);
+    expect(msg.match(/xreels\.one/g)).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Скопировать" }));
-    expect(writeText).toHaveBeenLastCalledWith("https://xreels.fun/?ref=abcd1234");
+    expect(writeText).toHaveBeenLastCalledWith("https://xreels.one/?ref=abcd1234");
   });
 
   it("closing the share sheet does not copy anything", async () => {
@@ -114,7 +113,7 @@ describe("«Пригласи друга»", () => {
       throw Object.assign(new Error("cancel"), { name: "AbortError" });
     });
     Object.assign(navigator, { clipboard: { writeText }, share: shareFn, canShare: () => true });
-    wrap(<ReferralScreenView summary={fresh} history={[]} origin="https://xreels.fun" canShare />);
+    wrap(<ReferralScreenView summary={fresh} history={[]} canShare />);
     fireEvent.click(screen.getByRole("button", { name: "Поделиться" }));
     await vi.waitFor(() => expect(shareFn).toHaveBeenCalledOnce());
     expect(writeText).not.toHaveBeenCalled();
@@ -126,7 +125,7 @@ describe("«Пригласи друга»", () => {
     wrap(
       <>
         <InviteFriendButton onClick={onClick} active />
-        <ReferralScreenView summary={fresh} history={[]} origin="https://xreels.fun" />
+        <ReferralScreenView summary={fresh} history={[]} />
       </>,
       "en",
     );

@@ -93,6 +93,8 @@ describe("referral guide", () => {
     expect(g).toMatch(/Баланс нельзя вывести/);
     expect(g).toMatch(/оплатить только свою подписку/);
     expect(g).toMatch(/администратору/);
+    expect(g).toContain("Telegram @xreels_one_support");
+    expect(g).not.toContain("@trygrowing_support");
     expect(g).not.toMatch(/пока нет|появятся позже/);
   });
 });

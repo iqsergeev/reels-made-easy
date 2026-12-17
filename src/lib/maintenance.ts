@@ -1,3 +1,5 @@
+import { SITE_HOST } from "./site-origin";
+
 /**
  * Режим обслуживания и офлайн-заглушка (1.327).
  * Флаг лежит в public.app_settings.key = 'maintenance' (миграция 0074), читается через
@@ -52,8 +54,8 @@ export function shouldShowMaintenance(opts: {
   return opts.enabled && !opts.isAdmin && !isMaintenanceExemptPath(opts.pathname);
 }
 
-/** Service worker регистрируем только на боевом домене: не в dev и не в превью редактора. */
-export const SW_HOSTS = ["xreels.one", "www.xreels.one", "xreels.fun", "www.xreels.fun", "app.xreels.fun"] as const;
+/** Existing installed PWAs keep working during migration. Do not add preview hosts. */
+export const SW_HOSTS = [SITE_HOST, `www.${SITE_HOST}`, "xreels.fun", "www.xreels.fun", "app.xreels.fun"] as const;
 export const SW_URL = "/sw.js";
 
 export function shouldRegisterServiceWorker(opts: { prod: boolean; hostname: string }): boolean {

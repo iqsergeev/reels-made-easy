@@ -13,10 +13,10 @@ function allText(doc: LegalDoc): string {
 }
 
 describe("юридические документы", () => {
-  it.each(DOCS)("%s: основной домен xreels.fun, без старого xreels.one", (_n, doc) => {
+  it.each(DOCS)("%s: основной домен xreels.one, без старого xreels.fun", (_n, doc) => {
     const text = allText(doc);
-    expect(text).not.toContain("xreels.one");
-    expect(text).toContain("xreels.fun");
+    expect(text).not.toContain("xreels.fun");
+    expect(text).toContain("xreels.one");
   });
 
   it.each(DOCS)("%s: только короткий дефис, без длинного тире", (_n, doc) => {

@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 const saveLocale = vi.fn();
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("@/lib/auth", () => ({
-  currentEmail: vi.fn(async () => "iqsergeev+menu1@gmail.com"),
+  currentEmail: vi.fn(async () => "xreels-qa+menu1@example.test"),
   signOut: vi.fn(),
   saveLocale: (l: string) => saveLocale(l),
 }));
@@ -38,8 +38,8 @@ async function open() {
 
 describe("profile name", () => {
   it("takes the part before @ and +tag in caps", () => {
-    expect(profileName("iqsergeev+menu1@gmail.com")).toBe("IQSERGEEV");
-    expect(profileInitial("anna@x.ru")).toBe("A");
+    expect(profileName("xreels-qa+menu1@example.test")).toBe("XREELS-QA");
+    expect(profileInitial("alpha@example.test")).toBe("A");
     expect(profileInitial(null)).toBe("-");
   });
 });
@@ -47,9 +47,9 @@ describe("profile name", () => {
 describe("ProfileMenu", () => {
   it("shows avatar letter, name in caps and grey email in the block", async () => {
     wrap();
-    expect(await screen.findByText("IQSERGEEV")).toBeTruthy();
-    expect(screen.getByText("iqsergeev+menu1@gmail.com")).toBeTruthy();
-    expect(screen.getByTestId("profile-menu-trigger").textContent).toContain("I");
+    expect(await screen.findByText("XREELS-QA")).toBeTruthy();
+    expect(screen.getByText("xreels-qa+menu1@example.test")).toBeTruthy();
+    expect(screen.getByTestId("profile-menu-trigger").textContent).toContain("X");
   });
 
   it("lists the agreed items in order and opens sections", async () => {
@@ -82,7 +82,7 @@ describe("ProfileMenu", () => {
     const fns = wrap({ variant: "avatar" });
     const trigger = screen.getByTestId("profile-avatar-header");
     expect(screen.queryByTestId("profile-menu-trigger")).toBeNull();
-    await waitFor(() => expect(trigger.textContent).toBe("I"));
+    await waitFor(() => expect(trigger.textContent).toBe("X"));
     trigger.focus();
     fireEvent.keyDown(trigger, { key: "Enter" });
     await screen.findByTestId("profile-menu");
@@ -125,7 +125,7 @@ describe("ProfileMenu", () => {
     expect(screen.queryByTestId("profile-menu-support-list")).toBeNull();
     fireEvent.click(screen.getByTestId("profile-menu-support"));
     expect(await screen.findByTestId("profile-menu-support-list")).toBeTruthy();
-    expect(screen.getByTestId("profile-menu-support-chat").getAttribute("href")).toMatch(/^https:\/\/t\.me\//);
+    expect(screen.getByTestId("profile-menu-support-chat")).toHaveAttribute("href", "https://t.me/xreels_one_support");
     // Номер версии подгружается отдельно (список изменений не в первом чанке кабинета).
     await waitFor(() => expect(screen.getByTestId("profile-menu-about").textContent).toMatch(/ · v1\.\d+$/));
     fireEvent.click(screen.getByTestId("profile-menu-documents"));
