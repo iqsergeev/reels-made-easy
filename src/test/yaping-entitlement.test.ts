@@ -1,0 +1,83 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it, vi } from "vitest";
+import { readYapingEntitlement, resolveVerifiedProductionOffer, verifiedProductionOffer } from "@/lib/yaping-entitlement.server";
+
+const USER = "00000000-0000-0000-0000-000000000001";
+const OFFER_BACKINGS = "00000000-0000-0000-0000-000000000002";
+const OFFER_FULL = "00000000-0000-0000-0000-000000000003";
+const CONTRACT = "00000000-0000-0000-0000-000000000004";
+const OTHER = "00000000-0000-0000-0000-000000000005";
+const profile = { subscription_status: "active", subscription_expires_at: "2027-01-17T00:00:00Z", lava_contract_id: CONTRACT };
+const purchase = { user_id: USER, contract_id: CONTRACT, provider: "lava", offer_id: OFFER_BACKINGS };
+const now = Date.parse("2026-12-17T17:00:00Z");
+const offers = { backings: OFFER_BACKINGS, full: OFFER_FULL };
+
+const make = () => ({
+  enabled: true,
+  pilotEnabled: false,
+  now,
+  offers,
+  isAdmin: vi.fn(async () => false),
+  loadProfile: vi.fn(async () => profile),
+  loadPurchase: vi.fn(async () => purchase),
+});
+
+describe("Япинг: подтверждённая подписка", () => {
+  it("открывает Япинг у «Подложек» и у полного доступа", async () => {
+    expect(await readYapingEntitlement(USER, make())).toEqual({ allowed: true, verifiedOffer: "backings" });
+    expect(await readYapingEntitlement(USER, { ...make(), loadPurchase: async () => ({ ...purchase, offer_id: OFFER_FULL }) }))
+      .toEqual({ allowed: true, verifiedOffer: "full" });
+  });
+
+  it("определяет Фулл/Подложки независимо от выключенного Япинга и не делает админ-проверку", async () => {
+    const deps = { ...make(), enabled: false };
+    expect(await readYapingEntitlement(USER, deps)).toEqual({ allowed: false, verifiedOffer: "backings" });
+    expect(await resolveVerifiedProductionOffer(USER, deps)).toBe("backings");
+    expect(deps.isAdmin).not.toHaveBeenCalled();
+  });
+
+  it("действующая старая оплата без проверенной новой покупки не даёт доступ", async () => {
+    expect(await readYapingEntitlement(USER, { ...make(), loadPurchase: async () => null }))
+      .toEqual({ allowed: false, verifiedOffer: null });
+  });
+
+  it("старый админ-пилот не открывает Япинг подписчикам, если запуск не разрешён", async () => {
+    const deps = { ...make(), enabled: false, pilotEnabled: true };
+    expect(await readYapingEntitlement(USER, deps)).toEqual({ allowed: false, verifiedOffer: "backings" });
+    expect(await readYapingEntitlement(USER, { ...deps, isAdmin: async () => true }))
+      .toEqual({ allowed: true, verifiedOffer: "backings" });
+  });
+
+  it("доверяет только своему последнему контракту с правильным оффером", () => {
+    for (const row of [null, { ...purchase, user_id: OTHER }, { ...purchase, contract_id: OTHER },
+      { ...purchase, offer_id: OTHER }, { ...purchase, provider: "unknown" }, { ...purchase, offer_id: "1690" }]) {
+      expect(verifiedProductionOffer(USER, profile, row, offers, now)).toBeNull();
+    }
+    expect(verifiedProductionOffer(USER, profile, purchase, { backings: OFFER_BACKINGS, full: OFFER_BACKINGS }, now)).toBeNull();
+  });
+
+  it("не открывает отменённую/истёкшую подписку и не смотрит старый счёт", async () => {
+    for (const candidate of [{ ...profile, subscription_status: "cancelled" }, { ...profile, subscription_expires_at: "2026-12-16T00:00:00Z" }]) {
+      const deps = { ...make(), loadProfile: vi.fn(async () => candidate) };
+      expect(await readYapingEntitlement(USER, deps)).toEqual({ allowed: false, verifiedOffer: null });
+      expect(deps.loadPurchase).not.toHaveBeenCalled();
+    }
+  });
+
+  it("отсутствие оффера, миграции или базы не выдаёт доступ", async () => {
+    const unconfigured = { ...make(), offers: {} };
+    expect(await readYapingEntitlement(USER, unconfigured)).toEqual({ allowed: false, verifiedOffer: null });
+    expect(unconfigured.loadProfile).not.toHaveBeenCalled();
+    expect(await readYapingEntitlement(USER, { ...make(), loadPurchase: async () => { throw new Error("DB"); } }))
+      .toEqual({ allowed: false, verifiedOffer: null });
+  });
+
+  it("не принимает покупку или пользователя из браузера", () => {
+    const sql = readFileSync("drizzle/migrations/0098_verified_production_purchases.sql", "utf8");
+    expect(sql).toMatch(/ENABLE ROW LEVEL SECURITY/);
+    expect(sql).toMatch(/REVOKE ALL ON TABLE .* FROM PUBLIC, anon, authenticated/);
+    const source = readFileSync("src/lib/yaping-entitlement.functions.ts", "utf8");
+    expect(source).toContain("readYapingEntitlement(context.userId)");
+    expect(source).not.toMatch(/inputValidator|\.insert\(/);
+  });
+});

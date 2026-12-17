@@ -487,7 +487,7 @@ export const en: CabinetDict = {
       title: "New subscriptions",
       pending: "The new plans aren't on sale yet. Existing subscriptions keep their current terms.",
       backings: "Backing videos",
-      backingsIncludes: ["Turn your own footage into Reels", "Account analysis, hooks and scripts"],
+      backingsIncludes: ["Turn your own footage into Reels", "Account analysis, hooks and scripts", "Yaping: scripts in the teleprompter"],
       full: "Full access",
       fullIncludes: ["Everything in Backing videos", "AI and avatar video, images, carousels and voiceover", "Yaping: scripts in the teleprompter"],
       credits: (n: number) => `${n.toLocaleString("en-US")} monthly credits`,

@@ -9,10 +9,11 @@ import { loadModuleKey } from "./module-keys.server";
 
 export type AvatarGate = "subscription" | null;
 
-export type AvatarGateDeps = { isPaid: (u: string) => Promise<boolean>; isAdmin: (u: string) => Promise<boolean> };
+export type AvatarGateDeps = { isPaid: (u: string) => Promise<boolean>; isAdmin: (u: string) => Promise<boolean>; onlyBackings?: (u: string) => Promise<boolean> };
 
 const realDeps: AvatarGateDeps = {
   isPaid: async (u) => (await import("./unpack.server")).loadUnpackPaid(u),
+  onlyBackings: async (u) => (await (await import("./yaping-entitlement.server")).resolveVerifiedProductionOffer(u)) === "backings",
   isAdmin: async (u) => {
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -27,6 +28,7 @@ const realDeps: AvatarGateDeps = {
 /** Генерация только для подписки и админов - проверка на сервере. */
 export async function checkAvatarAccess(userId: string, deps: AvatarGateDeps = realDeps): Promise<AvatarGate> {
   if (await deps.isAdmin(userId)) return null;
+  if (await deps.onlyBackings?.(userId)) return "subscription";
   return (await deps.isPaid(userId)) ? null : "subscription";
 }
 

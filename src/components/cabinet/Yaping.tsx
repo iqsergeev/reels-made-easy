@@ -1,6 +1,8 @@
 import { lazy, Suspense, useRef, useState } from "react";
+import { FileText, ScanText, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLang } from "@/lib/i18n";
+import { speechSeconds } from "@/lib/teleprompter";
 import { prepareYapingScript } from "@/lib/yaping.functions";
 
 const Reader = lazy(() => import("./SpeechReader"));
@@ -8,36 +10,51 @@ const Reader = lazy(() => import("./SpeechReader"));
 const copy = {
   ru: {
     title: "Япинг",
-    lead: "Сценарий по твоей нише. Ничего заполнять не нужно.",
+    label: "Сценарий и телесуфлёр",
+    headline: "Говори в кадре. Текст на экране.",
+    lead: "xReels напишет короткий сценарий по твоей нише. Просто открой его и начни читать.",
     start: "Подготовить сценарий",
+    hint: "Без брифа, записи и доступа к камере.",
     another: "Новый сценарий",
+    ready: "Сценарий готов",
+    seconds: "сек. чтения",
+    allText: "Весь текст",
     pending: "Пишу сценарий…",
     opening: "Открываю телесуфлёр…",
-    locked: "Япинг будет чуть позже.",
+    locked: "Япинг пока недоступен для этого аккаунта.",
     "missing-niche": "В памяти пока нет ниши. Если у тебя есть разбор аккаунта, сначала добавь его в память.",
     busy: "Сценарий уже готовится или только что был запрошен. Попробуй чуть позже.",
     failed: "Не получилось написать сценарий. Попробуй ещё раз.",
   },
   en: {
     title: "Yaping",
-    lead: "A script for your niche, without a brief to fill out.",
+    label: "Script and teleprompter",
+    headline: "Speak to camera. The script is on screen.",
+    lead: "xReels writes a short script for your niche. Open it and start reading.",
     start: "Write a script",
+    hint: "No brief, recording, or camera access.",
     another: "New script",
+    ready: "Your script is ready",
+    seconds: "sec reading time",
+    allText: "Full script",
     pending: "Writing the script…",
     opening: "Opening the teleprompter…",
-    locked: "Yaping is coming later.",
+    locked: "Yaping is not available for this account yet.",
     "missing-niche": "No saved niche yet. If you have an account analysis, add it to your saved context first.",
     busy: "A script is already being prepared or was just requested. Try again in a bit.",
     failed: "Couldn't write the script. Try again.",
   },
 } as const;
 
-export function Yaping() {
+/** Optional initial text is used in an isolated, local UI fixture, never from the URL. */
+export function Yaping({ initialScript }: { initialScript?: string | undefined } = {}) {
   const { lang } = useLang();
   const t = copy[lang];
   const sequence = useRef(0);
   const inFlight = useRef(false);
-  const [script, setScript] = useState<{ text: string; id: number } | null>(null);
+  const [script, setScript] = useState<{ text: string; id: number } | null>(
+    initialScript ? { text: initialScript, id: 0 } : null,
+  );
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -59,17 +76,42 @@ export function Yaping() {
   }
 
   return (
-    <section className="mx-auto grid w-full max-w-[740px] min-w-0 gap-4 rounded-[22px] border border-border bg-card p-4 sm:p-6" aria-label={t.title}>
-      <p className="text-sm text-muted-foreground">{t.lead}</p>
-      {script && (
-        <Suspense fallback={<div role="status">{t.opening}</div>}>
-          <Reader key={script.id} script={script.text} lang={lang} cameraEnabled={false} />
-        </Suspense>
+    <section className="mx-auto grid w-full max-w-[740px] min-w-0 gap-4" aria-label={t.title}>
+      {script ? (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+            <p className="font-semibold">{t.ready}</p>
+            <span className="rounded-full border border-border bg-card px-3 py-1 text-xs text-muted-foreground tabular-nums">≈ {speechSeconds(script.text)} {t.seconds}</span>
+          </div>
+          <Suspense fallback={<div role="status">{t.opening}</div>}>
+            <Reader key={script.id} script={script.text} lang={lang} cameraEnabled={false} />
+          </Suspense>
+          <details className="rounded-2xl border border-border bg-card">
+            <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">
+              <FileText className="mr-2 inline size-4" aria-hidden="true" />{t.allText}
+            </summary>
+            <p className="whitespace-pre-wrap break-words px-4 pb-4 text-sm leading-relaxed">{script.text}</p>
+          </details>
+        </>
+      ) : (
+        <div className="rounded-[22px] border border-border bg-card p-5 sm:p-8">
+          <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+            <ScanText className="size-4" aria-hidden="true" />{t.label}
+          </div>
+          <h2 className="mt-4 max-w-[19ch] text-[28px] font-bold leading-[1.07] tracking-tight sm:text-[38px]">{t.headline}</h2>
+          <p className="mt-3 max-w-[43ch] text-sm leading-relaxed text-muted-foreground sm:text-base">{t.lead}</p>
+          <Button type="button" onClick={() => void generate()} disabled={pending} className="mt-6 h-12 w-full rounded-full bg-peach text-base font-semibold text-peach-foreground hover:bg-peach hover:brightness-105 sm:w-auto sm:px-6">
+            <Sparkles className="size-4" aria-hidden="true" />{pending ? t.pending : t.start}
+          </Button>
+          <p className="mt-3 text-xs text-muted-foreground">{t.hint}</p>
+        </div>
       )}
-      <Button type="button" onClick={() => void generate()} disabled={pending} variant={script ? "outline" : "default"} className="h-12 w-full rounded-full">
-        {pending ? t.pending : script ? t.another : t.start}
-      </Button>
-      {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
+      {script && (
+        <Button type="button" onClick={() => void generate()} disabled={pending} variant="outline" className="h-12 w-full rounded-full">
+          {pending ? t.pending : t.another}
+        </Button>
+      )}
+      {message && <p role="status" className="rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">{message}</p>}
     </section>
   );
 }

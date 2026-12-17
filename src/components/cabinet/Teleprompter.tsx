@@ -22,8 +22,8 @@ const copy = {
 } as const;
 
 /** Только текущее окно. Ничего не сохраняем в браузере, не передаём в URL или модели. */
-export function Teleprompter() {
-  return import.meta.env["VITE_YAPING_PILOT_ENABLED"] === "1" ? <Yaping /> : <ManualTeleprompter />;
+export function Teleprompter({ mode }: { mode?: "yaping" } = {}) {
+  return mode === "yaping" || import.meta.env["VITE_YAPING_PILOT_ENABLED"] === "1" ? <Yaping /> : <ManualTeleprompter />;
 }
 
 function ManualTeleprompter() {

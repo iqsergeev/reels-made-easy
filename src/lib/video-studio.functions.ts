@@ -25,6 +25,8 @@ export const expandVideoPrompt = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const fallback = { ok: true as const, ai: false, reply: "", prompt: data.prompt };
     try {
+      const { canUseLegacyProduction } = await import("./production-launch.server");
+      if (!(await canUseLegacyProduction(context.userId))) return fallback;
       const { checkOkiAccess } = await import("./oki-gate.server");
       if ((await checkOkiAccess(context.userId)) !== null) return fallback;
       const day = new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);

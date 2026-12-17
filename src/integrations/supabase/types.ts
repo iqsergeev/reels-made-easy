@@ -164,6 +164,30 @@ export type Database = {
         }
         Relationships: []
       }
+      verified_production_purchases: {
+        Row: {
+          contract_id: string
+          user_id: string
+          provider: string
+          offer_id: string
+          verified_at: string
+        }
+        Insert: {
+          contract_id: string
+          user_id: string
+          provider: string
+          offer_id: string
+          verified_at?: string
+        }
+        Update: {
+          contract_id?: string
+          user_id?: string
+          provider?: string
+          offer_id?: string
+          verified_at?: string
+        }
+        Relationships: []
+      }
       app_settings: {
         Row: {
           key: string

@@ -201,6 +201,7 @@ import {
   type FunnelState,
 } from "@/lib/new-user-funnel";
 import { hasLegacyProductionAccess } from "@/lib/production-launch";
+import { getYapingProductionAccess } from "@/lib/yaping-entitlement.functions";
 import { currentPlan, DEMO_REELS, SUBSCRIPTION_PRICE, type Plan } from "@/lib/plan";
 import { startAddonCheckout } from "@/lib/account-addons.functions";
 import type { PublishAccess } from "@/lib/account-addons";
@@ -577,6 +578,7 @@ function CabinetPage() {
   );
   const [autopilotReelTypeEditable, setAutopilotReelTypeEditable] = useState<boolean | null>(null);
   const [progress, setProgress] = useState(0);
+  const userIdRef = useRef<string | null>(null);
   const [realPlan, setPlan] = useState<Plan>("demo");
   /** Флаги доступа с сервера (0028): охватные ролики и функции владельца. */
   const [features, setFeatures] = useState<UserFeatures>(NO_FEATURES);
@@ -593,7 +595,16 @@ function CabinetPage() {
   /** Что видит кабинет: в режиме просмотра - как обычный пользователь (данные и права не меняются). */
   const shown = effectiveFeatures(features, viewAsActive ? viewAs : "off");
   const plan: Plan = viewAsActive && viewAs === "user-nosub" ? "demo" : realPlan;
-  const legacyProductionAccess = hasLegacyProductionAccess({ activeLegacy: plan === "active", admin: shown.admin });
+  const [productionEntitlement, setProductionEntitlement] = useState<{
+    userId: string; allowed: boolean; verifiedOffer: "backings" | "full" | null;
+  } | null>(null);
+  const ownProductionEntitlement = !viewAsActive && productionEntitlement?.userId === userIdRef.current
+    ? productionEntitlement : null;
+  const yapingAccess = (realPlan === "active" || features.admin) && Boolean(ownProductionEntitlement?.allowed);
+  const legacyProductionAccess = hasLegacyProductionAccess({
+    activeLegacy: plan === "active" && ownProductionEntitlement?.verifiedOffer !== "backings",
+    admin: shown.admin,
+  });
   const [email, setEmail] = useState<string | null>(null);
   const [payment, setPayment] = useState<PaymentState>("none");
   /** Последняя готовая партия: её ролики показываем на экране «done». */
@@ -695,7 +706,6 @@ function CabinetPage() {
   }, [loaded, galleryAutopilot, autopilotPending]);
   /** Воронка нового пользователя (7 шагов): шаг и подложки, переживают перезагрузку. */
   const [funnel, setFunnel] = useState<FunnelState>(FUNNEL_START);
-  const userIdRef = useRef<string | null>(null);
   const backingStore = useBackingLibrary(studioSeen, { lang });
   /** Заготовки «Цеха» читаются или собираются (сообщает сам экран «Цеха»). */
   const [workshopWorking, setWorkshopWorking] = useState(false);
@@ -2302,7 +2312,7 @@ function CabinetPage() {
   const openCapability = (route: CapabilityRoute) => {
     if (route.type === "kind") {
       openProduction();
-      if (isProductionKindOpen(route.kind, legacyProductionAccess)) setProductionView(route.kind);
+      if (isProductionKindOpen(route.kind, legacyProductionAccess, yapingAccess)) setProductionView(route.kind);
     } else if (route.type === "module") {
       const q = new URLSearchParams(window.location.search);
       if (legacyProductionAccess) q.set("module", route.module);
@@ -2401,6 +2411,21 @@ function CabinetPage() {
   /** «Цех» с шагами 1-2-3: подложки → заготовки → сборка. Подложки тогда живут внутри блока, не сверху. */
   /** Вход в «Цех»: сетка продуктов вместо шагов, пока продукт не выбран (1.166). */
   /** Сколько роликов ждут проверки: метка на вкладке «С подложкой». */
+  const loadYapingProductionAccess = useServerFn(getYapingProductionAccess);
+  useEffect(() => {
+    const userId = userIdRef.current;
+    if (!loaded || !userId || viewAsActive || (realPlan !== "active" && !features.admin)) return;
+    if (screen !== "start" && screen !== "chat") return;
+    let current = true;
+    void loadYapingProductionAccess()
+      .then((access) => {
+        if (current && userIdRef.current === userId) setProductionEntitlement({ userId, ...access });
+      })
+      .catch(() => {
+        if (current && userIdRef.current === userId) setProductionEntitlement(null);
+      });
+    return () => { current = false; };
+  }, [loaded, screen, realPlan, features.admin, viewAsActive, loadYapingProductionAccess]);
   const workshopWaitingCount =
     workshopWaitingHint ??
     calendarItems.filter((it) => it.approved === false && it.kind === "regular" && Boolean(it.url)).length;
@@ -2412,11 +2437,11 @@ function CabinetPage() {
   /** «Производство» без выбранного вида: сетка «Что создаём?» вместо шагов (1.438). Нарезка и прочие экраны - сразу шаги. */
   const productionGrid =
     effectiveStudioKind === "regular" && loaded && !cabinetClosed && screen === "start" && (productionView === "grid" ||
-      (isEditorKind(productionView) && !isProductionKindOpen(productionView, legacyProductionAccess)));
+      (isEditorKind(productionView) && !isProductionKindOpen(productionView, legacyProductionAccess, yapingAccess)));
   /** Открытый редактор в «Производстве», включая телесуфлёр. */
   const productionEditor =
     effectiveStudioKind === "regular" && loaded && !cabinetClosed && screen === "start" && isEditorKind(productionView) &&
-      isProductionKindOpen(productionView, legacyProductionAccess)
+      isProductionKindOpen(productionView, legacyProductionAccess, yapingAccess)
       ? productionView
       : null;
   // И на «start», и на «done» (после сборки «Цех» открывается экраном «done»).
@@ -3243,8 +3268,9 @@ function CabinetPage() {
                             readyItems={approvedItems.length}
                             waiting={workshopWaitingCount}
                             legacyAccess={legacyProductionAccess}
+                            yapingAccess={yapingAccess}
                             onPickKind={(kind: ProductionKind) => {
-                              if ((kind === "backing" || isEditorKind(kind)) && isProductionKindOpen(kind, legacyProductionAccess)) {
+                              if ((kind === "backing" || isEditorKind(kind)) && isProductionKindOpen(kind, legacyProductionAccess, yapingAccess)) {
                                 setProductionView(kind);
                                 window.scrollTo({ top: 0 });
                               }
@@ -3260,6 +3286,7 @@ function CabinetPage() {
                           <ProductionEditor
                             key={userIdRef.current ?? "loading"}
                             kind={productionEditor}
+                            yapingAccess={yapingAccess}
                             authorAccounts={socialAccounts}
                             onBack={() => {
                               setProductionView("grid");
