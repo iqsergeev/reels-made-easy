@@ -20,6 +20,7 @@ vi.mock("@/lib/auth", () => ({
   hasSession: vi.fn(async () => false),
   requestEmailCode: vi.fn(async () => ({ ok: true })),
   verifyEmailCode: vi.fn(async () => ({ ok: true })),
+  verifyEmailLinkHash: vi.fn(async () => ({ ok: true })),
   validateEmail: (email: string) =>
     !email.trim()
       ? "Введи почту"
@@ -254,5 +255,42 @@ describe("ссылка с кодом /auth/verify", () => {
     await waitFor(() => expect(authLib.verifyEmailCode).toHaveBeenCalledWith("user@example.com", "12345678", "ru"));
     await waitFor(() => expect(leave).toHaveBeenCalled());
     leave.mockRestore();
+  });
+});
+
+describe("canonical email link confirmation", () => {
+  const hash = "ab".repeat(28);
+  it("scrubs the fragment on load and waits for a deliberate confirmation before verification", async () => {
+    const leave = vi.spyOn(credentials, "leaveToCabinet").mockImplementation(() => undefined as never);
+    window.history.replaceState(null, "", "/auth/verify#token_hash=" + hash);
+    vi.mocked(authLib.verifyEmailLinkHash).mockClear();
+    try {
+      wrap(<AuthForm mode="signin" verifyLink />);
+      const confirm = screen.getByRole("button", { name: "Подтвердить вход" });
+      expect(window.location.hash).toBe("");
+      expect(authLib.verifyEmailLinkHash).not.toHaveBeenCalled();
+      expect(authLib.verifyEmailCode).not.toHaveBeenCalled();
+      expect(document.body.textContent).not.toContain(hash);
+      fireEvent.click(confirm);
+      await waitFor(() => expect(leave).toHaveBeenCalledOnce());
+      expect(authLib.verifyEmailLinkHash).toHaveBeenCalledExactlyOnceWith(hash, "ru");
+    } finally {
+      leave.mockRestore();
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
+  it("does not accept a token hash in the query, or a redirect in the fragment", () => {
+    vi.mocked(authLib.verifyEmailLinkHash).mockClear();
+    window.history.replaceState(null, "", "/auth/verify?token_hash=" + hash + "#token_hash=" + hash + "&redirect_to=https://example.com");
+    try {
+      wrap(<AuthForm mode="signin" verifyLink />);
+      expect(screen.queryByRole("button", { name: "Подтвердить вход" })).toBeNull();
+      expect(authLib.verifyEmailLinkHash).not.toHaveBeenCalled();
+      expect(window.location.hash).toBe("");
+      expect(window.location.search).toBe("");
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
   });
 });

@@ -10,11 +10,12 @@ import {
   requestEmailCode,
   validateEmail,
   verifyEmailCode,
+  verifyEmailLinkHash,
 } from "@/lib/auth";
 import { authCopy } from "@/lib/auth-copy";
 import { EMAIL_CODE_MAX_LENGTH, cleanCode, isCompleteCode, resendSecondsLeft } from "@/lib/auth-code";
 import { isLinkExpired } from "@/lib/auth-return";
-import { VERIFY_PATH, parseVerifyLink } from "@/lib/auth-verify-link";
+import { VERIFY_PATH, parseVerifyLink, parseVerifyTokenHash } from "@/lib/auth-verify-link";
 import { useLang } from "@/lib/i18n";
 import { leaveToCabinet } from "@/lib/credentials";
 
@@ -41,10 +42,15 @@ export function AuthForm({ mode, verifyLink = false }: { mode: Mode; verifyLink?
   const [busy, setBusy] = useState(false);
   const [sentAt, setSentAt] = useState(0);
   const [now, setNow] = useState(0);
+  const [confirmingLink, setConfirmingLink] = useState(false);
+  const linkHash = useRef<string | null>(null);
+  const canonicalLinkOpened = useRef(false);
+  const linkSubmitting = useRef(false);
 
   // Уже вошёл (например, пришёл по ссылке «Войти» с лендинга) - сразу в кабинет,
   // а не на форму входа, которая выглядит как «сессия слетела».
   useEffect(() => {
+    if (verifyLink && (canonicalLinkOpened.current || parseVerifyTokenHash(window.location.hash))) return;
     let alive = true;
     void hasSession().then((signedIn) => {
       if (alive && signedIn) void navigate({ to: "/cabinet", replace: true });
@@ -52,7 +58,7 @@ export function AuthForm({ mode, verifyLink = false }: { mode: Mode; verifyLink?
     return () => {
       alive = false;
     };
-  }, [navigate]);
+  }, [navigate, verifyLink]);
 
   // Пришли по устаревшей ссылке из письма: говорим об этом, а не показываем молча пустую форму.
   useEffect(() => {
@@ -67,8 +73,15 @@ export function AuthForm({ mode, verifyLink = false }: { mode: Mode; verifyLink?
   useEffect(() => {
     if (!verifyLink || verifyStarted.current) return;
     verifyStarted.current = true;
+    const tokenHash = parseVerifyTokenHash(window.location.hash);
     const link = parseVerifyLink(window.location.search);
     window.history.replaceState(window.history.state, "", VERIFY_PATH);
+    if (tokenHash) {
+      canonicalLinkOpened.current = true;
+      linkHash.current = tokenHash;
+      setConfirmingLink(true);
+      return;
+    }
     if (!link) return;
     if (link.email) setEmail(link.email);
     if (!link.email || !link.code) {
@@ -119,6 +132,25 @@ export function AuthForm({ mode, verifyLink = false }: { mode: Mode; verifyLink?
     } finally {
       setBusy(false);
     }
+  }
+
+  async function confirmEmailLink(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (linkSubmitting.current || !linkHash.current) return;
+    linkSubmitting.current = true;
+    const tokenHash = linkHash.current;
+    linkHash.current = null;
+    setBusy(true);
+    setFormError("");
+    const result = await verifyEmailLinkHash(tokenHash, lang);
+    if (result.ok) {
+      leaveToCabinet();
+      window.setTimeout(() => { setBusy(false); setConfirmingLink(false); }, 5000);
+      return;
+    }
+    setBusy(false);
+    setConfirmingLink(false);
+    setFormError(result.message);
   }
 
   async function onSubmitEmail(e: FormEvent<HTMLFormElement>) {
@@ -205,7 +237,15 @@ export function AuthForm({ mode, verifyLink = false }: { mode: Mode; verifyLink?
         <Wordmark className="text-lg" />
       </Link>
 
-      {step === "email" ? (
+      {confirmingLink ? (
+        <form onSubmit={confirmEmailLink} className="mt-8 w-full max-w-[420px] rounded-xl border border-border bg-card p-7">
+          <h1 className="text-2xl">{copy.code.confirmLink}</h1>
+          <p className="mt-2 text-sm text-muted-foreground">{copy.code.confirmLinkLead}</p>
+          <Button type="submit" disabled={busy} className="mt-6 min-h-12 w-full">
+            {busy ? copy.busy : copy.code.confirmLinkButton}
+          </Button>
+        </form>
+      ) : step === "email" ? (
         <form
           onSubmit={onSubmitEmail}
           noValidate

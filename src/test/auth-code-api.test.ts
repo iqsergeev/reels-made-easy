@@ -8,7 +8,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: { auth: { signInWithOtp: sb.signInWithOtp, verifyOtp: sb.verifyOtp, getUser: vi.fn(), onAuthStateChange: vi.fn() } },
 }));
 
-import { EMAIL_CODE_WAIT_MS, requestEmailCode, verifyEmailCode } from "@/lib/auth";
+import { EMAIL_CODE_WAIT_MS, requestEmailCode, verifyEmailCode, verifyEmailLinkHash } from "@/lib/auth";
 
 beforeEach(() => {
   sb.signInWithOtp.mockReset();
@@ -71,5 +71,23 @@ describe("verifyEmailCode", () => {
     const res = await verifyEmailCode("a@b.co", "000000", "ru");
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.message).toMatch(/Код не подошёл или устарел/);
+  });
+});
+
+describe("canonical email link", () => {
+  const hash = "ab".repeat(28);
+  it("verifies only the token hash with the fixed email type", async () => {
+    sb.verifyOtp.mockResolvedValue({ error: null });
+    await expect(verifyEmailLinkHash(hash)).resolves.toEqual({ ok: true });
+    expect(sb.verifyOtp).toHaveBeenCalledExactlyOnceWith({ token_hash: hash, type: "email" });
+  });
+  it("rejects malformed or mixed credentials without making a request", async () => {
+    await expect(verifyEmailLinkHash(hash + "&type=recovery")).resolves.toMatchObject({ ok: false });
+    expect(sb.verifyOtp).not.toHaveBeenCalled();
+  });
+  it("turns a network error into a message, without a retry", async () => {
+    sb.verifyOtp.mockRejectedValue(new TypeError("fetch failed"));
+    await expect(verifyEmailLinkHash(hash)).resolves.toMatchObject({ ok: false });
+    expect(sb.verifyOtp).toHaveBeenCalledTimes(1);
   });
 });
