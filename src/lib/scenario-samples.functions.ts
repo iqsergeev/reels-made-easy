@@ -26,6 +26,7 @@ import { kitCaption, kitComplete } from "./author-unpack";
 import { textStyleColumn, textStyleSchema } from "./text-style";
 import { rotateWorkshopStoryIdea, WORKSHOP_STORY_IDEAS, workshopStoryIdea } from "./workshop-story-ideas";
 import type { SampleScenarioItem } from "./scenario-samples.server";
+import { NATIVE_REVIEW_COLUMN, withNativeWorkshopReview } from "./workshop-review-marker";
 
 const briefSchema = z.object({
   accountId: productionTextAccountId,
@@ -220,10 +221,12 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
       .object({
         items: z.array(itemSchema).min(1).max(WORKSHOP_ADD_MAX),
         requestId: z.string().uuid().optional(),
+        nativeReview: z.literal(true).optional(),
         brief: briefSchema,
         allowUnbound: z.boolean().optional(),
         textStyle: textStyleSchema.optional(),
       })
+      .refine((data) => !data.nativeReview || Boolean(data.requestId && data.brief.preparedStoryIdea), "Invalid native scenario review")
       .parse(d),
   )
   .handler(async ({ data, context }): Promise<ScenarioDraftsResult> => {
@@ -238,7 +241,7 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
     const paths = data.items.map((it) => it.path);
     if (data.requestId && new Set(paths).size !== paths.length)
       return { ok: false, error: "Выбери каждую подложку один раз." };
-    const requestIds = data.requestId ? workshopRequestIds(userId, "scenario", data.requestId, paths) : null;
+    const requestIds = data.requestId ? workshopRequestIds(userId, "scenario", data.requestId, paths, data.nativeReview) : null;
     return prepareWorkshopRequest(requestIds, async () => {
     const db = await admin();
     if (requestIds) {
@@ -307,7 +310,9 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
       code_word_reward: "",
       reel_style: "scenario",
       autofill_done: true,
-      ...textStyleColumn(data.textStyle, "scenario"),
+      ...(data.nativeReview
+        ? { text_style: withNativeWorkshopReview(textStyleColumn(data.textStyle, "scenario").text_style) }
+        : textStyleColumn(data.textStyle, "scenario")),
       };
     });
     // A text draft is not a render order, including when an older tab sends
@@ -357,6 +362,7 @@ export const regenerateScenarioDraft = createServerFn({ method: "POST" })
         .select("hook_text, reel_style, status, caption")
         .eq("id", data.id)
         .eq("user_id", context.userId)
+        .is(NATIVE_REVIEW_COLUMN, null)
         .maybeSingle();
       const current = row as {
         hook_text?: string;
@@ -389,6 +395,7 @@ export const regenerateScenarioDraft = createServerFn({ method: "POST" })
         .eq("id", data.id)
         .eq("user_id", context.userId)
         .eq("status", "draft")
+        .is(NATIVE_REVIEW_COLUMN, null)
         .select(DRAFT_COLUMNS)
         .maybeSingle();
       if (error || !updated) return { ok: false, error: "Не удалось сохранить. Попробуй ещё раз." };

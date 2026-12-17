@@ -61,6 +61,7 @@ const fixtures = ({ owned = true, report = true, topic = "Домашний ко�
       select: () => q,
       eq: (key: string, value: unknown) => { filters[key] = value; return q; },
       neq: () => q,
+      is: () => q,
       order: () => q,
       limit: () => q,
       insert: async (items: unknown) => { writes.push(items); return { error: null }; },

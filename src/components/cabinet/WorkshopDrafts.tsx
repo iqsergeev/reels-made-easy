@@ -212,6 +212,7 @@ export function WorkshopDrafts({
   const [state, setState] = useState<"ok" | "load" | "not_ready">("ok");
   const [nativeBusy, setNativeBusy] = useState(false);
   const [nativeStage, setNativeStage] = useState<1 | 2 | 3>(1);
+  const [nativeReviewIds, setNativeReviewIds] = useState<string[]>([]);
   const [building, setBuilding] = useState<string[] | null>(null);
   const [error, setError] = useState("");
   const [queuedNote, setQueuedNote] = useState(0);
@@ -444,7 +445,7 @@ export function WorkshopDrafts({
         // берём то, что уже на экране
       }
       const again = fresh
-        .filter((d) => d.style !== "scenario" && d.status === "draft" && d.failed && draftReady(d))
+        .filter((d) => d.style !== "scenario" && d.status === "draft" && d.failed && draftReady(d) && !d.nativeReview && !nativeReviewIds.includes(d.id))
         .map((d) => d.id);
       if (again.length) void runBuild(again);
       else setDraftsOpen(true);
@@ -924,12 +925,13 @@ export function WorkshopDrafts({
   }, [workBusy, nativeBusy]);
   useEffect(() => () => busyCb.current?.(false), []);
   const unbuilt = pending.filter((d) => d.status === "draft");
+  const otherUnbuilt = unbuilt.filter((d) => !d.nativeReview && !nativeReviewIds.includes(d.id));
   const focusedReady = Boolean(focusDraft && focusLoad?.request === focusDraft && focusLoad.state === "ready");
   const sheetDrafts = focusing
-    ? focusedReady ? unbuilt.filter((d) => d.id === focusDraft?.id && !d.buildRequested) : []
+    ? focusedReady ? otherUnbuilt.filter((d) => d.id === focusDraft?.id && !d.buildRequested) : []
     : reviewIds
-      ? unbuilt.filter((d) => reviewIds.includes(d.id))
-      : unbuilt;
+      ? otherUnbuilt.filter((d) => reviewIds.includes(d.id))
+      : otherUnbuilt;
   const sheetReady = sheetDrafts.filter(draftReady);
   useEffect(() => {
     if (!draftsOpen || (reviewIds && !sheetDrafts.length)) {
@@ -987,7 +989,7 @@ export function WorkshopDrafts({
       {nativeWizard && (
         <div className={nativeWizard.show && !focusing ? "mb-4 min-w-0" : "hidden"}>
           <NativeBackingWizard ownerId={nativeWizard.ownerId} active={active && nativeWizard.show && !focusing}
-            selected={selected} accounts={authorAccounts ?? []} demoRemaining={demoRemaining}
+            selected={selected} backings={backings} savedDrafts={drafts} accounts={authorAccounts ?? []} demoRemaining={demoRemaining}
             slot={<>
               {nativeBackingsSlot}
               {(onUseAllBackings || onAutoBackings) && nativeWizard.show && (
@@ -1007,14 +1009,14 @@ export function WorkshopDrafts({
                   </label>}
                 </details>
               )}
-            </>} onBusy={setNativeBusy} onStepChange={setNativeStage} onOpenPlan={onOpenPlan} onMade={onMade} onQueued={onQueued}
+            </>} onBusy={setNativeBusy} onStepChange={setNativeStage} onReviewIds={setNativeReviewIds} onOpenPlan={onOpenPlan} onMade={onMade} onQueued={onQueued}
             onSaved={(fresh) => setDrafts((previous) => mergeWorkshopDrafts(previous ?? [], fresh))} />
         </div>
       )}
-      {nativeWizard?.show && !focusing && nativeStage === 1 && unbuilt.length > 0 && (
+      {nativeWizard?.show && !focusing && nativeStage === 1 && otherUnbuilt.length > 0 && (
         <Button type="button" variant="outline" size="sm" onClick={() => setDraftsOpen(true)} className="mb-3"
           data-testid="native-backing-saved-drafts">
-          {f.draftsTitle(unbuilt.length)}
+          {f.draftsTitle(otherUnbuilt.length)}
         </Button>
       )}
       {!nativeWizard?.show && <ol className="min-w-0 space-y-3" aria-label={f.stepsAria}>
@@ -1647,9 +1649,10 @@ export function WorkshopDrafts({
             </div>
           )}
           {(!nativeWizard?.show || nativeStage === 1) && <WorkshopReelsList
-            reels={reels}
+            reels={reels.filter((r) => !("draft" in r) || !r.draft || r.draft.status !== "draft" ||
+              (!r.draft.nativeReview && !nativeReviewIds.includes(r.draft.id)))}
             pending={pendingCards}
-            failed={failedReels}
+            failed={failedReels.filter((draft) => !draft.nativeReview && !nativeReviewIds.includes(draft.id))}
             onRebuild={building !== null || making ? undefined : (id) => {
                     if (guided && pending.some((d) => d.id === id)) {
                       setReviewIds([id]);

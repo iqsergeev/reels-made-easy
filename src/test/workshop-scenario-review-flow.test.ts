@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeScenarioDrafts, regenerateScenarioDraft } from "@/lib/scenario-samples.functions";
-import { addWorkshopDrafts, buildWorkshopDrafts } from "@/lib/workshop-drafts.functions";
+import { addWorkshopDrafts, buildWorkshopDrafts, saveNativeWorkshopReview, updateWorkshopDraft } from "@/lib/workshop-drafts.functions";
 import { WORKSHOP_STORY_IDEAS, workshopStoryIdea } from "@/lib/workshop-story-ideas";
 
 const mocks = vi.hoisted(() => ({ from: vi.fn(), model: vi.fn(), memory: vi.fn(), author: vi.fn(), queue: vi.fn() }));
@@ -77,6 +77,11 @@ function setup(count = 5) {
     let filters: ((record: Any) => boolean)[] = [];
     let pending: Any | null = null;
     const matches = (item: Any) => filters.every((test) => test(item));
+    const prop = (item: Any, key: string) => {
+      const [col, sub] = key.split("->>");
+      const raw = col ? item[col] : undefined;
+      return sub && typeof raw === "object" && raw ? (raw as Any)[sub] : sub ? undefined : raw;
+    };
     const read = () => {
       if (table === "scenario_samples") return { data: samples.filter(matches), error: null };
       if (table === "social_accounts") return { data: links.find(matches) ?? null, error: null };
@@ -90,8 +95,9 @@ function setup(count = 5) {
     };
     const chain = {
       select: () => chain, order: () => chain, limit: () => chain, or: () => chain,
-      eq: (k: string, v: unknown) => { filters = [...filters, (r) => r[k] === v]; return chain; },
+      eq: (k: string, v: unknown) => { filters = [...filters, (r) => prop(r,k) === v]; return chain; },
       neq: (k: string, v: unknown) => { filters = [...filters, (r) => r[k] !== v]; return chain; },
+      is: (k: string, v: unknown) => { filters = [...filters, (r) => (prop(r,k) ?? null) === v]; return chain; },
       in: (k: string, list: unknown[]) => { filters = [...filters, (r) => list.includes(r[k])]; return chain; },
       maybeSingle: async () => {
         const found = read();
@@ -177,6 +183,56 @@ describe("Workshop scenario review, actual functions and synthetic provider", ()
       ids: [id], niche: null, lang: "ru", approvedHeadlines: { [id]: exact },
     })).toMatchObject({ ok: false });
     expect(mocks.queue).toHaveBeenCalledTimes(1);
+  });
+
+  it("exact review save preserves bytes and a stale update or render cannot overwrite the new draft version", async () => {
+    const store = setup();
+    await call(addWorkshopDrafts, { requestId: "99999999-9999-4999-8999-999999999999", nativeReview: true,
+      items: [{ ...syntheticClip, hookText: "Старый текст", caption: "Старое описание",
+        textStyle: { background: "semi", align: "right", position: "bottom" } }], skipAutofill: true });
+    const draftId = String(store.current()?.["id"]);
+    const original = { id: draftId, style: "simple", expectedUpdatedAt: null, hookText: "Хук — смысл\nследующая строка",
+      caption: "Подпись — точно.\n\n«Следующий абзац»." };
+    expect(await call(saveNativeWorkshopReview, original)).toMatchObject({ ok: true, draft: {
+      hookText: original.hookText, caption: original.caption, updatedAt: expect.any(String),
+    } });
+    const currentVersion = store.current()?.["updated_at"];
+    expect(store.current()?.["text_style"]).toEqual({
+      background: "semi", align: "right", position: "bottom", workshop_review: "native-v1",
+    });
+    expect(await call(updateWorkshopDraft, { id: draftId, caption: "Старый клиент пытается записать" }))
+      .toMatchObject({ ok: false });
+    expect(await call(buildWorkshopDrafts, { ids: [draftId], niche: null, lang: "ru" }))
+      .toMatchObject({ ok: false });
+    expect(mocks.queue).not.toHaveBeenCalled();
+    expect(await call(saveNativeWorkshopReview, { ...original, caption: "Опоздавшая правка" }))
+      .toEqual({ ok: false, reason: "changed" });
+    expect(await call(saveNativeWorkshopReview, { ...original, id: "55555555-5555-4555-8555-555555555555" }))
+      .toEqual({ ok: false, reason: "changed" });
+    const confirmed = { hookText: "Проверенный хук", caption: original.caption };
+    const args = { ids: [draftId], niche: null, lang: "ru", approvedHeadlines: { [draftId]: confirmed } };
+    expect(await call(buildWorkshopDrafts, { ...args, nativeDraftVersions: { [draftId]: null } })).toMatchObject({ ok: false });
+    expect(mocks.queue).not.toHaveBeenCalled();
+    expect(await call(buildWorkshopDrafts, { ...args, nativeDraftVersions: { [draftId]: currentVersion } })).toMatchObject({ ok: true, built: 1 });
+    expect(mocks.queue).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      assets: [expect.objectContaining({ hookText: confirmed.hookText, postCaption: confirmed.caption,
+        textStyle: { background: "semi", align: "right", position: "bottom" } })],
+    }));
+    expect(mocks.model).not.toHaveBeenCalled();
+  });
+
+  it("rejects old scenario regeneration and confirmation for a marked draft without a versioned snapshot", async () => {
+    setup(0);
+    const brief = { niche: null, lang: "ru", accountId: null, preparedStoryIdea: "one-clip" };
+    const created = await call(makeScenarioDrafts, { requestId: "77777777-7777-4777-8777-777777777777",
+      nativeReview: true, items: [syntheticClip], brief }) as { drafts: Array<{ id: string; hookText: string; caption: string }> };
+    const { id, hookText, caption } = created.drafts[0]!;
+    expect(await call(regenerateScenarioDraft, { id, brief })).toMatchObject({ ok: false });
+    expect(await call(buildWorkshopDrafts, {
+      ids: [id], niche: null, lang: "ru", approvedScenarios: { [id]: { hookText, caption } },
+    })).toMatchObject({ ok: false });
+    expect(mocks.model).not.toHaveBeenCalled();
+    expect(mocks.queue).not.toHaveBeenCalled();
   });
 
   it("rejects missing explicit topic/audience before reading Memory or calling any provider", async () => {
