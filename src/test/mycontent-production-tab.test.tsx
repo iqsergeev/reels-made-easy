@@ -72,43 +72,40 @@ describe("«Цех» → вкладка «Производство» в «Моё
     expect(onPick).toHaveBeenCalledWith("production");
   });
 
-  it("«Что создаём?»: шесть видов, телесуфлёр открыт, «Экспертное видео» под замком", () => {
+  it("открывает только подложки для новой аудитории и сохраняет редакторы у действующей подписки", () => {
     const onPick = vi.fn();
-    render(
+    const grid = (legacyAccess: boolean) => (
       <LangProvider initialLang="ru" initialSource="saved">
-        <ProductionKindsGrid onPick={onPick} waiting={2} />
-      </LangProvider>,
+        <ProductionKindsGrid onPick={onPick} waiting={2} legacyAccess={legacyAccess} />
+      </LangProvider>
     );
-    expect(screen.getByText("Что создаём?")).toBeTruthy();
-    expect(screen.getByText("Выбери вид - откроется редактор.")).toBeTruthy();
+    const { rerender } = render(grid(false));
+    expect(screen.getByText("Что создаём?")).toBeInTheDocument();
     const ids = Array.from(document.querySelectorAll("[data-testid^=production-kind-]"))
       .map((el) => el.getAttribute("data-testid"))
       .filter((id) => id !== "production-kind-waiting");
     expect(ids).toEqual(PRODUCTION_KINDS.map((k) => "production-kind-" + k));
-    for (const k of ["expert"] as const) {
-      expect(screen.getByTestId("production-kind-" + k).getAttribute("data-locked")).toBe("true");
-      fireEvent.click(screen.getByTestId("production-kind-" + k));
+    for (const kind of PRODUCTION_KINDS.filter((kind) => kind !== "backing")) {
+      const button = screen.getByTestId("production-kind-" + kind);
+      expect(button).toHaveAttribute("data-locked", "true");
+      expect(button).toHaveTextContent("Чуть позже");
+      fireEvent.click(button);
     }
     expect(onPick).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByTestId("production-kind-teleprompter"));
-    expect(onPick).toHaveBeenCalledWith("teleprompter");
-    onPick.mockClear();
-    // «Видео с нейросетями» открыто с 1.443.
-    fireEvent.click(screen.getByTestId("production-kind-neural"));
-    expect(onPick).toHaveBeenCalledWith("neural");
-    onPick.mockClear();
     fireEvent.click(screen.getByTestId("production-kind-backing"));
-    expect(onPick).toHaveBeenCalledWith("backing");
-    fireEvent.click(screen.getByTestId("production-kind-images"));
-    expect(onPick).toHaveBeenCalledWith("images");
-    // «Карусели» открыты с 1.441: дизайнерская карусель.
-    fireEvent.click(screen.getByTestId("production-kind-carousels"));
-    expect(onPick).toHaveBeenCalledWith("carousels");
-    expect(screen.getByTestId("production-kind-waiting").textContent).toBe("Ждут проверки: 2");
-    expect(isProductionKindOpen("images")).toBe(true);
-    // «Видео с нейросетями» открыто (1.443)
-    expect(isProductionKindOpen("neural")).toBe(NEURAL_EDITOR_ENABLED);
-    expect(NEURAL_EDITOR_ENABLED).toBe(true);
+    expect(onPick).toHaveBeenCalledExactlyOnceWith("backing");
+    onPick.mockClear();
+    rerender(grid(true));
+    for (const kind of ["teleprompter", "images", "neural", "carousels"] as const) {
+      const button = screen.getByTestId("production-kind-" + kind);
+      expect(button).not.toHaveAttribute("data-locked");
+      fireEvent.click(button);
+      expect(onPick).toHaveBeenLastCalledWith(kind);
+    }
+    expect(screen.getByTestId("production-kind-expert")).toHaveAttribute("data-locked", "true");
+    expect(screen.getByTestId("production-kind-waiting")).toHaveTextContent("Ждут проверки: 2");
+    expect(isProductionKindOpen("images")).toBe(false);
+    expect(isProductionKindOpen("neural", true)).toBe(NEURAL_EDITOR_ENABLED);
   });
 
   it("у всех шести плиток одинаковая ширина на телефоне, название перед иллюстрацией на всех экранах", () => {
@@ -123,12 +120,12 @@ describe("«Цех» → вкладка «Производство» в «Моё
     for (const kind of PRODUCTION_KINDS) {
       const tile = screen.getByTestId("production-kind-" + kind);
       expect(tile.parentElement?.className).not.toContain("col-span");
-      expect(tile.getAttribute("aria-description")).toBe(ru.myContent.kinds[kind].body);
+      expect(tile.getAttribute("aria-description")).toBe(kind === "teleprompter" ? ru.subscriptionPage.launch.yapingDescription : ru.myContent.kinds[kind].body);
       expect(tile.innerHTML).not.toMatch(/lg:order-|lg:aspect-square|lg:bg-\[#171717\]/);
       const art = tile.querySelector("[data-lineart-kind] svg");
       expect(art?.classList.contains("lg:w-24")).toBe(true);
       expect(art?.classList.contains("lg:h-16")).toBe(true);
-      expect(tile.firstElementChild?.textContent).toContain(ru.myContent.kinds[kind].title);
+      expect(tile.firstElementChild?.textContent).toContain(kind === "teleprompter" ? ru.subscriptionPage.launch.yaping : ru.myContent.kinds[kind].title);
       expect(tile.lastElementChild?.querySelector("[data-lineart-kind]")?.getAttribute("data-lineart-kind")).toBe(kind);
     }
   });
@@ -170,7 +167,7 @@ describe("«Цех» → вкладка «Производство» в «Моё
     expect(open).not.toContain('openSection("start")');
     expect(cab).not.toContain("sessionStorage.getItem(PRODUCTION_VIEW_KEY");
     expect(cab).toContain('useState<"grid" | "backing" | EditorKind>("grid")');
-    expect(cab).toContain('if (kind === "backing" || isEditorKind(kind))');
+    expect(cab).toContain('(kind === "backing" || isEditorKind(kind)) && isProductionKindOpen(kind, legacyProductionAccess)');
     expect(cab).toContain('screen === "start" && isEditorKind(productionView)');
     expect(cab).toContain('onBrand={loaded && screen !== "onboard" ? () => openProduction() : undefined}');
   });

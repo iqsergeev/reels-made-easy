@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/cabinet.functions", () => ({ publishOutputs: vi.fn() }));
@@ -222,6 +222,17 @@ describe("ProfileSettings", () => {
 });
 
 describe("«Подписка»", () => {
+  it("показывает новые цены отдельно, без перехода к оплате нового полного доступа", () => {
+    subscription({ plan: "demo" });
+    const launch = screen.getByTestId("launch-subscriptions");
+    expect(screen.getByTestId("launch-plan-backings")).toHaveTextContent(/1\s690.*Разбор аккаунта/);
+    expect(screen.getByTestId("launch-plan-full")).toHaveTextContent(/Чуть позже.*4\s990.*Япинг/);
+    expect(within(launch).queryByRole("button")).toBeNull();
+    expect(within(launch).queryByRole("link")).toBeNull();
+    expect(screen.getByLabelText("paywall-card")).toBeInTheDocument();
+    expect(within(launch).queryByText("скидка 50%")).toBeNull();
+  });
+
   it("for demo users: only the title and the payment card, no «Подписка действует» or demo status", () => {
     subscription({ plan: "demo" });
     expect(screen.getByTestId("subscription-screen")).toBeInTheDocument();

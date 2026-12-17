@@ -200,6 +200,7 @@ import {
   writeFunnel,
   type FunnelState,
 } from "@/lib/new-user-funnel";
+import { hasLegacyProductionAccess } from "@/lib/production-launch";
 import { currentPlan, DEMO_REELS, SUBSCRIPTION_PRICE, type Plan } from "@/lib/plan";
 import { startAddonCheckout } from "@/lib/account-addons.functions";
 import type { PublishAccess } from "@/lib/account-addons";
@@ -240,7 +241,7 @@ import { WorkshopDrafts } from "@/components/cabinet/WorkshopDrafts";
 import type { WorkshopDraftFocus } from "@/lib/podlozhka-project";
 import { KeepMounted } from "@/components/cabinet/KeepMounted";
 import type { CapabilityRoute } from "@/lib/capabilities";
-import { ProductionEditor, ProductionFlowHeader, ProductionStart, isEditorKind, type EditorKind, type ProductionKind } from "@/components/cabinet/ProductionStart";
+import { ProductionEditor, ProductionFlowHeader, ProductionStart, isEditorKind, isProductionKindOpen, type EditorKind, type ProductionKind } from "@/components/cabinet/ProductionStart";
 import { BuildProgressStrip } from "@/components/cabinet/BuildProgressStrip";
 import { StatsStub } from "@/components/cabinet/StatsStub";
 import { StatsPreview } from "@/components/cabinet/StatsPreview";
@@ -592,6 +593,7 @@ function CabinetPage() {
   /** Что видит кабинет: в режиме просмотра - как обычный пользователь (данные и права не меняются). */
   const shown = effectiveFeatures(features, viewAsActive ? viewAs : "off");
   const plan: Plan = viewAsActive && viewAs === "user-nosub" ? "demo" : realPlan;
+  const legacyProductionAccess = hasLegacyProductionAccess({ activeLegacy: plan === "active", admin: shown.admin });
   const [email, setEmail] = useState<string | null>(null);
   const [payment, setPayment] = useState<PaymentState>("none");
   /** Последняя готовая партия: её ролики показываем на экране «done». */
@@ -2300,10 +2302,11 @@ function CabinetPage() {
   const openCapability = (route: CapabilityRoute) => {
     if (route.type === "kind") {
       openProduction();
-      setProductionView(route.kind);
+      if (isProductionKindOpen(route.kind, legacyProductionAccess)) setProductionView(route.kind);
     } else if (route.type === "module") {
       const q = new URLSearchParams(window.location.search);
-      q.set("module", route.module);
+      if (legacyProductionAccess) q.set("module", route.module);
+      else q.delete("module");
       window.history.replaceState(window.history.state, "", window.location.pathname + "?" + q.toString());
       openModulesSection();
     }
@@ -2408,10 +2411,12 @@ function CabinetPage() {
     (screen === "start" || screen === "done");
   /** «Производство» без выбранного вида: сетка «Что создаём?» вместо шагов (1.438). Нарезка и прочие экраны - сразу шаги. */
   const productionGrid =
-    effectiveStudioKind === "regular" && loaded && !cabinetClosed && screen === "start" && productionView === "grid";
+    effectiveStudioKind === "regular" && loaded && !cabinetClosed && screen === "start" && (productionView === "grid" ||
+      (isEditorKind(productionView) && !isProductionKindOpen(productionView, legacyProductionAccess)));
   /** Открытый редактор в «Производстве», включая телесуфлёр. */
   const productionEditor =
-    effectiveStudioKind === "regular" && loaded && !cabinetClosed && screen === "start" && isEditorKind(productionView)
+    effectiveStudioKind === "regular" && loaded && !cabinetClosed && screen === "start" && isEditorKind(productionView) &&
+      isProductionKindOpen(productionView, legacyProductionAccess)
       ? productionView
       : null;
   // И на «start», и на «done» (после сборки «Цех» открывается экраном «done»).
@@ -3237,8 +3242,9 @@ function CabinetPage() {
                           <ProductionStart
                             readyItems={approvedItems.length}
                             waiting={workshopWaitingCount}
+                            legacyAccess={legacyProductionAccess}
                             onPickKind={(kind: ProductionKind) => {
-                              if (kind === "backing" || isEditorKind(kind)) {
+                              if ((kind === "backing" || isEditorKind(kind)) && isProductionKindOpen(kind, legacyProductionAccess)) {
                                 setProductionView(kind);
                                 window.scrollTo({ top: 0 });
                               }
@@ -3721,6 +3727,7 @@ function CabinetPage() {
                           onReady={onChatReady}
                           onOpenSection={openChatSection}
                           onOpenCapability={openCapability}
+                          legacyProductionAccess={legacyProductionAccess}
                           onOpenWorkshopDraft={openWorkshopDraft}
                           onPickSubscription={openSubscriptionOverlay}
                           onOpenCalendarDay={openCalendarDay}
@@ -3754,7 +3761,7 @@ function CabinetPage() {
                       )}
 
                       {loaded && screen === "modules" && (
-                        <Suspense fallback={<SectionLoading />}><ModulesSection /></Suspense>
+                        <Suspense fallback={<SectionLoading />}><ModulesSection legacyAccess={legacyProductionAccess} /></Suspense>
                       )}
 
                       {loaded && screen === "zernio" && (

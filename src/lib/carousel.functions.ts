@@ -109,6 +109,8 @@ export const planCarousel = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => answersSchema.parse(d))
   .handler(async ({ data, context }) => {
+    const { canUseLegacyProduction } = await import("./production-launch.server");
+    if (!(await canUseLegacyProduction(context.userId))) return { ok: false as const, error: "later" as const };
     const author = data.source
       ? await (await import("./author-context.server")).loadAuthorContext(context.supabase, {
         userId: context.userId,
@@ -135,6 +137,8 @@ export const saveCarousel = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => docSchema.parse(d))
   .handler(async ({ data, context }) => {
+    const { canUseLegacyProduction } = await import("./production-launch.server");
+    if (!(await canUseLegacyProduction(context.userId))) return { ok: false as const, error: "later" as const };
     const parsed = normalizeDoc(data.doc);
     if (!parsed) return { ok: false as const, error: "invalid" as const };
     const doc: CarouselDoc = { ...parsed, format: "designer", bgIds: [] };
@@ -215,6 +219,8 @@ export const startCarouselBackgrounds = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
+    const { canUseLegacyProduction } = await import("./production-launch.server");
+    if (!(await canUseLegacyProduction(context.userId))) return { ok: false as const, error: "later" as const };
     const doc = await loadCarousel(data.id, context.userId);
     if (!doc) return { ok: false as const, error: "save" as const };
     if (doc.bgIds.some(Boolean)) return { ok: true as const, doc };

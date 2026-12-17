@@ -184,7 +184,9 @@ export function CarouselEditor({ onOpenReady, authorAccounts = [] }: {
       return;
     }
     if (!res?.ok) {
-      toast.error(res?.error === "no_memory"
+      toast.error(res?.error === "later"
+        ? lang === "en" ? "Coming soon" : "Чуть позже"
+        : res?.error === "no_memory"
         ? ownMemory
           ? "Сначала подтверди профиль автора в «Памяти» или выбери «Не использовать»."
           : "Разбора этого аккаунта пока нет. Можно выбрать «Не использовать» и собрать план без памяти."
@@ -216,7 +218,10 @@ export function CarouselEditor({ onOpenReady, authorAccounts = [] }: {
     await minWait;
     generating.current = false;
     if (!res?.ok) {
-      toast.error(res && "error" in res && res.error === "limit" ? "На сегодня лимит каруселей исчерпан, приходи завтра." : "Не получилось сохранить карусель. Попробуй ещё раз.");
+      toast.error(res?.error === "later"
+        ? lang === "en" ? "Coming soon" : "Чуть позже"
+        : res?.error === "limit" ? "На сегодня лимит каруселей исчерпан, приходи завтра."
+        : "Не получилось сохранить карусель. Попробуй ещё раз.");
       setPhase("plan");
       return;
     }

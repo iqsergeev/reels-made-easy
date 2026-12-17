@@ -19,9 +19,10 @@ vi.mock("@tanstack/react-start", () => ({
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 
-const stub = vi.hoisted(() => ({ load: vi.fn(), model: vi.fn(), gate: vi.fn() }));
+const stub = vi.hoisted(() => ({ load: vi.fn(), model: vi.fn(), gate: vi.fn(), access: vi.fn() }));
 vi.mock("@/lib/author-context.server", () => ({ loadAuthorContext: stub.load }));
 vi.mock("@/lib/ai-model-call.server", () => ({ callAiModelText: stub.model }));
+vi.mock("@/lib/production-launch.server", () => ({ canUseLegacyProduction: stub.access }));
 vi.mock("@/lib/oki-gate.server", () => ({ checkOkiAccess: stub.gate }));
 
 import { prepareImagePrompt } from "@/lib/production-author-copy.functions";
@@ -61,6 +62,7 @@ const textPlan = {
 beforeEach(() => {
   vi.resetAllMocks();
   stub.gate.mockResolvedValue(null);
+  stub.access.mockResolvedValue(true);
   stub.model.mockResolvedValue(JSON.stringify(textPlan));
   stub.load.mockResolvedValue({
     facts: { style: "Спокойное освещение", audience: "Велосипедисты" },
@@ -70,6 +72,14 @@ beforeEach(() => {
 });
 
 describe("Черновики производства с памятью", () => {
+  it("закрывает прямой запуск карусели до чтения памяти и вызова модели", async () => {
+    stub.access.mockResolvedValue(false);
+    await expect(carousel({ ...brief, source: { kind: "author" } })).resolves.toEqual({ ok: false, error: "later" });
+    expect(stub.access).toHaveBeenCalledExactlyOnceWith("owner");
+    expect(stub.load).not.toHaveBeenCalled();
+    expect(stub.model).not.toHaveBeenCalled();
+  });
+
   it("картинка: проверенный владелец, точный аккаунт, черновик без вызова модели", async () => {
     const result = await image({
       source: { kind: "instagram", accountId: "bike" },

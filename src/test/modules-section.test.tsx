@@ -26,11 +26,22 @@ afterEach(() => {
 const NAMES = ["Zernio", "ElevenLabs", "HeyGen"];
 
 describe("раздел «Модули»", () => {
+  it("закрывает создание аватара и озвучку, включая прямой адрес, но оставляет подключение соцсетей", () => {
+    window.history.replaceState(null, "", "/?section=modules&module=heygen");
+    render(<LangProvider initialLang="ru" initialSource="saved"><ModulesSection legacyAccess={false} /></LangProvider>);
+    expect(screen.queryByTestId("module-screen-heygen")).not.toBeInTheDocument();
+    for (const id of ["heygen", "elevenlabs"]) {
+      expect(screen.getByTestId("module-connect-" + id)).toBeDisabled();
+      expect(screen.getByTestId("module-connect-" + id)).toHaveTextContent("Чуть позже");
+    }
+    expect(screen.getByText("Zernio")).toBeInTheDocument();
+  });
+
   it("?section=modules и ссылка из чата открывают отдельный раздел «Модули»", () => {
     expect(parseCabinetSection("?section=modules")).toBe("modules");
     expect(resolveChatSectionId("modules")).toBe("modules");
     const cabinet = readFileSync("src/routes/_authenticated/cabinet.tsx", "utf8");
-    expect(cabinet).toContain("<ModulesSection />");
+    expect(cabinet).toContain("<ModulesSection legacyAccess={legacyProductionAccess} />");
     expect(cabinet).toContain('screen === "modules"');
     expect(cabinet).not.toContain('params.get("section") === "modules"');
     expect(cabinet).not.toContain('setSettingsFocus("modules")');
