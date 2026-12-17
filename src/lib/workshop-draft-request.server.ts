@@ -6,9 +6,9 @@ type Style = "simple" | "scenario";
 const preparing = new Map<string, Promise<unknown>>();
 
 /** The existing UUID primary key also makes a committed request replayable, with no migration. */
-export function workshopRequestIds(userId: string, style: Style, requestId: string, paths: readonly string[]) {
+export function workshopRequestIds(userId: string, style: Style, requestId: string, paths: readonly string[], native = false) {
   return paths.map((path) => {
-    const hex = createHash("sha256").update(JSON.stringify([userId, style, requestId, path])).digest("hex");
+    const hex = createHash("sha256").update(JSON.stringify([userId, style, requestId, path, ...(native ? ["native-v1"] : [])])).digest("hex");
     return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-5${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
   });
 }

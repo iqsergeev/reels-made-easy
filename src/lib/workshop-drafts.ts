@@ -19,6 +19,7 @@ import { UPLOAD_MAX } from "./upload-limits";
 import { cleanScenarioText } from "./scenario-samples";
 import { humanizeCaption, humanizeHook } from "./humanize-text";
 import { parseTextStyle, type TextStyle } from "./text-style";
+import { hasNativeWorkshopReview } from "./workshop-review-marker";
 
 /** Сколько несобранных заготовок может лежать в цехе у одного человека. */
 export const WORKSHOP_DRAFTS_MAX = 30;
@@ -47,6 +48,9 @@ export type WorkshopDraft = {
   failed: boolean;
   builtAt: string | null;
   createdAt: string;
+  /** Exact optimistic revision for the native backing review. */
+  updatedAt?: string | undefined;
+  nativeReview?: true | undefined;
   /** Кодовое слово, оффер и описание ещё не подобраны (0055). */
   autofillPending: boolean;
   /** simple - обычный хук, scenario - сценарный ролик по образцам: 3 абзаца + описание (0057). */
@@ -142,6 +146,8 @@ export function draftFromRow(row: WorkshopDraftRow): WorkshopDraft {
     failed: Boolean(row.last_error),
     builtAt: row.built_at,
     createdAt: row.created_at,
+    ...(row.updated_at ? { updatedAt: row.updated_at } : {}),
+    ...(hasNativeWorkshopReview(row.text_style) ? { nativeReview: true as const } : {}),
     autofillPending: row.status === "draft" && row.autofill_done === false,
     style: row.reel_style === "scenario" ? "scenario" : "simple",
     buildRequested: row.status === "draft" && Boolean(row.build_requested_at),

@@ -45,7 +45,8 @@ const draftId = "11111111-1111-4111-8111-111111111111";
 const asset = { path: "owner/a.mp4", name: "a.mp4", size: 20, contentType: "video/mp4" };
 const stories = [{ paragraphs: ["Представь: ситуация.", "Второй момент.", "Последний шаг."], caption: "Пример: подпись" }];
 
-const fixtures = ({ owned = true, report = true }: { owned?: boolean; report?: boolean } = {}) => {
+const fixtures = ({ owned = true, report = true, topic = "Домашний кофе", stale = false }:
+  { owned?: boolean; report?: boolean; topic?: string; stale?: boolean } = {}) => {
   const calls = [] as { table: string; filters: Record<string, unknown> }[];
   const writes = [] as unknown[];
   const row = {
@@ -60,6 +61,7 @@ const fixtures = ({ owned = true, report = true }: { owned?: boolean; report?: b
       select: () => q,
       eq: (key: string, value: unknown) => { filters[key] = value; return q; },
       neq: () => q,
+      is: () => q,
       order: () => q,
       limit: () => q,
       insert: async (items: unknown) => { writes.push(items); return { error: null }; },
@@ -69,8 +71,8 @@ const fixtures = ({ owned = true, report = true }: { owned?: boolean; report?: b
           return { data: { user_id: owned ? "owner" : "another-user", platform: "instagram", zernio_account_id: filters["zernio_account_id"], username: "verified" } };
         if (table === "account_analyses")
           return { data: report ? {
-            user_id: "owner", account_key: filters["account_key"], analyzed_at: new Date(Date.now() - 300_000).toISOString(),
-            status: "completed", brand_profile: "1. Направление: Домашний кофе\n2. Аудитория: Начинающие",
+            user_id: "owner", account_key: filters["account_key"], analyzed_at: new Date(Date.now() - (stale ? 40 * 86_400_000 : 300_000)).toISOString(),
+            status: "completed", brand_profile: `1. Направление: ${topic}\n2. Аудитория: Начинающие`,
           } : null };
         if (table === "workshop_drafts") return { data: row };
         throw new Error("Unplanned table: " + table);
@@ -92,6 +94,34 @@ afterEach(() => {
 });
 
 describe("Production handlers: exact account paths with local providers only", () => {
+  it("reads exact fresh selected account and asks for mechanism IDs once, never putting arbitrary source prose in a hook", async () => {
+    const { db, calls } = fixtures({ topic: "Домашняя керамика" });
+    mock.hook.mockResolvedValue(["tradeoff", "tradeoff", "выдумано: 10 000 просмотров", "first-step", "myth"]);
+    const result = await call(generateHookPreview, {
+      ...base, count: 7, accountId: "chosen", workshopPatterns: true, product: "тема другого аккаунта",
+    }, db);
+    expect(result).toMatchObject({ hooks: [], source: "templates", workshopHookBank: {
+      topic: "ceramics", angles: ["tradeoff", "first-step", "myth"],
+    } });
+    expect(mock.hook).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      product: "", audience: "", unpack: null, promptContext: expect.stringContaining("Домашняя керамика"),
+    }), 7, { workshopPatternsOnly: true, maxRetries: 0 });
+    expect(calls[1]).toMatchObject({ table: "account_analyses", filters: {
+      user_id: "owner", account_key: "instagram:chosen", status: "completed",
+    } });
+    expect(mock.loadProfile).not.toHaveBeenCalled();
+  });
+
+  it("doesn't call the model for stale or unauthorized Workshop pattern requests", async () => {
+    const baseRequest = { ...base, count: 7, accountId: "chosen", workshopPatterns: true };
+    expect(await call(generateHookPreview, baseRequest, fixtures({ stale: true }).db)).toEqual({
+      hooks: [], source: "templates", codeWord: "",
+    });
+    expect(await call(generateHookPreview, baseRequest, fixtures({ owned: false }).db))
+      .toMatchObject({ hooks: [], error: expect.stringMatching(/недоступен/) });
+    expect(mock.hook).not.toHaveBeenCalled();
+  });
+
   it("uses safe topic of the exact selected report when the hook provider returns 402 once", async () => {
     const { db, calls } = fixtures();
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);

@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.509",
+    date: "2026-12-17",
+    bullets: {
+      ru: [
+        "В «Видео с подложкой» добавляй несколько видео, выбирай хук для каждого и меняй один вариант, не затрагивая остальные.",
+        "В описании выбери призыв - написать кодовое слово или отправить пост в Директ.",
+        "Перед сборкой посмотри текст на видео и поправь описание. В сценарном режиме можно начать с готового примера без анкеты.",
+      ],
+      en: [
+        "In Backing Video, add several clips, choose a hook for each, and replace one option without changing the rest.",
+        "Choose whether to ask viewers to comment a keyword or share the post by DM.",
+        "Preview the text on the clip and edit the caption before rendering. In Story mode, you can start from a ready-made example without entering a brief.",
+      ],
+    },
+  },
+  {
     version: "1.506",
     date: "2026-12-17",
     bullets: {
