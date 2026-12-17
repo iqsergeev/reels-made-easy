@@ -153,6 +153,7 @@ export function draftExtrasInput(brief: HookBrief, items: readonly DraftExtrasRe
     brief.audience && `Кому это нужно: ${brief.audience}.`,
     `Обращение к зрителю: ${address}.`,
     unpackPromptBlock(brief.unpack, brief.lang),
+    accountAnalysisPrompt(brief.promptContext),
   ]
     .filter(Boolean)
     .join("\n");
@@ -169,16 +170,16 @@ export function draftExtrasInput(brief: HookBrief, items: readonly DraftExtrasRe
 export async function generateDraftExtras(
   brief: HookBrief,
   items: readonly DraftExtrasRequest[],
-  options?: HookGenerateOptions,
+  options?: HookGenerateOptions & { preparedCaption?: boolean },
 ): Promise<DraftExtrasRaw[]> {
   const { generateResponse } = await import("./ai-gateway.server");
   const language = brief.lang === "en" ? "English" : "Russian";
   const res = await generateResponse({
     model: options?.model ?? "openai/gpt-6-astra",
-    instructions: `You prepare Instagram Reels posts for a creator. Language: ${language}. For every reel (given by its on-screen hook) return:
+    instructions: `You prepare Instagram Reels posts for a creator. ${brief.promptContext ? ACCOUNT_ANALYSIS_DATA_RULE : ""} Language: ${language}. For every reel (given by its on-screen hook) return:
 - codeWord: ONE short word (3-10 letters, letters only, no spaces) that fits the reel topic and the creator's niche; the viewer will comment it to get the lead magnet. Examples: ДОСТУП, ГАЙД, ЦЕНА, ПЛАН, СПИСОК. If a code word is already given for the reel, return exactly that word.
 - reward: the lead magnet the viewer gets for the word, fitting the topic: a guide, a checklist, a breakdown, a price list, a template etc. 2-6 words, lowercase start, no final period, written so it follows the phrase "пришлю" / "I'll send" (e.g. "чек-лист по выбору квартиры", "разбор трёх ошибок новичка"). At most 70 characters.
-- caption: the post caption body, 2-4 short sentences that continue the hook and make the viewer want the lead magnet. Do NOT include the call to comment, the code word, hashtags or emoji: the call is added separately. Never use an em dash or en dash (U+2013, U+2014); use a hyphen-minus "-" only. At most 600 characters.
+- caption: the post caption body, 2-4 short sentences that ${options?.preparedCaption ? "develop the hook with one specific practical example. Never promise a reward or mention delivery." : "continue the hook and make the viewer want the lead magnet."} Do NOT include the call to comment, the code word, hashtags or emoji: the call is added separately. Never use an em dash or en dash (U+2013, U+2014); use a hyphen-minus "-" only. At most 600 characters.
 Address the viewer as the creator does. Never mention AI, models or third-party services.
 ${liveStyleRules(brief.lang)} ${styleVariant(brief.lang).line}`,
     input: draftExtrasInput(brief, items),

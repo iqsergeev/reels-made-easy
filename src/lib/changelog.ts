@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.505",
+    date: "2026-12-17",
+    bullets: {
+      ru: ["В «Подложке»: выбери видео, проверь текст, затем отредактируй описание и призыв перед сборкой."],
+      en: ["In Backing Video, choose a clip, review the text, then edit the caption and call to action before rendering."],
+    },
+  },
+  {
     version: "1.504",
     date: "2026-12-17",
     bullets: {

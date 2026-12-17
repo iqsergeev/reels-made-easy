@@ -5,6 +5,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { productionTextAccountId } from "./production-text-source";
+import { prepareWorkshopRequest, readWorkshopRequest, workshopRequestIds } from "./workshop-draft-request.server";
 import { manualScenarioBriefError } from "./production-text-brief";
 import { scenarioWriteFailure, scenarioWriteMessage } from "./workshop-scenario-failure";
 import { z } from "zod";
@@ -154,7 +155,8 @@ const itemSchema = z.object({
 });
 
 export type ScenarioDraftsResult =
-  { ok: true; drafts: WorkshopDraft[] } | { ok: false; error: string; unpackRequired?: true };
+  | { ok: true; drafts: WorkshopDraft[]; createdIds?: string[] }
+  | { ok: false; error: string; unpackRequired?: true };
 
 function workshopScenarioFailure(e: unknown, lang: BriefInput["lang"]): ScenarioDraftsResult & { ok: false } {
   const reason = scenarioWriteFailure(e);
@@ -176,6 +178,7 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
     z
       .object({
         items: z.array(itemSchema).min(1).max(WORKSHOP_ADD_MAX),
+        requestId: z.string().uuid().optional(),
         brief: briefSchema,
         allowUnbound: z.boolean().optional(),
         textStyle: textStyleSchema.optional(),
@@ -190,6 +193,17 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
     if (data.brief.manualScenario) {
       const incomplete = manualScenarioBriefError(data.brief.product, data.brief.audience, data.brief.lang);
       if (incomplete) return { ok: false, error: incomplete };
+    }
+    const paths = data.items.map((it) => it.path);
+    if (data.requestId && new Set(paths).size !== paths.length)
+      return { ok: false, error: "Выбери каждую подложку один раз." };
+    const requestIds = data.requestId ? workshopRequestIds(userId, "scenario", data.requestId, paths) : null;
+    return prepareWorkshopRequest(requestIds, async () => {
+    const db = await admin();
+    if (requestIds) {
+      const previous = await readWorkshopRequest(db, userId, requestIds, DRAFT_COLUMNS, "scenario");
+      if ("ready" in previous) return { ok: true, createdIds: requestIds, drafts: previous.ready.map(draftFromRow) };
+      if ("error" in previous) return { ok: false, error: "Не удалось проверить черновики. Попробуй ещё раз." };
     }
     const unbound = data.allowUnbound === true || data.brief.manualScenario === true;
     /** Результат экспресса: тексты на подложку, хуки и призыв - подставляем в заготовки «Цеха». */
@@ -206,7 +220,6 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
       }
       if (author?.draft && kitComplete(author.kit)) kit = author.kit;
     }
-    const db = await admin();
     const { count } = await db
       .from("workshop_drafts")
       .select("id", { count: "exact", head: true })
@@ -241,6 +254,7 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
     // Приписка про нишу - служебная: она живёт в серой плашке «Цеха», в описание ролика не попадает.
     const rows = data.items.map((it, i) => {
       return {
+      id: requestIds?.[i] ?? crypto.randomUUID(),
       user_id: userId,
       object_path: it.path,
       file_name: it.name,
@@ -259,6 +273,10 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
     // buildRequested. Only the separate confirmation can claim this draft.
     const { error } = await db.from("workshop_drafts").insert(rows);
     if (error) {
+      if (error.code === "23505" && requestIds) {
+        const previous = await readWorkshopRequest(db, userId, requestIds, DRAFT_COLUMNS, "scenario");
+        if ("ready" in previous) return { ok: true, createdIds: requestIds, drafts: previous.ready.map(draftFromRow) };
+      }
       console.error("scenario drafts insert failed", error.message);
       return { ok: false, error: "Не удалось добавить заготовки. Попробуй ещё раз." };
     }
@@ -269,8 +287,17 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
       .neq("status", "built")
       .order("created_at", { ascending: false })
       .limit(WORKSHOP_DRAFTS_MAX + 40);
-    if (listError) return { ok: false, error: "Не удалось обновить производство. Обнови страницу." };
-    return { ok: true, drafts: ((list ?? []) as WorkshopDraftRow[]).map(draftFromRow) };
+    if (listError && requestIds) {
+      const saved = await readWorkshopRequest(db, userId, requestIds, DRAFT_COLUMNS, "scenario");
+      if ("ready" in saved) return { ok: true, createdIds: requestIds, drafts: saved.ready.map(draftFromRow) };
+    }
+    if (listError) return { ok: false, error: "Не удалось обновить производство. Попробуй ещё раз." };
+    return {
+      ok: true,
+      createdIds: rows.map((row) => row.id),
+      drafts: ((list ?? []) as WorkshopDraftRow[]).map(draftFromRow),
+    };
+    });
   });
 
 /** «Другой текст» у сценарной заготовки: новые 3 абзаца и описание. */

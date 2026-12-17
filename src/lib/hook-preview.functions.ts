@@ -15,6 +15,7 @@ const nicheEnum = z.enum(NICHE_IDS);
 
 const input = z.object({
   accountId: productionTextAccountId,
+  manualScenario: z.literal(true).optional(),
   niche: nicheEnum.nullable(),
   nicheSubtype: z.string().max(200).default(""),
   codeWord: z.string().max(CODE_WORD_MAX * 2),
@@ -27,7 +28,7 @@ const input = z.object({
   codeWords: z.array(z.string().max(CODE_WORD_MAX * 2)).max(10).optional(),
   lang: z.enum(["ru", "en"]).default("ru"),
   count: z.number().int().min(1).max(10),
-});
+}).refine((data) => !data.manualScenario || data.accountId === null, "Invalid manual brief source");
 
 /** Хуки для предпросмотра перед сборкой: через AI gateway, при сбое - заготовки направления.
  *  Призыв с кодовым словом в хук не входит: он только в подписи к ролику. */
@@ -42,15 +43,16 @@ export const hookPreviewInput = input;
 /** Хуки для предпросмотра: их же зовёт MCP-сервер (те же проверки распаковки и тарифа). */
 export async function hookPreviewFor(userId: string, data: HookPreviewInput, db?: SupabaseClient) {
     const context = { userId };
-    const codeWord = typeof data.accountId === "string" ? "" : normalizeCodeWord(data.codeWord);
+    const explicitOnly = typeof data.accountId === "string" || data.manualScenario === true;
+    const codeWord = explicitOnly ? "" : normalizeCodeWord(data.codeWord);
     const opts = {
-      niche: data.niche,
+      niche: explicitOnly ? null : data.niche,
       codeWord,
       count: data.count,
       lang: data.lang,
       tone: data.tone,
     };
-    const words = data.codeWords?.map((w) => (w.trim() ? normalizeCodeWord(w) : codeWord));
+    const words = explicitOnly ? undefined : data.codeWords?.map((w) => (w.trim() ? normalizeCodeWord(w) : codeWord));
     const perReel = (hooks: string[]) => applyCodeWords(hooks, codeWord, words, data.lang, data.tone);
     // Полная распаковка обязательна для генерации хуков (0050). Нет миграции или сбой - не блокируем.
     const { requireUnpack, requireCabinet } =
@@ -70,11 +72,15 @@ export async function hookPreviewFor(userId: string, data: HookPreviewInput, db?
     }
     const { loadProductionTextContext, productionTextContextError } =
       await import("./production-text-context.server");
-    const scoped = await loadProductionTextContext(db, context.userId, data, "hook", { history: true });
+    const scoped = await loadProductionTextContext(db, context.userId, explicitOnly
+      ? { ...data, niche: null, nicheSubtype: "", about: "", notes: [] } : data, "hook", { history: true });
     const error = productionTextContextError(scoped, data.lang);
     if (error) return { hooks: [] as string[], codeWord, source: "templates" as const, error };
     const { unpack, recent, history, promptContext } = scoped;
-    const { accountId: _accountId, ...explicitBrief } = data;
+    const { accountId: _accountId, manualScenario: _manual, ...requestBrief } = data;
+    const explicitBrief = explicitOnly
+      ? { ...requestBrief, niche: null, nicheSubtype: "", about: "", notes: [] }
+      : requestBrief;
     // Запас без повторов: с распаковкой - заготовки под человека, общие заготовки - в самом конце.
     const templates = templateHooks(data.niche, codeWord, data.count, data.lang, data.tone);
     const selectingInstagram = typeof data.accountId === "string";
@@ -83,12 +89,14 @@ export async function hookPreviewFor(userId: string, data: HookPreviewInput, db?
       product: data.product.trim() || scoped.fallbackTopic,
       audience: data.audience.trim() || scoped.fallbackAudience,
     });
-    const reserve = explicit.length ? explicit : selectingInstagram ? [] : [...(unpack?.hookAngles ?? []), ...templates];
+    const reserve = explicit.length ? explicit : explicitOnly ? [] : [...(unpack?.hookAngles ?? []), ...templates];
     const missingScopedHooks = () => ({
       hooks: [] as string[], codeWord, source: "templates" as const,
       error: data.lang === "en"
-        ? "Could not write headlines for this account. Add a specific topic and try again."
-        : "Не удалось написать заголовки для этого аккаунта. Укажи конкретную тему и попробуй снова.",
+        ? selectingInstagram ? "Could not write headlines for this account. Add a specific topic and try again."
+          : "Could not write headlines for this topic. Try a more specific topic."
+        : selectingInstagram ? "Не удалось написать заголовки для этого аккаунта. Укажи конкретную тему и попробуй снова."
+          : "Не удалось написать заголовки по этой теме. Попробуй уточнить её.",
     });
     try {
       const { generateBriefHooks } = await import("./niche-hooks.server");
@@ -98,14 +106,14 @@ export async function hookPreviewFor(userId: string, data: HookPreviewInput, db?
       );
       const strings = raw.filter((h): h is string => typeof h === "string" && h.trim().length > 0);
       const picked = freshHooks({ candidates: strings, used: recent, count: data.count, reserve });
-      if (selectingInstagram && picked.length < data.count) return missingScopedHooks();
+      if (explicitOnly && picked.length < data.count) return missingScopedHooks();
       return { hooks: perReel(finalizeHooks(picked, opts)), codeWord, source: strings.length ? "ai" as const : "templates" as const };
     } catch (e) {
       console.error(
         "hook preview generation failed, using templates",
         e instanceof Error ? e.message : e,
       );
-      if (selectingInstagram && explicit.length < data.count) return missingScopedHooks();
+      if (explicitOnly && explicit.length < data.count) return missingScopedHooks();
       const fallback = explicit.length
         ? finalizeHooks(freshHooks({ candidates: explicit, used: recent, count: data.count }), opts)
         : unpack

@@ -38,8 +38,9 @@ export function ProductionTextSource({
       {showManualScenario && !source ? (
         <div className="space-y-2 text-[13px]" data-testid="workshop-manual-scenario-brief">
           <p className="text-muted-foreground">{en
-            ? "The stories use only your topic and audience, not saved Memory."
-            : "Для сценариев возьмём только твою тему и аудиторию, без сохранённой Памяти."}</p>
+              ? "The text uses only your topic and audience, not saved Memory."
+              : "Для текста возьмём только твою тему и аудиторию, без сохранённой Памяти."}
+          </p>
           {fields}
         </div>
       ) : source && source !== CONFIRMED_AUTHOR_SOURCE ? (

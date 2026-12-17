@@ -39,6 +39,20 @@ afterEach(() => {
 });
 
 describe("Production text source: verified owner and selected Instagram", () => {
+  it("keeps a manually entered topic separate from saved memory", async () => {
+    const context = await loadProductionTextContext(
+      undefined,
+      "owner",
+      { ...base, accountId: null, manualScenario: true, product: "Кофе", audience: "Бариста" },
+      "hook",
+      { history: true },
+    );
+    expect(context.unpack).toBeNull();
+    expect(context.promptContext).toBe("");
+    expect(unpack.loadUnpackProfile).not.toHaveBeenCalled();
+    expect(unpack.loadRecentHooks).not.toHaveBeenCalled();
+  });
+
   it.each(["hook", "script"] as const)("uses only fresh owned analysis for %s and isolates a switch from A to B", async (format) => {
     vi.useFakeTimers({ now });
     const a = fakeDb(link("a"), analysis("a", "1. Направление: Домашний кофе\n2. Аудитория: Начинающие\n3. Метрики\nПриватные метрики"));
