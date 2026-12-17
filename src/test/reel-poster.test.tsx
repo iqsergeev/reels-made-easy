@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
-import { POSTER_MAX_BYTES, nextPosterPath, parsePosterDataUrl, pixelsLookBlack, posterPath, posterSize } from "@/lib/reel-poster";
+import { POSTER_MAX_BYTES, nextPosterPath, parsePosterDataUrl, pixelsLookBlack, pixelsLookIncomplete, posterPath, posterSize } from "@/lib/reel-poster";
+import * as posterTools from "@/lib/reel-poster";
 import { ReadyReelPreview } from "@/components/cabinet/ReadyReelPreview";
 
 afterEach(cleanup);
@@ -73,6 +74,30 @@ describe("pixelsLookBlack", () => {
   });
 });
 
+describe("partially decoded poster", () => {
+  const width = 16;
+  const height = 32;
+  function pixels(color: (x: number, y: number) => [number, number, number]) {
+    const frame = new Uint8ClampedArray(width * height * 4);
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      frame.set([...color(x, y), 255], (y * width + x) * 4);
+    }
+    return frame;
+  }
+  it("rejects a sky strip over a flat dark or gray lower part", () => {
+    for (const gray of [32, 128]) {
+      const frame = pixels((x, y) => y < 6 ? [70 + x, 143, 221] : [gray, gray, gray]);
+      expect(pixelsLookIncomplete(frame, width, height)).toBe(true);
+    }
+  });
+  it("keeps a complete dark scene with detail below and normal letterboxing", () => {
+    const night = pixels((x, y) => y < 6 ? [70, 140, 220] : x > 6 && y > 18 ? [45, 18, 90] : [30, 30, 30]);
+    const letterbox = pixels((_x, y) => y < 4 || y > 27 ? [16, 16, 16] : [60, 135, 200]);
+    expect(pixelsLookIncomplete(night, width, height)).toBe(false);
+    expect(pixelsLookIncomplete(letterbox, width, height)).toBe(false);
+  });
+});
+
 describe("ReadyReelPreview", () => {
   it("with a poster shows the picture and does not preload the video", () => {
     const { container } = render(<ReadyReelPreview src="https://x/v.mp4" poster="https://x/p.jpg" controls={false} />);
@@ -83,6 +108,14 @@ describe("ReadyReelPreview", () => {
     expect(video.getAttribute("preload")).toBe("none");
     expect(video.getAttribute("crossorigin")).toBeNull();
     expect(video).toHaveAttribute("data-reel-thumb");
+  });
+
+  it("fits the whole poster and video when requested by the library", () => {
+    const { container } = render(
+      <ReadyReelPreview src="https://x/v.mp4" poster="https://x/p.jpg" fit="contain" controls={false} />,
+    );
+    expect(container.querySelector("img")?.className).toContain("object-contain");
+    expect(container.querySelector("video")?.className).toContain("object-contain");
   });
 
   it("without a poster shows the hook fallback (not a black video) while the frame is being captured", () => {
@@ -132,6 +165,44 @@ describe("ReadyReelPreview", () => {
     fireEvent.loadedData(video);
     expect(video.className).not.toMatch(/opacity-0/);
     expect(container.querySelector("[data-reel-fallback]")).toBeNull();
+  });
+
+  it("replaces a partial poster with another frame without starting playback", () => {
+    const remote = document.createElement("video");
+    const create = document.createElement.bind(document);
+    const fakeCanvasCheck = vi.spyOn(posterTools, "posterImageLooksUnusable").mockReturnValue(true);
+    const frame = vi.spyOn(posterTools, "inspectPosterFrame")
+      .mockReturnValueOnce({ kind: "black" })
+      .mockReturnValueOnce({ kind: "ok", dataUrl: jpegDataUrl(1000) });
+    const saver = vi.fn();
+    try {
+      const { container } = render(
+        <ReadyReelPreview src="https://x/v.mp4" poster="https://x/partial.jpg" onPoster={saver} controls={false} />,
+      );
+      vi.spyOn(document, "createElement").mockImplementation(
+        ((tag: string, options?: ElementCreationOptions) => tag === "video" ? remote : create(tag, options)) as typeof document.createElement,
+      );
+      vi.stubGlobal("Image", function () {
+        const img = create("img");
+        Object.defineProperty(img, "src", { set() { img.onload?.(new Event("load")); } });
+        return img;
+      });
+      fireEvent.load(container.querySelector("img")!);
+      expect(container.querySelector("img[data-reel-poster]")).toBeNull();
+      fireEvent.loadedData(remote);
+      fireEvent.seeked(remote);
+      fireEvent.seeked(remote);
+      expect(frame).toHaveBeenCalledTimes(2);
+      expect(saver).toHaveBeenCalledWith(jpegDataUrl(1000));
+      expect(container.querySelector("img[data-reel-poster]")).toHaveAttribute("src", jpegDataUrl(1000));
+      expect(container.querySelector("video")?.paused).toBe(true);
+      vi.unstubAllGlobals();
+    } finally {
+      vi.unstubAllGlobals();
+      fakeCanvasCheck.mockRestore();
+      frame.mockRestore();
+      vi.restoreAllMocks();
+    }
   });
 
   it("if the poster image fails, falls back to the video frame", () => {

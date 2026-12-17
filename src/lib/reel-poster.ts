@@ -60,6 +60,42 @@ export function pixelsLookBlack(data: Uint8ClampedArray, sample = 16): boolean {
   return dark / n >= 0.9 || sum / n < 22;
 }
 
+/** A damaged decoded image can leave only the top strip of the picture.
+ * Reject a near-uniform gray lower half only if the top actually contains image detail.
+ * Testing the entire width avoids rejecting ordinary dark scenes or side bars.
+ */
+export function pixelsLookIncomplete(data: Uint8ClampedArray, width: number, height: number): boolean {
+  if (width < 8 || height < 12 || data.length !== width * height * 4) return false;
+  const lowerStart = Math.ceil(height * 0.46);
+  const mid = (Math.floor(height * 0.75) * width + Math.floor(width / 2)) * 4;
+  const gray = data[mid]!;
+  if (gray > 150 || Math.abs(gray - data[mid + 1]!) > 4 || Math.abs(gray - data[mid + 2]!) > 4) return false;
+  let flat = 0;
+  let bottom = 0;
+  let detailed = 0;
+  let top = 0;
+  const step = Math.max(1, Math.floor(Math.min(width, height) / 24));
+  for (let y = 0; y < height; y += step) {
+    if (y >= Math.floor(height * 0.33) && y < lowerStart) continue;
+    for (let x = 0; x < width; x += step) {
+      const i = (y * width + x) * 4;
+      const delta = Math.max(
+        Math.abs(data[i]! - gray),
+        Math.abs(data[i + 1]! - gray),
+        Math.abs(data[i + 2]! - gray),
+      );
+      if (y >= lowerStart) {
+        bottom++;
+        if (delta <= 6) flat++;
+      } else {
+        top++;
+        if (delta >= 30) detailed++;
+      }
+    }
+  }
+  return bottom > 0 && top > 0 && flat / bottom >= 0.985 && detailed / top >= 0.25;
+}
+
 /** Следующий путь обложки: первый раз uuid.jpg, замена - uuid-2.jpg, uuid-3.jpg, чтобы кэш не держал чёрный кадр. */
 export function nextPosterPath(userId: string, outputId: string, existing?: string | null): string | null {
   const base = posterPath(userId, outputId);
@@ -75,16 +111,17 @@ export function nextPosterPath(userId: string, outputId: string, existing?: stri
 }
 
 /** Картинка постера почти чёрная. false, если canvas «запачкан» CORS и проверить нельзя. */
-export function posterImageLooksBlack(img: HTMLImageElement): boolean {
+export function posterImageLooksUnusable(img: HTMLImageElement): boolean {
   if (typeof document === "undefined" || !img.naturalWidth) return false;
   try {
     const canvas = document.createElement("canvas");
     canvas.width = 16;
-    canvas.height = 16;
+    canvas.height = 32;
     const ctx = canvas.getContext("2d");
     if (!ctx) return false;
-    ctx.drawImage(img, 0, 0, 16, 16);
-    return pixelsLookBlack(ctx.getImageData(0, 0, 16, 16).data);
+    ctx.drawImage(img, 0, 0, 16, 32);
+    const { data } = ctx.getImageData(0, 0, 16, 32);
+    return pixelsLookBlack(data) || pixelsLookIncomplete(data, 16, 32);
   } catch {
     return false;
   }
@@ -105,7 +142,8 @@ export function inspectPosterFrame(video: HTMLVideoElement): PosterFrameResult {
     const ctx = canvas.getContext("2d");
     if (!ctx) return { kind: "blocked" };
     ctx.drawImage(video, 0, 0, size.width, size.height);
-    if (pixelsLookBlack(ctx.getImageData(0, 0, size.width, size.height).data)) return { kind: "black" };
+    const { data } = ctx.getImageData(0, 0, size.width, size.height);
+    if (pixelsLookBlack(data) || pixelsLookIncomplete(data, size.width, size.height)) return { kind: "black" };
     const url = canvas.toDataURL("image/jpeg", POSTER_QUALITY);
     return url.startsWith("data:image/jpeg") ? { kind: "ok", dataUrl: url } : { kind: "blocked" };
   } catch {

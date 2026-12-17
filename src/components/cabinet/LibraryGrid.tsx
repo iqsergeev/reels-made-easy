@@ -192,6 +192,7 @@ export function LibraryGrid({
               outputId={it.id}
               src={it.url}
               posterUrl={it.posterUrl}
+              fit="contain"
               controls
               fallbackTitle={it.hook}
             />
@@ -326,6 +327,7 @@ export function LibraryGrid({
                                   outputId={it.id}
                                   src={it.url}
                                   posterUrl={it.posterUrl}
+                                  fit="contain"
                                   controls={false}
                                   fallbackTitle={it.hook}
                                   hoverPlay
@@ -336,7 +338,7 @@ export function LibraryGrid({
                                   src={it.posterUrl}
                                   alt=""
                                   loading="lazy"
-                                  className="absolute inset-0 size-full object-cover"
+                                  className="absolute inset-0 size-full object-contain"
                                 />
                               ) : null}
                               <span

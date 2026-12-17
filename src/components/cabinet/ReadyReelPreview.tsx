@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type SyntheticEvent } from "react";
 import { VIDEO_POSTER_TIMES, VIDEO_PREVIEW_TIME, videoPreviewSrc } from "@/lib/video-preview";
-import { inspectPosterFrame, posterImageLooksBlack } from "@/lib/reel-poster";
+import { inspectPosterFrame, posterImageLooksUnusable } from "@/lib/reel-poster";
 import { canHoverPlay, startHoverPlay, stopHoverPlay, useNearViewport } from "./hover-video";
 import { mediaPathKey } from "@/lib/saved-video";
 import { cn } from "@/lib/utils";
@@ -109,6 +109,7 @@ export function ReadyReelPreview({
   onPoster,
   fallbackTitle,
   hoverPlay = false,
+  fit = "cover",
 }: {
   src: string;
   className?: string;
@@ -124,6 +125,7 @@ export function ReadyReelPreview({
   fallbackTitle?: string | undefined;
   /** Десктоп: по наведению мыши ролик играет без звука, при уходе курсора встаёт на первый кадр. */
   hoverPlay?: boolean;
+  fit?: "cover" | "contain";
 }) {
   const thumb = !autoPlay;
   const wrapRef = useRef<HTMLSpanElement>(null);
@@ -176,7 +178,7 @@ export function ReadyReelPreview({
       setReady(true);
       onPoster?.(dataUrl);
     },
-    [onPoster],
+    [onPoster, src],
   );
   useRemotePoster(src, capture, onPoster ? onCaptured : undefined, setGaveUp);
 
@@ -219,18 +221,19 @@ export function ReadyReelPreview({
   const onPosterImg = useCallback((event: SyntheticEvent<HTMLImageElement>) => {
     const src = event.currentTarget.currentSrc || event.currentTarget.src;
     const probe = new Image();
-    let alive = true;
+    const key = posterKeyRef.current;
+    const isCurrent = () => posterKeyRef.current === key;
     probe.crossOrigin = "anonymous";
     probe.onload = () => {
-      if (!alive) return;
-      if (posterImageLooksBlack(probe)) {
+      if (!isCurrent()) return;
+      if (posterImageLooksUnusable(probe)) {
         blackKeyRef.current = posterKeyRef.current;
         setPosterOk(false);
       }
       else setReady(true);
     };
     probe.onerror = () => {
-      if (alive) setReady(true);
+      if (isCurrent()) setReady(true);
     };
     probe.src = src;
   }, []);
@@ -307,7 +310,7 @@ export function ReadyReelPreview({
           decoding="async"
           onLoad={onPosterImg}
           onError={() => setPosterOk(false)}
-          className="pointer-events-none absolute inset-0 z-[1] size-full object-cover"
+          className={cn("pointer-events-none absolute inset-0 z-[1] size-full", fit === "contain" ? "object-contain" : "object-cover")}
           data-reel-poster=""
         />
       )}
@@ -338,7 +341,8 @@ export function ReadyReelPreview({
         data-reel-thumb={thumb ? "" : undefined}
         data-loaded={thumb && ready ? "1" : undefined}
         className={cn(
-          "size-full object-cover",
+          "size-full",
+          fit === "contain" ? "object-contain" : "object-cover",
           hideVideoFrame && "opacity-0",
           thumb && !ready && !showPosterImg && "animate-pulse bg-muted",
         )}
