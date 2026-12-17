@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useLang } from "@/lib/i18n";
 import { MAX_SPEECH_TEXT, speechSeconds, speechWords } from "@/lib/teleprompter";
 import { ScenarioReaderButton } from "./ScenarioReaderButton";
+import { Yaping } from "./Yaping";
 
 const copy = {
   ru: {
@@ -22,6 +23,10 @@ const copy = {
 
 /** Только текущее окно. Ничего не сохраняем в браузере, не передаём в URL или модели. */
 export function Teleprompter() {
+  return import.meta.env["VITE_YAPING_PILOT_ENABLED"] === "1" ? <Yaping /> : <ManualTeleprompter />;
+}
+
+function ManualTeleprompter() {
   const { lang } = useLang();
   const t = copy[lang];
   const [script, setScript] = useState("");

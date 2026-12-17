@@ -1,7 +1,6 @@
 import { lazy, Suspense, useState } from "react";
 import { ScanText } from "lucide-react";
 import { useLang } from "@/lib/i18n";
-import { useT } from "@/lib/cabinet-i18n";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { speechWords } from "@/lib/teleprompter";
@@ -19,7 +18,7 @@ export function ScenarioReaderButton({
   className?: string;
 }) {
   const { lang } = useLang();
-  const title = useT().myContent.kinds.teleprompter.title;
+  const title = lang === "ru" ? "Телесуфлёр" : "Teleprompter";
   const [opened, setOpened] = useState<string | null>(null);
   const open = opened === script && !disabled;
   // Меняется карточка/профиль или началась перегенерация: прежний текст и камера не должны остаться.
