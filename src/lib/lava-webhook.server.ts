@@ -91,6 +91,7 @@ export function paidCurrency(raw: unknown): string {
 type Dependencies = {
   webhookKey?: string | undefined;
   apiKey?: string | undefined;
+  manualTiers?: boolean;
   fetchInvoice: typeof fetch;
   apply: (update: SubscriptionUpdate) => Promise<string | null>;
   /**
@@ -161,6 +162,12 @@ export async function handleLavaWebhook(request: Request, deps: Dependencies): P
     const invoice = invoiceSchema.safeParse(await response.json());
     if (!invoice.success || invoice.data.buyer.email.toLowerCase() !== event.buyer.email.toLowerCase()) {
       return new Response("Invoice mismatch", { status: 422 });
+    }
+    // Only the original subscription and the existing add-on may use the legacy handler.
+    // Direct purchases stay in the merchant sales register for manual reconciliation.
+    if (deps.manualTiers && invoice.data.product?.offer?.trim() !== "xReels - подписка" &&
+        !isAddonOffer(invoice.data.product?.offer, deps.addonOfferName)) {
+      return new Response("Manual review", {status:200});
     }
     update = {
       p_email: event.buyer.email,

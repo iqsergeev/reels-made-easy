@@ -18,11 +18,18 @@ type CreditsRow = {
 const COLS = "user_id, monthly_allowance, balance, period_start, period_end";
 
 export async function creditPlanFor(db: SupabaseClient, userId: string, now = Date.now()): Promise<CreditPlan> {
-  const { data } = await db
+  const { data, error } = await db
     .from("profiles")
-    .select("subscription_status, subscription_expires_at")
+    .select("subscription_status, subscription_expires_at, lava_contract_id")
     .eq("user_id", userId)
     .maybeSingle();
+  if (error) throw new Error("Cannot verify credit plan");
+  if (data?.lava_contract_id && process.env["LAVA_BACKINGS_OFFER_ID"]) {
+    const {data:receipt,error:readError}=await db.from("verified_production_purchases").select("offer_id")
+      .eq("user_id",userId).eq("contract_id",data.lava_contract_id).maybeSingle();
+    if (readError) throw new Error("Cannot verify subscription");
+    if (receipt && receipt.offer_id!==process.env["LAVA_FULL_OFFER_ID"]) return "free";
+  }
   return hasActiveSubscription(
     (data as { subscription_status: string; subscription_expires_at: string | null } | null) ?? null,
     now,
