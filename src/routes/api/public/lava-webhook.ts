@@ -11,6 +11,7 @@ export const Route = createFileRoute("/api/public/lava-webhook")({
           const addonConfig = await loadAddonConfig(admin);
           return await handleLavaWebhook(request, {
             addonOfferName: addonConfig.offerName,
+            manualTiers: true,
             applyAddon: async (addon) => {
               // Доплата за аккаунт (миграция 0039). Без миграции - это не доплата, как раньше.
               const { data, error } = await admin.rpc("apply_lava_addon", {

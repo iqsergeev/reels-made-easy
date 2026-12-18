@@ -61,3 +61,10 @@ describe("lava subscription webhook", () => {
     expect((await handleLavaWebhook(s.request, s.deps)).status).toBe(409);
   });
 });
+it.each(["xReels - Базовый","xReels - Полный доступ",null])("manual sale %s cannot grant legacy access",async offer=>{
+  const s=setup(payment);
+  s.fetchInvoice.mockResolvedValueOnce(Response.json({status:"COMPLETED",buyer:payment.buyer,product:{offer},subscriptionStatus:"ACTIVE",subscriptionDetails:{expiredAt:expires}}));
+  const r=await handleLavaWebhook(s.request,{...s.deps,manualTiers:true});
+  expect(await r.text()).toBe("Manual review");
+  expect(s.apply).not.toHaveBeenCalled();
+});
