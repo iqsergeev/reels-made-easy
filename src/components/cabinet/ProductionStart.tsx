@@ -202,6 +202,8 @@ export function ProductionEditor({
   onOpenChat,
   authorAccounts = [],
   yapingAccess = false,
+  videoChatId = null,
+  onVideoChatIdChange,
 }: {
   kind: EditorKind;
   yapingAccess?: boolean;
@@ -209,6 +211,8 @@ export function ProductionEditor({
   onCreated: () => void;
   onOpenChat: () => void;
   authorAccounts?: readonly ChatAccount[];
+  videoChatId?: string | null;
+  onVideoChatIdChange?: (id: string | null) => void;
 }) {
   const t = useT();
   if (kind === "teleprompter")
@@ -226,7 +230,7 @@ export function ProductionEditor({
         <ImageStudio authorAccounts={authorAccounts} />
       </div>
     );
-  return <NeuralEditor kind={kind} onBack={onBack} onCreated={onCreated} onOpenChat={onOpenChat} authorAccounts={authorAccounts} />;
+  return <NeuralEditor kind={kind} onBack={onBack} onCreated={onCreated} onOpenChat={onOpenChat} authorAccounts={authorAccounts} videoChatId={videoChatId} onVideoChatIdChange={onVideoChatIdChange} />;
 }
 
 function NeuralEditor({
@@ -235,12 +239,16 @@ function NeuralEditor({
   onCreated,
   onOpenChat,
   authorAccounts,
+  videoChatId,
+  onVideoChatIdChange,
 }: {
   kind: Exclude<EditorKind, "teleprompter">;
   onBack: () => void;
   onCreated: () => void;
   onOpenChat: () => void;
   authorAccounts: readonly ChatAccount[];
+  videoChatId: string | null;
+  onVideoChatIdChange?: ((id: string | null) => void) | undefined;
 }) {
   const t = useT();
   const [generated, setGenerated] = useState<GeneratedItem[]>([]);
@@ -262,7 +270,7 @@ function NeuralEditor({
       {kind === "carousels" ? (
         <CarouselEditor onOpenReady={onCreated} authorAccounts={authorAccounts} />
       ) : kind === "neural" ? (
-        <VideoStudio authorAccounts={authorAccounts} />
+        <VideoStudio authorAccounts={authorAccounts} conversationId={videoChatId} onConversationIdChange={onVideoChatIdChange} />
       ) : (
       <ContentGenerationPanel key={kind} groups={EDITOR_GROUPS[kind]} onCreated={onCreated} onOpenChat={onOpenChat} galleryImages={visible} />
       )}
