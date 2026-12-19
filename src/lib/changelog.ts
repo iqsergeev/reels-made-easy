@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.534",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["Обновили описания подписок «Базовый» и «Полный доступ», на «Базовом» появилась метка «Хит продаж»"],
+      en: ["Refreshed the Basic and Full Access subscription descriptions and added a Best Seller badge to Basic"],
+    },
+  },
+  {
     version: "1.533",
     date: "2026-12-19",
     bullets: {
