@@ -9,6 +9,7 @@ import {
   EXPANDABLE_PRODUCTION_KINDS,
   type ProductionTemplatePick,
 } from "@/components/cabinet/ProductionStart";
+import { ProductionHubGalleries } from "@/components/cabinet/ProductionTemplateHub";
 import { IMAGE_TEMPLATES, VIDEO_TEMPLATES } from "@/lib/prompt-templates";
 import { CAROUSEL_STYLE_TEMPLATES } from "@/lib/carousel-style-templates";
 
@@ -225,5 +226,57 @@ describe("Студия -> Контент-завод: экран «Что соз�
     );
     const html = container.innerHTML;
     expect(html).not.toMatch(/(?:bg|text|border|from|to|via)-(?:purple|violet|indigo|fuchsia|yellow|amber)-/);
+  });
+
+  it("превью в Контент-заводе: 0 <video> на первом экране, скелетон до onLoad и ленивая подгрузка видео при наведении (максимум 1 активное)", () => {
+    const playSpy = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+    const pauseSpy = vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+    try {
+      const { container } = render(
+        <LangProvider initialLang="ru" initialSource="saved">
+          <ProductionHubGalleries lang="ru" onOpenStudio={vi.fn()} onUseTemplate={vi.fn()} />
+        </LangProvider>,
+      );
+
+      // При открытии Контент-завода ни один <video> не монтируется - 0 байт MP4 на старте
+      expect(container.querySelectorAll("video")).toHaveLength(0);
+
+      const firstTpl = VIDEO_TEMPLATES[0]!;
+      const secondTpl = VIDEO_TEMPLATES[1]!;
+      const fifthTpl = VIDEO_TEMPLATES[4]!;
+
+      // Скелетон на монохромных токенах bg-muted + animate-pulse виден до onLoad постера
+      const firstSkel = screen.getByTestId(`hub-gallery-neural-${firstTpl.id}-skeleton`);
+      expect(firstSkel.className).toContain("animate-pulse");
+      expect(firstSkel.className).toContain("bg-muted");
+
+      const firstImg = screen.getByTestId(`hub-gallery-neural-${firstTpl.id}-preview`).querySelector("img")!;
+      const fifthImg = screen.getByTestId(`hub-gallery-neural-${fifthTpl.id}-preview`).querySelector("img")!;
+      expect(firstImg.getAttribute("loading")).toBe("eager");
+      expect(firstImg.getAttribute("decoding")).toBe("async");
+      expect(fifthImg.getAttribute("loading")).toBe("lazy");
+
+      fireEvent.load(firstImg);
+      expect(screen.queryByTestId(`hub-gallery-neural-${firstTpl.id}-skeleton`)).toBeNull();
+
+      // Наведение на первую карточку монтирует ровно 1 <video>
+      const firstCard = screen.getByTestId(`hub-gallery-neural-${firstTpl.id}-card`);
+      const secondCard = screen.getByTestId(`hub-gallery-neural-${secondTpl.id}-card`);
+      fireEvent.mouseEnter(firstCard);
+      expect(container.querySelectorAll("video")).toHaveLength(1);
+      expect(screen.getByTestId(`hub-gallery-neural-${firstTpl.id}-video`).getAttribute("src")).toBe(firstTpl.videoUrl);
+
+      // Наведение на вторую карточку останавливает первую - одновременно играет не больше 1 видео
+      fireEvent.mouseEnter(secondCard);
+      expect(container.querySelectorAll("video")).toHaveLength(1);
+      expect(screen.queryByTestId(`hub-gallery-neural-${firstTpl.id}-video`)).toBeNull();
+      expect(screen.getByTestId(`hub-gallery-neural-${secondTpl.id}-video`).getAttribute("src")).toBe(secondTpl.videoUrl);
+
+      fireEvent.mouseLeave(secondCard);
+      expect(container.querySelectorAll("video")).toHaveLength(0);
+    } finally {
+      playSpy.mockRestore();
+      pauseSpy.mockRestore();
+    }
   });
 });

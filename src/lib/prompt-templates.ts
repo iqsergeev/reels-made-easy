@@ -27,7 +27,7 @@ export const VIDEO_TEMPLATES: PromptTemplate[] = [
     aspect: "9:16",
     duration: 10,
     videoUrl: "/templates/video/01-shadow-smoke.mp4",
-    posterUrl: "/templates/video/01-shadow-smoke.jpg",
+    posterUrl: "/templates/video/01-shadow-smoke.webp",
     title: { ru: "Дымный переход", en: "Smoke transition" },
     lead: { ru: "Смена образа через вихрь тёмного дыма", en: "Outfit change through swirling dark smoke" },
     prompt: {
@@ -42,7 +42,7 @@ export const VIDEO_TEMPLATES: PromptTemplate[] = [
     aspect: "9:16",
     duration: 5,
     videoUrl: "/templates/video/02-melt-transition.mp4",
-    posterUrl: "/templates/video/02-melt-transition.jpg",
+    posterUrl: "/templates/video/02-melt-transition.webp",
     title: { ru: "Плавный переход сцен", en: "Liquid scene transition" },
     lead: { ru: "Креативная смена локации для Reels", en: "Creative location morph for Reels" },
     prompt: {
@@ -57,7 +57,7 @@ export const VIDEO_TEMPLATES: PromptTemplate[] = [
     aspect: "9:16",
     duration: 8,
     videoUrl: "/templates/video/03-flying-portal.mp4",
-    posterUrl: "/templates/video/03-flying-portal.jpg",
+    posterUrl: "/templates/video/03-flying-portal.webp",
     title: { ru: "Пролёт сквозь портал", en: "Flying portal transition" },
     lead: { ru: "Киношный перелёт из пустыни в комнату", en: "Cinematic fly-through from desert to loft" },
     prompt: {
@@ -72,7 +72,7 @@ export const VIDEO_TEMPLATES: PromptTemplate[] = [
     aspect: "9:16",
     duration: 5,
     videoUrl: "/templates/video/09-city-suit-run.mp4",
-    posterUrl: "/templates/video/09-city-suit-run.jpg",
+    posterUrl: "/templates/video/09-city-suit-run.webp",
     title: { ru: "Бег по мегаполису", en: "City suit sprint" },
     lead: { ru: "Динамичный мужской кадр в костюме среди небоскрёбов", en: "Dynamic man in suit sprinting down a city avenue" },
     prompt: {
@@ -87,7 +87,7 @@ export const VIDEO_TEMPLATES: PromptTemplate[] = [
     aspect: "9:16",
     duration: 5,
     videoUrl: "/templates/video/10-desert-muscle-car.mp4",
-    posterUrl: "/templates/video/10-desert-muscle-car.jpg",
+    posterUrl: "/templates/video/10-desert-muscle-car.webp",
     title: { ru: "Маслкар на трассе", en: "Desert highway muscle car" },
     lead: { ru: "Мужчина в костюме и дымящийся спорткар на закате", en: "Man in dark suit beside a smoking muscle car at sunset" },
     prompt: {
@@ -102,7 +102,7 @@ export const VIDEO_TEMPLATES: PromptTemplate[] = [
     aspect: "9:16",
     duration: 5,
     videoUrl: "/templates/video/11-supercar-bullet-time.mp4",
-    posterUrl: "/templates/video/11-supercar-bullet-time.jpg",
+    posterUrl: "/templates/video/11-supercar-bullet-time.webp",
     title: { ru: "Спорткар в слоу-мо", en: "Supercar bullet time" },
     lead: { ru: "Эффект замирания времени на фоне взлетающего авто", en: "Frozen time orbit around a man and airborne coupe" },
     prompt: {
@@ -117,7 +117,7 @@ export const VIDEO_TEMPLATES: PromptTemplate[] = [
     aspect: "9:16",
     duration: 10,
     videoUrl: "/templates/video/12-night-car-mirror.mp4",
-    posterUrl: "/templates/video/12-night-car-mirror.jpg",
+    posterUrl: "/templates/video/12-night-car-mirror.webp",
     title: { ru: "Ночная поездка", en: "Night city car grip" },
     lead: { ru: "Киношный кадр через зеркало авто с огнями города", en: "Side-mirror night drive framed by glowing city bokeh" },
     prompt: {
@@ -132,7 +132,7 @@ export const VIDEO_TEMPLATES: PromptTemplate[] = [
     aspect: "9:16",
     duration: 5,
     videoUrl: "/templates/video/04-twilight-pan.mp4",
-    posterUrl: "/templates/video/04-twilight-pan.jpg",
+    posterUrl: "/templates/video/04-twilight-pan.webp",
     title: { ru: "Фэшн-панорама на закате", en: "Twilight fashion pan" },
     lead: { ru: "Плавный проезд камеры в сумерках", en: "Smooth camera pan at dusk" },
     prompt: {
@@ -147,7 +147,7 @@ export const VIDEO_TEMPLATES: PromptTemplate[] = [
     aspect: "9:16",
     duration: 5,
     videoUrl: "/templates/video/13-street-truck-wipe.mp4",
-    posterUrl: "/templates/video/13-street-truck-wipe.jpg",
+    posterUrl: "/templates/video/13-street-truck-wipe.webp",
     title: { ru: "Переход грузовиком", en: "Street truck transition" },
     lead: { ru: "Стильный мужской образ на улице и резкая смена сцены", en: "Stylish man on a European street wiped by a passing truck" },
     prompt: {
@@ -162,7 +162,7 @@ export const VIDEO_TEMPLATES: PromptTemplate[] = [
     aspect: "9:16",
     duration: 6,
     videoUrl: "/templates/video/14-red-supercar-studio.mp4",
-    posterUrl: "/templates/video/14-red-supercar-studio.jpg",
+    posterUrl: "/templates/video/14-red-supercar-studio.webp",
     title: { ru: "Красный суперкар", en: "Red supercar studio zoom" },
     lead: { ru: "Резкий отъезд камеры от спорткара в белой студии", en: "Rapid zoom-out from a red retro supercar in a clean studio" },
     prompt: {
@@ -177,7 +177,7 @@ export const VIDEO_TEMPLATES: PromptTemplate[] = [
     aspect: "9:16",
     duration: 5,
     videoUrl: "/templates/video/15-classic-car-driver.mp4",
-    posterUrl: "/templates/video/15-classic-car-driver.jpg",
+    posterUrl: "/templates/video/15-classic-car-driver.webp",
     title: { ru: "За рулём ретро-авто", en: "Classic car driver" },
     lead: { ru: "Брутальный мужской портрет в красном классическом авто", en: "Rugged man in sunglasses driving a red classic car" },
     prompt: {
@@ -192,7 +192,7 @@ export const VIDEO_TEMPLATES: PromptTemplate[] = [
     aspect: "9:16",
     duration: 5,
     videoUrl: "/templates/video/05-pink-cloud.mp4",
-    posterUrl: "/templates/video/05-pink-cloud.jpg",
+    posterUrl: "/templates/video/05-pink-cloud.webp",
     title: { ru: "Розовые облака в кадре", en: "Pink cloud burst" },
     lead: { ru: "Вирусный VFX-эффект за спиной героя", en: "Viral pastel cloud burst behind subject" },
     prompt: {
@@ -207,7 +207,7 @@ export const VIDEO_TEMPLATES: PromptTemplate[] = [
     aspect: "9:16",
     duration: 6,
     videoUrl: "/templates/video/16-sunset-wheel-portrait.mp4",
-    posterUrl: "/templates/video/16-sunset-wheel-portrait.jpg",
+    posterUrl: "/templates/video/16-sunset-wheel-portrait.webp",
     title: { ru: "Портрет за рулём", en: "Sunset wheel portrait" },
     lead: { ru: "Камера на капоте и тёплый закатный свет в салоне", en: "Hood-mounted driving portrait in warm sunset light" },
     prompt: {
@@ -222,7 +222,7 @@ export const VIDEO_TEMPLATES: PromptTemplate[] = [
     aspect: "9:16",
     duration: 6,
     videoUrl: "/templates/video/17-gas-station-drone.mp4",
-    posterUrl: "/templates/video/17-gas-station-drone.jpg",
+    posterUrl: "/templates/video/17-gas-station-drone.webp",
     title: { ru: "Дрон над заправкой", en: "Gas station drone pullback" },
     lead: { ru: "Плавный взлёт камеры от синего спорт-хэтчбека", en: "Smooth aerial pull-out from a blue hatchback at a sunlit station" },
     prompt: {
@@ -237,7 +237,7 @@ export const VIDEO_TEMPLATES: PromptTemplate[] = [
     aspect: "9:16",
     duration: 6,
     videoUrl: "/templates/video/18-suv-highway-rush.mp4",
-    posterUrl: "/templates/video/18-suv-highway-rush.jpg",
+    posterUrl: "/templates/video/18-suv-highway-rush.webp",
     title: { ru: "Внедорожник на скорости", en: "SUV highway rush" },
     lead: { ru: "Динамичный проезд чёрного премиум-авто по лесной трассе", en: "High-speed black luxury SUV speeding down a forest highway" },
     prompt: {
@@ -252,7 +252,7 @@ export const VIDEO_TEMPLATES: PromptTemplate[] = [
     aspect: "9:16",
     duration: 5,
     videoUrl: "/templates/video/06-coffee-pose.mp4",
-    posterUrl: "/templates/video/06-coffee-pose.jpg",
+    posterUrl: "/templates/video/06-coffee-pose.webp",
     title: { ru: "Утренний кофе в городе", en: "Urban coffee lifestyle" },
     lead: { ru: "Живой лайфстайл-кадр с отъездом камеры", en: "Natural lifestyle pullback shot" },
     prompt: {
@@ -267,7 +267,7 @@ export const VIDEO_TEMPLATES: PromptTemplate[] = [
     aspect: "9:16",
     duration: 5,
     videoUrl: "/templates/video/07-golden-halo.mp4",
-    posterUrl: "/templates/video/07-golden-halo.jpg",
+    posterUrl: "/templates/video/07-golden-halo.webp",
     title: { ru: "Сияние в салоне авто", en: "Car halo glow" },
     lead: { ru: "Яркий авто-Reels с золотым свечением", en: "Car portrait with golden halo glow" },
     prompt: {
@@ -282,7 +282,7 @@ export const VIDEO_TEMPLATES: PromptTemplate[] = [
     aspect: "9:16",
     duration: 5,
     videoUrl: "/templates/video/08-street-timelapse.mp4",
-    posterUrl: "/templates/video/08-street-timelapse.jpg",
+    posterUrl: "/templates/video/08-street-timelapse.webp",
     title: { ru: "Селфи-таймлапс на улице", en: "Street selfie timelapse" },
     lead: { ru: "Чёткий портрет на фоне спешащего города", en: "Sharp portrait amid fast-moving crowd" },
     prompt: {
@@ -298,7 +298,7 @@ export const IMAGE_TEMPLATES: PromptTemplate[] = [
     icon: "user",
     tone: "mid",
     aspect: "4:5",
-    imageUrl: "/templates/image/01-expert-portrait.jpg",
+    imageUrl: "/templates/image/01-expert-portrait.webp",
     title: { ru: "Портрет эксперта", en: "Expert portrait" },
     lead: { ru: "Студийный журнальный портрет", en: "Editorial studio portrait" },
     prompt: {
@@ -311,7 +311,7 @@ export const IMAGE_TEMPLATES: PromptTemplate[] = [
     icon: "box",
     tone: "light",
     aspect: "1:1",
-    imageUrl: "/templates/image/02-brand-product.jpg",
+    imageUrl: "/templates/image/02-brand-product.webp",
     title: { ru: "Предметное фото", en: "Product photo" },
     lead: { ru: "Премиальный кадр продукта на камне", en: "Luxury product shot on stone" },
     prompt: {
@@ -324,7 +324,7 @@ export const IMAGE_TEMPLATES: PromptTemplate[] = [
     icon: "layout",
     tone: "light",
     aspect: "4:5",
-    imageUrl: "/templates/image/03-text-bg.jpg",
+    imageUrl: "/templates/image/03-text-bg.webp",
     title: { ru: "Фон под текст", en: "Text background" },
     lead: { ru: "Светлая текстура для цитат и постов", en: "Minimal backdrop for quotes" },
     prompt: {
@@ -337,7 +337,7 @@ export const IMAGE_TEMPLATES: PromptTemplate[] = [
     icon: "city",
     tone: "dark",
     aspect: "9:16",
-    imageUrl: "/templates/image/04-neon-street.jpg",
+    imageUrl: "/templates/image/04-neon-street.webp",
     title: { ru: "Ночной неон", en: "Night neon street" },
     lead: { ru: "Киношная улица под дождём", en: "Cinematic rainy night street" },
     prompt: {
@@ -350,7 +350,7 @@ export const IMAGE_TEMPLATES: PromptTemplate[] = [
     icon: "sun",
     tone: "mid",
     aspect: "4:5",
-    imageUrl: "/templates/image/05-lifestyle.jpg",
+    imageUrl: "/templates/image/05-lifestyle.webp",
     title: { ru: "Лайфстайл-кадр", en: "Lifestyle shot" },
     lead: { ru: "Уютное утро в кофейне с ноутбуком", en: "Cozy sunlit cafe morning" },
     prompt: {
@@ -363,7 +363,7 @@ export const IMAGE_TEMPLATES: PromptTemplate[] = [
     icon: "megaphone",
     tone: "dark",
     aspect: "1:1",
-    imageUrl: "/templates/image/06-studio-macro.jpg",
+    imageUrl: "/templates/image/06-studio-macro.webp",
     title: { ru: "Студийное макро", en: "Studio macro" },
     lead: { ru: "Брызги воды и стекло на тёмном фоне", en: "Water splash macro on dark slate" },
     prompt: {
@@ -376,7 +376,7 @@ export const IMAGE_TEMPLATES: PromptTemplate[] = [
     icon: "film",
     tone: "mid",
     aspect: "16:9",
-    imageUrl: "/templates/image/07-modern-arch.jpg",
+    imageUrl: "/templates/image/07-modern-arch.webp",
     title: { ru: "Архитектура", en: "Modern architecture" },
     lead: { ru: "Минималистичный павильон на закате", en: "Futuristic pavilion at golden hour" },
     prompt: {
@@ -389,7 +389,7 @@ export const IMAGE_TEMPLATES: PromptTemplate[] = [
     icon: "image",
     tone: "mid",
     aspect: "9:16",
-    imageUrl: "/templates/image/08-fashion-editorial.jpg",
+    imageUrl: "/templates/image/08-fashion-editorial.webp",
     title: { ru: "Фэшн-съёмка", en: "Fashion editorial" },
     lead: { ru: "Стильный образ на фоне камня", en: "Editorial look against stone wall" },
     prompt: {
@@ -402,7 +402,7 @@ export const IMAGE_TEMPLATES: PromptTemplate[] = [
     icon: "city",
     tone: "dark",
     aspect: "9:16",
-    imageUrl: "/templates/image/09-cyberpunk-2026.jpg",
+    imageUrl: "/templates/image/09-cyberpunk-2026.webp",
     title: { ru: "Киберпанк 2026", en: "Cyberpunk 2026" },
     lead: { ru: "Неоновый переулок и футуризм", en: "Neon alley futuristic portrait" },
     prompt: {
@@ -415,7 +415,7 @@ export const IMAGE_TEMPLATES: PromptTemplate[] = [
     icon: "box",
     tone: "mid",
     aspect: "1:1",
-    imageUrl: "/templates/image/10-glass-3d-sculpture.jpg",
+    imageUrl: "/templates/image/10-glass-3d-sculpture.webp",
     title: { ru: "3D-стекло и хром", en: "3D glass & chrome" },
     lead: { ru: "Футуристичный 3D-рендер из стекла", en: "Futuristic glass 3D render" },
     prompt: {
@@ -428,7 +428,7 @@ export const IMAGE_TEMPLATES: PromptTemplate[] = [
     icon: "image",
     tone: "light",
     aspect: "4:5",
-    imageUrl: "/templates/image/11-watercolor-art.jpg",
+    imageUrl: "/templates/image/11-watercolor-art.webp",
     title: { ru: "Акварельный арт", en: "Watercolor art" },
     lead: { ru: "Воздушная акварельная иллюстрация", en: "Airy editorial watercolor" },
     prompt: {
@@ -441,7 +441,7 @@ export const IMAGE_TEMPLATES: PromptTemplate[] = [
     icon: "film",
     tone: "mid",
     aspect: "9:16",
-    imageUrl: "/templates/image/12-retro-futurism.jpg",
+    imageUrl: "/templates/image/12-retro-futurism.webp",
     title: { ru: "Ретро-футуризм", en: "Retro-futurism" },
     lead: { ru: "Эстетика 80-х и космос будущего", en: "80s chrome & futuristic horizon" },
     prompt: {
@@ -454,7 +454,7 @@ export const IMAGE_TEMPLATES: PromptTemplate[] = [
     icon: "user",
     tone: "dark",
     aspect: "9:16",
-    imageUrl: "/templates/image/13-neon-portrait.jpg",
+    imageUrl: "/templates/image/13-neon-portrait.webp",
     title: { ru: "Неоновый портрет", en: "Neon portrait" },
     lead: { ru: "Студийный портрет в цветном свете", en: "Dual-tone neon studio portrait" },
     prompt: {
@@ -467,7 +467,7 @@ export const IMAGE_TEMPLATES: PromptTemplate[] = [
     icon: "layout",
     tone: "light",
     aspect: "4:5",
-    imageUrl: "/templates/image/14-clean-minimalism.jpg",
+    imageUrl: "/templates/image/14-clean-minimalism.webp",
     title: { ru: "Чистый минимализм", en: "Clean minimalism" },
     lead: { ru: "Скульптурная предметка и воздух", en: "Sculptural minimalist still life" },
     prompt: {
@@ -480,7 +480,7 @@ export const IMAGE_TEMPLATES: PromptTemplate[] = [
     icon: "box",
     tone: "mid",
     aspect: "1:1",
-    imageUrl: "/templates/image/15-isometric-3d.jpg",
+    imageUrl: "/templates/image/15-isometric-3d.webp",
     title: { ru: "Изометрия 3D", en: "Isometric 3D" },
     lead: { ru: "Миниатюрная 3D-сцена студии", en: "Miniature 3D creator studio" },
     prompt: {
@@ -493,7 +493,7 @@ export const IMAGE_TEMPLATES: PromptTemplate[] = [
     icon: "image",
     tone: "mid",
     aspect: "4:5",
-    imageUrl: "/templates/image/16-luxury-collage.jpg",
+    imageUrl: "/templates/image/16-luxury-collage.webp",
     title: { ru: "Журнальный коллаж", en: "Editorial collage" },
     lead: { ru: "Люксовый арт-коллаж и глянец", en: "Luxury mixed-media art collage" },
     prompt: {

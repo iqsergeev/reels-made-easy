@@ -1,8 +1,10 @@
-// Only versioned screenshots and fonts: never cache navigation HTML or API responses.
-const landingAssetCache = { headers: { "cache-control": "public, max-age=2592000" } };
+// Static assets with long browser caching; never cache navigation HTML or API responses.
+const staticAssetCache = { headers: { "cache-control": "public, max-age=2592000" } };
 export default {
   routeRules: {
-    "/fonts/**": landingAssetCache,
-    "/landing-slider/**": landingAssetCache,
+    "/fonts/**": staticAssetCache,
+    "/landing-slider/**": staticAssetCache,
+    "/templates/**": staticAssetCache,
+    "/examples/**": staticAssetCache,
   },
 };

@@ -218,6 +218,8 @@ export function CarouselSlidePreview({
   );
 }
 
+let activeHubPreviewStop: (() => void) | null = null;
+
 function HubMediaTemplateCard({
   kind,
   template,
@@ -225,6 +227,7 @@ function HubMediaTemplateCard({
   onPreview,
   onUse,
   testIdPrefix,
+  priority = false,
 }: {
   kind: "neural" | "images";
   template: PromptTemplate;
@@ -232,25 +235,29 @@ function HubMediaTemplateCard({
   onPreview: (pick: ProductionTemplatePick) => void;
   onUse: (pick: ProductionTemplatePick) => void;
   testIdPrefix: string;
+  priority?: boolean;
 }) {
   const [active, setActive] = useState(false);
+  const [posterLoaded, setPosterLoaded] = useState(false);
+  const [videoReady, setVideoReady] = useState(false);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const isVideo = Boolean(template.videoUrl);
   const poster = template.posterUrl ?? template.imageUrl;
   const en = lang === "en";
   const pick: ProductionTemplatePick = kind === "neural" ? { kind: "neural", template } : { kind: "images", template };
 
-  const activate = () => {
-    setActive(true);
-    const v = videoRef.current;
-    if (v) {
-      const p = v.play();
-      if (p && typeof p.catch === "function") p.catch(() => {});
+  useEffect(() => {
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth > 0) {
+      setPosterLoaded(true);
     }
-  };
+  }, [poster]);
 
-  const deactivate = () => {
+  const stopPlayback = () => {
     setActive(false);
+    setVideoReady(false);
     const v = videoRef.current;
     if (v) {
       v.pause();
@@ -262,31 +269,99 @@ function HubMediaTemplateCard({
     }
   };
 
+  const stopRef = useRef(stopPlayback);
+  stopRef.current = stopPlayback;
+
+  useEffect(() => {
+    if (!isVideo || !active) return;
+    const el = cardRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries[0]?.isIntersecting) {
+          stopRef.current();
+          if (activeHubPreviewStop === stopRef.current) activeHubPreviewStop = null;
+        }
+      },
+      { rootMargin: "160px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [isVideo, active]);
+
+  useEffect(() => {
+    return () => {
+      if (activeHubPreviewStop === stopRef.current) activeHubPreviewStop = null;
+    };
+  }, []);
+
+  const activate = () => {
+    if (isVideo) {
+      if (activeHubPreviewStop && activeHubPreviewStop !== stopRef.current) {
+        activeHubPreviewStop();
+      }
+      activeHubPreviewStop = stopRef.current;
+    }
+    setActive(true);
+  };
+
+  const deactivate = () => {
+    stopPlayback();
+    if (activeHubPreviewStop === stopRef.current) activeHubPreviewStop = null;
+  };
+
+  useEffect(() => {
+    if (!isVideo || !active) return;
+    const v = videoRef.current;
+    if (!v) return;
+    const p = v.play();
+    if (p && typeof p.catch === "function") p.catch(() => {});
+  }, [isVideo, active]);
+
   return (
     <div
+      ref={cardRef}
       className="group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card transition-all duration-200 hover:border-foreground/40"
       data-testid={testIdPrefix + "-card"}
       data-template={template.id}
+      data-active={active ? "true" : "false"}
       onMouseEnter={activate}
       onMouseLeave={deactivate}
     >
       <button
         type="button"
         onClick={() => onPreview(pick)}
+        onFocus={activate}
+        onBlur={deactivate}
         aria-haspopup="dialog"
         aria-label={template.title[lang]}
-        className="relative block aspect-[9/16] w-full cursor-pointer overflow-hidden bg-neutral-950 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="relative block aspect-[9/16] w-full cursor-pointer overflow-hidden bg-muted text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         data-testid={testIdPrefix + "-preview"}
       >
-        {poster ? (
-          <img
-            src={poster}
-            alt={template.title[lang]}
-            loading="lazy"
-            className="absolute inset-0 size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+        {poster && !posterLoaded ? (
+          <span
+            aria-hidden="true"
+            data-testid={testIdPrefix + "-skeleton"}
+            className="pointer-events-none absolute inset-0 animate-pulse bg-muted"
           />
         ) : null}
-        {isVideo ? (
+        {poster ? (
+          <img
+            ref={imgRef}
+            src={poster}
+            alt={template.title[lang]}
+            loading={priority ? "eager" : "lazy"}
+            decoding="async"
+            fetchPriority={priority ? "high" : undefined}
+            onLoad={() => setPosterLoaded(true)}
+            onError={() => setPosterLoaded(true)}
+            className={cn(
+              "absolute inset-0 size-full object-cover transition-[opacity,transform] duration-300 group-hover:scale-[1.03]",
+              posterLoaded ? "opacity-100" : "opacity-0",
+            )}
+          />
+        ) : null}
+        {isVideo && active ? (
           <video
             ref={videoRef}
             src={template.videoUrl}
@@ -294,10 +369,14 @@ function HubMediaTemplateCard({
             muted
             loop
             playsInline
-            preload="metadata"
+            autoPlay
+            preload="auto"
+            onLoadedData={() => setVideoReady(true)}
+            onCanPlay={() => setVideoReady(true)}
+            data-testid={testIdPrefix + "-video"}
             className={cn(
               "absolute inset-0 size-full object-cover transition-opacity duration-200",
-              active ? "opacity-100" : "opacity-0",
+              videoReady ? "opacity-100" : "opacity-0",
             )}
           />
         ) : null}
@@ -636,7 +715,7 @@ export function ProductionHubExpandedDrawer({
 
       <TemplateSlider testId="hub-slider-drawer">
         {activeKind === "neural"
-          ? VIDEO_TEMPLATES.slice(0, 4).map((tpl) => (
+          ? VIDEO_TEMPLATES.slice(0, 4).map((tpl, idx) => (
               <HubMediaTemplateCard
                 key={tpl.id}
                 kind="neural"
@@ -645,10 +724,11 @@ export function ProductionHubExpandedDrawer({
                 onPreview={setModal}
                 onUse={onUseTemplate}
                 testIdPrefix={"hub-drawer-neural-" + tpl.id}
+                priority={idx < 4}
               />
             ))
           : activeKind === "images"
-            ? IMAGE_TEMPLATES.slice(0, 4).map((tpl) => (
+            ? IMAGE_TEMPLATES.slice(0, 4).map((tpl, idx) => (
                 <HubMediaTemplateCard
                   key={tpl.id}
                   kind="images"
@@ -657,6 +737,7 @@ export function ProductionHubExpandedDrawer({
                   onPreview={setModal}
                   onUse={onUseTemplate}
                   testIdPrefix={"hub-drawer-images-" + tpl.id}
+                  priority={idx < 4}
                 />
               ))
             : CAROUSEL_STYLE_TEMPLATES.slice(0, 4).map((tpl) => (
@@ -718,7 +799,7 @@ export function ProductionHubGalleries({
           </button>
         </div>
         <TemplateSlider testId="hub-slider-neural">
-          {VIDEO_TEMPLATES.map((tpl) => (
+          {VIDEO_TEMPLATES.map((tpl, idx) => (
             <HubMediaTemplateCard
               key={tpl.id}
               kind="neural"
@@ -727,6 +808,7 @@ export function ProductionHubGalleries({
               onPreview={setModal}
               onUse={onUseTemplate}
               testIdPrefix={"hub-gallery-neural-" + tpl.id}
+              priority={idx < 4}
             />
           ))}
         </TemplateSlider>
@@ -793,7 +875,7 @@ export function ProductionHubGalleries({
           </button>
         </div>
         <TemplateSlider testId="hub-slider-images">
-          {IMAGE_TEMPLATES.map((tpl) => (
+          {IMAGE_TEMPLATES.map((tpl, idx) => (
             <HubMediaTemplateCard
               key={tpl.id}
               kind="images"
@@ -802,6 +884,7 @@ export function ProductionHubGalleries({
               onPreview={setModal}
               onUse={onUseTemplate}
               testIdPrefix={"hub-gallery-images-" + tpl.id}
+              priority={idx < 4}
             />
           ))}
         </TemplateSlider>
