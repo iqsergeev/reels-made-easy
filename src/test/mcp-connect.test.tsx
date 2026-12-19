@@ -63,20 +63,28 @@ describe("«Подключить MCP»", () => {
     expect(JSON.parse(cursorConfig("K")).mcpServers.xreels).toEqual({ url: "https://xreels.fun/mcp", headers: { Authorization: "Bearer K" } });
     // Grok
     fireEvent.click(screen.getByTestId("mcp-tab-grok"));
-    expect(stepTitles()).toEqual(["Открой Connect Apps - Добавить сервер MCP", "Перенеси поля в форму", "Сохрани сервер"]);
-    expect(screen.getByTestId("mcp-open-client").getAttribute("href")).toBe("https://grok.com/connectors");
-    const form = screen.getByTestId("mcp-grok-form");
-    expect([...form.querySelectorAll("label > span:first-child, p")].map((e) => e.textContent)).toEqual([
-      "Название",
-      "URL сервера",
-      "Заголовки",
-      "Ключ",
-      "Значение",
+    // Поля по одному, в порядке формы Grok; «Заголовки» пустые - вход через окно xReels.
+    expect(stepTitles()).toEqual([
+      "Открой Connect Apps - Добавить сервер MCP",
+      "«Название» - xreels",
+      "«URL сервера» - https://xreels.fun/mcp",
+      "«Заголовки» оставь пустыми",
+      "Нажми «Сохранить» и войди в xReels",
     ]);
+    expect(screen.getByTestId("mcp-open-client").getAttribute("href")).toBe("https://grok.com/connectors");
     expect((screen.getByTestId("mcp-grok-name") as HTMLInputElement).value).toBe("xreels");
     expect((screen.getByTestId("mcp-grok-url") as HTMLInputElement).value).toBe("https://xreels.fun/mcp");
+    expect(screen.getByTestId("mcp-grok-headers").textContent).toContain("Заголовки");
+    expect(screen.getByTestId("mcp-grok-empty").textContent).toBe("Пусто - так и должно быть");
+    // Ключ в заголовке - только в свёрнутом «Другой способ - с ключом», подписи как в Grok, поля не переставлены.
+    const alt = screen.getByTestId("mcp-grok-alt") as HTMLDetailsElement;
+    expect(alt.open).toBe(false);
+    expect(alt.querySelector("summary")?.textContent).toBe("Другой способ - с ключом");
+    const form = screen.getByTestId("mcp-grok-form");
+    expect([...form.querySelectorAll("label > span:first-child")].map((e) => e.textContent)).toEqual(["Ключ", "Значение"]);
     expect((screen.getByTestId("mcp-grok-key") as HTMLInputElement).value).toBe("Authorization");
     expect((screen.getByTestId("mcp-grok-value") as HTMLInputElement).value).toBe("Bearer ТВОЙ_КЛЮЧ");
+    expect(screen.getByTestId("mcp-grok-alt-note").textContent).toContain("«Ключ» - это имя заголовка, не твой ключ.");
     expect(screen.getByTestId("mcp-create-key").textContent).toBe("Создать ключ для Grok");
     expect(screen.getByTestId("mcp-any-client").textContent).toContain("Другой клиент с поддержкой MCP тоже подойдёт");
     await waitFor(() => expect(screen.getAllByTestId("api-key-item")).toHaveLength(1));
@@ -156,6 +164,7 @@ describe("кнопки подключения в шагах", () => {
     expect(screen.queryByTestId("mcp-create-key")).toBeNull();
     expect(screen.queryByTestId("mcp-open-client")).toBeNull();
     expect(screen.getByTestId("mcp-grok-form")).toBeTruthy();
+    expect((screen.getByTestId("mcp-grok-name") as HTMLInputElement).value).toBe("xreels");
     fireEvent.click(screen.getByTestId("mcp-tab-claude"));
     expect(screen.getByTestId("mcp-create-key")).toBeTruthy();
   });
