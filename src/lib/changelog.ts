@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.558",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "Поддержка: полноценная система тикетов с номерами, категориями (Баг, Вопрос, Предложение) и статусами (Новый, В работе, Решён, Закрыт)",
+        "Поддержка: прикрепление до 3 скриншотов к обращению - кнопкой, перетаскиванием или через Ctrl+V / Cmd+V",
+      ],
+      en: [
+        "Support: full ticket system with numbers, categories (Bug, Question, Suggestion), and statuses (New, In progress, Resolved, Closed)",
+        "Support: attach up to 3 screenshots to any ticket via file picker, drag-and-drop, or Ctrl+V / Cmd+V",
+      ],
+    },
+  },
+  {
     version: "1.557",
     date: "2026-12-19",
     bullets: {
