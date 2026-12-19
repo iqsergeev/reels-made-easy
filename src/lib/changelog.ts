@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.542",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["На главной странице появилась секция «Шаблоны видео» - 8 готовых вертикальных сцен, которые можно повторить в Студии"],
+      en: ["The home page now has a «Video templates» section - 8 ready vertical scenes you can recreate in Studio"],
+    },
+  },
+  {
     version: "1.541",
     date: "2026-12-19",
     bullets: {
