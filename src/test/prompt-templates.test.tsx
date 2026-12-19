@@ -73,7 +73,7 @@ describe("шаблоны промптов (1.522)", () => {
   it("Видео: клик открывает модалку с промптом и форматом, «Использовать шаблон» подставляет и закрывает", async () => {
     wrapRu(<VideoStudio />);
     const cards = screen.getAllByTestId("video-templates-card");
-    const tpl = VIDEO_TEMPLATES.find((t) => t.id === "quote-bg")!;
+    const tpl = VIDEO_TEMPLATES[0]!;
     fireEvent.click(cards.find((c) => c.getAttribute("data-template") === tpl.id)!);
     const dialog = screen.getByRole("dialog");
     expect(screen.getByTestId("video-templates-modal-prompt").textContent).toBe(tpl.prompt.ru);
