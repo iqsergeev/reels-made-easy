@@ -328,7 +328,7 @@ export function CarouselPublishDialog({
                   type="button"
                   disabled={syncing}
                   onClick={() => void handleRefreshStatus()}
-                  className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border bg-muted px-2.5 text-[11px] font-semibold text-foreground transition-colors hover:bg-[#2E2E2E] disabled:opacity-50"
+                  className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border bg-muted px-2.5 text-[11px] font-semibold text-foreground transition-colors hover:bg-[var(--pill)] disabled:opacity-50"
                   data-testid="carousel-publish-refresh"
                 >
                   <RefreshCw className={cn("size-3", syncing && "animate-spin")} aria-hidden="true" />
@@ -409,7 +409,7 @@ export function CarouselPublishDialog({
                     className={cn(
                       "inline-flex min-h-9 max-w-full cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50",
                       selected
-                        ? "border-foreground bg-[#2E2E2E] text-foreground"
+                        ? "border-foreground bg-[var(--pill)] text-foreground"
                         : "border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground",
                     )}
                   >
@@ -458,7 +458,7 @@ export function CarouselPublishDialog({
                 className={cn(
                   "inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full border text-[13px] font-semibold transition-colors",
                   mode === "now"
-                    ? "border-foreground bg-[#2E2E2E] text-foreground"
+                    ? "border-foreground bg-[var(--pill)] text-foreground"
                     : "border-border bg-card text-muted-foreground hover:bg-muted",
                 )}
               >
@@ -478,7 +478,7 @@ export function CarouselPublishDialog({
                 className={cn(
                   "inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full border text-[13px] font-semibold transition-colors",
                   mode === "schedule"
-                    ? "border-foreground bg-[#2E2E2E] text-foreground"
+                    ? "border-foreground bg-[var(--pill)] text-foreground"
                     : "border-border bg-card text-muted-foreground hover:bg-muted",
                 )}
               >
@@ -499,7 +499,7 @@ export function CarouselPublishDialog({
                       className={cn(
                         "h-8 cursor-pointer rounded-full px-3 text-[12px] font-semibold transition-colors",
                         date === ch.day
-                          ? "bg-[#2E2E2E] text-foreground"
+                          ? "bg-[var(--pill)] text-foreground"
                           : "border border-border bg-background text-muted-foreground hover:bg-muted",
                       )}
                     >
@@ -543,7 +543,7 @@ export function CarouselPublishDialog({
         ) : null}
 
         {notice ? (
-          <p className="mt-3 rounded-xl border border-border bg-[#2E2E2E] px-3 py-2 text-[13px] font-medium text-foreground" data-testid="carousel-publish-notice">
+          <p className="mt-3 rounded-xl border border-border bg-[var(--pill)] px-3 py-2 text-[13px] font-medium text-foreground" data-testid="carousel-publish-notice">
             {notice}
           </p>
         ) : null}

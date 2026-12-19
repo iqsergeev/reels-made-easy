@@ -108,7 +108,7 @@ export function MyContentHeader({
               className={cn(
                 "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-[13.5px] font-semibold transition-colors sm:ml-auto",
                 readyOnly
-                  ? "border-foreground/40 bg-[#2E2E2E] text-foreground"
+                  ? "border-foreground/40 bg-[var(--pill)] text-foreground"
                   : "border-border bg-card text-foreground hover:border-foreground/40",
               )}
             >

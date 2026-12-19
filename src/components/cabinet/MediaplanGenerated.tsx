@@ -125,7 +125,7 @@ export function MediaplanGenerated({
                       {statusLabel}
                     </span>
                   ) : null}
-                  <span className="absolute bottom-1.5 left-1.5 right-1.5 truncate rounded-full bg-[#2E2E2E] px-2 py-0.5 text-center text-[10px] font-semibold text-white">
+                  <span className="absolute bottom-1.5 left-1.5 right-1.5 truncate rounded-full bg-black/65 px-2 py-0.5 text-center text-[10px] font-semibold text-white backdrop-blur-sm">
                     {formatPlanLabel(at, locale)}
                   </span>
                 </span>

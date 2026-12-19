@@ -227,7 +227,7 @@ export function ReelCoverDialog({
                 className={cn(
                   "inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-2 text-[12px] font-medium transition-colors",
                   tab === "upload"
-                    ? "bg-[#2E2E2E] text-foreground"
+                    ? "bg-[var(--pill)] text-foreground"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -245,7 +245,7 @@ export function ReelCoverDialog({
                 className={cn(
                   "inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-2 text-[12px] font-medium transition-colors",
                   tab === "ai"
-                    ? "bg-[#2E2E2E] text-foreground"
+                    ? "bg-[var(--pill)] text-foreground"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -277,7 +277,7 @@ export function ReelCoverDialog({
                     </>
                   ) : (
                     <>
-                      <span className="flex size-9 items-center justify-center rounded-full border border-border bg-[#2E2E2E] text-foreground">
+                      <span className="flex size-9 items-center justify-center rounded-full border border-border bg-[var(--pill)] text-foreground">
                         <Upload className="size-4" aria-hidden="true" />
                       </span>
                       <span className="text-[13px] font-medium text-foreground">{t.calendar.coverUploadPick}</span>

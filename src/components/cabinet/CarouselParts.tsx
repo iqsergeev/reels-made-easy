@@ -591,7 +591,7 @@ export function SlideEditorPanel({
             <h3 className="text-[15px] font-bold">
               Слайд {index + 1} из {total}
             </h3>
-            <span className="inline-flex h-5 items-center rounded-full bg-[#2E2E2E] px-2 text-[11px] font-semibold text-foreground">
+            <span className="inline-flex h-5 items-center rounded-full bg-[var(--pill)] px-2 text-[11px] font-semibold text-foreground">
               {roleLabel}
             </span>
           </div>
@@ -652,7 +652,7 @@ export function SlideEditorPanel({
         disabled={rewriting}
         onClick={onRewrite}
         data-testid="carousel-rewrite-slide"
-        className="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#2E2E2E] px-3 text-[13px] font-semibold text-foreground transition-colors hover:bg-[#3a3a3a] disabled:cursor-not-allowed disabled:opacity-60"
+        className="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[var(--pill)] px-3 text-[13px] font-semibold text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
       >
         {rewriting ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Sparkles className="size-3.5" aria-hidden="true" />}
         {rewriting ? "Переписываю слайд..." : "Перепиши этот слайд"}

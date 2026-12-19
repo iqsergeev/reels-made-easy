@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.568",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "В светлой теме плашки «В плане», «Сценарный» и «Запланировано» снова читаются: тёмный текст на светлом фоне",
+      ],
+      en: [
+        "In the light theme, Planned, Scenario, and Scheduled pills are readable again: dark text on a light fill",
+      ],
+    },
+  },
+  {
     version: "1.567",
     date: "2026-12-19",
     bullets: {
