@@ -6,7 +6,8 @@ import fs from "node:fs";
 import path from "node:path";
 import satori, { type Font } from "satori";
 import { Resvg } from "@resvg/resvg-js";
-import type { AlignH, AlignV, CarouselDoc, CarouselSlide, FontId, PaletteId } from "./carousel";
+import type { AlignH, AlignV, CarouselDoc, CarouselPresetId, CarouselSlide, FontId, PaletteId } from "./carousel";
+import { buildPresetSlideTree } from "./carousel-satori-presets.server";
 import { sanitizeDashes } from "./hook-text";
 
 export type CarouselAspect = "4:5" | "1:1";
@@ -291,6 +292,7 @@ export type RenderSlideInput = {
   label?: string | undefined;
   palette?: PaletteId | undefined;
   font?: FontId | undefined;
+  preset?: CarouselPresetId | undefined;
   aspect?: CarouselAspect | undefined;
   slideKind?: SlideKind | undefined;
   backgroundUrl?: string | null | undefined;
@@ -810,7 +812,21 @@ export async function renderCarouselSlidePng(input: RenderSlideInput): Promise<R
   const aspect: CarouselAspect = input.aspect ?? "4:5";
   const { width, height } = getSlideDimensions(aspect);
   const resolvedBg = await resolveBackgroundDataUrl(input.backgroundUrl);
-  const tree = buildSlideTree(input, resolvedBg);
+  const slideKind = detectSlideKind(input.slide, input.index, input.total, input.slideKind);
+  const tree = input.preset
+    ? buildPresetSlideTree({
+        preset: input.preset,
+        slide: input.slide,
+        index: input.index,
+        total: input.total,
+        label: input.label ?? "",
+        aspect,
+        kind: slideKind,
+        width,
+        height,
+        resolvedBg,
+      })
+    : buildSlideTree(input, resolvedBg);
   const fonts = loadCarouselFonts();
   const svg = await satori(tree as unknown as Parameters<typeof satori>[0], {
     width,
@@ -821,7 +837,6 @@ export async function renderCarouselSlidePng(input: RenderSlideInput): Promise<R
     fitTo: { mode: "width", value: width },
   });
   const png = Buffer.from(resvg.render().asPng());
-  const slideKind = detectSlideKind(input.slide, input.index, input.total, input.slideKind);
   return { png, width, height, aspect, slideKind };
 }
 
@@ -840,6 +855,7 @@ export async function renderDocSlidePng(
     label: doc.label,
     palette: doc.palette,
     font: doc.font,
+    preset: doc.preset,
     aspect: options.aspect ?? "4:5",
     slideKind: options.slideKind,
     backgroundUrl: options.backgroundUrl ?? null,

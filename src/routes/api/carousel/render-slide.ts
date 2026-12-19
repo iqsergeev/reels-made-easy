@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { FONT_ORDER, PALETTE_ORDER, SLIDES_MAX, normalizeDoc, normalizeSlide, slidePngFileName, type FontId, type PaletteId } from "@/lib/carousel";
+import { CAROUSEL_PRESET_IDS, FONT_ORDER, PALETTE_ORDER, SLIDES_MAX, normalizeDoc, normalizeSlide, slidePngFileName, type CarouselPresetId, type FontId, type PaletteId } from "@/lib/carousel";
 
 const docPayloadSchema = z.object({
   doc: z.record(z.string(), z.unknown()),
@@ -18,6 +18,7 @@ const singleSlidePayloadSchema = z.object({
   label: z.string().max(40).optional(),
   palette: z.enum(PALETTE_ORDER as [PaletteId, ...PaletteId[]]).optional(),
   font: z.enum(FONT_ORDER as [FontId, ...FontId[]]).optional(),
+  preset: z.enum(CAROUSEL_PRESET_IDS as unknown as [CarouselPresetId, ...CarouselPresetId[]]).optional(),
   aspect: z.enum(["4:5", "1:1"]).optional(),
   slideKind: z.enum(["cover", "content", "cta"]).optional(),
   backgroundUrl: z.string().max(8 * 1024 * 1024).nullable().optional(),
@@ -70,6 +71,7 @@ export const Route = createFileRoute("/api/carousel/render-slide")({
             label: body.label ?? "",
             palette: body.palette ?? "night",
             font: body.font ?? "inter",
+            preset: body.preset,
             aspect: body.aspect ?? "4:5",
             slideKind: body.slideKind,
             backgroundUrl: body.backgroundUrl ?? null,

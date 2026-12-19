@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PALETTE_ORDER, type CarouselDoc, type FontId, type PaletteId } from "@/lib/carousel";
+import { CAROUSEL_PRESETS, CAROUSEL_PRESET_IDS, PALETTE_ORDER, type CarouselDoc, type FontId, type PaletteId } from "@/lib/carousel";
 import { makeZip } from "@/lib/carousel-export";
 import {
   EDITORIAL_THEMES,
@@ -136,4 +136,70 @@ describe("carousel server PNG renderer", () => {
     expect(isSafeBackgroundUrl("https://169.254.169.254/latest/meta-data")).toBe(false);
     expect(isSafeBackgroundUrl("https://10.0.0.1/internal.png")).toBe(false);
   }, 15_000);
+
+  it("renders all 8 curated carousel presets (cover, content, cta) to valid 1080x1350 PNGs", async () => {
+    expect(CAROUSEL_PRESETS).toHaveLength(8);
+    expect(CAROUSEL_PRESET_IDS).toEqual([
+      "editorial",
+      "swiss",
+      "minimal-light",
+      "noir",
+      "mesh-gradient",
+      "photo-story",
+      "bold-poster",
+      "bento",
+    ]);
+
+    for (const preset of CAROUSEL_PRESETS) {
+      const cover = await renderCarouselSlidePng({
+        preset: preset.id,
+        slide: {
+          title: preset.sample.title,
+          subtitle: preset.sample.subtitle,
+          cta: "",
+          username: preset.sample.username,
+          alignV: "bottom",
+          alignH: "left",
+          showNumber: true,
+        },
+        index: 0,
+        total: 7,
+        label: preset.sample.label,
+        palette: preset.palette,
+        font: preset.font,
+        aspect: "4:5",
+        slideKind: "cover",
+      });
+      expect(readPngDimensions(cover.png)).toEqual({ width: 1080, height: 1350 });
+      expect(cover.png.byteLength).toBeGreaterThan(20_000);
+
+      const content = await renderCarouselSlidePng({
+        preset: preset.id,
+        slide: sampleDoc.slides[1]!,
+        index: 1,
+        total: 7,
+        label: preset.sample.label,
+        palette: preset.palette,
+        font: preset.font,
+        aspect: "4:5",
+        slideKind: "content",
+      });
+      expect(readPngDimensions(content.png)).toEqual({ width: 1080, height: 1350 });
+      expect(content.png.byteLength).toBeGreaterThan(15_000);
+
+      const cta = await renderCarouselSlidePng({
+        preset: preset.id,
+        slide: sampleDoc.slides[2]!,
+        index: 6,
+        total: 7,
+        label: preset.sample.label,
+        palette: preset.palette,
+        font: preset.font,
+        aspect: "4:5",
+        slideKind: "cta",
+      });
+      expect(readPngDimensions(cta.png)).toEqual({ width: 1080, height: 1350 });
+      expect(cta.png.byteLength).toBeGreaterThan(15_000);
+    }
+  }, 60_000);
 });
