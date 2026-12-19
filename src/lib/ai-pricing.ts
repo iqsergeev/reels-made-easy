@@ -21,6 +21,8 @@ export const AI_PRICES_CHECKED_AT = "2026-12-15";
 export const AI_MODEL_PRICES_USD: Readonly<Record<string, ModelPrice>> = {
   "grok-4.20-0309-non-reasoning": { inputPerM: 1.25, outputPerM: 2.5 },
   "grok-4.7": { inputPerM: 2, outputPerM: 6 },
+  "gpt-5.4-mini": { inputPerM: 0.75, outputPerM: 4.5 },
+  "gpt-6-astra": { inputPerM: 10, outputPerM: 50 },
 };
 
 /** Другие имена тех же моделей (из той же страницы документации). */
@@ -53,7 +55,7 @@ export function usdRubRate(env: Record<string, string | undefined> | undefined =
 }
 
 export function priceForModel(model: string): { price: ModelPrice; known: boolean; model: string } {
-  const id = (model || "").trim().toLowerCase().replace(/^xai\//, "");
+  const id = (model || "").trim().toLowerCase().replace(/^(?:xai|openai)\//, "");
   const canonical = MODEL_ALIASES[id] ?? id;
   const hit = AI_MODEL_PRICES_USD[canonical];
   if (hit) return { price: hit, known: true, model: canonical };

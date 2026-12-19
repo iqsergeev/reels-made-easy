@@ -112,6 +112,7 @@ export async function answerPlanQuestion(
       call: resolveGatewayCall(modelChoice, question),
       userId: c.userId || null,
       kind: "chat-plan",
+      preferOpenAi: true,
       instructions,
       input: question,
       json: {

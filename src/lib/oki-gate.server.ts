@@ -26,7 +26,7 @@ const realDeps: OkiGateDeps = {
     }
   },
   // Ключ ИИ: Grok через xAI (OKI_XAI_API_KEY) или шлюз Lovable (LOVABLE_API_KEY). Значения сюда не попадают.
-  isConfigured: () => Boolean(process.env["OKI_XAI_API_KEY"]?.trim() || process.env["LOVABLE_API_KEY"]?.trim()),
+  isConfigured: () => Boolean(process.env["OPENAI_API_KEY"]?.trim() || process.env["OKI_XAI_API_KEY"]?.trim() || process.env["LOVABLE_API_KEY"]?.trim()),
 };
 
 /** null - OKI можно отвечать через модель; иначе - причина отказа (модель не вызывается). */
