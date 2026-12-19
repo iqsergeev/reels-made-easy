@@ -2,6 +2,7 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
 import { brokeredPreviewStorage } from './previewAuthStorage';
+import { resolveBrowserSupabaseUrl, sessionStorageKey } from './browser-url';
 
 function isNewSupabaseApiKey(value: string): boolean {
   return value.startsWith('sb_publishable_') || value.startsWith('sb_secret_');
@@ -62,11 +63,13 @@ function createSupabaseClient() {
     throw new Error(message);
   }
 
-  return createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  const clientUrl = resolveBrowserSupabaseUrl(SUPABASE_URL);
+  return createClient<Database>(clientUrl, SUPABASE_PUBLISHABLE_KEY, {
     global: {
-      fetch: createSupabaseFetch(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY),
+      fetch: createSupabaseFetch(clientUrl, SUPABASE_PUBLISHABLE_KEY),
     },
     auth: {
+      storageKey: sessionStorageKey(SUPABASE_URL),
       storage: brokeredPreviewStorage(),
       persistSession: true,
       autoRefreshToken: true,
