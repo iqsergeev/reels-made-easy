@@ -179,7 +179,7 @@ export function SupportChatSheet({
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/12 text-emerald-700 dark:text-emerald-300">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-muted text-foreground">
               <LifeBuoy className="size-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
@@ -221,8 +221,8 @@ export function SupportChatSheet({
                 className={cn(
                   "inline-flex min-h-8 cursor-pointer items-center rounded-full border px-3 py-1 text-[13px] font-medium transition-colors",
                   active
-                    ? "border-emerald-600 bg-emerald-600 text-white"
-                    : "border-border bg-background text-foreground hover:border-emerald-500/50 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/30",
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-muted text-muted-foreground hover:text-foreground",
                 )}
               >
                 {chip.label}
@@ -245,7 +245,7 @@ export function SupportChatSheet({
           ) : null}
 
           {!loading && messages.length === 0 ? (
-            <div className="max-w-[88%] rounded-2xl rounded-tl-sm border border-border bg-muted/50 px-4 py-3 text-[14px] leading-relaxed text-foreground">
+            <div className="max-w-[88%] rounded-2xl rounded-tl-sm border border-border bg-card px-4 py-3 text-[14px] leading-relaxed text-foreground">
               {t.supportChat.welcome}
             </div>
           ) : null}
@@ -261,8 +261,8 @@ export function SupportChatSheet({
                   className={cn(
                     "max-w-[88%] break-words whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-[14px] leading-relaxed",
                     isUser
-                      ? "rounded-tr-sm bg-emerald-600 text-white"
-                      : "rounded-tl-sm border border-border bg-muted/50 text-foreground",
+                      ? "rounded-tr-sm bg-muted text-foreground"
+                      : "rounded-tl-sm border border-border bg-card text-foreground",
                   )}
                 >
                   {m.content}
@@ -270,7 +270,7 @@ export function SupportChatSheet({
                 {!isUser && m.escalated ? (
                   <span
                     data-testid="support-escalated-badge"
-                    className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/30 bg-emerald-500/10 px-2.5 py-0.5 text-[12px] font-medium text-emerald-700 dark:text-emerald-300"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-0.5 text-[12px] font-medium text-muted-foreground"
                   >
                     <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
                     {t.supportChat.escalatedBadge}
@@ -282,7 +282,7 @@ export function SupportChatSheet({
 
           {sending ? (
             <div className="flex items-start">
-              <div className="inline-flex items-center gap-2 rounded-2xl rounded-tl-sm border border-border bg-muted/50 px-4 py-2.5 text-[14px] text-muted-foreground">
+              <div className="inline-flex items-center gap-2 rounded-2xl rounded-tl-sm border border-border bg-card px-4 py-2.5 text-[14px] text-muted-foreground">
                 <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                 <span>{t.supportChat.sending}</span>
               </div>
@@ -321,14 +321,14 @@ export function SupportChatSheet({
               }}
               placeholder={placeholder}
               data-testid="support-chat-input"
-              className="max-h-32 min-h-[44px] min-w-0 flex-1 resize-none rounded-2xl border border-border bg-muted/40 px-3.5 py-2.5 text-[16px] leading-snug text-foreground placeholder:text-muted-foreground focus-visible:border-emerald-600 focus-visible:outline-none sm:text-[14px]"
+              className="max-h-32 min-h-[44px] min-w-0 flex-1 resize-none rounded-2xl border border-input bg-muted px-3.5 py-2.5 text-[16px] leading-snug text-foreground placeholder:text-muted-foreground focus-visible:border-muted-foreground focus-visible:outline-none sm:text-[14px]"
             />
             <button
               type="submit"
               disabled={sending || !draft.trim()}
               aria-label={t.supportChat.send}
               data-testid="support-chat-send"
-              className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-2xl bg-emerald-600 text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-2xl bg-primary text-primary-foreground transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Send className="size-4" aria-hidden="true" />
             </button>
@@ -340,9 +340,9 @@ export function SupportChatSheet({
               target="_blank"
               rel="noopener noreferrer"
               data-testid="support-chat-telegram-link"
-              className="inline-flex max-w-full items-center gap-2 truncate rounded-xl border border-border bg-card px-3 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:border-emerald-600/50 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/30"
+              className="inline-flex max-w-full items-center gap-2 truncate rounded-xl border border-border bg-card px-3 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:bg-muted"
             >
-              <MessageCircle className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+              <MessageCircle className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               <span className="truncate">{t.supportChat.telegramButton}</span>
             </a>
             <span className="hidden shrink-0 text-[12px] text-muted-foreground sm:inline">

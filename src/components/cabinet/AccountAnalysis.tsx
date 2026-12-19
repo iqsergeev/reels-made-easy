@@ -1,16 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ExternalLink, KeyRound, Plug, RefreshCw, ScanSearch } from "lucide-react";
+import { ExternalLink, KeyRound, Pencil, Plug, RefreshCw, ScanSearch } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
   BIO_MAX,
   BRAND_PROFILE_MAX,
+  accountInitials,
   audienceVisible,
   chartSeries,
+  extractDashboardMetrics,
   fmtWatch,
   linkifyProfile,
   normalizeNick,
+  parseBrandProfileSections,
+  pickKeyInsight,
+  topReelsByViews,
   type AnalysisReel,
   type AudienceEntry,
 } from "@/lib/account-analysis";
@@ -67,11 +72,17 @@ const START_ERROR: Record<string, string> = {
   unavailable: "Не получилось начать подключение. Попробуй ещё раз.",
 };
 
+const CARD_CLS = "min-w-0 rounded-[20px] border border-border bg-card";
+const LABEL_CLS = "text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground";
+
 /** Текст профиля со ссылками: ссылки кликабельные, открываются в новой вкладке. */
-export function ProfileText({ text }: { text: string }) {
+export function ProfileText({ text, className, withTestId = true }: { text: string; className?: string; withTestId?: boolean }) {
   const parts = useMemo(() => linkifyProfile(text), [text]);
   return (
-    <div className="whitespace-pre-wrap break-words text-[15px] leading-relaxed" data-testid="analysis-profile-text">
+    <div
+      className={cn("whitespace-pre-wrap break-words text-[14px] leading-relaxed text-foreground/90", className)}
+      data-testid={withTestId ? "analysis-profile-text" : undefined}
+    >
       {parts.map((p, i) =>
         p.type === "link" ? (
           <a key={i} href={p.href} target="_blank" rel="noopener noreferrer" className="break-all underline underline-offset-2 hover:text-muted-foreground">
@@ -89,16 +100,22 @@ type Point = { label: string; v: number | null };
 function MetricChart({ title, data, testId }: { title: string; data: Point[]; testId: string }) {
   const has = data.some((d) => typeof d.v === "number");
   return (
-    <div className="min-w-0 rounded-2xl border border-border bg-card p-3" data-testid={testId}>
-      <p className="text-[13px] font-semibold text-muted-foreground">{title}</p>
+    <div className={cn(CARD_CLS, "p-4")} data-testid={testId}>
+      <p className={LABEL_CLS}>{title}</p>
       {has ? (
-        <div className="mt-2 h-40 w-full min-w-0">
+        <div className="mt-3 h-40 w-full min-w-0">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: -12 }}>
               <CartesianGrid stroke="var(--border)" vertical={false} />
               <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} minTickGap={16} />
-              <YAxis tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} width={44} domain={["auto", "auto"]}
-                tickFormatter={(v: number) => (v >= 1000 ? Math.round(v / 1000) + "K" : String(v))} />
+              <YAxis
+                tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+                tickLine={false}
+                axisLine={false}
+                width={44}
+                domain={["auto", "auto"]}
+                tickFormatter={(v: number) => (v >= 1000 ? Math.round(v / 1000) + "K" : String(v))}
+              />
               <Tooltip
                 contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: 12, fontSize: 12 }}
                 labelStyle={{ color: "var(--muted-foreground)" }}
@@ -118,13 +135,18 @@ function MetricChart({ title, data, testId }: { title: string; data: Point[]; te
 function Bars({ title, rows }: { title: string; rows: AudienceEntry[] }) {
   if (!rows.length) return null;
   return (
-    <div className="min-w-0 rounded-2xl border border-border bg-card p-3">
-      <p className="text-[13px] font-semibold text-muted-foreground">{title}</p>
-      <ul className="mt-2 space-y-1.5">
+    <div className={cn(CARD_CLS, "p-5")}>
+      <p className={LABEL_CLS}>{title}</p>
+      <ul className="mt-3 space-y-2.5">
         {rows.map((r) => (
           <li key={r.label} className="min-w-0">
-            <div className="flex justify-between gap-2 text-[13px]"><span className="min-w-0 truncate">{r.label}</span><span className="tabular-nums text-muted-foreground">{r.share}%</span></div>
-            <div className="mt-1 h-1.5 rounded-full bg-muted"><div className="h-1.5 rounded-full bg-foreground" style={{ width: Math.min(100, r.share) + "%" }} /></div>
+            <div className="flex justify-between gap-2 text-[13px]">
+              <span className="min-w-0 truncate text-foreground">{r.label}</span>
+              <span className="shrink-0 tabular-nums text-muted-foreground">{r.share}%</span>
+            </div>
+            <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-muted">
+              <div className="h-full rounded-full bg-foreground" style={{ width: Math.min(100, Math.max(0, r.share)) + "%" }} />
+            </div>
           </li>
         ))}
       </ul>
@@ -149,20 +171,28 @@ function ReelList({ reels }: { reels: AnalysisReel[] }) {
   const hasMore = visible.length < reels.length;
   return (
     <>
-      <ul className="mt-3 divide-y divide-border rounded-2xl border border-border bg-card" data-testid="analysis-reels">
+      <ul className={cn(CARD_CLS, "mt-3 divide-y divide-border")} data-testid="analysis-reels">
         {visible.map((r) => {
           const watch = fmtWatch(r.avgWatchMs);
           return (
-            <li key={r.mediaId} className="min-w-0 p-3">
+            <li key={r.mediaId} className="min-w-0 p-4">
               <div className="flex min-w-0 items-start justify-between gap-3">
-                <p className={cn("min-w-0 flex-1 break-words text-[14px] leading-snug", !r.caption && "text-muted-foreground")}>{r.caption ? r.caption.slice(0, 140) : "Без подписи"}</p>
+                <p className={cn("min-w-0 flex-1 break-words text-[14px] leading-snug", !r.caption && "text-muted-foreground")}>
+                  {r.caption ? r.caption.slice(0, 140) : "Без подписи"}
+                </p>
                 {r.permalink && (
-                  <a href={r.permalink} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold underline underline-offset-2" aria-label="Открыть рилс">
-                    Открыть <ExternalLink className="size-3.5" aria-hidden="true" />
+                  <a
+                    href={r.permalink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-secondary px-3 py-1 text-[12px] font-medium text-foreground transition-opacity hover:opacity-85"
+                    aria-label="Открыть рилс"
+                  >
+                    Открыть <ExternalLink className="size-3" aria-hidden="true" />
                   </a>
                 )}
               </div>
-              <p className="mt-1 text-[12px] text-muted-foreground">
+              <p className="mt-1.5 text-[12px] text-muted-foreground">
                 {r.publishedAt ? new Date(r.publishedAt).toLocaleDateString("ru-RU") + " · " : ""}
                 {fmt(r.views)} просмотров · охват {fmt(r.reach)} · сохранений {fmt(r.saved)}
                 {watch ? " · смотрят в среднем " + watch : ""}
@@ -174,7 +204,7 @@ function ReelList({ reels }: { reels: AnalysisReel[] }) {
       {reels.length > REELS_PAGE && (
         <div className="mt-3 flex min-w-0 flex-wrap items-center gap-3" data-testid="analysis-reels-more-row">
           {hasMore && (
-            <Button variant="outline" className="min-h-11" onClick={() => setShown((n) => n + REELS_PAGE)} data-testid="analysis-reels-more">
+            <Button variant="outline" className="min-h-11 rounded-full" onClick={() => setShown((n) => n + REELS_PAGE)} data-testid="analysis-reels-more">
               Ещё 10
             </Button>
           )}
@@ -200,7 +230,7 @@ function readReturn(): { accountId: string | null; nick: string | null } | null 
   return res;
 }
 
-/** Раздел «Разбор аккаунта» (1.457; с 1.458 - на месте прежнего раздела памяти). */
+/** Раздел «Моя память» / «Разбор аккаунта» - монохромный аналитический дашборд в стиле xReels. */
 export function AccountAnalysis({ load, connect, start, save, onOpenKeys, onSubscribe }: AccountAnalysisProps) {
   const [view, setView] = useState<AccountAnalysisView | null>(null);
   const [busy, setBusy] = useState(false);
@@ -242,6 +272,16 @@ export function AccountAnalysis({ load, connect, start, save, onOpenKeys, onSubs
   const stats = data?.analysis?.stats ?? {};
   const growth = (stats.growth ?? []).map((g) => ({ label: g.date.slice(8, 10) + "." + g.date.slice(5, 7), v: g.followers }));
   const audience = audienceVisible(stats.followers ?? data?.account?.followers ?? null, stats.audience ?? null) ? stats.audience! : null;
+
+  const brandProfile = data?.analysis?.brandProfile ?? "";
+  const sections = useMemo(() => parseBrandProfileSections(brandProfile), [brandProfile]);
+  const keyInsight = useMemo(() => pickKeyInsight(sections), [sections]);
+  const kpis = useMemo(
+    () => (data?.account ? extractDashboardMetrics(stats, data.reels, data.account.followers) : []),
+    [data?.account, data?.reels, stats],
+  );
+  const topReels = useMemo(() => topReelsByViews(data?.reels ?? [], 4), [data?.reels]);
+  const maxTopViews = topReels[0]?.views ?? 0;
 
   const doConnect = async () => {
     const n = normalizeNick(nick);
@@ -295,50 +335,86 @@ export function AccountAnalysis({ load, connect, start, save, onOpenKeys, onSubs
     }
   };
 
+  const openEditor = () => {
+    setDraft(brandProfile);
+    setEditing(true);
+    setNote(null);
+  };
+
   const partialText = inProgress || status === "failed" ? (data?.analysis?.stats.run?.partial ?? "") : "";
   const hasAnalysis = Boolean(data?.analysis && data.analysis.status !== "connected");
   const passed = isAnalysisPassed(data?.analysis ?? null);
   useEffect(() => { if (data) writeAnalysisPassed(passed); }, [data, passed]);
   const showBioField = data?.bio.source === "none" || data?.bio.source === "own";
+  const followersCount = typeof stats.followers === "number" ? stats.followers : typeof data?.account?.followers === "number" ? data.account.followers : null;
+  const reelsCount = data?.reels.length || (typeof stats.reels === "number" ? stats.reels : 0);
 
   return (
-    <div className="w-full min-w-0 max-w-[960px]" data-testid="account-analysis">
-      <h1 className="text-[32px] leading-tight" data-testid="analysis-title">{analysisSectionTitle(passed)}</h1>
-      <p className="mt-1 text-[15px] text-muted-foreground">
-        xReels разбирает твой Instagram - рилсы, просмотры, охваты, сохранения и аудиторию - и собирает бренд-профиль: что заходит, для кого и каким тоном. Текст можно править.
-      </p>
+    <div className="w-full min-w-0 max-w-[1040px] overflow-x-hidden" data-testid="account-analysis">
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-[28px] font-bold leading-tight tracking-tight sm:text-[32px]" data-testid="analysis-title">
+            {analysisSectionTitle(passed)}
+          </h1>
+          <p className="mt-1 text-[14px] text-muted-foreground sm:text-[15px]">
+            {passed && data?.analysis?.analyzedAt
+              ? "Всё, что xReels знает о тебе и твоём аккаунте. Обновлено " + fmtDate(data.analysis.analyzedAt)
+              : "xReels разбирает твой Instagram - рилсы, просмотры, охваты, сохранения и аудиторию - и собирает бренд-профиль: что заходит, для кого и каким тоном. Текст можно править."}
+          </p>
+        </div>
+
+        {data && data.access === "ok" && data.keyState === "ok" && data.account && (
+          <div className="flex w-full shrink-0 flex-wrap items-center gap-2 sm:w-auto">
+            {brandProfile && !editing && (
+              <Button variant="outline" onClick={openEditor} className="min-h-10 flex-1 rounded-full sm:flex-none" data-testid="analysis-edit">
+                <Pencil className="size-3.5" aria-hidden="true" />
+                Дополнить память
+              </Button>
+            )}
+            <Button
+              onClick={run}
+              disabled={busy || inProgress || Boolean(data.analysis?.nextAt) || !data.persistable}
+              className="min-h-10 flex-1 rounded-full sm:flex-none"
+              data-testid="analysis-run"
+            >
+              {inProgress ? <RefreshCw className="size-4 animate-spin" aria-hidden="true" /> : hasAnalysis ? <RefreshCw className="size-4" aria-hidden="true" /> : <ScanSearch className="size-4" aria-hidden="true" />}
+              {hasAnalysis ? "Обновить разбор" : "Запустить разбор"}
+            </Button>
+          </div>
+        )}
+      </div>
 
       {!view && <p className="mt-6 text-[15px] text-muted-foreground">Загружаем…</p>}
       {view && !view.ok && (
-        <div className="mt-6 rounded-2xl border border-border bg-card p-4 text-[15px]">
+        <div className={cn(CARD_CLS, "mt-6 p-5 text-[15px]")}>
           <p>Не получилось загрузить разбор.</p>
-          <Button className="mt-3" variant="outline" onClick={refresh}>Попробовать снова</Button>
+          <Button className="mt-3 rounded-full" variant="outline" onClick={refresh}>Попробовать снова</Button>
         </div>
       )}
 
       {data && data.access === "subscription" && <div className="mt-6"><AnalysisPaywallCard onSubscribe={onSubscribe} /></div>}
       {data && data.access === "not_configured" && (
-        <div className="mt-6 rounded-2xl border border-border bg-card p-5 text-[15px] text-muted-foreground" data-testid="analysis-not-configured">
+        <div className={cn(CARD_CLS, "mt-6 p-5 text-[15px] text-muted-foreground")} data-testid="analysis-not-configured">
           Настройка разбора не завершена. Как только её закончат, раздел заработает.
         </div>
       )}
 
       {data && data.access === "ok" && data.keyState === "no_key" && (
-        <div className="mt-6 rounded-2xl border border-border bg-card p-5" data-testid="analysis-no-key">
+        <div className={cn(CARD_CLS, "mt-6 p-5")} data-testid="analysis-no-key">
           <div className="flex items-center gap-2 text-[17px] font-semibold"><KeyRound className="size-5" aria-hidden="true" /> Добавь ключ в «Модули»</div>
           <p className="mt-2 text-[15px] text-muted-foreground">Разбор работает через твой собственный ключ сервиса публикации. Добавь его в «Модулях» - и возвращайся сюда подключить аккаунт.</p>
-          <Button className="mt-4" onClick={onOpenKeys} data-testid="analysis-open-keys">Добавить ключ</Button>
+          <Button className="mt-4 rounded-full" onClick={onOpenKeys} data-testid="analysis-open-keys">Добавить ключ</Button>
         </div>
       )}
       {data && data.access === "ok" && data.keyState === "unavailable" && (
-        <div className="mt-6 rounded-2xl border border-border bg-card p-4 text-[15px]">
+        <div className={cn(CARD_CLS, "mt-6 p-5 text-[15px]")}>
           <p>Сервис публикации сейчас не отвечает. Попробуй чуть позже.</p>
-          <Button className="mt-3" variant="outline" onClick={refresh}>Попробовать снова</Button>
+          <Button className="mt-3 rounded-full" variant="outline" onClick={refresh}>Попробовать снова</Button>
         </div>
       )}
 
       {data && data.access === "ok" && data.keyState === "ok" && !data.account && (
-        <div className="mt-6 rounded-2xl border border-border bg-card p-5" data-testid="analysis-empty">
+        <div className={cn(CARD_CLS, "mt-6 p-5")} data-testid="analysis-empty">
           <div className="flex items-center gap-2 text-[17px] font-semibold"><Plug className="size-5" aria-hidden="true" /> Подключи аккаунт</div>
           <p className="mt-2 text-[15px] text-muted-foreground">Введи ник своего Instagram и нажми «Подключить». Мы только читаем статистику - ничего не публикуем без тебя.</p>
           {data.mismatch && (
@@ -354,11 +430,11 @@ export function AccountAnalysis({ load, connect, start, save, onOpenKeys, onSubs
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
-              className="min-h-11 w-full min-w-0 flex-1 rounded-xl border border-border bg-background px-3 text-[16px] outline-none focus:border-foreground"
+              className="min-h-11 w-full min-w-0 flex-1 rounded-full border border-border bg-background px-4 text-[16px] outline-none focus:border-foreground"
               data-testid="analysis-nick"
               aria-label="Ник в Instagram"
             />
-            <Button onClick={doConnect} disabled={busy || !nick.trim()} className="min-h-11 shrink-0" data-testid="analysis-connect">Подключить</Button>
+            <Button onClick={doConnect} disabled={busy || !nick.trim()} className="min-h-11 shrink-0 rounded-full px-6" data-testid="analysis-connect">Подключить</Button>
           </div>
           {note && <p className="mt-2 text-[14px] text-muted-foreground" role="status">{note}</p>}
         </div>
@@ -366,33 +442,55 @@ export function AccountAnalysis({ load, connect, start, save, onOpenKeys, onSubs
 
       {data && data.access === "ok" && data.keyState === "ok" && data.account && (
         <>
-          <div className="mt-6 rounded-2xl border border-border bg-card p-4">
-            <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="break-words text-[15px] font-semibold">Instagram {data.account.username ? "@" + data.account.username : ""}</p>
-                <p className="mt-0.5 text-[13px] text-muted-foreground" data-testid="analysis-status">
-                  {inProgress
-                    ? (startedMs ? "Разбор идёт " + fmtElapsed(nowMs - startedMs) : "Разбор идёт") + ". Текст профиля появится ниже по мере готовности."
-                    : status === "completed"
-                      ? "Разбор от " + fmtDate(data.analysis?.analyzedAt ?? null) + (data.analysis?.nextAt ? ". Обновить можно после " + fmtDate(data.analysis.nextAt) : "")
-                      : status === "failed"
-                        ? errorText(data.analysis?.error ?? null)
-                        : "Аккаунт подключён, разбора ещё не было."}
-                </p>
+          {/* Шапка профиля + Главный инсайт */}
+          <div className={cn(CARD_CLS, "mt-6 p-5")} data-testid="analysis-hero">
+            <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex min-w-0 items-center gap-4">
+                <div className="flex size-14 shrink-0 items-center justify-center rounded-full border border-border bg-secondary text-[18px] font-bold tracking-tight text-foreground">
+                  {accountInitials(data.account.username)}
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-[18px] font-bold tracking-tight text-foreground">
+                    {data.account.username ? "@" + data.account.username : "Instagram"}
+                  </p>
+                  <p className="mt-0.5 text-[13px] text-muted-foreground">
+                    {[
+                      followersCount !== null ? fmt(followersCount) + " подписчиков" : null,
+                      reelsCount > 0 ? fmt(reelsCount) + " рилс в разборе" : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ") || "Подключённый аккаунт Instagram"}
+                  </p>
+                  <p className="mt-1 text-[13px] text-muted-foreground" data-testid="analysis-status">
+                    {inProgress
+                      ? (startedMs ? "Разбор идёт " + fmtElapsed(nowMs - startedMs) : "Разбор идёт") + ". Текст профиля появится ниже по мере готовности."
+                      : status === "completed"
+                        ? "Разбор от " + fmtDate(data.analysis?.analyzedAt ?? null) + (data.analysis?.nextAt ? ". Обновить можно после " + fmtDate(data.analysis.nextAt) : "")
+                        : status === "failed"
+                          ? errorText(data.analysis?.error ?? null)
+                          : "Аккаунт подключён, разбора ещё не было."}
+                  </p>
+                </div>
               </div>
-              <Button onClick={run} disabled={busy || inProgress || Boolean(data.analysis?.nextAt) || !data.persistable} className="shrink-0" data-testid="analysis-run">
-                {inProgress ? <RefreshCw className="size-4 animate-spin" aria-hidden="true" /> : hasAnalysis ? <RefreshCw className="size-4" aria-hidden="true" /> : <ScanSearch className="size-4" aria-hidden="true" />}
-                {hasAnalysis ? "Обновить разбор" : "Запустить разбор"}
-              </Button>
+
+              {keyInsight && !partialText && !editing && (
+                <div className="min-w-0 rounded-2xl border border-border bg-secondary/70 p-4 lg:max-w-[440px]" data-testid="analysis-key-insight">
+                  <p className={LABEL_CLS}>Главный инсайт</p>
+                  <ProfileText text={keyInsight} withTestId={false} className="mt-1.5 text-[13.5px] leading-snug text-foreground" />
+                </div>
+              )}
             </div>
+
             {!inProgress && !data.analysis?.nextAt && (
-              <div className="mt-4">
-                {data.bio.source === "memory" || data.bio.source === "onboarding" ? (
-                  <p className="text-[13px] text-muted-foreground" data-testid="analysis-bio-auto">Описание профиля возьмём из того, что ты уже рассказал о себе.</p>
-                ) : null}
+              <div className="mt-4 border-t border-border pt-3.5">
+                {!showBioField && (
+                  <p className="text-[13px] text-muted-foreground">Описание профиля возьмём из твоей памяти.</p>
+                )}
                 {showBioField && (
                   <>
-                    <label htmlFor="analysis-bio" className="text-[13px] font-semibold text-muted-foreground">Вставь описание из шапки своего профиля (по желанию)</label>
+                    <label htmlFor="analysis-bio" className="text-[13px] font-medium text-muted-foreground">
+                      Вставь описание из шапки своего профиля (по желанию)
+                    </label>
                     <textarea
                       id="analysis-bio"
                       value={bio}
@@ -400,7 +498,7 @@ export function AccountAnalysis({ load, connect, start, save, onOpenKeys, onSubs
                       onChange={(e) => setBio(e.target.value.slice(0, BIO_MAX))}
                       rows={3}
                       maxLength={BIO_MAX}
-                      className="mt-1 w-full min-w-0 resize-y rounded-xl border border-border bg-background p-3 text-[16px] outline-none focus:border-foreground"
+                      className="mt-1.5 w-full min-w-0 resize-y rounded-2xl border border-border bg-background p-3 text-[15px] outline-none focus:border-foreground"
                       data-testid="analysis-bio"
                     />
                   </>
@@ -408,29 +506,74 @@ export function AccountAnalysis({ load, connect, start, save, onOpenKeys, onSubs
               </div>
             )}
           </div>
-          {note && <p className="mt-2 text-[14px] text-muted-foreground" role="status">{note}</p>}
 
+          {note && <p className="mt-3 text-[14px] text-muted-foreground" role="status">{note}</p>}
+
+          {/* Плитки KPI - только реальные метрики */}
+          {kpis.length > 0 && (
+            <div className="mt-4 grid min-w-0 grid-cols-2 gap-3 md:grid-cols-4" data-testid="analysis-kpis">
+              {kpis.map((k) => (
+                <div key={k.key} className={cn(CARD_CLS, "p-4")}>
+                  <p className={LABEL_CLS}>{k.label}</p>
+                  <p className="mt-2 text-[22px] font-bold tracking-tight tabular-nums text-foreground sm:text-[26px]">{fmt(k.value)}</p>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Бренд-профиль - структурированная сетка блоков */}
           <section className="mt-6">
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-              <h2 className="text-[20px] font-semibold">Бренд-профиль</h2>
-              {data.analysis?.brandProfile && !editing && (
-                <Button variant="outline" size="sm" onClick={() => { setDraft(data.analysis?.brandProfile ?? ""); setEditing(true); setNote(null); }}>Изменить</Button>
+              <h2 className="text-[19px] font-semibold tracking-tight">Бренд-профиль</h2>
+              {brandProfile && !editing && (
+                <Button variant="outline" size="sm" className="rounded-full" onClick={openEditor}>
+                  Изменить
+                </Button>
               )}
             </div>
+
             {partialText && !editing && (
-              <div className="mt-3 rounded-2xl border border-border bg-card p-4" data-testid="analysis-partial">
+              <div className={cn(CARD_CLS, "mt-3 p-5")} data-testid="analysis-partial">
                 <p className="mb-2 text-[13px] text-muted-foreground">
                   {inProgress ? "Черновик - текст ещё пишется" : "Черновик - разбор прервался, это неполный текст"}
                 </p>
-                <ProfileText text={partialText} />
+                <ProfileText text={partialText} withTestId={false} />
               </div>
             )}
-            {!data.analysis?.brandProfile && !partialText && !editing && (
-              <p className="mt-2 text-[15px] text-muted-foreground">Профиль появится после разбора. Ссылки на рилсы будут прямо в тексте, рядом с выводами.</p>
+
+            {!brandProfile && !partialText && !editing && (
+              <div className={cn(CARD_CLS, "mt-3 p-5")}>
+                <p className="text-[14px] text-muted-foreground">
+                  Профиль появится после разбора. Ссылки на рилсы будут прямо в тексте, рядом с выводами.
+                </p>
+              </div>
             )}
-            {data.analysis?.brandProfile && !partialText && !editing && (
-              <div className="mt-3 rounded-2xl border border-border bg-card p-4"><ProfileText text={data.analysis.brandProfile} /></div>
+
+            {brandProfile && !partialText && !editing && (
+              sections.length > 0 ? (
+                <div className="mt-3 grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2" data-testid="analysis-profile-text">
+                  {sections.map((sec, idx) => {
+                    const spanFull = sections.length % 2 === 1 && idx === sections.length - 1;
+                    return (
+                      <article
+                        key={sec.index + "-" + idx}
+                        className={cn(CARD_CLS, "p-5", spanFull && "md:col-span-2")}
+                        data-testid="analysis-profile-card"
+                      >
+                        <p className={LABEL_CLS}>Блок {sec.index}</p>
+                        <h3 className="mt-1 text-[17px] font-semibold tracking-tight text-foreground">{sec.title}</h3>
+                        <ProfileText text={sec.body} withTestId={false} className="mt-2.5" />
+                      </article>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className={cn(CARD_CLS, "mt-3 p-5")}>
+                  <ProfileText text={brandProfile} />
+                </div>
+              )
             )}
+
             {editing && (
               <div className="mt-3">
                 <textarea
@@ -438,27 +581,62 @@ export function AccountAnalysis({ load, connect, start, save, onOpenKeys, onSubs
                   onChange={(e) => setDraft(e.target.value.slice(0, BRAND_PROFILE_MAX))}
                   maxLength={BRAND_PROFILE_MAX}
                   rows={18}
-                  className="w-full min-w-0 resize-y rounded-2xl border border-border bg-card p-4 text-[16px] leading-relaxed outline-none focus:border-foreground"
+                  className="w-full min-w-0 resize-y rounded-[20px] border border-border bg-card p-4 text-[15px] leading-relaxed outline-none focus:border-foreground"
                   data-testid="analysis-profile-input"
                   aria-label="Бренд-профиль"
                 />
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[13px] tabular-nums text-muted-foreground" data-testid="analysis-counter">
                     {draft.length.toLocaleString("ru-RU")}/{BRAND_PROFILE_MAX.toLocaleString("ru-RU")}
                   </span>
                   <div className="flex gap-2">
-                    <Button variant="outline" onClick={() => setEditing(false)} disabled={saving}>Отмена</Button>
-                    <Button onClick={onSave} disabled={saving}>Сохранить</Button>
+                    <Button variant="outline" className="rounded-full" onClick={() => setEditing(false)} disabled={saving}>Отмена</Button>
+                    <Button className="rounded-full" onClick={onSave} disabled={saving}>Сохранить</Button>
                   </div>
                 </div>
               </div>
             )}
           </section>
 
+          {/* Топ рилсов по просмотрам (мини-бары) */}
+          {topReels.length >= 2 && maxTopViews > 0 && (
+            <section className="mt-8" data-testid="analysis-top-reels">
+              <div className={cn(CARD_CLS, "p-5")}>
+                <p className={LABEL_CLS}>Контент и охваты</p>
+                <h2 className="mt-1 text-[17px] font-semibold tracking-tight">Лучшие рилсы по просмотрам</h2>
+                <ul className="mt-4 space-y-3">
+                  {topReels.map((r) => {
+                    const pct = Math.max(4, Math.round(((r.views ?? 0) / maxTopViews) * 100));
+                    const title = r.caption ? r.caption.replace(/\s+/g, " ").trim().slice(0, 80) : "Рилс без подписи";
+                    return (
+                      <li key={r.mediaId} className="min-w-0">
+                        <div className="flex items-center justify-between gap-3 text-[13.5px]">
+                          <span className="min-w-0 truncate text-foreground">
+                            {r.permalink ? (
+                              <a href={r.permalink} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                                {title}
+                              </a>
+                            ) : (
+                              title
+                            )}
+                          </span>
+                          <span className="shrink-0 font-semibold tabular-nums text-foreground">{fmt(r.views)}</span>
+                        </div>
+                        <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-muted">
+                          <div className="h-full rounded-full bg-foreground" style={{ width: pct + "%" }} />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            </section>
+          )}
+
           {audience && (
             <section className="mt-8" data-testid="analysis-audience">
-              <h2 className="text-[20px] font-semibold">Аудитория</h2>
-              <div className="mt-3 grid min-w-0 grid-cols-1 gap-3 md:grid-cols-3">
+              <h2 className="text-[19px] font-semibold tracking-tight">Аудитория</h2>
+              <div className="mt-3 grid min-w-0 grid-cols-1 gap-4 md:grid-cols-3">
                 <Bars title="Возраст" rows={audience.age} />
                 <Bars title="Пол" rows={audience.gender} />
                 <Bars title="Города" rows={audience.city} />
@@ -467,22 +645,24 @@ export function AccountAnalysis({ load, connect, start, save, onOpenKeys, onSubs
           )}
 
           <section className="mt-8">
-            <h2 className="text-[20px] font-semibold">Статистика рилсов</h2>
+            <h2 className="text-[19px] font-semibold tracking-tight">Статистика рилсов</h2>
             {data.reels.length ? (
-              <div className="mt-3 grid min-w-0 grid-cols-1 gap-3 md:grid-cols-3">
+              <div className="mt-3 grid min-w-0 grid-cols-1 gap-4 md:grid-cols-3">
                 <MetricChart title="Просмотры" testId="analysis-chart-views" data={reelPoints.map((p) => ({ label: p.label, v: p.views }))} />
                 <MetricChart title="Охват" testId="analysis-chart-reach" data={reelPoints.map((p) => ({ label: p.label, v: p.reach }))} />
                 <MetricChart title="Сохранения" testId="analysis-chart-saved" data={reelPoints.map((p) => ({ label: p.label, v: p.saved }))} />
                 {growth.length > 1 && <MetricChart title="Подписчики по дням" testId="analysis-chart-followers" data={growth} />}
               </div>
             ) : (
-              <p className="mt-2 text-[15px] text-muted-foreground">Графики появятся после разбора: просмотры, охваты, сохранения и подписчики по датам.</p>
+              <div className={cn(CARD_CLS, "mt-3 p-5")}>
+                <p className="text-[14px] text-muted-foreground">Графики появятся после разбора: просмотры, охваты, сохранения и подписчики по датам.</p>
+              </div>
             )}
           </section>
 
           {data.reels.length > 0 && (
             <section className="mt-8">
-              <h2 className="text-[20px] font-semibold">Рилсы в разборе</h2>
+              <h2 className="text-[19px] font-semibold tracking-tight">Рилсы в разборе</h2>
               <ReelList reels={data.reels} />
             </section>
           )}

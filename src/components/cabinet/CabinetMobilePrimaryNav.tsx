@@ -17,9 +17,9 @@ export function CabinetMobilePrimaryNav({
 }) {
   const t = useT();
   const items = [
-    { id: "content", label: t.nav.library, Icon: Images },
-    { id: "oki", label: "OKI", Icon: null },
     { id: "production", label: t.myContent.production, Icon: Clapperboard },
+    { id: "content", label: t.myContent.readyTab, Icon: Images },
+    { id: "oki", label: "OKI", Icon: null },
   ] as const;
   return (
     <>

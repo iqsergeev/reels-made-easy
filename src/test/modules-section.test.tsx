@@ -92,7 +92,7 @@ describe("раздел «Модули»", () => {
     expect(screen.getByTestId("modules-section").textContent).not.toContain("—");
   });
 
-  it("пункт «Модули» есть в боковой панели и в меню профиля, в окне «Мой аккаунт» блока «Модули» нет", () => {
+  it("пункт «Модули» есть в боковой панели, но не в меню профиля, в окне «Мой аккаунт» блока «Модули» нет", () => {
     const cabinet = readFileSync("src/routes/_authenticated/cabinet.tsx", "utf8");
     const start = cabinet.indexOf("const sidebarItems: SidebarItem[] = [");
     const end = cabinet.indexOf("const navItems: SidebarItem[] = sidebarItems;");
@@ -101,9 +101,9 @@ describe("раздел «Модули»", () => {
     const sidebar = cabinet.slice(start, end);
     expect(sidebar).toContain('id: "modules"');
     expect(sidebar).toContain('id: "mcp"');
-    expect(cabinet).toContain("onModules={openModulesSection}");
+    expect(cabinet).not.toContain("onModules={openModulesSection}");
     const profile = readFileSync("src/components/cabinet/ProfileMenu.tsx", "utf8");
-    expect(profile).toContain('data-testid="profile-menu-modules"');
+    expect(profile).not.toContain('data-testid="profile-menu-modules"');
     const settings = readFileSync("src/components/cabinet/CabinetSettingsSheet.tsx", "utf8");
     expect(settings).not.toContain("ModulesList");
     expect(settings).not.toContain("<ModulesSection />");

@@ -19,6 +19,7 @@ type TitleDict = {
     trends: string;
     analysis?: string;
   };
+  myContent?: { production: string };
   unpack: { title: string };
   memes: { title: string };
 };
@@ -34,8 +35,8 @@ export function cabinetSectionLabel(
     case "queued":
     case "magic":
     case "done":
-      // «Цех» - вкладка «Производство» внутри «Моего контента».
-      return t.nav.library;
+      // «Контент-завод» - отдельный пункт меню.
+      return t.myContent?.production ?? t.nav.library;
     case "trends":
       return t.nav.trends;
     case "calendar":

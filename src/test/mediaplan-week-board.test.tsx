@@ -53,9 +53,8 @@ describe("moveScheduledToDay", () => {
   });
 });
 
-describe("MediaPlan Вариант 1 (Week Board + Views + Drag-and-drop)", () => {
+describe("MediaPlan Вариант 1 (Week Board + Views + Mobile Swipe)", () => {
   it("renders 7-column week board by default and switches between Неделя, Сетка, По площадкам", () => {
-    const onOpenDay = vi.fn();
     render(
       <LangProvider initialLang="ru" initialSource="saved">
         <MediaPlan
@@ -67,7 +66,7 @@ describe("MediaPlan Вариант 1 (Week Board + Views + Drag-and-drop)", () =
           views={null}
           slotsText="Слоты: 09:00, 13:00 и 18:00 по Москве"
           reelCard={(it) => <div key={it.id}>{it.hook}</div>}
-          onOpenDay={onOpenDay}
+          onOpenDay={() => undefined}
           onCreate={() => undefined}
         />
       </LangProvider>,
@@ -108,5 +107,32 @@ describe("MediaPlan Вариант 1 (Week Board + Views + Drag-and-drop)", () =
     const nextBtn = within(mobile).getByRole("button", { name: "день ›" });
     fireEvent.click(nextBtn);
     expect(onMoveReel).toHaveBeenCalledWith("11111111-1111-1111-1111-111111111111", "2026-12-20");
+  });
+
+  it("switches mobile day on horizontal touch swipe without interfering with vertical scroll", () => {
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <MediaPlan
+          items={sampleItems}
+          nowMs={nowMs}
+          today={today}
+          connected={["instagram"]}
+          handles={{ instagram: "alex.sergeev_live" }}
+          views={null}
+          slotsText="Слоты: 09:00, 13:00 и 18:00 по Москве"
+          reelCard={(it) => <div key={it.id}>{it.hook}</div>}
+          onOpenDay={() => undefined}
+          onCreate={() => undefined}
+        />
+      </LangProvider>,
+    );
+
+    const mobile = screen.getByTestId("mediaplan-mobile-week");
+    expect(mobile).toHaveTextContent("Закат у моря - 3 ошибки");
+
+    // Horizontal swipe left -> next day (Dec 20: «Космос за 15 секунд»)
+    fireEvent.touchStart(mobile, { touches: [{ clientX: 280, clientY: 300 }] });
+    fireEvent.touchEnd(mobile, { changedTouches: [{ clientX: 160, clientY: 310 }] });
+    expect(mobile).toHaveTextContent("Космос за 15 секунд");
   });
 });

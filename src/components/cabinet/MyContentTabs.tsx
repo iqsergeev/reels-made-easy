@@ -45,16 +45,11 @@ export function MyContentHeader({
   const c = t.myContent;
   const production = activeTab === "production";
   const filter: ContentFilter = production ? "all" : (activeFilter ?? (activeTab as ContentFilter));
-  const ready = readyCount ?? counts?.all ?? 0;
-  const pill = (selected: boolean) =>
-    cn(
-      "inline-flex h-10 min-w-0 shrink cursor-pointer items-center justify-center gap-1.5 rounded-full px-4 text-[14px] font-semibold transition-colors lg:px-5",
-      selected ? "bg-foreground text-background" : "bg-muted text-foreground hover:bg-muted/70",
-    );
+  void readyCount;
   return (
     <div className="w-full min-w-0" data-testid="my-content-header">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="min-w-0 text-[32px] leading-tight max-lg:text-[22px]">{c.title}</h1>
+        <h1 className="min-w-0 text-[32px] leading-tight max-lg:text-[22px]">{production ? c.production : c.readyTab}</h1>
         {onOpenMediaplan && (
           <button
             type="button"
@@ -68,39 +63,6 @@ export function MyContentHeader({
             <span className="max-lg:hidden">{t.library.openMediaplan}</span>
           </button>
         )}
-      </div>
-      <div role="tablist" aria-label={c.sectionAria} className="mt-4 flex w-full min-w-0 gap-2 max-lg:mt-3" data-testid="content-pills">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={production}
-          data-testid="content-tab-production"
-          onClick={() => onPick("production")}
-          className={pill(production)}
-        >
-          {c.production}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={!production}
-          data-testid="content-tab-ready"
-          onClick={() => onPick("all")}
-          className={pill(!production)}
-        >
-          <span className="truncate">{c.readyTab}</span>
-          {ready > 0 ? (
-            <span
-              className={cn(
-                "shrink-0 rounded-full px-1.5 text-[12px] leading-5",
-                production ? "bg-background text-foreground" : "bg-background/20 text-background",
-              )}
-              data-testid="content-ready-count"
-            >
-              {ready}
-            </span>
-          ) : null}
-        </button>
       </div>
       {!production && (
         <div

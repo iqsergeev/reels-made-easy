@@ -30,7 +30,7 @@ function itemBlock(src: string, id: string) {
 describe("меню: «В тренде» и «Медиаплан» поменялись местами, «скоро» у «В тренде» и «Статистики»", () => {
   it("порядок в группе «Мой контент»: Мой контент, Медиаплан, В тренде, Статистика", () => {
     const ids = menuIds(menu);
-    expect(ids.slice(0, 4)).toEqual(["studio", "calendar", "trends", "stats"]);
+    expect(ids.slice(0, 5)).toEqual(["studio", "ready", "calendar", "trends", "stats"]);
   });
 
   it("у «В тренде» и «Статистики» пометка «Скоро», у «Медиаплана» её нет", () => {

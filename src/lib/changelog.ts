@@ -17,6 +17,92 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.553",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["Чат поддержки и блок «Поддержка» в «Моём аккаунте» теперь в фирменных цветах кабинета"],
+      en: ["The support chat and the Support block in My account now use the cabinet brand colors"],
+    },
+  },
+  {
+    version: "1.552",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["Меню профиля: пункт «Модули» убран - раздел остался в боковом меню"],
+      en: ["Profile menu: the «Modules» item is removed - the section stays in the sidebar"],
+    },
+  },
+  {
+    version: "1.551",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "Обновлена мобильная версия «Медиаплана»: компактная сводка сверху, свайп по дням недели, карточки 9:16 без сжатия и строгий монохромный стиль",
+      ],
+      en: [
+        "Improved the mobile Media plan: compact top summary, swipe gesture between days, uncropped 9:16 cards and strict monochrome styling",
+      ],
+    },
+  },
+  {
+    version: "1.550",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["В разделе «Карусели» появились 6 минималистичных фото-стилей с живыми превью 4:5 - Кинокадр, Белая галерея, Тёмное стекло, Две половины, Карточка с воздухом и Обложка 2026"],
+      en: ["Added 6 minimalist photo carousel styles with live 4:5 previews - Cinema Frame, Clean Frame, Dark Glass, Split Story, Polaroid Minimal, and Magazine Cover"],
+    },
+  },
+  {
+    version: "1.549",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "Раздел «Моя память» обновлён в фирменном тёмном стиле xReels - шапка профиля с главным инсайтом, плитки метрик, структурированные блоки бренд-профиля и топ рилсов по просмотрам",
+      ],
+      en: [
+        "My Memory updated in the signature dark xReels style - profile header with key insight, metric tiles, structured brand profile cards, and top reels by views",
+      ],
+    },
+  },
+  {
+    version: "1.548",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "Яппинг: кнопка «Подготовить сценарий» больше не выкидывает обратно на стартовый экран после обновления сайта",
+        "Яппинг: при временной ошибке сети или таймауте показывается понятное сообщение с кнопкой «Попробовать снова» без потери сценария",
+      ],
+      en: [
+        "Yapping: the «Write a script» button no longer kicks you back to the start screen after a site update",
+        "Yapping: temporary network errors or timeouts show a clear message with a «Try again» button without losing your script",
+      ],
+    },
+  },
+  {
+    version: "1.547",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["Чат поддержки теперь в фирменных цветах xReels - тёмный фон, белый и серый текст"],
+      en: ["The support chat now uses the xReels brand colors - dark background, white and gray text"],
+    },
+  },
+  {
+    version: "1.546",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "«Контент-завод» и «Мой контент» теперь отдельные пункты меню: Контент-завод, Мой контент, Медиаплан, В тренде, Статистика",
+        "Шаблоны в «Контент-заводе» листаются горизонтальным слайдером - стрелками или свайпом",
+        "Кнопка «Хочу такое же» сразу отправляет запрос шаблона в студию",
+      ],
+      en: [
+        "Content factory and My content are now separate menu items: Content factory, My content, Media plan, Trending, Stats",
+        "Templates in the Content factory scroll in a horizontal slider - arrows or swipe",
+        "The «Want the same» button sends the template request to the studio right away",
+      ],
+    },
+  },
+  {
     version: "1.545",
     date: "2026-12-19",
     bullets: {

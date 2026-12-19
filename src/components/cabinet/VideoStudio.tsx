@@ -485,6 +485,7 @@ export function VideoStudio({
     prefillPrompt(tpl.prompt[c === videoStudioEn ? "en" : "ru"]);
   };
 
+  const sendRef = useRef<(value?: string) => Promise<void>>(async () => {});
   const appliedInitialRef = useRef<string | null>(null);
   useEffect(() => {
     if (!initialTemplate) {
@@ -493,7 +494,12 @@ export function VideoStudio({
     }
     if (appliedInitialRef.current === initialTemplate.id) return;
     appliedInitialRef.current = initialTemplate.id;
-    pickTemplate(initialTemplate);
+    // «Хочу такое же» из «Контент-завода»: сразу отправляем промпт как сообщение пользователя.
+    presetRef.current = { aspect: initialTemplate.aspect, ...(initialTemplate.duration ? { duration: initialTemplate.duration } : {}) };
+    const prompt = initialTemplate.prompt[c === videoStudioEn ? "en" : "ru"];
+    // После загрузки ленты: иначе восстановление истории перезапишет новое сообщение.
+    window.setTimeout(() => void sendRef.current(prompt), 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialTemplate]);
 
   useEffect(() => {
@@ -651,6 +657,8 @@ export function VideoStudio({
     );
     scrollEnd();
   };
+
+  sendRef.current = send;
 
   const create = async (e: Entry) => {
     if (e.memoryScope && e.memoryScope !== activeMemoryScope) return;

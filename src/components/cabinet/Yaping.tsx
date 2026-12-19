@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { CalendarDays, FileText, ScanText, Sparkles } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { CalendarDays, FileText, RotateCcw, ScanText, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLang } from "@/lib/i18n";
 import { speechSeconds } from "@/lib/teleprompter";
@@ -18,6 +18,7 @@ import {
   saveYapingDailyPlan,
 } from "@/lib/yaping-daily.functions";
 import { YapingDailyPlan } from "./YapingDailyPlan";
+import { YappingRecorder } from "./YappingRecorder";
 
 /** Последний сценарий живёт только в памяти вкладки: если экран пересоберётся, суфлёр откроется снова. */
 let lastScript: { text: string; id: number; cardId?: string | null } | null = null;
@@ -25,7 +26,26 @@ export function resetYapingMemory() {
   lastScript = null;
 }
 
-const Recorder = lazy(() => import("./YappingRecorder").then((module) => ({ default: module.YappingRecorder })));
+export const DEFAULT_YAPING_TIMEOUT_MS = 45_000;
+
+class YapingTimeoutError extends Error {
+  constructor() {
+    super("Yaping script request timed out");
+    this.name = "YapingTimeoutError";
+  }
+}
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new YapingTimeoutError()), timeoutMs);
+    promise.then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      (err) => { clearTimeout(timer); reject(err); },
+    );
+  });
+}
+
+type ErrorBanner = { text: string; retryable: boolean; action: "single" | "daily" | null };
 
 const copy = {
   ru: {
@@ -42,7 +62,8 @@ const copy = {
     seconds: "сек. чтения",
     allText: "Весь текст",
     pending: "Пишу сценарий…",
-    opening: "Открываю телесуфлёр…",
+    retry: "Попробовать снова",
+    timeout: "Сервер не ответил вовремя. Попробуй ещё раз.",
     locked: "Яппинг пока недоступен для этого аккаунта.",
     "missing-niche": "В памяти пока нет ниши. Если у тебя есть разбор аккаунта, сначала добавь его в память.",
     busy: "Сценарий уже готовится. Подожди пару секунд и нажми ещё раз.",
@@ -62,7 +83,8 @@ const copy = {
     seconds: "sec reading time",
     allText: "Full script",
     pending: "Writing the script…",
-    opening: "Opening the teleprompter…",
+    retry: "Try again",
+    timeout: "The server didn't respond in time. Try again.",
     locked: "Yapping is not available for this account yet.",
     "missing-niche": "No saved niche yet. If you have an account analysis, add it to your saved context first.",
     busy: "A script is already being prepared. Wait a few seconds and try again.",
@@ -75,7 +97,9 @@ export function Yaping({
   initialScript,
   initialDailyPlan,
   onOpenContent,
+  timeoutMs = DEFAULT_YAPING_TIMEOUT_MS,
 }: {
+  timeoutMs?: number | undefined;
   initialScript?: string | undefined;
   initialDailyPlan?: YapingDailyCard[] | undefined;
   onOpenContent?: (() => void) | undefined;
@@ -85,6 +109,11 @@ export function Yaping({
   const sequence = useRef(0);
   const inFlight = useRef(false);
   const dailyInFlight = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const recorderAnchorRef = useRef<HTMLDivElement | null>(null);
   const dateKey = todayPlanDateKey();
 
@@ -99,7 +128,9 @@ export function Yaping({
   const [pending, setPending] = useState(false);
   const [dailyPending, setDailyPending] = useState(false);
   const [busyCardId, setBusyCardId] = useState<string | null>(null);
-  const [message, setMessage] = useState("");
+  const [error, setError] = useState<ErrorBanner | null>(null);
+  const setMessage = (text: string, action: ErrorBanner["action"] = null, retryable = false) =>
+    setError(text ? { text, action, retryable } : null);
   const [recordingBusy, setRecordingBusy] = useState(false);
 
   useEffect(() => {
@@ -134,19 +165,21 @@ export function Yaping({
     setPending(true);
     setMessage("");
     try {
-      const result = await prepareYapingScript({ data: { lang } });
+      const result = await withTimeout(prepareYapingScript({ data: { lang } }), timeoutMs);
+      if (!mounted.current) return;
       if (result.ok) {
         const next = { text: result.script, id: Date.now() + ++sequence.current, cardId: null };
         lastScript = next;
         setScript(next);
       } else {
-        setMessage(t[result.code]);
+        setMessage(t[result.code], "single", result.code === "failed" || result.code === "busy");
       }
-    } catch {
-      setMessage(t.failed);
+    } catch (err) {
+      if (!mounted.current) return;
+      setMessage(err instanceof YapingTimeoutError ? t.timeout : t.failed, "single", true);
     } finally {
       inFlight.current = false;
-      setPending(false);
+      if (mounted.current) setPending(false);
     }
   }
 
@@ -156,18 +189,20 @@ export function Yaping({
     setDailyPending(true);
     setMessage("");
     try {
-      const result = await createYapingDailyPlan({ data: { lang } });
+      const result = await withTimeout(createYapingDailyPlan({ data: { lang } }), timeoutMs);
+      if (!mounted.current) return;
       if (result.ok) {
         setDailyCards(result.plan.cards);
         writeLocalDailyPlan(result.plan.dateKey, result.plan.cards);
       } else {
-        setMessage(t[result.code]);
+        setMessage(t[result.code], "daily", result.code === "failed" || result.code === "busy");
       }
-    } catch {
-      setMessage(t.failed);
+    } catch (err) {
+      if (!mounted.current) return;
+      setMessage(err instanceof YapingTimeoutError ? t.timeout : t.failed, "daily", true);
     } finally {
       dailyInFlight.current = false;
-      setDailyPending(false);
+      if (mounted.current) setDailyPending(false);
     }
   }
 
@@ -244,9 +279,7 @@ export function Yaping({
             <p className="font-semibold">{t.ready}</p>
             <span className="rounded-full border border-border bg-card px-3 py-1 text-xs text-muted-foreground tabular-nums">≈ {speechSeconds(script.text)} {t.seconds}</span>
           </div>
-          <Suspense fallback={<div role="status">{t.opening}</div>}>
-            <Recorder key={script.id} script={script.text} lang={lang} disabled={pending} onBusyChange={setRecordingBusy} onOpenContent={onOpenContent} />
-          </Suspense>
+          <YappingRecorder key={script.id} script={script.text} lang={lang} disabled={pending} onBusyChange={setRecordingBusy} onOpenContent={onOpenContent} />
           <details className="rounded-2xl border border-border bg-card">
             <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">
               <FileText className="mr-2 inline size-4" aria-hidden="true" />{t.allText}
@@ -301,10 +334,15 @@ export function Yaping({
         </div>
       )}
 
-      {message && (
-        <p role="status" className="rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
-          {message}
-        </p>
+      {error && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
+          <p>{error.text}</p>
+          {error.retryable && error.action && (
+            <Button type="button" variant="outline" size="sm" onClick={() => void (error.action === "daily" ? generateDaily() : generate())} disabled={pending || dailyPending || recordingBusy} className="rounded-full">
+              <RotateCcw className="size-3.5" aria-hidden="true" />{t.retry}
+            </Button>
+          )}
+        </div>
       )}
 
       {dailyCards && dailyCards.length > 0 && (
