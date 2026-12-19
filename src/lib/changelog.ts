@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.577",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "Агент OKI в xReels отвечает по-русски, даже если ты прислал ссылку, @ник или почту",
+        "«Разобрать аккаунт» делает быстрый разбор по открытым данным: подключать Instagram не обязательно",
+        "Если связь оборвалась, чат показывает понятную ошибку и кнопку «Попробовать ещё раз»",
+      ],
+      en: [
+        "The OKI agent in xReels keeps the interface language even if you send a link, @handle or email",
+        "Analyze an account now starts with a quick public breakdown: connecting Instagram is optional",
+        "If the connection drops, chat shows a clear error and a Try again button",
+      ],
+    },
+  },
+  {
     version: "1.576",
     date: "2026-12-19",
     bullets: {

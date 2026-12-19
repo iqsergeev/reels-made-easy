@@ -17,6 +17,7 @@ type AskArgs = {
     calendarDay?: string | null;
     /** Активный аккаунт в контексте «Чата» (null - «Без аккаунта»). */
     chatAccount?: { platform: string; username: string } | null;
+    lang?: "ru" | "en";
   };
   turn?: { id: string; at: number; section?: string; keep?: boolean };
   voice?: boolean;
@@ -39,15 +40,13 @@ export async function askCabinetHelpMaybeVoice(args: AskArgs): Promise<HelpRes> 
   // Обрывок («А?», «Ак.») - не вопрос: ни ответа, ни действий.
   if (args.voice && !isUsableUtterance(args.question)) return { ok: false, error: "empty" };
   if (!args.voice) {
-    return askCabinetHelp({
-      data: { question: args.question, context: args.context as never, turn: args.turn, ...(args.model ? { model: args.model } : {}) },
-    });
+    return askTextHelp(args);
   }
   // Заглушка (нет подписки или настройка не завершена): ответа модели нет, но OKI произносит текст карточки, а не молчит.
   const sayBlocked = (res: HelpRes): HelpRes => {
     if (speak && !res.ok && res.blocked && !cancelled()) {
       if (args.autoPlayToken) markOkiAutoplayToken(args.autoPlayToken);
-      void speakOkiText(okiBlockText(res.blocked, /[а-яё]/i.test(args.question) || !/[a-z]/i.test(args.question) ? "ru" : "en"), undefined, { epoch });
+      void speakOkiText(okiBlockText(res.blocked, args.context.lang === "en" ? "en" : "ru"), undefined, { epoch });
     }
     return res;
   };
@@ -59,15 +58,53 @@ export async function askCabinetHelpMaybeVoice(args: AskArgs): Promise<HelpRes> 
     /* ниже запасной путь */
   }
   if (cancelled()) return { ok: false, error: "cancelled" };
-  const res = await askCabinetHelp({
-    data: { question: args.question, context: args.context as never, turn: args.turn, voice: true },
-  });
+  try {
+    const streamed = await streamVoiceHelp(args, speak, epoch);
+    if (cancelled()) return { ok: false, error: "cancelled" };
+    if (streamed) return sayBlocked(streamed);
+  } catch {
+    /* ещё одна попытка потока, затем обычный запрос */
+  }
+  if (cancelled()) return { ok: false, error: "cancelled" };
+  const res = await withClientTimeout(
+    askCabinetHelp({
+      data: { question: args.question, context: args.context as never, turn: args.turn, voice: true },
+    }),
+    VOICE_HELP_TIMEOUT_MS,
+  );
   if (cancelled()) return { ok: false, error: "cancelled" };
   if (speak && res.ok && res.answer.kind === "text" && args.autoPlayToken) {
     markOkiAutoplayToken(args.autoPlayToken);
     void speakOkiText(res.answer.text, undefined, { epoch });
   }
   return sayBlocked(res);
+}
+
+const TEXT_HELP_TIMEOUT_MS = 40_000;
+const VOICE_HELP_TIMEOUT_MS = 50_000;
+
+function withClientTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    work,
+    new Promise<T>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("timeout")), ms);
+    }),
+  ]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
+}
+
+async function askTextHelp(args: AskArgs): Promise<HelpRes> {
+  const run = () =>
+    askCabinetHelp({
+      data: { question: args.question, context: args.context as never, turn: args.turn, ...(args.model ? { model: args.model } : {}) },
+    });
+  try {
+    return await withClientTimeout(run(), TEXT_HELP_TIMEOUT_MS);
+  } catch {
+    return await withClientTimeout(run(), TEXT_HELP_TIMEOUT_MS);
+  }
 }
 
 async function streamVoiceHelp(args: AskArgs, speak: boolean, epoch: number): Promise<HelpRes | null> {
@@ -89,11 +126,13 @@ async function readVoiceHelp(
   headers: HeadersInit,
   signal: AbortSignal,
 ): Promise<HelpRes | null> {
+  const timeout = AbortSignal.timeout(VOICE_HELP_TIMEOUT_MS);
+  const combined = typeof AbortSignal.any === "function" ? AbortSignal.any([signal, timeout]) : signal;
   const res = await fetch("/api/oki-voice-answer", {
     method: "POST",
     credentials: "same-origin",
     headers: { "Content-Type": "application/json", Accept: "application/x-ndjson", ...headers },
-    signal,
+    signal: combined,
     body: JSON.stringify({
       question: args.question,
       context: args.context,

@@ -189,8 +189,8 @@ function System({ id }: { id: SystemId }) {
               </p>
               <small>
                 {en
-                  ? "MCP does not turn on third-party tools inside OKI."
-                  : "MCP не включает сторонние инструменты внутри OKI."}
+                  ? "MCP does not turn on third-party tools inside the OKI agent in xReels."
+                  : "MCP не включает сторонние инструменты в агенте OKI в xReels."}
               </small>
             </div>
           </section>

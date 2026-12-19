@@ -37,7 +37,7 @@ const GROUPS: Record<Lang, Group[]> = {
     },
     {
       title: "Разбор аккаунта и продукта",
-      text: "Если у тебя есть доступ к разбору, выбери свой Instagram и нажми «Разобрать аккаунт». Когда свежий разбор недоступен, OKI может показать прошлый отчёт, если он есть. Без аккаунта можно описать продукт или пройти распаковку прямо в чате.",
+      text: "Пришли @ник или ссылку на Instagram - для быстрого разбора по открытым данным этого достаточно, подключать аккаунт не нужно. Подключение - необязательный шаг для глубокой аналитики. Без ссылки можно описать продукт или пройти распаковку прямо в чате.",
     },
     {
       title: "Модули и автоматизация",
@@ -73,7 +73,7 @@ const GROUPS: Record<Lang, Group[]> = {
     },
     {
       title: "Account and product analysis",
-      text: "If you have analysis access, select your Instagram account and choose Analyze an account. When a fresh analysis is unavailable, OKI can show a previous report if one exists. Without an account, you can describe your product or walk through a brief in chat.",
+      text: "Send an @handle or Instagram link. That is enough for a quick public breakdown, without connecting the account. Connecting is optional and only needed for deeper analytics. Without a link, you can describe your product or walk through a brief in chat.",
     },
     {
       title: "Modules and automation",

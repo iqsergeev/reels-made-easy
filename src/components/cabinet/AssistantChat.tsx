@@ -38,7 +38,8 @@ import {
   shouldShowBackingsNudge,
   type BackingsNudgeMemory,
 } from "@/lib/backings-nudge";
-import { fallbackHelpText, startInChatAnswer, type HelpAnswer } from "@/lib/cabinet-help";
+import { startInChatAnswer, type HelpAnswer } from "@/lib/cabinet-help";
+import { okiNetworkErrorText } from "@/lib/oki-reply-lang";
 import {
   detectOkiNextFromUser,
   parseInstagramHandle,
@@ -882,6 +883,7 @@ export function AssistantChat({
           question: v,
           context: {
             section: "chat",
+            lang: lang === "en" ? "en" : "ru",
             chatAccount: activeAccountRef.current
               ? {
                   platform: activeAccountRef.current.platform,
@@ -910,7 +912,12 @@ export function AssistantChat({
         finish(res.ok ? res.answer : { kind: "text", text: res.error || A.error });
       } catch {
         // Запрос не дошёл до сервера (связь, устаревшая вкладка): всё равно даём полезные шаги.
-        finish(startInChatAnswer(v, activeAccountRef.current) ?? { kind: "text", text: smallTalk ?? fallbackHelpText(v) });
+        finish(
+          startInChatAnswer(v, activeAccountRef.current) ??
+            (smallTalk
+              ? { kind: "text", text: smallTalk }
+              : { kind: "text", text: okiNetworkErrorText(lang === "en" ? "en" : "ru"), cta: "retry_help" }),
+        );
       } finally {
         setWaitingTurnId((current) => (current === id ? null : current));
         setBusy(false);
@@ -1683,7 +1690,7 @@ export function AssistantChat({
                   data-testid="assistant-start-unpack"
                   className={focusedActionClass}
                   disabled={analysisBusy}
-                  onClick={activeAccount?.platform === "instagram" ? () => runChatAnalysis() : () => toggleFocusedReply("account")}
+                  onClick={activeAccount?.platform === "instagram" ? () => runChatAnalysis() : () => send(lang === "en" ? "Analyze the account" : "Сделать разбор аккаунта")}
                   aria-expanded={activeAccount?.platform === "instagram" ? undefined : focusedReply === "account"}
                   aria-controls={focusedReply === "account" ? "assistant-focused-reply" : undefined}
                 >
@@ -1747,8 +1754,8 @@ export function AssistantChat({
                 <div className="space-y-3">
                   <p>
                     {lang === "en"
-                      ? hasInstagram ? "Choose your Instagram account in the menu above to analyze it." : "Connect an Instagram account to analyze it. You can also start by telling me about your product."
-                      : hasInstagram ? "Выбери нужный Instagram в меню аккаунтов над чатом, чтобы его разобрать." : "Чтобы разобрать аккаунт, подключи Instagram. Можно начать и без него: расскажи о своём продукте."}
+                      ? hasInstagram ? "Choose your Instagram account in the menu above to analyze it." : "Send an @handle or Instagram link. A link is enough for a quick public breakdown. Connecting the account is optional."
+                      : hasInstagram ? "Выбери нужный Instagram в меню аккаунтов над чатом, чтобы его разобрать." : "Пришли @ник или ссылку на Instagram. Для быстрого разбора хватит ссылки, подключать аккаунт не нужно."}
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {!hasInstagram && (
@@ -1858,7 +1865,11 @@ export function AssistantChat({
                               ? () => applyStarter(lang === "en" ? "Make a Reel about my product: " : "Сделай мне Reels про мой продукт: ")
                               : turn.answer.cta === "analyze_account" && activeAccount?.platform === "instagram"
                                 ? () => runChatAnalysis()
-                                : unpack.open}
+                                : turn.answer.cta === "connect_account"
+                                  ? () => onOpenSection?.("socials")
+                                  : turn.answer.cta === "retry_help"
+                                    ? () => send(turn.user)
+                                    : unpack.open}
                             disabled={analysisBusy}
                             data-testid="oki-guidance-action"
                             className="ml-5 inline-flex min-h-9 cursor-pointer items-center rounded-full border border-border bg-background px-4 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -1867,7 +1878,11 @@ export function AssistantChat({
                               ? lang === "en" ? "Reel about my product" : "Reels про продукт"
                               : turn.answer.cta === "analyze_account" && activeAccount?.platform === "instagram"
                                 ? S.chipUnpack
-                                : lang === "en" ? "Tell us about your product" : "Распаковка продукта"}
+                                : turn.answer.cta === "connect_account"
+                                  ? lang === "en" ? "Connect account" : "Подключить аккаунт"
+                                  : turn.answer.cta === "retry_help"
+                                    ? lang === "en" ? "Try again" : "Попробовать ещё раз"
+                                    : lang === "en" ? "Tell us about your product" : "Распаковка продукта"}
                           </button>
                         )}
                         {/* Цена ответа, подписка и остаток из пакета (1.483): только у ответов, где работала модель. Части не рвутся посреди числа. */}
@@ -1982,7 +1997,18 @@ export function AssistantChat({
                 ) : turn.pending ? (
                   waitingTurnId === turn.id && <ChatWorking label={A.working} />
                 ) : (
-                  <BotBubble>{A.error}</BotBubble>
+                  <>
+                    <BotBubble>{okiNetworkErrorText(lang === "en" ? "en" : "ru")}</BotBubble>
+                    <button
+                      type="button"
+                      data-testid="oki-guidance-action"
+                      disabled={busy}
+                      onClick={() => send(turn.user)}
+                      className="ml-5 inline-flex min-h-9 cursor-pointer items-center rounded-full border border-border bg-background px-4 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {lang === "en" ? "Try again" : "Попробовать ещё раз"}
+                    </button>
+                  </>
                 )}
                 {turn.answer && lastTurn?.id === turn.id && !nextBusy && (
                   <OkiNextStepChips
