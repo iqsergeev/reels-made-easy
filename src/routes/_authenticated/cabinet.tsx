@@ -242,7 +242,7 @@ import { WorkshopDrafts } from "@/components/cabinet/WorkshopDrafts";
 import type { WorkshopDraftFocus } from "@/lib/podlozhka-project";
 import { KeepMounted } from "@/components/cabinet/KeepMounted";
 import type { CapabilityRoute } from "@/lib/capabilities";
-import { ProductionEditor, ProductionFlowHeader, ProductionStart, isEditorKind, isProductionKindOpen, type EditorKind, type ProductionKind } from "@/components/cabinet/ProductionStart";
+import { ProductionEditor, ProductionFlowHeader, ProductionStart, isEditorKind, isProductionKindOpen, type EditorKind, type ProductionKind, type ProductionTemplatePick } from "@/components/cabinet/ProductionStart";
 import { BuildProgressStrip } from "@/components/cabinet/BuildProgressStrip";
 import { StatsStub } from "@/components/cabinet/StatsStub";
 import { StatsPreview } from "@/components/cabinet/StatsPreview";
@@ -356,6 +356,7 @@ function CabinetPage() {
    * Не запоминаем между заходами (1.439): «Мой контент» и пилюля «Производство» всегда открывают сетку, подложки - только карточка. */
   const [productionView, setProductionView] = useState<"grid" | "backing" | EditorKind>("grid");
   const [videoChatId, setVideoChatId] = useState<string | null>(null);
+  const [pendingTemplate, setPendingTemplate] = useState<ProductionTemplatePick | null>(null);
   const [workshopDraftFocus, setWorkshopDraftFocus] = useState<(WorkshopDraftFocus & { userId: string }) | null>(null);
   useEffect(() => {
     if (screen !== "start" || productionView !== "backing") setWorkshopDraftFocus(null);
@@ -3292,8 +3293,17 @@ function CabinetPage() {
                             yapingAccess={yapingAccess}
                             onPickKind={(kind: ProductionKind) => {
                               if ((kind === "backing" || isEditorKind(kind)) && isProductionKindOpen(kind, legacyProductionAccess, yapingAccess)) {
+                                setPendingTemplate(null);
                                 if (kind === "neural") setVideoChatId(null);
                                 setProductionView(kind);
+                                window.scrollTo({ top: 0 });
+                              }
+                            }}
+                            onPickTemplate={(pick: ProductionTemplatePick) => {
+                              if (isProductionKindOpen(pick.kind, legacyProductionAccess, yapingAccess)) {
+                                setPendingTemplate(pick);
+                                if (pick.kind === "neural") setVideoChatId(null);
+                                setProductionView(pick.kind);
                                 window.scrollTo({ top: 0 });
                               }
                             }}
@@ -3312,7 +3322,9 @@ function CabinetPage() {
                             authorAccounts={socialAccounts}
                             videoChatId={videoChatId}
                             onVideoChatIdChange={setVideoChatId}
+                            initialTemplate={pendingTemplate?.kind === productionEditor ? pendingTemplate : null}
                             onBack={() => {
+                              setPendingTemplate(null);
                               setVideoChatId(null);
                               setProductionView("grid");
                               window.scrollTo({ top: 0 });

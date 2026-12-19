@@ -41,8 +41,8 @@ afterEach(() => {
 describe("«Библиотека»", () => {
   it("называется «Библиотека» в меню (ru и en)", () => {
     expect(SECTIONS.map((s) => s.key)).toEqual(["chat", "reels", "library", "stats"]);
-    expect(ru.nav.library).toBe("Мой контент");
-    expect(en.nav.library).toBe("My content");
+    expect(ru.nav.library).toBe("Студия");
+    expect(en.nav.library).toBe("Studio");
   });
 
   it("«Библиотека» - сетка с фильтрами, «Медиаплан» - план по площадкам и дням", async () => {
@@ -56,9 +56,9 @@ describe("«Библиотека»", () => {
       </LangProvider>,
     );
     await settled();
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Мой контент");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Студия");
     expect(within(screen.getByTestId("content-filters")).getAllByRole("tab").map((f) => f.textContent)).toEqual(["Все2", "Видео2", "Картинки", "Карусели", "Скрытые"]);
-    expect(within(screen.getByTestId("content-pills")).getAllByRole("tab").map((f) => f.textContent)).toEqual(["Производство", "Готовый контент2"]);
+    expect(within(screen.getByTestId("content-pills")).getAllByRole("tab").map((f) => f.textContent)).toEqual(["Контент-завод", "Мой контент2"]);
     const filters = within(screen.getByTestId("library-filters")).getAllByRole("tab");
     expect(filters.map((f) => f.textContent)).toEqual(["Все2", "В плане2", "Вышли0"]);
     expect(within(screen.getByTestId("library-grid")).getAllByRole("listitem")).toHaveLength(2);
@@ -143,9 +143,9 @@ it("новый человек: в «Готовом контенте» есть �
       </LangProvider>,
     );
     const box = await screen.findByTestId("content-ready-empty");
-    expect(box).toHaveTextContent("Тут появится твой готовый контент. Создай первый ролик во вкладке «Производство».");
+    expect(box).toHaveTextContent("Тут появится твой готовый контент. Создай первый ролик во вкладке «Контент-завод».");
     expect(box.textContent).not.toMatch(/—|тариф/i);
-    fireEvent.click(within(box).getByRole("button", { name: "Перейти в «Производство»" }));
+    fireEvent.click(within(box).getByRole("button", { name: "Перейти в «Контент-завод»" }));
     expect(onOpenProduction).toHaveBeenCalledTimes(1);
     // В «Картинках» и «Скрытых» заглушки «Готового контента» нет.
     fireEvent.click(screen.getByRole("tab", { name: new RegExp(ru.myContent.filters.images) }));
