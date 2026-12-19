@@ -24,11 +24,8 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import {
   PALETTES,
-  CAROUSEL_PRESETS,
   PALETTE_LABELS,
   PALETTE_ORDER,
-  type CarouselPresetId,
-  type CarouselPresetMeta,
   hasBackgrounds,
   type AlignH,
   type AlignV,
@@ -249,68 +246,37 @@ export async function runPngExport(
 /** Панель выбора редакционной темы и формата слайдов (4:5 или 1:1). */
 export function CarouselThemeBar({
   palette,
-  preset,
   aspect,
   onPalette,
-  onPreset,
   onAspect,
 }: {
   palette: PaletteId;
-  preset?: CarouselPresetId | undefined;
   aspect: CarouselAspect;
   onPalette: (p: PaletteId) => void;
-  onPreset?: ((p: CarouselPresetMeta) => void) | undefined;
   onAspect: (a: CarouselAspect) => void;
 }) {
   return (
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-card p-2.5" data-testid="carousel-theme-bar">
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5" role="group" aria-label="Стиль оформления">
-        {onPreset
-          ? CAROUSEL_PRESETS.map((p) => {
-              const active = preset === p.id;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => onPreset(p)}
-                  className={cn(
-                    "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-semibold transition-colors",
-                    active ? "border-foreground bg-foreground text-background" : "border-border bg-background text-foreground hover:border-foreground/40",
-                  )}
-                  data-testid={"carousel-theme-preset-" + p.id}
-                >
-                  <span
-                    className="size-3 shrink-0 rounded-full border border-black/15"
-                    style={{ backgroundColor: p.swatchBg, boxShadow: "inset 0 0 0 2px " + p.swatchAccent }}
-                    aria-hidden="true"
-                  />
-                  {p.name}
-                </button>
-              );
-            })
-          : PALETTE_ORDER.map((id) => {
-              const p = PALETTES[id];
-              const active = palette === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => onPalette(id)}
-                  className={cn(
-                    "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-semibold transition-colors",
-                    active ? "border-foreground bg-foreground text-background" : "border-border bg-background text-foreground hover:border-foreground/40",
-                  )}
-                  data-testid={"carousel-theme-" + id}
-                >
-                  <span
-                    className="size-3 shrink-0 rounded-full border border-black/15"
-                    style={{ backgroundColor: p.bg, boxShadow: "inset 0 0 0 2px " + p.accent }}
-                    aria-hidden="true"
-                  />
-                  {PALETTE_LABELS[id]}
-                </button>
-              );
-            })}
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5" role="group" aria-label="Тема оформления">
+        {PALETTE_ORDER.map((id) => {
+          const p = PALETTES[id];
+          const active = palette === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => onPalette(id)}
+              className={cn(
+                "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-semibold transition-colors",
+                active ? "border-foreground bg-foreground text-background" : "border-border bg-background text-foreground hover:border-foreground/40",
+              )}
+              data-testid={"carousel-theme-" + id}
+            >
+              <span className="size-3 shrink-0 rounded-full border border-black/15" style={{ backgroundColor: p.bg, boxShadow: `inset 0 0 0 2px ${p.accent}` }} aria-hidden="true" />
+              {PALETTE_LABELS[id]}
+            </button>
+          );
+        })}
       </div>
       <div className="inline-flex shrink-0 items-center rounded-full border border-border bg-background p-0.5" role="group" aria-label="Формат слайдов">
         {(["4:5", "1:1"] as const).map((a) => (
