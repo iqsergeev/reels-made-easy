@@ -17,6 +17,7 @@ import {
   goalFromAnswers,
   LEGACY_UNPACK_QUESTIONS,
   presentCurrentQuestion,
+  parseTopics,
   topicById,
   topicQuestion,
 } from "@/lib/author-unpack";
@@ -141,12 +142,44 @@ describe("распаковка: первые три вопроса и ветка
     ).toBe("who");
   });
 
-  it("после портрета аудитории не спрашивает снова пол, возраст и интересы", () => {
-    expect(topicQuestion(topicById("client")!, "ru", false, "unknown")).toMatch(/момент/);
-    expect(topicQuestion(topicById("client")!, "ru", false, "unknown")).not.toMatch(/пол, возраст/);
+  it("возвращает прежние вопросы про клиента и стиль, без незапрошенных замен", () => {
+    expect(topicQuestion(topicById("client")!, "ru", false, "unknown")).toBe(
+      "Кто твой клиент? Сколько ему примерно лет, чем он живёт и в какой момент жизни обычно к тебе приходит?",
+    );
+    expect(topicQuestion(topicById("client")!, "ru", false, "personal")).toBe(
+      "Кто смотрит твои ролики? Сколько им примерно лет, чем они живут и в какой момент обычно открывают твоё видео?",
+    );
+    expect(topicQuestion(topicById("client")!, "ru", true, "unknown")).toBe(
+      "Для кого твои ролики? Кто твой клиент или зритель?",
+    );
+    expect(topicQuestion(topicById("client")!, "ru", true, "personal")).toBe("Для кого твои ролики? Кто твой зритель?");
+    expect(EXPRESS_TOPICS.at(-1)?.q).toBe(
+      "Какой стиль и тон тебе ближе в роликах - по-дружески, строго, с юмором, дерзко?",
+    );
+    expect(EXPRESS_TOPICS.map((t) => t.q).join("\n")).not.toMatch(/В какой момент человек обычно открывает/);
+    expect(EXPRESS_TOPICS.map((t) => t.id)).not.toContain("now_after");
+    expect(QUICK_TOPICS.map((t) => t.q).join("\n")).not.toMatch(/В какой момент зритель или клиент обычно открывает/);
     expect(QUICK_TOPICS[3]!.id).toBe("who");
     expect(QUICK_TOPICS.map((t) => t.q).filter((q) => /что ты прода/i.test(q))).toHaveLength(1);
     expect(EXPRESS_TOPICS.map((t) => t.q).filter((q) => /что ты прода/i.test(q))).toHaveLength(1);
+  });
+
+  it("старый ответ «Кто твой клиент» остаётся на теме client", () => {
+    const parsed = parseTopics({ client: { status: "done", followups: 0 } });
+    expect(parsed.client?.status).toBe("done");
+    expect(
+      nextTopic(
+        "quick",
+        {
+          goal: { status: "done", followups: 0 },
+          pain: { status: "done", followups: 0 },
+          offer: { status: "done", followups: 0 },
+          who: { status: "done", followups: 0 },
+          client: { status: "done", followups: 0 },
+        },
+        [],
+      )?.id,
+    ).toBe("now_after");
   });
 
   it("дополнительная распаковка начинается с тем, общения и запретов, без упора только на продажи", () => {

@@ -107,10 +107,12 @@ export const QUICK_TOPICS: Topic[] = [
   },
   {
     id: "client",
-    q: "В какой момент зритель или клиент обычно открывает твой ролик или пишет тебе?",
-    qEn: "When does a viewer or client usually open your video or write to you?",
-    qPersonal: "В какой момент зритель обычно открывает твоё видео?",
-    qPersonalEn: "When does a viewer usually open your video?",
+    q: "Кто твой клиент? Сколько ему примерно лет, чем он живёт и в какой момент жизни обычно к тебе приходит?",
+    qEn: "Who is your client? Roughly how old, what is their life like, and at what moment do they usually come to you?",
+    qPersonal:
+      "Кто смотрит твои ролики? Сколько им примерно лет, чем они живут и в какой момент обычно открывают твоё видео?",
+    qPersonalEn:
+      "Who watches your videos? Roughly how old are they, what is their life like, and when do they usually open your video?",
   },
   {
     id: "now_after",
@@ -135,7 +137,7 @@ export const QUICK_TOPICS: Topic[] = [
 
 /**
  * Экспресс-распаковка (1.273): 6 коротких вопросов, около 5 минут, без уточнений.
- * Темы who/client/offer/pain те же, что в подробной, поэтому при переходе на полную распаковку
+ * Темы who/client/offer/pain/voice те же, что в подробной, поэтому при переходе на полную распаковку
  * уже данные ответы не теряются и не переспрашиваются. Режим помечается значением EXPRESS_MARK в batch
  * (в этапе quick batch больше ничего не хранит), поэтому миграция не нужна.
  */
@@ -157,15 +159,15 @@ export const EXPRESS_TOPICS: Topic[] = [
   },
   {
     id: "client",
-    q: "В какой момент человек обычно открывает твой ролик?",
-    qEn: "When does a person usually open your video?",
-    qPersonal: "В какой момент зритель обычно открывает твоё видео?",
-    qPersonalEn: "When does a viewer usually open your video?",
+    q: "Для кого твои ролики? Кто твой клиент или зритель?",
+    qEn: "Who are your videos for? Who is your client or viewer?",
+    qPersonal: "Для кого твои ролики? Кто твой зритель?",
+    qPersonalEn: "Who are your videos for? Who is your viewer?",
   },
   {
-    id: "now_after",
-    q: "Как выглядит обычный день человека, который тебя смотрит? И что меняется после твоего ролика?",
-    qEn: "What does a normal day look like for someone who watches you? And what changes after your video?",
+    id: "voice",
+    q: "Какой стиль и тон тебе ближе в роликах - по-дружески, строго, с юмором, дерзко?",
+    qEn: "Which style and tone fit your videos best - friendly, strict, funny, bold?",
   },
 ];
 
@@ -472,8 +474,8 @@ export function genericFollowup(
         return "If you sell something, what is it and who is it for? If you don't sell, describe the viewer: gender, age, interests.";
       case "client":
         return personal
-          ? "When does a viewer usually open your video?"
-          : "When does a viewer or client usually open your video or write to you?";
+          ? "Who usually watches you? Age, what their life is like, and when they open your video?"
+          : "Who usually comes to you? Age, what their life is like, and at what moment?";
       case "pain":
         return "What problem of the viewer or client do you solve? Write it in their words.";
       case "voice":
@@ -505,8 +507,8 @@ export function genericFollowup(
       return "Если продаешь - что именно и кому? Если не продаешь - опиши зрителя: пол, возраст, интересы.";
     case "client":
       return personal
-        ? "В какой момент зритель обычно открывает твоё видео?"
-        : "В какой момент зритель или клиент обычно открывает твой ролик или пишет тебе?";
+        ? "Кто обычно тебя смотрит? Возраст, чем живут и в какой момент открывают твоё видео?"
+        : "Кто обычно к тебе приходит? Возраст, чем живут и в какой момент?";
     case "pain":
       return "Какую проблему зрителя или клиента ты решаешь? Напиши их словами.";
     case "voice":
@@ -1412,7 +1414,7 @@ export type ReplyCheck = "answer" | "not_answer" | "unsure";
 export const TOPIC_ABOUT: Record<TopicId, { ru: string; en: string }> = {
   who: { ru: "тебя и чем ты занимаешься", en: "you and what you do" },
   offer: { ru: "то, что ты продаешь и кому", en: "what you sell and to whom" },
-  client: { ru: "момент, когда тебя открывают или пишут", en: "when people open your video or write to you" },
+  client: { ru: "твоего клиента или зрителя", en: "your client or viewer" },
   pain: { ru: "проблему зрителя или клиента", en: "the problem of the viewer or client" },
   now_after: { ru: "день клиента сейчас и после", en: "your client's day now and after" },
   story: { ru: "одну историю, где сначала не получалось", en: "one story where things didn't work at first" },
