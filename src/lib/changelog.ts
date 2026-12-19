@@ -28,16 +28,8 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.529",
     date: "2026-12-19",
     bullets: {
-      ru: ["Ускорил разбор аккаунта и убрал лишние технические подписи из интерфейса"],
-      en: ["Sped up the account audit and removed extra technical labels from the interface"],
-    },
-  },
-  {
-    version: "1.529",
-    date: "2026-12-19",
-    bullets: {
-      ru: ["Чаты из «Видео с нейросетями» теперь сохраняются в общем списке «Твои чаты» - можно вернуться и продолжить любой диалог"],
-      en: ["Chats from «Neural videos» are now saved in your chats list - come back and continue any conversation"],
+      ru: ["Ускорил разбор аккаунта и убрал лишние технические подписи из интерфейса", "Чаты из «Видео с нейросетями» теперь сохраняются в общем списке «Твои чаты» - можно вернуться и продолжить любой диалог"],
+      en: ["Sped up the account audit and removed extra technical labels from the interface", "Chats from «Neural videos» are now saved in your chats list - come back and continue any conversation"],
     },
   },
   {
