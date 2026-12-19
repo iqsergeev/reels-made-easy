@@ -22,7 +22,7 @@ function profile(): AuthorProfile {
   return p;
 }
 
-describe("портрет «Памяти»", () => {
+describe("портрет «Базы знаний о тебе»", () => {
   it("нет профиля - пустая строка", () => {
     expect(buildMemoryPortrait(null)).toBe("");
   });
@@ -66,7 +66,7 @@ describe("портрет «Памяти»", () => {
   it("строка для промпта OKI: начало портрета, пусто - ничего", () => {
     expect(memoryPortraitPromptLine("")).toBe("");
     const line = memoryPortraitPromptLine("а".repeat(5000));
-    expect(line).toContain("Память о человеке");
+    expect(line).toContain("База знаний о тебе");
     expect(line.length).toBeLessThan(2800);
   });
 

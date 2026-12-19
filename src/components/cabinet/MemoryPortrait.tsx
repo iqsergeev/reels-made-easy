@@ -7,38 +7,38 @@ import { MEMORY_PORTRAIT_MAX, portraitCounter } from "@/lib/memory-portrait";
 
 const RU = {
   title: "Портрет автора",
-  label: "Память о тебе и твоём аккаунте",
+  label: "База знаний о тебе и твоём аккаунте",
   save: "Сохранить",
   saving: "Сохраняю…",
   saved: "Сохранено",
   rebuild: "Собрать заново из профиля",
-  loading: "Загружаю память…",
-  error: "Не получилось загрузить память. Попробуй ещё раз.",
+  loading: "Загружаю базу знаний о тебе…",
+  error: "Не получилось загрузить базу знаний о тебе. Попробуй ещё раз.",
   saveError: "Не получилось сохранить. Попробуй ещё раз.",
   retry: "Повторить",
-  note: "Память собрана из анализа твоего аккаунта. OKI использует её в каждом ответе вместе с другими данными о тебе.",
-  empty: "Память появится, когда OKI соберёт твой профиль.",
+  note: "База знаний о тебе собрана из анализа твоего аккаунта. OKI использует её в каждом ответе вместе с другими данными о тебе.",
+  empty: "База знаний о тебе появится, когда OKI соберёт твой профиль.",
 };
 const EN: typeof RU = {
   title: "Author portrait",
-  label: "Memory about you and your account",
+  label: "Knowledge base about you and your account",
   save: "Save",
   saving: "Saving…",
   saved: "Saved",
   rebuild: "Rebuild from profile",
-  loading: "Loading memory…",
-  error: "Couldn't load the memory. Try again.",
+  loading: "Loading the knowledge base about you…",
+  error: "Couldn't load the knowledge base about you. Try again.",
   saveError: "Couldn't save. Try again.",
   retry: "Retry",
-  note: "The memory is built from the analysis of your account. OKI uses it in every answer along with other data about you.",
-  empty: "The memory will appear once OKI builds your profile.",
+  note: "The knowledge base about you is built from the analysis of your account. OKI uses it in every answer along with other data about you.",
+  empty: "The knowledge base about you will appear once OKI builds your profile.",
 };
 
 const blackBtn =
   "inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-foreground px-5 text-[15px] font-medium text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /**
- * «Память»: портрет автора из пяти блоков в одном поле до 10 000 символов, со счётчиком и кнопкой «Сохранить».
+ * «База знаний о тебе»: портрет автора из пяти блоков в одном поле до 10 000 символов, со счётчиком и кнопкой «Сохранить».
  * Пока человек ничего не сохранил, текст собирается из профиля; после «Сохранить» хранится как есть.
  */
 export function MemoryPortrait({ lang }: { lang: "ru" | "en" }) {

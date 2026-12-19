@@ -39,8 +39,8 @@ export function ProductionTextSource({
       {!hideTopicFields && (showManualScenario && !source ? (
         <div className="space-y-2 text-[13px]" data-testid="workshop-manual-scenario-brief">
           <p className="text-muted-foreground">{en
-              ? "The text uses only your topic and audience, not saved Memory."
-              : "Для текста возьмём только твою тему и аудиторию, без сохранённой Памяти."}
+              ? "The text uses only your topic and audience, not saved knowledge base about you."
+              : "Для текста возьмём только твою тему и аудиторию, без сохранённой базы знаний о тебе."}
           </p>
           {fields}
         </div>

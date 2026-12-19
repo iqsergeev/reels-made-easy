@@ -198,7 +198,7 @@ describe("окно «Создать ключ»", () => {
     expect(arg.data.scopes["niche"]).toEqual({ read: true, write: true });
     expect(arg.data.scopes["workshop"]).toEqual({ read: false, write: false });
     await waitFor(() => expect(screen.getByTestId("api-key-list-value").textContent).toBe("xr_" + "d".repeat(43)));
-    expect(screen.getByTestId("api-key-scopes-text").textContent).toBe("Доступ: Профиль и память: чтение, Ниша: чтение и запись");
+    expect(screen.getByTestId("api-key-scopes-text").textContent).toBe("Доступ: Профиль и база знаний о тебе: чтение, Ниша: чтение и запись");
     expect(screen.getByTestId("api-key-expiry").textContent).toContain("Действует до");
     fireEvent.click(screen.getByText("Готово, я сохранил"));
     expect(screen.queryByTestId("api-key-list-value")).toBeNull();

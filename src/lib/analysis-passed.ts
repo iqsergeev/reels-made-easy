@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-/** Пройден ли «Разбор аккаунта»: от этого зависит подпись раздела («Разобрать аккаунт» -> «Моя память»). */
+/** Пройден ли «Разбор аккаунта»: от этого зависит подпись раздела («Разобрать аккаунт» -> «База знаний о тебе»). */
 export const ANALYSIS_PASSED_KEY = "xreels.analysisPassed";
 export const ANALYSIS_PASSED_EVENT = "xreels:analysis-passed";
 
@@ -11,10 +11,10 @@ export function isAnalysisPassed(a: { status?: string | null; brandProfile?: str
   return a.status === "completed" || Boolean(a.brandProfile && a.brandProfile.trim());
 }
 
-/** До прохождения - «Разобрать аккаунт», после - «Моя память». */
+/** До прохождения - «Разобрать аккаунт», после - «База знаний о тебе». */
 export function analysisSectionTitle(passed: boolean, lang: AnalysisLang = "ru"): string {
-  if (lang === "en") return passed ? "My Memory" : "Audit Account";
-  return passed ? "Моя память" : "Разобрать аккаунт";
+  if (lang === "en") return passed ? "Knowledge base about you" : "Audit Account";
+  return passed ? "База знаний о тебе" : "Разобрать аккаунт";
 }
 
 export function readAnalysisPassed(): boolean {

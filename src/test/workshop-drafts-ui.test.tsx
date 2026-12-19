@@ -162,7 +162,7 @@ describe("WorkshopDrafts", () => {
     ] });
     const picker = screen.getByTestId("production-author-account");
     fireEvent.change(picker, { target: { value: "coffee" } });
-    fireEvent.click(screen.getByText("Черновик из Памяти"));
+    fireEvent.click(screen.getByText("Черновик из базы знаний о тебе"));
     fireEvent.click(screen.getByTestId("production-video-memory-prepare"));
     const draft = await screen.findByTestId("workshop-memory-headline") as HTMLTextAreaElement;
     expect(draft.value).toBe("Кофе: с чего начать?");
@@ -597,12 +597,12 @@ describe("WorkshopDrafts", () => {
     expect(screen.getByTestId("workshop-drafts-count").textContent).toBe("1");
   });
 
-  it("«Сценарные»: locked without unpack, with a link to «Память»; available after unpack", async () => {
+  it("«Сценарные»: locked without unpack, with a link to «База знаний о тебе»; available after unpack", async () => {
     api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
     const onOpenUnpack = vi.fn();
     wrap(vi.fn(), vi.fn(), undefined, [backing], vi.fn(), { onOpenUnpack });
     const locked = await screen.findByTestId("workshop-hook-mode-scenario");
-    // Закрытый «Сценарный» с замочком можно нажать: открывается окно-подсказка про «Память».
+    // Закрытый «Сценарный» с замочком можно нажать: открывается окно-подсказка про «База знаний о тебе».
     expect((locked as HTMLButtonElement).disabled).toBe(false);
     expect(locked.querySelector("svg")).toBeTruthy();
     // Мелкой подсказки под «Простым» больше нет.
@@ -610,7 +610,7 @@ describe("WorkshopDrafts", () => {
     expect(screen.queryByText(/твоё направление/)).toBeNull();
     fireEvent.click(locked);
     const lockDialog = await screen.findByTestId("workshop-scenario-lock-dialog");
-    expect(lockDialog.textContent).toContain("Сценарные ролики - после «Памяти»");
+    expect(lockDialog.textContent).toContain("Сценарные ролики - после «Базы знаний о тебе»");
     expect(screen.getByTestId("workshop-scenario-unpack").textContent).toContain("твою нишу");
     expect(screen.getByTestId("workshop-assemble-unbound")).toBeTruthy();
     expect(lockDialog.textContent).not.toMatch(/[–—]/);

@@ -457,7 +457,7 @@ describe("telegram bot - голос, видео и следующее задан
     expect(texts().join(" ")).not.toMatch(/распаков|Какое у тебя направление/i);
   });
 
-  it("видео без направления: подложка сохраняется, задание - обновить память", async () => {
+  it("видео без направления: подложка сохраняется, задание - обновить базу знаний о тебе", async () => {
     const { api, texts } = fakeApi();
     const chat = fakeChat(applyOnboardingTier(ONB_START, false), {
       facts: { ...FACTS, direction: false, backings: 1 },
@@ -468,7 +468,7 @@ describe("telegram bot - голос, видео и следующее задан
     );
     expect(chat.saved).toEqual(["x.mp4"]);
     expect(texts()[0]).toBe(BOT_TEXT.backingSaved);
-    expect(texts()[1]).toMatch(/Память.*по желанию/s);
+    expect(texts()[1]).toMatch(/База знаний о тебе.*по желанию/s);
   });
 
   it("ответ шлюза распознавания читается и строкой, и объектом", () => {
@@ -521,7 +521,7 @@ describe("telegram bot - экспресс: направление, подлож�
 describe("telegram bot - помощник без онбординга", () => {
   const linked = () => fakeDb([{ user_id: "u", chat_id: 555 }], null).db;
 
-  it("/help - подсказка, без «сначала память»", async () => {
+  it("/help - подсказка, без «сначала база знаний о тебе»", async () => {
     const { api, texts } = fakeApi();
     const chat = fakeChat(applyOnboardingTier(ONB_START, false));
     await processUpdate({ db: linked(), api, chat }, msg("/help"));

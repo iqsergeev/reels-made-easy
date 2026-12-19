@@ -63,7 +63,7 @@ beforeEach(() => {
   consume.mockClear();
 });
 
-describe("full memory is paid: the server refuses free users", () => {
+describe("full knowledge base about you is paid: the server refuses free users", () => {
   it("analysis: free user gets «доступна с подпиской», no AI call, nothing saved", async () => {
     const res = await (analyzeUnpack as unknown as H)({
       data: { answers, lang: "ru" },
@@ -71,7 +71,7 @@ describe("full memory is paid: the server refuses free users", () => {
     });
     expect(res.ok).toBe(false);
     expect(res.code).toBe("paid");
-    expect(String(res.error)).toMatch(/Полная память доступна с подпиской/);
+    expect(String(res.error)).toMatch(/Полная база знаний о тебе доступна с подпиской/);
     expect(String(res.error)).toMatch(/«Подписка»/);
     expect(consume).not.toHaveBeenCalled();
     expect(synthesizeUnpack).not.toHaveBeenCalled();

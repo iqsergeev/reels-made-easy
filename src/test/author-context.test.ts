@@ -35,7 +35,7 @@ const analysis = {
 };
 const rows = { author, analysis };
 const selected = { ...request, accountId: "abc" };
-describe("Production: источник «Памяти»", () => {
+describe("Production: источник «Базы знаний о тебе»", () => {
   it.each(["image", "carousel", "video", "avatar", "hook", "script"] as const)(
     "использует свежую ручную правку для %s",
     (format) => {

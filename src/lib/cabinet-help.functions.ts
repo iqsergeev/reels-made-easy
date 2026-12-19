@@ -93,7 +93,7 @@ export const askCabinetHelp = createServerFn({ method: "POST" })
   });
 
 const HOOKS_IN_STUDIO =
-  "Хуки и заголовки подбираются в [Производстве](cabinet:studio): выбери подложки, и к каждой будет свой хук. Чтобы хуки были точнее, пройди [Память](cabinet:unpack): OKI задаст несколько вопросов о тебе и твоих клиентах.";
+  "Хуки и заголовки подбираются в [Производстве](cabinet:studio): выбери подложки, и к каждой будет свой хук. Чтобы хуки были точнее, пройди [База знаний о тебе](cabinet:unpack): OKI задаст несколько вопросов о тебе и твоих клиентах.";
 
 
 async function resolveOkiAction(
@@ -117,7 +117,7 @@ async function resolveOkiAction(
   return { ok: true, intent: "help", answer: { kind: "ask_act", text: okiActQuestion(lang), action } };
 }
 
-/** «Память» человека (портрет, сохранённый или собранный из профиля) для промпта OKI. Сбой - пусто. */
+/** «База знаний о тебе» человека (портрет, сохранённый или собранный из профиля) для промпта OKI. Сбой - пусто. */
 async function loadPortraitLine(userId: string): Promise<string> {
   try {
     const server = await import("./author-unpack.server");
@@ -183,7 +183,7 @@ export async function answerHelp(
   const smallTalk = !data.voice && data.context.section === "chat" ? okiTextSmallTalk(data.question) : null;
   if (smallTalk) return { ok: true, intent: "help", answer: { kind: "text", text: smallTalk } };
   // Пользователь сам отправил оба поля аварийной формы. Только текстовые заготовки:
-  // без вызова провайдера, квоты, кредитов, публикации или записи в «Память».
+  // без вызова провайдера, квоты, кредитов, публикации или записи в «База знаний о тебе».
   const productDraft = data.context.section === "chat" ? localProductHookAnswer(data.question) : null;
   if (productDraft) return { ok: true, intent: "help", answer: productDraft };
   // Серверная заглушка: проверка подписки и ключа ИИ ДО любого обращения к модели (экономит токены).
@@ -216,7 +216,7 @@ async function okiMemory(userId: string, ms: number): Promise<string | null> {
   try {
     const [block, portrait] = await Promise.all([
       (await import("./oki-memory.server")).memoryBlockWithin(userId, ms).catch(() => null),
-      // Портрет из раздела «Память» (сохранённый или собранный из профиля) - в каждом ответе, текст и голос.
+      // Портрет из раздела «База знаний о тебе» (сохранённый или собранный из профиля) - в каждом ответе, текст и голос.
       Promise.race([loadPortraitLine(userId), new Promise<string>((r) => setTimeout(() => r(""), ms))]),
     ]);
     return [block, portrait].filter(Boolean).join("\n\n") || null;

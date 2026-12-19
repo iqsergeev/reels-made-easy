@@ -690,8 +690,8 @@ export function ImageStudio({
         if (!mounted.current || (account && !selectedProductionAccount(availableAccounts.current, account.id))) return;
         if (!draft.ok) {
           toast.error(ownMemory
-            ? lang === "en" ? "Confirm your author profile in Memory first." : "Сначала подтверди профиль автора в «Памяти»."
-            : lang === "en" ? "No usable memory for this account. Select “Do not use” to continue with your text." : "Для этого аккаунта пока нет подходящей памяти. Выбери «Не использовать», чтобы продолжить со своим текстом.");
+            ? lang === "en" ? "Confirm your author profile in the knowledge base about you first." : "Сначала подтверди профиль автора в «Базе знаний о тебе»."
+            : lang === "en" ? "No usable knowledge base for this account. Select “Do not use” to continue with your text." : "Для этого аккаунта пока нет подходящей базы знаний о тебе. Выбери «Не использовать», чтобы продолжить со своим текстом.");
           return;
         }
         editablePrompt = draft.prompt;
@@ -709,13 +709,13 @@ export function ImageStudio({
     const settings = presetAspect ? { ...base, aspect: presetAspect } : base;
     const turn: StudioTurn = {
       key: "t-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7),
-      prompt: prompt || (lang === "en" ? "Prepare a draft from memory" : "Подготовь черновик по памяти"),
+      prompt: prompt || (lang === "en" ? "Prepare a draft from the knowledge base about you" : "Подготовь черновик по базе знаний о тебе"),
       aspect: settings.aspect,
       phase: "draft",
       draft: { modelId: IMAGE_STUDIO_DEFAULT_MODEL, settings, prompt: editablePrompt, ref: attach },
       ids: [],
       ...(source ? { authorLabel: account
-        ? (lang === "en" ? "Draft from the memory of " : "Черновик по памяти ") + accountHandle(account)
+        ? (lang === "en" ? "Draft from the knowledge base of " : "Черновик по базе знаний о тебе ") + accountHandle(account)
         : lang === "en" ? "Draft from your author profile" : "Черновик по твоему профилю автора" } : {}),
     };
     setTurns((cur) => [...cur, turn]);

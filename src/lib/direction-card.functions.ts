@@ -146,7 +146,7 @@ export const saveDirectionCard = createServerFn({ method: "POST" })
         });
         if (err) return { ok: false, error: err };
         unpackNext = parseUnpackProfile(draft);
-        if (!unpackNext) return { ok: false, error: "Проверь поля памяти" };
+        if (!unpackNext) return { ok: false, error: "Проверь поля базы знаний о тебе" };
       }
     }
 

@@ -15,7 +15,7 @@ export function HookModeSwitch({
   value: HookMode;
   onChange: (mode: HookMode) => void;
   scenarioLocked?: boolean;
-  /** Закрытый «Сценарный» можно нажать: вместо переключения - подсказка, что нужно (окно про «Память»). */
+  /** Закрытый «Сценарный» можно нажать: вместо переключения - подсказка, что нужно (окно про «База знаний о тебе»). */
   onLockedScenario?: (() => void) | undefined;
   disabled?: boolean;
   labels?: { simple: string; scenario: string; aria: string };

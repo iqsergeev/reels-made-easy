@@ -13,7 +13,7 @@ export type PlanLimitReason = "demo" | "plan" | "hook" | "express";
 
 const DEMO_RE = /демо закончилось|demo is over|demo has ended/i;
 const HOOK_RE = /один заголовок или один сценарн|one headline or one scenario reel per clip/i;
-const EXPRESS_RE = /(экспресс-распаковка|быстрая память) - до пяти вопросов|(express unpacking|quick memory) is up to five questions/i;
+const EXPRESS_RE = /(экспресс-распаковка|быстрая память|быстрая база знаний о тебе) - до пяти вопросов|(express unpacking|quick memory|quick knowledge base about you) is up to five questions/i;
 const PLAN_RE =
   /доступн[а-яё]* (?:с|в) подписк|только с активной подписк|по подписке|оформи(?:ть)? подписк|subscription_required|reach_subscription_required|available with a subscription|requires? a subscription|subscribe to|come with a subscription/i;
 

@@ -236,7 +236,7 @@ describe("account-analysis: подключение и доступ (моки, б
     expect(bad.ok && bad.mismatch).toEqual({ connected: "alex.sergeev_live", wanted: "other.nick" });
     expect(bad.ok && bad.account).toBeNull();
   });
-  it("описание: из «Памяти», если человек не вставил своё", async () => {
+  it("описание: из «Базы знаний о тебе», если человек не вставил своё", async () => {
     const d = deps({ bioSources: async () => ({ memory: "Портрет из памяти", onboarding: "из анкеты" }) });
     const v = await loadAnalysisView(d.admin, "u1", d, { username: "alex.sergeev_live" });
     expect(v.ok && v.bio).toEqual({ source: "memory", text: "Портрет из памяти" });

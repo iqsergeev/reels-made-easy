@@ -38,7 +38,7 @@ export const WELCOME_RU = {
   choices: {
     forme: "Сделай за меня",
     self: "Разберусь сам, подсказывай",
-    meet: "Познакомимся (память)",
+    meet: "Познакомимся (база знаний о тебе)",
   },
   later: "Позже",
   replies: {
@@ -54,7 +54,7 @@ export const WELCOME_EN = {
   choices: {
     forme: "Do it for me",
     self: "I'll figure it out, just guide me",
-    meet: "Let's get acquainted (memory)",
+    meet: "Let's get acquainted (knowledge base about you)",
   },
   later: "Later",
   replies: {

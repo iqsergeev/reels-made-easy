@@ -102,8 +102,8 @@ afterEach(() => {
 
 const NO_FULL = { unpack_answers: null, unpack_profile: null, unpack_completed_at: null };
 
-describe("quick memory is enough to build, the full one is optional", () => {
-  it("blocks only when there is not even the quick memory (and the data was read)", () => {
+describe("quick knowledge base about you is enough to build, the full one is optional", () => {
+  it("blocks only when there is not even the quick knowledge base about you (and the data was read)", () => {
     expect(unpackBlocks(null)).toBe(false);
     expect(unpackBlocks({ available: false, express: false, done: false, paid: false })).toBe(
       false,
@@ -113,7 +113,7 @@ describe("quick memory is enough to build, the full one is optional", () => {
     expect(unpackBlocks({ available: true, express: false, done: false, paid: true })).toBe(true);
   });
 
-  it("express is read from existing data: finished chat, direction + hooks, old builds or the full memory", () => {
+  it("express is read from existing data: finished chat, direction + hooks, old builds or the full knowledge base about you", () => {
     expect(expressDone({})).toBe(false);
     expect(expressDone({ chatCompletedAt: "2026-11-20T10:00:00Z" })).toBe(true);
     expect(expressDone({ batches: 3 })).toBe(true);
@@ -128,7 +128,7 @@ describe("quick memory is enough to build, the full one is optional", () => {
     ).toBe(false);
   });
 
-  it("full memory counts as done only with a confirmation and a usable profile", () => {
+  it("full knowledge base about you counts as done only with a confirmation and a usable profile", () => {
     expect(unpackDone({ unpack_completed_at: null, unpack_profile: PROFILE })).toBe(false);
     expect(
       unpackDone({ unpack_completed_at: "2026-11-28", unpack_profile: { summary: "x" } }),
@@ -142,7 +142,7 @@ describe("quick memory is enough to build, the full one is optional", () => {
     await expect(requireCabinet("u1")).resolves.toBeNull();
   });
 
-  it("server gate: passes right after the quick memory in the chat (no full memory needed)", async () => {
+  it("server gate: passes right after the quick knowledge base about you in the chat (no full knowledge base about you needed)", async () => {
     profileRow = { ...NO_FULL };
     chatRow = { completed_at: "2026-11-20T10:00:00Z", state: {} };
     await expect(requireUnpack("u1")).resolves.toBeNull();
@@ -154,7 +154,7 @@ describe("quick memory is enough to build, the full one is optional", () => {
     await expect(requireUnpack("u1")).resolves.toBeNull();
   });
 
-  it("server gate: passes after the full memory", async () => {
+  it("server gate: passes after the full knowledge base about you", async () => {
     profileRow = {
       ...NO_FULL,
       unpack_profile: PROFILE,
@@ -245,7 +245,7 @@ describe("hooks are personal and do not repeat", () => {
       "семья",
       [],
     );
-    expect(text).toMatch(/Полная память автора/);
+    expect(text).toMatch(/Полная база знаний о тебе/);
     expect(text).toMatch(/Был такой хук/);
   });
 
@@ -288,7 +288,7 @@ describe("memory screen", () => {
         onConfirm={vi.fn()}
       />,
     );
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Полная память");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Полная база знаний о тебе");
     expect(screen.getByText("Шаг 1 из 5")).toBeInTheDocument();
     const next = screen.getByTestId("unpack-next");
     expect(next).toBeDisabled();
@@ -319,12 +319,12 @@ describe("memory screen", () => {
     expect(onConfirm).toHaveBeenCalled();
   });
 
-  it("free user on the full memory sees the subscription offer with a way to «Подписка»", () => {
+  it("free user on the full knowledge base about you sees the subscription offer with a way to «Подписка»", () => {
     const onSubscribe = vi.fn();
     wrap(<UnpackPaywall onSubscribe={onSubscribe} />);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Полная память");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Полная база знаний о тебе");
     expect(screen.getByTestId("unpack-paywall")).toHaveTextContent(
-      "Полная память - с подпиской",
+      "Полная база знаний о тебе - с подпиской",
     );
     expect(screen.getByTestId("unpack-paywall")).toHaveTextContent(
       /хуки подбираются по направлению/,
@@ -334,7 +334,7 @@ describe("memory screen", () => {
     expect(onSubscribe).toHaveBeenCalled();
   });
 
-  it("banner and the blocked-build card lead to the quick memory", () => {
+  it("banner and the blocked-build card lead to the quick knowledge base about you", () => {
     const open = vi.fn();
     wrap(
       <>
@@ -342,9 +342,9 @@ describe("memory screen", () => {
         <UnpackGateCard onOpen={open} />
       </>,
     );
-    expect(screen.getByTestId("unpack-banner")).toHaveTextContent("Заполни память");
+    expect(screen.getByTestId("unpack-banner")).toHaveTextContent("Заполни базу знаний о тебе");
     expect(screen.getByTestId("unpack-banner")).toHaveTextContent(/Автопилот публикации продолжает работать/);
-    expect(screen.getByTestId("unpack-gate")).toHaveTextContent("Сначала быстрая память");
+    expect(screen.getByTestId("unpack-gate")).toHaveTextContent("Сначала быстрая база знаний о тебе");
     fireEvent.click(screen.getByTestId("unpack-banner-cta"));
     fireEvent.click(screen.getByTestId("unpack-gate-cta"));
     expect(open).toHaveBeenCalledTimes(2);

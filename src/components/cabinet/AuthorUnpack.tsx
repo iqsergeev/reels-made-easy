@@ -63,9 +63,9 @@ function resizeComposerInput(el: HTMLTextAreaElement | null, max = 128) {
 }
 
 export const RU = {
-  title: "Память",
+  title: "База знаний о тебе",
   lead: "Что OKI знает о тебе и твоём аккаунте.",
-  why: "Порядок такой: сначала память - я собираю твой профиль, потом подложки в «Производстве». На подложках пишутся тексты и собираются ролики под тебя и твоих клиентов, а не общие шаблоны.",
+  why: "Порядок такой: сначала база знаний о тебе - я собираю твой профиль, потом подложки в «Производстве». На подложках пишутся тексты и собираются ролики под тебя и твоих клиентов, а не общие шаблоны.",
   steps: ["Интервью", "Профиль"],
   hello:
     "Привет! Я OKI. 7 вопросов, по одному. Отвечай как другу, можно голосом. Если ответишь общими словами - переспрошу и попрошу конкретный случай. Начнём - ответь на первый вопрос ниже.",
@@ -73,7 +73,7 @@ export const RU = {
     `Привет! Я OKI. Всего ${n} коротких вопросов, по одному - минут пять. Отвечай как другу, можно голосом. Сразу после них я напишу хуки-заголовки, текст на подложку и призыв к действию под тебя.`,
   modeTitle: "Как знакомимся?",
   modeLead:
-    "Выбери, как обновить память. Позже из быстрого варианта можно дойти до подробного, ответы сохранятся.",
+    "Выбери, как обновить базу знаний о тебе. Позже из быстрого варианта можно дойти до подробного, ответы сохранятся.",
   modeOki:
     "Привет! Я OKI. Могу познакомиться с тобой быстро - минут за пять, или подробно, чтобы всё получилось точно под тебя. Как удобнее?",
   modeExpress: "Быстро, ~5 мин",
@@ -91,10 +91,10 @@ export const RU = {
   kitHint:
     "Призыв попадёт в описание постов для твоей страницы, а всё, что ты уже вписал сам, остаётся как есть.",
   draftNoteMore:
-    "Набор ниже примерный, по быстрым ответам. Пройди полную память - я задам только то, чего ещё не знаю, и варианты станут точными.",
+    "Набор ниже примерный, по быстрым ответам. Пройди полную базу знаний о тебе - я задам только то, чего ещё не знаю, и варианты станут точными.",
   draftNoteFree:
-    "Набор ниже примерный, по быстрым ответам. Полная память доступна с подпиской - с ней варианты станут точными.",
-  draftFull: "Пройти полную память",
+    "Набор ниже примерный, по быстрым ответам. Полная база знаний о тебе доступна с подпиской - с ней варианты станут точными.",
+  draftFull: "Пройти полную базу знаний о тебе",
   draftConfirmed:
     "Черновик профиля сохранён. Хуки, текст на подложку и призыв пишутся под тебя, пока примерно.",
   start: "Начать",
@@ -125,7 +125,7 @@ export const RU = {
   restart: "Пройти заново",
   error: "Не получилось. Попробуй ещё раз.",
   loadError: "Не получилось загрузить интервью. Попробуй ещё раз.",
-  soon: "Память скоро заработает. Загляни чуть позже.",
+  soon: "База знаний о тебе скоро заработает. Загляни чуть позже.",
   fields: {
     summary: "Как я тебя понял",
     about: "Кто ты",
@@ -170,16 +170,16 @@ export const RU = {
 
 export const EN: typeof RU = {
   ...RU,
-  title: "Memory",
+  title: "Knowledge base about you",
   lead: "What OKI knows about you and your account.",
-  why: "The order: first memory - I build your profile, then backing videos in the Workshop. Texts are written and reels are built on your backing videos, for you and your clients, not generic templates.",
+  why: "The order: first the knowledge base about you - I build your profile, then backing videos in the Workshop. Texts are written and reels are built on your backing videos, for you and your clients, not generic templates.",
   hello:
     "Hi! I'm OKI. 7 questions, one at a time. Answer like you would a friend, voice is fine. If you answer in general words, I'll ask for a real example. Let's start - answer the first question below.",
   helloExpress: (n: number) =>
     `Hi! I'm OKI. Just ${n} short questions, one at a time - about five minutes. Answer like you would a friend, voice is fine. Right after, I'll write hook titles, clip text and a call to action for you.`,
   modeTitle: "How do we get acquainted?",
   modeLead:
-    "Choose how to go through memory. You can move from the quick one to the detailed one later, your answers stay.",
+    "Choose how to fill in the knowledge base about you. You can move from the quick one to the detailed one later, your answers stay.",
   modeOki:
     "Hi! I'm OKI. I can get to know you quickly - in about five minutes, or in detail so everything fits you exactly. What suits you?",
   modeExpress: "Quick, ~5 min",
@@ -190,10 +190,10 @@ export const EN: typeof RU = {
   draftBadge: "Draft",
   draftNote: "This is a draft - not fully tied to your niche.",
   draftNoteMore:
-    "The kit below is approximate, based on quick answers. Go through full memory - I'll only ask what I don't know yet, and the options will become precise.",
+    "The kit below is approximate, based on quick answers. Go through full knowledge base about you - I'll only ask what I don't know yet, and the options will become precise.",
   draftNoteFree:
-    "The kit below is approximate, based on quick answers. Full memory is available with a subscription - it makes the options precise.",
-  draftFull: "Go through full memory",
+    "The kit below is approximate, based on quick answers. Full knowledge base about you is available with a subscription - it makes the options precise.",
+  draftFull: "Go through full knowledge base about you",
   draftConfirmed:
     "The profile draft is saved. Hooks, clip text and a call to action are written for you, roughly for now.",
   kitTitle: "Hooks and texts are ready",
@@ -230,7 +230,7 @@ export const EN: typeof RU = {
   restart: "Start over",
   error: "Something went wrong. Try again.",
   loadError: "Couldn't load the interview. Try again.",
-  soon: "Memory is coming soon. Check back a bit later.",
+  soon: "The knowledge base about you is coming soon. Check back a bit later.",
   toStudio: "Open the Workshop",
   nextTitle: "Next - the Workshop",
   nextNoBackings:
@@ -610,7 +610,7 @@ export function AuthorUnpack({
           <p className="mt-6 text-sm text-muted-foreground">{t.soon}</p>
         )}
 
-        {/* «Память»: портрет автора в одном поле (1.408). Показываем, когда профиль уже собран. */}
+        {/* «База знаний о тебе»: портрет автора в одном поле (1.408). Показываем, когда профиль уже собран. */}
         {state?.available && state.profile && state.status !== "interview" && (
           <MemoryPortrait
             key={`${state.status}-${state.profile.generatedAt}-${state.confirmed ? 1 : 0}`}

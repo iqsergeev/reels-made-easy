@@ -71,7 +71,7 @@ const wrap = (props: Partial<React.ComponentProps<typeof AssistantChat>> = {}) =
     </LangProvider>,
   );
 
-describe("«Обновить память» прямо в чате", () => {
+describe("«Обновить базу знаний о тебе» прямо в чате", () => {
   it("строка под полем запускает интервью в этом же чате: вопросы OKI карточками, ответ уходит в ту же серверную функцию, раздел не открывается", async () => {
     const onOpenSection = vi.fn();
     const q1 = { topic: "about", text: "Расскажи коротко, кто ты и чем занимаешься?", followup: false };

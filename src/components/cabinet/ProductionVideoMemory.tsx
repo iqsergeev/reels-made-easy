@@ -77,7 +77,7 @@ export function ProductionVideoMemory({
         current.current.onDraft(request.scope, result.text, result.headlines);
       } else {
         setNote(profile
-          ? (en ? "Confirm your author profile in Memory first." : "Сначала подтверди профиль автора в «Памяти».")
+          ? (en ? "Confirm your author profile in the knowledge base about you first." : "Сначала подтверди профиль автора в «Базе знаний о тебе».")
           : (en ? "This Instagram account has no confirmed analysis." : "Для этого Instagram-аккаунта ещё нет готового разбора."));
       }
     } catch {
@@ -91,7 +91,7 @@ export function ProductionVideoMemory({
   return (
     <details className="min-w-0 w-full rounded-xl border border-border px-2.5 py-2 text-sm" data-testid="production-video-memory">
       <summary className="cursor-pointer font-semibold">
-        {en ? "Draft from Memory" : "Черновик из Памяти"}
+        {en ? "Draft from the knowledge base about you" : "Черновик из базы знаний о тебе"}
       </summary>
       <div className="mt-2 flex min-w-0 flex-col gap-2">
         {showPicker && <ProductionAuthorPicker

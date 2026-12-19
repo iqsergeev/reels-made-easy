@@ -44,7 +44,7 @@ export const PROACTIVE_HINTS: Record<ProactiveHintId, Omit<ProactiveHint, "id">>
     text: "Расскажи прямо в чате, что ты предлагаешь и кому. Так я смогу точнее подобрать идею для Reels.",
     chips: [
       { kind: "section", label: "Распаковка продукта", section: "unpack" },
-      { kind: "ask", label: "Зачем нужна память?", question: "Зачем нужна память?" },
+      { kind: "ask", label: "Зачем нужна база знаний о тебе?", question: "Зачем нужна база знаний о тебе?" },
     ],
   },
   backings: {
@@ -128,7 +128,7 @@ export const EMPTY_MEMORY: HintMemory = { current: null, lastShownAt: 0, dismiss
 export const HINT_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Какую подсказку показать сейчас и как обновить память.
+ * Какую подсказку показать сейчас и как обновить базу знаний о тебе.
  * Видимая подсказка остаётся той же, пока её не выполнили или не скрыли (это не новое сообщение).
  */
 export function pickProactiveHint(

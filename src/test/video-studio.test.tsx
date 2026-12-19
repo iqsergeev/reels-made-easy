@@ -117,9 +117,9 @@ describe("«Видео с нейросетями» (1.443)", () => {
     const arg = create.mock.calls[0]![0] as { data: { model: string; aspect: string; params: Record<string, unknown> } };
     expect(arg.data).toMatchObject({ model: "seedance-2-fast", aspect: "9:16", params: { duration: 6, quality: "720p", sound: false } });
   });
-  it("на экране генерации видео нет блока «Черновик из Памяти»; дублирующих шаблонов нет, поле ввода на месте", () => {
+  it("на экране генерации видео нет блока «Черновик из базы знаний о тебе»; дублирующих шаблонов нет, поле ввода на месте", () => {
     render(<LangProvider initialLang="ru" initialSource="saved"><VideoStudio authorAccounts={[{ id: "coffee", username: "coffee", platform: "instagram" }]} /></LangProvider>);
-    expect(screen.queryByText("Черновик из Памяти")).toBeNull();
+    expect(screen.queryByText("Черновик из базы знаний о тебе")).toBeNull();
     expect(screen.queryByTestId("production-author-account")).toBeNull();
     expect(screen.queryByTestId("production-video-memory-prepare")).toBeNull();
     expect(screen.queryByTestId("video-templates")).toBeNull();

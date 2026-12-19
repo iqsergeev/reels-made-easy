@@ -168,7 +168,7 @@ describe("native video backing wizard", () => {
     }
   });
 
-  it("uses My Memory by default for hooks, captions, and clip adaptation, and shows retry on error", async () => {
+  it("uses Knowledge base about you by default for hooks, captions, and clip adaptation, and shows retry on error", async () => {
     api.hookSource.mockRejectedValueOnce(new Error("network"));
     start();
     next();
@@ -177,7 +177,7 @@ describe("native video backing wizard", () => {
     const err = await screen.findByTestId("native-backing-bank-error");
     expect(err).toHaveTextContent(/Повторить генерацию/);
 
-    // Retry succeeds with My Memory AI hooks
+    // Retry succeeds with Knowledge base about you AI hooks
     api.hookSource.mockResolvedValueOnce({
       hooks: ["Память: хук 1", "Память: хук 2", "Память: хук 3", "Память: хук 4", "Память: хук 5", "Память: хук 6"],
       source: "ai",
@@ -190,9 +190,9 @@ describe("native video backing wizard", () => {
       data: expect.objectContaining({ accountId: null, lang: "ru" }),
     });
     expect(screen.getAllByTestId("hook-copy")[0]).toHaveTextContent("Память: хук 1");
-    expect(screen.getByText(/с учётом «Моей памяти»/)).toBeVisible();
+    expect(screen.getByText(/с учётом «Базы знаний о тебе»/)).toBeVisible();
 
-    // Adapt clip also uses My Memory (no manualScenario: true)
+    // Adapt clip also uses Knowledge base about you (no manualScenario: true)
     api.hookSource.mockResolvedValueOnce({
       hooks: ["Кадр: хук А", "Кадр: хук Б", "Кадр: хук В"],
       source: "ai",
@@ -207,7 +207,7 @@ describe("native video backing wizard", () => {
     expect(adaptCall).toMatchObject({ accountId: null, product: "Кофе с утра" });
     expect(adaptCall).not.toHaveProperty("manualScenario");
 
-    // Step 2 -> Step 3 sends captionBrief with accountId: null (My Memory) and explicit dark textStyle
+    // Step 2 -> Step 3 sends captionBrief with accountId: null (Knowledge base about you) and explicit dark textStyle
     api.add.mockImplementation(async ({ data }) => ({
       ok: true,
       createdIds: ids,
