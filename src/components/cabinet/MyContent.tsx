@@ -604,7 +604,7 @@ export function MyContent({
                   type="button"
                   onClick={() => setPublishTarget(open)}
                   data-testid="content-detail-publish-carousel"
-                  className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-border bg-[#2E2E2E] px-4 text-[13.5px] font-semibold text-foreground transition-colors hover:bg-[#3a3a3a]"
+                  className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-border bg-[var(--pill)] px-4 text-[13.5px] font-semibold text-foreground transition-colors hover:bg-muted"
                 >
                   <Send className="size-4" aria-hidden="true" />
                   {t.locale.startsWith("en") ? "Publish carousel" : "Опубликовать карусель"}
@@ -673,7 +673,7 @@ export function MyContent({
               {openHashtags.map((tag) => (
                 <span
                   key={tag}
-                  className="inline-flex rounded-lg bg-[#2E2E2E] px-2.5 py-1 text-[12.5px] font-medium text-foreground"
+                  className="inline-flex rounded-lg bg-[var(--pill)] px-2.5 py-1 text-[12.5px] font-medium text-foreground"
                 >
                   {tag}
                 </span>

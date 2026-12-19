@@ -159,7 +159,7 @@ export function YapingDailyPlan({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-lg font-bold tracking-tight text-foreground">{t.heading}</h3>
-              <span className="rounded-full bg-[#2E2E2E] px-2.5 py-0.5 text-xs font-medium text-foreground tabular-nums">
+              <span className="rounded-full bg-[var(--pill)] px-2.5 py-0.5 text-xs font-medium text-foreground tabular-nums">
                 {t.doneCount(doneCount, cards.length)}
               </span>
             </div>
@@ -173,7 +173,7 @@ export function YapingDailyPlan({
             size="sm"
             disabled={busyPlan || disabled}
             onClick={onRefreshPlan}
-            className="h-9 rounded-full border-border bg-[#2E2E2E] px-3.5 text-xs font-medium text-foreground hover:bg-[#3a3a3a]"
+            className="h-9 rounded-full border-border bg-[var(--pill)] px-3.5 text-xs font-medium text-foreground hover:bg-muted"
           >
             <RotateCcw className="size-3.5" aria-hidden="true" />
             {busyPlan ? t.refreshing : t.refreshPlan}
@@ -210,10 +210,10 @@ export function YapingDailyPlan({
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-[#2E2E2E] px-2 text-xs font-semibold text-foreground tabular-nums">
+                  <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-[var(--pill)] px-2 text-xs font-semibold text-foreground tabular-nums">
                     {String(index + 1).padStart(2, "0")}
                   </span>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#2E2E2E] px-2.5 py-1 text-xs text-muted-foreground tabular-nums">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--pill)] px-2.5 py-1 text-xs text-muted-foreground tabular-nums">
                     <Clock className="size-3" aria-hidden="true" />
                     {card.timing}
                   </span>
@@ -291,7 +291,7 @@ export function YapingDailyPlan({
                         variant="outline"
                         disabled={!aiPrompt.trim() || aiBusy || disabled}
                         onClick={() => void runAiRevise(card)}
-                        className="h-9 rounded-full border-border bg-[#2E2E2E] px-3.5 text-xs font-medium text-foreground hover:bg-[#3a3a3a]"
+                        className="h-9 rounded-full border-border bg-[var(--pill)] px-3.5 text-xs font-medium text-foreground hover:bg-muted"
                       >
                         <Sparkles className="size-3.5" aria-hidden="true" />
                         {aiBusy ? t.aiApplying : t.aiApply}
@@ -314,7 +314,7 @@ export function YapingDailyPlan({
                       size="sm"
                       variant="outline"
                       onClick={closeEditor}
-                      className="h-9 rounded-full border-border bg-transparent px-3.5 text-xs text-muted-foreground hover:bg-[#2E2E2E] hover:text-foreground"
+                      className="h-9 rounded-full border-border bg-transparent px-3.5 text-xs text-muted-foreground hover:bg-[var(--pill)] hover:text-foreground"
                     >
                       <X className="size-3.5" aria-hidden="true" />
                       {t.cancel}
@@ -363,7 +363,7 @@ export function YapingDailyPlan({
                       variant="outline"
                       disabled={disabled || isReplacing}
                       onClick={() => openEditor(card)}
-                      className="h-9 rounded-full border-border bg-[#2E2E2E] px-3.5 text-xs font-medium text-foreground hover:bg-[#3a3a3a]"
+                      className="h-9 rounded-full border-border bg-[var(--pill)] px-3.5 text-xs font-medium text-foreground hover:bg-muted"
                     >
                       <Pencil className="size-3.5" aria-hidden="true" />
                       {t.edit}
@@ -375,7 +375,7 @@ export function YapingDailyPlan({
                       variant="outline"
                       disabled={disabled || isReplacing || busyPlan}
                       onClick={() => onReplaceCard(card.id)}
-                      className="h-9 rounded-full border-border bg-transparent px-3.5 text-xs font-medium text-muted-foreground hover:bg-[#2E2E2E] hover:text-foreground"
+                      className="h-9 rounded-full border-border bg-transparent px-3.5 text-xs font-medium text-muted-foreground hover:bg-[var(--pill)] hover:text-foreground"
                     >
                       <RefreshCw className={`size-3.5 ${isReplacing ? "animate-spin" : ""}`} aria-hidden="true" />
                       {isReplacing ? t.replacing : t.replace}

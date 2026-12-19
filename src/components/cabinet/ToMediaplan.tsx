@@ -76,14 +76,9 @@ export function ToMediaplanButton({
       data-testid={testId ?? "to-mediaplan"}
       data-planned={plannedAt ? "true" : "false"}
       title={label}
-      className={cn(
-        "mt-2 inline-flex h-8 w-full min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 text-[12px] font-semibold transition-colors",
-        plannedAt
-          ? "bg-[#2E2E2E] text-foreground hover:bg-[#3a3a3a]"
-          : "border border-border bg-card text-foreground hover:bg-muted",
-      )}
+      className="mt-2 inline-flex h-8 w-full min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border bg-[var(--pill)] px-3 text-[12px] font-semibold text-foreground transition-colors hover:bg-muted"
     >
-      <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+      <Icon className="size-3.5 shrink-0 text-current" aria-hidden="true" />
       <span className="truncate">{label}</span>
     </button>
   );
@@ -94,7 +89,7 @@ export function PlannedBadge({ locale }: { locale: string }) {
   return (
     <span
       data-testid="content-card-planned"
-      className="absolute right-2 bottom-2 inline-flex h-6 items-center rounded-full bg-[#2E2E2E] px-2.5 text-[11px] font-semibold text-white"
+      className="absolute right-2 bottom-2 inline-flex h-6 items-center rounded-full bg-black/65 px-2.5 text-[11px] font-semibold text-white backdrop-blur-sm"
     >
       {toMediaplanCopy(locale).planned}
     </span>
@@ -172,7 +167,7 @@ export function ToMediaplanDialog({
   };
 
   const field =
-    "h-11 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-[15px] text-foreground [color-scheme:dark] focus-visible:border-foreground/50 focus-visible:outline-none";
+    "h-11 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-[15px] text-foreground focus-visible:border-foreground/50 focus-visible:outline-none";
 
   return (
     <Dialog open={open} onOpenChange={(v) => (!v ? onClose() : undefined)}>
@@ -196,7 +191,7 @@ export function ToMediaplanDialog({
               onClick={() => setDate(ch.day)}
               className={cn(
                 "inline-flex h-8 cursor-pointer items-center rounded-full px-3 text-[13px] font-semibold transition-colors",
-                date === ch.day ? "bg-foreground text-background" : "bg-[#2E2E2E] text-foreground hover:bg-[#3a3a3a]",
+                date === ch.day ? "bg-foreground text-background" : "bg-[var(--pill)] text-foreground hover:bg-muted",
               )}
             >
               {ch.label}

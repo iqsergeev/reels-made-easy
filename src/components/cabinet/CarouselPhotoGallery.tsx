@@ -121,7 +121,7 @@ export function SlidePhotoPicker({
       <div className="flex items-center justify-between gap-2">
         <span className="text-[12px] font-semibold text-muted-foreground">Фото на слайде</span>
         <div className="flex items-center gap-1.5">
-          <label className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full bg-[#2E2E2E] px-2.5 text-[11px] font-semibold text-foreground transition-colors hover:bg-[#3a3a3a]">
+          <label className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full bg-[var(--pill)] px-2.5 text-[11px] font-semibold text-foreground transition-colors hover:bg-muted">
             <ImagePlus className="size-3.5" aria-hidden="true" />
             Загрузить
             <input

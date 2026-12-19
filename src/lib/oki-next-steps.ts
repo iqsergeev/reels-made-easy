@@ -1,0 +1,277 @@
+/**
+ * Следующие шаги OKI в чате: чипы под последним ответом, разбор метки модели
+ * и запасной набор по состоянию аккаунта. Без React и сети.
+ */
+
+export const OKI_NEXT_IDS = [
+  "connect",
+  "audit",
+  "neural",
+  "images",
+  "carousel",
+  "backing",
+  "unpack",
+  "mediaplan",
+  "variant",
+] as const;
+
+export type OkiNextId = (typeof OKI_NEXT_IDS)[number];
+
+export type OkiNextChip = {
+  id: OkiNextId;
+  label: string;
+  prompt: string;
+};
+
+export type OkiNextLang = "ru" | "en";
+
+export type OkiNextContext = {
+  lang: OkiNextLang;
+  socials: number;
+  hasInstagram: boolean;
+  paid: boolean;
+  hasKnowledge: boolean;
+  lastUser?: string;
+  lastAnswer?: string;
+  capabilitiesReply?: boolean;
+};
+
+const ID_SET = new Set<string>(OKI_NEXT_IDS);
+
+export function isOkiNextId(v: unknown): v is OkiNextId {
+  return typeof v === "string" && ID_SET.has(v);
+}
+
+const COPY: Record<OkiNextLang, Record<OkiNextId, { label: string; prompt: string }>> = {
+  ru: {
+    connect: { label: "Подключить аккаунт", prompt: "Подключить аккаунт" },
+    audit: { label: "Сделать разбор аккаунта", prompt: "Сделать разбор аккаунта" },
+    neural: { label: "Создать видео нейросетями", prompt: "Создать видео нейросетями" },
+    images: { label: "Создать картинки", prompt: "Создать картинки" },
+    carousel: { label: "Сделать карусель", prompt: "Сделать карусель" },
+    backing: { label: "Сделать подложку + хук", prompt: "Сделать подложку + хук" },
+    unpack: { label: "Экспресс-распаковка", prompt: "Экспресс-распаковка" },
+    mediaplan: { label: "Поставить в медиаплан", prompt: "Поставить в медиаплан" },
+    variant: { label: "Сделать ещё вариант", prompt: "Сделать ещё вариант" },
+  },
+  en: {
+    connect: { label: "Connect account", prompt: "Connect account" },
+    audit: { label: "Analyze the account", prompt: "Analyze the account" },
+    neural: { label: "Create AI videos", prompt: "Create AI videos" },
+    images: { label: "Create images", prompt: "Create images" },
+    carousel: { label: "Make a carousel", prompt: "Make a carousel" },
+    backing: { label: "Make a backdrop + hook", prompt: "Make a backdrop + hook" },
+    unpack: { label: "Express knowledge base", prompt: "Express knowledge base" },
+    mediaplan: { label: "Add to media plan", prompt: "Add to media plan" },
+    variant: { label: "Make another version", prompt: "Make another version" },
+  },
+};
+
+export function okiNextChip(id: OkiNextId, lang: OkiNextLang): OkiNextChip {
+  const row = COPY[lang][id];
+  return { id, label: row.label, prompt: row.prompt };
+}
+
+export function okiNextChips(ids: readonly OkiNextId[], lang: OkiNextLang): OkiNextChip[] {
+  const seen = new Set<OkiNextId>();
+  const out: OkiNextChip[] = [];
+  for (const id of ids) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push(okiNextChip(id, lang));
+    if (out.length === 4) break;
+  }
+  return out;
+}
+
+const TAG_RE = /\[\[oki-next:([a-z,\s]+)\]\]/gi;
+const JSON_RE = /\{\s*"oki_next"\s*:\s*\[(.*?)\]\s*\}/gis;
+const OPEN_TAG_RE = /\[\[oki-next:[^\]]*$/i;
+const OPEN_JSON_RE = /\{\s*"oki_next"\s*:[^}]*$/i;
+
+function idsFromList(raw: string): OkiNextId[] {
+  const out: OkiNextId[] = [];
+  for (const part of raw.split(/[,\s]+/)) {
+    const id = part.trim().replace(/^["']|["']$/g, "").toLowerCase();
+    if (isOkiNextId(id) && !out.includes(id)) out.push(id);
+  }
+  return out;
+}
+
+/** Убрать метку шагов из видимого текста. Незакрытый хвост при потоке тоже прячем. */
+export function stripOkiNextMarkup(raw: string): string {
+  return raw
+    .replace(TAG_RE, " ")
+    .replace(JSON_RE, " ")
+    .replace(OPEN_TAG_RE, "")
+    .replace(OPEN_JSON_RE, "")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+}
+
+export function parseOkiNextMarkup(raw: string): { text: string; ids: OkiNextId[] } {
+  const ids: OkiNextId[] = [];
+  const tag = raw.matchAll(TAG_RE);
+  for (const m of tag) ids.push(...idsFromList(m[1] ?? ""));
+  const json = raw.matchAll(JSON_RE);
+  for (const m of json) ids.push(...idsFromList(m[1] ?? ""));
+  const unique: OkiNextId[] = [];
+  for (const id of ids) if (!unique.includes(id)) unique.push(id);
+  return { text: stripOkiNextMarkup(raw), ids: unique.slice(0, 4) };
+}
+
+export function detectOkiNextFromUser(text: string): OkiNextId | null {
+  const t = text.trim().toLowerCase().replace(/ё/g, "е");
+  if (!t) return null;
+  if (/подключ[а-я]* аккаунт|connect account|как подключить (instagram|tiktok|youtube|аккаунт)/i.test(t))
+    return "connect";
+  if (/разбор аккаунт|разобрать аккаунт|analyze (the )?account|account analysis/i.test(t)) return "audit";
+  if (/видео нейросет|ai video|create ai video/i.test(t)) return "neural";
+  if (/создать картинк|create images|сделай картинк/i.test(t)) return "images";
+  if (/карусел|carousel/i.test(t)) return "carousel";
+  if (/подложк|backdrop \+ hook|подложка \+ хук/i.test(t)) return "backing";
+  if (/экспресс-распаков|express knowledge|база знаний о тебе/i.test(t) && t.length < 80) return "unpack";
+  if (/медиаплан|media plan/i.test(t)) return "mediaplan";
+  if (/еще вариант|another version|ещё вариант/i.test(t)) return "variant";
+  if (/что ты умеешь|what can you do/i.test(t)) return null;
+  return null;
+}
+
+export function isConnectAccountQuestion(text: string): boolean {
+  return detectOkiNextFromUser(text) === "connect" || /как подключить/i.test(text);
+}
+
+export function isAuditAccountQuestion(text: string): boolean {
+  return detectOkiNextFromUser(text) === "audit";
+}
+
+/** Ник Instagram из сообщения: @name, ссылка или короткое имя после просьбы о разборе. */
+export function parseInstagramHandle(text: string): string | null {
+  const raw = text.trim();
+  if (!raw || raw.length > 120) return null;
+  const link = raw.match(/(?:https?:\/\/)?(?:www\.)?instagram\.com\/([A-Za-z0-9._]{2,30})\/?/i);
+  if (link?.[1] && !/^(p|reel|reels|stories|explore)$/i.test(link[1])) return link[1].replace(/\.$/, "");
+  const at = raw.match(/^@([A-Za-z0-9._]{2,30})$/);
+  if (at?.[1]) return at[1];
+  if (/^[A-Za-z0-9._]{2,30}$/.test(raw) && /[A-Za-z]/.test(raw)) return raw;
+  return null;
+}
+
+function topicOf(ctx: OkiNextContext): OkiNextId | "capabilities" | "content" | null {
+  if (ctx.capabilitiesReply) return "capabilities";
+  const fromUser = ctx.lastUser ? detectOkiNextFromUser(ctx.lastUser) : null;
+  if (fromUser) return fromUser;
+  const a = (ctx.lastAnswer ?? "").toLowerCase();
+  if (/подключ/.test(a) && /instagram|tiktok|аккаунт/.test(a)) return "connect";
+  if (/разбор/.test(a) && /аккаунт|instagram/.test(a)) return "audit";
+  if (/карусел/.test(a)) return "carousel";
+  if (/картинк/.test(a)) return "images";
+  if (/нейросет|идеи для видео|ролик/.test(a)) return "neural";
+  return null;
+}
+
+function take(ids: OkiNextId[], n = 4): OkiNextId[] {
+  const out: OkiNextId[] = [];
+  for (const id of ids) {
+    if (!out.includes(id)) out.push(id);
+    if (out.length === n) break;
+  }
+  return out;
+}
+
+/** Запасные шаги: всегда 2-4 действия по состоянию и теме последнего хода. */
+export function fallbackOkiNextIds(ctx: OkiNextContext): OkiNextId[] {
+  const topic = topicOf(ctx);
+  const free = !ctx.paid;
+  const noSocial = ctx.socials <= 0;
+
+  if (topic === "connect") {
+    return take(["audit", "neural", "carousel", free ? "backing" : "images"]);
+  }
+  if (topic === "audit") {
+    return take(["neural", "carousel", "images", free ? "backing" : "mediaplan"]);
+  }
+  if (topic === "neural" || topic === "images" || topic === "carousel" || topic === "variant" || topic === "content") {
+    const other: OkiNextId = topic === "carousel" ? "images" : topic === "images" ? "carousel" : "carousel";
+    return take(["mediaplan", "variant", other, noSocial ? "connect" : "audit"]);
+  }
+  if (topic === "backing") {
+    return take([free ? "unpack" : "neural", "carousel", noSocial ? "connect" : "audit", "images"]);
+  }
+  if (topic === "unpack") {
+    return take([free ? "backing" : "neural", noSocial ? "connect" : "audit", "carousel", "images"]);
+  }
+  if (topic === "mediaplan") {
+    return take(["variant", "neural", "carousel", noSocial ? "connect" : "audit"]);
+  }
+  if (topic === "capabilities" || noSocial) {
+    if (free) return take([noSocial ? "connect" : "audit", "backing", "unpack", "neural"]);
+    return take([noSocial ? "connect" : "audit", "neural", "carousel", "images"]);
+  }
+  if (!ctx.hasKnowledge && free) return take(["backing", "unpack", "audit", "neural"]);
+  if (!ctx.hasInstagram) return take(["audit", "neural", "carousel", "images"]);
+  return take(["audit", "neural", "carousel", "images"]);
+}
+
+export function resolveOkiNextChips(rawAnswer: string, ctx: OkiNextContext): { text: string; chips: OkiNextChip[] } {
+  const parsed = parseOkiNextMarkup(rawAnswer);
+  const fallback = fallbackOkiNextIds(ctx);
+  const ids = parsed.ids.length >= 2 ? parsed.ids.slice(0, 4) : fallback;
+  const chips = okiNextChips(ids.length >= 2 ? ids : fallback, ctx.lang);
+  return { text: parsed.text, chips: chips.length >= 2 ? chips : okiNextChips(fallback, ctx.lang) };
+}
+
+export function connectAccountGuide(lang: OkiNextLang, alreadyConnected: boolean): string {
+  if (lang === "en") {
+    return alreadyConnected
+      ? "Your account is already connected. You can add Instagram or TikTok on [Connect account](cabinet:socials): tap Connect account, pick the network, and log in. YouTube is coming soon. Next I can analyze the account or make content with you."
+      : "Let’s connect the account together. Open [Connect account](cabinet:socials), tap Connect account, pick Instagram or TikTok, and log in in the new window. After that the account shows up in the list. YouTube is coming soon. Facebook is there too if you need it.";
+  }
+  return alreadyConnected
+    ? "Аккаунт уже подключён. Ещё один можно добавить на экране [Подключить аккаунт](cabinet:socials): нажми «Подключить аккаунт», выбери сеть и войди. YouTube пока «Скоро». Дальше могу разобрать аккаунт или сразу сделать контент."
+    : "Давай подключим аккаунт вместе. Открой [Подключить аккаунт](cabinet:socials), нажми «Подключить аккаунт», выбери Instagram или TikTok и войди в новом окне. После входа аккаунт появится в списке. YouTube пока «Скоро». Facebook тоже можно подключить, если он нужен.";
+}
+
+export function auditAskHandle(lang: OkiNextLang): string {
+  return lang === "en"
+    ? "Let’s analyze the account right here. Send the @handle or Instagram link, and I’ll do the full breakdown. If the account is not connected yet, I’ll also show how to connect it on [Connect account](cabinet:socials)."
+    : "Давай разберём аккаунт прямо здесь. Пришли @ник или ссылку на Instagram - я сделаю полный разбор. Если аккаунт ещё не подключён, заодно покажу, как подключить его на экране [Подключить аккаунт](cabinet:socials).";
+}
+
+export function auditNeedConnect(lang: OkiNextLang, handle: string): string {
+  return lang === "en"
+    ? `Got @${handle}. To run the full analysis, connect this Instagram on [Connect account](cabinet:socials). After that I’ll start the breakdown right here in chat.`
+    : `Вижу @${handle}. Чтобы сделать полный разбор, подключи этот Instagram на экране [Подключить аккаунт](cabinet:socials). Сразу после входа запущу разбор прямо в чате.`;
+}
+
+export function okiChipGuideAnswer(
+  question: string,
+  account?: { platform: string } | null,
+  langHint?: OkiNextLang,
+): { kind: "text"; text: string; cta?: "analyze_account" } | null {
+  const lang: OkiNextLang = langHint ?? (/[а-яё]/i.test(question) ? "ru" : "en");
+  if (isConnectAccountQuestion(question)) {
+    return { kind: "text", text: connectAccountGuide(lang, Boolean(account)) };
+  }
+  if (isAuditAccountQuestion(question)) {
+    if (account?.platform === "instagram") {
+      return {
+        kind: "text",
+        cta: "analyze_account",
+        text:
+          lang === "en"
+            ? "I’ll analyze the selected Instagram right here. The breakdown will show up in this chat."
+            : "Сейчас разберу выбранный Instagram прямо здесь. Итог появится в этом чате.",
+      };
+    }
+    return { kind: "text", text: auditAskHandle(lang) };
+  }
+  return null;
+}
+
+/** Короткая добавка к системному промпту: проактивность и метка шагов. */
+export function okiNextPromptRule(): string {
+  return "Веди сам как напарник: делай работу за человека («Давай я сам соберу...», «Могу прямо сейчас...»), без сухого домашнего задания. В конце ответа добавь строку [[oki-next:id,id]] с 2-4 id: connect, audit, neural, images, carousel, backing, unpack, mediaplan, variant. Эту строку человеку не объясняй.";
+}

@@ -8,6 +8,7 @@ import {
   type HelpIntent,
 } from "./cabinet-help";
 import { resolveGatewayCall, type GatewayCall } from "./ai-models";
+import { parseOkiNextMarkup, stripOkiNextMarkup } from "./oki-next-steps";
 import { callAiModelText } from "./ai-model-call.server";
 export { stripJsonFence } from "./ai-model-call.server";
 
@@ -75,7 +76,7 @@ async function askJson(
         : null,
     answer:
       typeof parsed.answer === "string" && parsed.answer.trim()
-        ? humanizeRussianText(parsed.answer.trim())
+        ? humanizeRussianText(parseOkiNextMarkup(parsed.answer.trim()).text)
         : null,
   };
 }
@@ -111,7 +112,7 @@ export async function classifyHelp(
       ? ["К сообщению приложены картинки: посмотри на них и отвечай по тому, что на них видно (intent=help). Если на картинке не разобрать детали, скажи об этом честно."]
       : []),
     "Классифицируй вопрос. intent=schedule - какие ролики запланированы на день или период; published - что уже вышло; library - сколько роликов в библиотеке или архиве; hooks - просит новые хуки; help - как пользоваться кабинетом или другой вопрос без запроса списка роликов.",
-    "Если intent=help, напиши короткий ответ в поле answer (на «ты», короткое тире). Если направляешь в раздел меню, вставь ссылку [Название](cabinet:id) только когда это уместно по запросу, без перечня всех разделов. Если нужны данные из базы (список роликов), answer оставь null - список подставит сервер, не выдумывай ролики.",
+    "Если intent=help, напиши короткий ответ в поле answer (на «ты», короткое тире). Предложи сделать работу сам: идеи, разбор, шаги подключения. Если направляешь в раздел меню, вставь ссылку [Название](cabinet:id) только когда это уместно по запросу, без перечня всех разделов. Если нужны данные из базы (список роликов), answer оставь null - список подставит сервер, не выдумывай ролики. В конце answer добавь [[oki-next:id,id]] с 2-4 следующими шагами.",
     HUMANIZER_SYSTEM_PROMPT_RU,
   ].join("\n");
   return askJson(instructions, question, resolveGatewayCall(modelChoice, question), userId, images);
@@ -192,7 +193,7 @@ export function voiceGuideRu(accountState?: string | null, nextTask?: string | n
     "Раздел про человека и его дело называй «База знаний о тебе», не «Ниша» и не «Направление». Не обещай фиксированное число роликов за сборку.",
     "База знаний о тебе бывает быстрой («Быстро, ~5 мин»: 5 коротких вопросов, 6 у подписчика; сразу хуки-заголовки с описанием, текст на подложку из слов человека и призыв к действию; профиль - черновик без полной привязки к нише) и подробной. После базы знаний о тебе следующий шаг - подложки в [Производстве](cabinet:studio): там на подложках пишутся тексты и собираются ролики. Из быстрой можно дойти до полной, ответы сохраняются. Если человек спешит - предложи быструю.",
     "Если направляешь в раздел, вставь ссылку [Название](cabinet:id): Производство (вкладка «Моего контента») - cabinet:studio, В тренде - cabinet:trends, База знаний о тебе - cabinet:unpack, Медиаплан - cabinet:mediaplan, Мой контент - cabinet:content, Охваты - cabinet:reach.",
-    "Не заканчивай вопросом о том, чего хочет человек, и не называй сторонние сервисы и модели.",
+    "Не заканчивай вопросом о том, чего хочет человек, и не называй сторонние сервисы и модели. Сам предложи следующий шаг и сделай работу за человека.",
     HUMANIZER_SYSTEM_PROMPT_RU,
     accountState
       ? `Состояние аккаунта сейчас: ${accountState}. Опирайся на него, когда советуешь, что делать дальше, но не перечисляй эти цифры без запроса.`
@@ -229,9 +230,9 @@ export async function streamVoiceHelpText(
         { role: "user", content: question },
       ],
       maxTokens: OKI_VOICE_MAX_OUTPUT_TOKENS,
-      onDelta,
+      onDelta: (delta, full) => onDelta(delta, stripOkiNextMarkup(full)),
     });
-    return humanizeRussianText(full.replace(/\s+/g, " ").trim());
+    return humanizeRussianText(stripOkiNextMarkup(full).replace(/\s+/g, " ").trim());
   }
   const { streamResponse } = await import("./ai-gateway.server");
   const stream = await streamResponse({
@@ -247,9 +248,9 @@ export async function streamVoiceHelpText(
     const delta = textFromStreamEvent(ev);
     if (!delta) continue;
     full += delta;
-    await onDelta(delta, full);
+    await onDelta(delta, stripOkiNextMarkup(full));
   }
-  return humanizeRussianText(full.replace(/\s+/g, " ").trim());
+  return humanizeRussianText(stripOkiNextMarkup(full).replace(/\s+/g, " ").trim());
 }
 
 export async function generateVoiceHelpText(
@@ -268,7 +269,7 @@ export async function generateVoiceHelpText(
       ],
       maxTokens: OKI_VOICE_MAX_OUTPUT_TOKENS,
     });
-    return humanizeRussianText(text.replace(/\s+/g, " ").trim());
+    return humanizeRussianText(stripOkiNextMarkup(text).replace(/\s+/g, " ").trim());
   }
   const { generateResponse } = await import("./ai-gateway.server");
   const res = await generateResponse({
@@ -285,5 +286,5 @@ export async function generateVoiceHelpText(
     r.output_text ??
     r.output?.flatMap((o) => o.content ?? []).find((c) => c.type === "output_text")?.text ??
     "";
-  return humanizeRussianText(text.replace(/\s+/g, " ").trim());
+  return humanizeRussianText(stripOkiNextMarkup(text).replace(/\s+/g, " ").trim());
 }

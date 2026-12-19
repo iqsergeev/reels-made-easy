@@ -26,12 +26,12 @@ function useIsDrawerDesktop(): boolean {
 
 const STATUS_PILL_STYLES: Record<DrawerStatusTone, { pill: string; dot: string }> = {
   ready: {
-    pill: "bg-emerald-500/15 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300",
-    dot: "bg-emerald-500",
+    pill: "bg-[var(--pill)] text-foreground",
+    dot: "bg-foreground",
   },
   published: {
-    pill: "bg-[#2f80ff]/15 text-[#2f80ff] dark:text-[#7fb0ff]",
-    dot: "bg-[#2f80ff]",
+    pill: "bg-foreground text-background",
+    dot: "bg-background",
   },
   draft: {
     pill: "bg-muted text-muted-foreground",
