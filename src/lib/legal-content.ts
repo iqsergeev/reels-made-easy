@@ -1,8 +1,8 @@
 import { SELLER } from "./legal";
 
 /** Дата редакции документов. Меняйте при каждой правке текста. */
-export const LEGAL_REVISION = "11 декабря 2026 г.";
-export const LEGAL_REVISION_EN = "December 11, 2026";
+export const LEGAL_REVISION = "19 декабря 2026 г.";
+export const LEGAL_REVISION_EN = "December 19, 2026";
 
 export type LegalSection = { title: string; paragraphs: string[] };
 export type LegalDoc = { title: string; intro: string; sections: LegalSection[] };
@@ -16,7 +16,7 @@ export const OFERTA: LegalDoc = {
     {
       title: "1. Термины",
       paragraphs: [
-        "Сервис - программный комплекс xReels, доступный на сайте xreels.fun и в личном кабинете, который обрабатывает загруженные Пользователем видео и изображения, подбирает текстовые заготовки (хуки) и собирает из них короткие ролики.",
+        "Сервис - программный комплекс xReels, доступный на сайте xreels.one и в личном кабинете, который обрабатывает загруженные Пользователем видео и изображения, подбирает текстовые заготовки (хуки) и собирает из них короткие ролики.",
         "Личный кабинет - закрытый раздел сайта, доступный после регистрации.",
         "Подписка - платный доступ к полным возможностям Сервиса на срок один месяц с автоматическим продлением.",
         "Демо-доступ - бесплатные возможности Сервиса, предоставляемые после регистрации без оплаты.",
@@ -48,9 +48,9 @@ export const OFERTA: LegalDoc = {
       title: "4. Стоимость и порядок оплаты",
       paragraphs: [
         "Цена, валюта и период новой Подписки указываются до оплаты. Условия ранее оформленных Подписок не изменяются.",
-        "Оплата производится через платёжный сервис lava.top. Исполнитель не получает и не хранит данные банковских карт Пользователя.",
+        "Оплата производится через платёжный сервис. Исполнитель не получает и не хранит данные банковских карт Пользователя.",
         "Подписка продлевается автоматически каждый месяц путём списания очередного платежа, пока Пользователь её не отменит.",
-        "Пользователь вправе отменить автоматическое продление в любой момент через платёжный сервис lava.top или обратившись к Исполнителю по адресу " +
+        "Пользователь вправе отменить автоматическое продление в любой момент через платёжный сервис или обратившись к Исполнителю по адресу " +
           SELLER.email +
           ". После отмены доступ сохраняется до конца оплаченного периода.",
         "Исполнитель вправе изменить стоимость Подписки, уведомив Пользователя по электронной почте не менее чем за 10 дней. Изменение не распространяется на уже оплаченный период.",
@@ -77,7 +77,7 @@ export const OFERTA: LegalDoc = {
     {
       title: "7. Отсутствие гарантии результата",
       paragraphs: [
-        "Сервис является инструментом подготовки видео. Исполнитель не гарантирует достижения Пользователем каких-либо показателей: количества просмотров, досмотров, подписчиков, обращений или продаж.",
+        "Сервис является инструментом подготовки видео. Исполнитель не гарантирует, что Сервис будет соответствовать конкретным субъективным ожиданиям Пользователя, и не гарантирует достижения Пользователем каких-либо коммерческих, маркетинговых или иных показателей, включая количество просмотров, охват, досмотры, подписчиков, обращения, продажи или доход.",
         "Результат зависит от содержания материалов Пользователя, выбранной им темы, действий социальных сетей и иных обстоятельств вне контроля Исполнителя.",
         "Публикация роликов в социальных сетях производится средствами соответствующих площадок. Их правила, доступность и алгоритмы определяются самими площадками, Исполнитель за них не отвечает.",
       ],
@@ -91,14 +91,17 @@ export const OFERTA: LegalDoc = {
         "Заявление рассматривается в течение 10 рабочих дней. Возврат производится тем же способом, которым была произведена оплата.",
         "Сумма возврата рассчитывается пропорционально оставшимся дням оплаченного периода. Платежи за уже завершившиеся периоды возврату не подлежат.",
         "Отмена автоматического продления (раздел 4) прекращает будущие списания и сама по себе не влечёт возврата за уже оплаченный период. Возврат за этот период производится по заявлению Пользователя в порядке, указанном выше.",
+        "Временные технические сбои, неисправности, плановые или внеплановые технические работы, задержки, ограничения либо временная недоступность отдельных инструментов, функций или Сервиса в целом, в том числе в период обновления и развития платформы, не являются ненадлежащим оказанием услуг и не составляют нарушения обязательств Исполнителя. Такие обстоятельства сами по себе не изменяют порядок возврата, установленный настоящим разделом, и не ограничивают права Пользователя-потребителя, предусмотренные законом.",
         "Если услуга оказана ненадлежащим образом, Пользователь-потребитель вправе потребовать соразмерного уменьшения стоимости или возврата уплаченной суммы за соответствующий период в порядке, предусмотренном Законом Российской Федерации от 07.02.1992 № 2300-1 «О защите прав потребителей». Условия настоящего раздела не ограничивают права Пользователя-потребителя, установленные законом.",
       ],
     },
     {
       title: "9. Ответственность",
       paragraphs: [
-        "Сервис предоставляется на условиях «как есть». Исполнитель прилагает разумные усилия для его бесперебойной работы, но не гарантирует отсутствия перерывов, вызванных техническими работами, сбоями оборудования, действиями третьих лиц или обстоятельствами непреодолимой силы.",
-        "Ответственность Исполнителя за любые убытки ограничена суммой, уплаченной Пользователем за текущий период Подписки.",
+        "Сервис предоставляется на условиях «как есть» и «как доступно», без каких-либо явных или подразумеваемых гарантий бесперебойной, безошибочной или непрерывной работы.",
+        "Исполнитель прилагает разумные усилия для поддержания работоспособности Сервиса. При этом возможны временные технические сбои, неисправности, плановые или внеплановые технические работы, задержки, ограничения либо временная недоступность отдельных инструментов, функций или Сервиса в целом, в том числе в период активного обновления и развития платформы. Наступление таких обстоятельств не является нарушением обязательств Исполнителя и не признаётся ненадлежащим оказанием услуг.",
+        "Исполнитель не гарантирует, что Сервис будет соответствовать конкретным субъективным ожиданиям Пользователя либо обеспечит конкретные коммерческие, маркетинговые результаты, показатели охвата или дохода.",
+        "В пределах, допустимых законом, Исполнитель не несёт ответственности за любые прямые или косвенные убытки, упущенную выгоду, а также за временную невозможность использования отдельных функций Сервиса. Ответственность Исполнителя за убытки ограничена суммой, уплаченной Пользователем за текущий период Подписки.",
         "Исполнитель не несёт ответственности за блокировку аккаунтов Пользователя в социальных сетях и за последствия публикации материалов.",
         "Исполнитель не отвечает за содержание материалов, загруженных Пользователем, и за нарушение Пользователем прав третьих лиц. Претензии третьих лиц, вызванные такими материалами, Пользователь урегулирует самостоятельно.",
         "Ограничение ответственности, предусмотренное настоящим разделом, применяется в пределах, допустимых законом, и не лишает Пользователя-потребителя прав, установленных законодательством о защите прав потребителей.",
@@ -115,7 +118,7 @@ export const OFERTA: LegalDoc = {
     {
       title: "11. Персональные данные",
       paragraphs: [
-        "Обработка персональных данных Пользователя осуществляется в соответствии с Политикой конфиденциальности, размещённой на сайте по адресу xreels.fun/privacy. Согласие на обработку персональных данных и порядок его отзыва изложены в разделе 10 Политики.",
+        "Обработка персональных данных Пользователя осуществляется в соответствии с Политикой конфиденциальности, размещённой на сайте по адресу xreels.one/privacy. Согласие на обработку персональных данных и порядок его отзыва изложены в разделе 10 Политики.",
       ],
     },
     {
@@ -140,14 +143,14 @@ export const OFERTA: LegalDoc = {
     },
     {
       title: "14. Реквизиты и контакты Исполнителя",
-      paragraphs: [`${SELLER_FULL}.`, `Электронная почта для обращений, претензий и заявлений о возврате: ${SELLER.email}.`, "Сайт: xreels.fun."],
+      paragraphs: [`${SELLER_FULL}.`, `Электронная почта для обращений, претензий и заявлений о возврате: ${SELLER.email}.`, "Сайт: xreels.one."],
     },
   ],
 };
 
 export const PRIVACY: LegalDoc = {
   title: "Политика конфиденциальности",
-  intro: `Настоящая Политика описывает, какие персональные данные собирает ${SELLER_FULL} (далее - «Оператор») при использовании сайта xreels.fun и сервиса xReels, для чего они используются и какие права есть у пользователя.`,
+  intro: `Настоящая Политика описывает, какие персональные данные собирает ${SELLER_FULL} (далее - «Оператор») при использовании сайта xreels.one и сервиса xReels, для чего они используются и какие права есть у пользователя.`,
   sections: [
     {
       title: "1. Какие данные мы собираем",
@@ -185,7 +188,7 @@ export const PRIVACY: LegalDoc = {
     {
       title: "4. Кому передаются данные",
       paragraphs: [
-        "Платёжному сервису lava.top - для приёма оплаты и возвратов.",
+        "Платёжному сервису - для приёма оплаты и возвратов.",
         "Поставщикам хостинга и облачной инфраструктуры, на мощностях которых работают сайт и личный кабинет.",
         "Поставщикам сервисов обработки текста и сервисов на основе искусственного интеллекта, с помощью которых формируются текстовые заготовки и ответы ассистента. Передаются сведения о теме блога и описании продукта, сообщения пользователя и сведения, необходимые для ответа.",
         "Социальным сетям - только при использовании функции автоматической публикации и только теми данными, которые необходимы для размещения ролика.",
@@ -271,7 +274,7 @@ export const OFERTA_EN: LegalDoc = {
     {
       title: "1. Definitions",
       paragraphs: [
-        'Service - the "xReels" software available at xreels.fun and in the personal account, which processes videos and images uploaded by the User, selects text hooks and assembles short clips from them.',
+        'Service - the "xReels" software available at xreels.one and in the personal account, which processes videos and images uploaded by the User, selects text hooks and assembles short clips from them.',
         "Personal account - a closed section of the website available after registration.",
         "Subscription - paid access to the full capabilities of the Service for one month with automatic renewal.",
         "Demo access - free capabilities of the Service provided after registration without payment.",
@@ -303,9 +306,9 @@ export const OFERTA_EN: LegalDoc = {
       title: "4. Price and payment procedure",
       paragraphs: [
         "The price, currency and billing period of a new Subscription are shown before payment. Previously purchased Subscriptions retain their terms.",
-        "Payment is made through the lava.top payment service. The Contractor does not receive or store the User's bank card data.",
+        "Payment is made through the payment service. The Contractor does not receive or store the User's bank card data.",
         "The Subscription renews automatically every month by charging the next payment until the User cancels it.",
-        "The User may cancel automatic renewal at any time through the lava.top payment service or by contacting the Contractor at " +
+        "The User may cancel automatic renewal at any time through the payment service or by contacting the Contractor at " +
           SELLER.email +
           ". After cancellation, access remains until the end of the paid period.",
         "The Contractor may change the Subscription price by notifying the User by email at least 10 days in advance. The change does not apply to an already paid period.",
@@ -332,7 +335,7 @@ export const OFERTA_EN: LegalDoc = {
     {
       title: "7. No result guarantee",
       paragraphs: [
-        "The Service is a video preparation tool. The Contractor does not guarantee that the User will achieve any metrics: number of views, watch time, followers, inquiries or sales.",
+        "The Service is a video preparation tool. The Contractor does not guarantee that the Service will meet the User's specific subjective expectations, and does not guarantee that the User will achieve any commercial, marketing or other metrics, including the number of views, reach, watch time, followers, inquiries, sales or revenue.",
         "The result depends on the content of the User's materials, the chosen topic, the actions of social networks and other circumstances beyond the Contractor's control.",
         "Clips are published on social networks using the tools of the respective platforms. Their rules, availability and algorithms are determined by the platforms themselves, and the Contractor is not responsible for them.",
       ],
@@ -346,14 +349,17 @@ export const OFERTA_EN: LegalDoc = {
         "The request is reviewed within 10 business days. The refund is made by the same method used for payment.",
         "The refund amount is calculated proportionally to the remaining days of the paid period. Payments for already completed periods are non-refundable.",
         "Cancelling automatic renewal (section 4) stops future charges and does not by itself entitle the User to a refund for the already paid period. A refund for that period is made at the User's request in the manner described above.",
+        "Temporary technical failures, malfunctions, scheduled or unscheduled maintenance, delays, limitations or temporary unavailability of individual tools, features or the Service as a whole, including during updates and development of the platform, do not constitute improper provision of services and do not constitute a breach of the Contractor's obligations. Such circumstances do not by themselves change the refund procedure set out in this section and do not limit the rights of a User who is a Consumer under the law.",
         "If the service is rendered improperly, a User who is a Consumer may demand a proportionate reduction of the price or a refund of the amount paid for the relevant period in accordance with the Law of the Russian Federation No. 2300-1 of February 7, 1992 \"On Protection of Consumer Rights\". The terms of this section do not limit the Consumer's rights established by law.",
       ],
     },
     {
       title: "9. Liability",
       paragraphs: [
-        'The Service is provided on an "as is" basis. The Contractor makes reasonable efforts to keep it running smoothly but does not guarantee the absence of interruptions caused by maintenance, equipment failures, actions of third parties or force majeure.',
-        "The Contractor's liability for any losses is limited to the amount paid by the User for the current Subscription period.",
+        'The Service is provided on an "as is" and "as available" basis, without any express or implied warranties of uninterrupted, error-free or continuous operation.',
+        "The Contractor makes reasonable efforts to keep the Service operational. Temporary technical failures, malfunctions, scheduled or unscheduled maintenance, delays, limitations or temporary unavailability of individual tools, features or the Service as a whole may nevertheless occur, including during active updates and development of the platform. The occurrence of such circumstances does not constitute a breach of the Contractor's obligations and is not treated as improper provision of services.",
+        "The Contractor does not guarantee that the Service will meet the User's specific subjective expectations or deliver specific commercial, marketing, reach or revenue results.",
+        "To the extent permitted by law, the Contractor is not liable for any direct or indirect damages, lost profits, or temporary inability to use individual functions of the Service. The Contractor's liability for losses is limited to the amount paid by the User for the current Subscription period.",
         "The Contractor is not responsible for the blocking of the User's social network accounts or for the consequences of publishing materials.",
         "The Contractor is not responsible for the content of materials uploaded by the User or for the User's infringement of third-party rights. The User settles any third-party claims caused by such materials independently.",
         "The limitation of liability provided for in this section applies to the extent permitted by law and does not deprive a User who is a Consumer of the rights established by consumer protection legislation.",
@@ -370,7 +376,7 @@ export const OFERTA_EN: LegalDoc = {
     {
       title: "11. Personal data",
       paragraphs: [
-        "The User's personal data is processed in accordance with the Privacy Policy published on the website at xreels.fun/privacy. Consent to the processing of personal data and the procedure for withdrawing it are set out in section 10 of the Policy.",
+        "The User's personal data is processed in accordance with the Privacy Policy published on the website at xreels.one/privacy. Consent to the processing of personal data and the procedure for withdrawing it are set out in section 10 of the Policy.",
       ],
     },
     {
@@ -395,14 +401,14 @@ export const OFERTA_EN: LegalDoc = {
     },
     {
       title: "14. Contractor details and contacts",
-      paragraphs: [`${SELLER_FULL_EN}.`, `Email for inquiries, claims and refund requests: ${SELLER.email}.`, "Website: xreels.fun."],
+      paragraphs: [`${SELLER_FULL_EN}.`, `Email for inquiries, claims and refund requests: ${SELLER.email}.`, "Website: xreels.one."],
     },
   ],
 };
 
 export const PRIVACY_EN: LegalDoc = {
   title: "Privacy Policy",
-  intro: `This Policy describes what personal data ${SELLER_FULL_EN} (hereinafter the "Operator") collects when the xreels.fun website and the "xReels" service are used, what it is used for and what rights the user has.`,
+  intro: `This Policy describes what personal data ${SELLER_FULL_EN} (hereinafter the "Operator") collects when the xreels.one website and the "xReels" service are used, what it is used for and what rights the user has.`,
   sections: [
     {
       title: "1. What data we collect",
@@ -440,7 +446,7 @@ export const PRIVACY_EN: LegalDoc = {
     {
       title: "4. Who the data is transferred to",
       paragraphs: [
-        "The lava.top payment service - to accept payments and refunds.",
+        "The payment service - to accept payments and refunds.",
         "Hosting and cloud infrastructure providers on whose capacities the website and personal account operate.",
         "Text processing and artificial intelligence service providers used to generate text hooks and assistant replies. The blog topic and product description, the user's messages and the information needed to reply are transferred.",
         "Social networks - only when the automatic publishing feature is used and only the data necessary to post the clip.",
