@@ -25,19 +25,64 @@ afterEach(cleanup);
 
 const wrapRu = (node: React.ReactNode) => render(<LangProvider initialLang="ru" initialSource="saved">{node}</LangProvider>);
 
-describe("шаблоны промптов (1.521)", () => {
-  it("данные: 6-8 шаблонов, без длинного тире и без «вы»", () => {
+describe("шаблоны промптов (1.522)", () => {
+  it("данные: 6-8 шаблонов, без длинного тире, без «вы» и без запрещённых брендов", () => {
     for (const list of [VIDEO_TEMPLATES, IMAGE_TEMPLATES]) {
       expect(list.length).toBeGreaterThanOrEqual(6);
       expect(list.length).toBeLessThanOrEqual(8);
       const all = JSON.stringify(list);
       expect(all).not.toContain("\u2014");
       expect(all).not.toMatch(/\b[Вв]ы\b|[Вв]аш/);
+      expect(all).not.toMatch(/alibaba|kie\.ai|virale|zernio|\bwan\b/i);
     }
-    for (const t of VIDEO_TEMPLATES) expect(t.duration).toBeTruthy();
+    for (const t of VIDEO_TEMPLATES) {
+      expect(t.duration).toBeTruthy();
+      expect(t.videoUrl).toMatch(/^\/templates\/video\/.+\.mp4$/);
+      expect(t.posterUrl).toMatch(/^\/templates\/video\/.+\.jpg$/);
+    }
   });
 
-  it("Видео: карточки видны, клик подставляет промпт, фокусирует поле и передаёт пресет", async () => {
+  it("Видео: карточки с постером и <video>, при наведении и фокусе запускается ролик и всплывает промпт", () => {
+    const playSpy = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+    const pauseSpy = vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+    try {
+      wrapRu(<VideoStudio />);
+      const cards = screen.getAllByTestId("video-templates-card");
+      const posters = screen.getAllByTestId("video-templates-poster");
+      const videos = screen.getAllByTestId("video-templates-video") as HTMLVideoElement[];
+      const overlays = screen.getAllByTestId("video-templates-prompt-overlay");
+
+      expect(cards).toHaveLength(VIDEO_TEMPLATES.length);
+      expect(posters).toHaveLength(VIDEO_TEMPLATES.length);
+      expect(videos).toHaveLength(VIDEO_TEMPLATES.length);
+      expect(overlays[0]!.getAttribute("data-active")).toBe("false");
+      expect(videos[0]!.getAttribute("src")).toBe(VIDEO_TEMPLATES[0]!.videoUrl);
+      expect(videos[0]!.getAttribute("poster")).toBe(VIDEO_TEMPLATES[0]!.posterUrl);
+
+      // Hover запускает видео и показывает оверлей с промптом
+      fireEvent.mouseEnter(cards[0]!);
+      expect(playSpy).toHaveBeenCalledTimes(1);
+      expect(overlays[0]!.getAttribute("data-active")).toBe("true");
+      expect(overlays[0]!.textContent).toContain(VIDEO_TEMPLATES[0]!.prompt.ru);
+
+      // Увод мыши ставит видео на паузу и скрывает оверлей
+      fireEvent.mouseLeave(cards[0]!);
+      expect(pauseSpy).toHaveBeenCalledTimes(1);
+      expect(overlays[0]!.getAttribute("data-active")).toBe("false");
+
+      // Фокус клавиатурой тоже активирует превью и оверлей
+      fireEvent.focus(cards[1]!);
+      expect(playSpy).toHaveBeenCalledTimes(2);
+      expect(overlays[1]!.getAttribute("data-active")).toBe("true");
+      fireEvent.blur(cards[1]!);
+      expect(overlays[1]!.getAttribute("data-active")).toBe("false");
+    } finally {
+      playSpy.mockRestore();
+      pauseSpy.mockRestore();
+    }
+  });
+
+  it("Видео: клик подставляет промпт, фокусирует поле и передаёт пресет", async () => {
     wrapRu(<VideoStudio />);
     const cards = screen.getAllByTestId("video-templates-card");
     expect(cards).toHaveLength(VIDEO_TEMPLATES.length);
