@@ -158,7 +158,7 @@ function FlowStepBar({ phase }: { phase: Phase }) {
                 active
                   ? "border-foreground bg-foreground text-background"
                   : done
-                    ? "border-border bg-[#2E2E2E] text-foreground"
+                    ? "border-border bg-[var(--pill)] text-foreground"
                     : "border-border bg-card text-muted-foreground",
               )}
             >
@@ -1207,7 +1207,7 @@ export function CarouselEditor({
                           : "Переместить влево"
                     }
                     data-testid="carousel-move-left"
-                    className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-[#2E2E2E] text-foreground hover:bg-[#3a3a3a] disabled:cursor-not-allowed disabled:opacity-35"
+                    className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-[var(--pill)] text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-35"
                   >
                     <ArrowLeft className="size-3.5" aria-hidden="true" />
                   </button>
@@ -1224,7 +1224,7 @@ export function CarouselEditor({
                           : "Переместить вправо"
                     }
                     data-testid="carousel-move-right"
-                    className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-[#2E2E2E] text-foreground hover:bg-[#3a3a3a] disabled:cursor-not-allowed disabled:opacity-35"
+                    className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-[var(--pill)] text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-35"
                   >
                     <ArrowRight className="size-3.5" aria-hidden="true" />
                   </button>
@@ -1236,7 +1236,7 @@ export function CarouselEditor({
                     disabled={doc.slides.length >= SLIDES_MAX}
                     onClick={() => handleAddSlide(safeActiveIdx)}
                     data-testid="carousel-insert-after"
-                    className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg bg-[#2E2E2E] px-2.5 text-[12px] font-semibold text-foreground hover:bg-[#3a3a3a] disabled:cursor-not-allowed disabled:opacity-40"
+                    className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg bg-[var(--pill)] px-2.5 text-[12px] font-semibold text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <Plus className="size-3.5" aria-hidden="true" /> Вставить после
                   </button>

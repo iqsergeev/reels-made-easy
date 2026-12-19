@@ -82,7 +82,7 @@ function PlatformBadges({ platforms }: { platforms: readonly PlanPlatform[] }) {
       {platforms.map((pl) => (
         <span
           key={pl}
-          className="inline-flex h-[18px] min-w-[22px] items-center justify-center rounded-[5px] border border-border bg-[#2E2E2E] px-1 text-[9px] font-bold leading-none text-white"
+          className="inline-flex h-[18px] min-w-[22px] items-center justify-center rounded-[5px] border border-border bg-[var(--pill)] px-1 text-[9px] font-bold leading-none text-foreground"
           title={PLATFORM_LABEL[pl]}
         >
           {PLATFORM_SHORT[pl]}
@@ -101,7 +101,7 @@ function StatusPill({
 }) {
   if (status === "published") {
     return (
-      <span className="inline-flex w-fit items-center rounded-full border border-border bg-[#2E2E2E] px-2 py-0.5 text-[10px] font-semibold text-white">
+      <span className="inline-flex w-fit items-center rounded-full border border-border bg-[var(--pill)] px-2 py-0.5 text-[10px] font-semibold text-foreground">
         {labels.published}
       </span>
     );
@@ -441,7 +441,7 @@ export function MediaPlan({
             <button
               type="button"
               onClick={() => onOpenDay(dayKey)}
-              className="inline-flex h-7 cursor-pointer items-center rounded-lg border border-border bg-[#2E2E2E] px-2.5 text-[11px] font-semibold text-white hover:bg-muted"
+              className="inline-flex h-7 cursor-pointer items-center rounded-lg border border-border bg-[var(--pill)] px-2.5 text-[11px] font-semibold text-foreground hover:bg-muted"
             >
               {m.openCard}
             </button>
@@ -475,7 +475,7 @@ export function MediaPlan({
     <section className="min-w-0" aria-label={m.feedTitle} data-testid="mediaplan-feed">
       <div className="rounded-2xl border border-border bg-card p-3">
         <div className="flex items-center gap-2.5 pb-2.5">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-[#2E2E2E] text-[13px] font-bold uppercase text-white">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-[var(--pill)] text-[13px] font-bold uppercase text-foreground">
             {(feedHandle || m.feedNoHandle).slice(0, 1)}
           </span>
           <div className="min-w-0">
@@ -1053,7 +1053,7 @@ export function MediaPlan({
                 return (
                   <div key={pl} className="min-w-0">
                     <div className="mb-1.5 flex items-center gap-2">
-                      <span className="inline-flex h-5 min-w-[24px] items-center justify-center rounded-[5px] border border-border bg-[#2E2E2E] px-1 text-[9px] font-bold text-white">
+                      <span className="inline-flex h-5 min-w-[24px] items-center justify-center rounded-[5px] border border-border bg-[var(--pill)] px-1 text-[9px] font-bold text-foreground">
                         {PLATFORM_SHORT[pl]}
                       </span>
                       <span className="text-[13px] font-semibold">{PLATFORM_LABEL[pl]}</span>
@@ -1108,7 +1108,7 @@ export function MediaPlan({
               {PLAN_PLATFORMS.map((pl) => (
                 <div key={pl} className="contents">
                   <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-[13px] font-semibold">
-                    <span className="inline-flex h-5 min-w-[24px] shrink-0 items-center justify-center rounded-[5px] border border-border bg-[#2E2E2E] px-1 text-[9px] font-bold text-white">
+                    <span className="inline-flex h-5 min-w-[24px] shrink-0 items-center justify-center rounded-[5px] border border-border bg-[var(--pill)] px-1 text-[9px] font-bold text-foreground">
                       {PLATFORM_SHORT[pl]}
                     </span>
                     <span className="truncate">{PLATFORM_LABEL[pl]}</span>

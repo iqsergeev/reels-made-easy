@@ -296,7 +296,7 @@ export function Yaping({
                 onClick={() => void generateDaily()}
                 disabled={dailyPending || recordingBusy}
                 variant="outline"
-                className="h-11 flex-1 rounded-full border-border bg-[#2E2E2E] text-foreground hover:bg-[#3a3a3a]"
+                className="h-11 flex-1 rounded-full border-border bg-[var(--pill)] text-foreground hover:bg-muted"
               >
                 <CalendarDays className="size-4" aria-hidden="true" />
                 {dailyPending ? t.dailyPending : t.dailyStart}
@@ -325,7 +325,7 @@ export function Yaping({
               variant="outline"
               onClick={() => void generateDaily()}
               disabled={dailyPending || pending}
-              className="h-12 w-full rounded-full border-border bg-[#2E2E2E] text-base font-semibold text-foreground hover:bg-[#3a3a3a] sm:w-auto sm:px-6"
+              className="h-12 w-full rounded-full border-border bg-[var(--pill)] text-base font-semibold text-foreground hover:bg-muted sm:w-auto sm:px-6"
             >
               <CalendarDays className="size-4" aria-hidden="true" />{dailyPending ? t.dailyPending : t.dailyStart}
             </Button>
