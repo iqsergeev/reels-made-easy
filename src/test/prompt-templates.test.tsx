@@ -29,10 +29,10 @@ afterEach(cleanup);
 const wrapRu = (node: React.ReactNode) => render(<LangProvider initialLang="ru" initialSource="saved">{node}</LangProvider>);
 
 describe("шаблоны промптов (1.524)", () => {
-  it("данные: 8 шаблонов, без длинного тире, без «вы» и без запрещённых брендов, все медиафайлы на месте", () => {
+  it("данные: шаблоны без длинного тире, без «вы» и без запрещённых брендов, все медиафайлы на месте", () => {
     for (const list of [VIDEO_TEMPLATES, IMAGE_TEMPLATES]) {
       expect(list.length).toBeGreaterThanOrEqual(6);
-      expect(list.length).toBeLessThanOrEqual(8);
+      expect(list.length).toBeLessThanOrEqual(16);
       const all = JSON.stringify(list);
       expect(all).not.toContain("\u2014");
       expect(all).not.toMatch(/\b[Вв]ы\b|[Вв]аш/);
@@ -43,7 +43,7 @@ describe("шаблоны промптов (1.524)", () => {
       expect(t.videoUrl).toMatch(/^\/templates\/video\/.+\.mp4$/);
       expect(t.posterUrl).toMatch(/^\/templates\/video\/.+\.jpg$/);
     }
-    expect(IMAGE_TEMPLATES).toHaveLength(8);
+    expect(IMAGE_TEMPLATES).toHaveLength(16);
     for (const t of IMAGE_TEMPLATES) {
       expect(t.imageUrl).toMatch(/^\/templates\/image\/.+\.(jpg|webp)$/);
       const filePath = path.join(process.cwd(), "public", t.imageUrl!);
@@ -130,7 +130,7 @@ describe("шаблоны промптов (1.524)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("Картинки: 8 живых карточек с превью-картинками, модалка с промптом и подстановка по кнопке", async () => {
+  it("Картинки: 16 живых карточек с превью-картинками, модалка с промптом и подстановка по кнопке", async () => {
     wrapRu(<ImageStudio />);
     const cards = screen.getAllByTestId("image-templates-card");
     const posters = screen.getAllByTestId("image-templates-poster") as HTMLImageElement[];
