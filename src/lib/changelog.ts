@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.536",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["Убрал лишний блок «Черновик из Памяти» с экрана генерации видео"],
+      en: ["Removed the extra «Draft from Memory» block from the video generation screen"],
+    },
+  },
+  {
     version: "1.535",
     date: "2026-12-19",
     bullets: {
