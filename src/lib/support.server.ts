@@ -8,6 +8,7 @@
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { HUMANIZER_SYSTEM_PROMPT_RU, humanizeRussianText } from "./text-humanizer.server";
 import {
   SUPPORT_ATTACHMENT_MAX_BYTES,
   SUPPORT_CATEGORIES,
@@ -73,6 +74,8 @@ const SUPPORT_SYSTEM_PROMPT = [
   "- severity: «high» (не работает вход/оплата/генерация/весь кабинет), «medium» (сломан конкретный экран, кнопка, экспорт), «low» (мелкий визуальный дефект или не баг).",
   "- summary: краткая суть обращения на русском до 120 символов (без длинного тире).",
   "- reply: готовый, полезный ответ пользователю. Если isObjectiveBug = true, обязательно скажи, что передал тикет команде на исправление, и если нужно - попроси уточнить детали или приложить скриншот.",
+  "",
+  HUMANIZER_SYSTEM_PROMPT_RU,
 ].join("\n");
 
 const CLASSIFICATION_SCHEMA: Record<string, unknown> = {
@@ -635,6 +638,15 @@ export async function listUserSupportMessages(userId: string): Promise<SupportMe
   }
 }
 
+function humanizeSupportClassification(
+  classification: SupportClassification,
+  lang: "ru" | "en" = "ru",
+): SupportClassification {
+  const reply = humanizeRussianText(classification.reply) || fallbackSupportReply(lang);
+  const summary = humanizeRussianText(classification.summary).slice(0, 200);
+  return { ...classification, reply, summary };
+}
+
 export async function generateSupportClassification(params: {
   text: string;
   hintKind?: SupportKind | undefined;
@@ -680,10 +692,13 @@ export async function generateSupportClassification(params: {
         kind: "support",
         requirePaid: false,
       });
-      return parseSupportClassification(raw, {
-        fallbackKind: params.hintKind,
-        lang: params.lang,
-      });
+      return humanizeSupportClassification(
+        parseSupportClassification(raw, {
+          fallbackKind: params.hintKind,
+          lang: params.lang,
+        }),
+        params.lang,
+      );
     }
 
     const { generateResponse } = await import("./ai-gateway.server");
@@ -712,10 +727,13 @@ export async function generateSupportClassification(params: {
       r.output_text ??
       r.output?.flatMap((o) => o.content ?? []).find((c) => c.type === "output_text")?.text ??
       "";
-    return parseSupportClassification(raw, {
-      fallbackKind: params.hintKind,
-      lang: params.lang,
-    });
+    return humanizeSupportClassification(
+      parseSupportClassification(raw, {
+        fallbackKind: params.hintKind,
+        lang: params.lang,
+      }),
+      params.lang,
+    );
   } catch (err) {
     console.warn("[support] AI reply failed", err instanceof Error ? err.message : "unknown");
     return {
