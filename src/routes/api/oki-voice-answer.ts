@@ -34,6 +34,8 @@ export const Route = createFileRoute("/api/oki-voice-answer")({
         const auth = await authorizeOkiVoiceRequest(request);
         const authMs = Date.now() - authAt;
         if (!auth.ok) return Response.json({ error: auth.error }, { status: auth.status });
+        const { userCanOkiVoice } = await import("@/lib/oki-voice-access.server");
+        if (!(await userCanOkiVoice(auth.userId))) return Response.json({ error: "subscription" }, { status: 403 });
 
         let parsed: z.infer<typeof bodySchema>;
         try {

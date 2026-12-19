@@ -11,7 +11,7 @@
  * правок), - возвращаем null, и загружается исходный файл.
  */
 
-export const BACKING_MAX_SEC = 10;
+export const BACKING_MAX_SEC = 15;
 export const BACKING_MIN_SEC = 6;
 
 type BoxRef = { type: string; start: number; size: number; header: number };
@@ -169,14 +169,23 @@ function setDuration(type: "mvhd" | "mdhd" | "tkhd", p: Uint8Array, value: numbe
 type TrackCut = {
   trak: Node;
   stbl: Node;
+  skipSamples: number;
+  skipChunks: number;
   keepSamples: number;
   keepChunks: number;
+  totalChunks: number;
   chunkOffsets: number[];
   chunkEnds: number[];
   mediaDuration: number;
   mediaTimescale: number;
   wideOffsets: boolean;
 };
+
+function cloneNode(n: Node): Node {
+  return n.children
+    ? { type: n.type, payload: n.payload, children: n.children.map(cloneNode) }
+    : { type: n.type, payload: n.payload.slice() };
+}
 
 /** Сколько сэмплов в каждом чанке по stsc. */
 function samplesPerChunk(stsc: number[], chunkCount: number): number[] {
@@ -235,8 +244,11 @@ function cutTrack(trak: Node, maxSec: number): TrackCut | null {
     return {
       trak,
       stbl,
+      skipSamples: 0,
+      skipChunks: 0,
       keepSamples: 0,
       keepChunks: 0,
+      totalChunks: chunkCount,
       chunkOffsets: [],
       chunkEnds: [],
       mediaDuration: 0,
@@ -261,8 +273,11 @@ function cutTrack(trak: Node, maxSec: number): TrackCut | null {
   return {
     trak,
     stbl,
+    skipSamples: 0,
+    skipChunks: 0,
     keepSamples: samples,
     keepChunks: chunks,
+    totalChunks: chunkCount,
     chunkOffsets: offsets.slice(0, chunks),
     chunkEnds: ends,
     mediaDuration: dur,
@@ -271,19 +286,141 @@ function cutTrack(trak: Node, maxSec: number): TrackCut | null {
   };
 }
 
-function truncateRuns(entries: number[], width: number, keep: number): number[] {
+function sliceRuns(entries: number[], width: number, skip: number, keep: number): number[] {
   const out: number[] = [];
-  let left = keep;
-  for (let i = 0; i < entries.length && left > 0; i += width) {
-    const n = Math.min(entries[i]!, left);
-    out.push(n, ...entries.slice(i + 1, i + width));
-    left -= n;
+  let skipped = 0;
+  let kept = 0;
+  for (let i = 0; i < entries.length && kept < keep; i += width) {
+    let n = entries[i]!;
+    const rest = entries.slice(i + 1, i + width);
+    if (skipped < skip) {
+      const drop = Math.min(n, skip - skipped);
+      n -= drop;
+      skipped += drop;
+    }
+    if (n <= 0) continue;
+    const take = Math.min(n, keep - kept);
+    out.push(take, ...rest);
+    kept += take;
   }
   return out;
 }
 
+function cutTrackRange(trak: Node, startSec: number, endSec: number): TrackCut | null {
+  const mdia = child(trak, "mdia");
+  const mdhd = child(mdia, "mdhd");
+  const stbl = child(child(mdia, "minf"), "stbl");
+  if (!mdhd || !stbl) return null;
+  for (const bad of ["stz2", "saiz", "saio", "senc", "subs"]) if (child(stbl, bad)) return null;
+  const stts = child(stbl, "stts");
+  const stsz = child(stbl, "stsz");
+  const stsc = child(stbl, "stsc");
+  const stco = child(stbl, "stco") ?? child(stbl, "co64");
+  if (!stts || !stsz || !stsc || !stco) return null;
+  const ts = timescaleOf("mdhd", mdhd.payload);
+  if (!ts) return null;
+  const startLimit = Math.max(0, startSec) * ts;
+  const endLimit = Math.max(startSec, endSec) * ts;
+
+  const sttsE = readEntries(stts.payload, 2);
+  const deltas: number[] = [];
+  for (let i = 0; i < sttsE.length; i += 2) {
+    if (deltas.length + sttsE[i]! > 5_000_000) return null;
+    for (let k = 0; k < sttsE[i]!; k++) deltas.push(sttsE[i + 1]!);
+  }
+  const szv = view(stsz.payload);
+  const fixed = szv.getUint32(4);
+  const total = szv.getUint32(8);
+  if (total !== deltas.length) return null;
+  const sizes: number[] = [];
+  if (!fixed && 12 + total * 4 > stsz.payload.length) return null;
+  for (let i = 0; i < total; i++) sizes.push(fixed || szv.getUint32(12 + i * 4));
+
+  const wide = stco.type === "co64";
+  const cv = view(stco.payload);
+  const chunkCount = cv.getUint32(4);
+  const offsets: number[] = [];
+  for (let i = 0; i < chunkCount; i++)
+    offsets.push(wide ? Number(cv.getBigUint64(8 + i * 8)) : cv.getUint32(8 + i * 4));
+  const per = samplesPerChunk(readEntries(stsc.payload, 3), chunkCount);
+  if (per.length !== chunkCount || per.reduce((a, b) => a + b, 0) !== total) return null;
+
+  let t = 0;
+  let skip = 0;
+  while (skip < total && t < startLimit) t += deltas[skip++]!;
+  const stss = child(stbl, "stss");
+  if (stss && skip > 0 && skip < total) {
+    const keys = readEntries(stss.payload, 1);
+    const sync = keys.filter((n) => n <= skip).pop();
+    if (sync && sync >= 1) {
+      skip = sync - 1;
+      t = 0;
+      for (let i = 0; i < skip; i++) t += deltas[i]!;
+    }
+  }
+  let need = skip;
+  while (need < total && t < endLimit) t += deltas[need++]!;
+  if (need <= skip) {
+    return {
+      trak,
+      stbl,
+      skipSamples: skip,
+      skipChunks: 0,
+      keepSamples: 0,
+      keepChunks: 0,
+      totalChunks: chunkCount,
+      chunkOffsets: [],
+      chunkEnds: [],
+      mediaDuration: 0,
+      mediaTimescale: ts,
+      wideOffsets: wide,
+    };
+  }
+
+  let samples = 0;
+  let chunks = 0;
+  let skipChunks = 0;
+  while (chunks < chunkCount && samples < skip) {
+    samples += per[chunks]!;
+    chunks++;
+  }
+  skipChunks = chunks;
+  skip = samples;
+  const chunkOffsets: number[] = [];
+  const ends: number[] = [];
+  let s = skip;
+  let keptSamples = 0;
+  let keptChunks = 0;
+  while (chunks < chunkCount && skip + keptSamples < need) {
+    let bytes = 0;
+    for (let k = 0; k < per[chunks]!; k++) bytes += sizes[s++]!;
+    chunkOffsets.push(offsets[chunks]!);
+    ends.push(offsets[chunks]! + bytes);
+    keptSamples += per[chunks]!;
+    keptChunks++;
+    chunks++;
+  }
+  let dur = 0;
+  for (let i = 0; i < keptSamples; i++) dur += deltas[skip + i]!;
+  return {
+    trak,
+    stbl,
+    skipSamples: skip,
+    skipChunks,
+    keepSamples: keptSamples,
+    keepChunks: keptChunks,
+    totalChunks: chunkCount,
+    chunkOffsets,
+    chunkEnds: ends,
+    mediaDuration: dur,
+    mediaTimescale: ts,
+    wideOffsets: wide,
+  };
+}
+
 function rewriteTables(cut: TrackCut, delta: number): void {
   const stbl = cut.stbl;
+  const skip = cut.skipSamples;
   const keep = cut.keepSamples;
   stbl.children = stbl.children!.map((c) => {
     const p = c.payload;
@@ -294,7 +431,7 @@ function rewriteTables(cut: TrackCut, delta: number): void {
     switch (c.type) {
       case "stts":
       case "ctts":
-        return head(u32List(truncateRuns(readEntries(p, 2), 2, keep), 2));
+        return head(u32List(sliceRuns(readEntries(p, 2), 2, skip, keep), 2));
       case "stsz": {
         const dv = view(p);
         const fixed = dv.getUint32(4);
@@ -302,24 +439,23 @@ function rewriteTables(cut: TrackCut, delta: number): void {
         const bv = view(body);
         bv.setUint32(0, fixed);
         bv.setUint32(4, keep);
-        if (!fixed) body.set(p.subarray(12, 12 + keep * 4), 8);
+        if (!fixed) body.set(p.subarray(12 + skip * 4, 12 + (skip + keep) * 4), 8);
         return head(body);
       }
       case "stss":
       case "stps":
-        return head(u32List(readEntries(p, 1).filter((n) => n <= keep)));
-      case "sdtp":
-        return { type: c.type, payload: p.slice(0, 4 + keep) };
-      case "stsc":
         return head(
-          u32List(
-            readEntries(p, 3).reduce<number[]>((acc, v, i, all) => {
-              if (i % 3 === 0 && v <= cut.keepChunks) acc.push(v, all[i + 1]!, all[i + 2]!);
-              return acc;
-            }, []),
-            3,
-          ),
+          u32List(readEntries(p, 1).filter((n) => n > skip && n <= skip + keep).map((n) => n - skip)),
         );
+      case "sdtp":
+        return { type: c.type, payload: Uint8Array.from([p[0]!, p[1]!, p[2]!, p[3]!, ...p.slice(4 + skip, 4 + skip + keep)]) };
+      case "stsc": {
+        const per = samplesPerChunk(readEntries(p, 3), cut.totalChunks);
+        const kept = per.slice(cut.skipChunks, cut.skipChunks + cut.keepChunks);
+        const entries: number[] = [];
+        kept.forEach((n, i) => entries.push(i + 1, n, 1));
+        return head(u32List(entries, 3));
+      }
       case "stco":
         return head(u32List(cut.chunkOffsets.map((o) => o + delta)));
       case "co64": {
@@ -337,7 +473,7 @@ function rewriteTables(cut: TrackCut, delta: number): void {
         const n = dv.getUint32(4 + pre);
         const pairs: number[] = [];
         for (let i = 0; i < n * 2; i++) pairs.push(dv.getUint32(8 + pre + i * 4));
-        const kept = truncateRuns(pairs, 2, keep);
+        const kept = sliceRuns(pairs, 2, skip, keep);
         const body = new Uint8Array(pre + 4 + kept.length * 4);
         body.set(p.subarray(4, 4 + pre), 0);
         view(body).setUint32(pre, kept.length / 2);
@@ -406,6 +542,17 @@ export async function mp4DurationSec(blob: Blob): Promise<number | null> {
  * длиннее maxSec (обычно на доли секунды).
  */
 export async function trimMp4(blob: Blob, maxSec = BACKING_MAX_SEC): Promise<TrimResult | null> {
+  const duration = await mp4DurationSec(blob);
+  if (duration == null || !(duration > maxSec + 0.5)) return null;
+  return sliceMp4(blob, 0, maxSec);
+}
+
+/**
+ * Кусок MP4/MOV с startSec до endSec, без перекодирования.
+ * null - не умеем разобрать файл. Нарезка идёт по целым чанкам, поэтому края
+ * могут чуть съехать.
+ */
+export async function sliceMp4(blob: Blob, startSec: number, endSec: number): Promise<TrimResult | null> {
   try {
     const boxes = await topLevelBoxes(blob);
     if (!boxes) return null;
@@ -423,24 +570,24 @@ export async function trimMp4(blob: Blob, maxSec = BACKING_MAX_SEC): Promise<Tri
     );
     const children = parseChildren(moovBody);
     if (!children) return null;
-    const moov: Node = { type: "moov", payload: moovBody, children };
+    const moov: Node = { type: "moov", payload: moovBody, children: children.map(cloneNode) };
     const mvhd = child(moov, "mvhd");
-    if (!mvhd || children.some((c) => c.type === "mvex")) return null;
+    if (!mvhd || moov.children!.some((c) => c.type === "mvex")) return null;
     const movieTs = timescaleOf("mvhd", mvhd.payload);
     if (!movieTs) return null;
     const originalSec = getDuration("mvhd", mvhd.payload) / movieTs;
-    if (!(originalSec > maxSec + 0.5)) return null;
+    if (!(endSec > startSec) || startSec >= originalSec) return null;
 
     const cuts: TrackCut[] = [];
-    for (const trak of children.filter((c) => c.type === "trak")) {
-      const cut = cutTrack(trak, maxSec);
+    for (const trak of moov.children!.filter((c) => c.type === "trak")) {
+      const cut = startSec <= 0.05 ? cutTrack(trak, endSec) : cutTrackRange(trak, startSec, endSec);
       if (!cut) return null;
       cuts.push(cut);
     }
     const kept = cuts.filter((c) => c.keepSamples > 0);
     if (!kept.length) return null;
     // Пустые дорожки (например, метаданные, которые начинаются позже) убираем.
-    moov.children = children.filter((c) => c.type !== "trak" || kept.some((k) => k.trak === c));
+    moov.children = moov.children!.filter((c) => c.type !== "trak" || kept.some((k) => k.trak === c));
 
     const rangeStart = Math.min(...kept.flatMap((k) => k.chunkOffsets));
     const rangeEnd = Math.max(...kept.flatMap((k) => k.chunkEnds));

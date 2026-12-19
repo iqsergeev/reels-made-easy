@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.566",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "На бесплатной версии OKI встречает с лицом и коротко объясняет, с чего начать",
+        "Длинное видео само режется на подложки до 15 секунд, в кабинете видно, сколько бесплатных подложек осталось",
+        "Голос OKI открывается с платной подпиской, текстом можно пользоваться сразу",
+      ],
+      en: [
+        "On the free version OKI greets you with a face and a short start",
+        "A long clip is split into backgrounds of up to 15 seconds, and the cabinet shows how many free backgrounds are left",
+        "OKI voice opens with a paid subscription; text chat works right away",
+      ],
+    },
+  },
+  {
     version: "1.565",
     date: "2026-12-19",
     bullets: {

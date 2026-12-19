@@ -314,12 +314,10 @@ describe("«Подписка»", () => {
 describe("Studio gates to profile settings", () => {
   it("demo-ended screen sends to the plan section instead of showing plan cards", () => {
     const onOpenPlan = vi.fn();
-    wrap(<DemoPaywall onOpenPlan={onOpenPlan} />);
-    expect(screen.queryByLabelText("paywall-card")).toBeNull();
-    expect(screen.getByText("Условия «Базового» можно посмотреть в разделе «Подписка» в меню.")).toBeInTheDocument();
-    expect(screen.queryByText(/в чате/)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Посмотреть подписку/ }));
-    expect(onOpenPlan).toHaveBeenCalledTimes(1);
+    wrap(<DemoPaywall remaining={0} onOpenPlan={onOpenPlan} />);
+    expect(screen.getByTestId("oki-free-start")).toBeInTheDocument();
+    expect(screen.getByTestId("oki-free-start-face")).toBeInTheDocument();
+    expect(screen.getByTestId("oki-free-remaining")).toHaveTextContent("осталось 0 из 5");
   });
 
   function ready(props: Partial<React.ComponentProps<typeof BatchReady>>) {

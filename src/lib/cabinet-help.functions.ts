@@ -187,8 +187,11 @@ export async function answerHelp(
   const productDraft = data.context.section === "chat" ? localProductHookAnswer(data.question) : null;
   if (productDraft) return { ok: true, intent: "help", answer: productDraft };
   // Серверная заглушка: проверка подписки и ключа ИИ ДО любого обращения к модели (экономит токены).
-  const blocked = await (await import("./oki-gate.server")).checkOkiAccess(userId);
+  const blocked = await (await import("./oki-gate.server")).checkOkiAccess(userId, undefined, Boolean(data.voice));
   if (blocked) return { ok: false, error: okiBlockText(blocked, questionLang(data.question)), blocked };
+  if (data.voice && !(await (await import("./oki-voice-access.server")).userCanOkiVoice(userId))) {
+    return { ok: false, error: okiBlockText("subscription", questionLang(data.question)), blocked: "subscription" };
+  }
   if (!data.voice && data.context.section === "chat") {
     const { okiTextMode } = await import("./oki-text-mode.server");
     if (okiTextMode() === "unavailable") {
@@ -448,7 +451,11 @@ export async function streamAnswerHelpVoice(
     emit({ type: "done", ok: true, intent: "help", answer: start });
     return;
   }
-  const blockedVoice = await (await import("./oki-gate.server")).checkOkiAccess(userId);
+  const blockedVoice = await (await import("./oki-gate.server")).checkOkiAccess(userId, undefined, true);
+  if (!blockedVoice && !(await (await import("./oki-voice-access.server")).userCanOkiVoice(userId))) {
+    emit({ type: "done", ok: false, error: okiBlockText("subscription", questionLang(data.question)), blocked: "subscription" });
+    return;
+  }
   if (blockedVoice) {
     emit({ type: "done", ok: false, error: okiBlockText(blockedVoice, questionLang(data.question)), blocked: blockedVoice });
     return;

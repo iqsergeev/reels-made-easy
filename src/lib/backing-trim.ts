@@ -1,12 +1,14 @@
 /**
- * Подложка перед загрузкой: длиннее 10 секунд - оставляем первые 10 (src/lib/mp4-trim.ts),
- * чтобы не хранить на сервере лишнее. Обрезка без перекодирования и только если браузер
- * потом читает файл; любая неудача - грузим исходник как есть.
+ * Подложка перед загрузкой: длиннее 15 секунд режем на куски до 15 секунд
+ * (src/lib/backing-split.ts), без перекодирования. Короткий ролик не трогаем.
+ * Любая неудача нарезки - грузим исходник как есть, без ошибки загрузки.
  */
 import { BACKING_MAX_SEC, BACKING_MIN_SEC, mp4DurationSec, trimMp4 } from "./mp4-trim";
+import { splitBackingFile, type SplitBackingResult } from "./backing-split";
 import { probeVideoDuration } from "./video-preview";
 
 export { BACKING_MAX_SEC, BACKING_MIN_SEC };
+export { splitBackingFile, planBackingSegments, splitProgressText, splitResultText } from "./backing-split";
 
 export type PreparedBacking = { file: File; durationSec: number | null; trimmed: boolean };
 
@@ -25,13 +27,20 @@ export async function prepareBackingFile(
       lastModified: file.lastModified,
     });
     const check = await probe(trimmed);
-    // Браузер не прочитал обрезанный файл или длительность не та - не рискуем.
     if (check !== "error" && (check === null || check <= BACKING_MAX_SEC + 2)) {
       return { file: trimmed, durationSec: cut.durationSec, trimmed: true };
     }
   }
   const duration = await mp4DurationSec(file);
   return { file, durationSec: duration, trimmed: false };
+}
+
+/** Нарезка длинной подложки на куски до 15 секунд. */
+export async function prepareBackingFiles(
+  file: File,
+  opts: { maxParts?: number; probe?: Probe } = {},
+): Promise<SplitBackingResult> {
+  return splitBackingFile(file, opts);
 }
 
 /** Мягкое предупреждение: короче 6 секунд ролик получится коротким, но загрузку не блокируем. */

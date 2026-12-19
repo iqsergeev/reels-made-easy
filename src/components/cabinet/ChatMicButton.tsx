@@ -52,12 +52,16 @@ export function ChatMicButton({
   onChange,
   onInserted,
   disabled,
+  locked = false,
+  lockHint,
   className,
 }: {
   value: string;
   onChange: (next: string) => void;
   onInserted?: () => void;
   disabled?: boolean;
+  locked?: boolean;
+  lockHint?: string;
   className?: string;
 }) {
   const t = useT();
@@ -283,6 +287,10 @@ export function ChatMicButton({
       : (notice ?? browserNotice ?? hint);
 
   function toggle() {
+    if (locked) {
+      setNotice(lockHint ?? "В платной подписке я говорю с тобой голосом");
+      return;
+    }
     if (processing || (disabled && !capturing)) return;
     if (browserActive) {
       browser.stop();
@@ -325,8 +333,12 @@ export function ChatMicButton({
         onClick={toggle}
         disabled={processing || (disabled && !capturing)}
         aria-pressed={capturing}
+        aria-disabled={locked || undefined}
+        data-locked={locked ? "true" : undefined}
         aria-label={
-          capturing
+          locked
+            ? (lockHint ?? "В платной подписке я говорю с тобой голосом")
+            : capturing
             ? t.chatFlow.voiceStop
             : processing
               ? V.thinking
@@ -335,7 +347,9 @@ export function ChatMicButton({
                 : t.chatFlow.voiceStart
         }
         title={
-          capturing ? t.chatFlow.voiceStop : browser.available ? copy.browserNote : copy.afterStop
+          locked
+            ? (lockHint ?? "В платной подписке я говорю с тобой голосом")
+            : capturing ? t.chatFlow.voiceStop : browser.available ? copy.browserNote : copy.afterStop
         }
         className={cn(
           COMPOSER_BTN,

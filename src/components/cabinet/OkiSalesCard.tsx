@@ -83,7 +83,7 @@ export function OkiSalesCard({
       return;
     }
     // Не больше одной инициативы OKI за сессию: если уже был вопрос про обратную связь, про платное молчим.
-    if (!claimInitiative(ctx.userId, "sales")) {
+    if (point !== "free-start" && point !== "limit" && !claimInitiative(ctx.userId, "sales")) {
       mem.current = { key, value: stored };
       return;
     }

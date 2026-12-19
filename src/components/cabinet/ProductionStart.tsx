@@ -22,6 +22,8 @@ import {
   type ProductionTemplatePick,
 } from "./ProductionTemplateHub";
 import type { ChatAccount } from "@/lib/chat-account";
+import { BasicUpgradeHint, FreeBackingCounter } from "./FreeBackingCounter";
+import { OkiFreeStart } from "./OkiFreeStart";
 
 export type { ProductionTemplatePick };
 
@@ -95,9 +97,11 @@ export function ProductionKindsGrid({
   waiting = 0,
   legacyAccess = false,
   yapingAccess = false,
+  freeTier = false,
 }: {
   legacyAccess?: boolean;
   yapingAccess?: boolean;
+  freeTier?: boolean;
   onPick: (kind: ProductionKind) => void;
   onPickTemplate?: ((pick: ProductionTemplatePick) => void) | undefined;
   /** Сколько роликов «Видео с подложкой» ждут проверки. */
@@ -209,7 +213,7 @@ export function ProductionKindsGrid({
                   {!open && (
                     <span className="absolute right-0 bottom-0 inline-flex items-center gap-1 rounded-full bg-background/90 px-1.5 py-0.5 text-[10px] font-semibold text-foreground">
                       <Lock className="size-2.5" aria-hidden="true" />
-                      {t.subscriptionPage.launch.later}
+                      {freeTier ? "По подписке" : t.subscriptionPage.launch.later}
                     </span>
                   )}
                 </span>
@@ -261,7 +265,7 @@ export function ProductionKindsGrid({
                   {!open && (
                     <span className="absolute right-0 bottom-0 inline-flex items-center gap-1 rounded-full bg-background/90 px-1.5 py-0.5 text-[10px] font-semibold text-foreground">
                       <Lock className="size-2.5" aria-hidden="true" />
-                      {t.subscriptionPage.launch.later}
+                      {freeTier ? "По подписке" : t.subscriptionPage.launch.later}
                     </span>
                   )}
                 </span>
@@ -293,9 +297,15 @@ export function ProductionStart({
   onOpenMediaplan,
   legacyAccess = false,
   yapingAccess = false,
+  freeRemaining,
+  basicPlan = false,
+  onOpenPlan,
 }: {
   legacyAccess?: boolean;
   yapingAccess?: boolean;
+  freeRemaining?: number | undefined;
+  basicPlan?: boolean;
+  onOpenPlan?: (() => void) | undefined;
   /** Сколько подтверждённых роликов в готовом контенте (без генераций). */
   readyItems: number;
   waiting?: number;
@@ -324,12 +334,20 @@ export function ProductionStart({
   return (
     <div className="w-full min-w-0" data-testid="production-tab">
       <MyContentHeader active="production" onPick={onPickTab} readyCount={readyItems + visible.length} onOpenMediaplan={onOpenMediaplan} />
+      {typeof freeRemaining === "number" && onOpenPlan && (
+        <>
+          <OkiFreeStart remaining={freeRemaining} onOpenPlan={onOpenPlan} className="mt-4" />
+          <FreeBackingCounter remaining={freeRemaining} onOpenPlan={onOpenPlan} />
+        </>
+      )}
+      {basicPlan && <BasicUpgradeHint />}
       <ProductionKindsGrid
         onPick={onPickKind}
         onPickTemplate={onPickTemplate}
         waiting={waiting ?? 0}
         legacyAccess={legacyAccess}
         yapingAccess={yapingAccess}
+        freeTier={typeof freeRemaining === "number"}
       />
     </div>
   );
