@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { CarouselStyleTemplate } from "@/lib/carousel-style-templates";
 import { toast } from "sonner";
 import { Check, Copy, Download, Eye, FileDown, FolderDown, Loader2, Pencil, Send } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -102,9 +103,14 @@ function useTicker(on: boolean, max: number, ms: number) {
  * подбор материала и план слайдов с быстрыми ответами -> сборка -> сетка слайдов 4:5 с «Скачать» и «Редактировать»,
  * подпись к посту, архив и PDF. Готовая карусель сохраняется в «Готовый контент».
  */
-export function CarouselEditor({ onOpenReady, authorAccounts = [] }: {
+export function CarouselEditor({
+  onOpenReady,
+  authorAccounts = [],
+  initialTemplate = null,
+}: {
   onOpenReady: () => void;
   authorAccounts?: readonly ChatAccount[];
+  initialTemplate?: CarouselStyleTemplate | null;
 }) {
   const { lang } = useLang();
   const [phase, setPhase] = useState<Phase>("templates");
@@ -157,6 +163,42 @@ export function CarouselEditor({ onOpenReady, authorAccounts = [] }: {
   }, [msgs.length, phase, q]);
 
   const say = (m: Msg) => setMsgs((list) => [...list, m]);
+
+  const appliedInitialRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!initialTemplate) {
+      appliedInitialRef.current = null;
+      return;
+    }
+    if (appliedInitialRef.current === initialTemplate.id) return;
+    appliedInitialRef.current = initialTemplate.id;
+    const l = lang === "en" ? "en" : "ru";
+    const promptText = initialTemplate.prompt[l];
+    setDesign({ palette: initialTemplate.palette, font: initialTemplate.font });
+    setA((x) => ({
+      ...x,
+      angle: initialTemplate.angle,
+      slidesCount: initialTemplate.slidesCount,
+      topic: promptText,
+    }));
+    setInput(promptText);
+    setMsgs([
+      {
+        from: "me",
+        text: (l === "en" ? "Create a carousel in style «" : "Сделай карусель в стиле «") + initialTemplate.title[l] + "»",
+      },
+      {
+        from: "agent",
+        text:
+          l === "en"
+            ? "I pre-filled the topic, palette and font for this style. Edit the topic below if you want and click Next."
+            : "Подставил тему, палитру и шрифт этого стиля. Поправь тему ниже, если нужно, и нажми «Дальше».",
+      },
+    ]);
+    setQ(0);
+    setPhase("asking");
+    window.scrollTo({ top: 0 });
+  }, [initialTemplate, lang]);
 
   const start = (tpl: (typeof CAROUSEL_TEMPLATES)[number]) => {
     setA((x) => ({ ...x, angle: tpl.angle }));

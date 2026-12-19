@@ -419,10 +419,12 @@ export function VideoStudio({
   authorAccounts = [],
   conversationId = null,
   onConversationIdChange,
+  initialTemplate = null,
 }: {
   authorAccounts?: readonly ChatAccount[];
   conversationId?: string | null;
   onConversationIdChange?: ((id: string | null) => void) | undefined;
+  initialTemplate?: PromptTemplate | null;
 }) {
   const c = useCopy();
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -482,6 +484,17 @@ export function VideoStudio({
     presetRef.current = { aspect: tpl.aspect, ...(tpl.duration ? { duration: tpl.duration } : {}) };
     prefillPrompt(tpl.prompt[c === videoStudioEn ? "en" : "ru"]);
   };
+
+  const appliedInitialRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!initialTemplate) {
+      appliedInitialRef.current = null;
+      return;
+    }
+    if (appliedInitialRef.current === initialTemplate.id) return;
+    appliedInitialRef.current = initialTemplate.id;
+    pickTemplate(initialTemplate);
+  }, [initialTemplate]);
 
   useEffect(() => {
     if (!conversationId) {
