@@ -66,7 +66,6 @@ it("показывает план выбранного аккаунта и со�
       />
     </LangProvider>,
   );
-  fireEvent.click(screen.getByTestId("carousel-template-edu"));
   for (let i = 0; i < 6; i++) fireEvent.click(screen.getByTestId("carousel-skip"));
   expect(screen.getByTestId("production-author-account")).toHaveValue("");
   fireEvent.change(screen.getByTestId("production-author-account"), { target: { value: "a2" } });
@@ -103,4 +102,16 @@ it("показывает план выбранного аккаунта и со�
   expect(doc.caption).toBe("Моя готовая подпись");
   expect(mocks.backgrounds).not.toHaveBeenCalled();
   expect(screen.getByTestId("carousel-result")).toBeInTheDocument();
+});
+
+it("Карусели: при входе нет дублирующих шаблонов и галереи стилей - сразу чат генерации с темой", () => {
+  render(
+    <LangProvider initialLang="ru" initialSource="saved">
+      <CarouselEditor onOpenReady={vi.fn()} authorAccounts={[]} />
+    </LangProvider>,
+  );
+  expect(screen.queryByTestId("carousel-templates")).toBeNull();
+  expect(screen.queryAllByTestId(/^carousel-template-/)).toHaveLength(0);
+  expect(screen.getByTestId("carousel-chat")).toBeTruthy();
+  expect(screen.getByTestId("carousel-topic-input")).toBeTruthy();
 });

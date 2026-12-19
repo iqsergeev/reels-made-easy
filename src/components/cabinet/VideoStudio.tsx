@@ -15,8 +15,7 @@ import { expandVideoPrompt } from "@/lib/video-studio.functions";
 import { loadVideoStudioConversation, saveVideoStudioConversation } from "@/lib/oki-conversations.functions";
 import { notifyOkiConversationChanged } from "@/lib/chat-session";
 import type { VideoChatEntry, VideoChatGenerationStatus } from "@/lib/video-chat-turns";
-import { VIDEO_TEMPLATES, type PromptTemplate } from "@/lib/prompt-templates";
-import { PromptTemplates } from "./PromptTemplates";
+import type { PromptTemplate } from "@/lib/prompt-templates";
 import {
   clampVideoSettings,
   defaultVideoSettings,
@@ -749,17 +748,6 @@ export function VideoStudio({
             ))}
           </>
         )}
-        <div className="mb-2">
-          <PromptTemplates
-            key={visibleEntries.length === 0 ? "empty" : "busy"}
-            templates={VIDEO_TEMPLATES}
-            lang={c === videoStudioEn ? "en" : "ru"}
-            defaultOpen={visibleEntries.length === 0}
-            onPick={pickTemplate}
-            sec={c.sec}
-            testId="video-templates"
-          />
-        </div>
         <div ref={endRef} />
       </div>
       <div className="sticky bottom-0 z-30 -mx-1 mt-auto bg-gradient-to-t from-background from-70% to-transparent px-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3" data-testid="video-composer-dock">

@@ -62,7 +62,7 @@ describe("шаблоны промптов (1.524)", () => {
     const playSpy = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
     const pauseSpy = vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
     try {
-      wrapRu(<VideoStudio />);
+      wrapRu(<PromptTemplates templates={VIDEO_TEMPLATES} lang="ru" defaultOpen onPick={vi.fn()} testId="video-templates" />);
       const cards = screen.getAllByTestId("video-templates-card");
       const videos = screen.getAllByTestId("video-templates-video") as HTMLVideoElement[];
       expect(cards).toHaveLength(VIDEO_TEMPLATES.length);
@@ -85,33 +85,15 @@ describe("шаблоны промптов (1.524)", () => {
     }
   });
 
-  it("Видео: клик открывает модалку с промптом и форматом, «Использовать шаблон» подставляет и закрывает", async () => {
+  it("Видео: внутри экрана генерации нет дублирующей галереи шаблонов, поле ввода на месте", () => {
     wrapRu(<VideoStudio />);
-    const cards = screen.getAllByTestId("video-templates-card");
-    const tpl = VIDEO_TEMPLATES[0]!;
-    fireEvent.click(cards.find((c) => c.getAttribute("data-template") === tpl.id)!);
-    const dialog = screen.getByRole("dialog");
-    expect(screen.getByTestId("video-templates-modal-prompt").textContent).toBe(tpl.prompt.ru);
-    const fmt = screen.getByTestId("video-templates-modal-format").textContent!;
-    expect(fmt).toContain(formatDimensions(tpl.aspect));
-    expect(fmt).toMatch(/\d+×\d+/);
-    expect(dialog.textContent).toContain("Скопировать промпт");
-    expect(screen.getByTestId("video-templates-modal-video").getAttribute("src")).toBe(tpl.videoUrl);
-    // промпт ещё не подставлен
-    expect((screen.getByTestId("video-composer-input") as HTMLTextAreaElement).value).toBe("");
-
-    fireEvent.click(screen.getByText("Использовать шаблон"));
-    expect(screen.queryByRole("dialog")).toBeNull();
-    const input = screen.getByTestId("video-composer-input") as HTMLTextAreaElement;
-    expect(input.value).toBe(tpl.prompt.ru);
-    await waitFor(() => expect(document.activeElement).toBe(input));
-    fireEvent.submit(screen.getByTestId("video-composer"));
-    await waitFor(() => expect(expand).toHaveBeenCalled());
-    expect(expand.mock.calls[0]![0]).toMatchObject({ data: { duration: tpl.duration, aspect: tpl.aspect } });
+    expect(screen.queryByTestId("video-templates")).toBeNull();
+    expect(screen.queryAllByTestId("video-templates-card")).toHaveLength(0);
+    expect(screen.getByTestId("video-composer-input")).toBeTruthy();
   });
 
   it("модалка закрывается по Escape, крестику и клику по фону", () => {
-    wrapRu(<VideoStudio />);
+    wrapRu(<PromptTemplates templates={VIDEO_TEMPLATES} lang="ru" defaultOpen onPick={vi.fn()} testId="video-templates" />);
     const open = () => fireEvent.click(screen.getAllByTestId("video-templates-card")[0]!);
     open();
     fireEvent.keyDown(window, { key: "Escape" });
@@ -136,30 +118,11 @@ describe("шаблоны промптов (1.524)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("Картинки: 16 живых карточек с превью-картинками, модалка с промптом и подстановка по кнопке", async () => {
+  it("Картинки: внутри экрана генерации нет дублирующей галереи шаблонов, поле ввода и отправка на месте", () => {
     wrapRu(<ImageStudio />);
-    const cards = screen.getAllByTestId("image-templates-card");
-    const posters = screen.getAllByTestId("image-templates-poster") as HTMLImageElement[];
-
-    expect(cards).toHaveLength(IMAGE_TEMPLATES.length);
-    expect(posters).toHaveLength(IMAGE_TEMPLATES.length);
-    expect(posters[0]!.getAttribute("src")).toBe(IMAGE_TEMPLATES[0]!.imageUrl);
-
-    const tpl = IMAGE_TEMPLATES.find((t) => t.id === "brand-product")!;
-    fireEvent.click(cards.find((c) => c.getAttribute("data-template") === tpl.id)!);
-
-    const modal = screen.getByTestId("image-templates-modal");
-    expect(modal.textContent).toContain(tpl.title.ru);
-    expect(modal.textContent).toContain(tpl.prompt.ru);
-    expect(modal.textContent).toContain(tpl.aspect);
-
-    fireEvent.click(screen.getByTestId("image-templates-modal-use"));
-    expect(screen.queryByTestId("image-templates-modal")).toBeNull();
-
-    const input = screen.getByTestId("studio-input") as HTMLTextAreaElement;
-    expect(input.value).toBe(tpl.prompt.ru);
-    await waitFor(() => expect(document.activeElement).toBe(input));
-    fireEvent.click(screen.getByTestId("studio-send"));
-    await waitFor(() => expect(screen.getByTestId("studio-chip-aspect").textContent).toContain(tpl.aspect));
+    expect(screen.queryByTestId("image-templates")).toBeNull();
+    expect(screen.queryAllByTestId("image-templates-card")).toHaveLength(0);
+    expect(screen.getByTestId("studio-input")).toBeTruthy();
+    expect(screen.getByTestId("studio-send")).toBeTruthy();
   });
 });
