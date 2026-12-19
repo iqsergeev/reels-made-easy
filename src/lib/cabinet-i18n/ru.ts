@@ -604,6 +604,7 @@ export const ru = {
     hintDismiss: "Скрыть подсказку",
     hintLater: "Не сейчас",
     hintChipsLabel: "Что сделать дальше",
+    nextStepsLabel: "Следующие шаги",
     modelPicker: {
       label: "Модель ИИ",
       loading: "Проверяю модель",

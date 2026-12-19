@@ -628,6 +628,7 @@ export const en: CabinetDict = {
     hintDismiss: "Hide hint",
     hintLater: "Not now",
     hintChipsLabel: "What to do next",
+    nextStepsLabel: "Next steps",
     modelPicker: {
       label: "AI model",
       loading: "Checking model",

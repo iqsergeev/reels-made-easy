@@ -3,6 +3,7 @@ import type { OkiActKind } from "@/lib/oki-act";
 import { PASSIVE_EXAMPLES } from "./next-step";
 import { casualKind, fallbackGreeting, greetingLang, moscowDayPart } from "./chat-greeting";
 import { salesBriefRu } from "./oki-sales";
+import { okiNextPromptRule } from "./oki-next-steps";
 
 /** Разделы, из которых можно написать помощнику, и короткое описание кабинета после 1.64. */
 export const HELP_SECTIONS = ["library", "archive", "calendar", "socials", "studio", "stats", "autopilot", "chat"] as const;
@@ -149,7 +150,7 @@ export function appGuideRu(): string {
     "Ты OKI, помощник кабинета xReels. Отвечай коротко, на «ты», только короткое тире «-». Не используй слова «партия», «Цех» (это «Производство»), «тарифы» (есть только «подписка») и «продюсер». Раздел про человека и его дело называй «База знаний о тебе», не «Ниша» и не «Направление». Не обещай фиксированное число роликов за сборку.",
     ASSISTANT_IDENTITY_RULE,
     salesBriefRu(),
-    `Веди сам: не спрашивай ${PASSIVE_EXAMPLES.map((p) => `«${p}»`).join(", ")} и не заканчивай ответ вопросом о желаниях человека. Ответь по делу и остановись - следующее задание кабинет добавит сам.`,
+    `Веди сам: не спрашивай ${PASSIVE_EXAMPLES.map((p) => `«${p}»`).join(", ")} и не заканчивай ответ вопросом о желаниях человека. ${okiNextPromptRule()}`,
     "Разделы кабинета (других не придумывай и не обещай):",
     "- Производство - вкладка «Моего контента», главный экран после входа. Три шага: 1 загрузи и отметь подложки (видео из галереи, где человек в кадре); 2 выбери «Хуки-заголовки» или «Сценарные» (история в трёх абзацах, развязка в описании; закрыты до «Базы знаний о тебе» - можно предложить и без неё, но с припиской, что это без привязки к нише); 3 «Собрать». У готового ролика - «Изменить описание» и «Подтвердить» - ролик уходит в «Мой контент», но НЕ публикуется. Текст на видео меняют только до сборки, в черновике. «Автоподтверждение» сам отправляет готовые ролики в «Мой контент».",
     YOUTUBE_CUTS_ENABLED
@@ -299,8 +300,12 @@ export function fallbackHelpText(question: string): string {
   const hit = (re: RegExp) => re.test(q);
   if (hit(/instagram|инстаграм|tiktok|тикток|соцсет|подключ|аккаунт/))
     return ru
-      ? "Аккаунты подключаются на экране [Подключи аккаунт](cabinet:socials): выбери Instagram или TikTok и пройди вход. После этого ролики можно ставить в план в [Медиаплане](cabinet:mediaplan)."
-      : "Connect Instagram or TikTok on the [Connect account](cabinet:socials) screen, then you can put reels into the plan in [Media plan](cabinet:mediaplan).";
+      ? "Давай подключим вместе: открой [Подключить аккаунт](cabinet:socials), выбери Instagram или TikTok и войди. YouTube пока «Скоро». Потом ролики можно ставить в план в [Медиаплане](cabinet:mediaplan)."
+      : "Let’s connect together: open [Connect account](cabinet:socials), pick Instagram or TikTok, and log in. YouTube is coming soon. Then you can put reels into the plan in [Media plan](cabinet:mediaplan).";
+  if (hit(/нейросет|ai video|картинк|карусел/))
+    return ru
+      ? "Могу прямо сейчас предложить 2-3 идеи под твою нишу и помочь собрать видео, картинки или карусель. Напиши, с чего начнём, или нажми чип ниже."
+      : "I can suggest 2-3 ideas for your niche right now and help make a video, images, or a carousel. Tell me where to start, or tap a chip below.";
   if (hit(/когда|расписан|календар|публикац|выйд|выход|в план/))
     return ru
       ? "Даты выхода роликов видны в [Медиаплане](cabinet:mediaplan): там календарь, а кнопка «В план» ставит ролик на свободное время. Подтверждённые ролики лежат в [Мой контент](cabinet:content)."

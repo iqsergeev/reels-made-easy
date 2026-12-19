@@ -39,6 +39,14 @@ import {
   type BackingsNudgeMemory,
 } from "@/lib/backings-nudge";
 import { fallbackHelpText, startInChatAnswer, type HelpAnswer } from "@/lib/cabinet-help";
+import {
+  detectOkiNextFromUser,
+  parseInstagramHandle,
+  resolveOkiNextChips,
+  stripOkiNextMarkup,
+  type OkiNextChip,
+} from "@/lib/oki-next-steps";
+import { OkiNextStepChips } from "./OkiNextStepChips";
 import { okiTextSmallTalk } from "@/lib/oki-text-small-talk";
 import type { ChatSectionId } from "@/lib/cabinet-chat-links";
 import { ChatSectionText } from "./ChatSectionText";
@@ -452,6 +460,7 @@ export function AssistantChat({
     else el.scrollTop = el.scrollHeight;
   };
   const [hint, setHint] = useState<ProactiveHint | null>(null);
+  const [accountFacts, setAccountFacts] = useState<{ socials: number; direction: boolean } | null>(null);
   /** OKI сам зовёт на «Распаковку», пока профиль автора не подтверждён (1.235). */
   const [oki, setOki] = useState<{ started: boolean; userId: string; welcome: boolean } | null>(
     null,
@@ -529,6 +538,7 @@ export function AssistantChat({
     let alive = true;
     const apply = (state: ChatProactiveState) => {
       if (!alive || !state) return;
+      setAccountFacts({ socials: state.facts.socials, direction: state.facts.direction });
       const key = hintStorageKey(state.userId);
       let stored: HintMemory = EMPTY_MEMORY;
       try {
@@ -831,6 +841,20 @@ export function AssistantChat({
       unpack.submit(v);
       return;
     }
+    const lastTurn = turns[turns.length - 1];
+    const waitingHandle =
+      Boolean(lastTurn?.answer) &&
+      (detectOkiNextFromUser(lastTurn?.user ?? "") === "audit" ||
+        /пришли @ник|send the @handle/i.test(lastTurn?.answer && lastTurn.answer.kind !== "cards" ? lastTurn.answer.text : ""));
+    const typedHandle = waitingHandle ? parseInstagramHandle(typed) : null;
+    if (typedHandle && activeAccountRef.current?.platform === "instagram" && own.length === 0) {
+      if (value === undefined) {
+        setText("");
+        setAttachments([]);
+      }
+      runChatAnalysisRef.current();
+      return;
+    }
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const at = Date.now();
     const video = own.find((a) => a.kind === "video");
@@ -919,6 +943,7 @@ export function AssistantChat({
   );
   const activeAccountRef = useRef<ChatAccount | null>(null);
   activeAccountRef.current = activeAccount;
+  const runChatAnalysisRef = useRef<(resume?: AssistantTurn) => void>(() => {});
   const analysisRunRef = useRef<AbortController | null>(null);
   const analysisTurnRef = useRef<string | null>(null);
   const [analysisBusy, setAnalysisBusy] = useState(false);
@@ -1035,6 +1060,7 @@ export function AssistantChat({
       if (!run.signal.aborted) setAnalysisBusy(false);
     });
   };
+  runChatAnalysisRef.current = runChatAnalysis;
   // Первый запуск ещё на шаге 1, а в текущем чате уже есть переписка: человек не новый, онбординг не нужен.
   useEffect(() => {
     if (firstRun && firstRun.step === 1 && historyLoaded && turns.length > 0) {
@@ -1516,6 +1542,34 @@ export function AssistantChat({
     setFocusedReply((prev) => prev === kind ? null : kind);
   };
   const hasInstagram = accounts.some((account) => account.platform === "instagram");
+  const nextLang = lang === "en" ? "en" : "ru";
+  const nextBusy = busy || analysisBusy || turns.some((turn) => turn.pending);
+  const chipsFor = (lastUser?: string, lastAnswer?: string, capabilitiesReply = false) =>
+    resolveOkiNextChips(lastAnswer ?? "", {
+      lang: nextLang,
+      socials: Math.max(accounts.length, accountFacts?.socials ?? 0),
+      hasInstagram,
+      paid: plan === "active" || admin,
+      hasKnowledge: Boolean(accountFacts?.direction),
+      ...(lastUser ? { lastUser } : {}),
+      ...(lastAnswer ? { lastAnswer: stripOkiNextMarkup(lastAnswer) } : {}),
+      capabilitiesReply,
+    }).chips;
+  const onNextStep = (chip: OkiNextChip) => {
+    if (nextBusy) return;
+    if (chip.id === "audit" && hasInstagram) {
+      runChatAnalysis();
+      return;
+    }
+    if (chip.id === "unpack") {
+      unpack.open();
+      return;
+    }
+    send(chip.prompt);
+  };
+  const lastTurn = turns[turns.length - 1];
+  const lastAnswerText =
+    lastTurn?.answer?.kind === "cards" ? lastTurn.answer.summary : lastTurn?.answer && "text" in lastTurn.answer ? lastTurn.answer.text : "";
 
   return (
     <div
@@ -1668,6 +1722,15 @@ export function AssistantChat({
                   <ChatStartCapabilities lang={lang} onOpenSection={onOpenSection} onOpenCapability={onOpenCapability} legacyProductionAccess={legacyProductionAccess} />
                 </div>
               )}
+              {capabilitiesOpen && !nextBusy && (
+                <OkiNextStepChips
+                  chips={chipsFor(S.focusedCapabilities, "", true)}
+                  disabled={nextBusy}
+                  label={A.nextStepsLabel}
+                  onPick={onNextStep}
+                  className="w-full justify-center"
+                />
+              )}
             </section>
           )}
           {focusedStart && focusedReply === "account" && (
@@ -1699,6 +1762,14 @@ export function AssistantChat({
                   </div>
                 </div>
               </BotBubble>
+              {!nextBusy && (
+                <OkiNextStepChips
+                  chips={chipsFor(S.focusedAnalyze, "", false)}
+                  disabled={nextBusy}
+                  label={A.nextStepsLabel}
+                  onPick={onNextStep}
+                />
+              )}
             </div>
           )}
           {/* Active first-run steps stay in the conversation; the empty welcome owns its entry actions. */}
@@ -1744,7 +1815,7 @@ export function AssistantChat({
                       <>
                         <BotBubble
                           speech={
-                            turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text
+                            stripOkiNextMarkup(turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text)
                           }
                           autoPlayToken={turn.id}
                           typed={typedIds.has(turn.id)}
@@ -1912,6 +1983,14 @@ export function AssistantChat({
                   waitingTurnId === turn.id && <ChatWorking label={A.working} />
                 ) : (
                   <BotBubble>{A.error}</BotBubble>
+                )}
+                {turn.answer && lastTurn?.id === turn.id && !nextBusy && (
+                  <OkiNextStepChips
+                    chips={chipsFor(turn.user, lastAnswerText)}
+                    disabled={nextBusy}
+                    label={A.nextStepsLabel}
+                    onPick={onNextStep}
+                  />
                 )}
               </div>
             ))}
