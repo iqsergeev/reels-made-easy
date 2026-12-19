@@ -11,6 +11,7 @@ import { StickyPaymentButton } from "@/components/landing/PageControls";
 import { Site, Formats, How, Modules, Guides } from "@/components/landing/site/Site";
 import { CabinetSample } from "@/components/landing/site/CabinetSample";
 import { ReelDemo, ReelMatrix } from "@/components/landing/site/ReelDemo";
+import { VideoTemplates } from "@/components/landing/site/VideoTemplates";
 import { siteCopy } from "@/components/landing/site/copy";
 
 export const Route = createFileRoute("/")({
@@ -71,6 +72,7 @@ function Landing() {
           <ReelMatrix />
           <How />
           <Formats />
+          <VideoTemplates en={en} />
           <section className="block split syswide" data-landing-slide="calendar">
             <div>
               <div className="sectioncopy">
