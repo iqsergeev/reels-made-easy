@@ -1,6 +1,7 @@
 import { Children, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUpRight, Check, Copy, Play, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useSmoothPingPongAutoScroll } from "@/hooks/use-smooth-ping-pong-auto-scroll";
 import { IMAGE_TEMPLATES, VIDEO_TEMPLATES, type PromptTemplate } from "@/lib/prompt-templates";
 import { CAROUSEL_STYLE_TEMPLATES, type CarouselStyleTemplate } from "@/lib/carousel-style-templates";
 import { formatDimensions } from "./PromptTemplates";
@@ -16,6 +17,8 @@ type ModalTarget = ProductionTemplatePick | null;
 
 function TemplateSlider({ children, testId }: { children: ReactNode; testId: string }) {
   const scrollerRef = useRef<HTMLDivElement>(null);
+  const speed = 22 + (testId.length % 4) * 2;
+  useSmoothPingPongAutoScroll(scrollerRef, { speed });
   const scrollBy = (dir: -1 | 1) => {
     const el = scrollerRef.current;
     if (!el) return;
@@ -29,11 +32,11 @@ function TemplateSlider({ children, testId }: { children: ReactNode; testId: str
       <button type="button" aria-label="Вперёд" onClick={() => scrollBy(1)} className={arrow + " right-0"} data-testid={testId + "-next"}>›</button>
       <div
         ref={scrollerRef}
-        className="flex min-w-0 snap-x snap-mandatory gap-2.5 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:none] lg:gap-3 lg:px-11 [&::-webkit-scrollbar]:hidden"
+        className="flex min-w-0 gap-2.5 [scroll-behavior:auto] overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:none] lg:gap-3 lg:px-11 [&::-webkit-scrollbar]:hidden"
         data-testid={testId + "-scroller"}
       >
         {items.map((child, i) => (
-          <div key={i} className="w-[44%] shrink-0 snap-start sm:w-[30%] lg:w-[23%]">
+          <div key={i} className="w-[44%] shrink-0 sm:w-[30%] lg:w-[23%]">
             {child}
           </div>
         ))}

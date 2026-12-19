@@ -32,13 +32,14 @@ import {
   runPngExport,
   useCarouselBackgrounds,
 } from "./CarouselParts";
-import { CarouselPhotoGallery } from "./CarouselPhotoGallery";
 import { CONFIRMED_AUTHOR_SOURCE, ProductionAuthorPicker } from "./ProductionAuthorPicker";
 import { selectedProductionAccount } from "@/lib/production-author-copy";
 import { accountHandle, type ChatAccount } from "@/lib/chat-account";
 import { useLang } from "@/lib/i18n";
 
 /** Готовые сценарии: карточка открывает чат карусели с выбранным подходом. */
+const CAROUSEL_INTRO = "Соберу карусель на " + SLIDES_DEFAULT + " слайдов: обложка с цепляющим заголовком, слайды по сути и призыв на последнем. Цвета и шрифт подберу сам, их можно поменять. Сначала пара вопросов - любой можно пропустить.";
+
 export const CAROUSEL_TEMPLATES: { id: string; angle: AngleId; title: string; body: string; topic?: string }[] = [
   { id: "edu", angle: "checklist", title: "Обучающая", body: "Чек-лист по твоей теме: польза, которую сохраняют." },
   { id: "myths", angle: "myths", title: "Мифы и факты", body: "Разбиваешь частые заблуждения в нише." },
@@ -112,8 +113,8 @@ export function CarouselEditor({
   initialTemplate?: CarouselStyleTemplate | null;
 }) {
   const { lang } = useLang();
-  const [phase, setPhase] = useState<Phase>("templates");
-  const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [phase, setPhase] = useState<Phase>("asking");
+  const [msgs, setMsgs] = useState<Msg[]>([{ from: "agent", text: CAROUSEL_INTRO }]);
   const [q, setQ] = useState(0);
   const [input, setInput] = useState("");
   const [a, setA] = useState<CarouselAnswers>({ topic: "", angle: "checklist", slidesCount: SLIDES_DEFAULT, showUsername: false, username: "", showNumbers: true, ctaLast: true, notes: "" });
@@ -347,39 +348,6 @@ export function CarouselEditor({
     });
   };
   const key = QUESTIONS[q]!;
-
-  if (phase === "templates")
-    return (
-      <section className="flex min-w-0 flex-col gap-6" data-testid="carousel-templates">
-        <CarouselPhotoGallery
-          selectedPreset={design.preset}
-          onSelectPreset={applyPreset}
-          onStartWithPreset={startWithPreset}
-        />
-
-        <div className="min-w-0 border-t border-border pt-5">
-          <h3 className="text-[16px] font-bold tracking-tight">Или выбери сценарий</h3>
-          <p className="mt-0.5 text-[13px] text-muted-foreground">
-            Нажми на сценарий - откроется чат, где соберём карусель по шагам в выбранном фото-стиле.
-          </p>
-          <ul className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-3 lg:gap-2.5">
-            {CAROUSEL_TEMPLATES.map((tpl) => (
-              <li key={tpl.id} className="min-w-0">
-                <button
-                  type="button"
-                  onClick={() => start(tpl)}
-                  className="flex size-full min-w-0 cursor-pointer flex-col gap-1 rounded-2xl border border-border bg-card p-3 text-left transition-colors hover:border-foreground/40"
-                  data-testid={"carousel-template-" + tpl.id}
-                >
-                  <span className="block text-[14px] font-semibold leading-tight">{tpl.title}</span>
-                  <span className="block text-[12px] leading-snug text-muted-foreground">{tpl.body}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-    );
 
   return (
     <section className="mx-auto flex w-full min-w-0 max-w-[760px] flex-col gap-3 pb-6" data-testid="carousel-chat">
@@ -695,7 +663,7 @@ export function CarouselEditor({
               В готовый контент
             </button>
           </div>
-          <button type="button" className="self-start text-[13px] font-semibold underline underline-offset-4" onClick={() => { setPhase("templates"); setMsgs([]); setPlan(null); setDoc(null); setSavedId(null); setAnswered({}); }}>
+          <button type="button" className="self-start text-[13px] font-semibold underline underline-offset-4" data-testid="carousel-new" onClick={() => { setPhase("asking"); setQ(0); setInput(""); setMsgs([{ from: "agent", text: CAROUSEL_INTRO }]); setPlan(null); setDoc(null); setSavedId(null); setAnswered({}); }}>
             Новая карусель
           </button>
         </div>

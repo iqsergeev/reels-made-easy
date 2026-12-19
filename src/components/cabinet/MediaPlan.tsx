@@ -128,23 +128,37 @@ function StatusPill({
 }
 
 function ReelThumb916({ item, className }: { item: CabinetCalendarItem; className?: string }) {
+  const t = useT();
   return (
-    <div className={cn("relative aspect-[9/16] overflow-hidden rounded-xl bg-muted", className)}>
-      {item.url ? (
+    <div className={cn("relative aspect-[9/16] overflow-hidden rounded-xl border border-border bg-black", className)}>
+      {item.coverUrl ? (
+        <>
+          <img
+            src={resolveBrowserStorageUrl(item.coverUrl)}
+            alt={t.calendar.coverBadge}
+            loading="lazy"
+            className="absolute inset-0 size-full object-contain"
+          />
+          <span className="pointer-events-none absolute left-1.5 top-1.5 z-[3] inline-flex items-center rounded-full border border-white/15 bg-black/80 px-1.5 py-0.5 text-[9px] font-semibold leading-none text-white">
+            {t.calendar.coverBadge}
+          </span>
+        </>
+      ) : item.url ? (
         <ReelPosterPreview
           outputId={item.id}
           src={item.url}
           posterUrl={item.posterUrl}
           controls={false}
+          fit="contain"
           fallbackTitle={item.hook}
-          className="absolute inset-0 size-full object-cover"
+          className="absolute inset-0 size-full"
         />
       ) : item.posterUrl ? (
         <img
           src={resolveBrowserStorageUrl(item.posterUrl)}
           alt=""
           loading="lazy"
-          className="absolute inset-0 size-full object-cover"
+          className="absolute inset-0 size-full object-contain"
         />
       ) : (
         <div className="flex size-full flex-col items-center justify-center gap-1 bg-muted/80 p-2 text-center">

@@ -8,7 +8,10 @@ import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
 import { contentModel } from "@/lib/content-models";
 import { withDownloadName } from "@/lib/saved-video";
 import { YAPPING_RECORDING_MODEL } from "@/lib/yapping-recording";
-import { listGeneratedContent, setGeneratedHidden, updateCarousel, type GeneratedItem } from "@/lib/content.functions";
+import { listGeneratedContent, scheduleGeneratedContent, setGeneratedHidden, updateCarousel, type GeneratedItem } from "@/lib/content.functions";
+import { rescheduleCalendarReel } from "@/lib/calendar-reel.functions";
+import { GENERATED_PLAN_KEY, generatedPlannedAt, mskDateKey } from "@/lib/mediaplan-send";
+import { ToMediaplanButton, ToMediaplanDialog, toMediaplanCopy } from "./ToMediaplan";
 import type { LibraryFilter } from "@/lib/mediaplan";
 import { LibraryGrid, isReelReadyToPublish } from "./LibraryGrid";
 import { ContentItemDrawer, type DrawerStatusTone } from "./ContentItemDrawer";
@@ -71,6 +74,10 @@ export function MyContent({
   const [open, setOpen] = useState<GeneratedItem | null>(null);
   const [carouselModalOpen, setCarouselModalOpen] = useState(false);
   const [editSlide, setEditSlide] = useState<number | null>(null);
+  /** «В медиаплан»: что сейчас ставим в план (готовый контент или ролик). */
+  const [planTarget, setPlanTarget] = useState<{ type: "gen"; item: GeneratedItem } | { type: "reel"; item: CabinetCalendarItem } | null>(null);
+  /** Слоты роликов, поставленные отсюда, - сразу видны без перезагрузки. */
+  const [reelPlan, setReelPlan] = useState<ReadonlyMap<string, string>>(() => new Map());
 
   useEffect(() => {
     if (initialReelFilter !== "all") setFilter("videos");
@@ -199,7 +206,7 @@ export function MyContent({
   };
 
   const dotClass = (tone: DrawerStatusTone) =>
-    tone === "ready" ? "bg-emerald-500" : tone === "failed" ? "bg-red-500" : "bg-sky-400";
+    tone === "ready" ? "bg-white" : tone === "failed" ? "bg-white/30" : "bg-white/60";
 
   const carouselOf = (g: GeneratedItem): CarouselDoc | null => (g.kind === "carousel" ? parseDoc(g.params["carousel"]) : null);
   const saveCarouselDoc = async (g: GeneratedItem, doc: CarouselDoc): Promise<boolean> => {
@@ -225,6 +232,7 @@ export function MyContent({
     const Icon = KindIcon(g);
     const cdoc = carouselOf(g);
     const ready = isGenReady(g);
+    const planned = ready ? generatedPlannedAt(g.params) : null;
     const tone = genTone(g);
     const title = cdoc ? cdoc.slides[0]?.title || g.prompt || c.typeCarousel : g.prompt || modelLabel(g);
     const subline = cdoc
@@ -278,10 +286,10 @@ export function MyContent({
 
             <span
               className="absolute bottom-2 left-2 inline-flex h-6 max-w-[calc(100%-1rem)] items-center gap-1.5 rounded-full bg-black/65 px-2.5 text-[11px] font-semibold text-white backdrop-blur-sm"
-              data-testid="content-card-status"
+              data-testid={planned ? "content-card-planned" : "content-card-status"}
             >
               <span className={cn("size-1.5 shrink-0 rounded-full", dotClass(tone))} aria-hidden="true" />
-              <span className="truncate">{ready ? c.statusReady : statusText(g)}</span>
+              <span className="truncate">{planned ? planCopy.planned : ready ? c.statusReady : statusText(g)}</span>
             </span>
           </span>
 
@@ -290,6 +298,10 @@ export function MyContent({
             {subline ? <span className="mt-0.5 block truncate text-[12px] text-muted-foreground">{subline}</span> : null}
           </span>
         </button>
+
+        {ready && !g.hidden ? (
+          <ToMediaplanButton plannedAt={planned} locale={t.locale} onClick={() => setPlanTarget({ type: "gen", item: g })} />
+        ) : null}
 
         {!cdoc && g.url ? (
           <a
@@ -304,6 +316,53 @@ export function MyContent({
       </li>
     );
   };
+
+  const planCopy = toMediaplanCopy(t.locale);
+  const reelItems = useMemo(
+    () => (reelPlan.size ? items.map((it) => (reelPlan.has(it.id) ? { ...it, scheduledFor: reelPlan.get(it.id)! } : it)) : items),
+    [items, reelPlan],
+  );
+  const reelPlanAction = (it: CabinetCalendarItem) => {
+    if (!it.url || it.publishStatus === "published") return null;
+    const locked = it.publishStatus === "scheduled";
+    return (
+      <ToMediaplanButton
+        plannedAt={it.scheduledFor || null}
+        locale={t.locale}
+        testId="to-mediaplan-reel"
+        onClick={() => (locked && it.scheduledFor ? onOpenDay(mskDateKey(Date.parse(it.scheduledFor))) : setPlanTarget({ type: "reel", item: it }))}
+      />
+    );
+  };
+  const planTitle = (g: GeneratedItem) => {
+    const d = carouselOf(g);
+    return d ? d.slides[0]?.title || g.prompt : g.prompt || modelLabel(g);
+  };
+  const savePlan = async (iso: string | null) => {
+    if (!planTarget) return { ok: false as const };
+    if (planTarget.type === "gen") {
+      const g = planTarget.item;
+      const res = await scheduleGeneratedContent({ data: { id: g.id, scheduledFor: iso } }).catch(() => null);
+      if (!res?.ok) return { ok: false as const };
+      const apply = (x: GeneratedItem): GeneratedItem => {
+        const params = { ...x.params };
+        if (res.scheduledFor) params[GENERATED_PLAN_KEY] = res.scheduledFor;
+        else delete params[GENERATED_PLAN_KEY];
+        return { ...x, params };
+      };
+      setGenerated((list) => list.map((x) => (x.id === g.id ? apply(x) : x)));
+      setOpen((o) => (o && o.id === g.id ? apply(o) : o));
+      return { ok: true as const, scheduledFor: res.scheduledFor };
+    }
+    if (!iso) return { ok: false as const };
+    const it = planTarget.item;
+    const res = await rescheduleCalendarReel({ data: { outputId: it.id, scheduledFor: iso } }).catch(() => null);
+    if (!res?.ok) return { ok: false as const };
+    setReelPlan((m) => new Map(m).set(it.id, res.scheduledFor));
+    return { ok: true as const, scheduledFor: res.scheduledFor };
+  };
+  const planTargetAt =
+    planTarget?.type === "gen" ? generatedPlannedAt(planTarget.item.params) : planTarget?.item.scheduledFor || null;
 
   const openHashtags = open && !openDoc ? extractHashtags(open.prompt) : [];
 
@@ -366,7 +425,8 @@ export function MyContent({
             </ul>
           )}
           <LibraryGrid
-            items={items}
+            items={reelItems}
+            planAction={reelPlanAction}
             nowMs={nowMs}
             views={views}
             initialFilter={initialReelFilter}
@@ -395,6 +455,22 @@ export function MyContent({
           {entries.map((e) => (e.type === "gen" ? genCard(e.item) : null))}
         </ul>
       )}
+
+      <ToMediaplanDialog
+        open={planTarget !== null}
+        plannedAt={planTargetAt}
+        title={planTarget ? (planTarget.type === "gen" ? planTitle(planTarget.item) : planTarget.item.hook) : undefined}
+        locale={t.locale}
+        nowMs={Date.now()}
+        onClose={() => setPlanTarget(null)}
+        onSave={(iso) => savePlan(iso)}
+        onUnplan={planTarget?.type === "gen" ? () => savePlan(null) : undefined}
+        onOpenMediaplan={
+          planTargetAt
+            ? () => onOpenDay(mskDateKey(Date.parse(planTargetAt)))
+            : onOpenMediaplan
+        }
+      />
 
       {open && openDoc && carouselModalOpen && (
         <>
@@ -475,7 +551,7 @@ export function MyContent({
                 <button
                   type="button"
                   onClick={() => setCarouselModalOpen(true)}
-                  className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#2f80ff] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#256ee0]"
+                  className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-foreground px-4 text-[14px] font-semibold text-background transition-opacity hover:opacity-90"
                 >
                   <Layers className="size-4" aria-hidden="true" />
                   {c.editSlides}
@@ -508,7 +584,7 @@ export function MyContent({
                 <a
                   {...downloadProps(open)}
                   className={cn(
-                    "inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#2f80ff] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#256ee0]",
+                    "inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-foreground px-4 text-[14px] font-semibold text-background transition-opacity hover:opacity-90",
                     !open.url && "pointer-events-none opacity-50",
                   )}
                 >
@@ -544,7 +620,7 @@ export function MyContent({
               {openHashtags.map((tag) => (
                 <span
                   key={tag}
-                  className="inline-flex rounded-lg bg-[#2f80ff]/15 px-2.5 py-1 text-[12.5px] font-medium text-[#2f80ff] dark:text-[#7fb0ff]"
+                  className="inline-flex rounded-lg bg-[#2E2E2E] px-2.5 py-1 text-[12.5px] font-medium text-foreground"
                 >
                   {tag}
                 </span>

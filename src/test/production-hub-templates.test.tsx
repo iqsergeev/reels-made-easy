@@ -212,7 +212,7 @@ describe("Студия -> Контент-завод: экран «Что соз�
     for (const id of ["hub-slider-neural", "hub-slider-carousels", "hub-slider-images"]) {
       const scroller = screen.getByTestId(id + "-scroller");
       expect(scroller.className).toContain("overflow-x-auto");
-      expect(scroller.className).toContain("snap-x");
+      expect(scroller.className).not.toContain("snap-x");
       expect(screen.getByTestId(id + "-prev")).toHaveTextContent("‹");
       expect(screen.getByTestId(id + "-next")).toHaveTextContent("›");
     }

@@ -108,14 +108,14 @@ export function MyContentHeader({
               className={cn(
                 "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-[13.5px] font-semibold transition-colors sm:ml-auto",
                 readyOnly
-                  ? "border-emerald-600/50 bg-emerald-500/15 text-emerald-700 dark:border-emerald-500/50 dark:bg-emerald-950/70 dark:text-emerald-300"
+                  ? "border-foreground/40 bg-[#2E2E2E] text-foreground"
                   : "border-border bg-card text-foreground hover:border-foreground/40",
               )}
             >
-              <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" aria-hidden="true" />
+              <span className="size-1.5 shrink-0 rounded-full bg-foreground" aria-hidden="true" />
               {c.readyToPublish}
               {readyOnlyCount !== undefined && readyOnlyCount > 0 ? (
-                <span className={cn("text-[12px] font-medium", readyOnly ? "text-emerald-700/80 dark:text-emerald-300/80" : "text-muted-foreground")}>
+                <span className={cn("text-[12px] font-medium", readyOnly ? "text-foreground/80" : "text-muted-foreground")}>
                   {readyOnlyCount}
                 </span>
               ) : null}
