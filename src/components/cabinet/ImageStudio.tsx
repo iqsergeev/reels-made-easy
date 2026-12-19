@@ -1,3 +1,5 @@
+import { IMAGE_TEMPLATES, type PromptTemplate } from "@/lib/prompt-templates";
+import { PromptTemplates } from "./PromptTemplates";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -579,6 +581,19 @@ export function ImageStudio({ authorAccounts = [] }: { authorAccounts?: readonly
   const [lightbox, setLightbox] = useState<{ list: GeneratedItem[]; index: number } | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const loaded = useRef(false);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const presetRef = useRef<string | null>(null);
+  const pickTemplate = (tpl: PromptTemplate) => {
+    const prompt = tpl.prompt[lang === "en" ? "en" : "ru"];
+    setText(prompt);
+    presetRef.current = tpl.aspect;
+    window.setTimeout(() => {
+      const el = inputRef.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(prompt.length, prompt.length);
+    }, 0);
+  };
 
   const applyList = useCallback((list: GeneratedItem[], initial: boolean) => {
     setAll(list);
@@ -658,7 +673,10 @@ export function ImageStudio({ authorAccounts = [] }: { authorAccounts?: readonly
         if (mounted.current) setPreparing(false);
       }
     }
-    const settings = imageStudioDefaults(prompt);
+    const presetAspect = presetRef.current;
+    presetRef.current = null;
+    const base = imageStudioDefaults(prompt);
+    const settings = presetAspect ? { ...base, aspect: presetAspect } : base;
     const turn: StudioTurn = {
       key: "t-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7),
       prompt: prompt || (lang === "en" ? "Prepare a draft from memory" : "Подготовь черновик по памяти"),
@@ -732,7 +750,7 @@ export function ImageStudio({ authorAccounts = [] }: { authorAccounts?: readonly
     <div className="flex w-full min-w-0 flex-1 flex-col" data-testid="image-studio">
       <div className="flex min-w-0 flex-1 flex-col gap-4 pb-4" data-testid="studio-feed">
         {turns.length === 0 ? (
-          <div className="mx-auto my-auto flex w-full max-w-[520px] flex-col items-center py-8 text-center" data-testid="studio-empty">
+          <div className="mx-auto flex w-full max-w-[520px] flex-col items-center py-8 text-center" data-testid="studio-empty">
             <span className="inline-flex size-12 items-center justify-center rounded-2xl bg-muted">
               <ImageIcon className="size-6" aria-hidden="true" />
             </span>
@@ -781,6 +799,16 @@ export function ImageStudio({ authorAccounts = [] }: { authorAccounts?: readonly
             </div>
           ))
         )}
+        <div className="mb-2">
+          <PromptTemplates
+            key={turns.length === 0 ? "empty" : "busy"}
+            templates={IMAGE_TEMPLATES}
+            lang={lang === "en" ? "en" : "ru"}
+            defaultOpen={turns.length === 0}
+            onPick={pickTemplate}
+            testId="image-templates"
+          />
+        </div>
         <div ref={endRef} />
       </div>
 
@@ -793,6 +821,7 @@ export function ImageStudio({ authorAccounts = [] }: { authorAccounts?: readonly
             </div>
           ) : null}
           <textarea
+            ref={inputRef}
             value={text}
             disabled={preparing}
             maxLength={4000}

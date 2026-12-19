@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.522",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "В генераторе видео появились готовые шаблоны - B-roll, предметка, фон для цитаты, пролёт камеры и другие.",
+        "В «Картинках» добавили шаблоны для обложек Reels, портретов, предметных фото и рекламы.",
+        "Клик по шаблону сразу подставляет промпт, формат и длительность - останется поправить пару слов.",
+      ],
+      en: [
+        "Added ready-made templates to the video generator - B-roll, product shots, quote backgrounds, camera fly-throughs and more.",
+        "Added templates to Images for Reels covers, portraits, product photos and ads.",
+        "One click on a template fills in the prompt, format and duration - just tweak a couple of words.",
+      ],
+    },
+  },
+  {
     version: "1.521",
     date: "2026-12-19",
     bullets: {
