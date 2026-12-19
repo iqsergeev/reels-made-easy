@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.555",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["Чат поддержки теперь открывается сразу - без перезагрузки страницы после обновлений кабинета"],
+      en: ["Support chat now opens right away - without reloading the page after cabinet updates"],
+    },
+  },
+  {
     version: "1.554",
     date: "2026-12-19",
     bullets: {
