@@ -1,4 +1,4 @@
-import { useMemo, useState, type DragEvent, type ReactNode } from "react";
+import { useMemo, useRef, useState, type DragEvent, type ReactNode, type TouchEvent } from "react";
 import { ChevronLeft, ChevronRight, GripVertical, Play, Plus } from "lucide-react";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -32,10 +32,6 @@ import { AutopilotHoldNote, type AutopilotHold } from "./AutopilotHoldNote";
 const DAY_PAGE = 4;
 const PLATFORM_LABEL: Record<PlanPlatform, string> = { instagram: "Instagram", tiktok: "TikTok" };
 const PLATFORM_SHORT: Record<PlanPlatform, string> = { instagram: "IG", tiktok: "TT" };
-const PLATFORM_BADGE_CLASS: Record<PlanPlatform, string> = {
-  instagram: "bg-[#e1306c] text-white",
-  tiktok: "bg-zinc-900 text-white border border-white/20",
-};
 
 export type MediaPlanView = "week" | "grid" | "platforms";
 
@@ -86,10 +82,7 @@ function PlatformBadges({ platforms }: { platforms: readonly PlanPlatform[] }) {
       {platforms.map((pl) => (
         <span
           key={pl}
-          className={cn(
-            "inline-flex h-[18px] min-w-[20px] items-center justify-center rounded-[5px] px-1 text-[9px] font-extrabold leading-none",
-            PLATFORM_BADGE_CLASS[pl],
-          )}
+          className="inline-flex h-[18px] min-w-[22px] items-center justify-center rounded-[5px] border border-border bg-[#2E2E2E] px-1 text-[9px] font-bold leading-none text-white"
           title={PLATFORM_LABEL[pl]}
         >
           {PLATFORM_SHORT[pl]}
@@ -108,27 +101,27 @@ function StatusPill({
 }) {
   if (status === "published") {
     return (
-      <span className="inline-flex w-fit items-center rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-400">
+      <span className="inline-flex w-fit items-center rounded-full border border-border bg-[#2E2E2E] px-2 py-0.5 text-[10px] font-semibold text-white">
         {labels.published}
       </span>
     );
   }
   if (status === "planned" || status === "queued") {
     return (
-      <span className="inline-flex w-fit items-center rounded-full bg-[#2f80ff]/20 px-2 py-0.5 text-[10px] font-semibold text-[#7fb0ff]">
+      <span className="inline-flex w-fit items-center rounded-full bg-foreground px-2 py-0.5 text-[10px] font-semibold text-background">
         {labels.planned}
       </span>
     );
   }
   if (status === "failed") {
     return (
-      <span className="inline-flex w-fit items-center rounded-full bg-destructive/15 px-2 py-0.5 text-[10px] font-semibold text-destructive">
+      <span className="inline-flex w-fit items-center rounded-full border border-destructive/40 bg-destructive/15 px-2 py-0.5 text-[10px] font-semibold text-destructive">
         {labels.failed}
       </span>
     );
   }
   return (
-    <span className="inline-flex w-fit items-center rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+    <span className="inline-flex w-fit items-center rounded-full border border-border bg-muted/60 px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
       {labels.draft}
     </span>
   );
@@ -205,6 +198,7 @@ export function MediaPlan({
   const [dropDay, setDropDay] = useState<string | null>(null);
   const [moveNotice, setMoveNotice] = useState<string | null>(null);
   const [movingId, setMovingId] = useState<string | null>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const visible = useMemo(
     () => items.filter((it) => matchesTab(it, tab, connected)),
@@ -218,7 +212,7 @@ export function MediaPlan({
   const next = useMemo(() => nextOut(visible, nowMs), [visible, nowMs]);
   const last = useMemo(() => lastOut(visible, nowMs), [visible, nowMs]);
   const days = useMemo(() => weekDays(weekStart), [weekStart]);
-  const byDay = useMemo(() => planByDay(visible, nowMs), [visible]);
+  const byDay = useMemo(() => planByDay(visible, nowMs), [visible, nowMs]);
   const feed = useMemo(() => feedOrder(visible, nowMs, 9), [visible, nowMs]);
 
   const itemsByDayMap = useMemo(() => {
@@ -238,6 +232,31 @@ export function MediaPlan({
   const activeMobileDay = days.includes(mobileDay) ? mobileDay : days.includes(today) ? today : days[0]!;
   const mobileItems = itemsByDayMap.get(activeMobileDay) ?? [];
 
+  function stepMobileDay(delta: -1 | 1) {
+    const nextDay = shiftMoscowDateKey(activeMobileDay, delta);
+    setMobileDay(nextDay);
+    const nextWeekStart = weekStartKey(nextDay);
+    if (nextWeekStart !== weekStart) setWeekStart(nextWeekStart);
+  }
+
+  function onMobileTouchStart(e: TouchEvent<HTMLElement>) {
+    const pt = e.touches[0];
+    if (!pt) return;
+    touchStartRef.current = { x: pt.clientX, y: pt.clientY };
+  }
+
+  function onMobileTouchEnd(e: TouchEvent<HTMLElement>) {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    const pt = e.changedTouches[0];
+    if (!start || !pt) return;
+    const dx = pt.clientX - start.x;
+    const dy = pt.clientY - start.y;
+    if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+      stepMobileDay(dx < 0 ? 1 : -1);
+    }
+  }
+
   const viewsTotal = useMemo(() => {
     if (!views || published.length === 0) return null;
     let total = 0;
@@ -250,7 +269,7 @@ export function MediaPlan({
       }
     }
     return found > 0 ? total : null;
-  }, [published, views, tab]);
+  }, [published, views]);
 
   const tomorrow = shiftMoscowDateKey(today, 1);
   const relativeDay = (key: string) =>
@@ -333,14 +352,116 @@ export function MediaPlan({
   const lastDayKey = last ? dayKeyOf(last.scheduledFor) : null;
   const feedHandle = tab === "all" ? handles.instagram ?? handles.tiktok : handles[tab];
 
-  const cardLabel = "text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground";
+  const cardLabel = "text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground";
   const weekRangeText = m.weekRange(shortDate(days[0]!, t.locale), shortDate(days[6]!, t.locale));
+
+  const renderMobileDayStrip = () => (
+    <div className="grid grid-cols-7 gap-1">
+      {days.map((d) => {
+        const { wd, dayNum } = columnDayParts(d, t.locale);
+        const active = d === activeMobileDay;
+        const count = (itemsByDayMap.get(d) ?? []).length;
+        return (
+          <button
+            key={d}
+            type="button"
+            onClick={() => setMobileDay(d)}
+            aria-pressed={active}
+            className={cn(
+              "flex cursor-pointer flex-col items-center justify-center rounded-xl border py-1.5 text-center transition-colors",
+              active
+                ? "border-foreground bg-foreground text-background"
+                : "border-border bg-card text-muted-foreground hover:bg-muted/60",
+            )}
+          >
+            <span className="text-[10px] font-medium leading-none">{wd}</span>
+            <span
+              className={cn(
+                "mt-1 text-[13px] font-bold leading-none",
+                active ? "text-background" : "text-foreground",
+              )}
+            >
+              {dayNum}
+            </span>
+            <span
+              className={cn(
+                "mt-1 size-1.5 rounded-full",
+                count > 0 ? (active ? "bg-background" : "bg-foreground/70") : "bg-transparent",
+              )}
+              aria-hidden="true"
+            />
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const renderMobileReelCard = (it: CabinetCalendarItem, dayKey: string) => {
+    const st = planStatus(it, nowMs);
+    const platforms = itemPlatforms(it, connected);
+    const movable = canMoveItem(it);
+    return (
+      <div
+        key={it.id}
+        className="flex min-w-0 gap-3 rounded-2xl border border-border bg-card p-2.5"
+      >
+        <button
+          type="button"
+          onClick={() => onOpenDay(dayKey)}
+          className="w-[104px] shrink-0 cursor-pointer text-left focus-visible:outline-none"
+        >
+          <ReelThumb916 item={it} className="w-[104px]" />
+        </button>
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5 py-0.5">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[15px] font-bold tabular-nums">
+              {formatSlotTime(it.scheduledFor, t.locale)}
+            </span>
+            <StatusPill status={st} labels={statusLabels} />
+          </div>
+          <PlatformBadges platforms={platforms} />
+          <p className="line-clamp-3 text-[13px] leading-snug text-foreground">
+            {it.hook || it.caption || t.calendar.typeRegular}
+          </p>
+          <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-1">
+            <button
+              type="button"
+              onClick={() => onOpenDay(dayKey)}
+              className="inline-flex h-7 cursor-pointer items-center rounded-lg border border-border bg-[#2E2E2E] px-2.5 text-[11px] font-semibold text-white hover:bg-muted"
+            >
+              {m.openCard}
+            </button>
+            {movable && (
+              <>
+                <button
+                  type="button"
+                  disabled={movingId === it.id}
+                  onClick={() => void handleMove(it.id, shiftMoscowDateKey(dayKey, -1))}
+                  className="inline-flex h-7 cursor-pointer items-center rounded-lg border border-border bg-background px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"
+                >
+                  {m.movePrevDay}
+                </button>
+                <button
+                  type="button"
+                  disabled={movingId === it.id}
+                  onClick={() => void handleMove(it.id, shiftMoscowDateKey(dayKey, 1))}
+                  className="inline-flex h-7 cursor-pointer items-center rounded-lg border border-border bg-background px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"
+                >
+                  {m.moveNextDay}
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
 
   const renderFeedPreview = () => (
     <section className="min-w-0" aria-label={m.feedTitle} data-testid="mediaplan-feed">
-      <div className="rounded-2xl border border-border bg-card p-3.5">
-        <div className="flex items-center gap-2.5 pb-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#2f80ff]/20 text-[14px] font-bold uppercase text-[#7fb0ff]">
+      <div className="rounded-2xl border border-border bg-card p-3">
+        <div className="flex items-center gap-2.5 pb-2.5">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-[#2E2E2E] text-[13px] font-bold uppercase text-white">
             {(feedHandle || m.feedNoHandle).slice(0, 1)}
           </span>
           <div className="min-w-0">
@@ -369,7 +490,7 @@ export function MediaPlan({
                   key={it.id}
                   type="button"
                   onClick={() => dKey && onOpenDay(dKey)}
-                  className="group relative aspect-[9/16] overflow-hidden rounded-md bg-muted text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2f80ff]"
+                  className="group relative aspect-[9/16] overflow-hidden rounded-md bg-muted text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <ReelThumb916 item={it} className="size-full rounded-none" />
                   <Play
@@ -450,10 +571,10 @@ export function MediaPlan({
   );
 
   return (
-    <div className="mt-5 w-full min-w-0">
+    <div className="mt-3 w-full min-w-0 sm:mt-5">
       {items.length === 0 && (
         <div
-          className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-border bg-card/60 px-4 py-4"
+          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-border bg-card/60 px-4 py-3.5"
           data-testid="mediaplan-empty"
         >
           <div className="min-w-0 max-w-[540px]">
@@ -466,12 +587,12 @@ export function MediaPlan({
         </div>
       )}
 
-      {/* Фильтр площадок + переключатель вида */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
+      {/* Фильтр площадок + переключатель вида (компактно на мобилке) */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div
           role="tablist"
           aria-label={m.tabsAria}
-          className="flex flex-wrap items-center gap-1.5"
+          className="flex max-w-full items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]"
           data-testid="mediaplan-tabs"
         >
           {tabs.map((x) => {
@@ -487,7 +608,7 @@ export function MediaPlan({
                   setDaysShown(DAY_PAGE);
                 }}
                 className={cn(
-                  "inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-semibold transition-colors",
+                  "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[12px] font-semibold transition-colors sm:h-9 sm:px-3.5 sm:text-[13px]",
                   active
                     ? "border-foreground bg-foreground text-background"
                     : "border-border bg-card text-foreground hover:bg-muted",
@@ -496,7 +617,7 @@ export function MediaPlan({
                 <span>{x.label}</span>
                 <span
                   className={cn(
-                    "text-[12px] font-medium",
+                    "text-[11px] font-medium sm:text-[12px]",
                     active ? "text-background/75" : "text-muted-foreground",
                   )}
                 >
@@ -510,7 +631,7 @@ export function MediaPlan({
         <div
           role="tablist"
           aria-label={m.viewsAria}
-          className="inline-flex items-center rounded-full border border-border bg-card p-0.5"
+          className="inline-flex max-w-full items-center rounded-full border border-border bg-card p-0.5"
           data-testid="mediaplan-views"
         >
           {(
@@ -529,9 +650,9 @@ export function MediaPlan({
                 aria-selected={active}
                 onClick={() => setView(v.id)}
                 className={cn(
-                  "cursor-pointer rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors",
+                  "cursor-pointer whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-semibold transition-colors sm:px-3 sm:py-1.5",
                   active
-                    ? "bg-[#2f80ff] text-white"
+                    ? "bg-foreground text-background"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -542,17 +663,19 @@ export function MediaPlan({
         </div>
       </div>
 
-      {/* Сводка: следующий выход, в плане, вышло */}
-      <div className="mt-4 grid min-w-0 gap-3 sm:grid-cols-3">
+      {/* Сводка: компактная 2-рядная сетка на 390px, чтобы на первом экране сразу были дни и карточка 9:16 */}
+      <div className="mt-3 grid min-w-0 grid-cols-2 gap-2 sm:mt-4 sm:grid-cols-3 sm:gap-3">
         <div
-          className="min-w-0 rounded-2xl border border-border bg-card p-3.5"
+          className="col-span-2 min-w-0 rounded-2xl border border-border bg-card px-3 py-2.5 sm:col-span-1 sm:p-3.5"
           data-testid="mediaplan-next"
         >
           <div className={cardLabel}>{m.nextTitle}</div>
           {next && nextWhen && nextParts ? (
             <>
-              <div className="mt-1 text-[15px] font-semibold leading-snug">{nextWhen}</div>
-              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-muted-foreground">
+              <div className="mt-0.5 text-[14px] font-semibold leading-snug sm:mt-1 sm:text-[15px]">
+                {nextWhen}
+              </div>
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground sm:text-[12px]">
                 <span className="font-medium text-foreground">
                   {m.inTime(nextParts.days, nextParts.hours, nextParts.minutes)}
                 </span>
@@ -567,19 +690,19 @@ export function MediaPlan({
               )}
             </>
           ) : (
-            <p className="mt-1.5 text-[13px] text-muted-foreground">{m.nextNone}</p>
+            <p className="mt-1 text-[12px] text-muted-foreground sm:text-[13px]">{m.nextNone}</p>
           )}
         </div>
 
         <div
-          className="min-w-0 rounded-2xl border border-border bg-card p-3.5"
+          className="min-w-0 rounded-2xl border border-border bg-card px-3 py-2.5 sm:p-3.5"
           data-testid="mediaplan-planned"
         >
           <div className={cardLabel}>{m.planTitle}</div>
-          <div className="mt-1 text-[16px] font-semibold">
+          <div className="mt-0.5 text-[15px] font-semibold sm:mt-1 sm:text-[16px]">
             {m.planCount(countForTab(planned, connected, tab))}
           </div>
-          <p className="mt-0.5 text-[12px] text-muted-foreground">
+          <p className="mt-0.5 truncate text-[11px] text-muted-foreground sm:text-[12px]">
             {lastDayKey ? m.planLast(dayLabel(lastDayKey, t.locale)) : m.planEmpty}
           </p>
         </div>
@@ -589,17 +712,17 @@ export function MediaPlan({
             type="button"
             onClick={onOpenStats}
             aria-label={m.outOpen}
-            className="group min-w-0 cursor-pointer rounded-2xl border border-border bg-card p-3.5 text-left transition-colors hover:border-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="group min-w-0 cursor-pointer rounded-2xl border border-border bg-card px-3 py-2.5 text-left transition-colors hover:border-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-3.5"
             data-testid="mediaplan-published"
           >
             <div className="flex items-center gap-1">
               <div className={cardLabel}>{m.outTitle}</div>
-              <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <ChevronRight className="size-3 shrink-0 text-muted-foreground sm:size-3.5" aria-hidden="true" />
             </div>
-            <div className="mt-1 text-[16px] font-semibold">
+            <div className="mt-0.5 text-[15px] font-semibold sm:mt-1 sm:text-[16px]">
               {m.planCount(countForTab(published, connected, tab))}
             </div>
-            <p className="mt-0.5 text-[12px] text-muted-foreground">
+            <p className="mt-0.5 truncate text-[11px] text-muted-foreground sm:text-[12px]">
               {published.length === 0
                 ? m.outNone
                 : withStatsMark(
@@ -610,14 +733,14 @@ export function MediaPlan({
           </button>
         ) : (
           <div
-            className="min-w-0 rounded-2xl border border-border bg-card p-3.5"
+            className="min-w-0 rounded-2xl border border-border bg-card px-3 py-2.5 sm:p-3.5"
             data-testid="mediaplan-published"
           >
             <div className={cardLabel}>{m.outTitle}</div>
-            <div className="mt-1 text-[16px] font-semibold">
+            <div className="mt-0.5 text-[15px] font-semibold sm:mt-1 sm:text-[16px]">
               {m.planCount(countForTab(published, connected, tab))}
             </div>
-            <p className="mt-0.5 text-[12px] text-muted-foreground">
+            <p className="mt-0.5 truncate text-[11px] text-muted-foreground sm:text-[12px]">
               {published.length === 0
                 ? m.outNone
                 : viewsTotal !== null
@@ -636,10 +759,10 @@ export function MediaPlan({
 
       {/* Основная рабочая область: Неделя / Сетка / По площадкам */}
       {view === "week" && (
-        <section className="mt-5 min-w-0" aria-label={m.weekTitle} data-testid="mediaplan-week">
+        <section className="mt-4 min-w-0 sm:mt-5" aria-label={m.weekTitle} data-testid="mediaplan-week">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
-              <h2 className="text-[17px] font-semibold">{m.weekTitle}</h2>
+              <h2 className="text-[16px] font-semibold sm:text-[17px]">{m.weekTitle}</h2>
               {onMoveReel && (
                 <p className="mt-0.5 hidden text-[12px] text-muted-foreground md:block">{m.dragHint}</p>
               )}
@@ -655,7 +778,9 @@ export function MediaPlan({
               >
                 <ChevronLeft className="size-4" aria-hidden="true" />
               </Button>
-              <span className="min-w-[116px] text-center text-[13px] font-semibold">{weekRangeText}</span>
+              <span className="min-w-[108px] text-center text-[12px] font-semibold sm:min-w-[116px] sm:text-[13px]">
+                {weekRangeText}
+              </span>
               <Button
                 type="button"
                 variant="outline"
@@ -702,9 +827,9 @@ export function MediaPlan({
                     className={cn(
                       "flex min-h-[380px] min-w-0 flex-col gap-2 rounded-2xl border bg-card p-2 transition-colors",
                       isDropping
-                        ? "border-dashed border-[#2f80ff] bg-[#2f80ff]/5"
+                        ? "border-dashed border-foreground/70 bg-foreground/5"
                         : isToday
-                          ? "border-[#2f80ff]"
+                          ? "border-foreground/50"
                           : "border-border",
                     )}
                   >
@@ -722,7 +847,7 @@ export function MediaPlan({
                       <span
                         className={cn(
                           "text-[15px] font-bold",
-                          isToday ? "text-[#2f80ff]" : "text-foreground",
+                          isToday ? "text-foreground underline underline-offset-4" : "text-foreground",
                         )}
                       >
                         {dayNum}
@@ -754,9 +879,9 @@ export function MediaPlan({
                               }
                             }}
                             className={cn(
-                              "group flex flex-col rounded-xl border border-border/70 bg-muted/40 p-1.5 text-left transition-all hover:border-foreground/30",
+                              "group flex flex-col rounded-xl border border-border/70 bg-muted/40 p-1.5 text-left transition-all hover:border-foreground/40",
                               movable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
-                              isDragging && "scale-[0.98] opacity-60 ring-2 ring-dashed ring-[#2f80ff]",
+                              isDragging && "scale-[0.98] opacity-60 ring-2 ring-dashed ring-foreground/60",
                               movingId === it.id && "opacity-50",
                             )}
                           >
@@ -787,7 +912,7 @@ export function MediaPlan({
                       })}
 
                       {isDropping && (
-                        <div className="flex h-12 items-center justify-center rounded-xl border-2 border-dashed border-[#2f80ff]/70 bg-[#2f80ff]/10 text-[11px] font-semibold text-[#7fb0ff]">
+                        <div className="flex h-12 items-center justify-center rounded-xl border-2 border-dashed border-foreground/60 bg-foreground/5 text-[11px] font-semibold text-foreground">
                           {m.dropHere}
                         </div>
                       )}
@@ -807,126 +932,31 @@ export function MediaPlan({
             </div>
           </div>
 
-          {/* Мобильная версия (< md, 390px): полоса дней Пн..Вс + лента карточек с вертикальными превью 9:16 */}
-          <div className="mt-3 md:hidden" data-testid="mediaplan-mobile-week">
-            <div className="grid grid-cols-7 gap-1">
-              {days.map((d) => {
-                const { wd, dayNum } = columnDayParts(d, t.locale);
-                const active = d === activeMobileDay;
-                const count = (itemsByDayMap.get(d) ?? []).length;
-                return (
-                  <button
-                    key={d}
-                    type="button"
-                    onClick={() => setMobileDay(d)}
-                    aria-pressed={active}
-                    className={cn(
-                      "flex cursor-pointer flex-col items-center justify-center rounded-xl border py-2 text-center transition-colors",
-                      active
-                        ? "border-[#2f80ff] bg-[#2f80ff] text-white"
-                        : "border-border bg-card text-muted-foreground hover:bg-muted/60",
-                    )}
-                  >
-                    <span className="text-[10px] font-medium leading-none">{wd}</span>
-                    <span
-                      className={cn(
-                        "mt-1 text-[14px] font-bold leading-none",
-                        active ? "text-white" : "text-foreground",
-                      )}
-                    >
-                      {dayNum}
-                    </span>
-                    <span
-                      className={cn(
-                        "mt-1 size-1.5 rounded-full",
-                        count > 0 ? (active ? "bg-white" : "bg-[#2f80ff]") : "bg-transparent",
-                      )}
-                      aria-hidden="true"
-                    />
-                  </button>
-                );
-              })}
-            </div>
+          {/* Мобильная версия (< md, 390px): полоса дней Пн..Вс + свайп влево/вправо + лента карточек 9:16 */}
+          <div
+            className="mt-2.5 md:hidden"
+            data-testid="mediaplan-mobile-week"
+            onTouchStart={onMobileTouchStart}
+            onTouchEnd={onMobileTouchEnd}
+          >
+            {renderMobileDayStrip()}
 
-            <div className="mt-3 flex flex-col gap-2.5">
+            <div className="mt-2.5 flex flex-col gap-2.5">
               {mobileItems.length === 0 ? (
-                <div className="flex flex-col items-start gap-2.5 rounded-2xl border border-dashed border-border bg-card/60 px-4 py-5">
+                <div className="flex flex-col items-start gap-2.5 rounded-2xl border border-dashed border-border bg-card/60 px-4 py-4">
                   <p className="text-[13px] text-muted-foreground">{m.dayEmptyShort}</p>
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-9 rounded-full px-3.5 text-[12px]"
+                    className="h-8 rounded-full px-3.5 text-[12px]"
                     onClick={() => onOpenDay(activeMobileDay)}
                   >
                     {m.openDay}
                   </Button>
                 </div>
               ) : (
-                mobileItems.map((it) => {
-                  const st = planStatus(it, nowMs);
-                  const platforms = itemPlatforms(it, connected);
-                  const movable = canMoveItem(it);
-                  return (
-                    <div
-                      key={it.id}
-                      className="flex min-w-0 gap-3 rounded-2xl border border-border bg-card p-2.5"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => onOpenDay(activeMobileDay)}
-                        className="w-[108px] shrink-0 cursor-pointer text-left focus-visible:outline-none"
-                      >
-                        <ReelThumb916 item={it} className="w-[108px]" />
-                      </button>
-                      <div className="flex min-w-0 flex-1 flex-col gap-1.5 py-0.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[16px] font-bold tabular-nums">
-                            {formatSlotTime(it.scheduledFor, t.locale)}
-                          </span>
-                          <StatusPill status={st} labels={statusLabels} />
-                        </div>
-                        <PlatformBadges platforms={platforms} />
-                        <p className="line-clamp-3 text-[13px] leading-snug text-foreground">
-                          {it.hook || it.caption || t.calendar.typeRegular}
-                        </p>
-                        <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-1">
-                          <button
-                            type="button"
-                            onClick={() => onOpenDay(activeMobileDay)}
-                            className="inline-flex h-7 cursor-pointer items-center rounded-lg border border-border bg-background px-2.5 text-[11px] font-semibold text-foreground hover:bg-muted"
-                          >
-                            {m.openCard}
-                          </button>
-                          {movable && (
-                            <>
-                              <button
-                                type="button"
-                                disabled={movingId === it.id}
-                                onClick={() =>
-                                  void handleMove(it.id, shiftMoscowDateKey(activeMobileDay, -1))
-                                }
-                                className="inline-flex h-7 cursor-pointer items-center rounded-lg border border-border bg-background px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"
-                              >
-                                {m.movePrevDay}
-                              </button>
-                              <button
-                                type="button"
-                                disabled={movingId === it.id}
-                                onClick={() =>
-                                  void handleMove(it.id, shiftMoscowDateKey(activeMobileDay, 1))
-                                }
-                                className="inline-flex h-7 cursor-pointer items-center rounded-lg border border-border bg-background px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"
-                              >
-                                {m.moveNextDay}
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })
+                mobileItems.map((it) => renderMobileReelCard(it, activeMobileDay))
               )}
             </div>
           </div>
@@ -946,10 +976,10 @@ export function MediaPlan({
 
       {/* Вид 2: Сетка профиля + очередь */}
       {view === "grid" && (
-        <section className="mt-5 min-w-0" aria-label={m.viewGrid} data-testid="mediaplan-grid-view">
+        <section className="mt-4 min-w-0 sm:mt-5" aria-label={m.viewGrid} data-testid="mediaplan-grid-view">
           <div className="grid min-w-0 gap-5 lg:grid-cols-[360px_minmax(0,1fr)]">
             <div className="min-w-0 lg:sticky lg:top-4 lg:self-start">
-              <h2 className="mb-3 text-[17px] font-semibold">{m.feedTitle}</h2>
+              <h2 className="mb-2.5 text-[16px] font-semibold sm:mb-3 sm:text-[17px]">{m.feedTitle}</h2>
               {renderFeedPreview()}
             </div>
             <div className="min-w-0">{renderChronologicalList()}</div>
@@ -960,12 +990,12 @@ export function MediaPlan({
       {/* Вид 3: Временная лента по площадкам */}
       {view === "platforms" && (
         <section
-          className="mt-5 min-w-0"
+          className="mt-4 min-w-0 sm:mt-5"
           aria-label={m.viewPlatforms}
           data-testid="mediaplan-platforms-view"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[17px] font-semibold">{m.viewPlatforms}</h2>
+            <h2 className="text-[16px] font-semibold sm:text-[17px]">{m.viewPlatforms}</h2>
             <div className="flex flex-wrap items-center gap-1.5">
               <Button
                 type="button"
@@ -977,7 +1007,9 @@ export function MediaPlan({
               >
                 <ChevronLeft className="size-4" aria-hidden="true" />
               </Button>
-              <span className="min-w-[116px] text-center text-[13px] font-semibold">{weekRangeText}</span>
+              <span className="min-w-[108px] text-center text-[12px] font-semibold sm:min-w-[116px] sm:text-[13px]">
+                {weekRangeText}
+              </span>
               <Button
                 type="button"
                 variant="outline"
@@ -991,7 +1023,49 @@ export function MediaPlan({
             </div>
           </div>
 
-          <div className="mt-3 overflow-x-auto pb-1 [scrollbar-width:thin]">
+          {/* Мобильная версия «По площадкам» (< md): полоса дней + свайп + карточки по каждой площадке без сжатия */}
+          <div
+            className="mt-2.5 md:hidden"
+            onTouchStart={onMobileTouchStart}
+            onTouchEnd={onMobileTouchEnd}
+          >
+            {renderMobileDayStrip()}
+            <div className="mt-3 flex flex-col gap-3">
+              {PLAN_PLATFORMS.map((pl) => {
+                const plItems = mobileItems.filter((it) => {
+                  const pls = itemPlatforms(it, connected);
+                  return pls.length === 0 ? pl === "instagram" : pls.includes(pl);
+                });
+                return (
+                  <div key={pl} className="min-w-0">
+                    <div className="mb-1.5 flex items-center gap-2">
+                      <span className="inline-flex h-5 min-w-[24px] items-center justify-center rounded-[5px] border border-border bg-[#2E2E2E] px-1 text-[9px] font-bold text-white">
+                        {PLATFORM_SHORT[pl]}
+                      </span>
+                      <span className="text-[13px] font-semibold">{PLATFORM_LABEL[pl]}</span>
+                      <span className="text-[12px] text-muted-foreground">{plItems.length}</span>
+                    </div>
+                    {plItems.length === 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => onOpenDay(activeMobileDay)}
+                        className="inline-flex h-9 w-full cursor-pointer items-center justify-center rounded-xl border border-dashed border-border text-[12px] text-muted-foreground hover:border-foreground/40 hover:text-foreground"
+                      >
+                        {m.addSlot}
+                      </button>
+                    ) : (
+                      <div className="flex flex-col gap-2">
+                        {plItems.map((it) => renderMobileReelCard(it, activeMobileDay))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Десктоп: матрица площадки × 7 дней */}
+          <div className="mt-3 hidden overflow-x-auto pb-1 [scrollbar-width:thin] md:block">
             <div className="grid min-w-[980px] grid-cols-[140px_repeat(7,minmax(120px,1fr))] gap-2">
               <div />
               {days.map((d) => {
@@ -1004,14 +1078,14 @@ export function MediaPlan({
                     onClick={() => onOpenDay(d)}
                     className={cn(
                       "cursor-pointer rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-muted/60",
-                      isToday && "bg-[#2f80ff]/15",
+                      isToday && "border border-foreground/40 bg-muted/60",
                     )}
                   >
                     <div className="text-[13px] font-bold">
                       {wd} {dayNum}
                     </div>
                     {isToday && (
-                      <div className="text-[11px] font-medium text-[#7fb0ff]">{m.todayShort}</div>
+                      <div className="text-[11px] font-medium text-muted-foreground">{m.todayShort}</div>
                     )}
                   </button>
                 );
@@ -1020,12 +1094,7 @@ export function MediaPlan({
               {PLAN_PLATFORMS.map((pl) => (
                 <div key={pl} className="contents">
                   <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-[13px] font-semibold">
-                    <span
-                      className={cn(
-                        "inline-flex size-5 shrink-0 items-center justify-center rounded-[5px] text-[9px] font-extrabold",
-                        PLATFORM_BADGE_CLASS[pl],
-                      )}
-                    >
+                    <span className="inline-flex h-5 min-w-[24px] shrink-0 items-center justify-center rounded-[5px] border border-border bg-[#2E2E2E] px-1 text-[9px] font-bold text-white">
                       {PLATFORM_SHORT[pl]}
                     </span>
                     <span className="truncate">{PLATFORM_LABEL[pl]}</span>
