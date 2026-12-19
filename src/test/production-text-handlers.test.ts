@@ -109,7 +109,7 @@ describe("Production handlers: exact account paths with local providers only", (
     expect(calls[1]).toMatchObject({ table: "account_analyses", filters: {
       user_id: "owner", account_key: "instagram:chosen", status: "completed",
     } });
-    expect(mock.loadProfile).not.toHaveBeenCalled();
+    expect(mock.loadProfile).toHaveBeenCalledWith("owner");
   });
 
   it("doesn't call the model for stale or unauthorized Workshop pattern requests", async () => {
@@ -133,7 +133,7 @@ describe("Production handlers: exact account paths with local providers only", (
     expect(mock.hook.mock.calls[0]?.[0]).toMatchObject({ unpack: null, avoid: [] });
     expect(mock.hook.mock.calls[0]?.[0]).not.toHaveProperty("accountId");
     expect(calls[1]).toMatchObject({ table: "account_analyses", filters: { user_id: "owner", account_key: "instagram:chosen", status: "completed" } });
-    expect(mock.loadProfile).not.toHaveBeenCalled();
+    expect(mock.loadProfile).toHaveBeenCalledWith("owner");
     expect(log).toHaveBeenCalledTimes(1);
   });
 
@@ -145,7 +145,7 @@ describe("Production handlers: exact account paths with local providers only", (
     expect(mock.hook).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       product: "Грунт", audience: "Дачники", unpack: null, promptContext: "",
     }), 2);
-    expect(mock.loadProfile).not.toHaveBeenCalled();
+    expect(mock.loadProfile).toHaveBeenCalledWith("owner");
   });
 
   it("does not call the hook or scenarios for an unowned selection, even with an explicit topic", async () => {
@@ -179,6 +179,6 @@ describe("Production handlers: exact account paths with local providers only", (
     }
     expect(writes).toHaveLength(2);
     expect(mock.confirmedProfile).not.toHaveBeenCalled();
-    expect(mock.loadProfile).not.toHaveBeenCalled();
+    expect(mock.loadProfile).toHaveBeenCalledWith("owner");
   });
 });

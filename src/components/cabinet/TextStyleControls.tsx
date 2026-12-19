@@ -20,7 +20,7 @@ export type TextStyleLabels = {
   title: string;
   backgroundAria: string;
   alignAria: string;
-  background: Record<TextBackground, string>;
+  background: Record<Exclude<TextBackground, "dark">, string> & { dark?: string };
   align: Record<TextAlign, string>;
   /** «Сверху / По центру / Снизу» - только у простого хука; нет - переключателя нет. */
   positionAria?: string;
@@ -141,9 +141,9 @@ export function TextStyleControls({
         onChange={(background) => onChange({ ...style, background })}
         options={TEXT_BACKGROUNDS.map((id) => ({
           id,
-          label: labels.background[id],
+          label: labels.background[id] ?? (id === "dark" ? "Тёмная" : id),
           content: (
-            <span className="min-w-0 [overflow-wrap:break-word]">{labels.background[id]}</span>
+            <span className="min-w-0 [overflow-wrap:break-word]">{labels.background[id] ?? (id === "dark" ? "Тёмная" : id)}</span>
           ),
         }))}
       />

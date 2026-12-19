@@ -122,6 +122,7 @@ export function WorkshopDrafts({
   captionEditable = true,
   autoApprove,
   onOpenLibrary,
+  onOpenMediaplan,
   demoRemaining,
   active = true,
   onBusyChange,
@@ -149,6 +150,7 @@ export function WorkshopDrafts({
   onOpenPlan?: (() => void) | undefined;
   /** Сценарные закрыты без «Распаковки» - кнопка ведёт в этот раздел. */
   onOpenUnpack?: (() => void) | undefined;
+  onOpenMediaplan?: (() => void) | undefined;
   /** Шаг 1: блок «Подложки для видео» (загрузка и выбор галочкой). */
   backingsSlot?: ReactNode;
   /** Отмеченные подложки - из них шаг 2 делает заготовки. */
@@ -992,31 +994,46 @@ export function WorkshopDrafts({
             selected={selected} backings={backings} savedDrafts={drafts} accounts={authorAccounts ?? []} demoRemaining={demoRemaining}
             slot={<>
               {nativeBackingsSlot}
-              {(onUseAllBackings || onAutoBackings) && nativeWizard.show && (
-                <details className="mt-3 rounded-xl border bg-background p-3 text-sm">
+              {(onUseAllBackings || onAutoBackings || autoApprove) && nativeWizard.show && (
+                <details className="mt-3 space-y-2 rounded-xl border border-border bg-background p-3 text-sm" data-testid="native-backing-settings">
                   <summary className="cursor-pointer font-semibold">
-                    {lang === "en" ? "Backing settings" : "Настройки подложек"}
+                    {lang === "en" ? "Batch settings" : "Настройки партии"}
                   </summary>
-                  {onUseAllBackings && <label className="flex min-h-11 items-center gap-2">
+                  {onUseAllBackings && <label className="mt-2 flex min-h-10 items-center justify-between gap-3">
+                    <span className="min-w-0">
+                      <span className="block font-medium">{lang === "en" ? "Use all uploaded clips" : "Взять все подложки"}</span>
+                      <small className="block text-xs text-muted-foreground">{lang === "en" ? "Include every uploaded clip in one batch" : "Не отмечать каждую вручную - взять все загруженные"}</small>
+                    </span>
                     <Switch checked={useAllBackings} onCheckedChange={onUseAllBackings} disabled={autoBackings}
                       aria-label={f.useAllBackings} />
-                    {f.useAllBackings}
                   </label>}
-                  {onAutoBackings && <label className="flex min-h-11 items-center gap-2">
+                  {onAutoBackings && <label className="flex min-h-10 items-center justify-between gap-3">
+                    <span className="min-w-0">
+                      <span className="block font-medium">{lang === "en" ? "Auto-queue new clips" : "Автосборка новых подложек"}</span>
+                      <small className="block text-xs text-muted-foreground" id="native-backing-auto-hint">{f.autoBackingsHint}</small>
+                    </span>
                     <Switch checked={autoBackings} onCheckedChange={onAutoBackings} disabled={autoBackingsBusy}
                       aria-label={f.autoBackings} aria-describedby="native-backing-auto-hint" />
-                    <span>{f.autoBackings}<small className="block text-muted-foreground" id="native-backing-auto-hint">{f.autoBackingsHint}</small></span>
+                  </label>}
+                  {autoApprove && <label className="flex min-h-10 items-center justify-between gap-3">
+                    <span className="min-w-0">
+                      <span className="block font-medium">{f.autoApprove}</span>
+                      <small className="block text-xs text-muted-foreground">{f.autoApproveHint}</small>
+                      {autoError && <small role="alert" className="block text-xs text-destructive">{f.autoApproveError}</small>}
+                    </span>
+                    <Switch checked={autoApprove.enabled} disabled={autoBusy} onCheckedChange={(on) => void toggleAutoApprove(on)}
+                      aria-label={f.autoApprove} />
                   </label>}
                 </details>
               )}
-            </>} onBusy={setNativeBusy} onStepChange={setNativeStage} onReviewIds={setNativeReviewIds} onOpenPlan={onOpenPlan} onMade={onMade} onQueued={onQueued}
+            </>} onBusy={setNativeBusy} onStepChange={setNativeStage} onReviewIds={setNativeReviewIds} onOpenPlan={onOpenPlan} onOpenMediaplan={onOpenMediaplan} onOpenLibrary={onOpenLibrary} onMade={onMade} onQueued={onQueued}
             onSaved={(fresh) => setDrafts((previous) => mergeWorkshopDrafts(previous ?? [], fresh))} />
         </div>
       )}
-      {nativeWizard?.show && !focusing && nativeStage === 1 && otherUnbuilt.length > 0 && (
+      {nativeWizard?.show && !focusing && nativeStage === 1 && otherUnbuilt.some((d) => !d.nativeReview) && (
         <Button type="button" variant="outline" size="sm" onClick={() => setDraftsOpen(true)} className="mb-3"
           data-testid="native-backing-saved-drafts">
-          {f.draftsTitle(otherUnbuilt.length)}
+          {f.draftsTitle(otherUnbuilt.filter((d) => !d.nativeReview).length)}
         </Button>
       )}
       {!nativeWizard?.show && <ol className="min-w-0 space-y-3" aria-label={f.stepsAria}>
@@ -1619,7 +1636,7 @@ export function WorkshopDrafts({
         </div>
       ) : (
         <>
-          {autoApprove && (!nativeWizard?.show || nativeStage === 1) && (
+          {autoApprove && !nativeWizard?.show && (
             <div
               className="mt-6 flex min-w-0 items-start justify-between gap-3 rounded-2xl border border-border bg-card p-4"
               data-testid="workshop-auto-approve"
@@ -1667,6 +1684,7 @@ export function WorkshopDrafts({
             onSaveCaption={onSaveCaption}
             captionEditable={captionEditable}
             onOpenLibrary={onOpenLibrary}
+            onOpenMediaplan={onOpenMediaplan}
           />}
         </>
       )}

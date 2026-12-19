@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { docFromPlan, fallbackPlan, nextDesign, normalizeDoc, parseDoc, type CarouselAnswers } from "@/lib/carousel";
+import { PALETTES, canMoveSlide, insertPlanSlide, insertSlideAfter, movePlanSlide, moveSlide, removePlanSlide, removeSlideAt } from "@/lib/carousel";
 import { crc32, makePdf, makeZip } from "@/lib/carousel-export";
 
 const answers: CarouselAnswers = { topic: "Reels без камеры", angle: "checklist", slidesCount: 7, showUsername: true, username: "@alex", showNumbers: true, ctaLast: true, notes: "" };
@@ -33,5 +34,56 @@ describe("карусели", () => {
     expect(pdf.startsWith("%PDF-1.4")).toBe(true);
     expect(pdf).toContain("/Count 1");
     expect(pdf.trim().endsWith("%%EOF")).toBe(true);
+  });
+
+
+  it("дефолтная палитра night строго монохромная без зелёного акцента", () => {
+    expect(PALETTES.night.accent.toLowerCase()).not.toBe("#34d399");
+    expect(PALETTES.night.accent.toLowerCase()).toBe("#f4f4f5");
+  });
+
+  it("добавление, удаление и перестановка слайдов сохраняют обложку первой и CTA последним", () => {
+    const plan = fallbackPlan({
+      topic: "Велошлем",
+      angle: "checklist",
+      slidesCount: 4,
+      showUsername: false,
+      username: "",
+      showNumbers: true,
+      ctaLast: true,
+      notes: "",
+    });
+    const doc = docFromPlan(
+      { topic: "Велошлем", angle: "checklist", slidesCount: 4, showUsername: false, username: "", showNumbers: true, ctaLast: true, notes: "" },
+      plan,
+      { palette: "night", font: "inter", preset: "editorial" },
+    );
+    expect(doc.slides).toHaveLength(4);
+    expect(canMoveSlide(doc.slides, 0, 1)).toBe(false);
+    expect(canMoveSlide(doc.slides, 3, 2)).toBe(false);
+    expect(canMoveSlide(doc.slides, 1, 2)).toBe(true);
+
+    const moved = moveSlide(doc.slides, 1, 2);
+    expect(moved.activeIndex).toBe(2);
+    expect(moved.slides[2]?.title).toBe(doc.slides[1]?.title);
+
+    const added = insertSlideAfter(moved.slides, 3);
+    expect(added).not.toBeNull();
+    expect(added!.slides).toHaveLength(5);
+    expect(added!.activeIndex).toBe(3);
+    expect(added!.slides[4]?.cta).toBeTruthy();
+
+    const removed = removeSlideAt(added!.slides, 2);
+    expect(removed).not.toBeNull();
+    expect(removed!.slides).toHaveLength(4);
+    expect(removeSlideAt([added!.slides[0]!], 0)).toBeNull();
+
+    const planAdded = insertPlanSlide(plan.slides);
+    expect(planAdded).toHaveLength(5);
+    const planMoved = movePlanSlide(planAdded!, 1, 2);
+    expect(planMoved[2]?.title).toBe(planAdded![1]?.title);
+    expect(movePlanSlide(planAdded!, 0, 1)[0]?.title).toBe(planAdded![0]?.title);
+    const planRemoved = removePlanSlide(planMoved, 2);
+    expect(planRemoved).toHaveLength(4);
   });
 });

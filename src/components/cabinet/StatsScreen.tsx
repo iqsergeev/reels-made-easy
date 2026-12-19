@@ -32,7 +32,15 @@ type StatsAccountsList = Extract<GetStatsResult, { ok: true }>["accounts"];
  * и разбивкой Instagram / TikTok, плюс воронка. Все цифры - одним запросом getStats.
  * Где данных нет (null) - «Нет данных», ничего не придумываем.
  */
-export function StatsScreen({ load, adminHints = false }: { load: Loader; adminHints?: boolean }) {
+export function StatsScreen({
+  load,
+  adminHints = false,
+  onSubscribe,
+}: {
+  load: Loader;
+  adminHints?: boolean;
+  onSubscribe?: () => void;
+}) {
   const t = useT();
   const { lang } = useLang();
   const [period, setPeriod] = useState<StatsPeriod>(DEFAULT_STATS_PERIOD);
@@ -98,7 +106,7 @@ export function StatsScreen({ load, adminHints = false }: { load: Loader; adminH
               className={cn(
                 "min-h-9 min-w-0 flex-1 cursor-pointer rounded-full px-2.5 text-[13px] font-semibold transition-colors sm:flex-none sm:px-3.5",
                 p === period
-                  ? "bg-peach text-peach-foreground"
+                  ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -125,7 +133,7 @@ export function StatsScreen({ load, adminHints = false }: { load: Loader; adminH
               className={cn(
                 "min-h-9 max-w-full cursor-pointer whitespace-normal break-words rounded-full border border-border px-3 py-1 text-[13px] font-semibold transition-colors",
                 item.id === account
-                  ? "bg-peach text-peach-foreground"
+                  ? "bg-primary text-primary-foreground"
                   : "bg-card text-muted-foreground hover:text-foreground",
               )}
             >
@@ -135,7 +143,22 @@ export function StatsScreen({ load, adminHints = false }: { load: Loader; adminH
         </div>
       )}
 
-      {res && !res.ok && (
+      {res && !res.ok && res.error === "subscription_required" && (
+        <div
+          className="mt-6 rounded-2xl border border-border bg-card p-5 text-[15px]"
+          data-testid="stats-subscription-required"
+        >
+          <p className="font-semibold text-foreground">{t.stats.paywallTitle}</p>
+          <p className="mt-1.5 text-[14px] text-muted-foreground">{t.stats.paywallText}</p>
+          {onSubscribe && (
+            <Button size="sm" className="mt-4" onClick={onSubscribe} data-testid="stats-subscribe-btn">
+              {t.stats.paywallCta}
+            </Button>
+          )}
+        </div>
+      )}
+
+      {res && !res.ok && res.error !== "subscription_required" && (
         <div className="mt-6 rounded-2xl border border-border bg-card p-4 text-[15px]">
           <p>{t.stats.loadError}</p>
           <Button variant="outline" size="sm" className="mt-3" onClick={() => fetchStats(period, account)}>
@@ -277,7 +300,7 @@ export function StatsScreen({ load, adminHints = false }: { load: Loader; adminH
       <span
         className={cn(
           "inline-flex max-w-full flex-wrap items-center gap-0.5 text-[12px] font-semibold",
-          up ? "text-emerald-500" : "text-red-500",
+          up ? "text-foreground" : "text-muted-foreground",
         )}
       >
         <Icon className="size-3.5" aria-hidden="true" />
@@ -351,7 +374,7 @@ export function StatsScreen({ load, adminHints = false }: { load: Loader; adminH
                     <span
                       className={cn(
                         "ml-1 text-[11px]",
-                        d >= 0 ? "text-emerald-500" : "text-red-500",
+                        d >= 0 ? "text-foreground" : "text-muted-foreground",
                       )}
                     >
                       {d >= 0 ? "+" : ""}
@@ -403,7 +426,7 @@ export function StatsScreen({ load, adminHints = false }: { load: Loader; adminH
                 </div>
                 <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
                   <div
-                    className="h-full rounded-full bg-peach"
+                    className="h-full rounded-full bg-foreground/80"
                     style={{ width: `${Math.min(100, width)}%` }}
                   />
                 </div>

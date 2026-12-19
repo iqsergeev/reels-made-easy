@@ -7,8 +7,10 @@ import {
   AlignRight,
   ArrowDownToLine,
   ArrowUpToLine,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Sparkles,
   Copy,
   Download,
   Eye,
@@ -21,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { SlidePhotoPicker } from "./CarouselPhotoGallery";
 import { cn } from "@/lib/utils";
 import {
   CAROUSEL_PRESETS,
@@ -135,6 +138,7 @@ export function SlideCanvas({
   doc,
   index,
   scale = 0.5,
+  aspect = "4:5",
   className,
   bg,
   status,
@@ -142,6 +146,7 @@ export function SlideCanvas({
   doc: CarouselDoc;
   index: number;
   scale?: number;
+  aspect?: CarouselAspect;
   className?: string;
   bg?: SlideBg | null | undefined;
   /** Фон ещё рисуется - поверх превью метка «Рисую фон». */
@@ -169,7 +174,7 @@ export function SlideCanvas({
       width={Math.round(SLIDE_W * scale)}
       height={Math.round(SLIDE_H * scale)}
       className={cn("block h-auto w-full rounded-xl", className)}
-      style={{ aspectRatio: "4 / 5" }}
+      style={{ aspectRatio: aspect === "1:1" ? "1 / 1" : "4 / 5", objectFit: aspect === "1:1" ? "cover" : undefined }}
       data-testid="carousel-slide-canvas"
       aria-label={doc.slides[index]?.title ?? ""}
       role="img"
@@ -246,7 +251,7 @@ export async function runPngExport(
   }
 }
 
-/** Панель выбора редакционной темы и формата слайдов (4:5 или 1:1). */
+/** Панель выбора стиля оформления (одна прокручиваемая строка с мини-превью обложки) и формата (4:5 или 1:1). */
 export function CarouselThemeBar({
   palette,
   preset,
@@ -263,8 +268,31 @@ export function CarouselThemeBar({
   onAspect: (a: CarouselAspect) => void;
 }) {
   return (
-    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-card p-2.5" data-testid="carousel-theme-bar">
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5" role="group" aria-label="Стиль оформления">
+    <div className="flex min-w-0 flex-col gap-2 rounded-2xl border border-border bg-card p-2.5" data-testid="carousel-theme-bar">
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <span className="truncate text-[12px] text-muted-foreground">Стиль меняется для всех слайдов</span>
+        <div className="inline-flex shrink-0 items-center rounded-full border border-border bg-background p-0.5" role="group" aria-label="Формат слайдов">
+          {(["4:5", "1:1"] as const).map((a) => (
+            <button
+              key={a}
+              type="button"
+              onClick={() => onAspect(a)}
+              className={cn(
+                "h-7 cursor-pointer rounded-full px-2.5 text-[12px] font-semibold transition-colors",
+                aspect === a ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
+              )}
+              data-testid={"carousel-aspect-" + a.replace(":", "x")}
+            >
+              {a}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div
+        className="flex min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        role="group"
+        aria-label="Стиль оформления"
+      >
         {onPreset
           ? CAROUSEL_PRESETS.map((p) => {
               const active = preset === p.id;
@@ -274,22 +302,23 @@ export function CarouselThemeBar({
                   type="button"
                   onClick={() => onPreset(p)}
                   className={cn(
-                    "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-semibold transition-colors",
+                    "inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-xl border pr-3 pl-1.5 text-[12px] font-semibold whitespace-nowrap transition-colors",
                     active ? "border-foreground bg-foreground text-background" : "border-border bg-background text-foreground hover:border-foreground/40",
                   )}
                   data-testid={"carousel-theme-preset-" + p.id}
                 >
-                  <span
-                    className="size-3 shrink-0 rounded-full border border-black/15"
-                    style={{ backgroundColor: p.swatchBg, boxShadow: "inset 0 0 0 2px " + p.swatchAccent }}
+                  <img
+                    src={p.previewSrc}
+                    alt=""
+                    loading="lazy"
                     aria-hidden="true"
+                    className="h-7 w-6 shrink-0 rounded-md border border-border/60 object-cover"
                   />
                   {p.name}
                 </button>
               );
             })
           : PALETTE_ORDER.map((id) => {
-              const p = PALETTES[id];
               const active = palette === id;
               return (
                 <button
@@ -297,36 +326,15 @@ export function CarouselThemeBar({
                   type="button"
                   onClick={() => onPalette(id)}
                   className={cn(
-                    "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-semibold transition-colors",
+                    "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-[12px] font-semibold whitespace-nowrap transition-colors",
                     active ? "border-foreground bg-foreground text-background" : "border-border bg-background text-foreground hover:border-foreground/40",
                   )}
                   data-testid={"carousel-theme-" + id}
                 >
-                  <span
-                    className="size-3 shrink-0 rounded-full border border-black/15"
-                    style={{ backgroundColor: p.bg, boxShadow: "inset 0 0 0 2px " + p.accent }}
-                    aria-hidden="true"
-                  />
                   {PALETTE_LABELS[id]}
                 </button>
               );
             })}
-      </div>
-      <div className="inline-flex shrink-0 items-center rounded-full border border-border bg-background p-0.5" role="group" aria-label="Формат слайдов">
-        {(["4:5", "1:1"] as const).map((a) => (
-          <button
-            key={a}
-            type="button"
-            onClick={() => onAspect(a)}
-            className={cn(
-              "h-7 cursor-pointer rounded-full px-2.5 text-[12px] font-semibold transition-colors",
-              aspect === a ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
-            )}
-            data-testid={"carousel-aspect-" + a.replace(":", "x")}
-          >
-            {a}
-          </button>
-        ))}
       </div>
     </div>
   );
@@ -539,6 +547,222 @@ export function SlideEditDialog({
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Встроенная панель редактирования активного слайда (рядом с крупным превью). */
+export function SlideEditorPanel({
+  slide,
+  index,
+  total,
+  hasPhoto,
+  rewriting,
+  saving,
+  onPrev,
+  onNext,
+  onChange,
+  onRewrite,
+  onSelectPhotoUrl,
+  onUploadPhotoFile,
+  onClearPhoto,
+}: {
+  slide: CarouselSlide;
+  index: number;
+  total: number;
+  hasPhoto: boolean;
+  rewriting: boolean;
+  saving: boolean;
+  onPrev: () => void;
+  onNext: () => void;
+  onChange: (patch: Partial<CarouselSlide>) => void;
+  onRewrite: () => void;
+  onSelectPhotoUrl: (url: string) => void;
+  onUploadPhotoFile: (file: File) => void;
+  onClearPhoto: () => void;
+}) {
+  const [moreOpen, setMoreOpen] = useState(false);
+  const roleLabel = index === 0 ? "Обложка" : index === total - 1 && slide.cta.trim() ? "Финал / призыв" : "Слайд";
+
+  return (
+    <div className="flex min-w-0 flex-col gap-3 rounded-2xl border border-border bg-card p-3.5 sm:p-4" data-testid="carousel-slide-editor">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h3 className="text-[15px] font-bold">
+              Слайд {index + 1} из {total}
+            </h3>
+            <span className="inline-flex h-5 items-center rounded-full bg-[#2E2E2E] px-2 text-[11px] font-semibold text-foreground">
+              {roleLabel}
+            </span>
+          </div>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
+            {saving ? "Сохраняю изменения..." : "Правки сразу видны на превью"}
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            disabled={index <= 0}
+            onClick={onPrev}
+            data-testid="carousel-editor-prev"
+            aria-label="Предыдущий слайд"
+            className="inline-flex h-8 cursor-pointer items-center gap-0.5 rounded-full border border-border bg-background px-2.5 text-[12px] font-semibold text-foreground hover:border-foreground/40 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <ChevronLeft className="size-3.5" aria-hidden="true" /> Назад
+          </button>
+          <button
+            type="button"
+            disabled={index >= total - 1}
+            onClick={onNext}
+            data-testid="carousel-editor-next"
+            aria-label="Следующий слайд"
+            className="inline-flex h-8 cursor-pointer items-center gap-0.5 rounded-full border border-border bg-background px-2.5 text-[12px] font-semibold text-foreground hover:border-foreground/40 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Далее <ChevronRight className="size-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      <label className="text-[12px] font-semibold text-muted-foreground">
+        Заголовок
+        <input
+          className={cn(field, "mt-1")}
+          value={slide.title}
+          maxLength={140}
+          placeholder="Короткий цепляющий заголовок"
+          onChange={(e) => onChange({ title: e.target.value })}
+          data-testid="carousel-edit-title"
+        />
+      </label>
+
+      <label className="text-[12px] font-semibold text-muted-foreground">
+        Подзаголовок
+        <textarea
+          className={cn(field, "mt-1 min-h-[84px]")}
+          value={slide.subtitle}
+          maxLength={400}
+          placeholder="1-3 коротких предложения по сути"
+          onChange={(e) => onChange({ subtitle: e.target.value })}
+          data-testid="carousel-edit-subtitle"
+        />
+      </label>
+
+      <button
+        type="button"
+        disabled={rewriting}
+        onClick={onRewrite}
+        data-testid="carousel-rewrite-slide"
+        className="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#2E2E2E] px-3 text-[13px] font-semibold text-foreground transition-colors hover:bg-[#3a3a3a] disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {rewriting ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Sparkles className="size-3.5" aria-hidden="true" />}
+        {rewriting ? "Переписываю слайд..." : "Перепиши этот слайд"}
+      </button>
+
+      <div className="border-t border-border pt-3">
+        <SlidePhotoPicker
+          selectedUrl={slide.photoUrl}
+          hasPhoto={hasPhoto}
+          onSelectUrl={onSelectPhotoUrl}
+          onUploadFile={onUploadPhotoFile}
+          onClear={onClearPhoto}
+        />
+      </div>
+
+      <div className="border-t border-border pt-2">
+        <button
+          type="button"
+          onClick={() => setMoreOpen((v) => !v)}
+          aria-expanded={moreOpen}
+          data-testid="carousel-edit-more"
+          className="flex h-8 w-full cursor-pointer items-center justify-between text-[12px] font-semibold text-muted-foreground hover:text-foreground"
+        >
+          <span>Ещё: кнопка, ник, выравнивание</span>
+          <ChevronDown className={cn("size-4 transition-transform", moreOpen && "rotate-180")} aria-hidden="true" />
+        </button>
+
+        {moreOpen && (
+          <div className="mt-2.5 flex flex-col gap-3" data-testid="carousel-edit-more-body">
+            <label className="text-[12px] font-semibold text-muted-foreground">
+              Текст кнопки
+              <input
+                className={cn(field, "mt-1")}
+                value={slide.cta}
+                maxLength={40}
+                placeholder="Например, Сохранить"
+                onChange={(e) => onChange({ cta: e.target.value })}
+              />
+              <span className="mt-0.5 block font-normal">Оставь пустым - кнопки не будет</span>
+            </label>
+            <label className="text-[12px] font-semibold text-muted-foreground">
+              Ник
+              <input
+                className={cn(field, "mt-1")}
+                value={slide.username}
+                maxLength={40}
+                placeholder="@твой_ник"
+                onChange={(e) => onChange({ username: e.target.value })}
+              />
+              <span className="mt-0.5 block font-normal">Оставь пустым - ника не будет</span>
+            </label>
+            <div className="flex items-center justify-between gap-2 text-[13px] font-semibold">
+              По вертикали
+              <span className="flex gap-1.5">
+                {(
+                  [
+                    ["top", ArrowUpToLine, "Сверху"],
+                    ["center", StretchVertical, "По центру"],
+                    ["bottom", ArrowDownToLine, "Снизу"],
+                  ] as const
+                ).map(([v, Icon, label]) => (
+                  <button
+                    key={v}
+                    type="button"
+                    aria-label={label}
+                    title={label}
+                    className={iconBtn(slide.alignV === v)}
+                    onClick={() => onChange({ alignV: v as AlignV })}
+                  >
+                    <Icon className="size-4" aria-hidden="true" />
+                  </button>
+                ))}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2 text-[13px] font-semibold">
+              По горизонтали
+              <span className="flex gap-1.5">
+                {(
+                  [
+                    ["left", AlignLeft, "Слева"],
+                    ["center", AlignCenter, "По центру"],
+                    ["right", AlignRight, "Справа"],
+                  ] as const
+                ).map(([v, Icon, label]) => (
+                  <button
+                    key={v}
+                    type="button"
+                    aria-label={label}
+                    title={label}
+                    className={iconBtn(slide.alignH === v)}
+                    onClick={() => onChange({ alignH: v as AlignH })}
+                  >
+                    <Icon className="size-4" aria-hidden="true" />
+                  </button>
+                ))}
+              </span>
+            </div>
+            <label className="flex cursor-pointer items-center justify-between gap-2 text-[13px] font-semibold">
+              Номер слайда
+              <input
+                type="checkbox"
+                className="size-5 accent-current"
+                checked={slide.showNumber}
+                onChange={(e) => onChange({ showNumber: e.target.checked })}
+              />
+            </label>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 

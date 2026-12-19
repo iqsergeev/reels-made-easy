@@ -127,7 +127,7 @@ export async function hookPreviewFor(userId: string, data: HookPreviewInput, db?
       product: data.product.trim() || scoped.fallbackTopic,
       audience: data.audience.trim() || scoped.fallbackAudience,
     });
-    const reserve = explicit.length ? explicit : explicitOnly ? [] : [...(unpack?.hookAngles ?? []), ...templates];
+    const reserve = explicit.length ? explicit : explicitOnly ? [...(unpack?.hookAngles ?? [])] : [...(unpack?.hookAngles ?? []), ...templates];
     const missingScopedHooks = () => ({
       hooks: [] as string[], codeWord, source: "templates" as const,
       error: data.lang === "en"
@@ -145,7 +145,7 @@ export async function hookPreviewFor(userId: string, data: HookPreviewInput, db?
       const strings = raw.filter((h): h is string => typeof h === "string" && h.trim().length > 0);
       const picked = freshHooks({ candidates: strings, used: recent, count: data.count, reserve });
       if (explicitOnly && picked.length < data.count) return missingScopedHooks();
-      return { hooks: perReel(finalizeHooks(picked, opts)), codeWord, source: strings.length ? "ai" as const : "templates" as const };
+      return { hooks: perReel(finalizeHooks(picked, opts)), codeWord, source: strings.length ? "ai" as const : "templates" as const, hasMemory: Boolean(unpack), hasAccountAnalysis: Boolean(promptContext) };
     } catch (e) {
       console.error(
         "hook preview generation failed, using templates",
@@ -161,6 +161,8 @@ export async function hookPreviewFor(userId: string, data: HookPreviewInput, db?
         hooks: perReel(fallback),
         codeWord,
         source: "templates" as const,
+        hasMemory: Boolean(unpack),
+        hasAccountAnalysis: Boolean(promptContext),
       };
     }
 }

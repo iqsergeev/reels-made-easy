@@ -127,7 +127,7 @@ describe("text style: rules and persistence mapping", () => {
   });
 
   it("render spec: what the final-video renderer needs (plate opacity and side)", () => {
-    expect(PLATE_ALPHA).toEqual({ none: 0, semi: 0.6, solid: 1 });
+    expect(PLATE_ALPHA).toEqual({ none: 0, semi: 0.6, solid: 1, dark: 0.72 });
     expect(renderSpec({ background: "none", align: "right" }, "simple")).toEqual({
       boxAlpha: 0,
       align: "right",
@@ -237,7 +237,7 @@ describe("text style: preview and controls", () => {
     render(<TextStyleControls mode="simple" value={null} onChange={onChange} labels={LABELS} />);
     expect(screen.getByRole("radiogroup", { name: "Фон текста" })).toBeTruthy();
     expect(screen.getByRole("radiogroup", { name: "Выравнивание текста" })).toBeTruthy();
-    expect(screen.getAllByRole("radio")).toHaveLength(6);
+    expect(screen.getAllByRole("radio")).toHaveLength(7);
     expect(screen.getByRole("radio", { name: "Плотная плашка" }).getAttribute("aria-checked")).toBe(
       "true",
     );

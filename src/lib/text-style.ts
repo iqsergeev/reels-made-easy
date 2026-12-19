@@ -12,7 +12,7 @@ import {
   SCENARIO_OVERLAY_ALIGN,
 } from "./scenario-overlay-layout";
 
-export const TEXT_BACKGROUNDS = ["none", "semi", "solid"] as const;
+export const TEXT_BACKGROUNDS = ["none", "semi", "solid", "dark"] as const;
 export type TextBackground = (typeof TEXT_BACKGROUNDS)[number];
 export const TEXT_ALIGNS = ["left", "center", "right"] as const;
 export type TextAlign = (typeof TEXT_ALIGNS)[number];
@@ -39,7 +39,7 @@ export const DEFAULT_TEXT_ALIGN: Record<TextStyleMode, TextAlign> = {
 export const TEXT_STYLE_IN_FINAL_VIDEO = true;
 
 /** Непрозрачность белой плашки под текстом: то же число воркер должен отдать в boxAlpha. */
-export const PLATE_ALPHA: Record<TextBackground, number> = { none: 0, semi: 0.6, solid: 1 };
+export const PLATE_ALPHA: Record<TextBackground, number> = { none: 0, semi: 0.6, solid: 1, dark: 0.72 };
 
 /** Проверка ввода от клиента: только два поля, значения из списка. Нет поля - заготовка остаётся «как раньше». */
 export const textStyleSchema = z
@@ -108,16 +108,23 @@ export function textStyleColumn(raw: unknown, mode: TextStyleMode): { text_style
   return style ? { text_style: style } : {};
 }
 
-/** Цвет плашки: белая с нужной непрозрачностью. */
+/** Цвет плашки: тёмная (чёрная с прозрачностью 0.72) или белая с нужной непрозрачностью - 1-в-1 с воркером. */
 export function plateColor(background: TextBackground): string {
+  if (background === "dark") return `rgba(0, 0, 0, ${PLATE_ALPHA.dark})`;
   return `rgba(255, 255, 255, ${PLATE_ALPHA[background]})`;
+}
+
+/** Цвет текста на плашке: белый на тёмной плашке, почти чёрный (#111111) на светлой - 1-в-1 с воркером. */
+export function plateTextColor(background: TextBackground): string {
+  return background === "dark" ? "#ffffff" : "#111111";
 }
 
 /**
  * Белая обводка букв: у сценарных она есть всегда (как borderw в рендере), у простого - когда плашка не плотная,
- * иначе чёрный текст без плашки терялся бы на видео.
+ * иначе чёрный текст без плашки терялся бы на видео. У тёмной плашки обводки нет.
  */
 export function textGlow(background: TextBackground, mode: TextStyleMode): string | undefined {
+  if (background === "dark") return undefined;
   if (mode === "scenario" || background !== "solid") return "0 0 0.12em #fff, 0 0 0.06em #fff";
   return undefined;
 }
