@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.549",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "Раздел «Моя память» обновлён в фирменном тёмном стиле xReels - шапка профиля с главным инсайтом, плитки метрик, структурированные блоки бренд-профиля и топ рилсов по просмотрам",
+      ],
+      en: [
+        "My Memory updated in the signature dark xReels style - profile header with key insight, metric tiles, structured brand profile cards, and top reels by views",
+      ],
+    },
+  },
+  {
     version: "1.548",
     date: "2026-12-19",
     bullets: {
@@ -5012,3 +5024,1387 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.94",
     date: "2026-11-27",
     bullets: {
+      ru: [
+        "Поле «Напиши тут» теперь только в разделе «Чат» - в остальных разделах его нет, и контент занимает это место",
+        "Когда помощник направляет тебя в раздел, в ответе появляется ссылка - по ней сразу открывается нужный пункт меню",
+      ],
+      en: [
+        "The Type here field is only in Chat now - other sections no longer show it, and the content uses that space",
+        "When the assistant points you to a section, the reply includes a link that opens that menu item",
+      ],
+    },
+  },
+  {
+    version: "1.93",
+    date: "2026-11-27",
+    bullets: {
+      ru: [
+        "В превью ссылки теперь новая картинка и текст: ролики из твоих подложек с хуками и автопубликация в Instagram и TikTok",
+      ],
+      en: [
+        "The link preview now has a new image and text: hook reels from your clips and autoposting to Instagram and TikTok",
+      ],
+    },
+  },
+  {
+    version: "1.92",
+    date: "2026-11-27",
+    bullets: {
+      ru: [
+        "Во вкладках Instagram и TikTok число «в плане» снова только по этой площадке: один ролик в обеих сетях считается как 1, а не как 2",
+      ],
+      en: [
+        "On the Instagram and TikTok tabs, the Planned count is only for that platform again: a reel going to both networks counts as 1, not 2",
+      ],
+    },
+  },
+  {
+    version: "1.91",
+    date: "2026-11-27",
+    bullets: {
+      ru: [
+        "В сетке «Выходы по дням» строка «Всего» - сумма публикаций по площадкам: один ролик в Instagram и TikTok считается как 2",
+        "Так же считают вкладка «Все» и карточки «В плане» и «Вышло»: это число выходов, а не уникальных роликов",
+      ],
+      en: [
+        "In the Posts by day grid, the Total row is the sum of posts across platforms: one reel on Instagram and TikTok counts as 2",
+        "The All tab and the Planned and Published cards use the same logic: they count posts, not unique reels",
+      ],
+    },
+  },
+  {
+    version: "1.90",
+    date: "2026-11-27",
+    bullets: {
+      ru: [
+        "В «Медиаплане» экран дня на телефоне открывается сверху: кнопка «Назад» и дата не прячутся под шапкой",
+      ],
+      en: [
+        "In the media plan, the day screen on a phone opens from the top: the Back button and the date no longer hide under the header",
+      ],
+    },
+  },
+  {
+    version: "1.89",
+    date: "2026-11-27",
+    bullets: {
+      ru: [
+        "Экран дня в «Медиаплане» больше не узкий: на компьютере ролики встают сеткой, а «Назад» - кнопка со стрелкой",
+        "Статус площадки - аккуратный чип: иконка, аккаунт и «Запланировано · 09:00» или «Вышло», без лишней даты и серой кнопки",
+      ],
+      en: [
+        "The media plan day screen is no longer a narrow column: on desktop the reels sit in a grid, and Back is a button with an arrow",
+        "Each platform status is a tidy chip: icon, account and «Scheduled · 09:00» or «Published», without repeating the date or a grey button",
+      ],
+    },
+  },
+  {
+    version: "1.88",
+    date: "2026-11-27",
+    bullets: {
+      ru: [
+        "Когда демо закончилось, в Студии теперь написано, что подписка оформляется в разделе «Подписка» в меню, а кнопка ведёт прямо туда",
+      ],
+      en: [
+        "When the demo is over, the Studio now says you subscribe in the «Subscription» section of the menu, and the button takes you straight there",
+      ],
+    },
+  },
+  {
+    version: "1.87",
+    date: "2026-11-27",
+    bullets: {
+      ru: [
+        "На главной странице на iPhone снова можно пролистать вниз - жест больше не возвращает вверх",
+      ],
+      en: ["The homepage on iPhone scrolls down again - a swipe no longer jumps back to the top"],
+    },
+  },
+  {
+    version: "1.86",
+    date: "2026-11-27",
+    bullets: {
+      ru: [
+        "Плашка «Оформить подписку» больше не наезжает на карточки: она стоит прямо над полем «Напиши тут», а пока открыта клавиатура, прячется",
+        "В строке сборки теперь число роликов, а не подложек: одна подложка с тремя хуками - «3 ролика»",
+      ],
+      en: [
+        "The «Subscribe» bar no longer covers cards: it sits right above the «Write here» field and hides while the keyboard is open",
+        "The build line now shows the number of reels, not clips: one clip with three hooks is «3 reels»",
+      ],
+    },
+  },
+  {
+    version: "1.85",
+    date: "2026-11-27",
+    bullets: {
+      ru: [
+        "В «Пригласи друга» понятно, как потратить баланс: вывести его нельзя, но им можно оплатить свою подписку - для этого есть кнопка «Написать администратору»",
+      ],
+      en: [
+        "«Invite a friend» now explains the balance: it can't be withdrawn, but you can pay for your own subscription with it - use the «Message the admin» button",
+      ],
+    },
+  },
+  {
+    version: "1.84",
+    date: "2026-11-27",
+    bullets: {
+      ru: [
+        "В «Пригласи друга» начисления читаются проще: первая оплата или продление и сумма, последняя строка не прячется под кнопкой подписки",
+      ],
+      en: [
+        "Earnings in «Invite a friend» are easier to read: first payment or renewal with the amount, and the last row no longer hides under the subscribe button",
+      ],
+    },
+  },
+  {
+    version: "1.83",
+    date: "2026-11-27",
+    bullets: {
+      ru: [
+        "«Календарь» стал «Медиапланом»: вкладки Instagram и TikTok, следующий выход с обратным отсчётом, сетка выходов по дням недели, список роликов в плане и превью ленты",
+        "«Библиотека» - сетка всех роликов с обложками и фильтрами «Все», «В плане», «Вышли», «Охватные» и другими; по нажатию - плеер, дата выхода, описание и действия",
+        "Вышедшие ролики теперь в фильтре «Вышли», отдельного архива больше нет. Просмотры берутся из «Статистики»",
+      ],
+      en: [
+        "Calendar is now the Media plan: Instagram and TikTok tabs, the next post with a countdown, a week grid of posts, the planned reels list and a feed preview",
+        "The Library is a grid of all your reels with covers and filters (All, Planned, Published, Reach and more); tap a reel for the player, post date, caption and actions",
+        "Published reels now live in the Published filter, there is no separate archive. Views come from Stats",
+      ],
+    },
+  },
+  {
+    version: "1.82",
+    date: "2026-11-27",
+    bullets: {
+      ru: [
+        "Под тумблером автопилота появилась кнопка «Пригласить друга»: там твоя ссылка, переходы, регистрации, оплатившие и баланс",
+        "С каждой оплаты друга - первой, продлений и доп. аккаунтов - тебе на баланс приходит 20%",
+        "Настройки на телефоне открываются на всю ширину, без серой полосы слева",
+      ],
+      en: [
+        "A new «Invite a friend» button under the autopilot switch: your link, visits, sign-ups, paying friends and balance",
+        "You get 20% of every payment your friend makes - the first one, renewals and extra accounts",
+        "Settings on phones now open full width, without the grey strip on the left",
+      ],
+    },
+  },
+  {
+    version: "1.81",
+    date: "2026-11-27",
+    bullets: {
+      ru: [
+        "Вопросы вроде «кто твой создатель» во время знакомства больше не принимаются за направление: помощник отвечает и снова задаёт свой вопрос",
+        "В описаниях к хукам обращение к зрителю теперь на «ты»: «напиши в комментариях»",
+      ],
+      en: [
+        "Questions like «who made you» during setup are no longer taken as your focus: the assistant answers and asks the step question again",
+        "Hook captions now address the viewer informally: «comment below», not a formal «please write»",
+      ],
+    },
+  },
+  {
+    version: "1.80",
+    date: "2026-11-27",
+    bullets: {
+      ru: [
+        "В нижней панели больше нет второй шестерёнки: настройки открываются из меню, на телефоне - из шторки",
+        "Подсказка в поле ввода на всех экранах кабинета одна - «Напиши тут»",
+      ],
+      en: [
+        "The bottom bar no longer has a second settings gear: settings open from the menu, and on a phone from the drawer",
+        "The input hint is the same on every cabinet screen: «Type here»",
+      ],
+    },
+  },
+  {
+    version: "1.79",
+    date: "2026-11-27",
+    bullets: {
+      ru: [
+        "Подписка теперь отдельный раздел кабинета, а не карточка в ленте чата",
+        "Пункт «Подписка» в меню и кнопка «Оформить подписку» в чате открывают этот раздел",
+      ],
+      en: [
+        "Subscription is now a separate cabinet section, not a card in the chat feed",
+        "The Subscription menu item and the Subscribe button in chat open this section",
+      ],
+    },
+  },
+  {
+    version: "1.78",
+    date: "2026-11-27",
+    bullets: {
+      ru: [
+        "Больше не обещаем «42 ролика из 14 подложек»: такой сборки нет. На главной, в подписке и в превью ссылки пишем про ролики из подложек с хуками и автопубликацию",
+        "В превью ссылки теперь название xReels, а не «Trygrowig»",
+      ],
+      en: [
+        "We no longer promise «42 reels from 14 clips»: that build does not exist. The site, the subscription card and the link preview now talk about hook reels from your clips and autoposting",
+        "The link preview now shows the name «xReels», not «Trygrowig»",
+      ],
+    },
+  },
+  {
+    version: "1.77",
+    date: "2026-11-26",
+    bullets: {
+      ru: [
+        "В бесплатной версии чат сразу говорит, что сделает твой экспресс-разбор аккаунта, а после первых готовых роликов один раз предложит полную",
+        "В полном разборе аккаунта сценарии теперь не теряются: если с первого раза не получилось, они собираются ещё раз",
+        "В поле чата теперь подсказка «Напиши тут»",
+      ],
+      en: [
+        "In the free version the chat says right away that it will make your express unpacking, and after your first ready videos it offers the full one once",
+        "Scripts no longer go missing from the full unpacking: if the first try fails, they are generated again",
+        "The chat field now says «Type here»",
+      ],
+    },
+  },
+  {
+    version: "1.76",
+    date: "2026-11-26",
+    bullets: {
+      ru: [
+        "Ответ помощника не теряется, даже если ты перезагрузил страницу, пока он думал - он появится сам",
+        "После «Всё верно» твои сообщения и просьбы переписать хуки идут обычным чатом внизу, без повторного «Что поменять?»",
+        "На iPhone поле «Написать в чат» стоит прямо над клавиатурой, а помощник больше не путает тебя служебными названиями",
+      ],
+      en: [
+        "The assistant's reply is no longer lost if you reload while it is thinking - it shows up on its own",
+        "After «Looks right» your messages and hook rewrite requests go to the normal chat at the bottom, without asking «What to change?» again",
+        "On iPhone the «Message chat» field sits right above the keyboard, and the assistant no longer confuses you with technical names",
+      ],
+    },
+  },
+  {
+    version: "1.75",
+    date: "2026-11-26",
+    bullets: {
+      ru: [
+        "Твои сообщения в чате и ответы на них сохраняются после перезагрузки, короткие стоят в одну строку и слова не рвутся посередине",
+        "В нижней панели «Написать в чат» нет отдельной кнопки чата: напиши сообщение и нажми стрелку - оно уйдёт в чат",
+        "На iPhone кабинет больше не увеличивается при нажатии на поле и не уезжает вбок",
+      ],
+      en: [
+        "Your chat messages and replies are saved across reloads, short ones stay on one line and words no longer break in the middle",
+        "The «Message chat» bar has no separate chat button: type a message and tap the arrow to send it to the chat",
+        "On iPhone the dashboard no longer zooms in when you tap a field and no longer shifts sideways",
+      ],
+    },
+  },
+  {
+    version: "1.74",
+    date: "2026-11-26",
+    bullets: {
+      ru: ["Подсказки в поле чата стали короче и на телефоне помещаются целиком в одну строку"],
+      en: ["Chat field hints are shorter and fit fully on one line on phones"],
+    },
+  },
+  {
+    version: "1.73",
+    date: "2026-11-26",
+    bullets: {
+      ru: [
+        "Экран загрузки держится, пока кабинет и чат не загрузятся целиком - без пустого белого экрана",
+        "«Чат» снова первый в меню, а по логотипу «xReels.» ты сразу попадаешь в чат",
+      ],
+      en: [
+        "The loading screen now stays until the dashboard and chat have fully loaded - no more blank white screen",
+        "«Chat» is back as the first menu item, and the «xReels.» logo takes you straight to the chat",
+      ],
+    },
+  },
+  {
+    version: "1.72",
+    date: "2026-11-26",
+    bullets: {
+      ru: [
+        "Экран загрузки кабинета больше не сбрасывается при открытии страницы и остаётся по центру, пока данные не пришли",
+      ],
+      en: [
+        "The dashboard loading screen no longer resets when the page opens and stays centered until the data has arrived",
+      ],
+    },
+  },
+  {
+    version: "1.71",
+    date: "2026-11-26",
+    bullets: {
+      ru: [
+        "Пока кабинет загружается, по центру экрана по очереди печатаются короткие строки о том, что умеет кабинет",
+      ],
+      en: [
+        "While the dashboard is loading, short lines about what the product does type out in the center of the screen",
+      ],
+    },
+  },
+  {
+    version: "1.70",
+    date: "2026-11-26",
+    bullets: {
+      ru: [
+        "Если постановка ролика в публикацию не удалась, ошибка больше не пропадает: слот не остаётся пустым без следа, и автопилот повторит попытку",
+        "Старый пост, который остался в очереди после смены ролика на слоте, снимается, чтобы в ту же минуту не ушли два ролика",
+      ],
+      en: [
+        "If scheduling a reel for publication fails, the error is kept: the slot is not left empty without a trace, and autopilot will try again",
+        "An old post that stayed in the queue after the reel on a slot was replaced is removed, so two reels do not go out at the same minute",
+      ],
+    },
+  },
+  {
+    version: "1.69",
+    date: "2026-11-26",
+    bullets: {
+      ru: [
+        "Поле чата снова всегда внизу экрана и чуть выше края: обёртка ленты больше не растягивает кабинет ниже окна",
+      ],
+      en: [
+        "The chat field stays at the bottom of the screen again, a little above the edge: the thread wrapper no longer stretches the dashboard past the window",
+      ],
+    },
+  },
+  {
+    version: "1.68",
+    date: "2026-11-26",
+    bullets: {
+      ru: [
+        "Автопилот снова ставит в публикацию ролики, которые уже стоят в календаре, но пост не создался - ближайшие слоты не будут пропущены из-за сбоя постановки",
+        "Короткое знакомство без подписки называется «экспресс-разбор аккаунта», а полный разбор после оплаты - «полный разбор аккаунта»",
+        "Поле чата чуть выше нижнего края, кнопка подписки держится в этой же панели, а новые сообщения и статусы сборки ролика появляются в самом низу ленты",
+      ],
+      en: [
+        "Autopilot again schedules reels that already have a calendar slot but never got a post, so the next slots are not skipped after a scheduling glitch",
+        "The short free intro is now called Express unpacking, and the full review after payment is Full unpacking",
+        "The chat field sits a little higher, the subscribe button stays in that same bar, and new messages and video-build status appear at the very bottom of the thread",
+      ],
+    },
+  },
+  {
+    version: "1.67",
+    date: "2026-11-25",
+    bullets: {
+      ru: [
+        "Кабинет больше не растягивается ниже экрана: поле чата и нижняя панель «Написать в чат» остаются на виду, а длинные разделы вроде статистики крутятся внутри",
+      ],
+      en: [
+        "The dashboard no longer grows taller than the screen: the chat field and the Message chat bar stay in view, and long sections like Statistics scroll inside",
+      ],
+    },
+  },
+  {
+    version: "1.66",
+    date: "2026-11-25",
+    bullets: {
+      ru: [
+        "Чат убран из бокового меню на компьютере и на телефоне. Из любого другого раздела в него можно вернуться полем и кнопкой в нижней панели, в том числе в режиме просмотра как пользователь",
+        "Статистика на узком экране больше не уезжает вбок: карточки, периоды и длинные цифры влезают в ширину телефона",
+        "В чате приветствия и «как дела» больше не сохраняются как ответы профиля, поле очищается после отправки, кнопка «К новым сообщениям» не перекрывает ролик",
+      ],
+      en: [
+        "Chat is gone from the side menu on both the computer and the phone. From any other section you get back to it with the field and button in the bottom bar, including in view-as-user mode",
+        "Statistics no longer overflow sideways on a narrow screen: cards, period chips and long numbers fit the phone width",
+        "In chat, greetings and small talk are no longer saved as profile answers, the field clears after send, and Jump to latest no longer covers the reel",
+      ],
+    },
+  },
+  {
+    version: "1.65",
+    date: "2026-11-25",
+    bullets: {
+      ru: [
+        "Новое сообщение в чате сразу появляется в самом низу, под готовым роликом, и больше не всплывает над ним на мгновение",
+        "На телефоне «Чат» убран из меню: открывается кнопкой в нижней панели. В меню снова есть «Профиль»: почта, подписка, соцсети, режим Reels, музыка и выход",
+        "В карточке подписки - полный и точный список того, что входит в 1 590 ₽/мес, с лимитами как в кабинете",
+      ],
+      en: [
+        "A new chat message now appears at the very bottom, under the ready reel, and no longer flashes above it first",
+        "On the phone, Chat is gone from the menu: open it from the bottom bar. Profile is back: email, subscription, socials, Reels mode, music and sign out",
+        "The subscription card lists everything included in 1,590 ₽/mo, with the same limits as in the dashboard",
+      ],
+    },
+  },
+  {
+    version: "1.64",
+    date: "2026-11-25",
+    bullets: {
+      ru: [
+        "Чат не перескакивает вверх: новые сообщения всегда внизу, поле ввода никогда не блокируется, можно ответить текстом или голосом. Из любого раздела можно написать помощнику - он знает, где ты, и по вопросам вроде «какие ролики выйдут завтра» показывает карточку из календаря",
+        "Настройки открываются шестерёнкой, отдельного «Профиля» больше нет: режим Reels и музыка - в автопилоте. Внизу разделов - поле «Написать в чат». Знакомство только в чате, старый онбординг больше сам не всплывает",
+        "Убрали лишние кнопки из чата и кнопки обновления в студии. Рядом с аккаунтом видны площадка и имя",
+      ],
+      en: [
+        "Chat stays at the bottom: new messages always append there, the composer is never locked, and you can answer by typing or by voice. From any section you can message the helper - it knows where you are, and questions like “what reels go out tomorrow” show a card from the calendar",
+        "Settings open from the gear, and Profile is gone: Reels mode and music live in Autopilot. Non-chat sections have a Message chat field at the bottom. Onboarding happens only in the chat - the old flow no longer pops up on its own",
+        "Watermark mentions are gone, extra chat buttons are gone, and Studio no longer has Refresh or Upload more. Account handles now show the platform next to the name",
+      ],
+    },
+  },
+  {
+    version: "1.63",
+    date: "2026-11-25",
+    bullets: {
+      ru: [
+        "Ролики без водяного знака у всех, в том числе в демо. «Оформить подписку» снова ведёт на оплату, а в карточке подписки - точный список того, что она открывает",
+        "В чате слева от поля - кнопка «Загрузить» со счётчиком подложек: лента миниатюр под полем, загрузка новых и выбор подложки для следующего видео. Готовый ролик закрепляется внизу чата",
+        "Боковая панель проще: «Библиотека», «Календарь», «Соцсети» и «Профиль» - отдельные пункты без вкладок, архив - кнопкой в «Библиотеке», тема - в «Настройках», на телефоне аккаунт внизу шторки",
+      ],
+      en: [
+        "No watermark on any reel, demo included. Subscribe takes you to payment again, and the subscription card lists exactly what it unlocks",
+        "In the chat, an Upload button with a backgrounds counter sits left of the field: a thumbnail strip under it, new uploads and picking the background for the next video. A finished reel is pinned at the bottom of the chat",
+        "A simpler sidebar: Library, Calendar, Socials and Profile are separate items without tabs, the archive is a button in Library, the theme lives in Settings, and on the phone the account sits at the bottom of the drawer",
+      ],
+    },
+  },
+  {
+    version: "1.62",
+    date: "2026-11-25",
+    bullets: {
+      ru: [
+        "Чат - главный экран кабинета: под каждым хуком кнопка «Создать видео», ролик собирается прямо в чате, готовые видео появляются карточками - выбери их и опубликуй или поставь в расписание. «Оформить подписку» - тоже здесь, без отдельной страницы тарифов",
+        "Новая боковая панель: все разделы, автопилот, направление и тема слева, панель сворачивается в полосу иконок. На телефоне - шторка по кнопке в левом верхнем углу",
+        "Поле ввода в чате видно всегда, а окна подтверждения (например, выключение автопилота) больше не прячутся под панелью",
+      ],
+      en: [
+        "Chat is now the main screen: every hook has a Create video button, the reel is built right in the chat and finished videos show up as cards - select them and publish or schedule. Subscribe is here too, no separate plans page",
+        "A new sidebar: all sections, Autopilot, focus and theme on the left, and it collapses into an icon rail. On the phone it is a drawer behind the top-left button",
+        "The chat message field is always visible, and confirmation windows (like turning Autopilot off) no longer hide under the panel",
+      ],
+    },
+  },
+  {
+    version: "1.61",
+    date: "2026-11-25",
+    bullets: {
+      ru: [
+        "В меню кабинета появилась вкладка «Чат»: продолжи знакомство с того места, где остановился, уточни ответы или пройди заново - «Пройти онбординг заново» теперь всегда начинает с первого вопроса",
+        "Весь сайт в едином монохромном стиле, как чат: кабинет, соцсети, статистика, студия, библиотека, календарь, профиль, настройки, тарифы и главная. «Расписание публикаций» в меню чата открывает календарь",
+        "Тёмная и светлая тема для всего сайта - по умолчанию как в системе, а в «Настройках» можно выбрать «Тёмная», «Светлая» или «Как в системе». Выбор общий для чата и кабинета",
+      ],
+      en: [
+        "The dashboard menu now has a Chat tab: continue onboarding where you left off, refine your answers or start over - Restart onboarding now always begins with the first question",
+        "The whole site now shares the chat's monochrome style: dashboard, social accounts, statistics, studio, library, calendar, profile, settings, plans and the home page. Posting schedule in the chat menu opens the calendar",
+        "Dark and light themes for the whole site - System by default, and in Settings you can pick Dark, Light or System. One choice for the chat and the dashboard",
+      ],
+    },
+  },
+  {
+    version: "1.60",
+    date: "2026-11-25",
+    bullets: {
+      ru: [
+        "С подпиской можно подключить сколько угодно аккаунтов Instagram и TikTok: в «Профиле» → «Соцсети» кнопка «Подключить ещё», у каждого аккаунта своё «Отключить»",
+        "В окне «Опубликовать» отмечаешь нужные аккаунты, а автопилот выкладывает ролики во все аккаунты, где он включён - переключатель у каждого аккаунта",
+        "В «Статистике» можно смотреть цифры по каждому аккаунту отдельно или по всем вместе",
+      ],
+      en: [
+        "With a subscription you can connect as many Instagram and TikTok accounts as you like: «Connect another» in Profile → Social networks, and each account has its own Disconnect",
+        "In the Publish window you pick the accounts, and Autopilot posts to every account where it is on - each account has its own switch",
+        "Statistics shows numbers for each account separately or for all of them together",
+      ],
+    },
+  },
+  {
+    version: "1.59",
+    date: "2026-11-25",
+    bullets: {
+      ru: [
+        "Знакомство выглядит как живой чат: сообщения бота печатаются по буквам, пока он думает - видны три точки, а поле ввода всегда внизу",
+        "Чат сам подстраивается под тёмную или светлую тему телефона. В настройках чата (шестерёнка внизу) можно выбрать тему вручную: «Тёмная», «Светлая» или «Как в системе»",
+        "Кнопка слева сверху открывает «Боты и автоматизация»: автопилот, расписание публикаций и нарезку видео можно открыть прямо из чата",
+      ],
+      en: [
+        "Onboarding now looks like a live chat: bot messages type out letter by letter, three dots show while it thinks, and the input stays at the bottom",
+        "The chat follows your phone's dark or light theme. In chat settings (gear at the bottom) you can pick Dark, Light or System yourself",
+        "The top-left button opens Bots and automation: Autopilot, the posting schedule and video cuts are one tap away from the chat",
+      ],
+    },
+  },
+  {
+    version: "1.58",
+    date: "2026-11-25",
+    bullets: {
+      ru: [
+        "Под каждым заголовком и хуком в знакомстве теперь есть короткое описание ролика для Instagram и TikTok - его можно скопировать, а автопилот подставит его к ролику",
+        "Без подписки знакомство короткое: ты пишешь направление своими словами и сразу получаешь первые хуки, а полный разбор аккаунта и сборка роликов открываются с тарифом",
+        "С подпиской чат идёт полностью: ссылки, уточнения, заголовки с описаниями и сборка трёх роликов. Если ты уже прошёл короткий чат, продолжим с твоих ответов, а не сначала",
+      ],
+      en: [
+        "Each headline and hook in onboarding now has a short Instagram and TikTok caption you can copy, and Autopilot will use it on the reel",
+        "Without a subscription, onboarding is short: you describe your focus in your own words and get the first hooks, and the full unpacking plus building reels opens with a plan",
+        "With a subscription the chat is full: links, refinements, headlines with captions and a three-reel build. If you already did the short chat, we continue from your answers instead of starting over",
+      ],
+    },
+  },
+  {
+    version: "1.57",
+    date: "2026-11-25",
+    bullets: {
+      ru: [
+        "Знакомство теперь идёт как чат: вопросы по одному, ответ можно выбрать кнопкой или написать, а любой прошлый ответ - поправить",
+        "Можно прислать ссылку на Telegram-канал, Instagram или сайт - посмотрим, что там, и подскажем, что подтянуть в шапке",
+        "Направление определяется само, а в конце сразу готовит заголовки, хуки и сценарии под тебя. Пройти заново можно в «Профиле»",
+      ],
+      en: [
+        "Onboarding is now a chat: one question at a time, answer with a button or your own words, and edit any previous answer",
+        "Send a link to your Telegram channel, Instagram or website and we'll review it and suggest what to improve",
+        "Your focus is detected automatically, and we prepare headlines, hooks and scripts for you. You can retake it in Profile",
+      ],
+    },
+  },
+  {
+    version: "1.56",
+    date: "2026-11-25",
+    bullets: {
+      ru: [
+        "Вместо ниши теперь направление, и их три: недвижимость, МЛМ / сетевой бизнес и личный блог / эксперт",
+        "Внутри направления можно уточнить, кто ты: риелтор или брокер, психолог, таролог или свой вариант",
+        "Хуки и сценарные ролики пишутся с учётом этого уточнения, а для личного блога сценарии теперь про жизнь, а не про клиентов",
+      ],
+      en: [
+        "Niches are now called focus, and there are three: real estate, MLM / network marketing and personal blog / expert",
+        "Inside a focus you can say what exactly you do: realtor or broker, psychologist, tarot reader or your own option",
+        "Hooks and scenario reels take this into account, and personal blog stories are now about life, not clients",
+      ],
+    },
+  },
+  {
+    version: "1.55",
+    date: "2026-11-25",
+    bullets: {
+      ru: [
+        "В меню появился раздел «Статистика»: просмотры, кодовые слова и комментарии за 7, 30 или 90 дней со сравнением с прошлым периодом",
+        "Цифры видно отдельно по Instagram и TikTok, а воронка показывает путь от просмотра до комментария",
+        "Если соцсеть ещё не отдала цифры, честно пишем «Нет данных»",
+      ],
+      en: [
+        "New Statistics section in the menu: views, code words and comments for 7, 30 or 90 days compared with the previous period",
+        "Numbers are split by Instagram and TikTok, and a funnel shows the path from a view to a comment",
+        "When a social network has not shared the numbers yet, we say No data",
+      ],
+    },
+  },
+  {
+    version: "1.54",
+    date: "2026-11-25",
+    bullets: {
+      ru: [
+        "В шапке кабинета появился переключатель автопилота: видно, включён он или выключен, и его можно сразу переключить",
+        "Если подписки нет, переключатель откроет выбор тарифа, а не включит автопилот",
+      ],
+      en: [
+        "The cabinet header now has an Autopilot switch: you can see whether it is on or off and turn it right there",
+        "If you have no subscription, the switch opens the plan picker instead of turning Autopilot on",
+      ],
+    },
+  },
+  {
+    version: "1.53",
+    date: "2026-11-24",
+    bullets: {
+      ru: [
+        "Разделы «Трендовые ролики» (вкладка «Охватные ролики») и «Экспертные ролики» временно скрыты - откроем чуть позже",
+      ],
+      en: [
+        "The Trending reels section (Reach reels tab) and Expert reels are temporarily hidden - we'll open them a bit later",
+      ],
+    },
+  },
+  {
+    version: "1.52",
+    date: "2026-11-24",
+    bullets: {
+      ru: [
+        "Автопилот больше не собирает лишние ролики, если сегодняшний слот уже прошёл пустым - держит запас только на сегодня и завтра",
+        "Ролики, которые стояли в календаре без публикации, после включения автопилота и переноса пропущенного слота снова уходят в соцсети сами",
+      ],
+      en: [
+        "Autopilot no longer builds extra reels when today's slot has already passed empty - it keeps a buffer for today and tomorrow only",
+        "Reels that sat in the calendar without a post now get published again after you turn autopilot back on or a missed slot moves",
+      ],
+    },
+  },
+  {
+    version: "1.51",
+    date: "2026-11-24",
+    bullets: {
+      ru: [
+        "Подписку оплачиваешь картой РФ или зарубежной картой - СБП убрали, для подписки он не работает",
+        "В «Соцсетях» видно, что подключить Instagram, TikTok и Facebook можно после подписки, и сразу есть кнопка «Выбрать тариф»",
+        "Когда демо закончилось, автопилот честно пишет, что ждёт подписку, а не просит загрузить подложки",
+      ],
+      en: [
+        "Pay for the subscription with a Russian or international card - SBP is gone, it doesn't work for subscriptions",
+        "Social networks now say you can connect Instagram, TikTok and Facebook after subscribing, with a Choose a plan button",
+        "When the demo is over, autopilot says it's waiting for a subscription instead of asking for new clips",
+      ],
+    },
+  },
+  {
+    version: "1.50",
+    date: "2026-11-24",
+    bullets: {
+      ru: [
+        "Клипы из «Нарезки видео» можно поставить в календарь: на ближайший свободный слот или на выбранный день и время",
+        "Там же можно сразу опубликовать клип в Instagram, TikTok или Facebook с твоей подписью",
+        "Автопилот клипы из нарезки сам не выкладывает - только когда ты нажмёшь",
+      ],
+      en: [
+        "Clips from Video cuts can go to the calendar: the nearest free slot or a day and time you pick",
+        "You can also publish a clip right away to Instagram, TikTok or Facebook with your caption",
+        "Autopilot never posts cut clips on its own - only when you press the button",
+      ],
+    },
+  },
+  {
+    version: "1.49",
+    date: "2026-11-24",
+    bullets: {
+      ru: [
+        "При подключении Instagram и Facebook сразу открывается вход самой сети, без лишних экранов",
+        "Если нужно выбрать страницу Facebook или аккаунт Instagram, выбор идёт на нашей странице, в том же стиле, что и кабинет",
+      ],
+      en: [
+        "Connecting Instagram and Facebook now opens the network's own login, without extra screens",
+        "If you need to pick a Facebook Page or Instagram account, the choice is on our page, styled like the cabinet",
+      ],
+    },
+  },
+  {
+    version: "1.48",
+    date: "2026-11-24",
+    bullets: {
+      ru: [
+        "Автопилот собирает и сценарные ролики: в «Профиле» выбери «Простые», «Сценарные» или «Чередовать»",
+        "По умолчанию автопилот чередует: то простые ролики, то сценарные",
+      ],
+      en: [
+        "Autopilot now makes scenario reels too: pick Simple, Scenario or Alternate in Profile",
+        "By default autopilot alternates: simple reels one time, scenario reels the next",
+      ],
+    },
+  },
+  {
+    version: "1.47",
+    date: "2026-11-24",
+    bullets: {
+      ru: ["«Нарезка видео» теперь входит в подписку: без неё вкладка видна, но нарезать нельзя"],
+      en: ["Video cuts are now part of the subscription: without it the tab is visible but locked"],
+    },
+  },
+  {
+    version: "1.46",
+    date: "2026-11-19",
+    bullets: {
+      ru: ["«Нарезка видео» открывается сразу с поля для ссылки, без блока подложек"],
+      en: ["Video cuts now opens straight to the link field, without the backdrops block"],
+    },
+  },
+  {
+    version: "1.45",
+    date: "2026-11-19",
+    bullets: {
+      ru: [
+        "Новый раздел «Нарезка видео» в «Студии»: вставь ссылку на YouTube - нарежем 3-5 ярких моментов в вертикальные клипы со звуком",
+        "К каждому клипу готова подпись с хэштегами: её можно поправить и скопировать",
+        "Ничего не выкладываем сами: смотришь клипы, отмечаешь нужные и скачиваешь",
+      ],
+      en: [
+        "New Video cuts section in Studio: paste a YouTube link and we cut 3-5 highlights into vertical clips with sound",
+        "Each clip comes with a caption and hashtags you can edit and copy",
+        "Nothing is posted for you: watch the clips, pick the ones you want and download them",
+      ],
+    },
+  },
+  {
+    version: "1.44",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "Публикация в соцсети - отдельная подписка на каждый аккаунт: 600 ₽/мес. Кнопка «Оплатить автопубликацию» - в «Профиле» → «Соцсети»",
+        "Без неё ролики по-прежнему собираются и встают в календарь: их можно скачать и скопировать подпись",
+        "Если ты уже подписан, публикация в подключённые аккаунты остаётся бесплатной до конца оплаченного периода",
+      ],
+      en: [
+        "Posting to social networks is now a separate subscription per account: $7.32/mo. Pay for autoposting in Profile → Social networks",
+        "Without it, reels are still built and placed in the calendar: you can download them and copy the caption",
+        "If you already subscribe, posting to connected accounts stays free until the end of your paid period",
+      ],
+    },
+  },
+  {
+    version: "1.43",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "Настройки автопилота, режима Reels и музыки переехали в самый верх «Профиля»",
+        "В «Библиотеке» строка «Автопилот включён» или «Автопилот выключен» открывает эти настройки",
+        "В «Студии» вверху выбор: «Включить автопилот» или «Создать видео»",
+      ],
+      en: [
+        "Autopilot, Reels mode and music settings moved to the top of Profile",
+        "In Library, the Autopilot is on or Autopilot is off line opens those settings",
+        "At the top of Studio you choose: Turn on Autopilot or Create video",
+      ],
+    },
+  },
+  {
+    version: "1.42",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "По умолчанию автопилот включён, режим Reels - пробный с автопереносом в ленту, если зайдёт, музыка - трендовая, звук ролика не оставляем",
+      ],
+      en: [
+        "By default Autopilot is on, Reels mode is Trial with auto-move to the main feed if it does well, music is trending, and the reel's own sound is not kept",
+      ],
+    },
+  },
+  {
+    version: "1.41",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "Музыка автопилота - один переключатель, как у «Автопилота» и режима Reels: «Без музыки» или «Трендовая музыка»",
+      ],
+      en: [
+        "Autopilot music is now a single switch, like Autopilot and Reels mode: No music or Trending music",
+      ],
+    },
+  },
+  {
+    version: "1.40",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "Режим Reels (основная лента или пробные) теперь меняется только переключателем рядом с «Автопилотом», из «Профиля» блок убран",
+      ],
+      en: [
+        "Reels mode (main feed or trial) is now changed only with the switch next to Autopilot, the block is gone from Profile",
+      ],
+    },
+  },
+  {
+    version: "1.39",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "Фоновая дозаправка автопилота больше не тратит демо-квоту: ролики сами собираются только при активной подписке",
+      ],
+      en: [
+        "Background autopilot refill no longer uses the demo quota: reels are built on their own only with an active subscription",
+      ],
+    },
+  },
+  {
+    version: "1.38",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "В автопилоте можно выбрать музыку: трендовая автоматически, свой трек или без музыки",
+        "Отложенная публикация по расписанию ставит выбранную музыку в Instagram (и трендовый коммерческий трек в TikTok, если аккаунт это умеет)",
+        "Если Instagram подключён не через Facebook, ролики выйдут без музыки - покажем подсказку, как переподключить",
+      ],
+      en: [
+        "Autopilot now has music: trending automatically, your own track, or no music",
+        "Scheduled auto-publish applies the chosen music on Instagram (and a trending commercial track on TikTok if the account supports it)",
+        "If Instagram isn't connected through Facebook, reels go out without music - we'll show how to reconnect",
+      ],
+    },
+  },
+  {
+    version: "1.37",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "Автопилот сам пополняет запас роликов на завтра, даже если кабинет не открывать",
+        "Как только ролик собран, он встаёт в слот календаря и уходит в отложенную публикацию по расписанию",
+      ],
+      en: [
+        "Autopilot now refills tomorrow's buffer of reels even if you never open the cabinet",
+        "As soon as a reel is built, it gets a calendar slot and is scheduled to publish on time",
+      ],
+    },
+  },
+  {
+    version: "1.36",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "Во вкладке «Ролики с заголовками» перед сборкой можно выбрать «Простые ролики» или «Сценарные ролики»",
+        "Сценарные ролики: на видео история клиента из твоей ниши на белой плашке, к ролику длинное цепляющее описание. Кодового слова в них нет",
+        "У готовых сценарных роликов метка «Сценарный»",
+      ],
+      en: [
+        "In Reels with hooks you can now choose Simple reels or Story reels before building",
+        "Story reels show a client story from your niche on a white plate, with a long hooky caption. They have no code word",
+        "Finished story reels are marked Story",
+      ],
+    },
+  },
+  {
+    version: "1.35",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "В «Библиотеке» появилась вкладка «Архив»: опубликованные ролики уходят туда сами и больше не занимают список готовых",
+        "В «Роликах с заголовками» ролики за сегодня и вчера листаются в ряд, а более старые собраны в блок «Старше 2 дней»",
+        "Убрали лишнюю подсказку, пока автопилот собирает ролик",
+      ],
+      en: [
+        "The Library now has an Archive tab: published reels move there on their own and no longer stay in the ready list",
+        "In Reels with hooks, today's and yesterday's reels scroll in a row, and older ones sit in an Older than 2 days block",
+        "Removed the extra hint shown while Autopilot is building a reel",
+      ],
+    },
+  },
+  {
+    version: "1.34",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "Рядом с «Автопилотом» появился переключатель «Режим Reels»: основная лента или пробные Reels, сохраняется сразу",
+        "У пробного режима там же можно включить автоперенос в основную ленту, если ролик зайдёт",
+      ],
+      en: [
+        "A Reels mode switch next to Autopilot: main feed or trial reels, saved right away",
+        "With trial mode on you can also turn on moving the reel to the main feed if it performs well",
+      ],
+    },
+  },
+  {
+    version: "1.33",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "Автопилот крутит подложки по кругу в порядке загрузки: одна и та же подложка снова попадает в ролик с новым хуком",
+        "Новые загрузки встают в конец круга, битые файлы пропускаются",
+        "Просим загрузить подложку, только если в библиотеке ни одной",
+      ],
+      en: [
+        "Autopilot reuses clips in a circle in upload order: the same clip comes back in a new reel with a new hook",
+        "New uploads join the end of the circle, and damaged files are skipped",
+        "We'll only ask you to upload a clip when the library is empty",
+      ],
+    },
+  },
+  {
+    version: "1.32",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "В кабинете появился автопилот: свободные подложки сами собираются в ролики с хуками и встают в календарь",
+        "На завтра всегда готовится запас роликов по числу слотов публикации, а если подложек мало - попросим загрузить ещё",
+        "Если автопилот выключен, сборка и публикация ждут твоих кнопок «Наложить хуки» и «Опубликовать»",
+      ],
+      en: [
+        "The cabinet now has Autopilot: free clips are built into reels with hooks and placed on the calendar on their own",
+        "A one-day buffer of reels is kept ready for tomorrow, matching your posting slots, and we'll ask you to upload more clips if there aren't enough",
+        "When Autopilot is off, building and publishing wait for your Apply hooks and Publish buttons",
+      ],
+    },
+  },
+  {
+    version: "1.31",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "Пробные Reels в Instagram: в «Профиле» можно выбрать, куда выкладывать ролики - в основную ленту или пробными, которые сначала видят те, кто на тебя не подписан",
+        "У пробных роликов можно включить автоперенос в основную ленту, если ролик зайдёт",
+        "В окне «Опубликовать» режим можно поменять для одного ролика",
+      ],
+      en: [
+        "Instagram trial reels: in Profile you can choose to post reels to the main feed or as trials shown first to people who don't follow you",
+        "Trial reels can move to the main feed automatically if they perform well",
+        "In the Publish window you can change the mode for a single reel",
+      ],
+    },
+  },
+  {
+    version: "1.30",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "Вкладка «Ролики с заголовками»: готовые ролики показываются сеткой, а «Загрузить ещё» по-прежнему запускает новую сборку",
+        "«Без кодового слова» стоит первым и выбирается сразу",
+        "Надпись ниши в шапке открывает раздел «Ниша» в профиле",
+      ],
+      en: [
+        "The Reels with hooks tab shows finished reels in a grid, and Upload more still starts a new build",
+        "No code word is first in the list and is selected by default",
+        "The niche label in the header opens the Niche section in Profile",
+      ],
+    },
+  },
+  {
+    version: "1.29",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "Кнопка «Загрузить ещё» в строке подложек того же цвета, что и «Оформить подписку»: лайм и тёмный текст в обеих темах",
+      ],
+      en: [
+        "The Upload more button in the clips row uses the same lime and dark text as Subscribe, in both themes",
+      ],
+    },
+  },
+  {
+    version: "1.28",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "На экране готовых роликов «Загрузить ещё» в строке подложек запускает новую сборку из галереи",
+        "На телефоне название «Подложки для видео: N» больше не обрезается",
+      ],
+      en: [
+        "On the finished reels screen, Upload more in the clips row starts a new gallery build",
+        "On a phone, the Video backgrounds: N title no longer gets cut off",
+      ],
+    },
+  },
+  {
+    version: "1.27",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "Карточку «Аккаунт» убрал из «Профиля» - раздел открывается из меню в шапке",
+        "Строка называется «Подложки для видео», а загрузить ещё можно прямо из неё",
+        "Если превью ещё нет, в свёрнутой строке видна нейтральная иконка, а не чёрный квадрат",
+      ],
+      en: [
+        "The Account card is gone from Profile - open it from the menu in the header",
+        "The row is now called Video backgrounds, and you can upload more right from it",
+        "If a preview is missing, the collapsed row shows a neutral icon instead of a black square",
+      ],
+    },
+  },
+  {
+    version: "1.26",
+    date: "2026-11-18",
+    bullets: {
+      ru: ["В раскрытом списке подложек заголовок больше не обрезается на телефоне"],
+      en: ["The expanded clips heading no longer gets cut off on a phone"],
+    },
+  },
+  {
+    version: "1.25",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "В «Соцсетях» можно подключить страницу Facebook и публиковать туда ролики",
+        "Подключение соцсетей открывается в новой вкладке, кабинет остаётся на месте",
+        "«Отключить» теперь отключает аккаунт полностью, после подтверждения",
+      ],
+      en: [
+        "Connect a Facebook Page in Social networks and publish reels there",
+        "Connecting a network opens in a new tab, your cabinet stays put",
+        "Disconnect now fully removes the account, after you confirm",
+      ],
+    },
+  },
+  {
+    version: "1.24",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "Строку «Твои подложки» можно нажать - откроется список всех подложек",
+        "Нажми ещё раз, чтобы свернуть",
+        "Если есть превью, оно видно уже в свёрнутой строке",
+      ],
+      en: [
+        "Tap Your clips to open the full list of your clips",
+        "Tap again to collapse it",
+        "If a preview exists, it already shows in the collapsed row",
+      ],
+    },
+  },
+  {
+    version: "1.23",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "В «Соцсетях» видно, доступна ли музыка из каталога Instagram",
+        "Если трек нельзя послушать в кабинете, его можно открыть в Instagram",
+      ],
+      en: [
+        "Social networks now show whether Instagram catalog music is available",
+        "If a track has no preview here, you can open it on Instagram",
+      ],
+    },
+  },
+  {
+    version: "1.22",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "В «Аккаунте» теперь видна текущая версия сервиса",
+        "По нажатию открывается история всех обновлений",
+      ],
+      en: ["Account now shows the current app version", "Tap it to open the full update history"],
+    },
+  },
+  {
+    version: "1.21",
+    date: "2026-11-18",
+    bullets: {
+      ru: ["В полях пароля можно показать или скрыть введённые символы"],
+      en: ["Password fields now have a button to show or hide what you typed"],
+    },
+  },
+  {
+    version: "1.20",
+    date: "2026-11-17",
+    bullets: {
+      ru: [
+        "В окне «Опубликовать» можно выбрать музыку из каталога Instagram",
+        "Есть тренды и поиск по названию, звук ролика можно оставить",
+        "Для музыки Instagram аккаунт нужно подключить через Facebook",
+      ],
+      en: [
+        "In Publish you can pick a track from the Instagram catalog",
+        "Trending tracks and search are available, and you can keep the reel's sound",
+        "Instagram music needs the account connected through Facebook",
+      ],
+    },
+  },
+  {
+    version: "1.19",
+    date: "2026-11-17",
+    bullets: {
+      ru: [
+        "Кнопка «Опубликовать» отправляет ролик сразу во все подключённые сети",
+        "Если не нажимать, ролик выйдет сам в своё время по календарю",
+      ],
+      en: [
+        "Publish sends the reel now to every connected network",
+        "If you don't tap it, the reel goes out on its own at the calendar time",
+      ],
+    },
+  },
+  {
+    version: "1.18",
+    date: "2026-11-17",
+    bullets: {
+      ru: ["У подложек сразу видно превью первого кадра, без пустой серой плитки"],
+      en: ["Base videos now show a first-frame preview instead of an empty grey tile"],
+    },
+  },
+  {
+    version: "1.17",
+    date: "2026-11-17",
+    bullets: {
+      ru: [
+        "Публиковать можно прямо из карточки ролика",
+        "На карточке видно, в каких сетях ролик уже вышел",
+        "Блок «Соцсети» в профиле стал компактнее",
+      ],
+      en: [
+        "You can publish right from the reel card",
+        "The card shows which networks the reel is already on",
+        "The Social networks block in Profile is more compact",
+      ],
+    },
+  },
+  {
+    version: "1.16",
+    date: "2026-11-17",
+    bullets: {
+      ru: [
+        "Превью готовых роликов открывается сразу, без загрузки видео",
+        "В «Профиле» видно подключённый аккаунт TikTok",
+      ],
+      en: [
+        "Finished reel previews appear at once, without loading the video",
+        "Profile shows the connected TikTok account",
+      ],
+    },
+  },
+  {
+    version: "1.15",
+    date: "2026-11-17",
+    bullets: {
+      ru: [
+        "Базу охватных роликов можно смотреть без подписки",
+        "Собирать охватные ролики - в подписке",
+        "Плашка «Оформить подписку» на телефоне стоит аккуратно над нижним меню",
+      ],
+      en: [
+        "You can browse the reach-reel library without a subscription",
+        "Building reach reels needs a subscription",
+        "On a phone, the Subscribe bar sits neatly above the tab bar",
+      ],
+    },
+  },
+  {
+    version: "1.14",
+    date: "2026-11-17",
+    bullets: {
+      ru: [
+        "В «Аккаунте» можно написать в поддержку в Telegram",
+        "Можно подтвердить почту и восстановить пароль, если забыл",
+      ],
+      en: [
+        "From Account you can message support on Telegram",
+        "You can verify your email and reset a forgotten password",
+      ],
+    },
+  },
+  {
+    version: "1.13",
+    date: "2026-11-17",
+    bullets: {
+      ru: [
+        "Светлая тема включена по умолчанию",
+        "«Подписка» теперь в меню аккаунта: там тариф и оплата",
+        "Экран после сборки стал проще",
+      ],
+      en: [
+        "Light theme is on by default",
+        "Subscription is now in the account menu: plan and payment live there",
+        "The screen after a build is simpler",
+      ],
+    },
+  },
+  {
+    version: "1.12",
+    date: "2026-11-17",
+    bullets: {
+      ru: [
+        "Новых пользователей проводим от подложек до готовых роликов",
+        "Подложки длиннее 10 секунд обрезаются до 10 секунд",
+        "В кабинете обращаемся на «ты»",
+      ],
+      en: [
+        "New users are walked from base videos to finished reels",
+        "Base videos longer than 10 seconds are trimmed to 10 seconds",
+        "The cabinet addresses you informally",
+      ],
+    },
+  },
+  {
+    version: "1.11",
+    date: "2026-11-16",
+    bullets: {
+      ru: [
+        "Если видео не получилось обработать, кабинет это показывает",
+        "Тексты в календаре и библиотеке стали понятнее",
+      ],
+      en: [
+        "If a video could not be processed, the cabinet tells you",
+        "Calendar and library wording is clearer",
+      ],
+    },
+  },
+  {
+    version: "1.10",
+    date: "2026-11-16",
+    bullets: {
+      ru: [
+        "Нажатие на дату в календаре открывает экран этого дня",
+        "Подложку в «Роликах из галереи» можно собрать снова",
+      ],
+      en: [
+        "Tapping a date in the calendar opens that day's screen",
+        "A base video in Gallery reels can be built again",
+      ],
+    },
+  },
+  {
+    version: "1.9",
+    date: "2026-11-16",
+    bullets: {
+      ru: [
+        "Общий блок «Ваши подложки» в Студии",
+        "Можно загрузить несколько видео сразу, кнопка работает в Chrome и Safari",
+        "Если файл не открылся, можно нажать «Повторить»",
+      ],
+      en: [
+        "A shared Your base videos block in Studio",
+        "You can upload several videos at once; the button works in Chrome and Safari",
+        "If a file failed to open, you can tap Retry",
+      ],
+    },
+  },
+  {
+    version: "1.8",
+    date: "2026-11-16",
+    bullets: {
+      ru: [
+        "Готовые ролики сами встают в свободные слоты календаря",
+        "На экране после сборки - одна строка и кнопка «Открыть календарь»",
+      ],
+      en: [
+        "Finished reels take free calendar slots on their own",
+        "After a build you see one line and an Open calendar button",
+      ],
+    },
+  },
+  {
+    version: "1.7",
+    date: "2026-11-16",
+    bullets: {
+      ru: [
+        "Отдельные разделы «Профиль» и «Аккаунт»",
+        "Примеры подложек подгружаются заранее и не мерцают при прокрутке",
+      ],
+      en: [
+        "Profile and Account are now separate sections",
+        "Base-video examples preload and no longer flicker as you scroll",
+      ],
+    },
+  },
+  {
+    version: "1.6",
+    date: "2026-11-16",
+    bullets: {
+      ru: [
+        "В Студии вкладки: охватные ролики, ролики из галереи и экспертные",
+        "Раздел «Охватные ролики»: шаблоны, сборка и просмотр",
+        "На роликах из галереи хук сам обходит лицо",
+      ],
+      en: [
+        "Studio has tabs for reach reels, gallery reels and expert reels",
+        "The Reach reels section: templates, a build and a preview",
+        "On gallery reels the hook steers around the face",
+      ],
+    },
+  },
+  {
+    version: "1.5",
+    date: "2026-11-16",
+    bullets: {
+      ru: [
+        "В описании к ролику хук не повторяется",
+        "Если есть подписка, виден срок тарифа и кнопка «Продлить»",
+      ],
+      en: [
+        "The reel caption no longer repeats the hook",
+        "With a subscription you see the plan end date and a Renew button",
+      ],
+    },
+  },
+  {
+    version: "1.4",
+    date: "2026-11-16",
+    bullets: {
+      ru: [
+        "Календарь с сеткой месяца и превью твоих роликов",
+        "Время публикации: 09:00, 13:00, 18:00 или своё - прямо в календаре",
+        "В карточке ролика есть описание и кодовое слово",
+      ],
+      en: [
+        "A month-grid calendar with previews of your reels",
+        "Posting times: 09:00, 13:00, 18:00 or your own - right in the calendar",
+        "The reel card has a caption and a code word",
+      ],
+    },
+  },
+  {
+    version: "1.3",
+    date: "2026-11-15",
+    bullets: {
+      ru: [
+        "Цены подписки видны до оплаты",
+        "Хуки пишутся, пока загружаются подложки - ждать меньше",
+      ],
+      en: [
+        "Subscription prices are visible before you pay",
+        "Hooks are written while base videos upload, so you wait less",
+      ],
+    },
+  },
+  {
+    version: "1.2",
+    date: "2026-11-14",
+    bullets: {
+      ru: [
+        "На карточках готовых роликов сразу видно первый кадр",
+        "Готовые ролики на телефоне удобнее читать",
+      ],
+      en: [
+        "Finished reel cards show the first frame right away",
+        "Finished reels are easier to read on a phone",
+      ],
+    },
+  },
+  {
+    version: "1.1",
+    date: "2026-11-14",
+    bullets: {
+      ru: [
+        "Кабинет на русском и английском",
+        "Язык подстраивается под телефон",
+        "На телефоне шапка остаётся сверху, пока листаешь",
+      ],
+      en: [
+        "The cabinet is available in Russian and English",
+        "The language follows your phone",
+        "On a phone, the header stays at the top as you scroll",
+      ],
+    },
+  },
+  {
+    version: "1.0",
+    date: "2026-11-14",
+    bullets: {
+      ru: [
+        "Личный кабинет: загружаешь подложки и получаешь готовые ролики с хуками",
+        "Можно оформить подписку и забирать ролики без водяного знака",
+        "Почта, пароль и документы - в разделе «Аккаунт»",
+      ],
+      en: [
+        "Your cabinet: upload base videos and get finished reels with hooks",
+        "Subscribe to get reels without a watermark",
+        "Email, password and documents live in Account",
+      ],
+    },
+  },
+
+];
+
+/** Текущая версия кабинета - всегда первая запись истории. */
+export const CURRENT_VERSION: ChangelogEntry = CHANGELOG[0]!;
+
+const MONTHS_RU = [
+  "января",
+  "февраля",
+  "марта",
+  "апреля",
+  "мая",
+  "июня",
+  "июля",
+  "августа",
+  "сентября",
+  "октября",
+  "ноября",
+  "декабря",
+] as const;
+
+const MONTHS_EN = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+] as const;
+
+/** Дата выпуска для подписи: «18 ноября 2026» / «November 18, 2026». */
+export function formatChangelogDate(iso: string, lang: Lang): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match) return iso;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const monthName = (lang === "ru" ? MONTHS_RU : MONTHS_EN)[month - 1];
+  if (!monthName) return iso;
+  return lang === "ru" ? `${day} ${monthName} ${year}` : `${monthName} ${day}, ${year}`;
+}
