@@ -260,6 +260,7 @@ import {
 
 /** Разделы, которых нет на первом экране: свои чанки, грузятся при открытии или заранее в простое (preloadCabinetSections). */
 const CabinetSettingsSheet = lazyNamed(() => import("@/components/cabinet/CabinetSettingsSheet"), "CabinetSettingsSheet");
+const SupportChatSheet = lazyNamed(() => import("@/components/cabinet/SupportChatSheet"), "SupportChatSheet");
 const KeywordBotsScreen = lazyNamed(() => import("@/components/cabinet/keyword-bots/KeywordBotsScreen"), "KeywordBotsScreen");
 const AutopilotSheet = lazyNamed(() => import("@/components/cabinet/AutopilotSheet"), "AutopilotSheet");
 const AssistantChat = lazyNamed(() => import("@/components/cabinet/AssistantChat"), "AssistantChat");
@@ -462,6 +463,7 @@ function CabinetPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileFocus]);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
   const [settingsFocus, setSettingsFocus] = useState<
     "email" | "direction" | "language" | "modules" | null
   >(null);
@@ -1552,6 +1554,7 @@ function CabinetPage() {
 
   // Листы и диалог монтируем после первого открытия: их чанки не грузятся вместе с «Цехом».
   const settingsSeen = useEverTrue(settingsOpen);
+  const supportSeen = useEverTrue(supportOpen);
   const autopilotSheetSeen = useEverTrue(autopilotSheet);
   const directionSeen = useEverTrue(directionOpen);
   /** Когда кабинет последний раз просил расстановку календаря (браузер; сервер ограничивает частоту сам). */
@@ -2229,6 +2232,11 @@ function CabinetPage() {
   const startReadyUpload = useRef<(() => void) | null>(null);
 
   /** «Аккаунт» (язык, почта, пароль, документы): из меню кружка в шапке. */
+  const openSupportChat = () => {
+    setSettingsOpen(false);
+    setSupportOpen(true);
+  };
+
   const openAccountSettings = () => {
     setChangelogOpen(false);
     setSettingsFocus(null);
@@ -3076,6 +3084,7 @@ function CabinetPage() {
                         onLocked={openExpressUnpack}
                         onAccount={openAccountSettings}
                         onChangelog={openChangelog}
+                        onSupport={openSupportChat}
                         onBilling={openSubscription}
                         onPartner={openReferral}
                         onModules={openModulesSection}
@@ -3089,6 +3098,7 @@ function CabinetPage() {
                         onLocked={openExpressUnpack}
                         onAccount={openAccountSettings}
                         onChangelog={openChangelog}
+                        onSupport={openSupportChat}
                         onBilling={openSubscription}
                         onPartner={openReferral}
                         onModules={openModulesSection}
@@ -3942,8 +3952,15 @@ function CabinetPage() {
                       onSubscription={openSubscription}
                       plan={plan === "active" ? "active" : "demo"}
                       verifyToken={verifyToken}
+                      onSupport={openSupportChat}
                       focus={settingsFocus}
                       openChangelog={changelogOpen}
+                    /></Suspense>
+)}
+                    {supportSeen && (
+<Suspense fallback={null}><SupportChatSheet
+                      open={supportOpen}
+                      onClose={() => setSupportOpen(false)}
                     /></Suspense>
 )}
                     {autopilotPanel && autopilotSheetSeen && (

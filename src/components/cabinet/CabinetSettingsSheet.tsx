@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { CreditCard, LogOut, X } from "lucide-react";
+import { CreditCard, LifeBuoy, LogOut, MessageCircle, X } from "lucide-react";
+import { SUPPORT_TELEGRAM_HANDLE, SUPPORT_TELEGRAM_URL } from "@/lib/cabinet-content";
 import { currentEmail, signOut } from "@/lib/auth";
 import { useT } from "@/lib/cabinet-i18n";
 import { cn } from "@/lib/utils";
@@ -24,6 +25,7 @@ export function CabinetSettingsSheet({
   open,
   onClose,
   onSubscription,
+  onSupport,
   plan,
   verifyToken = null,
   focus,
@@ -34,6 +36,7 @@ export function CabinetSettingsSheet({
   /** Статус тарифа в карточке аккаунта (переехал из бывшего «Профиля»). */
   plan?: "active" | "demo" | undefined;
   onSubscription?: (() => void) | undefined;
+  onSupport?: (() => void) | undefined;
   verifyToken?: string | null;
   focus?: "email" | "direction" | "language" | "modules" | null;
   openChangelog?: boolean;
@@ -193,6 +196,43 @@ export function CabinetSettingsSheet({
               <TelegramSettingsCard />
 
               <OkiActSettings />
+
+              {onSupport ? (
+                <section id="settings-support-sheet" className="mt-8 scroll-mt-4" aria-labelledby="settings-support-sheet-title">
+                  <h2 id="settings-support-sheet-title" className="text-[17px]">
+                    {t.profileMenu.support}
+                  </h2>
+                  <div className="mt-4 rounded-2xl border border-border bg-card p-4">
+                    <p className="text-sm text-muted-foreground">
+                      {t.settings.supportText}{" "}
+                      <span className="font-semibold text-foreground">{SUPPORT_TELEGRAM_HANDLE}</span>
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onSupport();
+                        }}
+                        data-testid="settings-open-support-chat"
+                        className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-[14px] font-semibold text-white transition-colors hover:bg-emerald-700"
+                      >
+                        <LifeBuoy className="size-4" aria-hidden="true" />
+                        {t.settings.supportOpenChat}
+                      </button>
+                      <a
+                        href={SUPPORT_TELEGRAM_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border px-4 text-[14px] font-medium text-foreground transition-colors hover:bg-muted"
+                      >
+                        <MessageCircle className="size-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                        {t.settings.supportButton}
+                      </a>
+                    </div>
+                  </div>
+                </section>
+              ) : null}
             </>
           )}
         </div>

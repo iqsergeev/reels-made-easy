@@ -132,6 +132,7 @@ export function ProfileMenu({
   locked = false,
   onLocked,
   onChangelog,
+  onSupport,
   variant = "block",
 }: {
   onAccount: () => void;
@@ -147,6 +148,8 @@ export function ProfileMenu({
   onLocked?: () => void;
   /** «О программе»: история обновлений (открывает «Мой аккаунт» на версиях). */
   onChangelog?: () => void;
+  /** Встроенный чат поддержки xReels. */
+  onSupport?: () => void;
   /** "avatar" - только круглый аватар (шапка телефона), меню открывается вниз; "block" - блок внизу панели. */
   variant?: "block" | "avatar";
 }) {
@@ -262,12 +265,19 @@ export function ProfileMenu({
           {locked && <Lock className="ml-auto !size-4" aria-label={t.nav.lockedHint} data-testid="profile-menu-partner-lock" />}
         </DropdownMenuItem>
         <MenuGroup narrow={narrow} icon={LifeBuoy} label={t.profileMenu.support} testId="profile-menu-support" width="w-60">
-          <DropdownMenuItem asChild className={subItemClass}>
-            <a href={SUPPORT_TELEGRAM_URL} target="_blank" rel="noopener noreferrer" data-testid="profile-menu-support-chat">
+          {onSupport ? (
+            <DropdownMenuItem onSelect={onSupport} className={subItemClass} data-testid="profile-menu-support-chat">
               <MessageCircle aria-hidden="true" />
               {t.profileMenu.supportChat}
-            </a>
-          </DropdownMenuItem>
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem asChild className={subItemClass}>
+              <a href={SUPPORT_TELEGRAM_URL} target="_blank" rel="noopener noreferrer" data-testid="profile-menu-support-chat">
+                <MessageCircle aria-hidden="true" />
+                {t.profileMenu.supportChat}
+              </a>
+            </DropdownMenuItem>
+          )}
           <MenuGroup narrow={narrow} icon={FileText} label={t.profileMenu.documents} testId="profile-menu-documents" width="w-60">
             <DropdownMenuItem asChild className={subItemClass}>
               <a href="/oferta" target="_blank" rel="noopener noreferrer" data-testid="profile-menu-offer">
