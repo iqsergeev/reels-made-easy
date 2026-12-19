@@ -24,8 +24,15 @@ describe("cabinet pill contrast", () => {
 
   it("planned and scheduled pills use --pill with theme text", () => {
     const plan = readFileSync(join(__dirname, "..", "components", "cabinet", "ToMediaplan.tsx"), "utf8");
-    expect(plan).toContain("bg-[var(--pill)] text-foreground");
+    expect(plan).toContain("bg-[var(--pill)]");
+    expect(plan).toContain("text-foreground");
     expect(plan).toContain("text-current");
+    expect(plan).toContain('date === ch.day ? "bg-foreground text-background" : "bg-[var(--pill)] text-foreground hover:bg-muted"');
+
+    const tabs = readFileSync(join(__dirname, "..", "components", "cabinet", "MyContentTabs.tsx"), "utf8");
+    expect(tabs).toContain("bg-[var(--pill)] text-foreground");
+    expect(tabs).toContain("bg-foreground px-4");
+    expect(tabs).not.toMatch(/#2f80ff|#256ee0/i);
 
     const card = readFileSync(join(__dirname, "..", "components", "cabinet", "CalendarReelCard.tsx"), "utf8");
     expect(card).toContain('bg-[var(--pill)] px-2.5 py-1 text-[11px] font-medium leading-none text-foreground');

@@ -78,7 +78,7 @@ function Segmented<T extends string>({
             className={cn(
               "flex min-h-10 min-w-0 items-center justify-center gap-1 rounded-lg px-1 py-1 text-center text-[11px] font-semibold leading-tight transition-colors disabled:opacity-50",
               on
-                ? "bg-blue-600 text-white shadow-sm"
+                ? "bg-foreground text-background shadow-sm"
                 : "text-muted-foreground hover:text-foreground",
             )}
             data-testid={`${testId}-${o.id}`}

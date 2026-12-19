@@ -109,7 +109,7 @@ export function MyContentHeader({
                 "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-[13.5px] font-semibold transition-colors sm:ml-auto",
                 readyOnly
                   ? "border-foreground/40 bg-[var(--pill)] text-foreground"
-                  : "border-border bg-card text-foreground hover:border-foreground/40",
+                  : "border-border bg-[var(--pill)] text-foreground hover:border-foreground/40",
               )}
             >
               <span className="size-1.5 shrink-0 rounded-full bg-foreground" aria-hidden="true" />
@@ -127,7 +127,7 @@ export function MyContentHeader({
               type="button"
               onClick={onCreate}
               data-testid="content-create-btn"
-              className="hidden h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[#2f80ff] px-4 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#256ee0] md:inline-flex"
+              className="hidden h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-foreground px-4 text-[13.5px] font-semibold text-background transition-opacity hover:opacity-90 md:inline-flex"
             >
               <Plus className="size-4" aria-hidden="true" />
               {c.createButton}

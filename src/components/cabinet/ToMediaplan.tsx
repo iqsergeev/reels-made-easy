@@ -76,12 +76,7 @@ export function ToMediaplanButton({
       data-testid={testId ?? "to-mediaplan"}
       data-planned={plannedAt ? "true" : "false"}
       title={label}
-      className={cn(
-        "mt-2 inline-flex h-8 w-full min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 text-[12px] font-semibold transition-colors",
-        plannedAt
-          ? "border border-border bg-[var(--pill)] text-foreground hover:bg-muted"
-          : "border border-border bg-card text-foreground hover:bg-muted",
-      )}
+      className="mt-2 inline-flex h-8 w-full min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border bg-[var(--pill)] px-3 text-[12px] font-semibold text-foreground transition-colors hover:bg-muted"
     >
       <Icon className="size-3.5 shrink-0 text-current" aria-hidden="true" />
       <span className="truncate">{label}</span>

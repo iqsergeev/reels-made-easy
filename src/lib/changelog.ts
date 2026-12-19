@@ -21,10 +21,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-19",
     bullets: {
       ru: [
-        "В светлой теме плашки «В плане», «Сценарный» и «Запланировано» снова читаются: тёмный текст на светлом фоне",
+        "В светлой теме плашки «В плане», «Сценарный», «Запланировано» и даты в окне медиаплана снова читаются",
+        "Кнопка «Создать» в «Моём контенте» стала чёрно-белой, как остальные кнопки кабинета",
       ],
       en: [
-        "In the light theme, Planned, Scenario, and Scheduled pills are readable again: dark text on a light fill",
+        "In the light theme, Planned, Scenario, Scheduled, and media-plan date pills are readable again",
+        "The Create button in My content is black and white, matching the other cabinet buttons",
       ],
     },
   },
