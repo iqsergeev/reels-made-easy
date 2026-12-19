@@ -13,6 +13,8 @@ import { selectedProductionAccount } from "@/lib/production-author-copy";
 import { CONFIRMED_AUTHOR_SOURCE } from "./ProductionAuthorPicker";
 import { ProductionVideoMemory } from "./ProductionVideoMemory";
 import { expandVideoPrompt } from "@/lib/video-studio.functions";
+import { VIDEO_TEMPLATES, type PromptTemplate } from "@/lib/prompt-templates";
+import { PromptTemplates } from "./PromptTemplates";
 import {
   clampVideoSettings,
   defaultVideoSettings,
@@ -399,6 +401,19 @@ export function VideoStudio({ authorAccounts = [] }: { authorAccounts?: readonly
   const [balance, setBalance] = useState<number | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const loadedRef = useRef(false);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const presetRef = useRef<{ aspect: string; duration?: number } | null>(null);
+  const pickTemplate = (tpl: PromptTemplate) => {
+    const prompt = tpl.prompt[c === videoStudioEn ? "en" : "ru"];
+    setText(prompt);
+    presetRef.current = { aspect: tpl.aspect, ...(tpl.duration ? { duration: tpl.duration } : {}) };
+    window.setTimeout(() => {
+      const el = inputRef.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(prompt.length, prompt.length);
+    }, 0);
+  };
 
   useEffect(() => {
     setEntries(loadEntries());
@@ -441,7 +456,9 @@ export function VideoStudio({ authorAccounts = [] }: { authorAccounts?: readonly
     const user = (value ?? text).trim();
     if (!user) return;
     setText("");
-    const settings = defaultVideoSettings(user);
+    const preset = presetRef.current;
+    presetRef.current = null;
+    const settings = preset ? clampVideoSettings({ ...defaultVideoSettings(user), ...preset }) : defaultVideoSettings(user);
     const id = crypto.randomUUID();
     setEntries((list) => [...list, { id, user, reply: "", prompt: user, settings, refs: {}, state: "thinking" }]);
     scrollEnd();
@@ -531,6 +548,17 @@ export function VideoStudio({ authorAccounts = [] }: { authorAccounts?: readonly
             </div>
           ))
         )}
+        <div className="mb-2">
+          <PromptTemplates
+            key={visibleEntries.length === 0 ? "empty" : "busy"}
+            templates={VIDEO_TEMPLATES}
+            lang={c === videoStudioEn ? "en" : "ru"}
+            defaultOpen={visibleEntries.length === 0}
+            onPick={pickTemplate}
+            sec={c.sec}
+            testId="video-templates"
+          />
+        </div>
         <div ref={endRef} />
       </div>
       <div className="mx-auto mb-2 w-full min-w-0 max-w-[760px]">
@@ -552,6 +580,7 @@ export function VideoStudio({ authorAccounts = [] }: { authorAccounts?: readonly
         data-testid="video-composer"
       >
         <textarea
+          ref={inputRef}
           value={text}
           onChange={(ev) => setText(ev.target.value)}
           onKeyDown={(ev) => {
