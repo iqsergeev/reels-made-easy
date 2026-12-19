@@ -192,7 +192,7 @@ export const listWorkshopDrafts = createServerFn({ method: "POST" })
 
 export type WorkshopPlayback =
   | { state: "draft" | "pending" | "failed" | "unavailable" }
-  | { state: "ready"; url: string };
+  | { state: "ready"; url: string; outputId?: string; scheduledFor?: string | null };
 
 /** Read the result of one authenticated chat build, without changing its state. */
 export const getWorkshopPlayback = createServerFn({ method: "POST" })
@@ -223,7 +223,7 @@ export const getWorkshopPlayback = createServerFn({ method: "POST" })
     // attach an arbitrary sibling to this message.
     const { data: rows, error: outputsError } = await db
       .from("reel_batch_outputs")
-      .select("object_path")
+      .select("id, object_path, scheduled_for")
       .eq("batch_id", draft.batch_id)
       .limit(2);
     if (outputsError || rows?.length !== 1 || !rows[0]?.object_path) return { state: "unavailable" };
@@ -231,7 +231,12 @@ export const getWorkshopPlayback = createServerFn({ method: "POST" })
       .from("reel-ready-videos")
       .createSignedUrl(rows[0].object_path, 3600);
     return !signingError && signed?.signedUrl
-      ? { state: "ready", url: signed.signedUrl }
+      ? {
+          state: "ready",
+          url: signed.signedUrl,
+          ...(typeof rows[0].id === "string" ? { outputId: rows[0].id } : {}),
+          scheduledFor: (rows[0].scheduled_for as string | null | undefined) ?? null,
+        }
       : { state: "unavailable" };
   });
 

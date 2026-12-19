@@ -1795,6 +1795,9 @@ export function AssistantChat({
                         onOpenDraft={onOpenWorkshopDraft ? (draft) => onOpenWorkshopDraft({
                           ...draft, accountId: activeAccount?.platform === "instagram" ? activeAccount.id : null,
                         }) : undefined}
+                        onOpenMediaPlan={onOpenCalendarDay ?? (onOpenSection ? () => onOpenSection("mediaplan") : undefined)}
+                        onSuggestPrompt={(prompt) => send(prompt)}
+                        chatBusy={busy}
                         onPersist={podlozhka[turn.id]!.conversationId ? async (draftId) => {
                           const local = podlozhka[turn.id];
                           if (!local?.conversationId) return false;
@@ -1815,12 +1818,16 @@ export function AssistantChat({
                     ) : turn.workshopDraftId ? (
                       <OkiRestoredPodlozhka
                         draftId={turn.workshopDraftId}
+                        topic={hookTopic(turn.user)}
                         onOpenWorkshop={() => onOpenSection?.("studio")}
                         onOpenDraft={onOpenWorkshopDraft ? (draft) => onOpenWorkshopDraft({
                           ...draft,
                           topic: draft.topic || hookTopic(turn.user),
                           accountId: activeAccount?.platform === "instagram" ? activeAccount.id : null,
                         }) : undefined}
+                        onOpenMediaPlan={onOpenCalendarDay ?? (onOpenSection ? () => onOpenSection("mediaplan") : undefined)}
+                        onSuggestPrompt={(prompt) => send(prompt)}
+                        chatBusy={busy}
                         api={podlozhkaApi}
                       />
                     ) : null}
