@@ -110,9 +110,7 @@ async function scenarioBrief(
   db: SupabaseClient,
   avoid: string[] = [],
 ) {
-  // This is a guided opt-in, not Personal Memory. Owned backing metadata
-  // describes the file, not what happens in it, so use a ready editable example.
-  if (data.preparedStoryIdea && data.accountId === null) return { ok: true as const, usePrepared: true as const };
+  // Check My Memory (unpack) and optional Instagram analysis before falling back to prepared examples.
   // Explicit “no Instagram” + hand-entered scenario is not the user's saved
   // Personal Memory. Accept only the two declared fields; ignore other input.
   if (data.manualScenario) {
@@ -127,7 +125,7 @@ async function scenarioBrief(
   const { loadProductionTextContext, productionTextContextError } =
     await import("./production-text-context.server");
   const scoped = await loadProductionTextContext(db, userId, data, "script", { handle: true });
-  if (data.preparedStoryIdea && !scoped.accountUnavailable && !scoped.promptContext)
+  if (data.preparedStoryIdea && !scoped.accountUnavailable && !scoped.promptContext && !scoped.unpack)
     return { ok: true as const, usePrepared: true as const };
   const error = productionTextContextError(scoped, data.lang);
   if (error) return { ok: false as const, error };

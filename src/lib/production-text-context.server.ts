@@ -46,8 +46,9 @@ export async function loadProductionTextContext(
           userId, accountId: input.accountId, format, purpose: "generation", lang: input.lang,
         })
       : null;
+    const unpack = chosen && input.manualScenario !== true ? (await loadUnpackProfile(userId)) ?? null : null;
     return {
-      unpack: null,
+      unpack,
       history: [] as string[],
       recent: [] as string[],
       handle: opts.handle ? chosen?.handle ?? "" : "",
@@ -55,7 +56,7 @@ export async function loadProductionTextContext(
       fallbackTopic: chosen?.author?.facts.topic ?? "",
       fallbackAudience: chosen?.author?.facts.audience ?? "",
       accountUnavailable: !chosen,
-      needsBrief: Boolean(chosen && !chosen.author && !hasProductionTextBrief(input)),
+      needsBrief: Boolean(chosen && !chosen.author && !unpack && !hasProductionTextBrief(input)),
     };
   }
   const manualBrief = input.accountId === null && input.manualScenario === true;

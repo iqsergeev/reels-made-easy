@@ -53,9 +53,9 @@ export function StageBadge({ stage, className }: { stage: WorkshopStage; classNa
       data-stage={stage}
       className={cn(
         "inline-flex max-w-full items-start gap-1 rounded-xl px-2 py-1 text-left text-[11px] font-semibold leading-tight",
-        stage === "producing" && "bg-black/70 text-white",
-        stage === "ready" && "bg-peach text-peach-foreground ring-1 ring-black/10",
-        stage === "approved" && "bg-emerald-600 text-white",
+        stage === "producing" && "bg-[#2E2E2E] text-white",
+        stage === "ready" && "bg-muted text-foreground ring-1 ring-border",
+        stage === "approved" && "bg-foreground text-background",
         className,
       )}
     >
@@ -82,6 +82,7 @@ export function WorkshopReelsList({
   onSaveCaption,
   captionEditable = true,
   onOpenLibrary,
+  onOpenMediaplan,
   failed = [],
   onRebuild,
   rebuildBusy = null,
@@ -101,6 +102,7 @@ export function WorkshopReelsList({
   /** false - колонки caption ещё нет: описание не сохранить. */
   captionEditable?: boolean;
   onOpenLibrary?: (() => void) | undefined;
+  onOpenMediaplan?: (() => void) | undefined;
 }) {
   const t = useT();
   const f = t.workshopFlow;
@@ -288,6 +290,7 @@ export function WorkshopReelsList({
                   onSaveCaption={onSaveCaption}
                   captionEditable={captionEditable}
                   onOpenLibrary={onOpenLibrary}
+                onOpenMediaplan={onOpenMediaplan}
                   bulk={bulk}
                   register={register}
                 />
@@ -429,6 +432,7 @@ function ReadyCard({
   onSaveCaption,
   captionEditable,
   onOpenLibrary,
+  onOpenMediaplan,
   bulk = false,
   register,
 }: {
@@ -441,6 +445,7 @@ function ReadyCard({
   onSaveCaption?: WorkshopSaveCaption | undefined;
   captionEditable: boolean;
   onOpenLibrary?: (() => void) | undefined;
+  onOpenMediaplan?: (() => void) | undefined;
 }) {
   const t = useT();
   const f = t.workshopFlow;
@@ -630,11 +635,22 @@ function ReadyCard({
         ) : (
           <div className="min-w-0 space-y-2" data-testid="workshop-approved-note">
             <p className="text-xs text-muted-foreground">{f.approvedNote}</p>
+            {onOpenMediaplan && (
+              <Button
+                type="button"
+                variant="default"
+                className="h-11 w-full whitespace-normal rounded-xl bg-foreground text-[13px] text-background hover:bg-foreground/90"
+                onClick={onOpenMediaplan}
+                data-testid="workshop-open-mediaplan"
+              >
+                {t.locale.startsWith("en") ? "To Mediaplan & cover" : "В медиаплан и обложку"}
+              </Button>
+            )}
             {onOpenLibrary && (
               <Button
                 type="button"
                 variant="outline"
-                className="h-12 w-full whitespace-normal text-[13px]"
+                className="h-11 w-full whitespace-normal rounded-xl text-[13px]"
                 onClick={onOpenLibrary}
               >
                 {f.openLibrary}

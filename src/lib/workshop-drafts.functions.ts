@@ -34,11 +34,11 @@ import {
 import { isStaleBuildingWithoutBatch, isStaleRequest } from "./workshop-resume";
 import { reviewedWorkshopScenario } from "./workshop-scenario-review";
 import { reviewedWorkshopHeadline } from "./workshop-headline-review";
-import { NATIVE_REVIEW_COLUMN, NATIVE_REVIEW_MARKER, withNativeWorkshopReview } from "./workshop-review-marker";
+import { hasNativeWorkshopReview, NATIVE_REVIEW_COLUMN, NATIVE_REVIEW_MARKER, withNativeWorkshopReview } from "./workshop-review-marker";
 import { SCENARIO_TEXT_MAX } from "./scenario-samples";
 import { HOOK_TEXT_MAX, optionalCodeWord } from "./hook-text";
 import { SCENARIO_CAPTION_MAX } from "./scenario-reels";
-import { serializeTextStyle, textStyleColumn, textStyleSchema } from "./text-style";
+import { resolveTextStyle, serializeTextStyle, textStyleColumn, textStyleSchema } from "./text-style";
 
 const COLUMNS =
   "id, object_path, file_name, file_size, content_type, hook_text, caption, code_word, code_word_reward, status, batch_id, last_error, built_at, created_at, updated_at, autofill_done, reel_style, text_style";
@@ -291,7 +291,7 @@ const addSchema = z.object({
   /** Scoped manual texts do not get global descriptions/CTA after creation. */
   skipAutofill: z.boolean().optional(),
 }).refine((data) => !data.nativeReview || (data.requestId && data.skipAutofill && !data.buildRequested &&
-  (!data.captionBrief || typeof data.captionBrief.accountId === "string" || data.captionBrief.manualScenario) && data.items.every((item) => !item.codeWord && !item.reward)), "Invalid native review request");
+  (!data.captionBrief || data.captionBrief.accountId === null || typeof data.captionBrief.accountId === "string" || data.captionBrief.manualScenario) && data.items.every((item) => !item.codeWord && !item.reward)), "Invalid native review request");
 
 export type WorkshopMutationResult =
   | { ok: true; drafts: WorkshopDraft[]; createdIds?: string[] }
@@ -379,7 +379,7 @@ export const addWorkshopDrafts = createServerFn({ method: "POST" })
       ...cleanDraftPatch({ codeWord: it.codeWord, reward: it.reward }),
       ...(data.captionBrief || data.skipAutofill ? { autofill_done: true } : {}),
       ...(data.nativeReview
-        ? { text_style: withNativeWorkshopReview(textStyleColumn(it.textStyle, "simple").text_style) }
+        ? { text_style: withNativeWorkshopReview(it.textStyle ? resolveTextStyle(it.textStyle, "simple") : undefined) }
         : textStyleColumn(it.textStyle, "simple")),
     }));
     const requested = data.buildRequested && !data.captionBrief ? { build_requested_at: new Date().toISOString() } : {};
@@ -464,6 +464,7 @@ const nativeDraftSave = z.object({
   expectedUpdatedAt: nativeDraftVersion,
   hookText: z.string().max(SCENARIO_TEXT_MAX),
   caption: z.string().max(SCENARIO_CAPTION_MAX),
+  textStyle: textStyleSchema.optional(),
 }).strict().refine(({ style, hookText }) => style !== "simple" || hookText.length <= HOOK_TEXT_MAX,
   "Headline is too long");
 
@@ -478,6 +479,7 @@ export const saveNativeWorkshopReview = createServerFn({ method: "POST" })
     const updated_at = new Date(Math.max(Date.now(), previous + 1)).toISOString();
     const base = db.from("workshop_drafts").update({
       hook_text: data.hookText, caption: data.caption, updated_at,
+      ...(data.textStyle ? { text_style: withNativeWorkshopReview(resolveTextStyle(data.textStyle, data.style)) } : {}),
     }).eq("id", data.id).eq("user_id", context.userId).eq("status", "draft").eq("reel_style", data.style)
       .eq(NATIVE_REVIEW_COLUMN, NATIVE_REVIEW_MARKER);
     const scoped = data.style === "simple" ? base.eq("code_word", "").eq("code_word_reward", "") : base;
@@ -766,7 +768,7 @@ export const buildWorkshopDrafts = createServerFn({ method: "POST" })
             ...(word && reward ? { codeWordReward: reward } : {}),
             ...(caption ? { postCaption: caption } : {}),
             videoOptions: optionsFor(r.id),
-            textStyle: serializeTextStyle(r.text_style, "simple"),
+            textStyle: hasNativeWorkshopReview(r.text_style) ? resolveTextStyle(r.text_style, "simple") : serializeTextStyle(r.text_style, "simple"),
           };
         }),
       });

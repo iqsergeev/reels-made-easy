@@ -1,7 +1,7 @@
 import { Film } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { previewParagraphs, type HookMode } from "@/lib/podlozhka-project";
-import { plateColor, resolveTextStyle, textGlow, type TextStyle } from "@/lib/text-style";
+import { plateColor, plateTextColor, resolveTextStyle, textGlow, type TextStyle } from "@/lib/text-style";
 import { hookForVideo } from "@/lib/hook-text";
 import {
   PLATE_FONT_CQW,
@@ -97,7 +97,7 @@ export function PodlozhkaPreview({
         >
           <p
             className={cn(
-              "max-w-full whitespace-pre font-bold text-black",
+              "max-w-full whitespace-pre font-bold",
               style.align === "left" && "text-left",
               style.align === "center" && "text-center",
               style.align === "right" && "text-right",
@@ -106,11 +106,13 @@ export function PodlozhkaPreview({
               fontSize: `${PLATE_FONT_CQW}cqw`,
               lineHeight: PLATE_LINE_HEIGHT,
               padding: `${PLATE_PAD_CQW}cqw`,
+              color: plateTextColor(style.background),
               backgroundColor: plateColor(style.background),
               textShadow: textGlow(style.background, "simple"),
             }}
             data-testid={`${testId}-hook`}
             data-text-bg={style.background}
+            data-text-color={plateTextColor(style.background)}
             data-text-align={style.align}
           >
             {hookLines.join("\n")}
