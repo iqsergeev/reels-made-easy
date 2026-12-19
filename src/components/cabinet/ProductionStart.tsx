@@ -147,7 +147,7 @@ export function ProductionKindsGrid({
         className="mt-3 flex w-full min-w-0 cursor-pointer items-center justify-between gap-3 rounded-[18px] border border-border bg-card px-3.5 py-2.5 text-left transition-colors hover:border-foreground/30 hover:bg-muted/40"
       >
         <span className="flex min-w-0 items-center gap-2.5">
-          <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-xl border border-border bg-[#2E2E2E] text-foreground">
+          <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-xl border border-border bg-[var(--pill)] text-foreground">
             <Link2 className="size-4" aria-hidden="true" />
           </span>
           <span className="min-w-0">
@@ -159,7 +159,7 @@ export function ProductionKindsGrid({
             </span>
           </span>
         </span>
-        <span className="shrink-0 rounded-full border border-border bg-[#2E2E2E] px-2.5 py-1 text-[11.5px] font-semibold text-foreground">
+        <span className="shrink-0 rounded-full border border-border bg-[var(--pill)] px-2.5 py-1 text-[11.5px] font-semibold text-foreground">
           Разобрать
         </span>
       </button>

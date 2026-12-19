@@ -371,7 +371,7 @@ export function ReelLinkToPrompt({
         aria-expanded={open}
       >
         <div className="flex min-w-0 items-center gap-3">
-          <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-border bg-[#2E2E2E] text-foreground">
+          <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-border bg-[var(--pill)] text-foreground">
             <Link2 className="size-4" aria-hidden="true" />
           </span>
           <div className="min-w-0">
@@ -379,7 +379,7 @@ export function ReelLinkToPrompt({
               <span className="text-[14px] font-semibold leading-tight text-foreground">
                 Повторить ролик по ссылке
               </span>
-              <span className="rounded-full border border-border bg-[#2E2E2E] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+              <span className="rounded-full border border-border bg-[var(--pill)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                 Reels -&gt; промпт
               </span>
             </div>
@@ -443,7 +443,7 @@ export function ReelLinkToPrompt({
                 type="button"
                 disabled={busy || !consent}
                 onClick={() => mp4InputRef.current?.click()}
-                className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-[#2E2E2E] px-2.5 py-1 text-[12px] font-medium text-foreground transition-colors hover:border-foreground/40 disabled:opacity-40"
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-[var(--pill)] px-2.5 py-1 text-[12px] font-medium text-foreground transition-colors hover:border-foreground/40 disabled:opacity-40"
                 data-testid="reel-link-upload-mp4-btn"
               >
                 <Upload className="size-3.5" aria-hidden="true" />
@@ -489,7 +489,7 @@ export function ReelLinkToPrompt({
                     className={cn(
                       "flex min-w-0 items-center gap-2 rounded-xl border px-2.5 py-2 text-[12px] transition-colors",
                       done
-                        ? "border-foreground/30 bg-[#2E2E2E] text-foreground"
+                        ? "border-foreground/30 bg-[var(--pill)] text-foreground"
                         : active
                           ? "border-foreground/50 bg-muted text-foreground"
                           : "border-border bg-background text-muted-foreground",
@@ -517,7 +517,7 @@ export function ReelLinkToPrompt({
               <div className="rounded-2xl border border-border bg-background p-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-[13.5px] font-semibold text-foreground">Разбор ролика</h3>
-                  <span className="rounded-full border border-border bg-[#2E2E2E] px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                  <span className="rounded-full border border-border bg-[var(--pill)] px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
                     {result.analysis.durationSec} с · {result.analysis.scenes.length} сцен
                   </span>
                 </div>
@@ -552,7 +552,7 @@ export function ReelLinkToPrompt({
                           key={sc.index}
                           className="flex flex-col gap-0.5 rounded-xl border border-border bg-card px-3 py-2 text-[12px] sm:flex-row sm:items-baseline sm:gap-2.5"
                         >
-                          <span className="shrink-0 rounded-md bg-[#2E2E2E] px-1.5 py-0.5 font-mono text-[11px] text-foreground">
+                          <span className="shrink-0 rounded-md bg-[var(--pill)] px-1.5 py-0.5 font-mono text-[11px] text-foreground">
                             {sc.startSec}-{sc.endSec} с
                           </span>
                           <span className="min-w-0 text-foreground">
@@ -646,7 +646,7 @@ export function ReelLinkToPrompt({
                     type="button"
                     disabled={uploadingSlot === "face"}
                     onClick={() => faceInputRef.current?.click()}
-                    className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border border-border bg-[#2E2E2E] px-3 text-[12.5px] font-medium text-foreground transition-colors hover:border-foreground/40"
+                    className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border border-border bg-[var(--pill)] px-3 text-[12.5px] font-medium text-foreground transition-colors hover:border-foreground/40"
                     data-testid="reel-upload-face-btn"
                   >
                     {uploadingSlot === "face" ? (
@@ -698,7 +698,7 @@ export function ReelLinkToPrompt({
                         type="button"
                         disabled={buildingFrame || !facePhoto}
                         onClick={() => void handleBuildStartFrame()}
-                        className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-[#2E2E2E] px-2.5 text-[12px] font-medium text-foreground transition-colors hover:border-foreground/40 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-[var(--pill)] px-2.5 text-[12px] font-medium text-foreground transition-colors hover:border-foreground/40 disabled:cursor-not-allowed disabled:opacity-40"
                         data-testid="reel-build-start-frame-btn"
                       >
                         {buildingFrame ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Film className="size-3.5" aria-hidden="true" />}
@@ -730,7 +730,7 @@ export function ReelLinkToPrompt({
                             onClick={() => setDuration(sec)}
                             className={cn(
                               "cursor-pointer rounded-lg px-2.5 py-1 text-[12px] font-semibold transition-colors",
-                              duration === sec ? "bg-[#2E2E2E] text-foreground" : "text-muted-foreground",
+                              duration === sec ? "bg-[var(--pill)] text-foreground" : "text-muted-foreground",
                             )}
                           >
                             {sec} с
@@ -756,7 +756,7 @@ export function ReelLinkToPrompt({
                           className={cn(
                             "cursor-pointer rounded-xl border px-3 py-1.5 text-[12.5px] font-semibold transition-colors",
                             talkingProvider === prov.id
-                              ? "border-foreground/50 bg-[#2E2E2E] text-foreground"
+                              ? "border-foreground/50 bg-[var(--pill)] text-foreground"
                               : "border-border bg-card text-muted-foreground hover:text-foreground",
                           )}
                           data-testid={"reel-talking-provider-" + prov.id}
@@ -772,7 +772,7 @@ export function ReelLinkToPrompt({
                           type="button"
                           disabled={uploadingSlot === "audio"}
                           onClick={() => audioInputRef.current?.click()}
-                          className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border border-border bg-[#2E2E2E] px-3 text-[12.5px] font-medium text-foreground transition-colors hover:border-foreground/40"
+                          className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border border-border bg-[var(--pill)] px-3 text-[12.5px] font-medium text-foreground transition-colors hover:border-foreground/40"
                           data-testid="reel-upload-audio-btn"
                         >
                           {uploadingSlot === "audio" ? (
@@ -825,7 +825,7 @@ export function ReelLinkToPrompt({
                     <button
                       type="button"
                       onClick={onCreated}
-                      className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-[#2E2E2E] px-3 text-[12.5px] font-medium text-foreground hover:border-foreground/40"
+                      className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-[var(--pill)] px-3 text-[12.5px] font-medium text-foreground hover:border-foreground/40"
                       data-testid="reel-open-my-content-btn"
                     >
                       <span>Открыть в «Моём контенте»</span>
