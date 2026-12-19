@@ -1,31 +1,49 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { SUPPORT_START_REPLY } from "@/lib/support";
+import {
+  SUPPORT_START_REPLY,
+  isAllowedAttachmentMimeType,
+  type SupportAttachment,
+} from "@/lib/support";
 
 const BODY_MAX = 256 * 1024;
 
-type TelegramSupportUpdate = {
-  update_id?: number;
-  message?: {
-    chat?: { id?: number };
-    from?: { username?: string };
-    text?: string;
-    caption?: string;
-  };
-  edited_message?: {
-    chat?: { id?: number };
-    from?: { username?: string };
-    text?: string;
-    caption?: string;
-  };
+type TelegramPhotoSize = {
+  file_id?: string;
+  file_size?: number;
+  width?: number;
+  height?: number;
 };
 
-/** Вебхук Telegram-бота поддержки @xReels_support_bot. */
+type TelegramDocument = {
+  file_id?: string;
+  file_name?: string;
+  mime_type?: string;
+  file_size?: number;
+};
+
+type TelegramMessage = {
+  chat?: { id?: number };
+  from?: { username?: string };
+  text?: string;
+  caption?: string;
+  photo?: TelegramPhotoSize[];
+  document?: TelegramDocument;
+};
+
+type TelegramSupportUpdate = {
+  update_id?: number;
+  message?: TelegramMessage;
+  edited_message?: TelegramMessage;
+};
+
+/** Вебхук Telegram-бота поддержки @xReels_support_bot (текст + скриншоты). */
 export const Route = createFileRoute("/api/telegram/support-webhook")({
   server: {
     handlers: {
       POST: async ({ request }) => {
         try {
           const {
+            downloadAndStoreTelegramPhoto,
             handleSupportMessage,
             sendTelegramSupportMessage,
             verifyTelegramSecretToken,
@@ -62,7 +80,38 @@ export const Route = createFileRoute("/api/telegram/support-webhook")({
           const chatId = msg?.chat?.id;
           const text = (msg?.text ?? msg?.caption ?? "").trim();
 
-          if (typeof chatId !== "number" || !Number.isFinite(chatId) || !text) {
+          // Поддержка скриншотов (photo или image document) из Telegram
+          const attachments: SupportAttachment[] = [];
+          const largestPhoto = Array.isArray(msg?.photo) && msg.photo.length > 0
+            ? msg.photo[msg.photo.length - 1]
+            : null;
+          if (typeof chatId === "number" && Number.isFinite(chatId)) {
+            if (largestPhoto?.file_id) {
+              const stored = await downloadAndStoreTelegramPhoto({
+                botToken,
+                chatId,
+                fileId: largestPhoto.file_id,
+                fileName: "telegram-screenshot.jpg",
+                caption: msg?.caption ?? null,
+              });
+              if (stored) attachments.push(stored);
+            } else if (
+              msg?.document?.file_id &&
+              msg.document.mime_type &&
+              isAllowedAttachmentMimeType(msg.document.mime_type)
+            ) {
+              const stored = await downloadAndStoreTelegramPhoto({
+                botToken,
+                chatId,
+                fileId: msg.document.file_id,
+                fileName: msg.document.file_name ?? "telegram-screenshot.png",
+                caption: msg?.caption ?? null,
+              });
+              if (stored) attachments.push(stored);
+            }
+          }
+
+          if (typeof chatId !== "number" || !Number.isFinite(chatId) || (!text && attachments.length === 0)) {
             return Response.json({ ok: true, ignored: true });
           }
 
@@ -74,13 +123,21 @@ export const Route = createFileRoute("/api/telegram/support-webhook")({
           const result = await handleSupportMessage({
             source: "telegram",
             text,
+            attachments,
             telegramChatId: chatId,
             telegramUsername: msg?.from?.username ?? null,
           });
 
-          await sendTelegramSupportMessage(botToken, chatId, result.classification.reply);
+          const ticketPrefix = result.ticketNumber ? `Тикет #${result.ticketNumber}\n\n` : "";
+          await sendTelegramSupportMessage(
+            botToken,
+            chatId,
+            `${ticketPrefix}${result.classification.reply}`,
+          );
           return Response.json({
             ok: true,
+            ticketId: result.ticketId,
+            ticketNumber: result.ticketNumber,
             kind: result.classification.kind,
             escalated: result.escalated,
           });
