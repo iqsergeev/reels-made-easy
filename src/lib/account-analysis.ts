@@ -500,3 +500,84 @@ export function fmtWatch(ms: number | null | undefined): string | null {
 export function analysisEntry(p: { plan: string; admin: boolean }): "open" | "paywall" {
   return p.plan === "active" || p.admin ? "open" : "paywall";
 }
+
+export type BrandProfileSection = { index: number; title: string; body: string };
+
+const SECTION_HEADING_RE = /^\s*(?:#+\s*)?(?:\*\*)?(\d{1,2})\.\s+(.+?)(?:\*\*)?\s*$/;
+
+/** Разбирает бренд-профиль на структурированные блоки по нумерованным заголовкам «1. ...», «2. ...». */
+export function parseBrandProfileSections(text: string): BrandProfileSection[] {
+  const lines = text.replace(/\r\n/g, "\n").split("\n");
+  const out: BrandProfileSection[] = [];
+  let cur: { index: number; title: string; lines: string[] } | null = null;
+  for (const line of lines) {
+    const m = line.match(SECTION_HEADING_RE);
+    if (m) {
+      if (cur) out.push({ index: cur.index, title: cur.title, body: cur.lines.join("\n").trim() });
+      cur = { index: Number(m[1]), title: m[2]!.replace(/\*\*$/g, "").trim(), lines: [] };
+    } else if (cur) {
+      cur.lines.push(line);
+    }
+  }
+  if (cur) out.push({ index: cur.index, title: cur.title, body: cur.lines.join("\n").trim() });
+  const filled = out.filter((s) => s.title && s.body);
+  return filled.length >= 2 ? filled : [];
+}
+
+/** Выбирает короткий главный инсайт из структурированных блоков профиля (только реальный текст, без выдумок). */
+export function pickKeyInsight(sections: BrandProfileSection[]): string | null {
+  if (!sections.length) return null;
+  const pick =
+    sections.find((s) => /память для ассистента/i.test(s.title)) ??
+    sections.find((s) => /форматы|что заходит/i.test(s.title)) ??
+    sections[0]!;
+  const clean = pick.body.replace(/\s+/g, " ").trim();
+  if (!clean) return null;
+  if (clean.length <= 240) return clean;
+  const cut = clean.slice(0, 240);
+  const stop = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "));
+  if (stop >= 80) return cut.slice(0, stop + 1).trim();
+  const space = cut.lastIndexOf(" ");
+  return (space >= 80 ? cut.slice(0, space) : cut).replace(/https?:\/\/\S*$/, "").trim() + "…";
+}
+
+export type DashboardMetric = { key: "views" | "median" | "reach" | "saved" | "followers"; label: string; value: number };
+
+/** Реальные KPI-плитки для дашборда «Моей памяти». Пропускает метрики без данных - никаких заглушек и выдуманных цифр. */
+export function extractDashboardMetrics(
+  stats: { views?: number | null; reach?: number | null; saved?: number | null; medianViews?: number | null; followers?: number | null },
+  reels: AnalysisReel[],
+  accountFollowers: number | null | undefined,
+): DashboardMetric[] {
+  const s = reels.length ? summarizeReels(reels, accountFollowers ?? null) : null;
+  const views = typeof stats.views === "number" ? stats.views : s?.views ?? null;
+  const median = typeof stats.medianViews === "number" ? stats.medianViews : s?.medianViews ?? null;
+  const reach = typeof stats.reach === "number" ? stats.reach : s?.reach ?? null;
+  const saved = typeof stats.saved === "number" ? stats.saved : s?.saved ?? null;
+  const followers = typeof stats.followers === "number" ? stats.followers : typeof accountFollowers === "number" ? accountFollowers : null;
+
+  const out: DashboardMetric[] = [];
+  if (typeof views === "number") out.push({ key: "views", label: "Просмотры", value: views });
+  if (typeof median === "number") out.push({ key: "median", label: "Медиана просмотров", value: median });
+  else if (typeof reach === "number") out.push({ key: "reach", label: "Охват", value: reach });
+  if (typeof saved === "number") out.push({ key: "saved", label: "Сохранения", value: saved });
+  if (typeof followers === "number") out.push({ key: "followers", label: "Подписчики", value: followers });
+  return out.slice(0, 4);
+}
+
+/** Топ рилсов по реальным просмотрам (для горизонтальных баров в блоке контента). */
+export function topReelsByViews(reels: AnalysisReel[], limit = 4): AnalysisReel[] {
+  return [...reels]
+    .filter((r) => typeof r.views === "number" && r.views > 0)
+    .sort((a, b) => (b.views ?? 0) - (a.views ?? 0))
+    .slice(0, limit);
+}
+
+/** Инициалы аккаунта для монохромного аватара. */
+export function accountInitials(username: string | null | undefined): string {
+  const clean = (username ?? "").replace(/^@/, "").trim();
+  if (!clean) return "IG";
+  const parts = clean.split(/[._-]+/).filter(Boolean);
+  if (parts.length >= 2) return (parts[0]![0]! + parts[1]![0]!).toUpperCase();
+  return clean.slice(0, 2).toUpperCase();
+}
