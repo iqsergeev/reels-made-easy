@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.557",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["Контент-завод: превью видео и шаблонов теперь загружаются в разы быстрее - лёгкие WebP-постеры, сжатые превью, скелетоны загрузки, ленивая подгрузка и кэширование"],
+      en: ["Content factory: video and template previews now load much faster - lightweight WebP posters, compressed previews, loading skeletons, lazy loading and browser caching"],
+    },
+  },
+  {
     version: "1.556",
     date: "2026-12-19",
     bullets: {
