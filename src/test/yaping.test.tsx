@@ -48,12 +48,27 @@ describe("guarded Yaping pilot", () => {
   });
 
   it("throttles separate eligible accounts independently and bounds the window", () => {
-    const take = createYapingLimiter({ intervalMs: 100, maxActive: 2 });
+    const take = createYapingLimiter({ staleMs: 100, maxActive: 2 });
     expect(take("a", 1)).toBe(true);
     expect(take("a", 2)).toBe(false);
     expect(take("b", 3)).toBe(true);
     expect(take("c", 4)).toBe(false);
     expect(take("a", 101)).toBe(true);
+  });
+
+  it("releases the lock after success or failure, leaving only a short cooldown", async () => {
+    const take = createYapingLimiter({ staleMs: 60_000, cooldownMs: 3_000 });
+    expect(take("a", 0)).toBe(true);
+    take.release("a", 2_600);
+    expect(take("a", 3_000)).toBe(false);
+    expect(take("a", 5_700)).toBe(true);
+    const d = deps();
+    const releaseSlot = vi.fn();
+    d.writeScript.mockRejectedValueOnce(new Error("timeout"));
+    expect(await prepareYaping("ru", { ...d, releaseSlot })).toEqual({ ok: false, code: "failed" });
+    expect(releaseSlot).toHaveBeenCalledOnce();
+    expect(await prepareYaping("ru", { ...d, releaseSlot })).toEqual({ ok: true, script });
+    expect(releaseSlot).toHaveBeenCalledTimes(2);
   });
 
   it("uses only saved profile and produces one spoken script", async () => {
