@@ -9,6 +9,13 @@
  * Пока миграция 0082 не применена, всё работает как раньше: один чат, available=false.
  */
 import { parseHelpTurns, upsertHelpTurn, type StoredHelpTurn } from "./chat-help-turns";
+import {
+  buildVideoChatPayload,
+  isVideoChatTurns,
+  parseVideoChatEntries,
+  videoChatTitle,
+  type VideoChatEntry,
+} from "./video-chat-turns";
 import { isMissingRelation } from "./reach-section";
 import { withKeyLock } from "./user-lock";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -21,11 +28,14 @@ const TABLE = "oki_conversations";
 const lockKey = (userId: string) => "oki-conversations:" + userId;
 const TITLE_MAX = 60;
 
+export type OkiConversationKind = "oki" | "video";
+
 export type OkiConversationItem = {
   id: string;
   title: string;
   active: boolean;
   updatedAt: number;
+  kind?: OkiConversationKind;
 };
 
 export type OkiConversationsList = {
@@ -261,7 +271,8 @@ export function loadOkiHistoryFor(userId: string, conversationId?: string): Prom
 async function ensureRows(db: Db, userId: string): Promise<ConvRow[] | null> {
   let rows = await listRows(db, userId);
   if (rows === null) return null;
-  if (!rows.some((r) => r.is_default)) {
+  let okiRows = rows.filter((r) => !isVideoChatTurns(r.turns));
+  if (!okiRows.some((r) => r.is_default)) {
     const turns = await readHelpTurns(db, userId);
     // Частичный уникальный индекс (один основной на пользователя): при гонке дубль отсекается, это не ошибка.
     const { error: ins } = await db.from(TABLE as never).insert({
@@ -269,13 +280,14 @@ async function ensureRows(db: Db, userId: string): Promise<ConvRow[] | null> {
       title: conversationTitle(turns),
       turns,
       is_default: true,
-      is_active: !rows.some((r) => r.is_active),
+      is_active: !okiRows.some((r) => r.is_active),
     } as never);
     if (ins && !/duplicate|unique/i.test(ins.message ?? "")) throw new Error(ins.message);
     rows = (await listRows(db, userId)) ?? [];
+    okiRows = rows.filter((r) => !isVideoChatTurns(r.turns));
   }
-  if (!rows.some((r) => r.is_active)) {
-    const fallback = rows.find((r) => r.is_default) ?? rows[0];
+  if (!okiRows.some((r) => r.is_active)) {
+    const fallback = okiRows.find((r) => r.is_default) ?? okiRows[0];
     if (fallback) {
       await db
         .from(TABLE as never)
@@ -290,16 +302,20 @@ async function ensureRows(db: Db, userId: string): Promise<ConvRow[] | null> {
 
 function toList(rows: ConvRow[] | null): OkiConversationsList {
   if (rows === null) return { available: false, activeId: null, items: [] };
-  const active = rows.find((r) => r.is_active) ?? null;
+  const active = rows.find((r) => r.is_active && !isVideoChatTurns(r.turns)) ?? null;
   return {
     available: true,
     activeId: active?.id ?? null,
-    items: rows.map((r) => ({
-      id: r.id,
-      title: (r.title ?? "").trim(),
-      active: r.is_active,
-      updatedAt: Date.parse(r.updated_at) || 0,
-    })),
+    items: rows.map((r) => {
+      const isVideo = isVideoChatTurns(r.turns);
+      return {
+        id: r.id,
+        title: (r.title ?? "").trim(),
+        active: !isVideo && r.is_active,
+        updatedAt: Date.parse(r.updated_at) || 0,
+        ...(isVideo ? { kind: "video" as const } : {}),
+      };
+    }),
   };
 }
 
@@ -406,6 +422,7 @@ async function openOkiConversationNow(
     if (rows === null) return { ...toList(null), opened: false };
     const target = rows.find((r) => r.id === id);
     if (!target) return { ...toList(rows), opened: false };
+    if (isVideoChatTurns(target.turns)) return { ...toList(rows), opened: true };
     if (target.is_active) return { ...toList(rows), opened: true };
     await stashActive(db, userId, rows);
     await writeHelpTurns(db, userId, withConversationTurns(parseHelpTurns(target.turns), null));
@@ -443,7 +460,10 @@ async function deleteOkiConversationNow(
     if (!target) return { ...toList(rows), deleted: false };
     const { error } = await db.from(TABLE as never).delete().eq("id", id).eq("user_id", userId);
     if (error) throw new Error(error.message);
-    const rest = rows.filter((r) => r.id !== id);
+    if (isVideoChatTurns(target.turns)) {
+      return { ...toList(await listRows(db, userId)), deleted: true };
+    }
+    const rest = rows.filter((r) => r.id !== id && !isVideoChatTurns(r.turns));
     if (rest.length === 0) {
       await writeHelpTurns(db, userId, []);
       return { ...toList(await ensureRows(db, userId)), deleted: true };
@@ -482,10 +502,10 @@ async function syncActiveConversationNow(userId: string, turn: StoredHelpTurn): 
     const db = await adminDb();
     const rows = await ensureRows(db, userId);
     if (rows === null) return;
-    const active = rows.find((r) => r.is_active);
+    const active = rows.find((r) => r.is_active && !isVideoChatTurns(r.turns));
     if (!active) return;
     const owner = rows.find(
-      (r) => !r.is_active && parseHelpTurns(r.turns).some((t) => t.id === turn.id),
+      (r) => !r.is_active && !isVideoChatTurns(r.turns) && parseHelpTurns(r.turns).some((t) => t.id === turn.id),
     );
     let help = await readHelpTurns(db, userId);
     if (owner) {
@@ -516,4 +536,118 @@ async function syncActiveConversationNow(userId: string, turn: StoredHelpTurn): 
   } catch (e) {
     console.error("oki conversation sync failed", e instanceof Error ? e.message : "error");
   }
+}
+
+export type SaveVideoStudioConversationResult = {
+  ok: boolean;
+  id: string | null;
+  title: string;
+};
+
+export type LoadVideoStudioConversationResult = {
+  ok: boolean;
+  id: string;
+  title: string;
+  entries: VideoChatEntry[];
+};
+
+/**
+ * Сохранить или обновить чат «Видео с нейросетями» в общем списке чатов (oki_conversations).
+ * Не трогает is_active / is_default и onboarding_chats.help_turns, чтобы не мешать OKI-чатам.
+ */
+export function saveVideoStudioConversationFor(
+  userId: string,
+  input: { id?: string | null; entries: readonly VideoChatEntry[]; title?: string },
+): Promise<SaveVideoStudioConversationResult> {
+  return withKeyLock(lockKey(userId), async () => {
+    const entries = parseVideoChatEntries(input.entries);
+    if (entries.length === 0) return { ok: false, id: input.id ?? null, title: "" };
+    const payload = buildVideoChatPayload(entries);
+    const computedTitle = (input.title ?? "").trim().slice(0, TITLE_MAX) || videoChatTitle(entries);
+    const now = new Date().toISOString();
+    try {
+      const db = await adminDb();
+      if (input.id) {
+        const { data: row, error } = await db
+          .from(TABLE as never)
+          .select("id, title, turns")
+          .eq("user_id", userId)
+          .eq("id", input.id)
+          .maybeSingle();
+        if (error) {
+          if (missing(error)) return { ok: false, id: null, title: "" };
+          throw new Error(error.message);
+        }
+        const existing = row as Pick<ConvRow, "id" | "title" | "turns"> | null;
+        if (existing && isVideoChatTurns(existing.turns)) {
+          const nextTitle = (existing.title ?? "").trim() || computedTitle;
+          const { error: upd } = await db
+            .from(TABLE as never)
+            .update({ turns: payload, title: nextTitle, updated_at: now } as never)
+            .eq("id", existing.id)
+            .eq("user_id", userId);
+          if (upd) throw new Error(upd.message);
+          return { ok: true, id: existing.id, title: nextTitle };
+        }
+      }
+      const { data: created, error: ins } = await db
+        .from(TABLE as never)
+        .insert({
+          user_id: userId,
+          title: computedTitle,
+          turns: payload,
+          is_default: false,
+          is_active: false,
+          updated_at: now,
+        } as never)
+        .select("id, title")
+        .maybeSingle();
+      if (ins) {
+        if (missing(ins)) return { ok: false, id: null, title: "" };
+        throw new Error(ins.message);
+      }
+      const row = created as { id?: string; title?: string } | null;
+      return row?.id
+        ? { ok: true, id: row.id, title: (row.title ?? computedTitle).trim() }
+        : { ok: false, id: null, title: "" };
+    } catch (e) {
+      console.error("video studio conversation save failed", e instanceof Error ? e.message : "error");
+      return { ok: false, id: input.id ?? null, title: "" };
+    }
+  });
+}
+
+/** Загрузить сохранённый чат «Видео с нейросетями» по id (только свой). */
+export function loadVideoStudioConversationFor(
+  userId: string,
+  id: string,
+): Promise<LoadVideoStudioConversationResult> {
+  return withKeyLock(lockKey(userId), async () => {
+    try {
+      const db = await adminDb();
+      const { data: row, error } = await db
+        .from(TABLE as never)
+        .select("id, title, turns")
+        .eq("user_id", userId)
+        .eq("id", id)
+        .maybeSingle();
+      if (error) {
+        if (missing(error)) return { ok: false, id, title: "", entries: [] };
+        throw new Error(error.message);
+      }
+      const found = row as Pick<ConvRow, "id" | "title" | "turns"> | null;
+      if (!found || !isVideoChatTurns(found.turns)) {
+        return { ok: false, id, title: "", entries: [] };
+      }
+      return {
+        ok: true,
+        id: found.id,
+        title: (found.title ?? "").trim(),
+        entries: parseVideoChatEntries(found.turns),
+      };
+    } catch (e) {
+      console.error("video studio conversation load failed", e instanceof Error ? e.message : "error");
+      return { ok: false, id, title: "", entries: [] };
+    }
+  });
 }

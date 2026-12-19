@@ -353,6 +353,7 @@ function CabinetPage() {
   /** «Производство» (1.438): сетка видов «Что создаём?» или открытый вид «Видео с подложкой».
    * Не запоминаем между заходами (1.439): «Мой контент» и пилюля «Производство» всегда открывают сетку, подложки - только карточка. */
   const [productionView, setProductionView] = useState<"grid" | "backing" | EditorKind>("grid");
+  const [videoChatId, setVideoChatId] = useState<string | null>(null);
   const [workshopDraftFocus, setWorkshopDraftFocus] = useState<(WorkshopDraftFocus & { userId: string }) | null>(null);
   useEffect(() => {
     if (screen !== "start" || productionView !== "backing") setWorkshopDraftFocus(null);
@@ -2797,8 +2798,17 @@ function CabinetPage() {
   const openProduction = () => {
     setWorkshopDraftFocus(null);
     setContentFilter(undefined);
+    setVideoChatId(null);
     setProductionView("grid");
     // Не openSection: с готовой партией он вёл на экран «done», а там сетка видов не показывалась (1.439).
+    go("start");
+    window.scrollTo({ top: 0 });
+  };
+  const openVideoChat = (id: string | null) => {
+    setWorkshopDraftFocus(null);
+    setContentFilter(undefined);
+    setVideoChatId(id);
+    setProductionView("neural");
     go("start");
     window.scrollTo({ top: 0 });
   };
@@ -2990,6 +3000,11 @@ function CabinetPage() {
                               chatOpen={screen === "chat"}
                               onOpenChat={() => {
                                 if (screen !== "chat") go("chat");
+                              }}
+                              activeVideoChatId={isReelsScreen(screen) && productionView === "neural" ? videoChatId : null}
+                              onOpenVideoChat={(id) => openVideoChat(id)}
+                              onDeletedVideoChat={(id) => {
+                                if (videoChatId === id) setVideoChatId(null);
                               }}
                               onPicked={after}
                             />
@@ -3275,6 +3290,7 @@ function CabinetPage() {
                             yapingAccess={yapingAccess}
                             onPickKind={(kind: ProductionKind) => {
                               if ((kind === "backing" || isEditorKind(kind)) && isProductionKindOpen(kind, legacyProductionAccess, yapingAccess)) {
+                                if (kind === "neural") setVideoChatId(null);
                                 setProductionView(kind);
                                 window.scrollTo({ top: 0 });
                               }
@@ -3292,7 +3308,10 @@ function CabinetPage() {
                             kind={productionEditor}
                             yapingAccess={yapingAccess}
                             authorAccounts={socialAccounts}
+                            videoChatId={videoChatId}
+                            onVideoChatIdChange={setVideoChatId}
                             onBack={() => {
+                              setVideoChatId(null);
                               setProductionView("grid");
                               window.scrollTo({ top: 0 });
                             }}

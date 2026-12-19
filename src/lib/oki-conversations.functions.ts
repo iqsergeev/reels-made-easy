@@ -6,10 +6,15 @@ import {
   createOkiConversationFor,
   deleteOkiConversationFor,
   listOkiConversationsFor,
+  loadVideoStudioConversationFor,
   openOkiConversationFor,
   saveOkiWorkshopTurnFor,
+  saveVideoStudioConversationFor,
+  type LoadVideoStudioConversationResult,
   type OkiConversationsList,
+  type SaveVideoStudioConversationResult,
 } from "./oki-conversations.server";
+import type { VideoChatEntry } from "./video-chat-turns";
 
 export type { OkiConversationItem, OkiConversationsList } from "./oki-conversations.server";
 
@@ -56,3 +61,58 @@ export const saveOkiWorkshopTurn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<{ ok: boolean }> => ({
     ok: await saveOkiWorkshopTurnFor(context.userId, data),
   }));
+
+const videoSlotRefSchema = z.object({
+  name: z.string().max(200),
+  ref: z.string().max(1500),
+});
+
+const videoChatEntrySchema = z.object({
+  id: z.string().min(1).max(100),
+  user: z.string().min(1).max(2000),
+  reply: z.string().max(500),
+  prompt: z.string().max(4000),
+  settings: z.object({
+    model: z.string().min(1).max(80),
+    duration: z.number().int().min(1).max(120),
+    aspect: z.string().min(1).max(20),
+    quality: z.string().min(1).max(20),
+    sound: z.boolean(),
+  }),
+  refs: z.record(z.string(), videoSlotRefSchema).optional().default({}),
+  state: z.enum(["draft", "sent"]),
+  itemId: z.string().max(120).optional(),
+  videoUrl: z.string().max(2000).optional(),
+  status: z.enum(["queued", "processing", "ready", "failed"]).optional(),
+  error: z.string().max(300).optional(),
+});
+
+/** Сохранить или обновить чат «Видео с нейросетями» в общем списке чатов. */
+export const saveVideoStudioConversation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        id: z.string().uuid().nullable().optional(),
+        title: z.string().max(80).optional(),
+        entries: z.array(videoChatEntrySchema).min(1).max(50),
+      })
+      .parse(data),
+  )
+  .handler(
+    async ({ data, context }): Promise<SaveVideoStudioConversationResult> =>
+      saveVideoStudioConversationFor(context.userId, {
+        id: data.id ?? null,
+        ...(data.title !== undefined ? { title: data.title } : {}),
+        entries: data.entries as VideoChatEntry[],
+      }),
+  );
+
+/** Загрузить сохранённый чат «Видео с нейросетями» для продолжения диалога. */
+export const loadVideoStudioConversation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ id: z.string().uuid() }).parse(data))
+  .handler(
+    async ({ data, context }): Promise<LoadVideoStudioConversationResult> =>
+      loadVideoStudioConversationFor(context.userId, data.id),
+  );

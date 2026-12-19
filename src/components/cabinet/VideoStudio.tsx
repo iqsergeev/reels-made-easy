@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ArrowUp, Check, Clock, Coins, Download, Film, ImagePlus, Images, Loader2, Mic, Monitor, Sparkles, Upload, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowUp, Check, Clock, Coins, Download, Film, ImagePlus, Images, Loader2, Mic, Monitor, Plus, Sparkles, Upload, Volume2, VolumeX, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
@@ -13,6 +13,9 @@ import { selectedProductionAccount } from "@/lib/production-author-copy";
 import { CONFIRMED_AUTHOR_SOURCE } from "./ProductionAuthorPicker";
 import { ProductionVideoMemory } from "./ProductionVideoMemory";
 import { expandVideoPrompt } from "@/lib/video-studio.functions";
+import { loadVideoStudioConversation, saveVideoStudioConversation } from "@/lib/oki-conversations.functions";
+import { notifyOkiConversationChanged } from "@/lib/chat-session";
+import type { VideoChatEntry, VideoChatGenerationStatus } from "@/lib/video-chat-turns";
 import { VIDEO_TEMPLATES, type PromptTemplate } from "@/lib/prompt-templates";
 import { PromptTemplates } from "./PromptTemplates";
 import {
@@ -38,9 +41,30 @@ type Entry = {
   /** draft - карточка ждёт «Создать»; sent - задача создана, ждём itemId. */
   state: "thinking" | "draft" | "creating" | "sent";
   itemId?: string;
+  videoUrl?: string;
+  status?: VideoChatGenerationStatus;
+  error?: string | undefined;
   /** Черновики из Памяти видны только в точном источнике и не сохраняются в localStorage. */
   memoryScope?: string;
 };
+
+function toStoredEntries(list: readonly Entry[]): VideoChatEntry[] {
+  return list
+    .filter((entry) => !entry.memoryScope)
+    .map((entry): VideoChatEntry => ({
+      id: entry.id,
+      user: entry.user,
+      reply: entry.reply,
+      prompt: entry.prompt,
+      settings: entry.settings,
+      refs: entry.refs,
+      state: entry.state === "sent" ? "sent" : "draft",
+      ...(entry.itemId ? { itemId: entry.itemId } : {}),
+      ...(entry.videoUrl ? { videoUrl: entry.videoUrl } : {}),
+      ...(entry.status ? { status: entry.status } : {}),
+      ...(entry.error ? { error: entry.error } : {}),
+    }));
+}
 
 const STORE_KEY = "xreels:video-studio:v1";
 
@@ -360,21 +384,25 @@ function VideoCard({
 function ResultBlock({ entry, item }: { entry: Entry; item: GeneratedItem | undefined }) {
   const c = useCopy();
   const aspect = entry.settings.aspect;
-  if (entry.state === "creating" || (entry.state === "sent" && (!item || item.status === "processing" || item.status === "queued")))
+  const status = item?.status ?? entry.status;
+  const url = item?.url ?? entry.videoUrl;
+  if (entry.state === "creating" || (entry.state === "sent" && (!status || status === "processing" || status === "queued")))
     return (
       <div className="w-full max-w-[240px]" data-testid="video-pending">
         <div className="w-full animate-pulse rounded-2xl bg-muted" style={{ aspectRatio: ratio(aspect) }} />
         <p className="mt-1.5 text-[12px] leading-snug text-muted-foreground">{c.generating}</p>
       </div>
     );
-  if (!item) return null;
-  if (item.status === "failed") return <p className="text-[13px] font-semibold text-destructive" data-testid="video-failed">{c.failed}</p>;
-  if (!item.url) return null;
+  if (status === "failed")
+    return <p className="text-[13px] font-semibold text-destructive" data-testid="video-failed">{entry.error || c.failed}</p>;
+  if (entry.state === "draft" && entry.error)
+    return <p className="text-[13px] font-semibold text-destructive" data-testid="video-error">{entry.error}</p>;
+  if (!url) return null;
   return (
     <div className="w-full max-w-[300px]" data-testid="video-result">
-      <video src={item.url} controls playsInline preload="metadata" className="w-full rounded-2xl bg-black" style={{ aspectRatio: ratio(aspect) }} />
+      <video src={url} controls playsInline preload="metadata" className="w-full rounded-2xl bg-black" style={{ aspectRatio: ratio(aspect) }} />
       <div className="mt-1.5 flex items-center gap-2">
-        <a href={item.url} download className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border px-3 text-[13px] font-semibold">
+        <a href={url} download className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border px-3 text-[13px] font-semibold">
           <Download className="size-3.5" aria-hidden="true" /> {c.download}
         </a>
         <span className="min-w-0 text-[12px] text-muted-foreground">{c.ready}</span>
@@ -388,11 +416,20 @@ function ResultBlock({ entry, item }: { entry: Entry; item: GeneratedItem | unde
  * (слоты, подробный промпт, модель, длительность, формат, качество, звук, цена) -> «Создать» -> сводка и серая заглушка,
  * потом плеер. Лента хранится в браузере, статус задачи - на сервере, поэтому перезагрузка не теряет видео.
  */
-export function VideoStudio({ authorAccounts = [] }: { authorAccounts?: readonly ChatAccount[] }) {
+export function VideoStudio({
+  authorAccounts = [],
+  conversationId = null,
+  onConversationIdChange,
+}: {
+  authorAccounts?: readonly ChatAccount[];
+  conversationId?: string | null;
+  onConversationIdChange?: ((id: string | null) => void) | undefined;
+}) {
   const c = useCopy();
   const [entries, setEntries] = useState<Entry[]>([]);
   const [items, setItems] = useState<GeneratedItem[]>([]);
   const [text, setText] = useState("");
+  const [loadingThread, setLoadingThread] = useState(false);
   const [memoryScope, setMemoryScope] = useState("");
   const activeMemoryScope = memoryScope === CONFIRMED_AUTHOR_SOURCE
     ? memoryScope
@@ -401,8 +438,36 @@ export function VideoStudio({ authorAccounts = [] }: { authorAccounts?: readonly
   const [balance, setBalance] = useState<number | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const loadedRef = useRef(false);
+  const entriesRef = useRef<Entry[]>([]);
+  const convIdRef = useRef<string | null>(conversationId);
+  const loadedConvIdRef = useRef<string | null>(null);
+  const saveChainRef = useRef<Promise<void>>(Promise.resolve());
+  const sessionGenRef = useRef(0);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const presetRef = useRef<{ aspect: string; duration?: number } | null>(null);
+
+  entriesRef.current = entries;
+
+  const persistThread = (nextEntries: readonly Entry[]) => {
+    const stored = toStoredEntries(nextEntries);
+    if (stored.length === 0) return;
+    const gen = sessionGenRef.current;
+    saveChainRef.current = saveChainRef.current
+      .catch(() => undefined)
+      .then(async () => {
+        if (sessionGenRef.current !== gen) return;
+        const res = await saveVideoStudioConversation({
+          data: { id: convIdRef.current, entries: stored },
+        }).catch(() => null);
+        if (!res?.ok || !res.id || sessionGenRef.current !== gen) return;
+        const changed = convIdRef.current !== res.id;
+        convIdRef.current = res.id;
+        loadedConvIdRef.current = res.id;
+        if (changed) onConversationIdChange?.(res.id);
+        notifyOkiConversationChanged({ id: res.id });
+      });
+  };
+
   const pickTemplate = (tpl: PromptTemplate) => {
     const prompt = tpl.prompt[c === videoStudioEn ? "en" : "ru"];
     setText(prompt);
@@ -417,14 +482,57 @@ export function VideoStudio({ authorAccounts = [] }: { authorAccounts?: readonly
   };
 
   useEffect(() => {
-    setEntries(loadEntries());
-    loadedRef.current = true;
+    if (!conversationId) {
+      setEntries(loadEntries());
+      loadedRef.current = true;
+    }
     getMyCredits()
       .then((r) => r.ok && setBalance(r.credits.balance))
       .catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
   useEffect(() => {
-    if (!loadedRef.current) return;
+    if (!conversationId) {
+      if (loadedConvIdRef.current !== null) {
+        sessionGenRef.current += 1;
+        convIdRef.current = null;
+        loadedConvIdRef.current = null;
+        setEntries([]);
+        setLoadingThread(false);
+      }
+      return;
+    }
+    if (conversationId === loadedConvIdRef.current) return;
+    let alive = true;
+    sessionGenRef.current += 1;
+    convIdRef.current = conversationId;
+    setLoadingThread(true);
+    setEntries([]);
+    void Promise.resolve()
+      .then(() => loadVideoStudioConversation({ data: { id: conversationId } }))
+      .then((res) => {
+        if (!alive) return;
+        loadedConvIdRef.current = conversationId;
+        loadedRef.current = true;
+        setEntries(res?.ok ? res.entries : []);
+      })
+      .catch(() => {
+        if (!alive) return;
+        loadedConvIdRef.current = conversationId;
+        loadedRef.current = true;
+        setEntries([]);
+      })
+      .finally(() => {
+        if (alive) setLoadingThread(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [conversationId]);
+
+  useEffect(() => {
+    if (!loadedRef.current || convIdRef.current) return;
     try {
       window.localStorage.setItem(STORE_KEY, JSON.stringify(entries.filter((entry) => !entry.memoryScope).slice(-12)));
     } catch {
@@ -450,8 +558,56 @@ export function VideoStudio({ authorAccounts = [] }: { authorAccounts?: readonly
     };
   }, [waiting]);
 
-  const patch = (id: string, p: Partial<Entry>) => setEntries((list) => list.map((e) => (e.id === id ? { ...e, ...p } : e)));
+  // Синхронизируем статус и ссылку готового видео в сохранённый чат, чтобы история открывалась сразу с результатом.
+  useEffect(() => {
+    if (items.length === 0 || entriesRef.current.length === 0) return;
+    let changed = false;
+    const next = entriesRef.current.map((e) => {
+      if (e.state !== "sent" || !e.itemId) return e;
+      const item = byId.get(e.itemId);
+      if (!item) return e;
+      const nextStatus = item.status as VideoChatGenerationStatus;
+      const nextUrl = item.url ?? undefined;
+      if (e.status === nextStatus && e.videoUrl === nextUrl) return e;
+      changed = true;
+      return {
+        ...e,
+        status: nextStatus,
+        ...(nextUrl ? { videoUrl: nextUrl } : {}),
+        ...(nextStatus === "failed" && !e.error ? { error: c.failed } : {}),
+      };
+    });
+    if (changed) {
+      entriesRef.current = next;
+      setEntries(next);
+      persistThread(next);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [byId]);
+
+  const patch = (id: string, p: Partial<Entry>, persist = false) => {
+    const next = entriesRef.current.map((e) => (e.id === id ? { ...e, ...p } : e));
+    entriesRef.current = next;
+    setEntries(next);
+    if (persist) persistThread(next);
+  };
   const scrollEnd = () => window.setTimeout(() => endRef.current?.scrollIntoView?.({ behavior: "smooth", block: "end" }), 60);
+
+  const startNewChat = () => {
+    sessionGenRef.current += 1;
+    convIdRef.current = null;
+    loadedConvIdRef.current = null;
+    entriesRef.current = [];
+    setEntries([]);
+    setText("");
+    setLoadingThread(false);
+    try {
+      window.localStorage.removeItem(STORE_KEY);
+    } catch {
+      /* приватный режим */
+    }
+    onConversationIdChange?.(null);
+  };
 
   const send = async (value?: string) => {
     const user = (value ?? text).trim();
@@ -461,14 +617,23 @@ export function VideoStudio({ authorAccounts = [] }: { authorAccounts?: readonly
     presetRef.current = null;
     const settings = preset ? clampVideoSettings({ ...defaultVideoSettings(user), ...preset }) : defaultVideoSettings(user);
     const id = crypto.randomUUID();
-    setEntries((list) => [...list, { id, user, reply: "", prompt: user, settings, refs: {}, state: "thinking" }]);
+    const gen = sessionGenRef.current;
+    const appended: Entry[] = [...entriesRef.current, { id, user, reply: "", prompt: user, settings, refs: {}, state: "thinking" }];
+    entriesRef.current = appended;
+    setEntries(appended);
+    persistThread(appended);
     scrollEnd();
     const res = await expandVideoPrompt({ data: { prompt: user, duration: settings.duration, aspect: settings.aspect } }).catch(() => null);
-    patch(id, {
-      state: "draft",
-      prompt: res?.prompt || user,
-      reply: res?.reply || c.restate(settings.duration, settings.aspect),
-    });
+    if (sessionGenRef.current !== gen) return;
+    patch(
+      id,
+      {
+        state: "draft",
+        prompt: res?.prompt || user,
+        reply: res?.reply || c.restate(settings.duration, settings.aspect),
+      },
+      true,
+    );
     scrollEnd();
   };
 
@@ -476,39 +641,57 @@ export function VideoStudio({ authorAccounts = [] }: { authorAccounts?: readonly
     if (scope !== activeMemoryScope) return;
     const en = c === videoStudioEn;
     const user = text.trim() || (en ? "Draft from Memory" : "Черновик из Памяти");
-    setEntries((list) => [...list, {
-      id: crypto.randomUUID(),
-      user,
-      reply: en ? "Edit the draft and create the video when ready." : "Проверь текст и нажми «Создать», когда будешь готов.",
-      prompt,
-      settings: defaultVideoSettings(user),
-      refs: {},
-      state: "draft",
-      memoryScope: scope,
-    }]);
+    const next: Entry[] = [
+      ...entriesRef.current,
+      {
+        id: crypto.randomUUID(),
+        user,
+        reply: en ? "Edit the draft and create the video when ready." : "Проверь текст и нажми «Создать», когда будешь готов.",
+        prompt,
+        settings: defaultVideoSettings(user),
+        refs: {},
+        state: "draft",
+        memoryScope: scope,
+      },
+    ];
+    entriesRef.current = next;
+    setEntries(next);
     setText("");
     scrollEnd();
   };
 
   const create = async (e: Entry) => {
     if (e.memoryScope && e.memoryScope !== activeMemoryScope) return;
-    patch(e.id, { state: "creating" });
+    const gen = sessionGenRef.current;
+    patch(e.id, { state: "creating", error: undefined });
     scrollEnd();
     const params: Record<string, string | number | boolean> = { duration: e.settings.duration, quality: e.settings.quality, sound: e.settings.sound };
     for (const [slot, v] of Object.entries(e.refs)) if (v) params["ref_" + slot] = v.ref;
     try {
       const res = await createGeneration({ data: { model: e.settings.model, prompt: e.prompt.trim(), aspect: e.settings.aspect, params } });
+      if (sessionGenRef.current !== gen) return;
       if (!res.ok) {
-        patch(e.id, { state: "draft" });
         const msg =
           res.error === "subscription" ? c.needSubscription : res.error === "limit" ? c.dailyLimit : res.error === "save" || res.error === "refs" ? c.error : c.unavailable;
+        patch(e.id, { state: "draft", error: msg }, !e.memoryScope);
         toast.error(msg);
         return;
       }
       setItems((list) => [res.item, ...list.filter((x) => x.id !== res.item.id)]);
-      patch(e.id, { state: "sent", itemId: res.item.id });
+      patch(
+        e.id,
+        {
+          state: "sent",
+          itemId: res.item.id,
+          status: res.item.status as VideoChatGenerationStatus,
+          ...(res.item.url ? { videoUrl: res.item.url } : {}),
+          error: undefined,
+        },
+        !e.memoryScope,
+      );
     } catch {
-      patch(e.id, { state: "draft" });
+      if (sessionGenRef.current !== gen) return;
+      patch(e.id, { state: "draft", error: c.error }, !e.memoryScope);
       toast.error(c.error);
     }
   };
@@ -518,7 +701,11 @@ export function VideoStudio({ authorAccounts = [] }: { authorAccounts?: readonly
   return (
     <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col" data-testid="video-studio">
       <div className="mx-auto flex w-full min-w-0 max-w-[760px] flex-1 flex-col gap-4 pb-4">
-        {visibleEntries.length === 0 ? (
+        {loadingThread ? (
+          <div className="flex items-center justify-center gap-2 py-10 text-[13px] text-muted-foreground" data-testid="video-thread-loading">
+            <Loader2 className="size-4 animate-spin" aria-hidden="true" /> {c.loadingChat}
+          </div>
+        ) : visibleEntries.length === 0 ? (
           <div className="py-6 text-center lg:py-10" data-testid="video-studio-empty">
             <Sparkles className="mx-auto size-7 text-muted-foreground" aria-hidden="true" />
             <h2 className="mt-2 text-[18px] font-bold lg:text-[22px]">{c.emptyTitle}</h2>
@@ -532,22 +719,35 @@ export function VideoStudio({ authorAccounts = [] }: { authorAccounts?: readonly
             </div>
           </div>
         ) : (
-          visibleEntries.map((e) => (
-            <div key={e.id} className="flex min-w-0 flex-col gap-2" data-testid="video-entry">
-              <div className="ml-auto max-w-[85%] whitespace-pre-wrap break-words rounded-2xl bg-muted px-3.5 py-2 text-[14px]">{e.user}</div>
-              {e.state === "thinking" ? (
-                <div className="flex items-center gap-2 text-[13px] text-muted-foreground" data-testid="video-thinking">
-                  <Loader2 className="size-4 animate-spin" aria-hidden="true" /> {c.thinking}
-                </div>
-              ) : (
-                <>
-                  <p className="text-[14px] leading-snug">{e.reply}</p>
-                  <VideoCard entry={e} gallery={gallery} balance={balance} onChange={(p) => patch(e.id, p)} onCreate={() => void create(e)} />
-                  <ResultBlock entry={e} item={e.itemId ? byId.get(e.itemId) : undefined} />
-                </>
-              )}
+          <>
+            <div className="flex items-center justify-end">
+              <button
+                type="button"
+                onClick={startNewChat}
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-background px-3 text-[12.5px] font-semibold text-foreground transition-colors hover:border-foreground/40"
+                data-testid="video-new-chat"
+              >
+                <Plus className="size-3.5" aria-hidden="true" />
+                {c.newChat}
+              </button>
             </div>
-          ))
+            {visibleEntries.map((e) => (
+              <div key={e.id} className="flex min-w-0 flex-col gap-2" data-testid="video-entry">
+                <div className="ml-auto max-w-[85%] whitespace-pre-wrap break-words rounded-2xl bg-muted px-3.5 py-2 text-[14px]">{e.user}</div>
+                {e.state === "thinking" ? (
+                  <div className="flex items-center gap-2 text-[13px] text-muted-foreground" data-testid="video-thinking">
+                    <Loader2 className="size-4 animate-spin" aria-hidden="true" /> {c.thinking}
+                  </div>
+                ) : (
+                  <>
+                    <p className="text-[14px] leading-snug">{e.reply}</p>
+                    <VideoCard entry={e} gallery={gallery} balance={balance} onChange={(p) => patch(e.id, p)} onCreate={() => void create(e)} />
+                    <ResultBlock entry={e} item={e.itemId ? byId.get(e.itemId) : undefined} />
+                  </>
+                )}
+              </div>
+            ))}
+          </>
         )}
         <div className="mb-2">
           <PromptTemplates

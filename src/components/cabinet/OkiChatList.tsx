@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown, MessageCircle, Trash2 } from "lucide-react";
+import { ChevronDown, Film, MessageCircle, Trash2 } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -43,11 +43,20 @@ export function uniqueById(list: OkiConversationItem[]): OkiConversationItem[] {
 export function OkiChatList({
   chatOpen,
   onOpenChat,
+  activeVideoChatId,
+  onOpenVideoChat,
+  onDeletedVideoChat,
   onPicked,
 }: {
   /** Сейчас открыт раздел «Чат». */
   chatOpen: boolean;
   onOpenChat: () => void;
+  /** ID открытого чата «Видео с нейросетями», если он сейчас на экране. */
+  activeVideoChatId?: string | null;
+  /** Открыть сохранённый чат «Видео с нейросетями». */
+  onOpenVideoChat?: ((id: string) => void) | undefined;
+  /** После удаления чата «Видео с нейросетями». */
+  onDeletedVideoChat?: ((id: string) => void) | undefined;
   /** После выбора (на телефоне - закрыть шторку). */
   onPicked?: (() => void) | undefined;
 }) {
@@ -116,8 +125,14 @@ export function OkiChatList({
     setScrollRequest((n) => n + 1);
   };
 
-  const pick = (id: string) => {
+  const pick = (item: OkiConversationItem) => {
     if (busyId) return;
+    if (item.kind === "video") {
+      onOpenVideoChat?.(item.id);
+      onPicked?.();
+      return;
+    }
+    const id = item.id;
     setBusyId(id);
     void Promise.resolve()
       .then(() => openOkiConversation({ data: { id } }))
@@ -153,6 +168,7 @@ export function OkiChatList({
         loadSeq.current += 1;
         setItems(uniqueById(res.items ?? []));
         setConfirmItem(null);
+        if (target.kind === "video") onDeletedVideoChat?.(target.id);
         if (target.active) notifyOkiConversationChanged({ id: res.activeId });
       })
       .catch(() => setDeleteError(A.chatDeleteError))
@@ -188,22 +204,28 @@ export function OkiChatList({
       {open && (
         <ul className="flex min-w-0 flex-col gap-0.5" aria-label={A.chatsList}>
           {items.map((it, index) => {
-            const current = chatOpen && it.active;
+            const isVideo = it.kind === "video";
+            const current = isVideo ? Boolean(activeVideoChatId && activeVideoChatId === it.id) : chatOpen && it.active;
             return (
               <li key={it.id} ref={index === 0 ? firstItemRef : undefined} className="group relative min-w-0">
                 <button
                   type="button"
-                  onClick={() => pick(it.id)}
+                  onClick={() => pick(it)}
                   aria-current={current ? "true" : undefined}
                   data-testid="oki-chat-list-item"
-                  data-active={it.active ? "true" : "false"}
+                  data-kind={isVideo ? "video" : "oki"}
+                  data-active={current || it.active ? "true" : "false"}
                   className={cn(
                     "flex h-9 w-full min-w-0 cursor-pointer items-center gap-2 rounded-xl py-0 pl-3 pr-10 text-left text-[13px] text-[var(--side-text)] transition-colors hover:bg-[var(--side-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     current && "bg-[var(--side-active)]",
                     busyId === it.id && "opacity-60",
                   )}
                 >
-                  <MessageCircle className="size-4 shrink-0 text-[var(--side-muted)]" aria-hidden="true" />
+                  {isVideo ? (
+                    <Film className="size-4 shrink-0 text-[var(--side-muted)]" aria-hidden="true" data-testid="oki-chat-video-icon" />
+                  ) : (
+                    <MessageCircle className="size-4 shrink-0 text-[var(--side-muted)]" aria-hidden="true" />
+                  )}
                   <span className="min-w-0 flex-1 truncate">{it.title || A.untitledChat}</span>
                 </button>
                 {/* Удалить чат: на телефоне видно всегда, на компьютере - при наведении или фокусе. */}
