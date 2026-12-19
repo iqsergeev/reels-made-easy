@@ -45,178 +45,39 @@ function TemplateSlider({ children, testId }: { children: ReactNode; testId: str
   );
 }
 
-/** Визуальное HTML/CSS превью 4:5 слайда карусели (без фиолетового и жёлтого). */
+/** Живое превью 4:5 нового фото-стиля карусели из генератора. */
 export function CarouselSlidePreview({
   template,
   lang,
-  compact = false,
 }: {
   template: CarouselStyleTemplate;
   lang: "ru" | "en";
   compact?: boolean;
 }) {
-  const tag = template.sampleTag[lang];
-  const heading = template.sampleHeading[lang];
-  const body = template.sampleBody[lang];
-
-  if (template.styleKey === "editorial") {
-    return (
-      <div className="relative flex aspect-[4/5] w-full flex-col justify-between overflow-hidden bg-[#f6f4ef] p-3.5 text-[#141414]">
-        <div className="flex items-center justify-between border-b border-[#141414]/15 pb-2 text-[9px] font-semibold tracking-[0.14em] text-[#5b5b5b]">
-          <span>{tag}</span>
-          <span>xReels.</span>
-        </div>
-        <div className="my-auto py-2">
-          <div
-            className={cn(
-              "font-bold leading-[1.12] tracking-tight text-[#141414]",
-              compact ? "line-clamp-4 text-[14px]" : "line-clamp-4 text-[16px] sm:text-[17px]",
-            )}
-            style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
-          >
-            {heading}
-          </div>
-          <p className="mt-2 line-clamp-2 text-[10.5px] leading-snug text-[#5b5b5b]">{body}</p>
-        </div>
-        <div className="flex items-center justify-between border-t border-[#141414]/15 pt-2 text-[9.5px] font-semibold text-[#e4572e]">
-          <span>{lang === "en" ? "Swipe →" : "Листай →"}</span>
-          <span className="size-1.5 rounded-full bg-[#e4572e]" />
-        </div>
-      </div>
-    );
-  }
-
-  if (template.styleKey === "swiss") {
-    return (
-      <div className="relative flex aspect-[4/5] w-full flex-col justify-between overflow-hidden bg-[#ebe7de] p-3.5 text-[#141414]">
-        <div className="flex items-center justify-between gap-2">
-          <span className="inline-block bg-[#e4572e] px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-white">
-            {tag}
-          </span>
-          <span className="text-[11px] font-black text-[#141414]/40">01</span>
-        </div>
-        <div className="my-auto border-l-[3px] border-[#e4572e] pl-2.5">
-          <div
-            className={cn(
-              "font-extrabold leading-[1.1] tracking-tight text-[#141414]",
-              compact ? "line-clamp-4 text-[13.5px]" : "line-clamp-4 text-[15.5px]",
-            )}
-          >
-            {heading}
-          </div>
-          <p className="mt-1.5 line-clamp-2 text-[10px] leading-snug text-[#4b4b4b]">{body}</p>
-        </div>
-        <div className="grid grid-cols-4 gap-1 pt-1">
-          <span className="h-1 rounded-full bg-[#141414]" />
-          <span className="h-1 rounded-full bg-[#141414]/20" />
-          <span className="h-1 rounded-full bg-[#141414]/20" />
-          <span className="h-1 rounded-full bg-[#141414]/20" />
-        </div>
-      </div>
-    );
-  }
-
-  if (template.styleKey === "minimal") {
-    return (
-      <div className="relative flex aspect-[4/5] w-full flex-col justify-between overflow-hidden bg-white p-4 text-[#141414]">
-        <span className="inline-flex w-fit rounded-full border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-[9px] font-semibold tracking-wide text-neutral-600">
-          {tag}
-        </span>
-        <div className="my-auto">
-          <div
-            className={cn(
-              "font-bold leading-[1.15] tracking-tight text-neutral-900",
-              compact ? "line-clamp-4 text-[13.5px]" : "line-clamp-4 text-[15.5px]",
-            )}
-          >
-            {heading}
-          </div>
-          <p className="mt-2 line-clamp-2 text-[10.5px] leading-snug text-neutral-500">{body}</p>
-        </div>
-        <div className="flex items-center gap-1.5 text-[9.5px] font-medium text-neutral-400">
-          <span className="inline-flex size-4 items-center justify-center rounded-full bg-neutral-900 text-[8px] font-bold text-white">1</span>
-          <span>{lang === "en" ? "Save this list" : "Сохрани себе"}</span>
-        </div>
-      </div>
-    );
-  }
-
-  if (template.styleKey === "noir") {
-    return (
-      <div className="relative flex aspect-[4/5] w-full flex-col justify-between overflow-hidden bg-gradient-to-b from-[#0f1115] to-[#1a1d24] p-3.5 text-white">
-        <div className="flex items-center justify-between">
-          <span className="rounded-full bg-[#34d399]/15 px-2 py-0.5 text-[9px] font-semibold tracking-wide text-[#34d399]">
-            {tag}
-          </span>
-          <span className="size-2 rounded-full bg-[#34d399]" />
-        </div>
-        <div className="my-auto">
-          <div
-            className={cn(
-              "font-extrabold leading-[1.12] tracking-tight text-white",
-              compact ? "line-clamp-4 text-[13.5px]" : "line-clamp-4 text-[15.5px]",
-            )}
-          >
-            {heading}
-          </div>
-          <p className="mt-2 line-clamp-2 text-[10.5px] leading-snug text-[#a7adb8]">{body}</p>
-        </div>
-        <div className="flex items-center justify-between border-t border-white/10 pt-2 text-[9.5px] font-semibold text-[#34d399]">
-          <span>{lang === "en" ? "Read next →" : "Смотреть разбор →"}</span>
-          <span className="text-white/40">01/07</span>
-        </div>
-      </div>
-    );
-  }
-
-  if (template.styleKey === "ocean") {
-    return (
-      <div className="relative flex aspect-[4/5] w-full flex-col justify-between overflow-hidden bg-gradient-to-br from-[#0b2540] via-[#123a63] to-[#0f2e24] p-3.5 text-white">
-        <span className="pointer-events-none absolute -right-8 -top-8 size-28 rounded-full bg-[#38bdf8]/20 blur-2xl" />
-        <span className="relative inline-flex w-fit rounded-full border border-[#38bdf8]/35 bg-[#38bdf8]/15 px-2 py-0.5 text-[9px] font-semibold tracking-wide text-[#7dd3fc]">
-          {tag}
-        </span>
-        <div className="relative my-auto">
-          <div
-            className={cn(
-              "font-extrabold leading-[1.12] tracking-tight text-white",
-              compact ? "line-clamp-4 text-[13.5px]" : "line-clamp-4 text-[15.5px]",
-            )}
-          >
-            {heading}
-          </div>
-          <p className="mt-2 line-clamp-2 text-[10.5px] leading-snug text-[#b6c8dc]">{body}</p>
-        </div>
-        <div className="relative flex items-center justify-between text-[9.5px] font-semibold text-[#38bdf8]">
-          <span>{lang === "en" ? "Slide 1 of 7" : "Слайд 1 из 7"}</span>
-          <span>→</span>
-        </div>
-      </div>
-    );
-  }
-
-  // poster
+  const [loaded, setLoaded] = useState(false);
+  const imgRef = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth > 0) setLoaded(true);
+  }, [template.previewSrc]);
   return (
-    <div className="relative flex aspect-[4/5] w-full flex-col justify-between overflow-hidden bg-gradient-to-b from-[#1f2328] to-[#111317] p-3.5 text-white">
-      <div className="flex items-center justify-between">
-        <span className="rounded bg-[#f87171] px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-[#1f2328]">
-          {tag}
-        </span>
-        <span className="text-[10px] font-bold text-white/40">4:5</span>
-      </div>
-      <div className="my-auto">
-        <div
-          className={cn(
-            "font-black uppercase leading-[1.06] tracking-tight text-white",
-            compact ? "line-clamp-4 text-[14.5px]" : "line-clamp-4 text-[16.5px]",
-          )}
-          style={{ fontFamily: '"Arial Narrow", "Roboto Condensed", Arial, sans-serif' }}
-        >
-          {heading}
-        </div>
-        <p className="mt-2 line-clamp-2 text-[10.5px] leading-snug text-[#b3b8c0]">{body}</p>
-      </div>
-      <div className="h-1 w-12 rounded-full bg-[#f87171]" />
+    <div className="relative aspect-[4/5] w-full overflow-hidden bg-muted">
+      {!loaded ? (
+        <span aria-hidden="true" className="pointer-events-none absolute inset-0 animate-pulse bg-muted" />
+      ) : null}
+      <img
+        ref={imgRef}
+        src={template.previewSrc}
+        alt={template.title[lang]}
+        loading="lazy"
+        decoding="async"
+        onLoad={() => setLoaded(true)}
+        onError={() => setLoaded(true)}
+        className={cn(
+          "absolute inset-0 size-full object-cover transition-opacity duration-200",
+          loaded ? "opacity-100" : "opacity-0",
+        )}
+      />
     </div>
   );
 }
@@ -445,6 +306,7 @@ function HubCarouselTemplateCard({
       className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card transition-all duration-200 hover:border-foreground/40"
       data-testid={testIdPrefix + "-card"}
       data-template={template.id}
+      data-preset={template.preset}
     >
       <button
         type="button"

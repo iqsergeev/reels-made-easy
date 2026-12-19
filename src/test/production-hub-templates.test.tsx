@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { LangProvider } from "@/lib/i18n";
 import {
   ProductionEditor,
@@ -12,6 +12,7 @@ import {
 import { ProductionHubGalleries } from "@/components/cabinet/ProductionTemplateHub";
 import { IMAGE_TEMPLATES, VIDEO_TEMPLATES } from "@/lib/prompt-templates";
 import { CAROUSEL_STYLE_TEMPLATES } from "@/lib/carousel-style-templates";
+import { CAROUSEL_PRESETS } from "@/lib/carousel-presets";
 
 const mockPlanCarousel = vi.fn();
 const mockPrepareVideo = vi.fn();
@@ -48,6 +49,7 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   mockPlanCarousel.mockReset();
   mockPrepareVideo.mockReset();
   mockPrepareImage.mockReset();
@@ -130,6 +132,32 @@ describe("Студия -> Контент-завод: экран «Что соз�
     expect(picks[0]).toEqual({ kind: "neural", template: firstVideo });
     expect(picks[1]).toEqual({ kind: "images", template: firstImage });
     expect(picks[2]).toEqual({ kind: "carousels", template: firstCarousel });
+    expect(picks[2]?.kind === "carousels" ? picks[2].template.preset : null).toBe(firstCarousel.preset);
+  });
+
+  it("витрина «Шаблоны: Карусели» показывает новые фото-стили генератора, без старых текстовых карточек", () => {
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <ProductionKindsGrid onPick={vi.fn()} onPickTemplate={vi.fn()} legacyAccess />
+      </LangProvider>,
+    );
+
+    const gallery = screen.getByTestId("hub-gallery-carousels");
+    expect(CAROUSEL_STYLE_TEMPLATES.map((tpl) => tpl.preset)).toEqual(CAROUSEL_PRESETS.map((p) => p.id));
+    for (const tpl of CAROUSEL_STYLE_TEMPLATES) {
+      const card = screen.getByTestId("hub-gallery-carousels-" + tpl.id + "-card");
+      expect(card).toHaveAttribute("data-preset", tpl.preset);
+      expect(card).toHaveTextContent(tpl.title.ru);
+      const img = screen.getByTestId("hub-gallery-carousels-" + tpl.id + "-preview").querySelector("img");
+      expect(img).not.toBeNull();
+      expect(img?.getAttribute("src")).toBe(tpl.previewSrc);
+      expect(img?.getAttribute("alt")).toBe(tpl.title.ru);
+    }
+    expect(gallery).not.toHaveTextContent("Светлый минимализм");
+    expect(gallery).not.toHaveTextContent("Нуар");
+    expect(gallery).not.toHaveTextContent("Океан-градиент");
+    expect(gallery).not.toHaveTextContent("Крупный плакат");
+    expect(gallery).not.toHaveTextContent("Швейцарская сетка");
   });
 
   it("клик по карточке открывает модалку с промптом и кнопкой «Хочу такое же»", () => {
@@ -199,7 +227,65 @@ describe("Студия -> Контент-завод: экран «Что соз�
     );
 
     expect((await screen.findAllByText(tpl.prompt.ru)).length).toBeGreaterThan(0);
+    expect(screen.getByText("Сделай карусель в стиле «" + tpl.title.ru + "»")).toBeInTheDocument();
     expect(screen.queryByTestId("carousel-topic-input")).toBeNull();
+  });
+
+  it("«Хочу такое же» передаёт точный preset нового стиля, и генератор сохраняет карусель в нём", async () => {
+    vi.useFakeTimers();
+    mockPlanCarousel.mockResolvedValue({
+      ok: true,
+      plan: {
+        label: "СТИЛЬ",
+        slides: [
+          { title: "Обложка", subtitle: "Первый слайд" },
+          { title: "Середина", subtitle: "Второй слайд" },
+          { title: "Финал", subtitle: "Призыв" },
+        ],
+        cta: "Сохрани",
+        caption: "Подпись",
+      },
+    });
+    const { saveCarousel } = await import("@/lib/carousel.functions");
+    vi.mocked(saveCarousel).mockImplementation((async (opts?: { data?: { doc?: { preset?: string } } }) => ({
+      ok: true,
+      id: "c-style",
+      doc: opts?.data?.doc,
+    })) as typeof saveCarousel);
+
+    const tpl = CAROUSEL_STYLE_TEMPLATES.find((item) => item.preset === "dark-glass")!;
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <ProductionEditor
+          kind="carousels"
+          onBack={vi.fn()}
+          onCreated={vi.fn()}
+          onOpenChat={vi.fn()}
+          initialTemplate={{ kind: "carousels", template: tpl }}
+        />
+      </LangProvider>,
+    );
+
+    for (let i = 0; i < 5; i++) fireEvent.click(screen.getByTestId("carousel-skip"));
+    fireEvent.click(screen.getByTestId("carousel-send"));
+    expect(mockPlanCarousel).toHaveBeenCalledWith({
+      data: expect.objectContaining({ topic: tpl.prompt.ru, angle: tpl.angle, slidesCount: tpl.slidesCount }),
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3500);
+    });
+    fireEvent.click(screen.getByTestId("carousel-generate"));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3600);
+    });
+    expect(saveCarousel).toHaveBeenCalled();
+    const saved = vi.mocked(saveCarousel).mock.calls[0]?.[0] as {
+      data: { doc: { preset?: string; palette?: string; font?: string } };
+    };
+    expect(saved.data.doc.preset).toBe("dark-glass");
+    expect(saved.data.doc.palette).toBe(tpl.palette);
+    expect(saved.data.doc.font).toBe(tpl.font);
+    vi.useRealTimers();
   });
 
   it("шаблоны идут горизонтальным слайдером со стрелками", () => {

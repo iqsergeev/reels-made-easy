@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.570",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "Контент-завод: в витрине «Шаблоны: Карусели» теперь новые фото-стили - Кинокадр, Белая галерея, Тёмное стекло, Две половины, Карточка с воздухом и Обложка 2026",
+        "«Хочу такое же» сразу открывает «Карусели» в выбранном стиле",
+      ],
+      en: [
+        "Content factory: the Carousel templates showcase now uses the new photo styles - Cinema frame, White gallery, Dark glass, Two halves, Airy card and Cover 2026",
+        "I want this opens Carousels already set to the chosen style",
+      ],
+    },
+  },
+  {
     version: "1.569",
     date: "2026-12-19",
     bullets: {
