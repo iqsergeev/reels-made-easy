@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.525",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "Вход в кабинет работает напрямую через xreels.one, добавлен таймаут 15 с и подсказка про VPN",
+        "Яппинг: суфлёр больше не закрывается при кратковременном сбое сети, а повторный запрос сценария доступен сразу после ответа",
+        "В плане по дням: исправлено обрезание карточек и статусов справа на мобильных экранах",
+      ],
+      en: [
+        "Sign-in now works directly via xreels.one, with a 15 s timeout and a VPN hint",
+        "Yapping: the teleprompter no longer closes on a brief network glitch, and you can request a script again right after the reply",
+        "Daily plan: fixed cards and statuses being cut off on the right on mobile screens",
+      ],
+    },
+  },
+  {
     version: "1.524",
     date: "2026-12-19",
     bullets: {
