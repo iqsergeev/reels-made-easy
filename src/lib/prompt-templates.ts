@@ -12,6 +12,8 @@ export type PromptTemplate = {
   videoUrl?: string;
   /** Постер-кадр для видео-карточки до наведения. */
   posterUrl?: string;
+  /** Готовая картинка-пример для шаблона картинки (открывается в модалке). */
+  imageUrl?: string;
   title: { ru: string; en: string };
   lead: { ru: string; en: string };
   prompt: { ru: string; en: string };
