@@ -217,4 +217,35 @@ export const setGeneratedHidden = createServerFn({ method: "POST" })
     if (error || !rows?.length) return { ok: false as const };
     return { ok: true as const };
   });
+
+/** «В медиаплан» из «Моего контента»: слот готовой картинки, карусели или видео (params.mediaplan_at, без миграции). null - убрать из плана. */
+export const scheduleGeneratedContent = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ id: z.string().uuid(), scheduledFor: z.string().datetime({ offset: true }).nullable() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row, error } = await supabaseAdmin
+      .from("generated_content")
+      .select("id, params, status, kind")
+      .eq("id", data.id)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (error || !row) return { ok: false as const, error: "notFound" as const };
+    const r = row as { params: unknown; status: string; kind: string };
+    if (r.status === "failed" || (r.kind !== "carousel" && r.status !== "ready")) return { ok: false as const, error: "notReady" as const };
+    const base = r.params && typeof r.params === "object" && !Array.isArray(r.params) ? { ...(r.params as Record<string, unknown>) } : {};
+    const scheduledFor = data.scheduledFor ? new Date(data.scheduledFor).toISOString() : null;
+    if (scheduledFor) base["mediaplan_at"] = scheduledFor;
+    else delete base["mediaplan_at"];
+    const { data: rows, error: upErr } = await supabaseAdmin
+      .from("generated_content")
+      .update({ params: base as never })
+      .eq("id", data.id)
+      .eq("user_id", context.userId)
+      .select("id");
+    if (upErr || !rows?.length) return { ok: false as const, error: "save" as const };
+    return { ok: true as const, scheduledFor };
+  });
 export { carouselBackgroundImage, carouselBackgroundStatus, updateCarousel } from "./carousel.functions";

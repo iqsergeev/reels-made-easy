@@ -217,7 +217,7 @@ it("новый человек: в «Готовом контенте» есть �
       </LangProvider>,
     );
     await settled();
-    fireEvent.click(within(screen.getByTestId("library-grid")).getByRole("button"));
+    fireEvent.click(within(screen.getByTestId("library-grid")).getAllByRole("button")[0]!);
     const panel = screen.getByTestId("library-panel");
     expect(panel).toHaveTextContent("Хук панели");
     expect(panel).toHaveTextContent("В плане на вт, 17 нояб., 10:00");
