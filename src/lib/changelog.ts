@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.521",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "Карусели теперь экспортируются в чёткий PNG (1080x1350 и 1080x1080) с журнальной типографикой и архивом всех слайдов.",
+        "В редакторе карусели появился быстрый выбор темы оформления, переключение формата 4:5 / 1:1 и предпросмотр PNG.",
+      ],
+      en: [
+        "Carousels now export crisp PNG slides (1080x1350 and 1080x1080) with editorial typography and full PNG ZIP downloads.",
+        "Added quick theme switching, 4:5 / 1:1 aspect toggle and full-resolution PNG preview in the carousel editor.",
+      ],
+    },
+  },
+  {
     version: "1.520",
     date: "2026-12-19",
     bullets: {
