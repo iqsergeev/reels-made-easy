@@ -103,10 +103,17 @@ function LaunchSubscriptions({ active }: { active: boolean }) {
           <article
             key={id}
             data-testid={"launch-plan-" + id}
-            className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5"
+            className={"min-w-0 rounded-xl border bg-card p-4 sm:p-5 " + (id === "backings" ? "border-emerald-500 ring-1 ring-emerald-500/40 shadow-sm" : "border-border")}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h4 className="text-[16px] font-semibold">{c[id]}</h4>
+              <div className="flex flex-wrap items-center gap-2">
+                <h4 className="text-[16px] font-semibold">{c[id]}</h4>
+                {id === "backings" && (
+                  <span data-testid="best-seller-badge" className="inline-flex items-center rounded-full bg-emerald-600 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white">
+                    {c.bestSeller}
+                  </span>
+                )}
+              </div>
               {!active && !links?.[id] && (id === "full" || selling) && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2 py-1 text-xs font-medium">
                   <Lock className="size-3" aria-hidden="true" />
@@ -128,7 +135,10 @@ function LaunchSubscriptions({ active }: { active: boolean }) {
                 {INTERNATIONAL_SUBSCRIPTION_PRICE_NOTICE}
               </p>
             )}
-            <ul className="mt-4 list-disc space-y-1 pl-4 text-sm">
+            <p className="mt-2 text-sm text-muted-foreground">
+              {id === "backings" ? c.backingsTagline : c.fullTagline}
+            </p>
+            <ul className="mt-4 list-disc space-y-1.5 pl-4 text-sm">
               {(id === "backings"
                 ? c.backingsIncludes
                 : [...c.fullIncludes, c.credits(FULL_MONTHLY_CREDITS)]
