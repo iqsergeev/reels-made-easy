@@ -1,10 +1,10 @@
 import type { AngleId, FontId, PaletteId } from "./carousel";
-
-export type CarouselStyleKey = "editorial" | "swiss" | "minimal" | "noir" | "ocean" | "poster";
+import { CAROUSEL_PRESETS, type CarouselPresetId } from "./carousel-presets";
 
 export type CarouselStyleTemplate = {
   id: string;
-  styleKey: CarouselStyleKey;
+  /** Точный id стиля генератора «Карусели». */
+  preset: CarouselPresetId;
   title: { ru: string; en: string };
   lead: { ru: string; en: string };
   badge: { ru: string; en: string };
@@ -13,126 +13,111 @@ export type CarouselStyleTemplate = {
   font: FontId;
   slidesCount: number;
   aspect: "4:5";
-  sampleTag: { ru: string; en: string };
-  sampleHeading: { ru: string; en: string };
-  sampleBody: { ru: string; en: string };
+  previewSrc: string;
   prompt: { ru: string; en: string };
 };
 
-/** 6 курируемых стилей каруселей для экрана «Что создаём?» (без фиолетового и жёлтого). */
-export const CAROUSEL_STYLE_TEMPLATES: readonly CarouselStyleTemplate[] = [
-  {
-    id: "carousel-editorial",
-    styleKey: "editorial",
-    title: { ru: "Журнал", en: "Editorial" },
-    lead: { ru: "Редакционная вёрстка с засечками и чистой сеткой", en: "Editorial serif typography with clean spacing" },
-    badge: { ru: "4:5 · 7 слайдов", en: "4:5 · 7 slides" },
-    angle: "story",
-    palette: "snow",
-    font: "serif",
-    slidesCount: 7,
-    aspect: "4:5",
-    sampleTag: { ru: "РАЗБОР · 01/07", en: "ISSUE · 01/07" },
-    sampleHeading: { ru: "Почему один сильный кадр продаёт лучше десяти слов", en: "Why one strong frame sells better than ten lines" },
-    sampleBody: { ru: "Личная история и 5 выводов для блога", en: "Personal story and 5 takeaways for your feed" },
+type HubCopy = {
+  titleEn: string;
+  lead: { ru: string; en: string };
+  slidesCount: number;
+  prompt: { ru: string; en: string };
+};
+
+/** Число слайдов совпадает со счётчиком на обложке превью. */
+const HUB_COPY: Record<CarouselPresetId, HubCopy> = {
+  editorial: {
+    titleEn: "Cinema frame",
+    lead: {
+      ru: "Фото на весь экран, мягкий низ и крупный белый заголовок",
+      en: "Full-bleed photo, soft lower fade and a large white title",
+    },
+    slidesCount: 5,
     prompt: {
-      ru: "Собери журнальную карусель-историю: как я перестроил подачу в блоге и вырос в охватах за 30 дней - с крупными заголовками и чётким выводом на каждом слайде",
-      en: "Create an editorial story carousel: how I rebuilt my content format and grew reach in 30 days, with bold headings and a clear takeaway on every slide",
+      ru: "Собери карусель в стиле «Кинокадр»: почему твои Reels досматривают только до 3-й секунды и какие 3 правки в первом кадре поднимают удержание",
+      en: "Create a Cinema frame carousel: why your Reels drop off by the 3rd second and 3 first-frame fixes that lift retention",
     },
   },
-  {
-    id: "carousel-swiss",
-    styleKey: "swiss",
-    title: { ru: "Швейцарская сетка", en: "Swiss grid" },
-    lead: { ru: "Строгие линии, номера шагов и коралловый акцент", en: "Crisp grid lines, step numbers and coral accent" },
-    badge: { ru: "4:5 · 7 слайдов", en: "4:5 · 7 slides" },
-    angle: "steps",
-    palette: "snow",
-    font: "inter",
-    slidesCount: 7,
-    aspect: "4:5",
-    sampleTag: { ru: "СИСТЕМА / 01", en: "SYSTEM / 01" },
-    sampleHeading: { ru: "5 шагов к стабильному потоку заявок из Reels", en: "5 steps to steady inbound leads from Reels" },
-    sampleBody: { ru: "Пошаговый план без воды и лишних терминов", en: "Step-by-step plan with zero fluff" },
-    prompt: {
-      ru: "Сделай пошаговую карусель в стиле швейцарской сетки: 5 конкретных шагов, как выстроить регулярный контент и получать заявки каждую неделю",
-      en: "Create a step-by-step Swiss grid carousel: 5 concrete steps to build a consistent content engine and get weekly inbound leads",
+  "clean-frame": {
+    titleEn: "White gallery",
+    lead: {
+      ru: "Тёплый белый фон, фото в скруглённой рамке и спокойный текст снизу",
+      en: "Warm white canvas, photo in a rounded frame and calm type below",
     },
-  },
-  {
-    id: "carousel-minimal",
-    styleKey: "minimal",
-    title: { ru: "Светлый минимализм", en: "Light minimal" },
-    lead: { ru: "Много воздуха, спокойный ритм и чёткие чек-листы", en: "Generous whitespace, calm rhythm and crisp checklists" },
-    badge: { ru: "4:5 · 6 слайдов", en: "4:5 · 6 slides" },
-    angle: "checklist",
-    palette: "snow",
-    font: "inter",
     slidesCount: 6,
-    aspect: "4:5",
-    sampleTag: { ru: "ЧЕК-ЛИСТ", en: "CHECKLIST" },
-    sampleHeading: { ru: "Проверь ролик перед публикацией за 60 секунд", en: "Check your reel in 60 seconds before posting" },
-    sampleBody: { ru: "Первые 2 секунды, ритм, титры и финал", en: "First 2 seconds, pacing, captions and ending" },
     prompt: {
-      ru: "Собери минималистичную карусель-чек-лист: 6 вещей, которые нужно проверить перед публикацией Reels, чтобы его досматривали до конца",
-      en: "Create a light minimal checklist carousel: 6 things to check before publishing a Reel so viewers watch until the end",
+      ru: "Собери карусель в стиле «Белая галерея»: контент-план на месяц за один утренний кофе - 4 рубрики, чтобы снимать без выгорания и стабильно получать заявки",
+      en: "Create a White gallery carousel: a monthly content plan in one morning coffee - 4 pillars so you can film without burnout and get steady leads",
     },
   },
-  {
-    id: "carousel-noir",
-    styleKey: "noir",
-    title: { ru: "Нуар", en: "Noir" },
-    lead: { ru: "Глубокий графит и мятный акцент для экспертных разборов", en: "Deep charcoal with mint accent for expert breakdowns" },
-    badge: { ru: "4:5 · 7 слайдов", en: "4:5 · 7 slides" },
-    angle: "mistakes",
-    palette: "night",
-    font: "inter",
-    slidesCount: 7,
-    aspect: "4:5",
-    sampleTag: { ru: "ОШИБКИ · 01", en: "MISTAKES · 01" },
-    sampleHeading: { ru: "5 ошибок в начале ролика, из-за которых его пролистывают", en: "5 opening mistakes that make viewers scroll past" },
-    sampleBody: { ru: "Что убрать и чем заменить уже сегодня", en: "What to cut and what to use instead today" },
+  "dark-glass": {
+    titleEn: "Dark glass",
+    lead: {
+      ru: "Антрацит, живое фото и полупрозрачная плашка под текст",
+      en: "Charcoal, a live photo and a translucent plate for the copy",
+    },
+    slidesCount: 5,
     prompt: {
-      ru: "Сделай тёмную экспертную карусель про 5 частых ошибок в начале коротких роликов и покажи, как исправить каждую за пару минут",
-      en: "Create a dark noir expert carousel covering 5 common mistakes in the first seconds of short videos and how to fix each one",
+      ru: "Собери карусель в стиле «Тёмное стекло»: как дорогой визуал продаёт до того, как ты назвал цену, и как за 15 минут убрать лишний шум из ленты",
+      en: "Create a Dark glass carousel: how premium visuals sell before you name the price, and how to clear feed noise in 15 minutes",
     },
   },
-  {
-    id: "carousel-ocean",
-    styleKey: "ocean",
-    title: { ru: "Океан-градиент", en: "Ocean gradient" },
-    lead: { ru: "Глубокий сине-бирюзовый градиент и мягкое свечение", en: "Deep blue-teal gradient with soft atmosphere" },
-    badge: { ru: "4:5 · 7 слайдов", en: "4:5 · 7 slides" },
-    angle: "myths",
-    palette: "ocean",
-    font: "inter",
-    slidesCount: 7,
-    aspect: "4:5",
-    sampleTag: { ru: "МИФ / ФАКТ", en: "MYTH / FACT" },
-    sampleHeading: { ru: "Алгоритмы не режут охваты - вот что реально мешает росту", en: "Algorithms are not hiding your posts - here is what really blocks growth" },
-    sampleBody: { ru: "Разбираем 5 популярных мифов на цифрах", en: "Breaking down 5 common myths with real numbers" },
+  "split-story": {
+    titleEn: "Two halves",
+    lead: {
+      ru: "Сверху чистое фото, снизу матовый фон и чёткий заголовок",
+      en: "Clean photo on top, matte field and a sharp title below",
+    },
+    slidesCount: 5,
     prompt: {
-      ru: "Собери карусель «Миф или факт» о продвижении через короткие видео: развенчай 5 популярных заблуждений простым языком",
-      en: "Create a Myth vs Fact carousel about short-form video growth: debunk 5 common misconceptions in plain language",
+      ru: "Собери карусель в стиле «Две половины»: почему алгоритм любит не частоту, а ясную архитектуру блога - маршрут от первого ролика до подписки",
+      en: "Create a Two halves carousel: why the algorithm rewards a clear blog structure over posting frequency, from first reel to follow",
     },
   },
-  {
-    id: "carousel-poster",
-    styleKey: "poster",
-    title: { ru: "Крупный плакат", en: "Bold poster" },
-    lead: { ru: "Узкий крупный шрифт и контрастные сравнения", en: "Tall condensed display type for punchy comparisons" },
-    badge: { ru: "4:5 · 6 слайдов", en: "4:5 · 6 slides" },
-    angle: "compare",
-    palette: "graphite",
-    font: "narrow",
+  polaroid: {
+    titleEn: "Airy card",
+    lead: {
+      ru: "Широкие поля, фото-карточка по центру и короткий хук антиквой",
+      en: "Wide margins, a centered photo card and a short serif hook",
+    },
+    slidesCount: 5,
+    prompt: {
+      ru: "Собери карусель в стиле «Карточка с воздухом»: почему тишина в кадре цепляет сильнее кричащего монтажа - 4 приёма чистого визуала",
+      en: "Create an Airy card carousel: why a quiet frame holds attention better than loud editing - 4 clean visual moves",
+    },
+  },
+  magazine: {
+    titleEn: "Cover 2026",
+    lead: {
+      ru: "Полноэкранный портрет, тонкая шапка и крупный заголовок антиквой",
+      en: "Full-bleed portrait, a thin header and a large serif title",
+    },
     slidesCount: 6,
-    aspect: "4:5",
-    sampleTag: { ru: "ДО / ПОСЛЕ", en: "BEFORE / AFTER" },
-    sampleHeading: { ru: "Скучная подача vs цепляющий сценарий", en: "Flat delivery vs scroll-stopping script" },
-    sampleBody: { ru: "Сравниваем формулировки на живых примерах", en: "Comparing hooks side by side on real examples" },
     prompt: {
-      ru: "Сделай плакатную карусель-сравнение «Было - стало»: покажи на 5 примерах, как переписать скучный заголовок в цепляющий хук",
-      en: "Create a bold poster comparison carousel: show 5 real before-and-after examples turning flat titles into scroll-stopping hooks",
+      ru: "Собери карусель в стиле «Обложка 2026»: личный бренд, который хочется читать - как упаковать экспертность без шаблонов, пафоса и визуального шума",
+      en: "Create a Cover 2026 carousel: a personal brand people want to read - how to package expertise without templates, hype or visual noise",
     },
   },
-];
+};
+
+/** 6 фото-стилей генератора «Карусели» для витрины «Контент-завод». Без фиолетового и жёлтого. */
+export const CAROUSEL_STYLE_TEMPLATES: readonly CarouselStyleTemplate[] = CAROUSEL_PRESETS.map((preset) => {
+  const copy = HUB_COPY[preset.id];
+  return {
+    id: "carousel-" + preset.id,
+    preset: preset.id,
+    title: { ru: preset.name, en: copy.titleEn },
+    lead: copy.lead,
+    badge: {
+      ru: "4:5 · " + copy.slidesCount + " слайдов",
+      en: "4:5 · " + copy.slidesCount + " slides",
+    },
+    angle: preset.recommendedAngle,
+    palette: preset.palette,
+    font: preset.font,
+    slidesCount: copy.slidesCount,
+    aspect: "4:5",
+    previewSrc: preset.previewSrc,
+    prompt: copy.prompt,
+  };
+});
