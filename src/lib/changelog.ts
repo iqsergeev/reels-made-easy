@@ -17,7 +17,7 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "1.568",
+    version: "1.569",
     date: "2026-12-19",
     bullets: {
       ru: [
@@ -27,6 +27,20 @@ export const CHANGELOG: ChangelogEntry[] = [
       en: [
         "Each latest OKI reply now shows next-step chips: connect an account, analyze the account, make a video, images, or a carousel",
         "OKI suggests what to do next and takes the work on, so you do not have to guess the next step",
+      ],
+    },
+  },
+  {
+    version: "1.568",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "В светлой теме плашки «В плане», «Сценарный», «Запланировано» и даты в окне медиаплана снова читаются",
+        "Кнопка «Создать» в «Моём контенте» стала чёрно-белой, как остальные кнопки кабинета",
+      ],
+      en: [
+        "In the light theme, Planned, Scenario, Scheduled, and media-plan date pills are readable again",
+        "The Create button in My content is black and white, matching the other cabinet buttons",
       ],
     },
   },

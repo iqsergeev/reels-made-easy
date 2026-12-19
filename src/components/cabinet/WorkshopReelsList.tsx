@@ -53,7 +53,7 @@ export function StageBadge({ stage, className }: { stage: WorkshopStage; classNa
       data-stage={stage}
       className={cn(
         "inline-flex max-w-full items-start gap-1 rounded-xl px-2 py-1 text-left text-[11px] font-semibold leading-tight",
-        stage === "producing" && "bg-[#2E2E2E] text-white",
+        stage === "producing" && "bg-[var(--pill)] text-foreground",
         stage === "ready" && "bg-muted text-foreground ring-1 ring-border",
         stage === "approved" && "bg-foreground text-background",
         className,

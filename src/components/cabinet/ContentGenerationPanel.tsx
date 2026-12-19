@@ -584,7 +584,7 @@ export function ContentGenerationPanel({
               disabled={!canGenerate}
               aria-label={c.generate}
               title={model.later ? c.avatarLater : c.generate}
-              className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground text-background transition-opacity disabled:cursor-not-allowed disabled:opacity-35 max-lg:size-7 max-lg:bg-[#2f6fed] max-lg:text-white max-lg:disabled:bg-white/20 max-lg:disabled:text-white/50 max-lg:disabled:opacity-100"
+              className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground text-background transition-opacity disabled:cursor-not-allowed disabled:opacity-35 max-lg:size-7 max-lg:bg-white max-lg:text-[#111111] max-lg:disabled:bg-white/20 max-lg:disabled:text-white/50 max-lg:disabled:opacity-100"
               data-testid="content-generate"
             >
               {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <ArrowUp className="size-4" aria-hidden="true" />}
@@ -754,7 +754,7 @@ export function ContentGenerationPanel({
                         </span>
                         <span className="mt-[3px] block text-[12px] leading-[16px] text-white/60">{c.modelDesc[m.id]}</span>
                       </span>
-                      {m.id === model.id ? <Check className="size-4 shrink-0 text-[#5b9bff]" aria-hidden="true" /> : null}
+                      {m.id === model.id ? <Check className="size-4 shrink-0 text-foreground" aria-hidden="true" /> : null}
                     </button>
                   );
                 })}
@@ -834,7 +834,7 @@ export function ContentGenerationPanel({
                       value={settings.duration}
                       onChange={(e) => set({ duration: Number(e.target.value) })}
                       aria-label={c.duration}
-                      className="w-full accent-[#2f6fed]"
+                      className="w-full accent-foreground"
                     />
                     <div className="mt-1 flex justify-between text-[12px] text-white/60">
                       <span>{c.seconds(model.duration.min)}</span>
@@ -922,7 +922,7 @@ function SettingsRow({
         <span className="block text-[13px] font-medium leading-[20px]">{title}</span>
         {hint ? <span className="block text-[11px] leading-[15px] text-white/60">{hint}</span> : null}
       </span>
-      {active ? <Check className="size-4 shrink-0 text-[#5b9bff]" aria-hidden="true" /> : null}
+      {active ? <Check className="size-4 shrink-0 text-foreground" aria-hidden="true" /> : null}
     </button>
   );
 }
