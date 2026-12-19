@@ -202,7 +202,7 @@ describe("SupportChatSheet UI", () => {
 
     // Verify no purple or yellow colors in SupportChatSheet.tsx
     const sheetSrc = readFileSync(join(__dirname, "../components/cabinet/SupportChatSheet.tsx"), "utf8");
-    expect(sheetSrc).not.toMatch(/purple|violet|indigo|fuchsia|yellow|amber/i);
+    expect(sheetSrc).not.toMatch(/purple|violet|indigo|fuchsia|yellow|amber|emerald|green|teal|lime/i);
   });
 
   it("sends a message to POST /api/support/messages and renders the AI reply", async () => {
