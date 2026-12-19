@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import type { CarouselStyleTemplate } from "@/lib/carousel-style-templates";
 import { toast } from "sonner";
-import { Check, Copy, Download, FileDown, FolderDown, Loader2, Pencil, Send } from "lucide-react";
+import { Check, Copy, Download, Eye, FileDown, FolderDown, Loader2, Pencil, Send } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CREDIT_COSTS } from "@/lib/credits";
 import {
@@ -10,6 +11,7 @@ import {
   nextDesign,
   type AngleId,
   type CarouselAnswers,
+  type CarouselAspect,
   type CarouselDoc,
   type CarouselSlide,
   type PaletteId,
@@ -17,7 +19,17 @@ import {
   type PlanText,
 } from "@/lib/carousel";
 import { carouselAiAccess, planCarousel, saveCarousel, startCarouselBackgrounds, updateCarousel } from "@/lib/carousel.functions";
-import { BgProgress, SlideCanvas, SlideEditDialog, copyText, runExport, useCarouselBackgrounds } from "./CarouselParts";
+import {
+  BgProgress,
+  CarouselThemeBar,
+  SlideCanvas,
+  SlideEditDialog,
+  SlidePngPreviewDialog,
+  copyText,
+  runExport,
+  runPngExport,
+  useCarouselBackgrounds,
+} from "./CarouselParts";
 import { CONFIRMED_AUTHOR_SOURCE, ProductionAuthorPicker } from "./ProductionAuthorPicker";
 import { selectedProductionAccount } from "@/lib/production-author-copy";
 import { accountHandle, type ChatAccount } from "@/lib/chat-account";
@@ -87,9 +99,14 @@ function useTicker(on: boolean, max: number, ms: number) {
  * подбор материала и план слайдов с быстрыми ответами -> сборка -> сетка слайдов 4:5 с «Скачать» и «Редактировать»,
  * подпись к посту, архив и PDF. Готовая карусель сохраняется в «Готовый контент».
  */
-export function CarouselEditor({ onOpenReady, authorAccounts = [] }: {
+export function CarouselEditor({
+  onOpenReady,
+  authorAccounts = [],
+  initialTemplate = null,
+}: {
   onOpenReady: () => void;
   authorAccounts?: readonly ChatAccount[];
+  initialTemplate?: CarouselStyleTemplate | null;
 }) {
   const { lang } = useLang();
   const [phase, setPhase] = useState<Phase>("templates");
@@ -110,6 +127,9 @@ export function CarouselEditor({ onOpenReady, authorAccounts = [] }: {
   const [doc, setDoc] = useState<CarouselDoc | null>(null);
   const [savedId, setSavedId] = useState<string | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
+  const [previewPngIdx, setPreviewPngIdx] = useState<number | null>(null);
+  const [aspect, setAspect] = useState<CarouselAspect>("4:5");
+  const [exportingPng, setExportingPng] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   /** Фоны от нейросети: подписка или админ (проверка ещё раз на сервере при запуске). null - ещё не знаем. */
   const [aiAllowed, setAiAllowed] = useState<boolean | null>(null);
@@ -139,6 +159,42 @@ export function CarouselEditor({ onOpenReady, authorAccounts = [] }: {
   }, [msgs.length, phase, q]);
 
   const say = (m: Msg) => setMsgs((list) => [...list, m]);
+
+  const appliedInitialRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!initialTemplate) {
+      appliedInitialRef.current = null;
+      return;
+    }
+    if (appliedInitialRef.current === initialTemplate.id) return;
+    appliedInitialRef.current = initialTemplate.id;
+    const l = lang === "en" ? "en" : "ru";
+    const promptText = initialTemplate.prompt[l];
+    setDesign((x) => ({ ...x, palette: initialTemplate.palette, font: initialTemplate.font }));
+    setA((x) => ({
+      ...x,
+      angle: initialTemplate.angle,
+      slidesCount: initialTemplate.slidesCount,
+      topic: promptText,
+    }));
+    setInput(promptText);
+    setMsgs([
+      {
+        from: "me",
+        text: (l === "en" ? "Create a carousel in style «" : "Сделай карусель в стиле «") + initialTemplate.title[l] + "»",
+      },
+      {
+        from: "agent",
+        text:
+          l === "en"
+            ? "I pre-filled the topic, palette and font for this style. Edit the topic below if you want and click Next."
+            : "Подставил тему, палитру и шрифт этого стиля. Поправь тему ниже, если нужно, и нажми «Дальше».",
+      },
+    ]);
+    setQ(0);
+    setPhase("asking");
+    window.scrollTo({ top: 0 });
+  }, [initialTemplate, lang]);
 
   const start = (tpl: (typeof CAROUSEL_TEMPLATES)[number]) => {
     setA((x) => ({ ...x, angle: tpl.angle }));
@@ -547,14 +603,37 @@ export function CarouselEditor({ onOpenReady, authorAccounts = [] }: {
 
       {phase === "done" && doc && (
         <div className="flex min-w-0 flex-col gap-3" data-testid="carousel-result">
+          <CarouselThemeBar
+            palette={doc.palette}
+            aspect={aspect}
+            onPalette={(palette) => {
+              setDesign((d) => ({ ...d, palette }));
+              void persist({ ...doc, palette });
+            }}
+            onAspect={setAspect}
+          />
           <BgProgress statuses={statuses} />
           <ul className="grid grid-cols-2 gap-2 lg:grid-cols-3 lg:gap-3">
             {doc.slides.map((_, i) => (
               <li key={i} className="flex min-w-0 flex-col gap-1.5" data-testid="carousel-result-slide">
-                <SlideCanvas doc={doc} index={i} scale={0.4} bg={bgs[i]} status={statuses[i]} />
+                <button
+                  type="button"
+                  onClick={() => setPreviewPngIdx(i)}
+                  className="group relative block w-full cursor-pointer overflow-hidden rounded-xl text-left"
+                  aria-label={"Предпросмотр PNG слайда " + (i + 1)}
+                >
+                  <SlideCanvas doc={doc} index={i} scale={0.4} bg={bgs[i]} status={statuses[i]} />
+                  <span className="pointer-events-none absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-background/85 px-2 py-0.5 text-[11px] font-semibold text-foreground opacity-90 backdrop-blur-xs">
+                    <Eye className="size-3" aria-hidden="true" /> PNG
+                  </span>
+                </button>
                 <div className="grid grid-cols-2 gap-1">
-                  <button type="button" onClick={() => void runExport("slide", doc, i, bgs)} className="inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-lg bg-muted text-[12px] font-semibold">
-                    <Download className="size-3.5" aria-hidden="true" /> Скачать
+                  <button
+                    type="button"
+                    onClick={() => void runPngExport("slide", doc, i, aspect, bgs)}
+                    className="inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-lg bg-muted text-[12px] font-semibold"
+                  >
+                    <Download className="size-3.5" aria-hidden="true" /> PNG
                   </button>
                   <button type="button" onClick={() => setEditing(i)} className="inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-lg bg-muted text-[12px] font-semibold" data-testid="carousel-edit-slide">
                     <Pencil className="size-3.5" aria-hidden="true" /> Изменить
@@ -574,9 +653,22 @@ export function CarouselEditor({ onOpenReady, authorAccounts = [] }: {
               <p className="mt-2 whitespace-pre-wrap break-words text-[14px] text-muted-foreground">{doc.caption}</p>
             </div>
           )}
-          <div className="grid grid-cols-2 gap-2 lg:flex">
-            <button type="button" className={ghost} disabled={bgPending} onClick={() => void runExport("archive", doc, 0, bgs)} data-testid="carousel-archive">
-              <FolderDown className="size-4" aria-hidden="true" /> Скачать архив
+          <div className="grid grid-cols-2 gap-2 lg:flex lg:flex-wrap">
+            <button
+              type="button"
+              className={ghost}
+              disabled={bgPending || exportingPng}
+              onClick={async () => {
+                setExportingPng(true);
+                try {
+                  await runPngExport("archive", doc, 0, aspect, bgs);
+                } finally {
+                  setExportingPng(false);
+                }
+              }}
+              data-testid="carousel-archive"
+            >
+              {exportingPng ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <FolderDown className="size-4" aria-hidden="true" />} Архив PNG
             </button>
             <button type="button" className={ghost} disabled={bgPending} onClick={() => void runExport("pdf", doc, 0, bgs)} data-testid="carousel-pdf">
               <FileDown className="size-4" aria-hidden="true" /> Сохранить PDF
@@ -595,13 +687,21 @@ export function CarouselEditor({ onOpenReady, authorAccounts = [] }: {
       )}
       <div ref={endRef} />
       {doc && (
-        <SlideEditDialog
-          doc={doc}
-          index={editing}
-          bgs={bgs}
-          onClose={() => setEditing(null)}
-          onSave={(s: CarouselSlide, i: number) => persist({ ...doc, slides: doc.slides.map((x, k) => (k === i ? s : x)) })}
-        />
+        <>
+          <SlideEditDialog
+            doc={doc}
+            index={editing}
+            bgs={bgs}
+            onClose={() => setEditing(null)}
+            onSave={(s: CarouselSlide, i: number) => persist({ ...doc, slides: doc.slides.map((x, k) => (k === i ? s : x)) })}
+          />
+          <SlidePngPreviewDialog
+            doc={doc}
+            index={previewPngIdx}
+            aspect={aspect}
+            onClose={() => setPreviewPngIdx(null)}
+          />
+        </>
       )}
     </section>
   );

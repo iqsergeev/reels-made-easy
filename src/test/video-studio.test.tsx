@@ -33,6 +33,19 @@ afterEach(cleanup);
 const wrap = () => render(<LangProvider initialLang="ru" initialSource="saved"><VideoStudio /></LangProvider>);
 
 describe("«Видео с нейросетями» (1.443)", () => {
+  it("клик по стартовой подсказке только подставляет промпт в поле и фокусирует его, без автоотправки", async () => {
+    wrap();
+    const ex = (await screen.findAllByTestId("video-example"))[0]!;
+    const label = ex.textContent ?? "";
+    fireEvent.click(ex);
+    const input = screen.getByRole("textbox") as HTMLTextAreaElement;
+    expect(input.value).toBe(label);
+    await waitFor(() => expect(document.activeElement).toBe(input));
+    expect(memory.expand).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+    expect(screen.getAllByTestId("video-example").length).toBeGreaterThan(0);
+  });
+
   it("цена: опора 50 кредитов = Fast 6 с 720p, растёт с длительностью и качеством", () => {
     const fast = defaultVideoSettings("кофейня");
     expect(fast).toEqual({ model: "seedance-2-fast", duration: 6, aspect: "9:16", quality: "720p", sound: false });
@@ -104,56 +117,15 @@ describe("«Видео с нейросетями» (1.443)", () => {
     const arg = create.mock.calls[0]![0] as { data: { model: string; aspect: string; params: Record<string, unknown> } };
     expect(arg.data).toMatchObject({ model: "seedance-2-fast", aspect: "9:16", params: { duration: 6, quality: "720p", sound: false } });
   });
-  it("подсказку даёт только точный Instagram; текст редактируется до платной генерации и не сохраняется в localStorage", async () => {
-    const accounts = [
-      { id: "coffee", username: "coffee", platform: "instagram" as const },
-      { id: "garden", username: "garden", platform: "instagram" as const },
-      { id: "tiktok", username: "cooking", platform: "tiktok" as const },
-    ];
-    memory.prepare.mockResolvedValue({ ok: true, text: "Утро в кофейне", headlines: [] });
-    create.mockResolvedValue({ ok: false, error: "limit" });
-    render(<LangProvider initialLang="ru" initialSource="saved"><VideoStudio authorAccounts={accounts} /></LangProvider>);
-    const details = screen.getByTestId("production-video-memory");
-    fireEvent.click(details.querySelector("summary")!);
-    const picker = screen.getByTestId("production-author-account");
-    const prepare = screen.getByTestId("production-video-memory-prepare") as HTMLButtonElement;
-    expect(prepare.disabled).toBe(true);
+  it("на экране генерации видео нет блока «Черновик из Памяти»; шаблоны и поле ввода на месте", () => {
+    render(<LangProvider initialLang="ru" initialSource="saved"><VideoStudio authorAccounts={[{ id: "coffee", username: "coffee", platform: "instagram" }]} /></LangProvider>);
+    expect(screen.queryByText("Черновик из Памяти")).toBeNull();
+    expect(screen.queryByTestId("production-author-account")).toBeNull();
+    expect(screen.queryByTestId("production-video-memory-prepare")).toBeNull();
+    expect(screen.getByTestId("video-templates")).toBeTruthy();
+    expect(screen.getByTestId("video-composer")).toBeTruthy();
     expect(memory.prepare).not.toHaveBeenCalled();
-    expect(picker.textContent).not.toContain("cooking");
-    fireEvent.change(picker, { target: { value: "coffee" } });
-    fireEvent.click(prepare);
-    const prompt = await screen.findByTestId("video-card-prompt") as HTMLTextAreaElement;
-    expect(prompt.value).toBe("Утро в кофейне");
-    expect(memory.prepare.mock.calls[0]?.[0]).toMatchObject({ data: { source: { kind: "instagram", accountId: "coffee" }, format: "video" } });
-    expect(memory.expand).not.toHaveBeenCalled();
-    expect(create).not.toHaveBeenCalled();
-    fireEvent.change(prompt, { target: { value: "Моя финальная правка" } });
-    fireEvent.change(picker, { target: { value: "garden" } });
-    expect(screen.queryByTestId("video-card-prompt")).toBeNull();
-    expect(window.localStorage.getItem("xreels:video-studio:v1")).not.toContain("Моя финальная правка");
-    fireEvent.change(picker, { target: { value: "coffee" } });
-    expect((screen.getByTestId("video-card-prompt") as HTMLTextAreaElement).value).toBe("Моя финальная правка");
-    fireEvent.click(screen.getByTestId("video-create"));
-    await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ prompt: "Моя финальная правка" }) })));
   });
 
-  it("старый ответ после смены источника не проставляется; профиль автора только по явному выбору", async () => {
-    let finish!: (result: unknown) => void;
-    memory.prepare.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
-    render(<LangProvider initialLang="ru" initialSource="saved"><VideoStudio authorAccounts={[{ id: "older", username: "older", platform: "instagram" }]} /></LangProvider>);
-    fireEvent.click(screen.getByText("Черновик из Памяти"));
-    const picker = screen.getByTestId("production-author-account");
-    const prepare = screen.getByTestId("production-video-memory-prepare");
-    fireEvent.change(picker, { target: { value: "older" } });
-    fireEvent.click(prepare);
-    fireEvent.change(picker, { target: { value: ":author" } });
-    await act(async () => finish({ ok: true, text: "Не для этого источника", headlines: [] }));
-    expect(screen.queryByTestId("video-card-prompt")).toBeNull();
-    memory.prepare.mockResolvedValue({ ok: false });
-    fireEvent.click(prepare);
-    expect(await screen.findByText("Сначала подтверди профиль автора в «Памяти».")).toBeTruthy();
-    expect(memory.prepare.mock.calls[1]?.[0]).toMatchObject({ data: { source: { kind: "author" } } });
-    expect(create).not.toHaveBeenCalled();
-  });
 
 });

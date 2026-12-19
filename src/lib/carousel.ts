@@ -3,6 +3,8 @@
  * Документ карусели хранится в generated_content (kind = carousel, params.carousel - JSON), миграция не нужна.
  */
 import { sanitizeDashes } from "./hook-text";
+import { isCarouselPresetId, type CarouselPresetId } from "./carousel-presets";
+export { CAROUSEL_PRESET_IDS, CAROUSEL_PRESETS, isCarouselPresetId, getCarouselPreset, type CarouselPresetId, type CarouselPresetMeta } from "./carousel-presets";
 
 export type AlignV = "top" | "center" | "bottom";
 export type AlignH = "left" | "center" | "right";
@@ -26,6 +28,8 @@ export type CarouselDoc = {
   caption: string;
   palette: PaletteId;
   font: FontId;
+  /** Визуальный стиль слайдов (8 курируемых пресетов). */
+  preset?: CarouselPresetId | undefined;
   /** «designer» - оформленные фоны; «ai» - свой фон от нейросети на каждый слайд (1.443). */
   format: CarouselFormat;
   /** Id строк generated_content с фоном слайда (по индексу), пусто - фона нет. Пишет только сервер. */
@@ -52,6 +56,18 @@ export const PALETTES: Record<PaletteId, Palette> = {
   graphite: { bg: "#1f2328", bg2: "#2b3038", text: "#ffffff", muted: "#b3b8c0", accent: "#f87171", accentText: "#1f2328" },
 };
 export const PALETTE_ORDER: PaletteId[] = ["night", "ocean", "snow", "forest", "graphite"];
+export const PALETTE_LABELS: Record<PaletteId, string> = {
+  night: "Тёмный",
+  ocean: "Океан",
+  snow: "Бумага",
+  forest: "Хвоя",
+  graphite: "Графит",
+};
+export type CarouselAspect = "4:5" | "1:1";
+export function slidePngFileName(index: number): string {
+  const n = String(index + 1).padStart(2, "0");
+  return index === 0 ? `${n}-cover.png` : `${n}-slide.png`;
+}
 export const FONTS: Record<FontId, { family: string; weight: number }> = {
   inter: { family: '"Inter", "Inter Fallback", Arial, sans-serif', weight: 800 },
   serif: { family: 'Georgia, "Times New Roman", serif', weight: 700 },
@@ -115,6 +131,7 @@ export function normalizeDoc(raw: unknown): CarouselDoc | null {
     caption: clip(r["caption"], 2200),
     palette,
     font,
+    ...(isCarouselPresetId(r["preset"]) ? { preset: r["preset"] } : {}),
     format: r["format"] === "ai" ? "ai" : "designer",
     bgIds: Array.isArray(r["bgIds"])
       ? r["bgIds"].slice(0, SLIDES_MAX).map((x) => (typeof x === "string" && /^[0-9a-f-]{36}$/i.test(x) ? x : ""))
@@ -190,7 +207,7 @@ export function fallbackPlan(a: CarouselAnswers): PlanText {
 export function docFromPlan(
   a: CarouselAnswers,
   plan: PlanText,
-  design: { palette: PaletteId; font: FontId },
+  design: { palette: PaletteId; font: FontId; preset?: CarouselPresetId | undefined },
   format: CarouselFormat = "designer",
 ): CarouselDoc {
   const n = plan.slides.length;

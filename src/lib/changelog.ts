@@ -17,6 +17,90 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.539",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["В «Картинках» слот «Референс» теперь по центру карточки, а поле промпта растёт по тексту - ничего не подрезается"],
+      en: ["In «Images» the «Reference» slot is now centered in the card, and the prompt field grows with the text - nothing gets cut off"],
+    },
+  },
+  {
+    version: "1.538",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["В «Картинках» у стоимости генерации теперь единая иконка монетки - как везде в кабинете"],
+      en: ["«Images» now shows the same coin icon next to the generation cost - as everywhere else in the cabinet"],
+    },
+  },
+  {
+    version: "1.537",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "Раздел переименован в «Студия» с двумя вкладками: «Контент-завод» и «Мой контент»",
+        "На экране «Что создаём?» добавлены раскрывающиеся карточки, 3 витрины шаблонов (видео, карусели, картинки) и кнопка «Хочу такое же» с предзаполнением редактора",
+      ],
+      en: [
+        "Renamed the section to «Studio» with two tabs: «Content factory» and «My content»",
+        "Redesigned «What are we making?» with expandable cards, 3 template galleries (video, carousels, images) and «I want this» pre-fill into the editor",
+      ],
+    },
+  },
+  {
+    version: "1.536",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["Убрал лишний блок «Черновик из Памяти» с экрана генерации видео"],
+      en: ["Removed the extra «Draft from Memory» block from the video generation screen"],
+    },
+  },
+  {
+    version: "1.535",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "В «Каруселях» появилась галерея из 8 стилей оформления: Журнал, Швейцарская сетка, Светлый минимализм, Нуар, Океан-градиент, Фото-история, Крупный плакат и Бенто-разбор",
+        "Слайды каруселей рендерятся в высоком качестве PNG (1080×1350 и 1080×1080) - выбирай стиль и скачивай готовые слайды",
+      ],
+      en: [
+        "Added a gallery of 8 curated carousel styles: Editorial, Swiss Grid, Minimal Light, Noir, Ocean Gradient, Photo Story, Bold Poster, and Bento",
+        "Carousel slides render to crisp PNG (1080×1350 and 1080×1080) - pick a style and download ready-to-post slides",
+      ],
+    },
+  },
+  {
+    version: "1.534",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["Обновили описания подписок «Базовый» и «Полный доступ», на «Базовом» появилась метка «Хит продаж»"],
+      en: ["Refreshed the Basic and Full Access subscription descriptions and added a Best Seller badge to Basic"],
+    },
+  },
+  {
+    version: "1.533",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["Раздел разбора аккаунта до прохождения называется «Разобрать аккаунт», а после - «Моя память»"],
+      en: ["The account audit section is called «Audit Account» before the audit and «My Memory» after it"],
+    },
+  },
+  {
+    version: "1.532",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["Подсказки в видео-студии теперь подставляют промпт в поле ввода без автоотправки"],
+      en: ["Video studio suggestions now fill the prompt into the input without sending it automatically"],
+    },
+  },
+  {
+    version: "1.531",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["Добавил 10 новых видео-шаблонов с мужчинами и машинами и 8 трендовых шаблонов 2026 для картинок"],
+      en: ["Added 10 new video templates with men and cars and 8 trending 2026 image templates"],
+    },
+  },
+  {
     version: "1.530",
     date: "2026-12-19",
     bullets: {

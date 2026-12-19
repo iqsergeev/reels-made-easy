@@ -11,7 +11,6 @@ import { getMyCredits } from "@/lib/credits.functions";
 import type { ChatAccount } from "@/lib/chat-account";
 import { selectedProductionAccount } from "@/lib/production-author-copy";
 import { CONFIRMED_AUTHOR_SOURCE } from "./ProductionAuthorPicker";
-import { ProductionVideoMemory } from "./ProductionVideoMemory";
 import { expandVideoPrompt } from "@/lib/video-studio.functions";
 import { loadVideoStudioConversation, saveVideoStudioConversation } from "@/lib/oki-conversations.functions";
 import { notifyOkiConversationChanged } from "@/lib/chat-session";
@@ -420,17 +419,19 @@ export function VideoStudio({
   authorAccounts = [],
   conversationId = null,
   onConversationIdChange,
+  initialTemplate = null,
 }: {
   authorAccounts?: readonly ChatAccount[];
   conversationId?: string | null;
   onConversationIdChange?: ((id: string | null) => void) | undefined;
+  initialTemplate?: PromptTemplate | null;
 }) {
   const c = useCopy();
   const [entries, setEntries] = useState<Entry[]>([]);
   const [items, setItems] = useState<GeneratedItem[]>([]);
   const [text, setText] = useState("");
   const [loadingThread, setLoadingThread] = useState(false);
-  const [memoryScope, setMemoryScope] = useState("");
+  const [memoryScope] = useState("");
   const activeMemoryScope = memoryScope === CONFIRMED_AUTHOR_SOURCE
     ? memoryScope
     : selectedProductionAccount(authorAccounts, memoryScope)?.id ?? "";
@@ -468,10 +469,9 @@ export function VideoStudio({
       });
   };
 
-  const pickTemplate = (tpl: PromptTemplate) => {
-    const prompt = tpl.prompt[c === videoStudioEn ? "en" : "ru"];
+  // Prefill only - never auto-send: the user edits and presses «Отправить» themselves.
+  const prefillPrompt = (prompt: string) => {
     setText(prompt);
-    presetRef.current = { aspect: tpl.aspect, ...(tpl.duration ? { duration: tpl.duration } : {}) };
     window.setTimeout(() => {
       const el = inputRef.current;
       if (!el) return;
@@ -480,6 +480,21 @@ export function VideoStudio({
       el.scrollTop = el.scrollHeight;
     }, 0);
   };
+  const pickTemplate = (tpl: PromptTemplate) => {
+    presetRef.current = { aspect: tpl.aspect, ...(tpl.duration ? { duration: tpl.duration } : {}) };
+    prefillPrompt(tpl.prompt[c === videoStudioEn ? "en" : "ru"]);
+  };
+
+  const appliedInitialRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!initialTemplate) {
+      appliedInitialRef.current = null;
+      return;
+    }
+    if (appliedInitialRef.current === initialTemplate.id) return;
+    appliedInitialRef.current = initialTemplate.id;
+    pickTemplate(initialTemplate);
+  }, [initialTemplate]);
 
   useEffect(() => {
     if (!conversationId) {
@@ -637,29 +652,6 @@ export function VideoStudio({
     scrollEnd();
   };
 
-  const addMemoryDraft = (scope: string, prompt: string) => {
-    if (scope !== activeMemoryScope) return;
-    const en = c === videoStudioEn;
-    const user = text.trim() || (en ? "Draft from Memory" : "Черновик из Памяти");
-    const next: Entry[] = [
-      ...entriesRef.current,
-      {
-        id: crypto.randomUUID(),
-        user,
-        reply: en ? "Edit the draft and create the video when ready." : "Проверь текст и нажми «Создать», когда будешь готов.",
-        prompt,
-        settings: defaultVideoSettings(user),
-        refs: {},
-        state: "draft",
-        memoryScope: scope,
-      },
-    ];
-    entriesRef.current = next;
-    setEntries(next);
-    setText("");
-    scrollEnd();
-  };
-
   const create = async (e: Entry) => {
     if (e.memoryScope && e.memoryScope !== activeMemoryScope) return;
     const gen = sessionGenRef.current;
@@ -712,7 +704,7 @@ export function VideoStudio({
             <p className="mx-auto mt-1 max-w-[440px] text-[13px] leading-snug text-muted-foreground">{c.emptyLead}</p>
             <div className="mt-4 flex flex-col items-center gap-1.5">
               {c.examples.map((ex) => (
-                <button key={ex} type="button" onClick={() => void send(ex)} className="max-w-full cursor-pointer rounded-full border border-border px-3 py-1.5 text-[13px] hover:border-foreground/40" data-testid="video-example">
+                <button key={ex} type="button" onClick={() => prefillPrompt(ex)} className="max-w-full cursor-pointer rounded-full border border-border px-3 py-1.5 text-[13px] hover:border-foreground/40" data-testid="video-example">
                   {ex}
                 </button>
               ))}
@@ -761,16 +753,6 @@ export function VideoStudio({
           />
         </div>
         <div ref={endRef} />
-      </div>
-      <div className="mx-auto mb-2 w-full min-w-0 max-w-[760px]">
-        <ProductionVideoMemory
-          accounts={authorAccounts}
-          value={memoryScope}
-          onChange={setMemoryScope}
-          format="video"
-          brief={text}
-          onDraft={addMemoryDraft}
-        />
       </div>
       <div className="sticky bottom-0 z-30 -mx-1 mt-auto bg-gradient-to-t from-background from-70% to-transparent px-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3" data-testid="video-composer-dock">
       <form
