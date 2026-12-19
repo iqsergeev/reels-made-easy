@@ -17,7 +17,7 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "1.521",
+    version: "1.522",
     date: "2026-12-19",
     bullets: {
       ru: [
@@ -29,6 +29,20 @@ export const CHANGELOG: ChangelogEntry[] = [
         "Added ready-made templates to the video generator - B-roll, product shots, quote backgrounds, camera fly-throughs and more.",
         "Added templates to Images for Reels covers, portraits, product photos and ads.",
         "One click on a template fills in the prompt, format and duration - just tweak a couple of words.",
+      ],
+    },
+  },
+  {
+    version: "1.521",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "В телесуфлёре Яппинга текст теперь плавно поднимается вверх как титры - можно спокойно читать в ритме без скачков по фразам.",
+        "Подстроили линию чтения ближе к камере и добавили ручную прокрутку текста свайпом или колесом мыши.",
+      ],
+      en: [
+        "Yapping teleprompter text now scrolls smoothly upward like movie credits - read at your own pace without jumpy cue switches.",
+        "Aligned the reading guide near the camera eye-line and added smooth manual drag and wheel scrolling.",
       ],
     },
   },
