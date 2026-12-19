@@ -1,9 +1,11 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, Film, LoaderCircle } from "lucide-react";
+import { CalendarPlus, Check, Film, LoaderCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLang } from "@/lib/i18n";
+import { formatSlotStamp, moscowDateKey } from "@/lib/calendar-slots";
 import { STORAGE_REF_PREFIX, resolveAttachmentUrl } from "@/lib/chat-attachments";
+import { buildReadyReelSuggestions, formatReadyReelPlanError } from "@/lib/oki-ready-reel-suggestions";
 import {
   detectHookMode,
   hookTopic,
@@ -12,6 +14,7 @@ import {
   type WorkshopDraftFocus,
 } from "@/lib/podlozhka-project";
 import { setPodlozhkaMode, startPodlozhkaFromChat, type PodlozhkaResult } from "@/lib/podlozhka-project.functions";
+import { approveReel, planReels } from "@/lib/reel-approval.functions";
 import { buildWorkshopDrafts, getWorkshopPlayback, updateWorkshopDraft, type WorkshopPlayback } from "@/lib/workshop-drafts.functions";
 import type { WorkshopDraft } from "@/lib/workshop-drafts";
 import { SCENARIO_CAPTION_MAX } from "@/lib/scenario-reels";
@@ -33,6 +36,7 @@ export type PodlozhkaApi = {
     id: string; lang: "ru" | "en"; approvedScenario?: { hookText: string; caption: string };
   }) => Promise<{ ok: boolean; error?: string }>;
   playback?: (id: string) => Promise<WorkshopPlayback>;
+  planToMediaPlan?: (outputId: string) => Promise<{ ok: true; scheduledFor: string } | { ok: false; error?: string }>;
   saveTurn?: (data: import("@/lib/oki-conversations.server").OkiWorkshopTurn) => Promise<{ ok: boolean }>;
   resolveUrl: (ref: string | null) => Promise<string | null>;
 };
@@ -43,6 +47,8 @@ function useDefaultApi(): PodlozhkaApi {
   const update = useServerFn(updateWorkshopDraft);
   const build = useServerFn(buildWorkshopDrafts);
   const playback = useServerFn(getWorkshopPlayback);
+  const approve = useServerFn(approveReel);
+  const plan = useServerFn(planReels);
   return {
     start: (d) => start({ data: { ...d, contentType: "video/mp4" } }),
     setMode: (d) => setMode({ data: d }),
@@ -56,6 +62,17 @@ function useDefaultApi(): PodlozhkaApi {
       return res.ok ? { ok: true } : { ok: false, error: res.error };
     },
     playback: (id) => playback({ data: { id } }),
+    planToMediaPlan: async (outputId) => {
+      const approved = await approve({ data: { outputId } });
+      if (!approved.ok) return { ok: false, error: approved.error };
+      const planned = await plan({ data: { outputIds: [outputId], mode: "nearest" } });
+      if (!planned.ok) return { ok: false, error: planned.error };
+      const scheduledFor =
+        planned.placements.find((p) => p.outputId === outputId)?.scheduledFor ??
+        planned.placements[0]?.scheduledFor;
+      if (!scheduledFor) return { ok: false, error: "save" };
+      return { ok: true, scheduledFor };
+    },
     resolveUrl: resolveAttachmentUrl,
   };
 }
@@ -87,16 +104,206 @@ function ReadyPlayback({ url, lang }: { url: string; lang: string }) {
   );
 }
 
+const readyPrimaryBtn =
+  "inline-flex min-h-10 max-w-full cursor-pointer items-center gap-1.5 rounded-full bg-foreground px-4 py-2 text-left text-[13px] font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-50";
+
+const readySecondaryBtn =
+  "inline-flex min-h-10 max-w-full cursor-pointer items-center rounded-full border border-border px-4 py-2 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50";
+
+const readySuggestionChip =
+  "inline-flex min-h-10 max-w-full min-w-0 cursor-pointer items-center rounded-full border border-[var(--chat-capsule-border)] px-3.5 py-2 text-left text-[13px] font-medium text-muted-foreground transition-colors hover:bg-[var(--chat-btn)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
+
+function ReadyReelNextSteps({
+  lang,
+  outputId,
+  initialScheduledFor,
+  hookText,
+  planToMediaPlan,
+  onOpenMediaPlan,
+  onOpenWorkshop,
+  onSuggestPrompt,
+  chatBusy,
+}: {
+  lang: string;
+  outputId?: string | undefined;
+  initialScheduledFor?: string | null | undefined;
+  hookText?: string | undefined;
+  planToMediaPlan?: PodlozhkaApi["planToMediaPlan"] | undefined;
+  onOpenMediaPlan?: ((day: string | null) => void) | undefined;
+  onOpenWorkshop?: (() => void) | undefined;
+  onSuggestPrompt?: ((prompt: string) => void) | undefined;
+  chatBusy?: boolean | undefined;
+}) {
+  const uiLang: "ru" | "en" = lang === "en" ? "en" : "ru";
+  const [scheduledFor, setScheduledFor] = useState<string | null>(initialScheduledFor ?? null);
+  const [planning, setPlanning] = useState(false);
+  const [planError, setPlanError] = useState("");
+  const busyRef = useRef(false);
+
+  useEffect(() => {
+    if (initialScheduledFor) setScheduledFor(initialScheduledFor);
+  }, [initialScheduledFor]);
+
+  const handlePlan = async () => {
+    if (!outputId || !planToMediaPlan || busyRef.current) return;
+    busyRef.current = true;
+    setPlanning(true);
+    setPlanError("");
+    try {
+      const res = await planToMediaPlan(outputId);
+      if (res.ok) {
+        setScheduledFor(res.scheduledFor);
+      } else {
+        setPlanError(formatReadyReelPlanError(res.error, uiLang));
+      }
+    } catch {
+      setPlanError(formatReadyReelPlanError("save", uiLang));
+    } finally {
+      busyRef.current = false;
+      setPlanning(false);
+    }
+  };
+
+  const canPlanNow = Boolean(outputId && planToMediaPlan);
+  const plannedDay = scheduledFor ? moscowDateKey(new Date(scheduledFor)) : null;
+  const stamp = scheduledFor
+    ? formatSlotStamp(scheduledFor, uiLang === "en" ? "en-US" : "ru-RU")
+    : null;
+  const suggestions = buildReadyReelSuggestions({
+    lang: uiLang,
+    planned: Boolean(scheduledFor),
+    hookText,
+    canOpenMediaPlan: Boolean(onOpenMediaPlan),
+  }).filter((item) => (item.kind === "prompt" ? Boolean(onSuggestPrompt) : Boolean(onOpenMediaPlan)));
+
+  return (
+    <div className="min-w-0 space-y-2.5 pt-1" data-testid="oki-podlozhka-next-steps">
+      {scheduledFor && stamp ? (
+        <OkiLine testId="oki-podlozhka-mediaplan-status">
+          {uiLang === "en"
+            ? `Added to your media plan - ${stamp} MSK. It won't auto-publish.`
+            : `Ролик в медиаплане - ${stamp} МСК. В соцсети сам не уйдёт.`}
+        </OkiLine>
+      ) : (canPlanNow || onOpenMediaPlan) ? (
+        <OkiLine testId="oki-podlozhka-mediaplan-offer">
+          {uiLang === "en"
+            ? "We can place this reel in your media plan - it will take the nearest free slot without auto-publishing."
+            : "Можем сразу разместить ролик в медиаплане - он встанет на ближайший свободный слот без автопубликации."}
+        </OkiLine>
+      ) : null}
+
+      <div className="flex min-w-0 flex-wrap gap-2">
+        {scheduledFor ? (
+          onOpenMediaPlan ? (
+            <button
+              type="button"
+              onClick={() => onOpenMediaPlan(plannedDay)}
+              className={readyPrimaryBtn}
+              data-testid="oki-podlozhka-open-mediaplan"
+            >
+              <Check className="size-4 shrink-0" aria-hidden="true" />
+              {uiLang === "en" ? "Open media plan" : "Открыть медиаплан"}
+            </button>
+          ) : null
+        ) : canPlanNow ? (
+          <button
+            type="button"
+            disabled={planning}
+            aria-busy={planning}
+            onClick={() => void handlePlan()}
+            className={readyPrimaryBtn}
+            data-testid="oki-podlozhka-add-mediaplan"
+          >
+            {planning ? (
+              <LoaderCircle className="size-4 shrink-0 animate-spin" aria-hidden="true" />
+            ) : (
+              <CalendarPlus className="size-4 shrink-0" aria-hidden="true" />
+            )}
+            {planning
+              ? uiLang === "en" ? "Adding to media plan…" : "Добавляю в медиаплан…"
+              : uiLang === "en" ? "Add to media plan" : "Разместить в медиаплане"}
+          </button>
+        ) : onOpenMediaPlan ? (
+          <button
+            type="button"
+            onClick={() => onOpenMediaPlan(null)}
+            className={readyPrimaryBtn}
+            data-testid="oki-podlozhka-open-mediaplan"
+          >
+            <CalendarPlus className="size-4 shrink-0" aria-hidden="true" />
+            {uiLang === "en" ? "Open media plan" : "Открыть медиаплан"}
+          </button>
+        ) : null}
+
+        {onOpenWorkshop && (
+          <button
+            type="button"
+            onClick={onOpenWorkshop}
+            className={readySecondaryBtn}
+            data-testid="oki-podlozhka-open-workshop"
+          >
+            {uiLang === "en" ? "Open in Production" : "Открыть в «Производстве»"}
+          </button>
+        )}
+      </div>
+
+      {planError && (
+        <p role="alert" className="text-[13px] text-destructive" data-testid="oki-podlozhka-mediaplan-error">
+          {planError}
+        </p>
+      )}
+
+      {suggestions.length > 0 && (
+        <div className="min-w-0 space-y-1.5 pt-0.5">
+          <p className="text-[12px] text-muted-foreground">
+            {uiLang === "en" ? "Next steps:" : "Дальше можно:"}
+          </p>
+          <div
+            className="flex min-w-0 flex-wrap gap-2"
+            role="group"
+            aria-label={uiLang === "en" ? "Suggested next actions" : "Подсказки следующих действий"}
+            data-testid="oki-podlozhka-suggestions"
+          >
+            {suggestions.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                disabled={item.kind === "prompt" ? Boolean(chatBusy) : false}
+                onClick={() => {
+                  if (item.kind === "prompt") onSuggestPrompt?.(item.prompt);
+                  else onOpenMediaPlan?.(plannedDay);
+                }}
+                className={readySuggestionChip}
+                data-testid={`oki-podlozhka-suggestion-${item.id}`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** История читает результат из того же проекта. Нет загрузки подложки, создания проекта или повторной сборки. */
 export function OkiRestoredPodlozhka({
   draftId,
+  topic,
   onOpenWorkshop,
   onOpenDraft,
+  onOpenMediaPlan,
+  onSuggestPrompt,
+  chatBusy,
   api: injected,
 }: {
   draftId: string;
+  topic?: string | undefined;
   onOpenDraft?: OpenDraft | undefined;
   onOpenWorkshop?: (() => void) | undefined;
+  onOpenMediaPlan?: ((day: string | null) => void) | undefined;
+  onSuggestPrompt?: ((prompt: string) => void) | undefined;
+  chatBusy?: boolean | undefined;
   api?: PodlozhkaApi | undefined;
 }) {
   const { lang } = useLang();
@@ -135,29 +342,44 @@ export function OkiRestoredPodlozhka({
     <div className="min-w-0 space-y-3 pl-10" data-testid="oki-podlozhka-restored" data-project={draftId}>
       <div className="min-w-0 space-y-2" data-testid="oki-podlozhka-done" aria-live="polite">
         {result.state === "ready" ? (
-          <ReadyPlayback url={result.url} lang={lang} />
+          <>
+            <ReadyPlayback url={result.url} lang={lang} />
+            <ReadyReelNextSteps
+              lang={lang}
+              outputId={result.outputId}
+              initialScheduledFor={result.scheduledFor}
+              hookText={topic}
+              planToMediaPlan={apiRef.current.planToMediaPlan}
+              onOpenMediaPlan={onOpenMediaPlan}
+              onOpenWorkshop={onOpenWorkshop}
+              onSuggestPrompt={onSuggestPrompt}
+              chatBusy={chatBusy}
+            />
+          </>
         ) : (
-          <OkiLine>
-            {result.state === "pending"
-              ? lang === "en" ? "Checking your reel…" : "Проверяю ролик…"
-              : result.state === "draft"
-                ? lang === "en" ? "The draft is saved in Production. It hasn’t been rendered yet." : "Черновик сохранён в «Производстве». Ролик ещё не собран."
-                : lang === "en" ? "I couldn’t open the reel here. Check it in Production." : "Не удалось открыть ролик в чате. Проверь его в «Производстве»."}
-          </OkiLine>
-        )}
-        {((result.state === "draft" || result.state === "failed") ? onOpenDraft ?? onOpenWorkshop : onOpenWorkshop) && (
-          <button
-            type="button"
-            onClick={() => {
-              if ((result.state === "draft" || result.state === "failed") && onOpenDraft) {
-                onOpenDraft({ id: draftId, topic: "" });
-              } else onOpenWorkshop?.();
-            }}
-            className="min-h-11 rounded-full border border-border px-4 text-sm font-medium"
-            data-testid="oki-podlozhka-open-workshop"
-          >
-            {lang === "en" ? "Open in Production" : "Открыть в «Производстве»"}
-          </button>
+          <>
+            <OkiLine>
+              {result.state === "pending"
+                ? lang === "en" ? "Checking your reel…" : "Проверяю ролик…"
+                : result.state === "draft"
+                  ? lang === "en" ? "The draft is saved in Production. It hasn’t been rendered yet." : "Черновик сохранён в «Производстве». Ролик ещё не собран."
+                  : lang === "en" ? "I couldn’t open the reel here. Check it in Production." : "Не удалось открыть ролик в чате. Проверь его в «Производстве»."}
+            </OkiLine>
+            {((result.state === "draft" || result.state === "failed") ? onOpenDraft ?? onOpenWorkshop : onOpenWorkshop) && (
+              <button
+                type="button"
+                onClick={() => {
+                  if ((result.state === "draft" || result.state === "failed") && onOpenDraft) {
+                    onOpenDraft({ id: draftId, topic: "" });
+                  } else onOpenWorkshop?.();
+                }}
+                className="min-h-11 rounded-full border border-border px-4 text-sm font-medium"
+                data-testid="oki-podlozhka-open-workshop"
+              >
+                {lang === "en" ? "Open in Production" : "Открыть в «Производстве»"}
+              </button>
+            )}
+          </>
         )}
       </div>
     </div>
@@ -174,14 +396,20 @@ export function OkiPodlozhkaFlow({
   request,
   onOpenWorkshop,
   onOpenDraft,
+  onOpenMediaPlan,
+  onSuggestPrompt,
+  chatBusy,
   onPersist,
   api: injected,
 }: {
   video: PodlozhkaVideo;
   request: string;
   onOpenDraft?: OpenDraft | undefined;
-  onPersist?: ((draftId: string) => Promise<boolean>) | undefined;
   onOpenWorkshop?: (() => void) | undefined;
+  onOpenMediaPlan?: ((day: string | null) => void) | undefined;
+  onSuggestPrompt?: ((prompt: string) => void) | undefined;
+  chatBusy?: boolean | undefined;
+  onPersist?: ((draftId: string) => Promise<boolean>) | undefined;
   api?: PodlozhkaApi | undefined;
 }) {
   const { lang } = useLang();
@@ -214,6 +442,8 @@ export function OkiPodlozhkaFlow({
   };
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [finishedUrl, setFinishedUrl] = useState<string | null>(null);
+  const [readyOutputId, setReadyOutputId] = useState<string | undefined>(undefined);
+  const [readyScheduledFor, setReadyScheduledFor] = useState<string | null>(null);
   const [stage, setStage] = useState<Stage>("draft");
   const [error, setError] = useState("");
   const started = useRef(false);
@@ -367,6 +597,8 @@ export function OkiPodlozhkaFlow({
       if (stopped) return;
       if (result?.state === "ready") {
         setFinishedUrl(result.url);
+        setReadyOutputId(result.outputId);
+        setReadyScheduledFor(result.scheduledFor ?? null);
         setStage("ready");
       } else if (result?.state === "failed") {
         setError(lang === "en" ? "The render failed. Try again." : "Ролик не собрался. Попробуй ещё раз.");
@@ -492,23 +724,38 @@ export function OkiPodlozhkaFlow({
       ) : stage === "queued" || stage === "ready" || stage === "checking-ended" ? (
         <div className="min-w-0 space-y-2" data-testid="oki-podlozhka-done" aria-live="polite">
           {stage === "ready" && finishedUrl ? (
-            <ReadyPlayback url={finishedUrl} lang={lang} />
+            <>
+              <ReadyPlayback url={finishedUrl} lang={lang} />
+              <ReadyReelNextSteps
+                lang={lang}
+                outputId={readyOutputId}
+                initialScheduledFor={readyScheduledFor}
+                hookText={text}
+                planToMediaPlan={apiRef.current.planToMediaPlan}
+                onOpenMediaPlan={onOpenMediaPlan}
+                onOpenWorkshop={onOpenWorkshop}
+                onSuggestPrompt={onSuggestPrompt}
+                chatBusy={chatBusy}
+              />
+            </>
           ) : (
-            <OkiLine>
-              {stage === "queued"
-                ? lang === "en" ? "Rendering your reel. I’ll show it here once it’s ready." : "Собираю ролик. Покажу здесь, когда он будет готов."
-                : lang === "en" ? "I couldn’t confirm the result here. Check your reel in Production." : "Не удалось подтвердить результат в чате. Проверь ролик в «Производстве»."}
-            </OkiLine>
-          )}
-          {onOpenWorkshop && (
-            <button
-              type="button"
-              onClick={onOpenWorkshop}
-              className="min-h-11 rounded-full border border-border px-4 text-sm font-medium"
-              data-testid="oki-podlozhka-open-workshop"
-            >
-              Открыть в «Производстве»
-            </button>
+            <>
+              <OkiLine>
+                {stage === "queued"
+                  ? lang === "en" ? "Rendering your reel. I’ll show it here once it’s ready." : "Собираю ролик. Покажу здесь, когда он будет готов."
+                  : lang === "en" ? "I couldn’t confirm the result here. Check your reel in Production." : "Не удалось подтвердить результат в чате. Проверь ролик в «Производстве»."}
+              </OkiLine>
+              {onOpenWorkshop && (
+                <button
+                  type="button"
+                  onClick={onOpenWorkshop}
+                  className="min-h-11 rounded-full border border-border px-4 text-sm font-medium"
+                  data-testid="oki-podlozhka-open-workshop"
+                >
+                  {lang === "en" ? "Open in Production" : "Открыть в «Производстве»"}
+                </button>
+              )}
+            </>
           )}
         </div>
       ) : (

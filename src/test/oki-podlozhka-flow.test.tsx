@@ -39,6 +39,7 @@ function mockApi(): Mocked {
     resolveUrl: vi.fn(async () => null),
     saveTurn: vi.fn(async () => ({ ok: true })),
     playback: vi.fn(async (): Promise<WorkshopPlayback> => ({ state: "pending" })),
+    planToMediaPlan: vi.fn(async () => ({ ok: true as const, scheduledFor: "2026-12-20T07:00:00.000Z" })),
   };
 }
 

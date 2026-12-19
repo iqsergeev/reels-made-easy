@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.519",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "После готового ролика в чате OKI можно сразу разместить его в медиаплане без автопубликации.",
+        "Под готовым роликом появились подсказки следующих действий - описание, другие хуки и план на неделю.",
+      ],
+      en: [
+        "When a reel is ready in OKI chat, you can place it in your media plan right away without auto-publishing.",
+        "Added next-step suggestion chips under finished reels - caption, alternative hooks, and weekly plan.",
+      ],
+    },
+  },
+  {
     version: "1.518",
     date: "2026-12-19",
     bullets: {
