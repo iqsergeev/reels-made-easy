@@ -9,7 +9,7 @@ import {
   rollPeriod,
   usedPercent,
 } from "@/lib/credits";
-import { debitCredits, ensureUserCredits, nextCreditsState } from "@/lib/credits.server";
+import { creditPlanFor, debitCredits, ensureUserCredits, nextCreditsState } from "@/lib/credits.server";
 
 describe("credits config and math", () => {
   it("paid plan gives 2500 credits a month, costs live in one place", () => {
@@ -104,6 +104,44 @@ function fakeDb(opts: { paid?: boolean; credits?: typeof row | null; rpc?: { dat
   };
   return { db: db as never, state };
 }
+
+describe("creditPlanFor launch tiers", () => {
+  const backings = "00000000-0000-4000-8000-000000000169";
+  const full = "00000000-0000-4000-8000-000000000499";
+  const contract = "00000000-0000-4000-8000-000000000111";
+  function planDb(offerId: string | null) {
+    return {
+      from(table: string) {
+        const q: Record<string, unknown> = {};
+        const chain = () => q;
+        q["select"] = chain;
+        q["eq"] = chain;
+        q["maybeSingle"] = async () => {
+          if (table === "profiles") {
+            return {
+              data: {
+                subscription_status: "active",
+                subscription_expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+                lava_contract_id: contract,
+              },
+              error: null,
+            };
+          }
+          return { data: offerId ? { offer_id: offerId } : null, error: null };
+        };
+        return q;
+      },
+    } as never;
+  }
+  it("gives Базовый the free credit pack and Полный доступ the paid pack", async () => {
+    vi.stubEnv("LAVA_BACKINGS_OFFER_ID", backings);
+    vi.stubEnv("LAVA_FULL_OFFER_ID", full);
+    expect(await creditPlanFor(planDb(backings), "u1")).toBe("free");
+    expect(await creditPlanFor(planDb(full), "u1")).toBe("paid");
+    expect(await creditPlanFor(planDb(null), "u1")).toBe("paid");
+    vi.unstubAllEnvs();
+  });
+});
 
 describe("ensureUserCredits", () => {
   it("creates a row lazily with the plan allowance", async () => {
