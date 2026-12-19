@@ -75,13 +75,25 @@ export function isProductionKindOpen(kind: ProductionKind, legacyAccess = false,
 }
 
 const TILE_ACCENTS: Record<ProductionKind, string> = {
-  backing: "text-sky-700 dark:text-sky-300",
-  images: "text-emerald-700 dark:text-emerald-300",
-  neural: "text-brand",
-  carousels: "text-rose-700 dark:text-rose-300",
-  teleprompter: "text-cyan-700 dark:text-cyan-300",
+  backing: "text-foreground",
+  images: "text-foreground",
+  neural: "text-foreground",
+  carousels: "text-foreground",
+  teleprompter: "text-foreground",
   expert: "text-muted-foreground",
 };
+
+function KindStatus({ open }: { open: boolean }) {
+  const t = useT();
+  return (
+    <span
+      className="inline-flex w-fit rounded-full border border-border bg-[var(--pill)] px-2 py-0.5 text-[11px] font-semibold text-foreground"
+      data-testid={open ? "production-status-ready" : "production-status-soon"}
+    >
+      {open ? t.myContent.kindReady : t.myContent.soon}
+    </span>
+  );
+}
 
 /**
  * «Что создаём?» во вкладке «Контент-завод»:
@@ -109,12 +121,12 @@ export function ProductionKindsGrid({
   const p = t.workshopProducts;
   const handleOpenStudio = (kind: HubTemplateKind) => {
     if (isProductionKindOpen(kind, legacyAccess, yapingAccess)) onPick(kind);
-    else toast(t.subscriptionPage.launch.later, { id: "workshop-product-locked" });
+    else toast(t.myContent.soon, { id: "workshop-product-locked" });
   };
 
   const handleUseTemplate = (pick: ProductionTemplatePick) => {
     if (!isProductionKindOpen(pick.kind, legacyAccess, yapingAccess)) {
-      toast(t.subscriptionPage.launch.later, { id: "workshop-product-locked" });
+      toast(t.myContent.soon, { id: "workshop-product-locked" });
       return;
     }
     if (onPickTemplate) onPickTemplate(pick);
@@ -134,7 +146,7 @@ export function ProductionKindsGrid({
         data-testid="production-reel-link-banner"
         onClick={() => {
           if (!isProductionKindOpen("neural", legacyAccess, yapingAccess)) {
-            toast(t.subscriptionPage.launch.later, { id: "workshop-product-locked" });
+            toast(t.myContent.soon, { id: "workshop-product-locked" });
             return;
           }
           try {
@@ -187,7 +199,7 @@ export function ProductionKindsGrid({
                 aria-label={open ? title : p.lockedAria(title)}
                 onClick={() => {
                   if (open) onPick(kind);
-                  else toast(t.subscriptionPage.launch.later, { id: "workshop-product-locked" });
+                  else toast(t.myContent.soon, { id: "workshop-product-locked" });
                 }}
                 className="group relative flex size-full min-w-0 cursor-pointer items-center justify-between gap-3 rounded-[22px] border border-border bg-card p-3.5 text-left transition-colors hover:border-foreground/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
@@ -198,6 +210,7 @@ export function ProductionKindsGrid({
                   <span className="line-clamp-2 text-[12px] leading-snug text-muted-foreground">
                     {body}
                   </span>
+                  <KindStatus open={open} />
                   {kind === "backing" && waiting > 0 && (
                     <span className="mt-0.5 inline-flex w-fit rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold" data-testid="production-kind-waiting">
                       {p.waiting(waiting)}
@@ -207,9 +220,9 @@ export function ProductionKindsGrid({
                 <span className="relative block shrink-0">
                   <ProductionKindLineArt kind={kind} className={TILE_ACCENTS[kind]} />
                   {!open && (
-                    <span className="absolute right-0 bottom-0 inline-flex items-center gap-1 rounded-full bg-background/90 px-1.5 py-0.5 text-[10px] font-semibold text-foreground">
+                    <span className="absolute right-0 bottom-0 inline-flex items-center gap-1 rounded-full border border-border bg-[var(--pill)] px-1.5 py-0.5 text-[10px] font-semibold text-foreground">
                       <Lock className="size-2.5" aria-hidden="true" />
-                      {t.subscriptionPage.launch.later}
+                      {t.myContent.soon}
                     </span>
                   )}
                 </span>
@@ -239,7 +252,7 @@ export function ProductionKindsGrid({
                 aria-label={open ? info.title : p.lockedAria(info.title)}
                 onClick={() => {
                   if (!open) {
-                    toast(t.subscriptionPage.launch.later, { id: "workshop-product-locked" });
+                    toast(t.myContent.soon, { id: "workshop-product-locked" });
                     return;
                   }
                   onPick(kind);
@@ -254,14 +267,17 @@ export function ProductionKindsGrid({
                     <span className="mt-1 block line-clamp-2 text-[12px] leading-snug text-muted-foreground">
                       {info.body}
                     </span>
+                    <span className="mt-1">
+                      <KindStatus open={open} />
+                    </span>
                   </span>
                 </span>
                 <span className="relative mt-auto block w-full shrink-0">
                   <ProductionKindLineArt kind={kind} className={TILE_ACCENTS[kind]} />
                   {!open && (
-                    <span className="absolute right-0 bottom-0 inline-flex items-center gap-1 rounded-full bg-background/90 px-1.5 py-0.5 text-[10px] font-semibold text-foreground">
+                    <span className="absolute right-0 bottom-0 inline-flex items-center gap-1 rounded-full border border-border bg-[var(--pill)] px-1.5 py-0.5 text-[10px] font-semibold text-foreground">
                       <Lock className="size-2.5" aria-hidden="true" />
-                      {t.subscriptionPage.launch.later}
+                      {t.myContent.soon}
                     </span>
                   )}
                 </span>
@@ -449,32 +465,38 @@ function NeuralEditor({
   );
 }
 
-/** Шапка открытого вида: «← Видео с подложкой», ниже «Контент-завод». Кнопка назад возвращает к выбору видов. */
+/** Шапка открытого вида: «Назад», путь «Контент-завод / текущий экран». Кнопка назад возвращает к выбору видов. */
 export function ProductionFlowHeader({ title, onBack, waiting = 0 }: { title: string; onBack: () => void; waiting?: number }) {
   const t = useT();
   const c = t.myContent;
   return (
-    <div className="mb-5 flex min-w-0 items-center gap-2" data-testid="production-flow-header">
+    <div
+      className="sticky top-0 z-20 mb-5 flex min-w-0 items-center gap-2 bg-background/95 py-2 backdrop-blur-sm"
+      data-testid="production-flow-header"
+    >
       <button
         type="button"
         onClick={onBack}
         aria-label={c.backToKinds}
         title={c.backToKinds}
-        className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border hover:border-foreground/40"
+        className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border px-3 text-[13px] font-semibold hover:border-foreground/40"
         data-testid="production-flow-back"
       >
-        <ArrowLeft className="size-5" aria-hidden="true" />
+        <ArrowLeft className="size-4" aria-hidden="true" />
+        {c.back}
       </button>
       <div className="min-w-0 flex-1">
+        <p className="truncate text-[12px] text-muted-foreground" data-testid="production-flow-crumb">
+          {c.production} / {title}
+        </p>
         <h1 className="text-[20px] font-bold leading-tight lg:text-[28px]">{title}</h1>
-        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
-          {c.production}
-          {waiting > 0 && (
+        {waiting > 0 && (
+          <p className="mt-0.5">
             <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-foreground" data-testid="workshop-product-waiting-backing">
               {t.workshopProducts.waiting(waiting)}
             </span>
-          )}
-        </p>
+          </p>
+        )}
       </div>
     </div>
   );

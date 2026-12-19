@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.566",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "Подложка: если открыть медиатеку и вернуться без выбора, кнопки «Выбрать видео» и «Выбрать хуки» снова работают сразу",
+        "Контент-завод: в открытом формате есть «Назад» и путь, где ты сейчас, а на карточках видно, что можно сделать сейчас и что ещё «Скоро»",
+      ],
+      en: [
+        "Backing: after opening the media library and going back without a pick, Choose videos and Choose hooks work again right away",
+        "Content factory: an open format shows Back and where you are, and format cards mark what you can use now versus Soon",
+      ],
+    },
+  },
+  {
     version: "1.565",
     date: "2026-12-19",
     bullets: {

@@ -29,6 +29,7 @@ import { SCENARIO_TEXT_MAX } from "@/lib/scenario-samples";
 import { HOOK_TEXT_MAX } from "@/lib/hook-text";
 import { type TextBackground, type TextStyle } from "@/lib/text-style";
 import { cn } from "@/lib/utils";
+import { restoreOrphanUiLocks } from "@/lib/file-picker-ui";
 import {
   readNativeReviewJournal,
   writeNativeReviewJournal,
@@ -239,6 +240,7 @@ export function NativeBackingWizard({
   const saving = useRef(false);
   const building = useRef(false);
   const choosing = useRef(false);
+  const beginAbort = useRef<AbortController | null>(null);
 
   const [bankState, setBankState] = useState<{ scope: ScopeGeneration; bank: HookBankMeta | null } | null>(null);
   const [bankError, setBankError] = useState("");
@@ -369,6 +371,13 @@ export function NativeBackingWizard({
     }
   }, [active, stage]);
   useEffect(() => { onBusy?.(busy); return () => onBusy?.(false); }, [busy, onBusy]);
+  useEffect(() => {
+    if (active) return;
+    beginAbort.current?.abort();
+    beginAbort.current = null;
+    choosing.current = false;
+    setBusy(false);
+  }, [active]);
   useEffect(() => onStepChange?.(stage), [onStepChange, stage]);
   useEffect(() => {
     setJournal(readNativeReviewJournal(ownerId));
@@ -458,9 +467,19 @@ export function NativeBackingWizard({
     setMessage("");
     setBankError("");
     setLastBuiltCount(0);
+    beginAbort.current?.abort();
+    const abort = new AbortController();
+    beginAbort.current = abort;
+    const timeout = window.setTimeout(() => abort.abort(), 90_000);
     try {
-      const { bank, error } = await requestHookBank(readyAccount, chosen.length);
-      if (source.current !== started || selectedNow.current !== paths) return;
+      const bankResult = await Promise.race([
+        requestHookBank(readyAccount, chosen.length),
+        new Promise<never>((_, reject) => {
+          abort.signal.addEventListener("abort", () => reject(abort.signal.reason ?? new DOMException("Aborted", "AbortError")), { once: true });
+        }),
+      ]);
+      const { bank, error } = bankResult;
+      if (abort.signal.aborted || source.current !== started || selectedNow.current !== paths) return;
       const batch = materialize(chosen, bank, started, preserved);
       if (batch.length !== chosen.length) {
         setMessage(t("Не удалось подготовить варианты для выбранных подложек.", "Could not prepare options for the selected clips."));
@@ -472,7 +491,18 @@ export function NativeBackingWizard({
       task.current = null;
       setRetrySave(false);
       go(2);
+    } catch {
+      if (abort.signal.aborted && !active) return;
+      if (source.current !== started || selectedNow.current !== paths) return;
+      setMessage(
+        t(
+          "Не удалось подобрать хуки. Нажми «Выбрать хуки» ещё раз.",
+          "Could not prepare hooks. Tap Choose hooks again.",
+        ),
+      );
     } finally {
+      window.clearTimeout(timeout);
+      if (beginAbort.current === abort) beginAbort.current = null;
       choosing.current = false;
       setBusy(false);
     }
@@ -1017,7 +1047,10 @@ export function NativeBackingWizard({
     const button = (
       <Button
         type="button"
-        onClick={action}
+        onClick={() => {
+          restoreOrphanUiLocks();
+          action();
+        }}
         disabled={disabled}
         size="lg"
         data-testid="native-backing-next"

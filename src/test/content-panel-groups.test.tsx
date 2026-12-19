@@ -60,6 +60,8 @@ describe("панель генерации по видам (1.439)", () => {
     const back = vi.fn();
     wrap(<ProductionEditor kind="images" onBack={back} onCreated={() => undefined} onOpenChat={() => undefined} />);
     expect(screen.getByTestId("production-flow-header").textContent).toContain("Картинки");
+    expect(screen.getByTestId("production-flow-back")).toHaveTextContent("Назад");
+    expect(screen.getByTestId("production-flow-crumb")).toHaveTextContent("Контент-завод / Картинки");
     fireEvent.click(screen.getByTestId("production-flow-back"));
     expect(back).toHaveBeenCalled();
     // 1.442: «Картинки» - лента с карточкой генерации вместо нижней панели.
