@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.551",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "Обновлена мобильная версия «Медиаплана»: компактная сводка сверху, свайп по дням недели, карточки 9:16 без сжатия и строгий монохромный стиль",
+      ],
+      en: [
+        "Improved the mobile Media plan: compact top summary, swipe gesture between days, uncropped 9:16 cards and strict monochrome styling",
+      ],
+    },
+  },
+  {
     version: "1.550",
     date: "2026-12-19",
     bullets: {
