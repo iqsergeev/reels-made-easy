@@ -8,11 +8,13 @@ import {
   ANGLE_LABELS,
   SLIDES_DEFAULT,
   docFromPlan,
-  nextDesign,
   type AngleId,
   type CarouselAnswers,
+  CAROUSEL_PRESETS,
   type CarouselAspect,
   type CarouselDoc,
+  type CarouselPresetId,
+  type CarouselPresetMeta,
   type CarouselSlide,
   type PaletteId,
   type FontId,
@@ -30,6 +32,7 @@ import {
   runPngExport,
   useCarouselBackgrounds,
 } from "./CarouselParts";
+import { CarouselPhotoGallery } from "./CarouselPhotoGallery";
 import { CONFIRMED_AUTHOR_SOURCE, ProductionAuthorPicker } from "./ProductionAuthorPicker";
 import { selectedProductionAccount } from "@/lib/production-author-copy";
 import { accountHandle, type ChatAccount } from "@/lib/chat-account";
@@ -123,7 +126,7 @@ export function CarouselEditor({
   const generating = useRef(false);
   const availableAccounts = useRef(authorAccounts);
   availableAccounts.current = authorAccounts;
-  const [design, setDesign] = useState<{ palette: PaletteId; font: FontId }>({ palette: "night", font: "inter" });
+  const [design, setDesign] = useState<{ palette: PaletteId; font: FontId; preset: CarouselPresetId }>({ palette: "night", font: "inter", preset: "editorial" });
   const [doc, setDoc] = useState<CarouselDoc | null>(null);
   const [savedId, setSavedId] = useState<string | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
@@ -317,11 +320,25 @@ export function CarouselEditor({
     return true;
   };
 
+  const applyPreset = (p: CarouselPresetMeta) => {
+    const next = { palette: p.palette, font: p.font, preset: p.id };
+    setDesign(next);
+    if (doc) void persist({ ...doc, ...next });
+  };
+
+  const startWithPreset = (p: CarouselPresetMeta) => {
+    setDesign({ palette: p.palette, font: p.font, preset: p.id });
+    const tpl = CAROUSEL_TEMPLATES.find((t) => t.angle === p.recommendedAngle) ?? CAROUSEL_TEMPLATES[0]!;
+    start(tpl);
+  };
+
   const restyle = () => {
-    const d = nextDesign(design);
+    const idx = CAROUSEL_PRESETS.findIndex((p) => p.id === design.preset);
+    const nextP = CAROUSEL_PRESETS[(idx + 1) % CAROUSEL_PRESETS.length]!;
+    const d = { palette: nextP.palette, font: nextP.font, preset: nextP.id };
     setDesign(d);
-    say({ from: "me", text: "Поменяй цвета и шрифт" });
-    say({ from: "agent", text: "Поменял оформление. Не нравится - нажми ещё раз." });
+    say({ from: "me", text: "Поменяй стиль оформления" });
+    say({ from: "agent", text: "Переключил стиль на «" + nextP.name + "». Не нравится - нажми ещё раз." });
     if (doc) void persist({ ...doc, ...d });
   };
 
@@ -336,35 +353,34 @@ export function CarouselEditor({
 
   if (phase === "templates")
     return (
-      <section className="min-w-0" data-testid="carousel-templates">
-        <p className="text-[14px] text-muted-foreground">Выбери сценарий - откроется чат, где соберём карусель по шагам.</p>
-        <ul className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-3 lg:gap-3">
-          {CAROUSEL_TEMPLATES.map((tpl, i) => (
-            <li key={tpl.id} className="min-w-0">
-              <button type="button" onClick={() => start(tpl)} className="flex size-full min-w-0 cursor-pointer flex-col gap-2 rounded-2xl border border-border bg-card p-2 text-left hover:border-foreground/30" data-testid={"carousel-template-" + tpl.id}>
-                <span className="block w-full overflow-hidden rounded-xl">
-                  <SlideCanvas
-                    doc={{
-                      v: 1,
-                      topic: "",
-                      angle: tpl.angle,
-                      label: ANGLE_LABELS[tpl.angle].toUpperCase(),
-                      slides: [{ title: tpl.title, subtitle: tpl.body, cta: "", username: "", alignV: "bottom", alignH: "left", showNumber: true }],
-                      caption: "",
-                      palette: (["night", "ocean", "forest", "graphite", "snow", "night"] as const)[i]!,
-                      font: "inter",
-                      format: "designer",
-                      bgIds: [],
-                    }}
-                    index={0}
-                    scale={0.2}
-                  />
-                </span>
-                <span className="block px-0.5 text-[13px] font-semibold leading-tight">{tpl.title}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+      <section className="flex min-w-0 flex-col gap-6" data-testid="carousel-templates">
+        <CarouselPhotoGallery
+          selectedPreset={design.preset}
+          onSelectPreset={applyPreset}
+          onStartWithPreset={startWithPreset}
+        />
+
+        <div className="min-w-0 border-t border-border pt-5">
+          <h3 className="text-[16px] font-bold tracking-tight">Или выбери сценарий</h3>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">
+            Нажми на сценарий - откроется чат, где соберём карусель по шагам в выбранном фото-стиле.
+          </p>
+          <ul className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-3 lg:gap-2.5">
+            {CAROUSEL_TEMPLATES.map((tpl) => (
+              <li key={tpl.id} className="min-w-0">
+                <button
+                  type="button"
+                  onClick={() => start(tpl)}
+                  className="flex size-full min-w-0 cursor-pointer flex-col gap-1 rounded-2xl border border-border bg-card p-3 text-left transition-colors hover:border-foreground/40"
+                  data-testid={"carousel-template-" + tpl.id}
+                >
+                  <span className="block text-[14px] font-semibold leading-tight">{tpl.title}</span>
+                  <span className="block text-[12px] leading-snug text-muted-foreground">{tpl.body}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       </section>
     );
 
@@ -605,11 +621,13 @@ export function CarouselEditor({
         <div className="flex min-w-0 flex-col gap-3" data-testid="carousel-result">
           <CarouselThemeBar
             palette={doc.palette}
+            preset={doc.preset ?? design.preset}
             aspect={aspect}
             onPalette={(palette) => {
               setDesign((d) => ({ ...d, palette }));
               void persist({ ...doc, palette });
             }}
+            onPreset={applyPreset}
             onAspect={setAspect}
           />
           <BgProgress statuses={statuses} />
