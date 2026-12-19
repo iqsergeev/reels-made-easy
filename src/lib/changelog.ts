@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.537",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "Раздел переименован в «Студия» с двумя вкладками: «Контент-завод» и «Мой контент»",
+        "На экране «Что создаём?» добавлены раскрывающиеся карточки, 3 витрины шаблонов (видео, карусели, картинки) и кнопка «Хочу такое же» с предзаполнением редактора",
+      ],
+      en: [
+        "Renamed the section to «Studio» with two tabs: «Content factory» and «My content»",
+        "Redesigned «What are we making?» with expandable cards, 3 template galleries (video, carousels, images) and «I want this» pre-fill into the editor",
+      ],
+    },
+  },
+  {
     version: "1.536",
     date: "2026-12-19",
     bullets: {
