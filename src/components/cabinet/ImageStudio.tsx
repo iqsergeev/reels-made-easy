@@ -296,14 +296,22 @@ export function ImageGenerationCard({
   const creating = turn.phase === "creating";
   const locked = sent || creating;
   const [refOpen, setRefOpen] = useState(false);
+  const promptRef = useRef<HTMLTextAreaElement>(null);
+  // Поле промпта растёт под текст, чтобы строки не подрезались.
+  useEffect(() => {
+    const el = promptRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = Math.min(el.scrollHeight + 2, 320) + "px";
+  }, [d.prompt]);
   const setS = (patch: Partial<GenerationSettings>) => onChange({ ...d, settings: { ...d.settings, ...patch } });
   const sizes = model.sizes ?? ["1K"];
   return (
-    <div className="w-full min-w-0 max-w-[640px] rounded-2xl border border-border bg-card" data-testid="studio-card" data-phase={turn.phase}>
+    <div className="w-full min-w-0 rounded-2xl border border-border bg-card" data-testid="studio-card" data-phase={turn.phase}>
       <div className="px-3 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{s.cardTitle}</div>
       <div className="flex min-w-0 flex-col gap-2 p-3 pt-2">
         {!sent && (
-          <div className="flex gap-2">
+          <div className="flex justify-center gap-2" data-testid="studio-card-ref-row">
             {d.ref ? (
               <RefThumb value={d.ref} className="size-24" onRemove={locked ? undefined : () => onChange({ ...d, ref: null })} />
             ) : (
@@ -327,13 +335,14 @@ export function ImageGenerationCard({
           </p>
         ) : (
           <textarea
+            ref={promptRef}
             value={d.prompt}
             disabled={locked}
             maxLength={4000}
             onChange={(e) => onChange({ ...d, prompt: e.target.value })}
             aria-label={s.promptAria}
-            rows={2}
-            className="block w-full min-w-0 resize-none rounded-xl bg-muted px-3 py-2 text-[16px] leading-snug outline-none lg:text-[14px]"
+            rows={4}
+            className="block min-h-[6.5rem] w-full min-w-0 resize-none overflow-y-auto rounded-xl bg-muted px-3 py-2.5 text-[16px] leading-normal outline-none lg:text-[14px]"
             data-testid="studio-card-prompt"
           />
         )}
