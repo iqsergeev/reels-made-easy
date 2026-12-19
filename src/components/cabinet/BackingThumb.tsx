@@ -3,6 +3,7 @@ import { Film } from "lucide-react";
 import { VIDEO_POSTER_TIMES, videoPreviewSrc } from "@/lib/video-preview";
 import { inspectPosterFrame } from "@/lib/reel-poster";
 import { useBackingPosterSaver } from "@/lib/use-backing-poster";
+import { resolveBrowserStorageUrl } from "@/integrations/supabase/browser-url";
 import { cn } from "@/lib/utils";
 
 const MAX_PREVIEWS_IN_FLIGHT = 2;
@@ -50,9 +51,15 @@ type Props = {
 };
 
 export function BackingThumb(props: Props) {
-  const { path, url, posterUrl, fallbackPosterUrl } = props.backing;
+  const { path } = props.backing;
+  const url = resolveBrowserStorageUrl(props.backing.url);
+  const posterUrl = props.backing.posterUrl ? resolveBrowserStorageUrl(props.backing.posterUrl) : undefined;
+  const fallbackPosterUrl = props.backing.fallbackPosterUrl
+    ? resolveBrowserStorageUrl(props.backing.fallbackPosterUrl)
+    : undefined;
+  const backing: BackingThumbSource = { ...props.backing, url, posterUrl, fallbackPosterUrl };
   // Don't inherit capture/error state after the source or a signed URL changes.
-  return <BackingThumbMedia key={JSON.stringify([path, url, posterUrl, fallbackPosterUrl, props.save])} {...props} />;
+  return <BackingThumbMedia key={JSON.stringify([path, url, posterUrl, fallbackPosterUrl, props.save])} {...props} backing={backing} />;
 }
 
 function BackingThumbMedia({ backing, className, save = true }: Props) {

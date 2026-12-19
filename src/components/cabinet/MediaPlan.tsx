@@ -26,6 +26,7 @@ import {
   type PlanPlatform,
   type PlanTab,
 } from "@/lib/mediaplan";
+import { resolveBrowserStorageUrl } from "@/integrations/supabase/browser-url";
 import { ReelPosterPreview } from "./ReelPosterPreview";
 import { AutopilotHoldNote, type AutopilotHold } from "./AutopilotHoldNote";
 
@@ -414,10 +415,10 @@ export function MediaPlan({
 
       <div className="mt-6 grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_340px]">
         <section className="min-w-0" aria-label={m.listTitle} data-testid="mediaplan-list">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
             <h2 className="text-[17px] font-semibold">{m.listTitle}</h2>
             {byDay.length > 0 && (
-              <span className="text-[12px] text-muted-foreground">{m.listHint}</span>
+              <span className="min-w-0 max-w-full basis-full break-words text-[12px] text-muted-foreground sm:basis-auto">{m.listHint}</span>
             )}
           </div>
           {byDay.length === 0 ? (
@@ -425,11 +426,11 @@ export function MediaPlan({
               {m.listEmpty}
             </p>
           ) : (
-            <div className="mt-2 flex flex-col">
+            <div className="mt-2 flex min-w-0 max-w-full flex-col">
               {byDay.slice(0, daysShown).map((day) => {
                 const rel = relativeDay(day.date);
                 return (
-                  <div key={day.date} className="mt-3">
+                  <div key={day.date} className="mt-3 min-w-0 max-w-full">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <button
                         type="button"
@@ -445,7 +446,7 @@ export function MediaPlan({
                       )}
                       <span className="h-px min-w-4 flex-1 bg-border" aria-hidden="true" />
                     </div>
-                    <div className="mt-2 flex flex-col gap-2">
+                    <div className="mt-2 flex min-w-0 max-w-full flex-col gap-2">
                       {day.items.map((it) => reelCard(it))}
                     </div>
                   </div>
@@ -508,7 +509,7 @@ export function MediaPlan({
                         />
                       ) : it.posterUrl ? (
                         <img
-                          src={it.posterUrl}
+                          src={resolveBrowserStorageUrl(it.posterUrl)}
                           alt=""
                           loading="lazy"
                           className="absolute inset-0 size-full object-cover"

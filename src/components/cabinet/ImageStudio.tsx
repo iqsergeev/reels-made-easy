@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
-import { COMPOSER_BTN, COMPOSER_SEND } from "@/lib/composer-buttons";
+import { COMPOSER_BTN } from "@/lib/composer-buttons";
 import {
   COUNT_OPTIONS,
   CONTENT_MODELS,
@@ -590,8 +590,9 @@ export function ImageStudio({ authorAccounts = [] }: { authorAccounts?: readonly
     window.setTimeout(() => {
       const el = inputRef.current;
       if (!el) return;
-      el.focus();
+      el.focus({ preventScroll: true });
       el.setSelectionRange(prompt.length, prompt.length);
+      el.scrollTop = el.scrollHeight;
     }, 0);
   };
 
@@ -844,7 +845,8 @@ export function ImageStudio({ authorAccounts = [] }: { authorAccounts?: readonly
             </button>
             <div className="ml-auto flex items-center gap-1.5">
               {!preparing && <VoiceDictationButton value={text} onChange={setText} compact />}
-              <button type="button" className={COMPOSER_SEND} aria-label={sendLabel} title={sendLabel} disabled={preparing || (!text.trim() && !authorSelected)} onClick={() => void send()} data-testid="studio-send">
+              <button type="button" className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-foreground px-3.5 text-[14px] font-semibold text-background disabled:cursor-not-allowed disabled:opacity-40" aria-label={sendLabel} title={sendLabel} disabled={preparing || (!text.trim() && !authorSelected)} onClick={() => void send()} data-testid="studio-send">
+                <span>{lang === "en" ? "Send" : "Отправить"}</span>
                 <ArrowUp className="size-[18px]" aria-hidden="true" />
               </button>
             </div>

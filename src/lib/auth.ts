@@ -57,14 +57,26 @@ export async function verifyEmailCode(
   code: string,
   lang: Lang = "ru",
 ): Promise<AuthResult> {
-  const { error } = await supabase.auth.verifyOtp({
-    email: email.trim(),
-    token: code.trim(),
-    type: "email",
-  });
-  if (error) return { ok: false, message: translate(error.message, lang) };
-  forgetAuthUser(supabase);
-  return { ok: true };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const attempt = supabase.auth.verifyOtp({
+      email: email.trim(),
+      token: code.trim(),
+      type: "email",
+    });
+    const deadline = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), EMAIL_CODE_WAIT_MS);
+    });
+    const response = await Promise.race([attempt, deadline]);
+    if (!response) return { ok: false, message: authCopy(lang).verifyTimeout };
+    if (response.error) return { ok: false, message: translate(response.error.message, lang) };
+    forgetAuthUser(supabase);
+    return { ok: true };
+  } catch {
+    return { ok: false, message: authCopy(lang).verifyTimeout };
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
 }
 
 /** Confirm the canonical link after an explicit click. Never log the credential or retry. */

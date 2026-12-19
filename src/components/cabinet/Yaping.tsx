@@ -5,6 +5,12 @@ import { useLang } from "@/lib/i18n";
 import { speechSeconds } from "@/lib/teleprompter";
 import { prepareYapingScript } from "@/lib/yaping.functions";
 
+/** Последний сценарий живёт только в памяти вкладки: если экран пересоберётся, суфлёр откроется снова. */
+let lastScript: { text: string; id: number } | null = null;
+export function resetYapingMemory() {
+  lastScript = null;
+}
+
 const Recorder = lazy(() => import("./YappingRecorder").then((module) => ({ default: module.YappingRecorder })));
 
 const copy = {
@@ -23,7 +29,7 @@ const copy = {
     opening: "Открываю телесуфлёр…",
     locked: "Яппинг пока недоступен для этого аккаунта.",
     "missing-niche": "В памяти пока нет ниши. Если у тебя есть разбор аккаунта, сначала добавь его в память.",
-    busy: "Сценарий уже готовится или только что был запрошен. Попробуй чуть позже.",
+    busy: "Сценарий уже готовится. Подожди пару секунд и нажми ещё раз.",
     failed: "Не получилось написать сценарий. Попробуй ещё раз.",
   },
   en: {
@@ -41,7 +47,7 @@ const copy = {
     opening: "Opening the teleprompter…",
     locked: "Yapping is not available for this account yet.",
     "missing-niche": "No saved niche yet. If you have an account analysis, add it to your saved context first.",
-    busy: "A script is already being prepared or was just requested. Try again in a bit.",
+    busy: "A script is already being prepared. Wait a few seconds and try again.",
     failed: "Couldn't write the script. Try again.",
   },
 } as const;
@@ -53,7 +59,7 @@ export function Yaping({ initialScript, onOpenContent }: { initialScript?: strin
   const sequence = useRef(0);
   const inFlight = useRef(false);
   const [script, setScript] = useState<{ text: string; id: number } | null>(
-    initialScript ? { text: initialScript, id: 0 } : null,
+    () => (initialScript ? { text: initialScript, id: 0 } : lastScript),
   );
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
@@ -66,7 +72,11 @@ export function Yaping({ initialScript, onOpenContent }: { initialScript?: strin
     setMessage("");
     try {
       const result = await prepareYapingScript({ data: { lang } });
-      if (result.ok) setScript({ text: result.script, id: ++sequence.current });
+      if (result.ok) {
+        const next = { text: result.script, id: Date.now() + ++sequence.current };
+        lastScript = next;
+        setScript(next);
+      }
       else setMessage(t[result.code]);
     } catch {
       setMessage(t.failed);

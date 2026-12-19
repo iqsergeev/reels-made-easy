@@ -12,7 +12,7 @@ export type PromptTemplate = {
   videoUrl?: string;
   /** Постер-кадр для видео-карточки до наведения. */
   posterUrl?: string;
-  /** Локальное превью-изображение для галереи картинок. */
+  /** Локальное превью-изображение для галереи картинок (открывается в модалке). */
   imageUrl?: string;
   title: { ru: string; en: string };
   lead: { ru: string; en: string };

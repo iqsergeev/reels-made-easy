@@ -25,6 +25,7 @@ export const prepareYapingScript = createServerFn({ method: "POST" })
         return result.data;
       },
       takeSlot: () => takeGenerationSlot(context.userId),
+      releaseSlot: () => takeGenerationSlot.release(context.userId),
       writeScript: async (instructions, input) => {
         const { xaiChatText } = await import("./ai-client.server");
         return xaiChatText({

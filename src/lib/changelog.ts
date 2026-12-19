@@ -17,6 +17,56 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.527",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "Шаблоны видео стали высокими вертикальными карточками 9:16 - при наведении видео видно целиком",
+        "По клику на шаблон открывается окно с полным промптом, форматом с размерами и длительностью - жми «Использовать шаблон»",
+      ],
+      en: [
+        "Video templates are now tall 9:16 cards - the video plays unobstructed on hover",
+        "Clicking a template opens a preview with the full prompt, format with dimensions and duration - hit «Use template»",
+      ],
+    },
+  },
+  {
+    version: "1.526",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["Исправил вёрстку карточек в разделе «Модули» - названия и описания теперь видны полностью"],
+      en: ["Fixed card layout in «Modules» - names and descriptions are now fully visible"],
+    },
+  },
+  {
+    version: "1.525",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "Вход в кабинет работает напрямую через xreels.one, добавлен таймаут 15 с и подсказка про VPN",
+        "Яппинг: суфлёр больше не закрывается при кратковременном сбое сети, а повторный запрос сценария доступен сразу после ответа",
+        "В плане по дням: исправлено обрезание карточек и статусов справа на мобильных экранах",
+      ],
+      en: [
+        "Sign-in now works directly via xreels.one, with a 15 s timeout and a VPN hint",
+        "Yapping: the teleprompter no longer closes on a brief network glitch, and you can request a script again right after the reply",
+        "Daily plan: fixed cards and statuses being cut off on the right on mobile screens",
+      ],
+    },
+  },
+  {
+    version: "1.524",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "Закреплённая панель ввода и кнопка «Отправить» в «Видео с нейросетями» и «Картинках»: поле всегда под рукой при прокрутке шаблонов.",
+      ],
+      en: [
+        "Pinned prompt bar with a Send button in AI Video and Images: the input stays at hand while you scroll templates.",
+      ],
+    },
+  },
+  {
     version: "1.523",
     date: "2026-12-19",
     bullets: {

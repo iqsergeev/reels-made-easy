@@ -15,17 +15,25 @@ type Niche = {
 type Code = "locked" | "missing-niche" | "busy" | "failed";
 export type YapingResult = { ok: true; script: string } | { ok: false; code: Code };
 
-/** Allow separate authorized accounts to work independently. Space is bounded per process. */
+/**
+ * Per-account in-flight lock: one script at a time, released as soon as the request ends
+ * (success or failure) plus a short cooldown. staleMs frees a lock that was never released.
+ */
 export function createYapingLimiter(
-  { intervalMs = 45_000, maxActive = 1_000 }: { intervalMs?: number; maxActive?: number } = {},
+  { staleMs = 60_000, cooldownMs = 3_000, maxActive = 1_000 }: { staleMs?: number; cooldownMs?: number; maxActive?: number } = {},
 ) {
   const nextByAccount = new Map<string, number>();
-  return (userId: string, now = Date.now()): boolean => {
+  const take = (userId: string, now = Date.now()): boolean => {
     for (const [id, next] of nextByAccount) if (next <= now) nextByAccount.delete(id);
     if (nextByAccount.has(userId) || nextByAccount.size >= maxActive) return false;
-    nextByAccount.set(userId, now + intervalMs);
+    nextByAccount.set(userId, now + staleMs);
     return true;
   };
+  const release = (userId: string, now = Date.now()) => {
+    if (cooldownMs > 0) nextByAccount.set(userId, now + cooldownMs);
+    else nextByAccount.delete(userId);
+  };
+  return Object.assign(take, { release });
 }
 
 export const takeGenerationSlot = createYapingLimiter();
@@ -35,6 +43,7 @@ type Dependencies = {
   canUse: () => Promise<boolean>;
   readProfile: () => Promise<Niche | null>;
   takeSlot: () => boolean;
+  releaseSlot?: () => void;
   writeScript: (instructions: string, input: string) => Promise<string>;
 };
 
@@ -53,6 +62,23 @@ export async function prepareYaping(lang: Lang, deps: Dependencies): Promise<Yap
     };
     if (!hasNicheContent(fields) && !normalizeNicheId(row.niche)) return { ok: false, code: "missing-niche" };
     if (!deps.takeSlot()) return { ok: false, code: "busy" };
+    try {
+      return await writeChecked(lang, row, fields, deps);
+    } finally {
+      deps.releaseSlot?.();
+    }
+  } catch {
+    return { ok: false, code: "failed" };
+  }
+}
+
+async function writeChecked(
+  lang: Lang,
+  row: Niche,
+  fields: { product: string; audience: string; about: string },
+  deps: Dependencies,
+): Promise<YapingResult> {
+  {
 
     const input = JSON.stringify({
       niche: nicheForPrompt(row.niche, clean(row.niche_subtype, 160), fields).label,
@@ -72,7 +98,5 @@ export async function prepareYaping(lang: Lang, deps: Dependencies): Promise<Yap
       return { ok: false, code: "failed" };
     }
     return { ok: true, script };
-  } catch {
-    return { ok: false, code: "failed" };
   }
 }

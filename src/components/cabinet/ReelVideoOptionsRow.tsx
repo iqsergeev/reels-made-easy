@@ -50,8 +50,8 @@ export function ReelVideoOptionsRow({
   }
 
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1" data-testid="reel-video-options">
-      <span className="min-w-0 break-words text-[12px] text-muted-foreground">
+    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1" data-testid="reel-video-options">
+      <span className="min-w-0 max-w-full whitespace-normal break-words text-[12px] [overflow-wrap:anywhere] text-muted-foreground">
         <span className="font-semibold text-foreground">{v.cardTitle}:</span> {summary}
       </span>
       {editable && save && (

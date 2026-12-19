@@ -410,8 +410,9 @@ export function VideoStudio({ authorAccounts = [] }: { authorAccounts?: readonly
     window.setTimeout(() => {
       const el = inputRef.current;
       if (!el) return;
-      el.focus();
+      el.focus({ preventScroll: true });
       el.setSelectionRange(prompt.length, prompt.length);
+      el.scrollTop = el.scrollHeight;
     }, 0);
   };
 
@@ -571,8 +572,9 @@ export function VideoStudio({ authorAccounts = [] }: { authorAccounts?: readonly
           onDraft={addMemoryDraft}
         />
       </div>
+      <div className="sticky bottom-0 z-30 -mx-1 mt-auto bg-gradient-to-t from-background from-70% to-transparent px-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3" data-testid="video-composer-dock">
       <form
-        className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 mx-auto mt-auto flex w-full min-w-0 max-w-[760px] items-end gap-2 rounded-3xl border border-border bg-card/95 p-2 shadow-lg backdrop-blur"
+        className="mx-auto flex w-full min-w-0 max-w-[760px] items-end gap-2 rounded-[26px] border border-border bg-card p-2 shadow-lg"
         onSubmit={(ev) => {
           ev.preventDefault();
           void send();
@@ -595,10 +597,12 @@ export function VideoStudio({ authorAccounts = [] }: { authorAccounts?: readonly
           className="max-h-40 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-2 py-2 text-[14px] outline-none max-lg:text-[16px]"
           data-testid="video-composer-input"
         />
-        <button type="submit" disabled={!text.trim()} aria-label={c.send} className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground text-background disabled:cursor-not-allowed disabled:opacity-40">
-          <ArrowUp className="size-5" aria-hidden="true" />
+        <button type="submit" disabled={!text.trim()} aria-label={c.send} title={c.send} className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-foreground px-3.5 text-[14px] font-semibold text-background disabled:cursor-not-allowed disabled:opacity-40" data-testid="video-send">
+          <span>{c.send}</span>
+          <ArrowUp className="size-[18px]" aria-hidden="true" />
         </button>
       </form>
+      </div>
     </div>
   );
 }
