@@ -17,7 +17,7 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "1.576",
+    version: "1.577",
     date: "2026-12-19",
     bullets: {
       ru: [
@@ -29,6 +29,20 @@ export const CHANGELOG: ChangelogEntry[] = [
         "The OKI agent in xReels keeps the interface language even if you send a link, @handle or email",
         "Analyze an account now starts with a quick public breakdown: connecting Instagram is optional",
         "If the connection drops, chat shows a clear error and a Try again button",
+      ],
+    },
+  },
+  {
+    version: "1.576",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "Распаковка начинается с вопроса, для чего ты ведёшь блог: продажи, личный бренд или для себя",
+        "Если цель не про продажи, вопросы про клиентов и цену не задаём, а уточнение больше не уходит в сторону от текущего вопроса",
+      ],
+      en: [
+        "Unpacking now starts by asking why you run your blog: sales, a personal brand, or for yourself",
+        "If the goal is not sales, we skip client and price questions, and a follow-up stays on the current question",
       ],
     },
   },
