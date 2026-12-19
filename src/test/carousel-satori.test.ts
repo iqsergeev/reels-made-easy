@@ -137,17 +137,15 @@ describe("carousel server PNG renderer", () => {
     expect(isSafeBackgroundUrl("https://10.0.0.1/internal.png")).toBe(false);
   }, 15_000);
 
-  it("renders all 8 curated carousel presets (cover, content, cta) to valid 1080x1350 PNGs", async () => {
-    expect(CAROUSEL_PRESETS).toHaveLength(8);
+  it("renders all 6 minimalist photo carousel presets (cover, content, cta) to valid 1080x1350 PNGs", async () => {
+    expect(CAROUSEL_PRESETS).toHaveLength(6);
     expect(CAROUSEL_PRESET_IDS).toEqual([
       "editorial",
-      "swiss",
-      "minimal-light",
-      "noir",
-      "mesh-gradient",
-      "photo-story",
-      "bold-poster",
-      "bento",
+      "clean-frame",
+      "dark-glass",
+      "split-story",
+      "polaroid",
+      "magazine",
     ]);
 
     for (const preset of CAROUSEL_PRESETS) {

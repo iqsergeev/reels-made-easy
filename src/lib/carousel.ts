@@ -3,8 +3,8 @@
  * Документ карусели хранится в generated_content (kind = carousel, params.carousel - JSON), миграция не нужна.
  */
 import { sanitizeDashes } from "./hook-text";
-import { isCarouselPresetId, type CarouselPresetId } from "./carousel-presets";
-export { CAROUSEL_PRESET_IDS, CAROUSEL_PRESETS, isCarouselPresetId, getCarouselPreset, type CarouselPresetId, type CarouselPresetMeta } from "./carousel-presets";
+import { normalizeCarouselPresetId, type CarouselPresetId } from "./carousel-presets";
+export { CAROUSEL_PRESET_IDS, CAROUSEL_PRESETS, isCarouselPresetId, normalizeCarouselPresetId, getCarouselPreset, type CarouselPresetId, type CarouselPresetMeta } from "./carousel-presets";
 
 export type AlignV = "top" | "center" | "bottom";
 export type AlignH = "left" | "center" | "right";
@@ -131,7 +131,7 @@ export function normalizeDoc(raw: unknown): CarouselDoc | null {
     caption: clip(r["caption"], 2200),
     palette,
     font,
-    ...(isCarouselPresetId(r["preset"]) ? { preset: r["preset"] } : {}),
+    ...(normalizeCarouselPresetId(r["preset"]) ? { preset: normalizeCarouselPresetId(r["preset"]) } : {}),
     format: r["format"] === "ai" ? "ai" : "designer",
     bgIds: Array.isArray(r["bgIds"])
       ? r["bgIds"].slice(0, SLIDES_MAX).map((x) => (typeof x === "string" && /^[0-9a-f-]{36}$/i.test(x) ? x : ""))
