@@ -1536,6 +1536,13 @@ export const en: CabinetDict = {
     createLead: "Pick a type - an editor opens.",
     backToKinds: "Back to types",
     statusReady: "Ready",
+    readyToPublish: "Ready to publish",
+    createButton: "Create",
+    captionLabel: "Caption",
+    hashtagsLabel: "Hashtags",
+    editSlides: "Open slides",
+    downloadArchive: "Download archive",
+    slidesCount: (n: number) => n + " slides",
     kinds: {
       teleprompter: { title: "Teleprompter", body: "Read a script one cue at a time at your own pace." },
       expert: { title: "Expert video", body: "Your avatar talks on screen - a reel with no filming." },

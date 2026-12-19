@@ -358,9 +358,9 @@ export function AutopostCalendar({
             tone={captionTone}
             {...(onCaptionSaved ? { onSaved: onCaptionSaved } : {})}
             {...(onDeleteReel ? { onDelete: onDeleteReel } : {})}
-            {...(connected && mode !== "library" ? { connected } : {})}
-            {...(onPublish && mode !== "library" ? { onPublish } : {})}
-            {...(music && mode !== "library" ? { music } : {})}
+            {...(connected ? { connected } : {})}
+            {...(onPublish ? { onPublish } : {})}
+            {...(music ? { music } : {})}
             {...(mode !== "library"
               ? {
                   footer: (

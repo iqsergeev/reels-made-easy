@@ -1528,6 +1528,13 @@ export const ru = {
     createLead: "Выбери вид - откроется редактор.",
     backToKinds: "Назад к выбору вида",
     statusReady: "Готово",
+    readyToPublish: "Готово к выходу",
+    createButton: "Создать",
+    captionLabel: "Описание",
+    hashtagsLabel: "Хештеги",
+    editSlides: "Открыть слайды",
+    downloadArchive: "Скачать архив",
+    slidesCount: (n: number) => n + " сл.",
     kinds: {
       teleprompter: { title: "Телесуфлёр", body: "Читай свой сценарий по фразам в удобном темпе." },
       expert: { title: "Экспертное видео", body: "Твой аватар говорит с экрана - ролик без съёмки." },
