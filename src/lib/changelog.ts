@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.527",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "Шаблоны видео стали высокими вертикальными карточками 9:16 - при наведении видео видно целиком",
+        "По клику на шаблон открывается окно с полным промптом, форматом с размерами и длительностью - жми «Использовать шаблон»",
+      ],
+      en: [
+        "Video templates are now tall 9:16 cards - the video plays unobstructed on hover",
+        "Clicking a template opens a preview with the full prompt, format with dimensions and duration - hit «Use template»",
+      ],
+    },
+  },
+  {
     version: "1.526",
     date: "2026-12-19",
     bullets: {
