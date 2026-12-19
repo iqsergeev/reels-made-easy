@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.531",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["Добавил 10 новых видео-шаблонов с мужчинами и машинами и 8 трендовых шаблонов 2026 для картинок"],
+      en: ["Added 10 new video templates with men and cars and 8 trending 2026 image templates"],
+    },
+  },
+  {
     version: "1.530",
     date: "2026-12-19",
     bullets: {
