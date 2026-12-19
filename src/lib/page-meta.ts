@@ -188,7 +188,7 @@ export function homeJsonLd(lang: Lang) {
         name: "xReels",
         alternateName: ["икс рилс"],
         url: SITE_ORIGIN,
-        logo: `${SITE_ORIGIN}/favicon-512.png?v=338`,
+        logo: `${SITE_ORIGIN}/favicon-512.png?v=339`,
       },
       {
         "@type": "WebSite",
