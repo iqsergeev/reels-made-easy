@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.556",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["Яппинг: кнопка «Сценарий на день» - 3-5 роликов с темами, хуками и таймингом, правка карточек и отправка в суфлёр"],
+      en: ["Yapping: the Daily scripts button - 3-5 reels with topics, hooks and timing, editable cards and one tap to the teleprompter"],
+    },
+  },
+  {
     version: "1.555",
     date: "2026-12-19",
     bullets: {
