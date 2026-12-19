@@ -33,6 +33,7 @@ import {
   useCarouselBackgrounds,
 } from "./CarouselParts";
 import { CONFIRMED_AUTHOR_SOURCE, ProductionAuthorPicker } from "./ProductionAuthorPicker";
+import { CarouselPublishDialog } from "./CarouselPublishDialog";
 import { selectedProductionAccount } from "@/lib/production-author-copy";
 import { accountHandle, type ChatAccount } from "@/lib/chat-account";
 import { useLang } from "@/lib/i18n";
@@ -134,6 +135,8 @@ export function CarouselEditor({
   const [previewPngIdx, setPreviewPngIdx] = useState<number | null>(null);
   const [aspect, setAspect] = useState<CarouselAspect>("4:5");
   const [exportingPng, setExportingPng] = useState(false);
+  const [publishOpen, setPublishOpen] = useState(false);
+  const [publishParams, setPublishParams] = useState<Record<string, unknown>>({});
   const endRef = useRef<HTMLDivElement>(null);
   /** Фоны от нейросети: подписка или админ (проверка ещё раз на сервере при запуске). null - ещё не знаем. */
   const [aiAllowed, setAiAllowed] = useState<boolean | null>(null);
@@ -653,6 +656,17 @@ export function CarouselEditor({
             >
               {exportingPng ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <FolderDown className="size-4" aria-hidden="true" />} Архив PNG
             </button>
+            {savedId ? (
+              <button
+                type="button"
+                className={primary}
+                disabled={bgPending}
+                onClick={() => setPublishOpen(true)}
+                data-testid="carousel-publish-btn"
+              >
+                <Send className="size-4" aria-hidden="true" /> Опубликовать
+              </button>
+            ) : null}
             <button type="button" className={ghost} disabled={bgPending} onClick={() => void runExport("pdf", doc, 0, bgs)} data-testid="carousel-pdf">
               <FileDown className="size-4" aria-hidden="true" /> Сохранить PDF
             </button>
@@ -684,6 +698,17 @@ export function CarouselEditor({
             aspect={aspect}
             onClose={() => setPreviewPngIdx(null)}
           />
+          {savedId ? (
+            <CarouselPublishDialog
+              open={publishOpen}
+              contentId={savedId}
+              doc={doc}
+              params={publishParams}
+              aspect={aspect}
+              onClose={() => setPublishOpen(false)}
+              onPublished={(next) => setPublishParams(next)}
+            />
+          ) : null}
         </>
       )}
     </section>

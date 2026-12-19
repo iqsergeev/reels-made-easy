@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Download, EyeOff, Eye, Film, Image as ImageIcon, Images, Layers, UserRound } from "lucide-react";
+import { Download, EyeOff, Eye, Film, Image as ImageIcon, Images, Layers, Send, UserRound } from "lucide-react";
 import type { ContentFilter } from "@/lib/content-models";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
@@ -12,6 +12,8 @@ import { listGeneratedContent, scheduleGeneratedContent, setGeneratedHidden, upd
 import { rescheduleCalendarReel } from "@/lib/calendar-reel.functions";
 import { GENERATED_PLAN_KEY, generatedPlannedAt, mskDateKey } from "@/lib/mediaplan-send";
 import { ToMediaplanButton, ToMediaplanDialog, toMediaplanCopy } from "./ToMediaplan";
+import { CarouselPublishDialog } from "./CarouselPublishDialog";
+import { carouselPublishStatusLabel, readCarouselPublishMeta } from "@/lib/carousel-publish";
 import type { LibraryFilter } from "@/lib/mediaplan";
 import { LibraryGrid, isReelReadyToPublish } from "./LibraryGrid";
 import { ContentItemDrawer, type DrawerStatusTone } from "./ContentItemDrawer";
@@ -76,6 +78,7 @@ export function MyContent({
   const [editSlide, setEditSlide] = useState<number | null>(null);
   /** «В медиаплан»: что сейчас ставим в план (готовый контент или ролик). */
   const [planTarget, setPlanTarget] = useState<{ type: "gen"; item: GeneratedItem } | { type: "reel"; item: CabinetCalendarItem } | null>(null);
+  const [publishTarget, setPublishTarget] = useState<GeneratedItem | null>(null);
   /** Слоты роликов, поставленные отсюда, - сразу видны без перезагрузки. */
   const [reelPlan, setReelPlan] = useState<ReadonlyMap<string, string>>(() => new Map());
 
@@ -233,6 +236,7 @@ export function MyContent({
     const cdoc = carouselOf(g);
     const ready = isGenReady(g);
     const planned = ready ? generatedPlannedAt(g.params) : null;
+    const carouselPub = cdoc ? readCarouselPublishMeta(g.params) : null;
     const tone = genTone(g);
     const title = cdoc ? cdoc.slides[0]?.title || g.prompt || c.typeCarousel : g.prompt || modelLabel(g);
     const subline = cdoc
@@ -289,7 +293,7 @@ export function MyContent({
               data-testid={planned ? "content-card-planned" : "content-card-status"}
             >
               <span className={cn("size-1.5 shrink-0 rounded-full", dotClass(tone))} aria-hidden="true" />
-              <span className="truncate">{planned ? planCopy.planned : ready ? c.statusReady : statusText(g)}</span>
+              <span className="truncate">{carouselPub && carouselPub.status !== "none" ? carouselPublishStatusLabel(carouselPub.status, t.locale) : planned ? planCopy.planned : ready ? c.statusReady : statusText(g)}</span>
             </span>
           </span>
 
@@ -300,7 +304,30 @@ export function MyContent({
         </button>
 
         {ready && !g.hidden ? (
-          <ToMediaplanButton plannedAt={planned} locale={t.locale} onClick={() => setPlanTarget({ type: "gen", item: g })} />
+          <div className="flex flex-col gap-1.5">
+            <ToMediaplanButton plannedAt={planned} locale={t.locale} onClick={() => setPlanTarget({ type: "gen", item: g })} />
+            {cdoc ? (
+              <button
+                type="button"
+                onClick={() => setPublishTarget(g)}
+                data-testid="content-card-publish-carousel"
+                className="inline-flex h-8 w-full min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border bg-card px-3 text-[12px] font-semibold text-foreground transition-colors hover:bg-muted"
+              >
+                <Send className="size-3 shrink-0" aria-hidden="true" />
+                <span className="truncate">
+                  {carouselPub?.status === "published"
+                    ? carouselPublishStatusLabel("published", t.locale)
+                    : carouselPub?.status === "failed"
+                      ? t.locale.startsWith("en")
+                        ? "Retry publish"
+                        : "Повторить публикацию"
+                      : t.locale.startsWith("en")
+                        ? "Publish"
+                        : "Опубликовать"}
+                </span>
+              </button>
+            ) : null}
+          </div>
         ) : null}
 
         {!cdoc && g.url ? (
@@ -456,6 +483,23 @@ export function MyContent({
         </ul>
       )}
 
+      {publishTarget && carouselOf(publishTarget) ? (
+        <CarouselPublishDialog
+          open={true}
+          contentId={publishTarget.id}
+          doc={carouselOf(publishTarget)!}
+          params={publishTarget.params}
+          locale={t.locale}
+          onClose={() => setPublishTarget(null)}
+          onPublished={(nextParams) => {
+            const updated: GeneratedItem = { ...publishTarget, params: nextParams as GeneratedItem["params"] };
+            setGenerated((list) => list.map((item) => (item.id === updated.id ? updated : item)));
+            setPublishTarget(updated);
+            if (open?.id === updated.id) setOpen(updated);
+          }}
+        />
+      ) : null}
+
       <ToMediaplanDialog
         open={planTarget !== null}
         plannedAt={planTargetAt}
@@ -555,6 +599,15 @@ export function MyContent({
                 >
                   <Layers className="size-4" aria-hidden="true" />
                   {c.editSlides}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPublishTarget(open)}
+                  data-testid="content-detail-publish-carousel"
+                  className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-border bg-[#2E2E2E] px-4 text-[13.5px] font-semibold text-foreground transition-colors hover:bg-[#3a3a3a]"
+                >
+                  <Send className="size-4" aria-hidden="true" />
+                  {t.locale.startsWith("en") ? "Publish carousel" : "Опубликовать карусель"}
                 </button>
                 <div className="grid grid-cols-2 gap-2">
                   <button
