@@ -22,8 +22,10 @@ import {
   nicheFromAuthor,
   parseAuthorProfile,
   parseCurrent,
+  presentCurrentQuestion,
   parseScenarios,
   parseTopics,
+  unpackQuestionLang,
   shouldSeedInterviewQuestion,
   stageProgress,
   topicById,
@@ -103,7 +105,7 @@ export async function buildState(userId: string): Promise<AuthorUnpackResult> {
       canFull: true,
       status: "interview",
       current: null,
-      progress: { done: 0, total: 8 },
+      progress: { done: 0, total: 7 },
       history: [],
       profile: null,
       confirmed: false,
@@ -122,17 +124,22 @@ export async function buildState(userId: string): Promise<AuthorUnpackResult> {
   const batch = Array.isArray(row?.batch) ? (row?.batch as string[]) : [];
   const stage = row?.stage === "deep" ? "deep" : "quick";
   const status = row?.status ?? "interview";
-  const current = parseCurrent(row?.current);
+  const stored = parseCurrent(row?.current);
   const profile = parseAuthorProfile(row?.profile);
   const scenarios = parseScenarios(row?.scenarios);
   const plan = await s.loadExpressPlan(userId);
   const goal = goalFromAnswers(answers);
+  const express = isExpressMode(stage, batch);
+  const current =
+    stored && status === "interview"
+      ? presentCurrentQuestion(stored, unpackQuestionLang(stored.text), express, goal)
+      : stored;
   return {
     ok: true,
     available: true,
     started: Boolean(row),
     stage,
-    mode: isExpressMode(stage, batch) ? "express" : "full",
+    mode: express ? "express" : "full",
     draft: Boolean(profile?.draft),
     expressLimit: plan.limit,
     canFull: plan.canFull,
@@ -345,12 +352,23 @@ export const answerAuthorUnpack = createServerFn({ method: "POST" })
       const res = await s.loadAuthorRow(context.userId);
       const row = res?.row;
       if (!row || row.status !== "interview") return await buildState(context.userId);
-      const current = parseCurrent(row.current);
-      if (!current) return await buildState(context.userId);
-      const topic = topicById(current.topic);
-      if (!topic) return await buildState(context.userId);
+      const stored = parseCurrent(row.current);
+      if (!stored) return await buildState(context.userId);
       const topics = parseTopics(row.topics);
       const batch = Array.isArray(row.batch) ? (row.batch as string[]) : [];
+      const stageEarly = row.stage === "deep" ? "deep" : "quick";
+      const answersPreview = await s.loadAnswers(context.userId);
+      const current = presentCurrentQuestion(
+        stored,
+        data.lang,
+        isExpressMode(stageEarly, batch),
+        goalFromAnswers(answersPreview),
+      );
+      if (current.text !== stored.text) {
+        await s.saveAuthorRow(context.userId, { current });
+      }
+      const topic = topicById(current.topic);
+      if (!topic) return await buildState(context.userId);
       const stage = row.stage === "deep" ? "deep" : "quick";
       // Экспресс на бесплатном тарифе - максимум 5 вопросов: дальше интервью заканчивается, лимит проверяется здесь.
       const expressLimit = isExpressMode(stage, batch)
