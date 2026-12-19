@@ -75,6 +75,8 @@ import { readOkiVoiceLevel } from "@/lib/oki-voice-session";
 import { OKI_NEW_CHAT_EVENT } from "./OkiVoiceBar";
 import { OKI_CHAT_VOICE_UI } from "@/lib/oki-chat-voice-ui";
 import { ChatMicButton, cancelChatMic } from "./ChatMicButton";
+import { canOkiVoice, okiVoiceLockHint } from "@/lib/oki-voice-access";
+import { remainingBackingsLabel } from "./OkiFreeStart";
 import { cancelVoiceDictation } from "./VoiceDictationButton";
 import { getAuthorUnpackBrief } from "@/lib/author-unpack.functions";
 import { OKI_AVATAR } from "@/lib/author-unpack";
@@ -322,6 +324,8 @@ export function AssistantChat({
   initialTurns,
   initialProactive,
   plan,
+  admin = false,
+  demoRemaining,
   socialAccounts,
   podlozhkaApi,
 }: {
@@ -340,6 +344,9 @@ export function AssistantChat({
   initialProactive?: ChatProactiveState;
   /** Тариф используется в подсказках после ответа OKI. */
   plan?: "active" | "demo" | undefined;
+  /** Владелец: голос как у платной подписки. */
+  admin?: boolean | undefined;
+  demoRemaining?: number | undefined;
   /** Подключённые аккаунты соцсетей - для переключателя аккаунта в шапке «Чата». */
   socialAccounts?: ChatAccount[] | undefined;
   /** Тесты и макет: подмена сети флоу «Подложки». */
@@ -1483,6 +1490,8 @@ export function AssistantChat({
             })
           }
           disabled={busy}
+          locked={plan === "demo" && !canOkiVoice({ active: false, admin })}
+          lockHint={okiVoiceLockHint(lang === "en" ? "en" : "ru")}
           className={cn("chat-icon-btn !bg-transparent", start ? "!size-11" : "!size-10")}
         />
         <button
@@ -1593,10 +1602,26 @@ export function AssistantChat({
             >
               <h1 id="assistant-focused-start-title" className="flex items-center justify-center gap-2.5 text-balance font-display text-[28px] font-semibold leading-tight tracking-tight sm:text-[38px]">
                 <span aria-hidden="true" className="shrink-0">
-                  <OkiFace state={pillState} size={30} testId="assistant-start-face" pulse="live" levelSource={readOkiVoiceLevel} />
+                  <OkiFace state={pillState} size={plan === "demo" && !admin ? 48 : 30} testId="assistant-start-face" pulse="live" levelSource={readOkiVoiceLevel} />
                 </span>
                 {S.focusedGreeting}
               </h1>
+              {plan === "demo" && !admin && (
+                <div className="w-full space-y-3 text-left" data-testid="oki-free-chat-start">
+                  <p className="text-center text-[14px] leading-relaxed text-muted-foreground">
+                    Помогу собрать ролики из твоих коротких видео. На бесплатной версии открыты «Подложка + хук» и экспресс-распаковка.
+                  </p>
+                  {typeof demoRemaining === "number" && (
+                    <p className="mx-auto inline-flex rounded-full bg-[var(--pill)] px-3 py-1 text-[13px] font-medium" data-testid="oki-free-remaining">
+                      {remainingBackingsLabel(demoRemaining)}
+                    </p>
+                  )}
+                  <OkiSalesCard
+                    point={demoRemaining === 0 ? "limit" : "free-start"}
+                    onOpenSubscription={() => (onPickSubscription ? onPickSubscription() : onOpenSection?.("subscription"))}
+                  />
+                </div>
+              )}
               {composer(true)}
               <div className="flex flex-wrap justify-center gap-2" role="group" aria-label={S.startersLabel} data-testid="assistant-start-chips">
                 <button
@@ -1724,6 +1749,11 @@ export function AssistantChat({
                           autoPlayToken={turn.id}
                           typed={typedIds.has(turn.id)}
                         >
+                          {plan === "demo" && !admin && typeof demoRemaining === "number" && (
+                            <span className="mb-1 block text-[12px] text-muted-foreground" data-testid="oki-reply-remaining">
+                              {remainingBackingsLabel(demoRemaining)}
+                            </span>
+                          )}
                           <ChatSectionText
                             text={
                               turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text

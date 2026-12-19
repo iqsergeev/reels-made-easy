@@ -24,6 +24,8 @@ export const transcribeOkiSpeech = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data, context }): Promise<{ ok: true; text: string; timing?: Record<string, number> } | { ok: false; error: string }> => {
+    const { userCanOkiVoice } = await import("./oki-voice-access.server");
+    if (!(await userCanOkiVoice(context.userId))) return { ok: false, error: "subscription" };
     const { runOkiStt } = await import("./oki-voice.server");
     let bytes: Uint8Array;
     try {

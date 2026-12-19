@@ -1,5 +1,5 @@
 import { PlanErrorNote } from "./PlanLimitCard";
-import { prepareBackingFile } from "@/lib/backing-trim";
+import { prepareBackingFile, splitBackingFile, splitResultText } from "@/lib/backing-trim";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -144,18 +144,28 @@ export function StartStep({
     return { file, id: crypto.randomUUID(), status: "queued", contentType, size: file.size, loaded: 0 };
   }
 
-  function addFiles(fileList: FileList | File[] | null | undefined) {
+  async function addFiles(fileList: FileList | File[] | null | undefined) {
     const typed = typedFiles(fileList);
     if (!typed) return;
+    const expanded: { file: File; contentType: string }[] = [];
+    for (const item of typed) {
+      if (isImageType(item.contentType)) {
+        expanded.push(item);
+        continue;
+      }
+      const split = await splitBackingFile(item.file, demoRemaining == null ? {} : { maxParts: demoRemaining });
+      if (split.split) setError(splitResultText(split, lang === "en" ? "en" : "ru"));
+      for (const file of split.files) expanded.push({ file, contentType: item.contentType });
+    }
     setFiles((current) => {
       const known = new Set(
         current.map(({ file }) => `${file.name}:${file.size}:${file.lastModified}`),
       );
-      const next = typed.filter(
+      const next = expanded.filter(
         ({ file }) => !known.has(`${file.name}:${file.size}:${file.lastModified}`),
       );
       const { accepted, message } = applyPickLimit(next, current.length, limits, lang);
-      setError(message);
+      if (message) setError(message);
       return [...current, ...accepted.map(toItem)];
     });
   }
@@ -211,7 +221,7 @@ export function StartStep({
         let upload = uploads.current.get(item.id);
         if (!upload) {
           let lastPercent = -1;
-          // Подложка длиннее 10 секунд - грузим первые 10 (src/lib/backing-trim.ts). Фото не трогаем.
+          // Длинные ролики уже разрезаны на куски до 15 секунд. Фото не трогаем.
           const prepared = isImageType(item.contentType) ? null : await prepareBackingFile(item.file);
           const file = prepared?.trimmed ? prepared.file : item.file;
           if (file !== item.file) updateFile(item.id, { file, size: file.size });

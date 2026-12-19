@@ -30,13 +30,17 @@ const realDeps: OkiGateDeps = {
 };
 
 /** null - OKI можно отвечать через модель; иначе - причина отказа (модель не вызывается). */
-export async function checkOkiAccess(userId: string, deps: OkiGateDeps = realDeps): Promise<OkiAccessBlock | null> {
+export async function checkOkiAccess(
+  userId: string,
+  deps: OkiGateDeps = realDeps,
+  voice = false,
+): Promise<OkiAccessBlock | null> {
   const enabled = deps.enabled ?? OKI_PAYWALL_ENABLED;
   if (!enabled) return null;
   // Сначала ключ: без него отвечать нечем ни платным, ни владельцу.
-  if (!deps.isConfigured()) return decideOkiBlock({ enabled, paid: false, admin: false, configured: false });
+  if (!deps.isConfigured()) return decideOkiBlock({ enabled, paid: false, admin: false, configured: false, voice });
   const admin = await deps.isAdmin(userId);
   if (admin) return null;
   const paid = await deps.isPaid(userId);
-  return decideOkiBlock({ enabled, paid, admin, configured: true });
+  return decideOkiBlock({ enabled, paid, admin, configured: true, voice });
 }

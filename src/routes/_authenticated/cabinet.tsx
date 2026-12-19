@@ -3310,6 +3310,9 @@ function CabinetPage() {
                             waiting={workshopWaitingCount}
                             legacyAccess={legacyProductionAccess}
                             yapingAccess={yapingAccess}
+                            freeRemaining={plan === "active" || shown.admin ? undefined : demoRemaining}
+                            basicPlan={plan === "active" && !legacyProductionAccess && !shown.admin}
+                            onOpenPlan={() => openProfile("plan")}
                             onPickKind={(kind: ProductionKind) => {
                               if ((kind === "backing" || isEditorKind(kind)) && isProductionKindOpen(kind, legacyProductionAccess, yapingAccess)) {
                                 setPendingTemplate(null);
@@ -3471,7 +3474,7 @@ function CabinetPage() {
                         <WorkshopDrafts
                           key={userIdRef.current ?? "loading"}
                           nativeWizard={{ ownerId: userIdRef.current ?? "", show: productionView === "backing" && effectiveStudioKind === "regular" }}
-                          nativeBackingsSlot={<SharedBackings store={backingStore} className="mb-0" wizard />}
+                          nativeBackingsSlot={<SharedBackings store={backingStore} className="mb-0" wizard remainingParts={plan === "active" || shown.admin ? undefined : demoRemaining} />}
                           authorAccounts={socialAccounts}
                           focusDraft={workshopDraftFocus?.userId === userIdRef.current ? workshopDraftFocus : null}
                           onFocusDraftClose={() => setWorkshopDraftFocus(null)}
@@ -3480,7 +3483,7 @@ function CabinetPage() {
                           autoAccept={autopilotFlags.acceptBackings}
                           demoRemaining={plan === "active" ? undefined : demoRemaining}
                           backings={backingStore.backings}
-                          backingsSlot={<SharedBackings store={backingStore} className="mb-0" />}
+                          backingsSlot={<SharedBackings store={backingStore} className="mb-0" remainingParts={plan === "active" || shown.admin ? undefined : demoRemaining} />}
                           selected={backingStore.selected}
                           useAllBackings={backingStore.useAllBackings}
                           onUseAllBackings={backingStore.setUseAllBackings}
@@ -3573,7 +3576,7 @@ function CabinetPage() {
                         loaded &&
                         !studioGated &&
                         screen === "start" &&
-                        locked && <DemoPaywall onOpenPlan={() => openProfile("plan")} />}
+                        locked && <DemoPaywall remaining={demoRemaining} onOpenPlan={() => openProfile("plan")} />}
 
                       {effectiveStudioKind === "regular" &&
                         loaded &&
@@ -3832,6 +3835,8 @@ function CabinetPage() {
                           onPickSubscription={openSubscriptionOverlay}
                           onOpenCalendarDay={openCalendarDay}
                           plan={plan === "active" ? "active" : "demo"}
+                          admin={Boolean(shown.admin)}
+                          demoRemaining={plan === "active" || shown.admin ? undefined : demoRemaining}
                           socialAccounts={socialAccounts}
                         /></Suspense>
                       )}

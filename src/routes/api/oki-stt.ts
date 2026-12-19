@@ -14,6 +14,8 @@ export const Route = createFileRoute("/api/oki-stt")({
         if (!(await isOkiVoiceAvailable())) return Response.json({ ok: false, error: "unavailable" }, { status: 503 });
         const auth = await authorizeOkiVoiceRequest(request);
         if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
+        const { userCanOkiVoice } = await import("@/lib/oki-voice-access.server");
+        if (!(await userCanOkiVoice(auth.userId))) return Response.json({ ok: false, error: "subscription" }, { status: 403 });
         const declared = Number(request.headers.get("content-length") ?? 0);
         if (declared > OKI_STT_AUDIO_MAX_BYTES) return Response.json({ ok: false, error: "audio" }, { status: 413 });
         let bytes: Uint8Array;

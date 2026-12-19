@@ -54,10 +54,12 @@ export function decideOkiBlock(p: {
   paid: boolean;
   admin: boolean;
   configured: boolean;
+  voice?: boolean;
 }): OkiAccessBlock | null {
   if (!p.enabled) return null;
   if (!p.configured) return "not_configured";
   if (p.admin) return null;
-  if (!p.paid) return "subscription";
+  // Голос без подписки закрыт. Текст на бесплатной версии открыт.
+  if (!p.paid && p.voice) return "subscription";
   return null;
 }

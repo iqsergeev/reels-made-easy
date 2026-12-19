@@ -42,7 +42,7 @@ const ctx: SalesContext = {
   reels: 0,
 };
 const T0 = 1_800_000_000_000;
-const POINTS: SalesPoint[] = ["profile", "scenarios", "chat", "limit"];
+const POINTS: SalesPoint[] = ["profile", "scenarios", "chat", "limit", "free-start"];
 
 afterEach(() => {
   cleanup();
@@ -80,10 +80,11 @@ describe("мягкая продажа OKI: тексты", () => {
       expect(text).not.toContain(OKI_PRICE);
       expect(text).not.toMatch(/\bвы\b|оформи/i);
       expect(text).toMatch(/\?$/);
-      if (point !== "limit") {
+      if (point !== "limit" && point !== "free-start") {
         expect(text).toContain("Смотри, что я");
         expect(text).toContain("Базовый");
       }
+      if (point === "free-start") expect(text).toContain("Базовый");
     }
   });
 
@@ -97,6 +98,7 @@ describe("мягкая продажа OKI: тексты", () => {
     const text = salesDetails(ctx);
     expect(text).toContain("бесплатны и остаются с тобой");
     expect(text).toContain(OKI_PRICE);
+    expect(text).toContain("4 990 ₽");
     expect(text).toContain(ctx.hook);
     expect(text).toMatch(/Яппинг/);
     expect(text).toMatch(/Оплата пока не открыта/);

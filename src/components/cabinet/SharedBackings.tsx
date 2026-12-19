@@ -26,7 +26,7 @@ import {
   type ReachBacking,
 } from "@/lib/reach-section.functions";
 import { funnelBackingPath } from "@/lib/funnel-clean";
-import { isShortBacking, prepareBackingFile } from "@/lib/backing-trim";
+import { isShortBacking, prepareBackingFile, splitBackingFile, splitProgressText, splitResultText } from "@/lib/backing-trim";
 import { BackingExamples } from "./BackingExamples";
 import { type AutopilotPanelState } from "./AutopilotPanel";
 import { AutopilotStatusIndicator } from "./AutopilotStatusIndicator";
@@ -308,7 +308,7 @@ export function useBackingLibrary(enabled: boolean, opts?: { lang?: "ru" | "en" 
         userId.current = session.session?.user.id ?? null;
       }
       if (!userId.current) throw new Error("No session");
-      // Длиннее 10 секунд - грузим только первые 10 (src/lib/backing-trim.ts).
+      // Длиннее 15 секунд режем на куски; этот вызов грузит первый кусок, остальные ставит экран загрузки.
       const prepared = await prepareBackingFile(original);
       const file = prepared.file;
       const contentType = videoContentType(file) ?? "video/mp4";
@@ -441,6 +441,8 @@ type ViewProps = {
   wizard?: boolean | undefined;
   /** Тумблер «Сделать со всеми подложками» включён: все подложки отмечены, ручной выбор закрыт. */
   useAll?: boolean | undefined;
+  /** Сколько ещё подложек можно сохранить. Нет числа - без лимита. */
+  remainingParts?: number | undefined;
 };
 
 type LocalUpload = {
@@ -475,6 +477,7 @@ export function SharedBackingsView({
   hideUpload = false,
   useAll = false,
   wizard = false,
+  remainingParts,
 }: ViewProps) {
   const t = useT();
   const { lang } = useLang();
@@ -571,7 +574,27 @@ export function SharedBackingsView({
       setError([...messages, t.backings.broken(broken.map((f) => f.name).join(", "))].join(" "));
     }
     if (!videos.length) return;
-    const incoming: LocalUpload[] = videos.map((file) => ({
+    const expanded: File[] = [];
+    for (const file of videos) {
+      setNotice(splitProgressText({ current: 0, total: 1, kept: 0, skipped: 0 }, lang === "en" ? "en" : "ru"));
+      const split = await splitBackingFile(file, remainingParts == null ? {} : { maxParts: remainingParts });
+      if (split.split) {
+        setNotice(
+          splitProgressText(
+            { current: split.kept, total: split.planned, kept: split.kept, skipped: split.skipped },
+            lang === "en" ? "en" : "ru",
+          ) + " " + splitResultText(split, lang === "en" ? "en" : "ru"),
+        );
+      } else {
+        setNotice(null);
+      }
+      expanded.push(...split.files);
+    }
+    if (!expanded.length) {
+      setError(lang === "en" ? "No free backgrounds left." : "Бесплатные подложки закончились.");
+      return;
+    }
+    const incoming: LocalUpload[] = expanded.map((file) => ({
       id: crypto.randomUUID(),
       file,
       name: file.name,
@@ -1120,6 +1143,7 @@ export function SharedBackings({
   autopilot,
   hideUpload = false,
   wizard = false,
+  remainingParts,
 }: {
   store: BackingLibrary;
   className?: string | undefined;
@@ -1127,6 +1151,7 @@ export function SharedBackings({
   autopilot?: (AutopilotPanelState & { onOpen: () => void }) | undefined;
   hideUpload?: boolean | undefined;
   wizard?: boolean | undefined;
+  remainingParts?: number | undefined;
 }) {
   const t = useT();
   const view = (
@@ -1145,6 +1170,7 @@ export function SharedBackings({
       autopilot={autopilot}
       hideUpload={hideUpload}
       wizard={wizard}
+      remainingParts={remainingParts}
       useAll={store.useAllBackings}
     />
   );

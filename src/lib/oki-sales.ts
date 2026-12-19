@@ -16,7 +16,7 @@ import { sanitizeDashes } from "./hook-text";
 import { LAUNCH_SUBSCRIPTION_RUB } from "./production-launch";
 export const OKI_PRICE = LAUNCH_SUBSCRIPTION_RUB.backings;
 
-export type SalesPoint = "profile" | "scenarios" | "chat" | "limit";
+export type SalesPoint = "profile" | "scenarios" | "chat" | "limit" | "free-start";
 
 /** Что нужно знать о человеке, чтобы сказать про платное лично ему. */
 export type SalesContext = {
@@ -197,6 +197,9 @@ export function salesTeaser(point: SalesPoint, c: SalesContext, lang: Lang = "ru
   if (point === "limit") return lang === "en"
     ? "Your free backing-video limit is used up. Your work stays with you. Want to see what Basic includes?"
     : "Бесплатный лимит подложек исчерпан. Всё, что ты сделал, сохранено. Рассказать, что входит в «Базовый»?";
+  if (point === "free-start") return lang === "en"
+    ? "I can help you start with backing clips and a short knowledge base about you. Want to see what Basic and the full package add?"
+    : "Могу помочь начать с подложек и короткой базы знаний о тебе. Рассказать, что открывают «Базовый» и полный пакет?";
   if (lang === "en") return `Here's what I've already done: I ${made}. Want to see what Basic adds for backing videos and Yapping?`;
   const profile = point === "profile" && c.summary ? `${c.summary}. ` : "";
   const theme = c.pain ? ` про «${c.pain}»` : "";
@@ -207,7 +210,7 @@ export function salesDetails(c: SalesContext, lang: Lang = "ru"): string {
   if (lang === "en")
     return "Basic: Reels from your footage, account analysis, hooks, scripts and Yapping with a teleprompter and front-camera recording. The price will be available at launch. Sales are not open yet.";
   const example = c.hook ? ` Например, «${c.hook}» можно использовать в ролике из своей подложки.` : "";
-  return `База знаний о тебе, профиль и сценарии бесплатны и остаются с тобой. «Базовый» (${OKI_PRICE} в месяц): Reels из своих подложек, разбор аккаунта, хуки, сценарии и Яппинг с телесуфлёром и записью на фронтальную камеру. Оплата пока не открыта.${example}`;
+  return `База знаний о тебе, профиль и сценарии бесплатны и остаются с тобой. «Базовый» (${OKI_PRICE} в месяц): Reels из своих подложек, разбор аккаунта, хуки, сценарии и Яппинг с телесуфлёром и записью на фронтальную камеру. Полный пакет - ${LAUNCH_SUBSCRIPTION_RUB.full} в месяц. Оплата пока не открыта.${example}`;
 }
 
 export function salesLater(lang: Lang = "ru"): string {
@@ -241,7 +244,7 @@ export function salesStorageKey(userId: string): string {
   return `xreels:oki-sales:${userId}`;
 }
 
-const POINTS: SalesPoint[] = ["profile", "scenarios", "chat", "limit"];
+const POINTS: SalesPoint[] = ["profile", "scenarios", "chat", "limit", "free-start"];
 
 export function parseSalesMemory(raw: string | null | undefined): SalesMemory {
   if (!raw) return EMPTY_SALES_MEMORY;
@@ -274,7 +277,7 @@ export function parseSalesMemory(raw: string | null | undefined): SalesMemory {
  */
 export function canShowSales(c: SalesContext, mem: SalesMemory, point: SalesPoint, now: number): boolean {
   if (!c.known || c.paid) return false;
-  if (point === "limit") return true;
+  if (point === "limit" || point === "free-start") return true;
   if (!hasSalesResult(c)) return false;
   if (now < mem.snoozeUntil) return false;
   return !mem.lastShownAt || now - mem.lastShownAt >= SALES_INTERVAL_MS;
@@ -282,7 +285,7 @@ export function canShowSales(c: SalesContext, mem: SalesMemory, point: SalesPoin
 
 export function markShown(mem: SalesMemory, point: SalesPoint, now: number): SalesMemory {
   // Упор в лимит не сжигает суточное окно: это ответ на действие человека, а не наша инициатива.
-  if (point === "limit") return { ...mem, shown: { ...mem.shown, limit: now } };
+  if (point === "limit" || point === "free-start") return { ...mem, shown: { ...mem.shown, [point]: now } };
   return { ...mem, lastShownAt: now, shown: { ...mem.shown, [point]: now } };
 }
 

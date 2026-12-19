@@ -43,7 +43,7 @@ vi.mock("./oki-gate.server", async () => {
   const real = await vi.importActual<typeof import("./oki-gate.server")>("./oki-gate.server");
   return {
     ...real,
-    checkOkiAccess: (userId: string, deps?: never) =>
+    checkOkiAccess: (userId: string, deps?: never, voice?: boolean) =>
       real.checkOkiAccess(
         userId,
         deps ?? {
@@ -51,6 +51,7 @@ vi.mock("./oki-gate.server", async () => {
           isAdmin: async () => gate.admin,
           isConfigured: () => gate.configured,
         },
+        voice,
       ),
   };
 });
@@ -70,8 +71,9 @@ beforeEach(() => {
 });
 
 describe("решение заглушки OKI", () => {
-  it("без подписки - subscription, с подпиской и у владельца - можно, без ключа - not_configured", () => {
-    expect(decideOkiBlock({ enabled: true, paid: false, admin: false, configured: true })).toBe("subscription");
+  it("без подписки текст открыт, голос закрыт, с подпиской и у владельца - можно, без ключа - not_configured", () => {
+    expect(decideOkiBlock({ enabled: true, paid: false, admin: false, configured: true })).toBeNull();
+    expect(decideOkiBlock({ enabled: true, paid: false, admin: false, configured: true, voice: true })).toBe("subscription");
     expect(decideOkiBlock({ enabled: true, paid: true, admin: false, configured: true })).toBeNull();
     expect(decideOkiBlock({ enabled: true, paid: false, admin: true, configured: true })).toBeNull();
     expect(decideOkiBlock({ enabled: true, paid: true, admin: false, configured: false })).toBe("not_configured");
@@ -96,18 +98,17 @@ describe("решение заглушки OKI", () => {
 });
 
 describe("сервер: модель не вызывается без подписки", () => {
-  it("без подписки чат отвечает blocked и не обращается к модели", async () => {
+  it("без подписки текстовый чат отвечает, голос закрыт", async () => {
     const res = await answerHelp({ question: "Как собрать первый ролик?", context: ctx }, "u1");
-    expect(res).toMatchObject({ ok: false, blocked: "subscription" });
-    expect(provider.call).not.toHaveBeenCalled();
+    expect(res).toMatchObject({ ok: true });
+    expect(provider.call).toHaveBeenCalled();
   });
-  it("приветствие и голосовой вопрос тоже не доходят до модели", async () => {
-    expect(await answerHelp({ question: "Привет", context: ctx }, "u1")).toMatchObject({ blocked: "subscription" });
+  it("приветствие текстом проходит, голосовой вопрос не доходит до модели", async () => {
+    expect(await answerHelp({ question: "Привет", context: ctx }, "u1")).toMatchObject({ ok: true });
     expect(await answerHelp({ question: "Как собрать ролик?", context: ctx, voice: true }, "u1")).toMatchObject({ blocked: "subscription" });
     const events: any[] = [];
     await streamAnswerHelpVoice({ question: "Как собрать ролик?", context: ctx }, "u1", (e) => events.push(e));
     expect(events.at(-1)).toMatchObject({ type: "done", ok: false, blocked: "subscription" });
-    expect(provider.call).not.toHaveBeenCalled();
   });
   it("без ключа ИИ - not_configured, модель не вызывается даже у платного", async () => {
     gate.paid = true;
@@ -142,19 +143,16 @@ describe("сервер: модель не вызывается без подпи
     await expect(answerHelp({ question: "Привет, что делать в системе?", context: ctx }, "u1"))
       .resolves.toMatchObject({ ok: true, intent: "help", answer: { kind: "text", cta: "unpack" } });
     gate.configured = true;
+    gate.textMode = "openai-smart";
     await expect(answerHelp({ question: "Как собрать первый ролик?", context: ctx }, "u1"))
-      .resolves.toMatchObject({ ok: false, blocked: "subscription" });
-    expect(provider.call).not.toHaveBeenCalled();
+      .resolves.toMatchObject({ ok: true });
+    expect(provider.call).toHaveBeenCalled();
   });
 
-  it("без подписки текст заглушки - понятно про подписку, без «тариф» и длинного тире", async () => {
+  it("без подписки текстовый чат отвечает, голос остаётся за подпиской", async () => {
     const res = await answerHelp({ question: "тест", context: ctx }, "u1");
-    expect(res).toMatchObject({
-      ok: false,
-      blocked: "subscription",
-      error: "Чтобы OKI отвечал, оформи подписку. Чат и голос OKI работают по подписке - оформи её, и я сразу отвечу.",
-    });
-    expect(provider.call).not.toHaveBeenCalled();
+    expect(res.ok).toBe(true);
+    expect(provider.call).toHaveBeenCalled();
   });
   it("голос без подписки получает тот же текст заглушки", async () => {
     const events: any[] = [];
