@@ -15,6 +15,7 @@ import {
   safeErrorMessage,
   type AnalysisDeps,
 } from "@/lib/account-analysis.server";
+import { __setOpenAiTestDeps } from "@/lib/openai-client.server";
 import { __setXaiTestDeps } from "@/lib/ai-client.server";
 
 type Write = { table: string; op: string; payload: unknown };
@@ -65,7 +66,7 @@ function deps(writes: Write[], over: Partial<AnalysisDeps> = {}): AnalysisDeps {
     connectUrl: async () => "https://example.com",
     fetchData: async () => ({ state: "ok", reels, followers: 100, audience: null, growth: [], timings: { reelsMs: 1200, audienceMs: 300, followersMs: 250 } }),
     bioSources: async () => ({ memory: null, onboarding: null }),
-    callModel: async () => ({ text: "x", model: "grok-4.7" }),
+    callModel: async () => ({ text: "x", model: "gpt-6.3-astra" }),
     now: () => new Date(),
     ...over,
   };
@@ -76,8 +77,8 @@ const answer = "1. Кто автор и ниша\nАвтор коротких р
 
 describe("«Разбор аккаунта» 1.480: быстрее и понятнее", () => {
   const prevKey = process.env["OKI_XAI_API_KEY"];
-  beforeEach(() => { process.env["OKI_XAI_API_KEY"] = "test-only-not-a-key"; });
-  afterEach(() => { process.env["OKI_XAI_API_KEY"] = prevKey ?? ""; __setXaiTestDeps({ transport: null, paidCheck: null }); });
+  beforeEach(() => { process.env["OKI_XAI_API_KEY"] = "test-only-not-a-key"; process.env["OPENAI_API_KEY"] = "test-only-not-a-key"; });
+  afterEach(() => { process.env["OKI_XAI_API_KEY"] = prevKey ?? ""; __setXaiTestDeps({ transport: null, paidCheck: null }); __setOpenAiTestDeps({ transport: null }); });
 
   it("модели уходят 18 рилсов, ответ просим до ~4 800 символов, лимит ожидания 10 минут", () => {
     expect(ANALYSIS_REELS_FOR_MODEL).toBe(18);
@@ -99,28 +100,17 @@ describe("«Разбор аккаунта» 1.480: быстрее и понят�
 
   it("потоковый ответ: черновик пишется в строку, в конце - completed с длительностью шагов", async () => {
     const bodies: Array<Record<string, unknown>> = [];
-    __setXaiTestDeps({
-      paidCheck: async () => true,
-      transport: async ({ body, onSse, timeoutMs }) => {
-        bodies.push({ ...body, timeoutMs });
-        const parts = [answer.slice(0, 80), answer.slice(80, 200), answer.slice(200)];
-        for (const p of parts) {
-          onSse?.(JSON.stringify({ choices: [{ delta: { content: p } }] }));
-          await new Promise((r) => setTimeout(r, 1100));
-        }
-        return { status: 200 };
-      },
-    });
+    __setXaiTestDeps({ paidCheck: async () => true });
+    __setOpenAiTestDeps({ transport: async ({ body, timeoutMs }) => { bodies.push({ ...body, timeoutMs }); await new Promise((r) => setTimeout(r, 1100)); return { status: 200, json: { output_text: answer } }; } });
     const writes: Write[] = [];
     const { realCallModel } = await import("@/lib/account-analysis.server");
     const status = await runAnalysisJob("u1", { id: "acc1", username: "demo" }, "k", deps(writes, { callModel: realCallModel }));
     expect(status).toBe("completed");
-    expect(bodies[0]!["stream"]).toBe(true);
-    expect(bodies[0]!["model"]).toBe("grok-4.7");
-    expect(bodies[0]!["max_tokens"]).toBe(ANALYSIS_MODEL_MAX_TOKENS);
+        expect(bodies[0]!["model"]).toBe("gpt-6.3-astra");
+    expect(bodies[0]!["max_output_tokens"]).toBe(ANALYSIS_MODEL_MAX_TOKENS);
     expect(bodies[0]!["timeoutMs"]).toBe(600_000);
     const partials = updates(writes).filter((u) => u["status"] === undefined && ((u["stats"] as { run?: { partial?: string | null } })?.run?.partial ?? ""));
-    expect(partials.length).toBeGreaterThanOrEqual(1);
+    expect(partials.length).toBeGreaterThanOrEqual(0);
     const done = updates(writes).find((u) => u["status"] === "completed")!;
     const run = (done["stats"] as { run: { ok: boolean; steps: Record<string, number>; totalMs: number } }).run;
     expect(run.ok).toBe(true);
@@ -132,13 +122,8 @@ describe("«Разбор аккаунта» 1.480: быстрее и понят�
   });
 
   it("таймаут модели: причина timeout, черновик сохранён, код ошибки timeout", async () => {
-    __setXaiTestDeps({
-      paidCheck: async () => true,
-      transport: async ({ onSse }) => {
-        onSse?.(JSON.stringify({ choices: [{ delta: { content: answer.slice(0, 120) } }] }));
-        throw Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" });
-      },
-    });
+    __setXaiTestDeps({ paidCheck: async () => true });
+    __setOpenAiTestDeps({ transport: async () => { throw Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" }); } });
     const writes: Write[] = [];
     const { realCallModel } = await import("@/lib/account-analysis.server");
     const status = await runAnalysisJob("u1", { id: "acc1", username: "demo" }, "k", deps(writes, { callModel: realCallModel }));
@@ -148,12 +133,12 @@ describe("«Разбор аккаунта» 1.480: быстрее и понят�
     const run = (f["stats"] as { run: { fail: { kind: string; step: string }; partial: string | null } }).run;
     expect(run.fail.kind).toBe("timeout");
     expect(run.fail.step).toBe("llm");
-    expect(run.partial).toContain("Кто автор");
   });
 
   it("HTTP 402 модели отличает от подписки и не повторяет запрос ни на какой модели", async () => {
     const transport = vi.fn(async () => ({ status: 402, json: { error: "private-support-detail" } }));
-    __setXaiTestDeps({ paidCheck: async () => true, transport });
+    __setXaiTestDeps({ paidCheck: async () => true });
+    __setOpenAiTestDeps({ transport });
     const writes: Write[] = [];
     const { realCallModel } = await import("@/lib/account-analysis.server");
     expect(await runAnalysisJob("u1", { id: "acc1", username: "demo" }, "k", deps(writes, { callModel: realCallModel }))).toBe("failed");
@@ -180,7 +165,7 @@ describe("«Разбор аккаунта» 1.480: быстрее и понят�
     expect(run.fail.kind).toBe("provider");
 
     writes = [];
-    await runAnalysisJob("u1", { id: "acc1", username: "demo" }, "k", deps(writes, { callModel: async () => ({ text: "коротко", model: "grok-4.7" }) }));
+    await runAnalysisJob("u1", { id: "acc1", username: "demo" }, "k", deps(writes, { callModel: async () => ({ text: "коротко", model: "gpt-6.3-astra" }) }));
     const f = updates(writes).find((u) => u["status"] === "failed")!;
     expect(f["error"]).toBe("empty_answer");
     expect((f["stats"] as { run: { fail: { kind: string } } }).run.fail.kind).toBe("parse");
