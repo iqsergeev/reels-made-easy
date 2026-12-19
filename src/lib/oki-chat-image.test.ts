@@ -91,6 +91,7 @@ beforeEach(() => {
   transport.mockReset();
   transport.mockImplementation(async () => okBody);
   __setXaiTestDeps({ transport: transport as never, paidCheck: async () => gate.paid });
+  vi.stubEnv("OPENAI_API_KEY", "");
   vi.stubEnv("OKI_XAI_API_KEY", "test-key-not-real");
   vi.stubEnv("LOVABLE_API_KEY", "");
 });

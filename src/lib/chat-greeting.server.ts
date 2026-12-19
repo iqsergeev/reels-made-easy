@@ -143,7 +143,7 @@ async function generateGreeting(
   const timer = setTimeout(() => ctrl.abort(), budgetMs);
   try {
     const text = await Promise.race([
-      callAiModelText({ call, instructions, input, maxOutputTokens: 220, signal: ctrl.signal, userId, kind: "chat-greeting" }),
+      callAiModelText({ call, instructions, input, maxOutputTokens: 220, signal: ctrl.signal, userId, kind: "chat-greeting", preferOpenAi: true }),
       new Promise<never>((_, reject) =>
         setTimeout(() => reject(new Error("greeting timeout")), budgetMs + 200),
       ),

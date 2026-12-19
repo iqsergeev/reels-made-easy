@@ -51,6 +51,7 @@ async function askJson(
     maxOutputTokens: OKI_CHAT_MAX_OUTPUT_TOKENS,
     userId,
     kind: "chat-help",
+    preferOpenAi: true,
   });
   const parsed = JSON.parse(text) as {
     intent?: HelpIntent;

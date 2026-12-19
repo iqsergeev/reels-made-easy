@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  * Правки публичной страницы «Презентация» (/presentation) сюда не пишем: это отдельная сущность, не история кабинета.
  */
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: "1.518",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["Обновили текстовый чат OKI - ответы на простые и сложные вопросы теперь подбираются быстрее и точнее."],
+      en: ["Updated OKI text chat - simple and complex questions are now routed for faster, sharper replies."],
+    },
+  },
   {version:"1.517",date:"2026-12-18",bullets:{
     ru:["В разделе «Подписка» выбери тариф и проверь условия. Доступ подключаем вручную после проверки оплаты."],
     en:["Review plan details in Subscription. Access is activated manually after payment verification."],

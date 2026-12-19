@@ -68,7 +68,26 @@ export async function callAiModelText(p: {
   userId?: string | null | undefined;
   /** Метка для лога токенов (без текста). */
   kind?: string;
+  /** Текстовый чат OKI: при наличии OPENAI_API_KEY идёт напрямую в OpenAI Responses API вместо xAI. */
+  preferOpenAi?: boolean;
 }): Promise<string> {
+  if (p.preferOpenAi) {
+    const openai = await import("./openai-client.server");
+    if (openai.openaiConfigured()) {
+      const text = await openai.openaiResponsesText({
+        model: p.call.model,
+        instructions: p.instructions,
+        input: p.input,
+        images: p.images,
+        json: p.json,
+        maxOutputTokens: p.maxOutputTokens,
+        signal: p.signal,
+        userId: p.userId,
+        kind: p.kind ?? "chat",
+      });
+      return p.json ? stripJsonFence(text) : text;
+    }
+  }
   const ai = await import("./ai-client.server");
   if (ai.useXai()) {
     const text = await ai.xaiChatText({

@@ -283,7 +283,9 @@ async function answerHelpPaid(
         } catch (e) {
           // Провайдер не принял картинку (формат, размер): отвечаем по тексту и честно говорим, что картинку прочитать не вышло.
           const { XaiHttpError } = await import("./ai-client.server");
-          if (!images.length || !(e instanceof XaiHttpError) || e.status !== 400) throw e;
+          const { OpenAiHttpError } = await import("./openai-client.server");
+          const isHttp400 = (e instanceof XaiHttpError || e instanceof OpenAiHttpError) && e.status === 400;
+          if (!images.length || !isHttp400) throw e;
           classified = await ask(chatImages.questionWithImages(prepared, 0), []);
         }
       }

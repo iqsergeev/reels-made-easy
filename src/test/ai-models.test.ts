@@ -5,13 +5,23 @@ import { okiTextMode } from "@/lib/oki-text-mode.server";
 
 afterEach(() => vi.unstubAllEnvs());
 
-function config(provider?: string, xai?: string, gateway?: string) {
+function config(provider?: string, xai?: string, gateway?: string, openai?: string) {
   vi.stubEnv("AI_PROVIDER", provider);
   vi.stubEnv("OKI_XAI_API_KEY", xai);
   vi.stubEnv("LOVABLE_API_KEY", gateway);
+  vi.stubEnv("OPENAI_API_KEY", openai);
 }
 
 describe("настроенный сервером режим текста OKI", () => {
+  it("показывает OpenAI Smart при наличии OPENAI_API_KEY, даже если для остального сайта включён xAI", () => {
+    config(undefined, "synthetic-grok", undefined, "synthetic-openai");
+    expect(okiTextMode()).toBe("openai-smart");
+    config("xai", "synthetic-grok", "synthetic-gateway", "synthetic-openai");
+    expect(okiTextMode()).toBe("openai-smart");
+    config(undefined, undefined, undefined, "synthetic-openai");
+    expect(okiTextMode()).toBe("openai-smart");
+  });
+
   it("показывает Grok, когда используется xAI, даже если настроен второй шлюз", () => {
     config(undefined, "synthetic-grok", "synthetic-gateway");
     expect(okiTextMode()).toBe("grok");
