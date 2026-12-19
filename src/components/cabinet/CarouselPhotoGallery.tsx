@@ -1,4 +1,4 @@
-import { Check } from "lucide-react";
+import { Check, ImagePlus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CAROUSEL_PRESETS, type CarouselPresetId, type CarouselPresetMeta } from "@/lib/carousel";
 
@@ -88,6 +88,93 @@ export function CarouselPhotoGallery({
           );
         })}
       </ul>
+    </div>
+  );
+}
+
+
+export const SLIDE_GALLERY_PHOTOS: readonly { id: string; label: string; src: string }[] = [
+  { id: "portrait", label: "Портрет", src: "/templates/image/01-expert-portrait.webp" },
+  { id: "lifestyle", label: "Лайфстайл", src: "/templates/image/05-lifestyle.webp" },
+  { id: "macro", label: "Студия", src: "/templates/image/06-studio-macro.webp" },
+  { id: "arch", label: "Архитектура", src: "/templates/image/07-modern-arch.webp" },
+  { id: "fashion", label: "Редакция", src: "/templates/image/08-fashion-editorial.webp" },
+  { id: "minimal", label: "Минимализм", src: "/templates/image/14-clean-minimalism.webp" },
+];
+
+/** Компактный выбор фото/фона для активного слайда: загрузить своё, выбрать из галереи или убрать. */
+export function SlidePhotoPicker({
+  selectedUrl,
+  hasPhoto,
+  onSelectUrl,
+  onUploadFile,
+  onClear,
+}: {
+  selectedUrl?: string | undefined;
+  hasPhoto: boolean;
+  onSelectUrl: (url: string) => void;
+  onUploadFile: (file: File) => void;
+  onClear: () => void;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-2" data-testid="slide-photo-picker">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[12px] font-semibold text-muted-foreground">Фото на слайде</span>
+        <div className="flex items-center gap-1.5">
+          <label className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full bg-[#2E2E2E] px-2.5 text-[11px] font-semibold text-foreground transition-colors hover:bg-[#3a3a3a]">
+            <ImagePlus className="size-3.5" aria-hidden="true" />
+            Загрузить
+            <input
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              data-testid="slide-photo-upload"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) onUploadFile(file);
+                e.currentTarget.value = "";
+              }}
+            />
+          </label>
+          {hasPhoto && (
+            <button
+              type="button"
+              onClick={onClear}
+              data-testid="slide-photo-clear"
+              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-border bg-card px-2.5 text-[11px] font-semibold text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground"
+            >
+              <X className="size-3" aria-hidden="true" /> Убрать
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="flex min-w-0 gap-1.5 overflow-x-auto pb-0.5">
+        {SLIDE_GALLERY_PHOTOS.map((photo) => {
+          const active = selectedUrl === photo.src;
+          return (
+            <button
+              key={photo.id}
+              type="button"
+              onClick={() => onSelectUrl(photo.src)}
+              title={photo.label}
+              aria-label={"Фото «" + photo.label + "»"}
+              aria-pressed={active}
+              data-testid={"slide-photo-pick-" + photo.id}
+              className={cn(
+                "relative h-12 w-10 shrink-0 cursor-pointer overflow-hidden rounded-lg border bg-muted transition-all",
+                active ? "border-2 border-foreground" : "border-border opacity-80 hover:opacity-100",
+              )}
+            >
+              <img src={photo.src} alt={photo.label} loading="lazy" className="size-full object-cover" />
+              {active && (
+                <span className="absolute right-0.5 bottom-0.5 inline-flex size-4 items-center justify-center rounded-full bg-foreground text-background">
+                  <Check className="size-2.5" aria-hidden="true" />
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

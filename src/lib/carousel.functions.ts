@@ -354,3 +354,73 @@ export const renderCarouselZipFn = createServerFn({ method: "POST" })
       count: slides.length,
     };
   });
+
+const rewriteSlideSchema = z.object({
+  topic: z.string().max(400),
+  angle: z.enum(ANGLES),
+  index: z.number().int().min(0).max(SLIDES_MAX - 1),
+  total: z.number().int().min(1).max(SLIDES_MAX),
+  title: z.string().max(140),
+  subtitle: z.string().max(400),
+  lang: z.enum(["ru", "en"]).default("ru"),
+});
+
+const REWRITE_SLIDE_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["title", "subtitle"],
+  properties: {
+    title: { type: "string" },
+    subtitle: { type: "string" },
+  },
+} as const;
+
+/** Переписать один конкретный слайд карусели через ИИ (без пересборки остальных слайдов). */
+export const rewriteCarouselSlide = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => rewriteSlideSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const { canUseLegacyProduction } = await import("./production-launch.server");
+    if (!(await canUseLegacyProduction(context.userId))) return { ok: false as const, error: "later" as const };
+    const { checkOkiAccess } = await import("./oki-gate.server");
+    const fallbackTitle = data.title.trim() || "Ключевая мысль слайда " + (data.index + 1);
+    const fallbackSub = data.subtitle.trim() || "Короткий практический вывод по теме «" + (data.topic || "карусели") + "».";
+    if ((await checkOkiAccess(context.userId)) !== null) {
+      return { ok: true as const, title: fallbackTitle, subtitle: fallbackSub, ai: false as const };
+    }
+    try {
+      const { callAiModelText } = await import("./ai-model-call.server");
+      const role = data.index === 0 ? "обложка" : data.index === data.total - 1 ? "финальный слайд с призывом" : "основной слайд " + (data.index + 1) + " из " + data.total;
+      const instructions = [
+        data.lang === "en" ? "Rewrite a single Instagram carousel slide in English. Make it punchy and clear." : "Перепиши один слайд карусели для Instagram на русском языке. Обращение на «ты».",
+        "Сделай формулировку свежее, конкретнее и читабельнее, сохраняя смысл темы.",
+        "Заголовок до 8 слов, подзаголовок 1-3 коротких предложения. Только короткое тире «-», никогда длинное.",
+        "Ответ - только JSON по схеме.",
+      ].join("\n");
+      const input = [
+        "Тема карусели: " + (data.topic || "тема автора"),
+        "Подход: " + ANGLE_LABELS[data.angle],
+        "Роль слайда: " + role,
+        "Текущий заголовок: " + data.title,
+        "Текущий подзаголовок: " + data.subtitle,
+      ].join("\n");
+      const text = await callAiModelText({
+        call: { surface: "responses", model: "openai/gpt-5.4-mini" },
+        instructions,
+        input,
+        json: { name: "carousel_rewrite_slide", schema: REWRITE_SLIDE_SCHEMA as unknown as Record<string, unknown> },
+        maxOutputTokens: 320,
+        userId: context.userId,
+        kind: "carousel-slide-rewrite",
+      });
+      const parsed = JSON.parse(text) as { title?: unknown; subtitle?: unknown };
+      const clean = (s: unknown, max: number) =>
+        typeof s === "string" ? s.replace(/[—–]/g, "-").trim().slice(0, max) : "";
+      const title = clean(parsed.title, 140) || fallbackTitle;
+      const subtitle = clean(parsed.subtitle, 400) || fallbackSub;
+      return { ok: true as const, title, subtitle, ai: true as const };
+    } catch {
+      console.error("carousel slide rewrite failed");
+      return { ok: false as const, error: "failed" as const };
+    }
+  });
