@@ -139,7 +139,7 @@ export function useChatUnpack(lang: "ru" | "en") {
         : firstQuickQuestion(lang)
       : "";
   const questionText = state?.current?.text || fallbackQuestion;
-  const total = state?.progress.total ?? (express ? (state?.expressLimit ?? 6) : 8);
+  const total = state?.progress.total ?? (express ? (state?.expressLimit ?? 6) : 7);
   const number = Math.min((state?.progress.done ?? 0) + 1, total);
   const canAnswer = Boolean(
     active && state?.available && state.status === "interview" && questionText && !state.needsProfile && !needChoice,

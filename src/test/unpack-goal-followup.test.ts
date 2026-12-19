@@ -149,13 +149,37 @@ describe("распаковка: первые три вопроса и ветка
     expect(EXPRESS_TOPICS.map((t) => t.q).filter((q) => /что ты прода/i.test(q))).toHaveLength(1);
   });
 
-  it("в глубокой распаковке без продаж нет цены, страхов перед покупкой и первой продажи", () => {
+  it("дополнительная распаковка начинается с тем, общения и запретов, без упора только на продажи", () => {
+    expect(DEEP_TOPICS.slice(0, 7).map((t) => t.id)).toEqual([
+      "themes",
+      "voice",
+      "taboo",
+      "why_you",
+      "results",
+      "fears",
+      "faq",
+    ]);
+    expect(DEEP_TOPICS[0]!.q).toBe("Какие темы ты хочешь освещать?");
+    expect(DEEP_TOPICS[1]!.q).toBe("Как обычно общаешься со зрителем и клиентом?");
+    expect(DEEP_TOPICS[2]!.q).toBe("Чего в роликах быть не должно?");
+    expect(topicQuestion(topicById("why_you")!, "ru", false, "personal")).not.toMatch(/продаж|покупк|клиенты в итоге/);
+    expect(topicQuestion(topicById("results")!, "ru", false, "unknown")).toMatch(/охваты|пока нет/);
+    expect(topicQuestion(topicById("fears")!, "ru", false, "personal")).toMatch(/зрител/);
+    expect(topicQuestion(topicById("fears")!, "ru", false, "personal")).not.toMatch(/прежде чем купить/);
     const personal = nextDeepBatch({}, 20, "personal");
-    expect(personal).not.toContain("fears");
+    expect(personal[0]).toBe("themes");
+    expect(personal).toContain("fears");
     expect(personal).not.toContain("price");
     expect(personal).not.toContain("first_client");
     expect(nextDeepBatch({}, 20, "commercial")).toEqual(DEEP_TOPICS.map((t) => t.id));
     expect(topicQuestion(topicById("dream")!, "ru", false, "personal")).toMatch(/зритель/);
+  });
+
+  it("уже данный ответ про общение не переезжает на новый первый вопрос блока", () => {
+    const done = { voice: { status: "done" as const, followups: 0 } };
+    expect(nextTopic("deep", done, ["themes", "voice", "taboo", "why_you", "results"])?.id).toBe("themes");
+    expect(nextDeepBatch(done, 5)[0]).toBe("themes");
+    expect(nextDeepBatch(done, 5)).not.toContain("voice");
   });
 
   it("старый ответ остаётся на своей теме, а запасной профиль берёт «кто ты», не первый ответ", () => {

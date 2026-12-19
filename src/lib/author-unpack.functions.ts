@@ -105,7 +105,7 @@ export async function buildState(userId: string): Promise<AuthorUnpackResult> {
       canFull: true,
       status: "interview",
       current: null,
-      progress: { done: 0, total: 8 },
+      progress: { done: 0, total: 7 },
       history: [],
       profile: null,
       confirmed: false,

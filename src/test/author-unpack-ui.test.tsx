@@ -67,7 +67,7 @@ function idle(over: Partial<AuthorUnpackState> = {}): AuthorUnpackState {
     canFull: true,
     status: "interview",
     current: null,
-    progress: { done: 0, total: 8 },
+    progress: { done: 0, total: 7 },
     history: [],
     profile: null,
     confirmed: false,
@@ -124,7 +124,7 @@ describe("база знаний о тебе: старт интервью (1.243)
     );
     expect(screen.getByTestId("unpack-why").textContent).not.toMatch(/\d|—/);
     expect(await screen.findByTestId("oki-question")).toHaveTextContent(firstQ);
-    expect(screen.getByTestId("unpack-question-label")).toHaveTextContent("Вопрос 1 из 8");
+    expect(screen.getByTestId("unpack-question-label")).toHaveTextContent("Вопрос 1 из 7");
     const input = screen.getByTestId("unpack-input") as HTMLTextAreaElement;
     expect(input.placeholder).toBe("Напиши ответ…");
     expect(screen.getByTestId("unpack-mic")).toBeTruthy();
@@ -136,7 +136,7 @@ describe("база знаний о тебе: старт интервью (1.243)
     expect(screen.getByTestId("author-unpack").className).toContain("flex-col");
     expect(screen.getByTestId("unpack-composer").className).toContain("safe-area-inset-bottom");
     expect(screen.queryByTestId("unpack-start")).toBeNull();
-    expect(screen.getByTestId("unpack-progress")).toHaveTextContent("1/8");
+    expect(screen.getByTestId("unpack-progress")).toHaveTextContent("1/7");
     expect(screen.getByTestId("unpack-progress").textContent).not.toContain("Вопрос");
     expect(screen.getByTestId("unpack-q1-hint").textContent).toContain("Например");
     expect(screen.getAllByTestId("unpack-chip")).toHaveLength(3);
@@ -152,9 +152,9 @@ describe("база знаний о тебе: старт интервью (1.243)
     startAuthorUnpack.mockResolvedValue(startedState());
     renderPage();
     await chooseFull();
-    const chip = await screen.findByText("Для себя");
+    const chip = await screen.findByText("Подписаться");
     fireEvent.click(chip);
-    expect((screen.getByTestId("unpack-input") as HTMLTextAreaElement).value).toBe("Для себя");
+    expect((screen.getByTestId("unpack-input") as HTMLTextAreaElement).value).toBe("Подписаться");
   });
 
   it("у вернувшегося человека продолжает с его вопроса", async () => {
@@ -214,9 +214,9 @@ describe("база знаний о тебе: старт интервью (1.243)
     renderPage();
     await chooseFull();
     await screen.findByTestId("unpack-input");
-    expect(screen.getByTestId("unpack-progress")).toHaveTextContent("1/8");
+    expect(screen.getByTestId("unpack-progress")).toHaveTextContent("1/7");
     expect(screen.getByTestId("unpack-progress").textContent).not.toContain("Вопрос");
-    expect(screen.getByTestId("unpack-question-label")).toHaveTextContent("Вопрос 1 из 8");
+    expect(screen.getByTestId("unpack-question-label")).toHaveTextContent("Вопрос 1 из 7");
     expect(screen.getByTestId("unpack-skip")).toHaveTextContent("Пропустить");
     expect(screen.getByTestId("unpack-progress-bar")).toBeTruthy();
     expect(screen.queryByTestId("oki-autoplay")).toBeNull();

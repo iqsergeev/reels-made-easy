@@ -62,7 +62,7 @@ function profile(): AuthorProfile {
 
 describe("author unpack: interview", () => {
   it("goes through quick topics in order and tracks coverage", () => {
-    expect(QUICK_TOPICS).toHaveLength(8);
+    expect(QUICK_TOPICS).toHaveLength(7);
     expect(nextTopic("quick", {}, [])?.id).toBe("goal");
     expect(nextTopic("quick", { goal: { status: "done", followups: 0 } }, [])?.id).toBe("pain");
     expect(
@@ -76,7 +76,7 @@ describe("author unpack: interview", () => {
       QUICK_TOPICS.map((t) => [t.id, { status: "done", followups: 0 }]),
     );
     expect(nextTopic("quick", all, [])).toBeNull();
-    expect(stageProgress("quick", all, [])).toEqual({ done: 8, total: 8 });
+    expect(stageProgress("quick", all, [])).toEqual({ done: 7, total: 7 });
   });
   it("deep unpacking comes in batches of 5 until topics run out", () => {
     const b1 = nextDeepBatch({});
@@ -115,7 +115,7 @@ describe("author unpack: interview", () => {
 
 describe("author unpack: express mode (1.273)", () => {
   it("express has 6 short questions, in order, shared topics with the quick one", () => {
-    expect(EXPRESS_TOPICS.map((t) => t.id)).toEqual(["goal", "pain", "offer", "who", "client", "voice"]);
+    expect(EXPRESS_TOPICS.map((t) => t.id)).toEqual(["goal", "pain", "offer", "who", "client", "now_after"]);
     const b = [EXPRESS_MARK];
     expect(isExpressMode("quick", b)).toBe(true);
     expect(isExpressMode("deep", b)).toBe(false);
@@ -127,14 +127,14 @@ describe("author unpack: express mode (1.273)", () => {
     expect(stageProgress("quick", all, b)).toEqual({ done: 6, total: 6 });
     for (const t of EXPRESS_TOPICS) expect(t.q).not.toMatch(/—|\bвы\b|\bВы\b/);
   });
-  it("free plan: express stops after 5 questions, the 6th (voice) is for subscribers", () => {
+  it("free plan: express stops after 5 questions, the 6th (now_after) is for subscribers", () => {
     const b = [EXPRESS_MARK];
     const five = Object.fromEntries(
       EXPRESS_TOPICS.slice(0, EXPRESS_FREE_LIMIT).map((t) => [t.id, { status: "done", followups: 0 }]),
     );
     expect(EXPRESS_FREE_LIMIT).toBe(5);
     expect(nextTopic("quick", five, b, EXPRESS_FREE_LIMIT)).toBeNull();
-    expect(nextTopic("quick", five, b)?.id).toBe("voice");
+    expect(nextTopic("quick", five, b)?.id).toBe("now_after");
     expect(stageProgress("quick", five, b, EXPRESS_FREE_LIMIT)).toEqual({ done: 5, total: 5 });
     expect(stageProgress("quick", five, b)).toEqual({ done: 5, total: 6 });
     expect(FULL_UNPACK_NEEDS_PLAN_RU).not.toMatch(/—/);
@@ -145,8 +145,8 @@ describe("author unpack: express mode (1.273)", () => {
     const done = Object.fromEntries(EXPRESS_TOPICS.map((t) => [t.id, { status: "done", followups: 0 }]));
     const parsed = parseTopics(done);
     expect(parsed.goal?.status).toBe("done");
-    expect(nextTopic("quick", parsed, [])?.id).toBe("now_after");
-    expect(stageProgress("quick", parsed, [])).toEqual({ done: 6, total: 8 });
+    expect(nextTopic("quick", parsed, [])?.id).toBe("story");
+    expect(stageProgress("quick", parsed, [])).toEqual({ done: 6, total: 7 });
   });
   it("question text is the short express wording only in express mode", () => {
     const who = topicById("who")!;
