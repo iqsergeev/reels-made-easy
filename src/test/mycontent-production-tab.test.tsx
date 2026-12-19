@@ -44,7 +44,7 @@ describe("«Цех» → вкладка «Производство» в «Моё
   });
 
   it("заголовок вкладки браузера: «Мой контент», не «Цех»", () => {
-    expect(cabinetDocumentTitle(ru, "start")).toBe("Мой контент - xReels");
+    expect(cabinetDocumentTitle(ru, "start")).toBe("Студия - xReels");
     expect(cabinetDocumentTitle(ru, "trends")).toBe("В тренде - xReels");
   });
 
@@ -55,7 +55,7 @@ describe("«Цех» → вкладка «Производство» в «Моё
         <MyContentHeader active="production" onPick={onPick} readyCount={8} />
       </LangProvider>,
     );
-    expect(screen.getAllByRole("tab").map((el) => el.textContent)).toEqual(["Производство", "Готовый контент8"]);
+    expect(screen.getAllByRole("tab").map((el) => el.textContent)).toEqual(["Контент-завод", "Мой контент8"]);
     expect(screen.getByTestId("content-tab-production").getAttribute("aria-selected")).toBe("true");
     expect(screen.queryByTestId("content-filters")).toBeNull();
     fireEvent.click(screen.getByTestId("content-tab-ready"));
@@ -96,10 +96,16 @@ describe("«Цех» → вкладка «Производство» в «Моё
     expect(onPick).toHaveBeenCalledExactlyOnceWith("backing");
     onPick.mockClear();
     rerender(grid(true));
-    for (const kind of ["teleprompter", "images", "neural", "carousels"] as const) {
+    const teleButton = screen.getByTestId("production-kind-teleprompter");
+    expect(teleButton).not.toHaveAttribute("data-locked");
+    fireEvent.click(teleButton);
+    expect(onPick).toHaveBeenLastCalledWith("teleprompter");
+    for (const kind of ["images", "neural", "carousels"] as const) {
       const button = screen.getByTestId("production-kind-" + kind);
       expect(button).not.toHaveAttribute("data-locked");
       fireEvent.click(button);
+      expect(screen.getByTestId("production-hub-drawer-" + kind)).toBeInTheDocument();
+      fireEvent.click(screen.getByTestId("production-hub-open-studio-" + kind));
       expect(onPick).toHaveBeenLastCalledWith(kind);
     }
     expect(screen.getByTestId("production-kind-expert")).toHaveAttribute("data-locked", "true");
@@ -128,9 +134,10 @@ describe("«Цех» → вкладка «Производство» в «Моё
         <ProductionKindsGrid onPick={vi.fn()} />
       </LangProvider>,
     );
-    const grid = screen.getByTestId("production-kinds-grid");
-    expect(grid.classList.contains("grid-cols-2")).toBe(true);
-    expect(grid.classList.contains("xl:grid-cols-6")).toBe(true);
+    const topGrid = screen.getByTestId("production-kinds-top");
+    const midGrid = screen.getByTestId("production-kinds-expandable");
+    expect(topGrid.classList.contains("sm:grid-cols-3")).toBe(true);
+    expect(midGrid.classList.contains("sm:grid-cols-3")).toBe(true);
     for (const kind of PRODUCTION_KINDS) {
       const tile = screen.getByTestId("production-kind-" + kind);
       expect(tile.parentElement?.className).not.toContain("col-span");
@@ -159,7 +166,7 @@ describe("«Цех» → вкладка «Производство» в «Моё
   });
 
   it("группа меню называется «Мой контент»", () => {
-    expect(ru.nav.production).toBe("Мой контент");
+    expect(ru.nav.production).toBe("Студия");
   });
 
   it("в меню нет пункта «Цех»: «Мой контент» и отдельный «В тренде», «Модули» на месте", () => {

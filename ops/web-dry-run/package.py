@@ -9,7 +9,7 @@ import tarfile
 
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 MARKER = "_xreels_release.txt"
-STATIC = {".css", ".js", ".jpg", ".png", ".webp", ".svg", ".woff2", ".mp3",
+STATIC = {".css", ".js", ".jpg", ".png", ".webp", ".svg", ".woff2", ".ttf", ".mp3",
           ".mp4", ".ico", ".html", ".webmanifest", ".xml"}
 
 
@@ -27,7 +27,7 @@ def allowed(name):
         return False
     suffix = PurePosixPath(name).suffix
     if parts[0] == "server":
-        return suffix in {".js", ".mjs"} or parts[-1] == "package.json"
+        return suffix in {".js", ".mjs", ".cjs", ".node"} or parts[-1] == "package.json"
     if parts[0] == "public":
         return suffix in STATIC or name in {"public/" + MARKER, "public/robots.txt", "public/llms.txt"} or \
             bool(re.fullmatch(r"public/[0-9a-f]{32}\.txt", name))

@@ -566,7 +566,13 @@ function ResultTiles({ turn, items, onOpen }: { turn: StudioTurn; items: Record<
   );
 }
 
-export function ImageStudio({ authorAccounts = [] }: { authorAccounts?: readonly ChatAccount[] }) {
+export function ImageStudio({
+  authorAccounts = [],
+  initialTemplate = null,
+}: {
+  authorAccounts?: readonly ChatAccount[];
+  initialTemplate?: PromptTemplate | null;
+}) {
   const t = useT();
   const { lang } = useLang();
   const c = t.myContent;
@@ -604,6 +610,17 @@ export function ImageStudio({ authorAccounts = [] }: { authorAccounts?: readonly
       el.scrollTop = el.scrollHeight;
     }, 0);
   };
+
+  const appliedInitialRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!initialTemplate) {
+      appliedInitialRef.current = null;
+      return;
+    }
+    if (appliedInitialRef.current === initialTemplate.id) return;
+    appliedInitialRef.current = initialTemplate.id;
+    pickTemplate(initialTemplate);
+  }, [initialTemplate]);
 
   const applyList = useCallback((list: GeneratedItem[], initial: boolean) => {
     setAll(list);
