@@ -77,7 +77,7 @@ describe("«Библиотека»", () => {
     expect(tabs.map((t) => t.textContent)).toEqual(["Все2 в плане", "Instagram0 в плане", "TikTok0 в плане"]);
     expect(screen.getByTestId("mediaplan-next")).toHaveTextContent("Завтра, вт, 17 нояб., 10:00 МСК");
     expect(screen.getByTestId("mediaplan-next")).toHaveTextContent("через 22 ч");
-    expect(screen.getByTestId("mediaplan-week")).toHaveTextContent("Всего");
+    expect(screen.getByTestId("mediaplan-week")).toHaveTextContent("Выходы по дням");
     expect(screen.queryByRole("button", { name: /Архив/ })).toBeNull();
   });
 

@@ -95,9 +95,12 @@ export function AutopostCalendar({
   onVideoOptionsSaved,
   saveVideoOptions,
   onPlan,
+  onMoveReel,
 }: {
   /** «В план» для подтверждённых роликов без слота (planReels). Без него блока «Ещё не в плане» нет. */
   onPlan?: PlanReels;
+  /** Перенос ролика на другой день недели в «Медиаплане» (drag-and-drop или кнопки переноса). */
+  onMoveReel?: (id: string, targetDayKey: string) => Promise<{ ok: true } | { ok: false; error?: string }>;
   /** setReelVideoOptions: «Как выложить» у ролика в медиаплане. */
   saveVideoOptions?: SaveReelVideoOptions;
   /** Режим и музыка ролика сохранены в «Медиаплане» - родитель обновляет ролик в списке. */
@@ -587,6 +590,7 @@ export function AutopostCalendar({
           {...(onOpenStats ? { onOpenStats } : {})}
           onCreate={onCreate}
           autopilotHold={autopilotHold}
+          {...(onMoveReel ? { onMoveReel } : {})}
         />
         </>
       )}
