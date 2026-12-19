@@ -36,13 +36,7 @@ ALTER TABLE public.support_tickets
 CREATE UNIQUE INDEX IF NOT EXISTS support_tickets_number_uidx
   ON public.support_tickets (ticket_number);
 
--- Update status values & check constraint: new, in_progress, resolved, closed
-UPDATE public.support_tickets SET status = 'new' WHERE status = 'open';
-UPDATE public.support_tickets SET status = 'in_progress' WHERE status = 'escalated';
-
-ALTER TABLE public.support_tickets
-  ALTER COLUMN status SET DEFAULT 'new';
-
+-- Drop old status check constraint FIRST, then migrate values and add new constraint
 DO $$
 DECLARE
   con_name text;
@@ -58,14 +52,17 @@ BEGIN
   END LOOP;
 END $$;
 
+UPDATE public.support_tickets SET status = 'new' WHERE status = 'open';
+UPDATE public.support_tickets SET status = 'in_progress' WHERE status = 'escalated';
+
+ALTER TABLE public.support_tickets
+  ALTER COLUMN status SET DEFAULT 'new';
+
 ALTER TABLE public.support_tickets
   ADD CONSTRAINT support_tickets_status_check
   CHECK (status IN ('new', 'in_progress', 'resolved', 'closed', 'open', 'escalated'));
 
--- Update kind values & check constraint: bug, question, suggestion (keep feedback allowed for backwards compat)
-UPDATE public.support_tickets SET kind = 'suggestion' WHERE kind = 'feedback';
-UPDATE public.support_messages SET kind = 'suggestion' WHERE kind = 'feedback';
-
+-- Drop old kind check constraints FIRST, then migrate values and add new constraints
 DO $$
 DECLARE
   con_name text;
@@ -90,6 +87,9 @@ BEGIN
     EXECUTE format('ALTER TABLE public.support_messages DROP CONSTRAINT IF EXISTS %I', con_name);
   END LOOP;
 END $$;
+
+UPDATE public.support_tickets SET kind = 'suggestion' WHERE kind = 'feedback';
+UPDATE public.support_messages SET kind = 'suggestion' WHERE kind = 'feedback';
 
 ALTER TABLE public.support_tickets
   ADD CONSTRAINT support_tickets_kind_check
