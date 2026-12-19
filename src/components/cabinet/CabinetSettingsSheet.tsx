@@ -215,7 +215,7 @@ export function CabinetSettingsSheet({
                           onSupport();
                         }}
                         data-testid="settings-open-support-chat"
-                        className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-[14px] font-semibold text-white transition-colors hover:bg-emerald-700"
+                        className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl bg-foreground px-4 text-[14px] font-semibold text-background transition-colors hover:opacity-90"
                       >
                         <LifeBuoy className="size-4" aria-hidden="true" />
                         {t.settings.supportOpenChat}
@@ -226,7 +226,7 @@ export function CabinetSettingsSheet({
                         rel="noopener noreferrer"
                         className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border px-4 text-[14px] font-medium text-foreground transition-colors hover:bg-muted"
                       >
-                        <MessageCircle className="size-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                        <MessageCircle className="size-4 text-muted-foreground" aria-hidden="true" />
                         {t.settings.supportButton}
                       </a>
                     </div>
