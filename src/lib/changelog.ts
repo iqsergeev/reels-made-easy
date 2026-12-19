@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.538",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["В «Картинках» у стоимости генерации теперь единая иконка монетки - как везде в кабинете"],
+      en: ["«Images» now shows the same coin icon next to the generation cost - as everywhere else in the cabinet"],
+    },
+  },
+  {
     version: "1.537",
     date: "2026-12-19",
     bullets: {
