@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.523",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "Видео-галерея шаблонов в «Видео с нейросетями»: наведи на карточку - увидишь живой предпросмотр ролика и полный промпт.",
+        "Нажми на шаблон - промпт, формат и длительность подставятся в один клик.",
+      ],
+      en: [
+        "Video template gallery in AI Video: hover a card to see a live preview and the full prompt.",
+        "Tap a template to fill in the prompt, format and duration in one click.",
+      ],
+    },
+  },
+  {
     version: "1.522",
     date: "2026-12-19",
     bullets: {
