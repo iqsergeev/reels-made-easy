@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.546",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "«Контент-завод» и «Мой контент» теперь отдельные пункты меню: Контент-завод, Мой контент, Медиаплан, В тренде, Статистика",
+        "Шаблоны в «Контент-заводе» листаются горизонтальным слайдером - стрелками или свайпом",
+        "Кнопка «Хочу такое же» сразу отправляет запрос шаблона в студию",
+      ],
+      en: [
+        "Content factory and My content are now separate menu items: Content factory, My content, Media plan, Trending, Stats",
+        "Templates in the Content factory scroll in a horizontal slider - arrows or swipe",
+        "The «Want the same» button sends the template request to the studio right away",
+      ],
+    },
+  },
+  {
     version: "1.545",
     date: "2026-12-19",
     bullets: {
