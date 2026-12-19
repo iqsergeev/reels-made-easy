@@ -29,7 +29,7 @@ describe("basic launch catalog without legacy purchase", () => {
     catalog("demo");
     const root = screen.getByTestId("subscription-screen");
     const basic = screen.getByTestId("launch-plan-backings");
-    expect(basic).toHaveTextContent(/Базовый.*1\s690.*подложкой.*Яппинг.*фронтальной.*Мой контент/i);
+    expect(basic).toHaveTextContent(/Базовый.*Хит продаж.*1\s690.*подложкой.*Яппинг.*телесуфлёром.*Мой контент/i);
     const full = screen.getByTestId("launch-plan-full");
     expect(full).toHaveTextContent(/Чуть позже.*4\s990/);
     expect(within(full).queryByRole("button")).toBeNull();
