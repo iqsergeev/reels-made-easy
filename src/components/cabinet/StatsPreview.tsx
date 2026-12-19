@@ -76,7 +76,7 @@ export function StatsPreview() {
               key={p}
               className={
                 "min-h-9 min-w-0 flex-1 rounded-full px-2.5 text-center text-[13px] font-semibold leading-9 sm:flex-none sm:px-3.5 " +
-                (p === 7 ? "bg-peach text-peach-foreground" : "text-muted-foreground")
+                (p === 7 ? "bg-primary text-primary-foreground" : "text-muted-foreground")
               }
             >
               {s.period(p)}

@@ -171,6 +171,10 @@ export const en: CabinetDict = {
     retry: "Refresh",
     accountsAria: "Account",
     allAccounts: "All accounts",
+    paywallTitle: "Statistics - in full access",
+    paywallText:
+      "Subscribe to see real views, comments, code words and the funnel across all posts of your accounts.",
+    paywallCta: "Subscribe",
   },
   nav: {
     primaryNavigation: "Main destinations",

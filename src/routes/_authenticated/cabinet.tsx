@@ -247,6 +247,7 @@ import { ProductionEditor, ProductionFlowHeader, ProductionStart, isEditorKind, 
 import { BuildProgressStrip } from "@/components/cabinet/BuildProgressStrip";
 import { StatsStub } from "@/components/cabinet/StatsStub";
 import { StatsPreview } from "@/components/cabinet/StatsPreview";
+import { StatsPaywall } from "@/components/cabinet/StatsPaywall";
 import { SupportChatSheet } from "@/components/cabinet/SupportChatSheet";
 import { keywordBotWords } from "@/lib/keyword-bots.functions";
 import { cabinetDocumentTitle } from "@/lib/cabinet-tab-title";
@@ -2899,8 +2900,7 @@ function CabinetPage() {
         go("stats");
         window.scrollTo({ top: 0 });
       },
-      // Раздел в разработке - пометка «Скоро».
-      mark: t.stats.soon,
+
       group: t.nav.production,
     },
     {
@@ -3853,7 +3853,19 @@ function CabinetPage() {
                       <AnalysisPaywallDialog open={analysisPaywall} onOpenChange={setAnalysisPaywall} onSubscribe={openSubscriptionOverlay} />
 
                       {loaded && screen === "stats" && (
-                        <Suspense fallback={<SectionLoading />}><StatsStub><StatsPreview /></StatsStub></Suspense>
+                        <Suspense fallback={<SectionLoading />}>
+                          {plan === "active" || shown.admin ? (
+                            <StatsScreen
+                              load={loadStats}
+                              adminHints={shown.admin}
+                              onSubscribe={openSubscriptionOverlay}
+                            />
+                          ) : (
+                            <StatsPaywall onSubscribe={openSubscriptionOverlay}>
+                              <StatsPreview />
+                            </StatsPaywall>
+                          )}
+                        </Suspense>
                       )}
 
                       {loaded && screen === "mcp" && (

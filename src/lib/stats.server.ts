@@ -10,8 +10,16 @@ import {
   type PostStatsRow,
   type PublishedPost,
   type SourceState,
+  type StatsAccount,
+  type StatsPlatform,
 } from "./stats";
-import { getPostCommentTexts, getPostDetails, getPostMetrics } from "./zernio.server";
+import {
+  getPostCommentTexts,
+  getPostDetails,
+  getPostMetrics,
+  listAccountAnalytics,
+  zernioMetricsState,
+} from "./zernio.server";
 
 const ROW_COLS =
   "zernio_post_id, platform, published_at, code_word, views, comments, completion_rate, avg_watch_ms, code_word_comments, analytics_state, comments_state, fetched_at, platform_post_id, account_id";
@@ -313,4 +321,269 @@ export async function collectAllStats(input: {
   report.analytics = report.analytics ?? blocked.analytics;
   report.inbox = report.inbox ?? blocked.inbox;
   return report;
+}
+
+export type AccountAnalyticsPost = {
+  /** Стабильный ключ поста (zernioPostId, иначе platformPostId). */
+  id: string;
+  zernioPostId: string | null;
+  platformPostId: string | null;
+  platform: StatsPlatform;
+  accountId: string;
+  publishedAt: string;
+  views: number | null;
+  comments: number | null;
+  completionRate: number | null;
+  avgWatchMs: number | null;
+  codeWord: string | null;
+};
+
+const ACCOUNT_ANALYTICS_MAX_PAGES = 4;
+const ACCOUNT_ANALYTICS_PAGE_LIMIT = 50;
+
+const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
+const num = (v: unknown): number | null =>
+  typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null;
+
+function isStoryPost(raw: Record<string, unknown>, pa?: Record<string, unknown>): boolean {
+  const urls = [str(pa?.["platformPostUrl"]), str(raw["platformPostUrl"])].filter(Boolean);
+  if (urls.some((u) => /\/stories\//i.test(u))) return true;
+  const types = [
+    str(raw["mediaType"]),
+    str(raw["postType"]),
+    str(raw["contentType"]),
+    str(raw["type"]),
+    str(pa?.["mediaType"]),
+    str(pa?.["postType"]),
+  ]
+    .filter(Boolean)
+    .map((s) => s.toLowerCase());
+  return types.some((t) => t.includes("story") || t.includes("stories"));
+}
+
+/**
+ * Разбирает посты аккаунта из ответа GET /v1/analytics?accountId= (Instagram / TikTok).
+ * Истории пропускаем; ролики, карусели и обычные посты сохраняем с метриками и кодовым словом.
+ */
+export function parseAccountAnalyticsPosts(
+  body: unknown,
+  account: Pick<StatsAccount, "id" | "platform">,
+): AccountAnalyticsPost[] {
+  const posts = (body as { posts?: unknown } | null)?.posts;
+  if (!Array.isArray(posts)) return [];
+  const out: AccountAnalyticsPost[] = [];
+  const seen = new Set<string>();
+
+  for (const raw of posts as Array<Record<string, unknown>>) {
+    if (!raw || typeof raw !== "object") continue;
+    const platforms = Array.isArray(raw["platformAnalytics"])
+      ? (raw["platformAnalytics"] as Array<Record<string, unknown>>)
+      : [];
+    const pa = platforms.find((p) => str(p["platform"]) === account.platform);
+    const rawPlatform = str(raw["platform"]);
+    const resolvedPlatform = rawPlatform || (pa ? account.platform : account.platform);
+    if (!isStatsPlatform(resolvedPlatform) || resolvedPlatform !== account.platform) continue;
+    if (isStoryPost(raw, pa)) continue;
+
+    const publishedRaw = str(raw["publishedAt"]) || str(pa?.["publishedAt"]);
+    const publishedMs = Date.parse(publishedRaw);
+    if (!publishedRaw || !Number.isFinite(publishedMs)) continue;
+
+    const zernioPostId = str(raw["postId"]) || str(raw["_id"]) || str(raw["id"]) || null;
+    const platformPostId = str(pa?.["platformPostId"]) || str(raw["platformPostId"]) || null;
+    const id = zernioPostId || platformPostId;
+    if (!id) continue;
+
+    const dedupZ = zernioPostId ? `z:${resolvedPlatform}:${zernioPostId}` : null;
+    const dedupP = platformPostId ? `p:${resolvedPlatform}:${platformPostId}` : null;
+    if ((dedupZ && seen.has(dedupZ)) || (dedupP && seen.has(dedupP))) continue;
+    if (dedupZ) seen.add(dedupZ);
+    if (dedupP) seen.add(dedupP);
+
+    const a = ((pa?.["analytics"] as Record<string, unknown> | undefined) ??
+      (raw["analytics"] as Record<string, unknown> | undefined) ??
+      {}) as Record<string, unknown>;
+    const rawRate = num(a["completionRate"]);
+    const completionRate =
+      rawRate !== null && rawRate > 0 && rawRate <= 1
+        ? rawRate
+        : rawRate !== null && rawRate > 1 && rawRate <= 100
+          ? rawRate / 100
+          : null;
+    const avgWatch = num(a["igReelsAvgWatchTime"]) ?? num(a["avgWatchTime"]);
+    const codeWord = codeWordFromCaption(str(raw["content"])) || null;
+
+    out.push({
+      id,
+      zernioPostId,
+      platformPostId,
+      platform: resolvedPlatform,
+      accountId: account.id,
+      publishedAt: new Date(publishedMs).toISOString(),
+      views: num(a["views"]) ?? num(a["impressions"]),
+      comments: num(a["comments"]),
+      completionRate,
+      avgWatchMs: avgWatch && avgWatch > 0 ? avgWatch : null,
+      codeWord,
+    });
+  }
+  return out;
+}
+
+/**
+ * Подтягивает все посты подключённых аккаунтов за выбранное окно из GET /v1/analytics?accountId=.
+ * Ошибки и 402/202 обрабатываются без падения экрана «Статистики».
+ */
+export async function loadAccountAnalyticsPosts(input: {
+  key: string;
+  accounts: StatsAccount[];
+  fromDate: string;
+  maxPages?: number;
+  listFn?: typeof listAccountAnalytics;
+}): Promise<{ posts: AccountAnalyticsPost[]; states: SourceState[] }> {
+  const { key, accounts, fromDate } = input;
+  const maxPages = input.maxPages ?? ACCOUNT_ANALYTICS_MAX_PAGES;
+  const listFn = input.listFn ?? listAccountAnalytics;
+  const posts: AccountAnalyticsPost[] = [];
+  const states: SourceState[] = [];
+  let blocked: SourceState | null = null;
+
+  for (const account of accounts) {
+    if (blocked) {
+      states.push(blocked);
+      continue;
+    }
+    for (let page = 1; page <= maxPages; page++) {
+      let res: { status: number; body: Record<string, unknown> };
+      try {
+        res = await listFn(key, account.id, {
+          page,
+          limit: ACCOUNT_ANALYTICS_PAGE_LIMIT,
+          fromDate,
+        });
+      } catch {
+        if (page === 1) states.push("unavailable");
+        break;
+      }
+      const state = zernioMetricsState(res.status, res.body);
+      if (state !== "ok") {
+        if (page === 1) states.push(state);
+        if (state === "not_connected") blocked = "not_connected";
+        break;
+      }
+      if (page === 1) states.push("ok");
+      const batch = parseAccountAnalyticsPosts(res.body, account);
+      posts.push(...batch);
+      const pages = Number((res.body["pagination"] as { pages?: unknown } | undefined)?.pages ?? 1);
+      if (!Number.isFinite(pages) || page >= pages || batch.length === 0) break;
+    }
+  }
+  return { posts, states };
+}
+
+/**
+ * Объединяет публикации из reel_output_publications (и кэш post_stats) с постами аккаунта из Zernio Analytics.
+ * Дедупликация идёт по zernioPostId и platformPostId в рамках платформы, чтобы пост не считался дважды.
+ */
+export function mergeAccountAnalyticsPosts(input: {
+  localPosts: PublishedPost[];
+  localRows: CachedRow[];
+  accountPosts: AccountAnalyticsPost[];
+  now: Date;
+}): { posts: PublishedPost[]; rows: CachedRow[] } {
+  const { localPosts, localRows, accountPosts, now } = input;
+  const mergedPosts: PublishedPost[] = [...localPosts];
+  const rowByKey = new Map<string, CachedRow>(
+    localRows.map((r) => [`${r.zernio_post_id}:${r.platform}`, { ...r }]),
+  );
+
+  const localZernioKeys = new Set<string>(
+    localPosts.map((p) => `${p.zernioPostId}:${p.platform}`),
+  );
+  const localByPlatformPost = new Map<string, string>();
+  for (const r of localRows) {
+    if (r.platform_post_id) {
+      localByPlatformPost.set(`${r.platform_post_id}:${r.platform}`, `${r.zernio_post_id}:${r.platform}`);
+    }
+  }
+
+  const seenExternal = new Set<string>();
+  const fetchedAt = now.toISOString();
+
+  for (const ap of accountPosts) {
+    let matchedLocalKey: string | null = null;
+    if (ap.zernioPostId && localZernioKeys.has(`${ap.zernioPostId}:${ap.platform}`)) {
+      matchedLocalKey = `${ap.zernioPostId}:${ap.platform}`;
+    } else if (ap.platformPostId && localByPlatformPost.has(`${ap.platformPostId}:${ap.platform}`)) {
+      matchedLocalKey = localByPlatformPost.get(`${ap.platformPostId}:${ap.platform}`)!;
+    }
+
+    if (matchedLocalKey) {
+      const existing = rowByKey.get(matchedLocalKey);
+      const localZernioId = matchedLocalKey.slice(0, matchedLocalKey.lastIndexOf(":"));
+      if (!existing) {
+        rowByKey.set(matchedLocalKey, {
+          zernio_post_id: localZernioId,
+          platform: ap.platform,
+          published_at: ap.publishedAt,
+          platform_post_id: ap.platformPostId,
+          account_id: ap.accountId,
+          code_word: ap.codeWord,
+          views: ap.views,
+          comments: ap.comments,
+          completion_rate: ap.completionRate,
+          avg_watch_ms: ap.avgWatchMs,
+          code_word_comments: null,
+          analytics_state: "ok",
+          comments_state: "unavailable",
+          fetched_at: fetchedAt,
+        });
+      } else if (existing.analytics_state !== "ok" || (existing.views === null && ap.views !== null)) {
+        rowByKey.set(matchedLocalKey, {
+          ...existing,
+          platform_post_id: existing.platform_post_id ?? ap.platformPostId,
+          account_id: existing.account_id ?? ap.accountId,
+          code_word: existing.code_word ?? ap.codeWord,
+          views: existing.views ?? ap.views,
+          comments: existing.comments ?? ap.comments,
+          completion_rate: existing.completion_rate ?? ap.completionRate,
+          avg_watch_ms: existing.avg_watch_ms ?? ap.avgWatchMs,
+          analytics_state: "ok",
+          fetched_at: existing.fetched_at || fetchedAt,
+        });
+      }
+      continue;
+    }
+
+    const extZ = ap.zernioPostId ? `z:${ap.platform}:${ap.zernioPostId}` : null;
+    const extP = ap.platformPostId ? `p:${ap.platform}:${ap.platformPostId}` : null;
+    if ((extZ && seenExternal.has(extZ)) || (extP && seenExternal.has(extP))) continue;
+    if (extZ) seenExternal.add(extZ);
+    if (extP) seenExternal.add(extP);
+
+    mergedPosts.push({
+      zernioPostId: ap.id,
+      platform: ap.platform,
+      publishedAt: ap.publishedAt,
+      accountId: ap.accountId,
+    });
+    rowByKey.set(`${ap.id}:${ap.platform}`, {
+      zernio_post_id: ap.id,
+      platform: ap.platform,
+      published_at: ap.publishedAt,
+      platform_post_id: ap.platformPostId,
+      account_id: ap.accountId,
+      code_word: ap.codeWord,
+      views: ap.views,
+      comments: ap.comments,
+      completion_rate: ap.completionRate,
+      avg_watch_ms: ap.avgWatchMs,
+      code_word_comments: null,
+      analytics_state: "ok",
+      comments_state: "unavailable",
+      fetched_at: fetchedAt,
+    });
+  }
+
+  return { posts: mergedPosts, rows: [...rowByKey.values()] };
 }

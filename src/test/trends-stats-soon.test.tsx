@@ -33,10 +33,16 @@ describe("меню: «В тренде» и «Медиаплан» поменял
     expect(ids.slice(0, 5)).toEqual(["studio", "ready", "calendar", "trends", "stats"]);
   });
 
-  it("у «В тренде» и «Статистики» пометка «Скоро», у «Медиаплана» её нет", () => {
+  it("у «В тренде» пометка «Скоро», у «Медиаплана» и живой «Статистики» её нет", () => {
     expect(itemBlock(menu, "trends")).toContain("mark: t.myContent.soon");
-    expect(itemBlock(menu, "stats")).toContain("mark: t.stats.soon");
+    expect(itemBlock(menu, "stats")).not.toContain("mark:");
     expect(itemBlock(menu, "calendar")).not.toContain("mark:");
+  });
+
+  it("в cabinet.tsx раздел «Статистика» открывает живой StatsScreen по подписке/админу и StatsPaywall без подписки", () => {
+    expect(cab).toContain("<StatsScreen");
+    expect(cab).toContain("<StatsPaywall onSubscribe={openSubscriptionOverlay}>");
+    expect(cab).not.toContain("<StatsStub><StatsPreview /></StatsStub>");
   });
 
   it("меню одно для боковой панели и телефонной шторки, «Автопилот» скрыт", () => {
