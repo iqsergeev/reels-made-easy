@@ -17,11 +17,43 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.533",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["Раздел разбора аккаунта до прохождения называется «Разобрать аккаунт», а после - «Моя память»"],
+      en: ["The account audit section is called «Audit Account» before the audit and «My Memory» after it"],
+    },
+  },
+  {
+    version: "1.532",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["Подсказки в видео-студии теперь подставляют промпт в поле ввода без автоотправки"],
+      en: ["Video studio suggestions now fill the prompt into the input without sending it automatically"],
+    },
+  },
+  {
+    version: "1.531",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["Добавил 10 новых видео-шаблонов с мужчинами и машинами и 8 трендовых шаблонов 2026 для картинок"],
+      en: ["Added 10 new video templates with men and cars and 8 trending 2026 image templates"],
+    },
+  },
+  {
+    version: "1.530",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["Обновил галерею видео-шаблонов: 8 популярных вертикальных сцен 9:16, отсортированных по рейтингу - самые залетающие сверху"],
+      en: ["Refreshed the video template gallery: 8 popular vertical 9:16 scenes sorted by rating - the hottest ones on top"],
+    },
+  },
+  {
     version: "1.529",
     date: "2026-12-19",
     bullets: {
-      ru: ["Чаты из «Видео с нейросетями» теперь сохраняются в общем списке «Твои чаты» - можно вернуться и продолжить любой диалог"],
-      en: ["Chats from «Neural videos» are now saved in your chats list - come back and continue any conversation"],
+      ru: ["Ускорил разбор аккаунта и убрал лишние технические подписи из интерфейса", "Чаты из «Видео с нейросетями» теперь сохраняются в общем списке «Твои чаты» - можно вернуться и продолжить любой диалог"],
+      en: ["Sped up the account audit and removed extra technical labels from the interface", "Chats from «Neural videos» are now saved in your chats list - come back and continue any conversation"],
     },
   },
   {

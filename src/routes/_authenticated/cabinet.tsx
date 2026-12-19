@@ -248,6 +248,7 @@ import { StatsStub } from "@/components/cabinet/StatsStub";
 import { StatsPreview } from "@/components/cabinet/StatsPreview";
 import { keywordBotWords } from "@/lib/keyword-bots.functions";
 import { cabinetDocumentTitle } from "@/lib/cabinet-tab-title";
+import { analysisSectionTitle, useAnalysisPassed } from "@/lib/analysis-passed";
 import {
   clearZernioBackMark,
   commitZernioOrigin,
@@ -328,6 +329,7 @@ const CHAT_AS_DOCUMENT = false;
 
 function CabinetPage() {
   const t = useT();
+  const analysisPassed = useAnalysisPassed();
   const { lang } = useLang();
   // Главный экран кабинета - «Цех»: после входа и регистрации ролики создаются там.
   const [screen, setScreen] = useState<Screen>("start");
@@ -2884,7 +2886,7 @@ function CabinetPage() {
     {
       // «Разбор аккаунта» на месте прежней «Памяти»/распаковки (1.458). id «unpack» оставлен: на него завязаны ссылки OKI и подсказки.
       id: "unpack",
-      label: t.nav.analysis,
+      label: analysisSectionTitle(analysisPassed, t.nav.analysis === "Account analysis" ? "en" : "ru"),
       icon: ScanSearch,
       active: screen === "analysis" || screen === "unpack",
       onSelect: () => openUnpack(),

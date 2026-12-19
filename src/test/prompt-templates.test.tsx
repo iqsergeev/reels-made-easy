@@ -29,10 +29,10 @@ afterEach(cleanup);
 const wrapRu = (node: React.ReactNode) => render(<LangProvider initialLang="ru" initialSource="saved">{node}</LangProvider>);
 
 describe("шаблоны промптов (1.524)", () => {
-  it("данные: 8 шаблонов, без длинного тире, без «вы» и без запрещённых брендов, все медиафайлы на месте", () => {
+  it("данные: 18 видео-шаблонов и 16 картинок, без длинного тире, без «вы» и без запрещённых брендов, все медиафайлы на месте", () => {
+    expect(VIDEO_TEMPLATES).toHaveLength(18);
+    expect(IMAGE_TEMPLATES).toHaveLength(16);
     for (const list of [VIDEO_TEMPLATES, IMAGE_TEMPLATES]) {
-      expect(list.length).toBeGreaterThanOrEqual(6);
-      expect(list.length).toBeLessThanOrEqual(8);
       const all = JSON.stringify(list);
       expect(all).not.toContain("\u2014");
       expect(all).not.toMatch(/\b[Вв]ы\b|[Вв]аш/);
@@ -42,8 +42,14 @@ describe("шаблоны промптов (1.524)", () => {
       expect(t.duration).toBeTruthy();
       expect(t.videoUrl).toMatch(/^\/templates\/video\/.+\.mp4$/);
       expect(t.posterUrl).toMatch(/^\/templates\/video\/.+\.jpg$/);
+      const mp4Path = path.join(process.cwd(), "public", t.videoUrl!);
+      const jpgPath = path.join(process.cwd(), "public", t.posterUrl!);
+      expect(existsSync(mp4Path), `Missing template video: ${mp4Path}`).toBe(true);
+      expect(statSync(mp4Path).size).toBeGreaterThan(50_000);
+      expect(existsSync(jpgPath), `Missing template poster: ${jpgPath}`).toBe(true);
+      expect(statSync(jpgPath).size).toBeGreaterThan(5_000);
     }
-    expect(IMAGE_TEMPLATES).toHaveLength(8);
+    expect(IMAGE_TEMPLATES).toHaveLength(16);
     for (const t of IMAGE_TEMPLATES) {
       expect(t.imageUrl).toMatch(/^\/templates\/image\/.+\.(jpg|webp)$/);
       const filePath = path.join(process.cwd(), "public", t.imageUrl!);
@@ -82,7 +88,7 @@ describe("шаблоны промптов (1.524)", () => {
   it("Видео: клик открывает модалку с промптом и форматом, «Использовать шаблон» подставляет и закрывает", async () => {
     wrapRu(<VideoStudio />);
     const cards = screen.getAllByTestId("video-templates-card");
-    const tpl = VIDEO_TEMPLATES.find((t) => t.id === "quote-bg")!;
+    const tpl = VIDEO_TEMPLATES[0]!;
     fireEvent.click(cards.find((c) => c.getAttribute("data-template") === tpl.id)!);
     const dialog = screen.getByRole("dialog");
     expect(screen.getByTestId("video-templates-modal-prompt").textContent).toBe(tpl.prompt.ru);
@@ -130,7 +136,7 @@ describe("шаблоны промптов (1.524)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("Картинки: 8 живых карточек с превью-картинками, модалка с промптом и подстановка по кнопке", async () => {
+  it("Картинки: 16 живых карточек с превью-картинками, модалка с промптом и подстановка по кнопке", async () => {
     wrapRu(<ImageStudio />);
     const cards = screen.getAllByTestId("image-templates-card");
     const posters = screen.getAllByTestId("image-templates-poster") as HTMLImageElement[];

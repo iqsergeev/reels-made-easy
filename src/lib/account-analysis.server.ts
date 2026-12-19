@@ -7,6 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ChatAccountAnalysis, ChatAnalysisInput, ChatAnalysisLang } from "./chat-account-analysis";
 import {
   ANALYSIS_MODEL,
+  ANALYSIS_FALLBACK_MODEL,
   ANALYSIS_COOLDOWN_MS,
   ANALYSIS_STALE_MS,
   clampProfile,
@@ -140,24 +141,22 @@ export const ANALYSIS_MODEL_MAX_TOKENS = 4_000;
  * модель по умолчанию (это видно в stats.modelFallback). Общий предел времени - ANALYSIS_MODEL_TIMEOUT_MS.
  */
 export const realCallModel: ModelCall = async ({ userId, instructions, input, onPartial }) => {
-  const ai = await import("./ai-client.server");
-  const messages = [
-    { role: "system" as const, content: instructions },
-    { role: "user" as const, content: input },
-  ];
-  const ask = (model: string) =>
-    ai.xaiChatStream({
-      userId, kind: "account-analysis", messages, model, maxTokens: ANALYSIS_MODEL_MAX_TOKENS,
-      timeoutMs: ANALYSIS_MODEL_TIMEOUT_MS, signal: AbortSignal.timeout(ANALYSIS_MODEL_TIMEOUT_MS),
-      onDelta: (_d, full) => onPartial?.(full),
+  const oa = await import("./openai-client.server");
+  const ask = async (model: string) => {
+    const text = await oa.openaiResponsesText({
+      model, instructions, input, userId, kind: "account-analysis",
+      maxOutputTokens: ANALYSIS_MODEL_MAX_TOKENS, timeoutMs: ANALYSIS_MODEL_TIMEOUT_MS,
+      signal: AbortSignal.timeout(ANALYSIS_MODEL_TIMEOUT_MS),
     });
+    onPartial?.(text);
+    return text;
+  };
   try {
     return { text: await ask(ANALYSIS_MODEL), model: ANALYSIS_MODEL };
   } catch (e) {
-    if (e instanceof ai.XaiHttpError && (e.status === 400 || e.status === 404)) {
-      const fallback = ai.okiXaiModel();
-      console.warn("[account-analysis] model fallback", JSON.stringify({ from: ANALYSIS_MODEL, to: fallback, status: e.status }));
-      return { text: await ask(fallback), model: fallback };
+    if (e instanceof oa.OpenAiHttpError && (e.status === 400 || e.status === 404)) {
+      console.warn("[account-analysis] model fallback", JSON.stringify({ from: ANALYSIS_MODEL, to: ANALYSIS_FALLBACK_MODEL, status: e.status }));
+      return { text: await ask(ANALYSIS_FALLBACK_MODEL), model: ANALYSIS_FALLBACK_MODEL };
     }
     throw e;
   }

@@ -16,6 +16,7 @@ import {
   type AnalysisReel,
 } from "@/lib/account-analysis";
 import { loadAnalysisView, realCallModel, runAnalysisJob, startAnalysis, startConnect, type AnalysisDeps } from "@/lib/account-analysis.server";
+import { __setOpenAiTestDeps } from "@/lib/openai-client.server";
 import { __setXaiTestDeps, XaiHttpError } from "@/lib/ai-client.server";
 
 const R1 = "https://www.instagram.com/reel/AAA111/";
@@ -246,12 +247,12 @@ describe("account-analysis: разбор с моком модели (без ре
   const prevKey = process.env["OKI_XAI_API_KEY"];
   const bodies: Array<Record<string, unknown>> = [];
   beforeEach(() => {
-    process.env["OKI_XAI_API_KEY"] = "test-only-not-a-key";
+    process.env["OKI_XAI_API_KEY"] = "test-only-not-a-key"; process.env["OPENAI_API_KEY"] = "test-only-not-a-key";
     bodies.length = 0;
   });
   afterEach(() => {
     process.env["OKI_XAI_API_KEY"] = prevKey ?? "";
-    __setXaiTestDeps({ transport: null, paidCheck: null });
+    __setXaiTestDeps({ transport: null, paidCheck: null }); __setOpenAiTestDeps({ transport: null });
   });
 
   it("сохраняет профиль со ссылками рядом с выводами, аудиторией и ростом; выдуманные ссылки вырезает", async () => {
@@ -259,24 +260,16 @@ describe("account-analysis: разбор с моком модели (без ре
       "1. Кто автор и ниша\nАвтор - мемы про отношения (https://www.instagram.com/alex.sergeev_live/).\n" +
       "3. Форматы\nМем про свидание набрал 278 тыс. просмотров (" + R1 + "), монолог - 180 (" + R2 + ").\n" +
       "Ещё один хит (https://www.instagram.com/reel/HALLUCINATED/).\n" + "Подробно. ".repeat(40);
-    __setXaiTestDeps({
-      paidCheck: async () => true,
-      transport: async ({ body, onSse }) => {
-        bodies.push(body);
-        // потоковый ответ: текст кусками
-        for (const part of [answer.slice(0, 50), answer.slice(50)]) onSse?.(JSON.stringify({ choices: [{ delta: { content: part } }] }));
-        onSse?.("[DONE]");
-        return { status: 200 };
-      },
-    });
+    __setXaiTestDeps({ paidCheck: async () => true });
+    __setOpenAiTestDeps({ transport: async ({ body }) => { bodies.push(body); return { status: 200, json: { output_text: answer } }; } });
     const writes: Write[] = [];
     let keyUsed = "";
     const d = deps({ writes, fetchData: async (k) => { keyUsed = k; return { state: "ok", reels, followers: 389, audience: parseDemographics(DEMO), growth: [] }; } });
     const status = await runAnalysisJob("u1", { id: "acc1", username: "alex.sergeev_live" }, "user-own-key", d, "Шапка профиля");
     expect(status).toBe("completed");
     expect(keyUsed).toBe("user-own-key");
-    expect(bodies[0]!["model"]).toBe("grok-4.7");
-    const input = JSON.stringify(bodies[0]!["messages"]);
+    expect(bodies[0]!["model"]).toBe("gpt-6.3-astra");
+    const input = JSON.stringify(bodies[0]!["input"]);
     expect(input).toContain(R1);
     expect(input).toContain("Шапка профиля");
     const done = writes.find((w) => w.op === "update" && (w.payload as { status?: string }).status === "completed")!.payload as {
@@ -294,21 +287,20 @@ describe("account-analysis: разбор с моком модели (без ре
   });
 
   it("если модели нет на сервере ИИ - берёт модель по умолчанию и это видно", async () => {
-    __setXaiTestDeps({
-      paidCheck: async () => true,
-      transport: async ({ body }) => {
-        bodies.push(body);
-        if (body["model"] === "grok-4.7") return { status: 404, json: {} };
-        return { status: 200, json: { choices: [{ message: { content: "ok" } }] } };
-      },
-    });
+    __setXaiTestDeps({ paidCheck: async () => true });
+    __setOpenAiTestDeps({ transport: async ({ body }) => {
+      bodies.push(body);
+      if (body["model"] === "gpt-6.3-astra") return { status: 404, json: {} };
+      return { status: 200, json: { output_text: "ok" } };
+    } });
     const res = await realCallModel({ userId: "u1", instructions: "i", input: "x" });
-    expect(res.model).not.toBe("grok-4.7");
+    expect(res.model).not.toBe("gpt-6.3-astra");
     expect(bodies.length).toBe(2);
   });
 
   it("без подписки модель не вызывается", async () => {
-    __setXaiTestDeps({ paidCheck: async () => false, transport: async () => { throw new Error("must not call"); } });
+    __setXaiTestDeps({ paidCheck: async () => false });
+    __setOpenAiTestDeps({ transport: async () => { throw new Error("must not call"); } });
     await expect(realCallModel({ userId: "u1", instructions: "i", input: "x" })).rejects.toThrow();
     expect(XaiHttpError).toBeDefined();
   });

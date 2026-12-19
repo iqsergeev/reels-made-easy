@@ -18,7 +18,9 @@ export const ANALYSIS_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 /** Разбор, который «висит» дольше этого (например, сервер перезапустился), считается упавшим. */
 export const ANALYSIS_STALE_MS = 15 * 60 * 1000;
 /** Модель разбора; если её нет на сервере ИИ - берётся модель по умолчанию (и это пишется в account_analyses.model). */
-export const ANALYSIS_MODEL = "grok-4.7";
+export const ANALYSIS_MODEL = "gpt-6.3-astra";
+/** Запасная лёгкая модель OpenAI, если основной нет (400/404). */
+export const ANALYSIS_FALLBACK_MODEL = "gpt-5.4-mini";
 /** Сколько последних рилсов уходит модели. */
 export const ANALYSIS_REELS_FOR_MODEL = 18;
 /** Сколько рилсов храним и показываем. */
