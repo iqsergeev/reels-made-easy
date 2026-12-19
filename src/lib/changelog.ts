@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.564",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "Ассистент OKI и чат поддержки: ответы стали живее и естественнее - без канцеляризмов и шаблонных вступлений, ссылки и цифры сохраняются точно",
+      ],
+      en: [
+        "OKI assistant and support chat: replies now sound more natural - no bureaucratic phrasing or canned openers, links and numbers stay exact",
+      ],
+    },
+  },
+  {
     version: "1.563",
     date: "2026-12-19",
     bullets: {
