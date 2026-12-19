@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { LangProvider } from "@/lib/i18n";
 import { createYapingLimiter, prepareYaping } from "@/lib/yaping.server";
 import { Teleprompter } from "@/components/cabinet/Teleprompter";
+import { resetYapingMemory, Yaping } from "@/components/cabinet/Yaping";
 
 const { action } = vi.hoisted(() => ({ action: vi.fn() }));
 vi.mock("@/lib/yaping.functions", () => ({ prepareYapingScript: action }));
@@ -33,6 +34,7 @@ function deps() {
 
 afterEach(() => {
   cleanup();
+  resetYapingMemory();
   vi.clearAllMocks();
 });
 
@@ -94,15 +96,40 @@ describe("guarded Yaping pilot", () => {
     expect(d.writeScript).toHaveBeenCalledOnce();
   });
 
-  it("opens generated speech directly with no brief, extra click or camera", async () => {
+  it("opens generated speech directly without lazy chunk loading or extra click", async () => {
     action.mockResolvedValue({ ok: true, script });
     render(<LangProvider initialLang="ru" initialSource="saved"><Teleprompter mode="yaping" /></LangProvider>);
     expect(screen.queryByRole("textbox")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Подготовить сценарий" }));
     expect(await screen.findByTestId("speech-current")).toHaveTextContent("Главная ошибка при сушке глины проста.");
+    expect(screen.queryByText("Открываю телесуфлёр…")).toBeNull();
     expect(screen.queryByRole("button", { name: "Показать себя" })).toBeNull();
     expect(action).toHaveBeenCalledExactlyOnceWith({ data: { lang: "ru" } });
     expect(screen.getByText("Весь текст").closest("details")).not.toHaveAttribute("open");
     expect(screen.getByText("Сценарий готов")).toBeInTheDocument();
+  });
+
+  it("stays on Yaping screen with a retry button on network error and recovers on retry", async () => {
+    action.mockRejectedValueOnce(new Error("502 Bad Gateway"));
+    action.mockResolvedValueOnce({ ok: true, script });
+    render(<LangProvider initialLang="ru" initialSource="saved"><Yaping /></LangProvider>);
+    fireEvent.click(screen.getByRole("button", { name: "Подготовить сценарий" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Не получилось написать сценарий. Попробуй ещё раз.");
+    const retryBtn = screen.getByRole("button", { name: "Попробовать снова" });
+    fireEvent.click(retryBtn);
+    expect(await screen.findByTestId("speech-current")).toHaveTextContent("Главная ошибка при сушке глины проста.");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(action).toHaveBeenCalledTimes(2);
+  });
+
+  it("handles hung requests via client timeout and keeps existing script intact on retryable failure", async () => {
+    action.mockImplementationOnce(() => new Promise(() => {}));
+    render(<LangProvider initialLang="ru" initialSource="saved"><Yaping initialScript={script} timeoutMs={30} /></LangProvider>);
+    fireEvent.click(screen.getByRole("button", { name: "Новый сценарий" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Сервер не ответил вовремя. Попробуй ещё раз.");
+    expect(screen.getByRole("button", { name: "Попробовать снова" })).toBeInTheDocument();
+    expect(screen.getByTestId("speech-current")).toHaveTextContent("Главная ошибка при сушке глины проста.");
   });
 });
