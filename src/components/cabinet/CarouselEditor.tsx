@@ -174,7 +174,7 @@ export function CarouselEditor({
     appliedInitialRef.current = initialTemplate.id;
     const l = lang === "en" ? "en" : "ru";
     const promptText = initialTemplate.prompt[l];
-    setDesign({ palette: initialTemplate.palette, font: initialTemplate.font });
+    setDesign((x) => ({ ...x, palette: initialTemplate.palette, font: initialTemplate.font }));
     setA((x) => ({
       ...x,
       angle: initialTemplate.angle,
