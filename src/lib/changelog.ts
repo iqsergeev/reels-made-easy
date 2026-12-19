@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.559",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["Контент-завод: шаблоны в витринах сами плавно листаются туда-обратно, при наведении лента останавливается и запускается превью ролика"],
+      en: ["Content factory: template rows now scroll smoothly back and forth on their own, hover stops the row and plays the video preview"],
+    },
+  },
+  {
     version: "1.558",
     date: "2026-12-19",
     bullets: {
