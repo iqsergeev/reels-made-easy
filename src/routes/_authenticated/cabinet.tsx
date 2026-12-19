@@ -242,7 +242,7 @@ import { WorkshopDrafts } from "@/components/cabinet/WorkshopDrafts";
 import type { WorkshopDraftFocus } from "@/lib/podlozhka-project";
 import { KeepMounted } from "@/components/cabinet/KeepMounted";
 import type { CapabilityRoute } from "@/lib/capabilities";
-import { ProductionEditor, ProductionFlowHeader, ProductionStart, isEditorKind, isProductionKindOpen, type EditorKind, type ProductionKind } from "@/components/cabinet/ProductionStart";
+import { ProductionCreditsDialog, ProductionEditor, ProductionFlowHeader, ProductionStart, isCreditProductionKind, isEditorKind, isProductionKindOpen, type EditorKind, type ProductionKind } from "@/components/cabinet/ProductionStart";
 import { BuildProgressStrip } from "@/components/cabinet/BuildProgressStrip";
 import { StatsStub } from "@/components/cabinet/StatsStub";
 import { StatsPreview } from "@/components/cabinet/StatsPreview";
@@ -602,11 +602,12 @@ function CabinetPage() {
     ? productionEntitlement : null;
   const yapingAccess = (realPlan === "active" || features.admin) && Boolean(ownProductionEntitlement?.allowed);
   const legacyProductionAccess = hasLegacyProductionAccess({
-    activeLegacy: plan === "active" && (viewAsActive
-      ? true
-      : ownProductionEntitlement?.fullToolsAllowed === true && ownProductionEntitlement.verifiedOffer !== "backings"),
+    activeLegacy: plan === "active" && !viewAsActive &&
+      ownProductionEntitlement?.fullToolsAllowed === true &&
+      ownProductionEntitlement.verifiedOffer === "full",
     admin: shown.admin,
   });
+  const [creditsPaywallOpen, setCreditsPaywallOpen] = useState(false);
   const [email, setEmail] = useState<string | null>(null);
   const [payment, setPayment] = useState<PaymentState>("none");
   /** Последняя готовая партия: её ролики показываем на экране «done». */
@@ -2315,6 +2316,7 @@ function CabinetPage() {
     if (route.type === "kind") {
       openProduction();
       if (isProductionKindOpen(route.kind, legacyProductionAccess, yapingAccess)) setProductionView(route.kind);
+      else if (isCreditProductionKind(route.kind)) setCreditsPaywallOpen(true);
     } else if (route.type === "module") {
       const q = new URLSearchParams(window.location.search);
       if (legacyProductionAccess) q.set("module", route.module);
@@ -3272,6 +3274,7 @@ function CabinetPage() {
                             waiting={workshopWaitingCount}
                             legacyAccess={legacyProductionAccess}
                             yapingAccess={yapingAccess}
+                            onRequireCredits={() => setCreditsPaywallOpen(true)}
                             onPickKind={(kind: ProductionKind) => {
                               if ((kind === "backing" || isEditorKind(kind)) && isProductionKindOpen(kind, legacyProductionAccess, yapingAccess)) {
                                 setProductionView(kind);
@@ -3781,6 +3784,7 @@ function CabinetPage() {
                         /></Suspense>
                       )}
                       <AnalysisPaywallDialog open={analysisPaywall} onOpenChange={setAnalysisPaywall} onSubscribe={openSubscriptionOverlay} />
+      <ProductionCreditsDialog open={creditsPaywallOpen} onOpenChange={setCreditsPaywallOpen} onSubscribe={openSubscription} />
 
                       {loaded && screen === "stats" && (
                         <Suspense fallback={<SectionLoading />}><StatsStub><StatsPreview /></StatsStub></Suspense>

@@ -23,8 +23,8 @@ export type GenerationGateDeps = {
 
 const realDeps: GenerationGateDeps = {
   isPaid: async (userId) => {
-    const { loadUnpackPaid } = await import("./unpack.server");
-    return loadUnpackPaid(userId);
+    const { canUseLegacyProduction } = await import("./production-launch.server");
+    return canUseLegacyProduction(userId);
   },
   isAdmin: async (userId) => {
     try {

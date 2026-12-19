@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.519",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["В «Моём контенте» -> «Производство» карточки «Картинки», «Видео с нейросетями» и «Карусели» видны без замка - без подписки «Полный доступ» при клике открывается окно о кредитах и переходе к подписке."],
+      en: ["In My content -> Production, Images, AI video, and Carousels stay visible without a lock badge - clicking them without Full Access opens a credits prompt with a link to Subscription."],
+    },
+  },
+  {
     version: "1.518",
     date: "2026-12-19",
     bullets: {

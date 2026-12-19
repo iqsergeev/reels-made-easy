@@ -96,4 +96,14 @@ describe("Яппинг: подтверждённая подписка", () => {
     expect(source).toContain("readYapingEntitlement(context.userId)");
     expect(source).not.toMatch(/inputValidator|\.insert\(/);
   });
+
+  it("сервер открывает форматы с кредитами только админу и подтверждённому «Полному доступу»", () => {
+    const launch = readFileSync("src/lib/production-launch.server.ts", "utf8");
+    expect(launch).toContain('=== "full"');
+    const carousel = readFileSync("src/lib/carousel.functions.ts", "utf8");
+    expect(carousel.match(/canUseLegacyProduction\(context\.userId\)/g)?.length ?? 0).toBeGreaterThanOrEqual(5);
+    const cabinet = readFileSync("src/routes/_authenticated/cabinet.tsx", "utf8");
+    expect(cabinet).toContain('ownProductionEntitlement.verifiedOffer === "full"');
+    expect(cabinet).toContain("<ProductionCreditsDialog");
+  });
 });

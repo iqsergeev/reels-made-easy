@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Lock } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { useT } from "@/lib/cabinet-i18n";
 import { listGeneratedContent, type GeneratedItem } from "@/lib/content.functions";
@@ -50,6 +52,13 @@ export function isEditorKind(kind: string): kind is EditorKind {
 }
 const EDITOR_GROUPS: Record<"images" | "neural", readonly ContentModelGroup[]> = { images: ["image"], neural: ["video"] };
 
+/** Форматы, требующие кредиты из подписки «Полный доступ»: визуально открыты, без полной подписки показывают окно «Нужны кредиты». */
+export const CREDIT_PRODUCTION_KINDS = ["images", "neural", "carousels"] as const;
+export type CreditProductionKind = (typeof CREDIT_PRODUCTION_KINDS)[number];
+export function isCreditProductionKind(kind: ProductionKind): kind is CreditProductionKind {
+  return CREDIT_PRODUCTION_KINDS.some((creditKind) => creditKind === kind);
+}
+
 export function isProductionKindOpen(kind: ProductionKind, legacyAccess = false, yapingAccess = false): boolean {
   if (kind === "teleprompter") return legacyAccess || yapingAccess;
   if (kind !== "backing" && !legacyAccess) return false;
@@ -71,6 +80,7 @@ const TILE_ACCENTS: Record<ProductionKind, string> = {
 /** «Что создаём?»: единые плитки, две колонки на телефоне и шесть на широком экране. */
 export function ProductionKindsGrid({
   onPick,
+  onRequireCredits,
   waiting = 0,
   legacyAccess = false,
   yapingAccess = false,
@@ -78,6 +88,7 @@ export function ProductionKindsGrid({
   legacyAccess?: boolean;
   yapingAccess?: boolean;
   onPick: (kind: ProductionKind) => void;
+  onRequireCredits?: ((kind: CreditProductionKind) => void) | undefined;
   /** Сколько роликов «Видео с подложкой» ждут проверки. */
   waiting?: number;
 }) {
@@ -96,6 +107,8 @@ export function ProductionKindsGrid({
       >
         {PRODUCTION_KINDS.map((kind) => {
           const open = isProductionKindOpen(kind, legacyAccess, yapingAccess);
+          const creditGated = !open && isCreditProductionKind(kind);
+          const laterLocked = !open && !creditGated;
           const info = c.kinds[kind];
           const upcomingYaping = kind === "teleprompter" && (yapingAccess || !legacyAccess);
           const title = upcomingYaping ? t.subscriptionPage.launch.yaping : info.title;
@@ -105,13 +118,15 @@ export function ProductionKindsGrid({
               <button
                 type="button"
                 data-testid={"production-kind-" + kind}
-                data-locked={open ? undefined : "true"}
+                data-locked={laterLocked ? "true" : undefined}
+                data-credit-gated={creditGated ? "true" : undefined}
                 title={body}
                 aria-description={body}
-                aria-disabled={!open || undefined}
-                aria-label={open ? title : p.lockedAria(title)}
+                aria-disabled={laterLocked || undefined}
+                aria-label={laterLocked ? p.lockedAria(title) : title}
                 onClick={() => {
                   if (open) onPick(kind);
+                  else if (creditGated) onRequireCredits?.(kind);
                   else toast(t.subscriptionPage.launch.later, { id: "workshop-product-locked" });
                 }}
                 className="group relative flex size-full min-w-0 cursor-pointer flex-col gap-1.5 rounded-[22px] border border-border bg-card p-3 text-left transition-colors hover:border-foreground/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring min-h-36 lg:min-h-32"
@@ -128,7 +143,7 @@ export function ProductionKindsGrid({
                 </span>
                 <span className="relative mt-auto block w-full shrink-0">
                   <ProductionKindLineArt kind={kind} className={TILE_ACCENTS[kind]} />
-                  {!open && (
+                  {laterLocked && (
                     <span className="absolute right-0 bottom-0 inline-flex items-center gap-1 rounded-full bg-background/90 px-1.5 py-0.5 text-[10px] font-semibold text-foreground">
                       <Lock className="size-2.5" aria-hidden="true" />
                       {t.subscriptionPage.launch.later}
@@ -148,10 +163,45 @@ export function ProductionKindsGrid({
  * Вкладка «Производство» (1.438): пилюли «Производство | Готовый контент» и «Что создаём?» с выбором вида.
  * Панели генерации на этом экране нет (1.439): она открывается только в редакторе вида.
  */
+/** Окно о необходимости кредитов при клике на формат полной подписки без «Полного доступа». */
+export function ProductionCreditsDialog({
+  open,
+  onOpenChange,
+  onSubscribe,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSubscribe: () => void;
+}) {
+  const t = useT();
+  const m = t.myContent.creditsModal;
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-[min(92vw,440px)]" data-testid="production-credits-paywall">
+        <DialogTitle className="flex items-center gap-2">
+          <Lock className="size-5 shrink-0" aria-hidden="true" />
+          {m.title}
+        </DialogTitle>
+        <DialogDescription className="text-[15px]">{m.body}</DialogDescription>
+        <Button
+          onClick={() => {
+            onOpenChange(false);
+            onSubscribe();
+          }}
+          data-testid="production-credits-subscribe"
+        >
+          {m.cta}
+        </Button>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function ProductionStart({
   readyItems,
   waiting,
   onPickKind,
+  onRequireCredits,
   onPickTab,
   onOpenMediaplan,
   legacyAccess = false,
@@ -163,6 +213,7 @@ export function ProductionStart({
   readyItems: number;
   waiting?: number;
   onPickKind: (kind: ProductionKind) => void;
+  onRequireCredits?: ((kind: CreditProductionKind) => void) | undefined;
   onPickTab: (tab: MyContentTab) => void;
   onOpenMediaplan?: (() => void) | undefined;
 }) {
@@ -186,7 +237,7 @@ export function ProductionStart({
   return (
     <div className="w-full min-w-0" data-testid="production-tab">
       <MyContentHeader active="production" onPick={onPickTab} readyCount={readyItems + visible.length} onOpenMediaplan={onOpenMediaplan} />
-      <ProductionKindsGrid onPick={onPickKind} waiting={waiting ?? 0} legacyAccess={legacyAccess} yapingAccess={yapingAccess} />
+      <ProductionKindsGrid onPick={onPickKind} onRequireCredits={onRequireCredits} waiting={waiting ?? 0} legacyAccess={legacyAccess} yapingAccess={yapingAccess} />
     </div>
   );
 }

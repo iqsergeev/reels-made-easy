@@ -175,6 +175,8 @@ export const updateCarousel = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), doc: z.unknown() }).parse(d))
   .handler(async ({ data, context }) => {
+    const { canUseLegacyProduction } = await import("./production-launch.server");
+    if (!(await canUseLegacyProduction(context.userId))) return { ok: false as const, error: "later" as const };
     const incoming = normalizeDoc(data.doc);
     if (!incoming) return { ok: false as const };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -209,6 +211,8 @@ async function loadCarousel(id: string, userId: string): Promise<CarouselDoc | n
 export const carouselAiAccess = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    const { canUseLegacyProduction } = await import("./production-launch.server");
+    if (!(await canUseLegacyProduction(context.userId))) return { ok: true as const, allowed: false };
     const gen = await import("./content-generation.server");
     const block = await gen.checkGenerationAccess(context.userId).catch(() => "not_configured" as const);
     return { ok: true as const, allowed: block === null };

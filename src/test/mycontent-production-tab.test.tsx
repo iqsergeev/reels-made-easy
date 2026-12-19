@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MyContentHeader } from "@/components/cabinet/MyContentTabs";
-import { NEURAL_EDITOR_ENABLED, PRODUCTION_KINDS, ProductionKindsGrid, isProductionKindOpen } from "@/components/cabinet/ProductionStart";
+import { CREDIT_PRODUCTION_KINDS, NEURAL_EDITOR_ENABLED, PRODUCTION_KINDS, ProductionCreditsDialog, ProductionKindsGrid, isProductionKindOpen } from "@/components/cabinet/ProductionStart";
 import { LangProvider } from "@/lib/i18n";
 import {
   cabinetSectionSearch,
@@ -72,11 +72,12 @@ describe("«Цех» → вкладка «Производство» в «Моё
     expect(onPick).toHaveBeenCalledWith("production");
   });
 
-  it("открывает только подложки для новой аудитории и сохраняет редакторы у действующей подписки", () => {
+  it("без «Полного доступа» держит Картинки, Видео с нейросетями и Карусели визуально открытыми и зовёт окно о кредитах", () => {
     const onPick = vi.fn();
+    const onRequireCredits = vi.fn();
     const grid = (legacyAccess: boolean) => (
       <LangProvider initialLang="ru" initialSource="saved">
-        <ProductionKindsGrid onPick={onPick} waiting={2} legacyAccess={legacyAccess} />
+        <ProductionKindsGrid onPick={onPick} onRequireCredits={onRequireCredits} waiting={2} legacyAccess={legacyAccess} />
       </LangProvider>
     );
     const { rerender } = render(grid(false));
@@ -85,7 +86,16 @@ describe("«Цех» → вкладка «Производство» в «Моё
       .map((el) => el.getAttribute("data-testid"))
       .filter((id) => id !== "production-kind-waiting");
     expect(ids).toEqual(PRODUCTION_KINDS.map((k) => "production-kind-" + k));
-    for (const kind of PRODUCTION_KINDS.filter((kind) => kind !== "backing")) {
+    for (const kind of CREDIT_PRODUCTION_KINDS) {
+      const button = screen.getByTestId("production-kind-" + kind);
+      expect(button).not.toHaveAttribute("data-locked");
+      expect(button).toHaveAttribute("data-credit-gated", "true");
+      expect(button).not.toHaveTextContent("Чуть позже");
+      fireEvent.click(button);
+      expect(onRequireCredits).toHaveBeenLastCalledWith(kind);
+    }
+    expect(onRequireCredits).toHaveBeenCalledTimes(CREDIT_PRODUCTION_KINDS.length);
+    for (const kind of ["teleprompter", "expert"] as const) {
       const button = screen.getByTestId("production-kind-" + kind);
       expect(button).toHaveAttribute("data-locked", "true");
       expect(button).toHaveTextContent("Чуть позже");
@@ -95,31 +105,60 @@ describe("«Цех» → вкладка «Производство» в «Моё
     fireEvent.click(screen.getByTestId("production-kind-backing"));
     expect(onPick).toHaveBeenCalledExactlyOnceWith("backing");
     onPick.mockClear();
+    onRequireCredits.mockClear();
     rerender(grid(true));
     for (const kind of ["teleprompter", "images", "neural", "carousels"] as const) {
       const button = screen.getByTestId("production-kind-" + kind);
       expect(button).not.toHaveAttribute("data-locked");
+      expect(button).not.toHaveAttribute("data-credit-gated");
       fireEvent.click(button);
       expect(onPick).toHaveBeenLastCalledWith(kind);
     }
+    expect(onRequireCredits).not.toHaveBeenCalled();
     expect(screen.getByTestId("production-kind-expert")).toHaveAttribute("data-locked", "true");
     expect(screen.getByTestId("production-kind-waiting")).toHaveTextContent("Ждут проверки: 2");
     expect(isProductionKindOpen("images")).toBe(false);
     expect(isProductionKindOpen("neural", true)).toBe(NEURAL_EDITOR_ENABLED);
   });
 
-  it("у подтверждённых «Подложек» открывает Яппинг, не открывая остальные инструменты", () => {
+  it("у подтверждённого «Базового» открывает подложки и Яппинг, а кредитные форматы ведут в окно о кредитах", () => {
     const onPick = vi.fn();
+    const onRequireCredits = vi.fn();
     render(<LangProvider initialLang="ru" initialSource="saved">
-      <ProductionKindsGrid onPick={onPick} legacyAccess={false} yapingAccess />
+      <ProductionKindsGrid onPick={onPick} onRequireCredits={onRequireCredits} legacyAccess={false} yapingAccess />
     </LangProvider>);
     const tile = screen.getByTestId("production-kind-teleprompter");
     expect(tile).toHaveTextContent("Яппинг");
     expect(tile).not.toHaveAttribute("data-locked");
     fireEvent.click(tile);
     expect(onPick).toHaveBeenCalledExactlyOnceWith("teleprompter");
-    expect(screen.getByTestId("production-kind-neural")).toHaveAttribute("data-locked", "true");
-    expect(screen.getByTestId("production-kind-images")).toHaveAttribute("data-locked", "true");
+    for (const kind of CREDIT_PRODUCTION_KINDS) {
+      const btn = screen.getByTestId("production-kind-" + kind);
+      expect(btn).not.toHaveAttribute("data-locked");
+      expect(btn).toHaveAttribute("data-credit-gated", "true");
+      expect(btn).not.toHaveTextContent("Чуть позже");
+      fireEvent.click(btn);
+      expect(onRequireCredits).toHaveBeenLastCalledWith(kind);
+    }
+    expect(onPick).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("production-kind-expert")).toHaveAttribute("data-locked", "true");
+  });
+
+  it("окно «Нужны кредиты» объясняет про подписку «Полный доступ» и ведёт к оформлению", () => {
+    const onOpenChange = vi.fn();
+    const onSubscribe = vi.fn();
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <ProductionCreditsDialog open onOpenChange={onOpenChange} onSubscribe={onSubscribe} />
+      </LangProvider>,
+    );
+    const dialog = screen.getByTestId("production-credits-paywall");
+    expect(dialog).toHaveTextContent("Нужны кредиты");
+    expect(dialog).toHaveTextContent("Для этого формата нужны кредиты - они доступны в подписке «Полный доступ».");
+    expect(dialog).not.toHaveTextContent(/тариф|—|kie/i);
+    fireEvent.click(screen.getByTestId("production-credits-subscribe"));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(onSubscribe).toHaveBeenCalledTimes(1);
   });
 
   it("у всех шести плиток одинаковая ширина на телефоне, название перед иллюстрацией на всех экранах", () => {

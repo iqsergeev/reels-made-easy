@@ -1535,6 +1535,12 @@ export const en: CabinetDict = {
     createTitle: "What are we making?",
     createLead: "Pick a type - an editor opens.",
     backToKinds: "Back to types",
+    creditsModal: {
+      title: "Credits required",
+      body: "This format requires credits - they are included in the Full Access subscription.",
+      cta: "Get Full Access",
+      close: "Close",
+    },
     statusReady: "Ready",
     kinds: {
       teleprompter: { title: "Teleprompter", body: "Read a script one cue at a time at your own pace." },
