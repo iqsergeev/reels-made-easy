@@ -2,7 +2,13 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Teleprompter } from "@/components/cabinet/Teleprompter";
 import { LangProvider } from "@/lib/i18n";
-import { buildSpeechCues, speechSeconds } from "@/lib/teleprompter";
+import {
+  activeCueIndex,
+  advanceSpeechProgress,
+  buildSpeechCues,
+  computeCreditsOffset,
+  speechSeconds,
+} from "@/lib/teleprompter";
 import { ScenarioReaderButton } from "@/components/cabinet/ScenarioReaderButton";
 const example = "Чашки из глины часто трескаются.\nДай глине высохнуть постепенно.";
 
@@ -206,5 +212,90 @@ describe("reader", () => {
     expect(screen.getByTestId("speech-current")).toHaveTextContent(
       "Дай глине высохнуть постепенно.",
     );
+  });
+});
+
+describe("continuous upward credits scroll", () => {
+  it("advances progress continuously across cues and computes upward pixel offsets", () => {
+    const cues = buildSpeechCues(
+      "Первая строка для проверки.\nВторая строка для проверки.\nТретья строка в конце.",
+    );
+    expect(cues).toHaveLength(3);
+
+    const p1 = advanceSpeechProgress(0, 600, cues, 120);
+    const p2 = advanceSpeechProgress(p1, 600, cues, 120);
+    expect(p1).toBeGreaterThan(0);
+    expect(p1).toBeLessThan(1);
+    expect(p2).toBeGreaterThan(p1);
+
+    const offsets = [0, 64, 128];
+    const heights = [44, 44, 44];
+    const y0 = computeCreditsOffset(0, offsets, heights, 60);
+    const yMid = computeCreditsOffset(0.5, offsets, heights, 60);
+    const y1 = computeCreditsOffset(1, offsets, heights, 60);
+    const yEnd = computeCreditsOffset(3, offsets, heights, 60);
+    expect(y0).toBe(0);
+    expect(yMid).toBe(32);
+    expect(y1).toBe(64);
+    expect(yEnd).toBeGreaterThan(128);
+    expect(activeCueIndex(0.99, 3)).toBe(0);
+    expect(activeCueIndex(1, 3)).toBe(1);
+    expect(activeCueIndex(3, 3)).toBe(2);
+  });
+
+  it("scrolls the text track smoothly upward frame-by-frame while playing and resets cleanly", async () => {
+    setup();
+    await startReading();
+    vi.useFakeTimers();
+
+    const track = screen.getByTestId("speech-track");
+    const parseY = () => {
+      const match = /translate3d\(0(?:px)?,\s*(-?[\d.]+)px/.exec(track.style.transform);
+      return match ? Number(match[1]) : 0;
+    };
+
+    expect(parseY()).toBe(0);
+    press("Начать чтение");
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500);
+    });
+    const y500 = parseY();
+    expect(y500).toBeLessThan(0);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(700);
+    });
+    const y1200 = parseY();
+    expect(y1200).toBeLessThan(y500);
+
+    press("Пауза");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_500);
+    });
+    expect(parseY()).toBeCloseTo(y1200, 1);
+
+    press("С начала");
+    expect(parseY()).toBe(0);
+  });
+
+  it("restarts smoothly from the top when pressing play after finishing the script", async () => {
+    setup();
+    await startReading();
+    vi.useFakeTimers();
+
+    const track = screen.getByTestId("speech-track");
+    press("Начать чтение");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
+    expect(screen.getByRole("button", { name: "Начать чтение" })).toBeInTheDocument();
+
+    press("Начать чтение");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    expect(screen.getByTestId("speech-current")).toHaveTextContent("Чашки из глины");
+    expect(track.style.transform).toContain("translate3d");
   });
 });
