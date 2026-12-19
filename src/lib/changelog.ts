@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.563",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "Контент-завод: исправили цвета кнопок и плашек на экране вставки ссылки на Instagram в светлой теме - теперь текст хорошо читается",
+      ],
+      en: [
+        "Content Factory: fixed button and badge colors on the Instagram link screen in light theme - text is now easy to read",
+      ],
+    },
+  },
+  {
     version: "1.562",
     date: "2026-12-19",
     bullets: {
