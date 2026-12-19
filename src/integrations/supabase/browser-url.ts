@@ -8,6 +8,30 @@ export function resolveBrowserSupabaseUrl(publicUrl: string, location?: { hostna
   return loc.origin.replace(/\/+$/, "");
 }
 
+/**
+ * В браузере на основном домене переводит подписанные ссылки хранилища (/storage/v1/...)
+ * на тот же origin, чтобы превью, ролики и скачивание работали даже при блокировке отдельного API-домена.
+ * На других хостах, в SSR и для ссылок вне /storage/v1/ возвращает адрес без изменений.
+ */
+export function resolveBrowserStorageUrl(
+  rawUrl: string | undefined,
+  location?: { hostname: string; origin: string },
+): string {
+  if (!rawUrl) return "";
+  if (rawUrl.startsWith("/") || rawUrl.startsWith("data:") || rawUrl.startsWith("blob:")) return rawUrl;
+  const loc = location ?? (typeof window !== "undefined" ? window.location : undefined);
+  if (!loc || !SAME_ORIGIN_HOSTS.includes(loc.hostname)) return rawUrl;
+  try {
+    const parsed = new URL(rawUrl);
+    if (!parsed.pathname.startsWith("/storage/v1/")) return rawUrl;
+    const base = loc.origin.replace(/\/+$/, "");
+    if (parsed.origin === base) return rawUrl;
+    return `${base}${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return rawUrl;
+  }
+}
+
 /** Ключ сессии как у публичного URL, чтобы смена адреса не разлогинила пользователей. */
 export function sessionStorageKey(publicUrl: string): string {
   return `sb-${new URL(publicUrl).hostname.split(".")[0]}-auth-token`;

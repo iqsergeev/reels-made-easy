@@ -3,6 +3,7 @@ import { VIDEO_POSTER_TIMES, VIDEO_PREVIEW_TIME, videoPreviewSrc } from "@/lib/v
 import { inspectPosterFrame, posterImageLooksUnusable } from "@/lib/reel-poster";
 import { canHoverPlay, startHoverPlay, stopHoverPlay, useNearViewport } from "./hover-video";
 import { mediaPathKey } from "@/lib/saved-video";
+import { resolveBrowserStorageUrl } from "@/integrations/supabase/browser-url";
 import { cn } from "@/lib/utils";
 
 const SKELETON_MAX_MS = 8000;
@@ -101,11 +102,11 @@ function useRemotePoster(
 }
 
 export function ReadyReelPreview({
-  src: rawSrc,
+  src: inputSrc,
   className,
   controls = true,
   autoPlay = false,
-  poster: rawPoster,
+  poster: inputPoster,
   onPoster,
   fallbackTitle,
   hoverPlay = false,
@@ -127,6 +128,8 @@ export function ReadyReelPreview({
   hoverPlay?: boolean;
   fit?: "cover" | "contain";
 }) {
+  const rawSrc = resolveBrowserStorageUrl(inputSrc);
+  const rawPoster = inputPoster ? resolveBrowserStorageUrl(inputPoster) : undefined;
   const thumb = !autoPlay;
   const wrapRef = useRef<HTMLSpanElement>(null);
   const near = useNearViewport(wrapRef, thumb);
@@ -267,8 +270,8 @@ export function ReadyReelPreview({
   const blackOnly = canCapture && gaveUp === "black";
   const showFallback = thumb && !posterFirst && !playing && (waitingFrame || blackOnly || !ready || failed);
   const showPosterImg = thumb && posterFirst && Boolean(poster) && !playing;
-  // У <video> до кадра чёрный фон: не показываем его, пока нет обложки или готового кадра.
-  const hideVideoFrame = thumb && !playing && (waitingFrame || blackOnly || (!ready && !showPosterImg));
+  // У <video> до кадра чёрный фон: держим его скрытым, пока нет готового кадра или сверху лежит постер.
+  const hideVideoFrame = thumb && !playing && (waitingFrame || blackOnly || !ready || showPosterImg);
 
   const hoverOn = hoverPlay && thumb && !controls;
   const onEnter = (event: PointerEvent<HTMLSpanElement>) => {

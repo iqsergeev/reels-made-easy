@@ -1,3 +1,4 @@
+import { resolveBrowserStorageUrl } from "@/integrations/supabase/browser-url";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CalendarPlus,
@@ -837,7 +838,7 @@ function CutClipCard({
       <div className="mx-auto mt-2 aspect-[9/16] w-full max-w-[260px] overflow-hidden rounded-md bg-black">
         {clip.url && (
           <video
-            src={`${clip.url}#t=0.5`}
+            src={`${resolveBrowserStorageUrl(clip.url)}#t=0.5`}
             controls
             playsInline
             preload="metadata"

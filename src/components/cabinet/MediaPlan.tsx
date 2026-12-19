@@ -26,6 +26,7 @@ import {
   type PlanPlatform,
   type PlanTab,
 } from "@/lib/mediaplan";
+import { resolveBrowserStorageUrl } from "@/integrations/supabase/browser-url";
 import { ReelPosterPreview } from "./ReelPosterPreview";
 import { AutopilotHoldNote, type AutopilotHold } from "./AutopilotHoldNote";
 
@@ -508,7 +509,7 @@ export function MediaPlan({
                         />
                       ) : it.posterUrl ? (
                         <img
-                          src={it.posterUrl}
+                          src={resolveBrowserStorageUrl(it.posterUrl)}
                           alt=""
                           loading="lazy"
                           className="absolute inset-0 size-full object-cover"

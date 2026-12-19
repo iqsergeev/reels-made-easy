@@ -13,6 +13,7 @@ import { SCENARIO_CAPTION_MAX, SCENARIO_HOOK_MAX, finalizeScenarioHook } from "@
 import { sanitizeDashes } from "@/lib/hook-text";
 import type { Brief } from "@/lib/cabinet-content";
 import { useLang } from "@/lib/i18n";
+import { resolveBrowserStorageUrl } from "@/integrations/supabase/browser-url";
 import { useT } from "@/lib/cabinet-i18n";
 
 type Item = { hook: string; caption: string };
@@ -156,9 +157,9 @@ export function ScenarioPreview({
             <div key={clip.path} className="flex flex-col gap-2 rounded-lg border border-border bg-card p-2" data-testid="scenario-card">
               <div className="relative aspect-[9/16] overflow-hidden rounded-md bg-muted">
                 {isImageType(clip.contentType) ? (
-                  <img src={clip.previewUrl} alt="" className="size-full object-cover" />
+                  <img src={resolveBrowserStorageUrl(clip.previewUrl)} alt="" className="size-full object-cover" />
                 ) : (
-                  <video src={clip.previewUrl} poster={clip.posterUrl} muted playsInline loop autoPlay preload="metadata" className="size-full object-cover" />
+                  <video src={resolveBrowserStorageUrl(clip.previewUrl)} poster={clip.posterUrl ? resolveBrowserStorageUrl(clip.posterUrl) : undefined} muted playsInline loop autoPlay preload="metadata" className="size-full object-cover" />
                 )}
                 {/* Как на видео: белая плашка, чёрный жирный текст по центру. */}
                 <div className="absolute inset-x-2 top-1/2 -translate-y-1/2 rounded-md bg-white px-2 py-1.5 text-center text-[11px] font-bold leading-snug text-[#111]">
