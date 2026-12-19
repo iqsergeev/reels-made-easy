@@ -151,8 +151,8 @@ export function subtypeForSave(niche: NicheId | "", subtype: string): string {
  */
 export function unpackEditError(p: UnpackProfile | null): string {
   if (!p) return "";
-  if (!p.summary.trim()) return "Заполни «Как я тебя понял» в памяти";
-  if (!p.positioning.trim()) return "Заполни «Позиционирование» в памяти";
-  if (!p.pains.some((x) => x.trim())) return "Оставь хотя бы одну боль аудитории в памяти";
+  if (!p.summary.trim()) return "Заполни «Как я тебя понял» в базе знаний о тебе";
+  if (!p.positioning.trim()) return "Заполни «Позиционирование» в базе знаний о тебе";
+  if (!p.pains.some((x) => x.trim())) return "Оставь хотя бы одну боль аудитории в базе знаний о тебе";
   return "";
 }

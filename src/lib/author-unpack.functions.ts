@@ -188,7 +188,7 @@ export type MemoryPortraitResult =
     }
   | { ok: false; error: string };
 
-/** «Память»: портрет автора - сохранённый или собранный из профиля. */
+/** «База знаний о тебе»: портрет автора - сохранённый или собранный из профиля. */
 export const getMemoryPortrait = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ lang: langSchema }).parse(d))
@@ -213,7 +213,7 @@ export const getMemoryPortrait = createServerFn({ method: "GET" })
     }
   });
 
-/** «Память»: «Сохранить» - портрет в одном поле до 10 000 символов. */
+/** «База знаний о тебе»: «Сохранить» - портрет в одном поле до 10 000 символов. */
 export const saveMemoryPortrait = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ text: z.string().max(20000) }).parse(d))
@@ -221,7 +221,7 @@ export const saveMemoryPortrait = createServerFn({ method: "POST" })
     try {
       const { clampPortrait, MEMORY_PORTRAIT_MAX } = await import("./memory-portrait");
       if (data.text.length > MEMORY_PORTRAIT_MAX)
-        return { ok: false, error: "Слишком длинно: в памяти до 10 000 символов." };
+        return { ok: false, error: "Слишком длинно: в базе знаний о тебе до 10 000 символов." };
       const text = clampPortrait(data.text).trim();
       const s = await server();
       // Пустое поле - сброс: память снова собирается из профиля.
@@ -725,8 +725,8 @@ export const generateAuthorKit = createServerFn({ method: "POST" })
       const res = await s.loadAuthorRow(context.userId);
       const row = res?.row;
       const profile = parseAuthorProfile(row?.profile);
-      if (!row?.confirmed_at || !profile) return { ok: false, error: "Сначала обнови память." };
-      if (!profile.draft) return { ok: false, error: "Набор нужен только после быстрой памяти." };
+      if (!row?.confirmed_at || !profile) return { ok: false, error: "Сначала обнови базу знаний о тебе." };
+      if (!profile.draft) return { ok: false, error: "Набор нужен только после быстрой базы знаний о тебе." };
       if (profile.kit && !data.force) return await buildState(context.userId);
       const answers = await s.loadAnswers(context.userId);
       const kit = await s.generateExpressKit(profile, answers);

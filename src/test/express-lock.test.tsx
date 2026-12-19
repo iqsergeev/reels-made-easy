@@ -7,12 +7,12 @@ import { cabinetLocked, expressComplete, expressDone } from "@/lib/unpack";
 
 afterEach(cleanup);
 
-describe("кабинет закрыт до конца быстрой памяти", () => {
+describe("кабинет закрыт до конца быстрой базы знаний о тебе", () => {
   const fresh = { tier: "free", step: "focus" };
   const atBackings = { tier: "free", step: "backings", direction: { confirmed: true }, results: { hooks: [{ text: "x" }] } };
   const hooksShown = { tier: "free", step: "results", backingsAt: "2026-11-29T00:00:00Z" };
 
-  it("полная память или первый ролик открывают кабинет", () => {
+  it("полная база знаний о тебе или первый ролик открывают кабинет", () => {
     expect(expressComplete({ fullDone: true })).toBe(true);
     expect(expressComplete({ batches: 1, chatState: fresh })).toBe(true);
   });
@@ -57,7 +57,7 @@ describe("кабинет закрыт до конца быстрой памят�
               onSelect: toChat,
               badge: 2,
               locked: true,
-              lockedHint: "Откроется после памяти",
+              lockedHint: "Откроется после базы знаний о тебе",
             },
           ]}
         />
@@ -84,7 +84,7 @@ describe("«Пригласить друга» до памяти", () => {
     );
     const btn = screen.getByTestId("invite-friend");
     expect(btn.getAttribute("data-locked")).toBe("true");
-    expect(btn.getAttribute("aria-label")).toBe("Пригласить друга. Откроется после памяти");
+    expect(btn.getAttribute("aria-label")).toBe("Пригласить друга. Откроется после базы знаний о тебе");
     expect(screen.getByTestId("invite-friend-lock")).toBeTruthy();
     fireEvent.click(btn);
     expect(toChat).toHaveBeenCalled();

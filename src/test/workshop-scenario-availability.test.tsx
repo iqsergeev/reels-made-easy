@@ -50,7 +50,7 @@ function enter(guided = false) {
 }
 
 describe("сценарные ролики на подложках", () => {
-  it("не зовёт пройти Память и не предлагает собрать сценарии, когда нет образцов", async () => {
+  it("не зовёт пройти базу знаний о тебе и не предлагает собрать сценарии, когда нет образцов", async () => {
     requests.status.mockResolvedValue({ ...noMemory, samplesOk: false });
     window.localStorage.setItem("xreels:scenario-unbound", "1");
     enter();

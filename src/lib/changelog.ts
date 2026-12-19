@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.565",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "Раздел «Память» теперь называется «База знаний о тебе» - в меню, на экранах, в кнопках и в подсказках OKI",
+      ],
+      en: [
+        "The Memory section is now called Knowledge base about you - in the menu, screens, buttons, and OKI hints",
+      ],
+    },
+  },
+  {
     version: "1.564",
     date: "2026-12-19",
     bullets: {

@@ -209,7 +209,7 @@ export function summarizeReels(reels: AnalysisReel[], followers: number | null):
 /** Инструкции модели: структура бренд-профиля, ссылки прямо в тексте, предел длины. */
 export function analysisInstructions(): string {
   return [
-    "Ты - аналитик коротких видео. По данным Instagram-аккаунта составь бренд-профиль автора: это память, на которую дальше опирается ассистент при придумывании рилсов.",
+    "Ты - аналитик коротких видео. По данным Instagram-аккаунта составь бренд-профиль автора: это база знаний о тебе, на которую дальше опирается ассистент при придумывании рилсов.",
     "Пиши по-русски, обращайся к автору на «ты». Используй только короткое тире «-», никогда не используй длинное или среднее тире.",
     "Заголовки разделов ровно такие:",
     "1. Кто автор и ниша",
@@ -222,7 +222,7 @@ export function analysisInstructions(): string {
     "8. Что делать и чего избегать",
     "9. Правила для директа и комментариев",
     "10. 5 идей рилсов на неделю",
-    "11. Короткий блок «Память для ассистента»",
+    "11. Короткий блок «База знаний о тебе для ассистента»",
     "",
     "ССЫЛКИ - обязательно:",
     "- После каждого вывода, который опирается на конкретный рилс или на профиль, сразу в скобках ставь его ссылку из данных, например: «мем про свидание набрал 278 тыс. просмотров (https://www.instagram.com/reel/XXXX/)».",
@@ -528,7 +528,7 @@ export function parseBrandProfileSections(text: string): BrandProfileSection[] {
 export function pickKeyInsight(sections: BrandProfileSection[]): string | null {
   if (!sections.length) return null;
   const pick =
-    sections.find((s) => /память для ассистента/i.test(s.title)) ??
+    sections.find((s) => /память для ассистента|база знаний о тебе для ассистента/i.test(s.title)) ??
     sections.find((s) => /форматы|что заходит/i.test(s.title)) ??
     sections[0]!;
   const clean = pick.body.replace(/\s+/g, " ").trim();
@@ -543,7 +543,7 @@ export function pickKeyInsight(sections: BrandProfileSection[]): string | null {
 
 export type DashboardMetric = { key: "views" | "median" | "reach" | "saved" | "followers"; label: string; value: number };
 
-/** Реальные KPI-плитки для дашборда «Моей памяти». Пропускает метрики без данных - никаких заглушек и выдуманных цифр. */
+/** Реальные KPI-плитки для дашборда «Базы знаний о тебе». Пропускает метрики без данных - никаких заглушек и выдуманных цифр. */
 export function extractDashboardMetrics(
   stats: { views?: number | null; reach?: number | null; saved?: number | null; medianViews?: number | null; followers?: number | null },
   reels: AnalysisReel[],

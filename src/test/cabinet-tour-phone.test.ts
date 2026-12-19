@@ -40,7 +40,7 @@ describe("блок «Весь кабинет» помещается между �
   });
 });
 
-describe("английский мокап слайда «Память»", () => {
+describe("английский мокап слайда «База знаний о тебе»", () => {
   it("в EN берётся unpack-en, в RU - unpack", async () => {
     const { landingSliderShotForLang } = await import("@/lib/landing-slider");
     expect(landingSliderShotForLang("unpack", "en")).toBe("unpack-en");

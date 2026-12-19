@@ -47,7 +47,7 @@ const SERVER_ERRORS: Record<string, string> = {
   [DEMO_HOOK_LIMIT_MESSAGE]:
     "On the free plan each clip gets one headline or one scenario reel per clip. Another one on the same clip comes with a subscription.",
   [FREE_EXPRESS_LIMIT_MESSAGE]:
-    "On the free plan quick memory is up to five questions. The rest come with a subscription.",
+    "On the free plan the quick knowledge base about you is up to five questions. The rest come with a subscription.",
   [AUTOPILOT_LOCKED_RU]: AUTOPILOT_LOCKED_EN,
   "Оплата временно недоступна": "Payments are temporarily unavailable",
   "Оплата скоро откроется": "Payments will open soon",
@@ -181,7 +181,7 @@ export const en: CabinetDict = {
     calendar: "Media plan",
     socials: "Social networks",
     direction: "Niche",
-    unpack: "Memory",
+    unpack: "Knowledge base about you",
     keywords: "Keywords",
     mcp: "Connect MCP",
     modules: "Modules",
@@ -196,7 +196,7 @@ export const en: CabinetDict = {
     closeMenu: "Close menu",
     chat: "Chat",
     chatBeta: "beta",
-    lockedHint: "Opens after the memory",
+    lockedHint: "Opens after the knowledge base about you",
     production: "Content",
     sections: "Dashboard sections",
     reels: "Workshop",
@@ -351,7 +351,7 @@ export const en: CabinetDict = {
   },
 
   unpack: {
-    title: "Full memory",
+    title: "Full knowledge base about you",
     lead: "5 short steps about you, your audience and competitors. After that I fit hooks, headlines and scripts to you.",
     stepOf: (i: number, n: number) => `Step ${i} of ${n}`,
     steps: {
@@ -394,7 +394,7 @@ export const en: CabinetDict = {
       'Check it. If it\'s right, tap "All correct" and hooks, headlines and scripts will be built on it.',
     confirm: "All correct",
     edit: "Edit answers",
-    done: "Memory done. Hooks, headlines and scripts are now built on it.",
+    done: "Knowledge base about you is ready. Hooks, headlines and scripts are now built on it.",
     toStudio: "Go to Workshop",
     redo: "Start over",
     sections: {
@@ -411,25 +411,25 @@ export const en: CabinetDict = {
       hookAngles: "Hooks for you",
       assumptions: "Assumptions for now - correct them if wrong",
     },
-    loadError: "Couldn't load the memory.",
+    loadError: "Couldn't load the knowledge base about you.",
     retry: "Try again",
-    unavailable: "Memory will be available soon. Try a bit later.",
+    unavailable: "The knowledge base about you will be available soon. Try a bit later.",
     banner: {
-      title: "Fill in your memory",
-      text: "The quick memory is free: tell me in the chat what you do - I'll pick your direction and hooks, and you'll build your first three reels.",
+      title: "Fill in your knowledge base about you",
+      text: "The quick knowledge base about you is free: tell me in the chat what you do - I'll pick your direction and hooks, and you'll build your first three reels.",
       textAutopilot:
-        "Publishing autopilot keeps working as before; new builds open after the quick memory.",
-      cta: "Fill in the memory",
-      badge: "Fill in your memory",
+        "Publishing autopilot keeps working as before; new builds open after the quick knowledge base about you.",
+      cta: "Fill in the knowledge base about you",
+      badge: "Fill in your knowledge base about you",
     },
     gate: {
-      title: "Quick memory first",
+      title: "Quick knowledge base about you first",
       text: "I build reels, hooks and scripts for you. Tell me in the chat what you do - I'll pick your direction and hooks, and you can build your first three reels.",
-      cta: "Fill in the memory",
+      cta: "Fill in the knowledge base about you",
     },
     paywall: {
       lead: "5 short steps about you, your audience and competitors - available with a subscription.",
-      title: "Full memory - with a subscription",
+      title: "Full knowledge base about you - with a subscription",
       points: [
         "I'll analyze your audience: pains, desires, doubts and their own words",
         "I'll find how you differ from competitors",
@@ -496,7 +496,7 @@ export const en: CabinetDict = {
       bestSeller: "Best Seller",
       backingsTagline: "Everything for regular Reels with your face and voice - no long editing",
       backingsIncludes: [
-        "Account analysis and a personal strategy memory - hooks, topics and scripts that land with your audience",
+        "Account analysis and a personal knowledge base about you - hooks, topics and scripts that land with your audience",
         "Reels from your own footage with a backing - ship clean videos with subtitles fast",
         "Yapping with a teleprompter - write a script, read it straight to camera and save the finished video in My Content",
         "OKI smart assistant - ideas, video structure and copy edits in one chat",
@@ -777,9 +777,9 @@ export const en: CabinetDict = {
 
   onboardingChat: {
     title: "Let's get to know you",
-    lead: "Look, first we need to do the memory to figure out which hooks go on your videos. Here is the plan: I ask short questions one by one - you answer in your own words or tap a ready option. Then I'll define your focus and prepare headlines, hooks and scripts for you. Let's start with the first question.",
+    lead: "Look, first we need to fill in the knowledge base about you to figure out which hooks go on your videos. Here is the plan: I ask short questions one by one - you answer in your own words or tap a ready option. Then I'll define your focus and prepare headlines, hooks and scripts for you. Let's start with the first question.",
     leadFree:
-      "Let's start with the quick memory - so I can pick hooks and headlines.\n1. Tell me in a few words what you do.\n2. Upload backing videos - clips from your gallery.",
+      "Let's start with the quick knowledge base about you - so I can pick hooks and headlines.\n1. Tell me in a few words what you do.\n2. Upload backing videos - clips from your gallery.",
     botName: "xReels",
     progress: (p: number) => `${p}% done`,
     placeholder: "Type here",
@@ -795,13 +795,13 @@ export const en: CabinetDict = {
     retry: "Try again",
     unavailable: "The chat is not available yet. Try a bit later.",
     casualReply:
-      "I can help you around the cabinet right away. If you want sharper hooks, go through Memory or tell me in your own words what you do.",
+      "I can help you around the cabinet right away. If you want sharper hooks, go through the knowledge base about you or tell me in your own words what you do.",
     q: {
       who: "Who are you? Tell me in a few words what you do.",
       focus: "What is your niche? Tell me in your own words what you do.",
       extend:
-        "With a subscription we can do the full memory - and the hooks will fit your audience more closely. We'll continue from what you already told me.",
-      generatingFree: "Analyzing you and putting together your quick memory…",
+        "With a subscription we can do the full knowledge base about you - and the hooks will fit your audience more closely. We'll continue from what you already told me.",
+      generatingFree: "Analyzing you and putting together your quick knowledge base about you…",
       what: "What do you sell: a service, a product, or do you just run a blog for now?",
       whom: "Who needs it? Describe your audience.",
       goal: "What do you want from your reels?",
@@ -928,18 +928,18 @@ export const en: CabinetDict = {
       assumptions:
         "Where you skipped, I used general phrasing. You can adjust it right in the chat.",
       upsell:
-        "With a subscription we'll do the full memory - and the hooks will 100% fit your audience",
+        "With a subscription we'll do the full knowledge base about you - and the hooks will 100% fit your audience",
       upsellButton: "Subscribe",
-      extendButton: "Continue the full memory",
+      extendButton: "Continue the full knowledge base about you",
       upsellAfterReels:
-        "Your free reels are used up. Subscribe to build as many as you need, plus the full memory.",
+        "Your free reels are used up. Subscribe to build as many as you need, plus the full knowledge base about you.",
       upsellAfterVideo:
-        "Want the full memory and a full analysis? Switch to the paid version - we'll perfect your headlines, hooks and scripts, and your conversion will be super.",
+        "Want the full knowledge base about you and a full analysis? Switch to the paid version - we'll perfect your headlines, hooks and scripts, and your conversion will be super.",
     },
-    profileTitle: "Memory",
+    profileTitle: "Knowledge base about you",
     profileLead:
       "Correct what the service understood about you or answer the questions again - headlines, hooks and scripts will adapt.",
-    profileButton: "Update the memory",
+    profileButton: "Update the knowledge base about you",
     profileRefine: "Clarify",
   },
 
@@ -951,11 +951,11 @@ export const en: CabinetDict = {
     autopilotHintLocked: "Opens after your first reels and subscription payment",
     schedule: "Posting schedule",
     scheduleHint: "Media plan",
-    onboarding: "Memory",
+    onboarding: "Knowledge base about you",
     onboardingHint: "You are here",
     cuts: "Video cuts",
     cutsHint: "Short clips from a long video",
-    afterOnboarding: "Opens after memory",
+    afterOnboarding: "Opens after the knowledge base about you",
     settings: "Settings",
     theme: "Theme",
     themeDark: "Dark",
@@ -2117,7 +2117,7 @@ export const en: CabinetDict = {
     retry: "Try again",
     cancel: "Cancel",
     payment:
-      "Your free reels are used up. Subscribe to build as many as you need, plus the full memory.",
+      "Your free reels are used up. Subscribe to build as many as you need, plus the full knowledge base about you.",
     select: "Select",
     selected: "Selected",
     download: "Save",
@@ -2153,7 +2153,7 @@ export const en: CabinetDict = {
       "Publish reels now or on a media plan schedule: 3 slots a day, and you can change the slot times",
       "Publishing autopilot builds reels from your clips and puts them in the media plan, up to 3 a day",
       "When you publish to Instagram you can pick trial Reels or the main feed and add trending music from the catalog",
-      "Full memory: a review of your socials and help refining your focus, hooks and tone",
+      "Full knowledge base about you: a review of your socials and help refining your focus, hooks and tone",
       "Autoposting to a connected account is extra - $7.32/mo per account",
     ],
     includesNote:
@@ -2184,7 +2184,7 @@ export const en: CabinetDict = {
     leadPlan: "This isn't included in your plan.",
     leadDemo: "Your free clips are used up.",
     leadHook: "On the free plan each clip gets one headline or one scenario reel.",
-    leadExpress: "On the free plan quick memory is up to five questions.",
+    leadExpress: "On the free plan the quick knowledge base about you is up to five questions.",
     leadSub: "A subscription unlocks all of this:",
     dialogTitle: "To build the reel, subscribe first",
     title: "xReels subscription",
@@ -2192,7 +2192,7 @@ export const en: CabinetDict = {
     items: (n: number) => [
       { title: "Unlimited builds", text: `More than ${n} clips and as many headlines and scenarios per clip as you like` },
       { title: "Calendar publishing", text: "Reels go out on your media plan, autopilot builds the approved ones" },
-      { title: "Full memory", text: "All questions with no cap, a breakdown of your socials, niche, hooks and tone, made for you" },
+      { title: "Full knowledge base about you", text: "All questions with no cap, a breakdown of your socials, niche, hooks and tone, made for you" },
     ],
     button: "Subscribe",
   },
@@ -2540,17 +2540,17 @@ export const en: CabinetDict = {
     typeScenario: "Story reels",
     typeScenarioHint: "A three-paragraph story on the video, the payoff in the caption",
     typeScenarioNeedUnpack:
-      "Go through Memory first - then the story texts will match your direction.",
-    scenarioLockTitle: "Story reels open after Memory",
+      "Go through the knowledge base about you first - then the story texts will match your direction.",
+    scenarioLockTitle: "Story reels open after the knowledge base about you",
     scenarioLockText:
-      "To build story reels, go through Memory first - then the texts will match your niche. Or build them now without tying them to your niche.",
+      "To build story reels, go through the knowledge base about you first - then the texts will match your niche. Or build them now without tying them to your niche.",
     typeScenarioLater: "Story reels can't be built just yet. Try again a bit later.",
-    toUnpack: "Go to Memory",
+    toUnpack: "Go to the knowledge base about you",
     typeScenarioUnbound:
-      "These stories were put together just so, not tied to your niche. To get reels for your niche - go through Memory.",
+      "These stories were put together just so, not tied to your niche. To get reels for your niche - go through the knowledge base about you.",
     typeScenarioKit:
-      "We take the texts for the clips from your quick kit - they are made of your own words. It gets deeper and more precise after full memory.",
-    assembleUnbound: "Build story reels without filling in memory",
+      "We take the texts for the clips from your quick kit - they are made of your own words. It gets deeper and more precise after the full knowledge base about you.",
+    assembleUnbound: "Build story reels without filling in the knowledge base about you",
     step3Title: "Build",
     build: "Build reel",
     pickHooks: "Build",

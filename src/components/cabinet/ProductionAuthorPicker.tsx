@@ -26,7 +26,7 @@ export function ProductionAuthorPicker({
   const valid = (includeOwnAuthor && value === CONFIRMED_AUTHOR_SOURCE) || instagram.some((account) => account.id === value);
   return (
     <label className="flex min-w-0 flex-col gap-1 text-[13px]">
-      {includeOwnAuthor ? (en ? "Memory source" : "Источник Памяти") : (en ? "Use account memory" : "Память аккаунта")}
+      {includeOwnAuthor ? (en ? "Knowledge base source" : "Источник базы знаний о тебе") : (en ? "Use account knowledge base" : "База знаний аккаунта")}
       <select
         className="min-w-0 rounded-lg border border-border bg-background px-2 py-1.5"
         data-testid="production-author-account"

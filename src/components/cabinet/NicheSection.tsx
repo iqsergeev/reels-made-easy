@@ -7,7 +7,7 @@ import { useLang } from "@/lib/i18n";
 import type { DirectionCard } from "@/lib/direction-card";
 
 const RU = {
-  unpack: "Заполнить память",
+  unpack: "Заполнить базу знаний о тебе",
   unpackHint: "Ответь на несколько вопросов о себе и своём деле - я сам заполню нишу ниже.",
 };
 const EN: typeof RU = {

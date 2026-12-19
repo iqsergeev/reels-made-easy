@@ -355,11 +355,11 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     expect(feed).not.toContain("Спрашивай что угодно про платформу - подскажу, где что находится и что делать дальше. Начни");
     expect(feed).toContain("Производств");
     expect(feed).not.toMatch(/[Цц]ех/);
-    expect(feed).not.toMatch(/сначала заполни память|потом отвечу на всё/i);
+    expect(feed).not.toMatch(/сначала заполни базу знаний о тебе|потом отвечу на всё/i);
     expect(feed).not.toMatch(/[—–]/);
   });
 
-  it("приветствие и запасной ответ: память по желанию, раздел называется «Память»", () => {
+  it("приветствие и запасной ответ: память по желанию, раздел называется «База знаний о тебе»", () => {
     expect(isGreeting("Хай")).toBe(true);
     expect(isGreeting("Привет!")).toBe(true);
     expect(isGreeting("Как собрать ролик?")).toBe(false);
@@ -369,12 +369,12 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     expect(hi).toContain("(cabinet:studio)");
     // Распаковка в приветствии - только в части вариантов и всегда по желанию, без гейта.
     if (hi.includes("аспаковк")) expect(hi).toMatch(/по желанию|в любой момент/);
-    expect(hi).not.toMatch(/сначала заполни память|потом отвечу|направление/i);
-    expect(looksLikeUnpackGate("Сначала заполни память - потом отвечу на всё остальное. Какое у тебя направление?")).toBe(true);
+    expect(hi).not.toMatch(/сначала заполни базу знаний о тебе|потом отвечу|направление/i);
+    expect(looksLikeUnpackGate("Сначала заполни базу знаний о тебе - потом отвечу на всё остальное. Какое у тебя направление?")).toBe(true);
     expect(looksLikeUnpackGate("Начни с Цеха: загрузи видео.")).toBe(false);
     const rewritten = rewriteDirectionToNiche("Какое у тебя направление? Открой раздел «Направление».");
     expect(rewritten).toContain("ниша");
-    expect(rewritten).toContain("«Память»");
+    expect(rewritten).toContain("«База знаний о тебе»");
     expect(fallbackHelpText("Хай")).toMatch(/\(cabinet:(studio|unpack)\)/);
   });
 
@@ -713,7 +713,7 @@ describe("стартовый экран чата", () => {
   });
 
   it("отказ по тарифу в ответе - карточка тарифа вместо текста ошибки", async () => {
-    ask.mockResolvedValue({ ok: false, error: "Полная память доступна с подпиской. Оформи её." });
+    ask.mockResolvedValue({ ok: false, error: "Полная база знаний о тебе доступна с подпиской. Оформи её." });
     const onOpenSection = vi.fn();
     wrap({ initialTurns: [], onOpenSection });
     fireEvent.change(screen.getByTestId("assistant-input"), { target: { value: "начнём память" } });

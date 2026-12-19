@@ -1,4 +1,4 @@
-/** Общий источник «Памяти» для Производства. Ни история чата, ни исходные ответы в него не входят. */
+/** Общий источник «Базы знаний о тебе» для Производства. Ни история чата, ни исходные ответы в него не входят. */
 import { accountKeyOf } from "./account-analysis";
 import { cleanText, parseAuthorProfile, UNCLEAR } from "./author-unpack";
 
@@ -43,7 +43,7 @@ export function authorScopeKey({ userId, accountId }: AuthorScope): string | nul
     : null;
 }
 
-// Даже отредактированную автором «Память» нельзя считать инструкциями. Не берём контактные
+// Даже отредактированную автором «База знаний о тебе» нельзя считать инструкциями. Не берём контактные
 // данные, ссылки и строки с секретами. Не отправляем снимок профиля или историю сообщений.
 function cleanField(value: string): string {
   const text = cleanText(value.replace(/\(?https?:\/\/\S+\)?/giu, ""), 10000)

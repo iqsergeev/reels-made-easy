@@ -119,7 +119,7 @@ describe("chat section links in the guide", () => {
     const chat = g.split("\n").find((line) => line.startsWith("- Чат:"));
     expect(chat).toMatch(/прикрепить видео из галереи.*результат прямо в диалоге/);
     expect(chat).toMatch(/Подключать соцсеть для первого шага не надо/);
-    expect(chat).toMatch(/не требуй сначала проходить Память/i);
+    expect(chat).toMatch(/не требуй сначала проходить базу знаний о тебе/i);
     expect(chat).not.toMatch(/Ролики здесь не собираются|предложи \[Производство\]/);
     expect(g).toMatch(/Для первого ролика предложи прикрепить видео прямо в чате/);
   });
@@ -131,7 +131,7 @@ describe("голосовой ответ OKI", () => {
     expect(g.length).toBeLessThan(appGuideRu().length / 2);
     expect(g).not.toMatch(/[—–]/);
     expect(g).not.toMatch(/zernio|elevenlabs|openai|whisper|lovable/i);
-    expect(g).toMatch(/Память/);
+    expect(g).toMatch(/База знаний о тебе/);
     expect(OKI_VOICE_HELP_MODEL).toMatch(/mini/);
   });
 });

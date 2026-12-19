@@ -230,7 +230,7 @@ function readReturn(): { accountId: string | null; nick: string | null } | null 
   return res;
 }
 
-/** Раздел «Моя память» / «Разбор аккаунта» - монохромный аналитический дашборд в стиле xReels. */
+/** Раздел «База знаний о тебе» / «Разбор аккаунта» - монохромный аналитический дашборд в стиле xReels. */
 export function AccountAnalysis({ load, connect, start, save, onOpenKeys, onSubscribe }: AccountAnalysisProps) {
   const [view, setView] = useState<AccountAnalysisView | null>(null);
   const [busy, setBusy] = useState(false);
@@ -368,7 +368,7 @@ export function AccountAnalysis({ load, connect, start, save, onOpenKeys, onSubs
             {brandProfile && !editing && (
               <Button variant="outline" onClick={openEditor} className="min-h-10 flex-1 rounded-full sm:flex-none" data-testid="analysis-edit">
                 <Pencil className="size-3.5" aria-hidden="true" />
-                Дополнить память
+                Дополнить базу знаний о тебе
               </Button>
             )}
             <Button
@@ -484,7 +484,7 @@ export function AccountAnalysis({ load, connect, start, save, onOpenKeys, onSubs
             {!inProgress && !data.analysis?.nextAt && (
               <div className="mt-4 border-t border-border pt-3.5">
                 {!showBioField && (
-                  <p className="text-[13px] text-muted-foreground">Описание профиля возьмём из твоей памяти.</p>
+                  <p className="text-[13px] text-muted-foreground">Описание профиля возьмём из твоей базы знаний о тебе.</p>
                 )}
                 {showBioField && (
                   <>

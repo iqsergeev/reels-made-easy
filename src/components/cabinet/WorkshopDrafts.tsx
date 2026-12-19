@@ -274,7 +274,7 @@ export function WorkshopDrafts({
   /** Профиль из экспресс-распаковки - черновик: сценарии идут с припиской про нишу. */
   const [scenarioDraft, setScenarioDraft] = useState(false);
   const [scenarioKit, setScenarioKit] = useState(false);
-  /** Окно «Сценарные ролики - после «Памяти»»: открывается нажатием на закрытый «Сценарный» с замочком. */
+  /** Окно «Сценарные ролики - после «Базы знаний о тебе»»: открывается нажатием на закрытый «Сценарный» с замочком. */
   const [scenarioLockOpen, setScenarioLockOpen] = useState(false);
   /** Варианты хуков на отмеченные подложки: после «Сгенерировать хуки», до сборки. */
   const [hookChoices, setHookChoices] = useState<HookChoice[] | null>(null);
@@ -291,7 +291,7 @@ export function WorkshopDrafts({
   const scopedInstagram = typeof accountId === "string";
   const manualScenario = accountId === null && !activeMemorySource;
   // Guided scenarios can use the exact account report or ready text without a
-  // topic form, saved Memory, sample-library readiness or a browser opt-in.
+  // topic form, saved knowledge base about you, sample-library readiness or a browser opt-in.
   // Explicit use of Personal Memory stays on its existing path.
   const guided = authorAccounts !== undefined;
   const preparedStoryMode = guided && (scopedInstagram || manualScenario);
@@ -1182,8 +1182,8 @@ export function WorkshopDrafts({
                     profile.username.replace(/^@/, "")
                   : activeMemorySource
                     ? lang === "en"
-                      ? "Author memory"
-                      : "Память автора"
+                      ? "Knowledge base about you"
+                      : "База знаний о тебе"
                     : lang === "en"
                       ? scenarioPicked ? "Ready story example" : "Your topic and audience"
                       : scenarioPicked ? "Готовый пример сценария" : "Твоя тема и аудитория"}
@@ -1759,7 +1759,7 @@ export function WorkshopDrafts({
         }
       />
 
-      {/* Закрытый «Сценарный» с замочком: понятно, что для сценарных роликов нужна «Память». */}
+      {/* Закрытый «Сценарный» с замочком: понятно, что для сценарных роликов нужна «База знаний о тебе». */}
       <Dialog open={scenarioLockOpen} onOpenChange={setScenarioLockOpen}>
         <DialogContent
           className="max-h-[90dvh] w-[min(92vw,420px)] max-w-none overflow-y-auto rounded-2xl p-5 pt-10"
@@ -1772,7 +1772,7 @@ export function WorkshopDrafts({
           <DialogDescription className="min-w-0 text-sm leading-snug" data-testid="workshop-scenario-unpack">
             {scenarioSamples === "ready"
               ? manualScenario
-                ? (lang === "en" ? "No account or Memory needed. Enter a topic and audience to write a story." : "Аккаунт и Память не нужны. Укажи тему и для кого, чтобы написать сценарий.")
+                ? (lang === "en" ? "No account or knowledge base about you needed. Enter a topic and audience to write a story." : "Аккаунт и база знаний о тебе не нужны. Укажи тему и для кого, чтобы написать сценарий.")
                 : f.scenarioLockText
               : scenarioSamples === "loading"
                 ? t.nav.loading

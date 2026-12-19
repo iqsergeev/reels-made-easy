@@ -295,8 +295,8 @@ export function NativeBackingWizard({
   const sourceId = (scope: ScopeGeneration) => `native:${scope.epoch}:${scope.key}`;
 
   function hookSourceLabel(bank: HookBankMeta | null): string {
-    if (bank?.hasMemory && bank?.hasAccountAnalysis) return t("Из «Моей памяти» и Instagram", "From My Memory & Instagram");
-    if (bank?.hasMemory) return t("Из «Моей памяти»", "From My Memory");
+    if (bank?.hasMemory && bank?.hasAccountAnalysis) return t("Из «Базы знаний о тебе» и Instagram", "From Knowledge base about you & Instagram");
+    if (bank?.hasMemory) return t("Из «Базы знаний о тебе»", "From Knowledge base about you");
     if (bank?.hasAccountAnalysis) return t("Из разбора Instagram", "From Instagram analysis");
     if (bank?.source === "ai") return t("Подобрано ИИ", "AI generated");
     return t("Базовый пример", "Starter example");
@@ -435,7 +435,7 @@ export function NativeBackingWizard({
   const begin = async () => {
     if (!count || busy || choosing.current || !active || hasDirtyJournal) return;
     if (account && !readyAccount) {
-      setMessage(t("Этот Instagram больше недоступен. Выбери другой или продолжи с «Моей памятью».", "This Instagram account is unavailable. Choose another or continue with My Memory."));
+      setMessage(t("Этот Instagram больше недоступен. Выбери другой или продолжи с «Базой знаний о тебе».", "This Instagram account is unavailable. Choose another or continue with Knowledge base about you."));
       return;
     }
     const chosen = selected.slice(0, count);
@@ -551,7 +551,7 @@ export function NativeBackingWizard({
                       angle: slot.suggestion.angle,
                       text: texts[i]!,
                       origin: "evergreen" as const,
-                      label: t("По твоему описанию кадра и памяти", "From your clip note and Memory"),
+                      label: t("По твоему описанию кадра и базы знаний о тебе", "From your clip note and the knowledge base about you"),
                     },
                   })),
                 },
@@ -592,7 +592,7 @@ export function NativeBackingWizard({
   async function prepare() {
     if (!activeClips.length || creating.current || !active) return;
     if (account && !readyAccount && mode === "scenario") {
-      setMessage(t("Этот Instagram больше недоступен. Выбери другой или продолжи с «Моей памятью».", "This Instagram account is unavailable. Choose another or continue with My Memory."));
+      setMessage(t("Этот Instagram больше недоступен. Выбери другой или продолжи с «Базой знаний о тебе».", "This Instagram account is unavailable. Choose another or continue with Knowledge base about you."));
       return;
     }
 
@@ -1155,24 +1155,24 @@ export function NativeBackingWizard({
 
             <details className="mt-3 space-y-2 rounded-xl border border-border bg-background p-3">
               <summary className="cursor-pointer text-sm font-semibold">
-                {t("Источник текста: Моя память", "Text source: My Memory")}
+                {t("Источник текста: База знаний о тебе", "Text source: Knowledge base about you")}
               </summary>
               <ProductionAuthorPicker
                 accounts={accounts}
                 value={account}
                 onChange={changeAccount}
                 disabled={busy}
-                noneLabel={t("Моя память (по умолчанию)", "My Memory (default)")}
+                noneLabel={t("База знаний о тебе (по умолчанию)", "Knowledge base about you (default)")}
               />
               <p className="text-xs text-muted-foreground">
                 {readyAccount
                   ? t(
-                      "Комбинируем «Мою память» со свежим разбором выбранного Instagram.",
-                      "Combining My Memory with the selected Instagram account's recent analysis.",
+                      "Комбинируем «Базу знаний о тебе» со свежим разбором выбранного Instagram.",
+                      "Combining Knowledge base about you with the selected Instagram account's recent analysis.",
                     )
                   : t(
-                      "По умолчанию используем «Мою память» (нишу, аудиторию, стиль). Если выбрать Instagram со свежим разбором - объединим оба источника.",
-                      "Uses My Memory by default. Selecting an Instagram account with a fresh analysis combines both.",
+                      "По умолчанию используем «Базу знаний о тебе» (нишу, аудиторию, стиль). Если выбрать Instagram со свежим разбором - объединим оба источника.",
+                      "Uses Knowledge base about you by default. Selecting an Instagram account with a fresh analysis combines both.",
                     )}
               </p>
             </details>
@@ -1211,7 +1211,7 @@ export function NativeBackingWizard({
               count,
             )}
             <p className="mt-2 text-center text-xs text-muted-foreground">
-              {t("Используем «Мою память» - Instagram подключать необязательно.", "Uses My Memory - connecting Instagram is optional.")}
+              {t("Используем «Базу знаний о тебе» - Instagram подключать необязательно.", "Uses Knowledge base about you - connecting Instagram is optional.")}
             </p>
             {notice}
           </>
@@ -1223,8 +1223,8 @@ export function NativeBackingWizard({
   const memoryFallbackHint =
     effectiveBank && !effectiveBank.hasMemory && !effectiveBank.hasAccountAnalysis && effectiveBank.source !== "ai"
       ? t(
-          "«Моя память» пока не заполнена и Instagram не выбран - показали базовые примеры. Заполни «Мою память», чтобы тексты подстраивались под твою нишу.",
-          "My Memory is empty and no Instagram is selected - showing starter examples. Fill in My Memory for tailored hooks.",
+          "«База знаний о тебе» пока не заполнена и Instagram не выбран - показали базовые примеры. Заполни «Базу знаний о тебе», чтобы тексты подстраивались под твою нишу.",
+          "Knowledge base about you is empty and no Instagram is selected - showing starter examples. Fill in Knowledge base about you for tailored hooks.",
         )
       : "";
 
@@ -1284,9 +1284,9 @@ export function NativeBackingWizard({
             <p className="text-xs text-muted-foreground">
               {memoryFallbackHint ||
                 (effectiveBank?.hasMemory && effectiveBank?.hasAccountAnalysis
-                  ? t("Варианты сгенерированы с учётом «Моей памяти» и свежего разбора Instagram.", "Options combine My Memory and the selected Instagram analysis.")
+                  ? t("Варианты сгенерированы с учётом «Базы знаний о тебе» и свежего разбора Instagram.", "Options combine Knowledge base about you and the selected Instagram analysis.")
                   : effectiveBank?.hasMemory
-                    ? t("Варианты сгенерированы с учётом «Моей памяти» (ниша, аудитория, стиль).", "Options are tailored using My Memory.")
+                    ? t("Варианты сгенерированы с учётом «Базы знаний о тебе» (ниша, аудитория, стиль).", "Options are tailored using Knowledge base about you.")
                     : effectiveBank?.hasAccountAnalysis
                       ? t("Варианты учитывают тему и приёмы из свежего разбора Instagram.", "Options use themes from the selected Instagram analysis.")
                       : t("Редакционные примеры. Содержание видео не анализировали.", "Starter examples. We did not analyze the clip."))}
@@ -1420,8 +1420,8 @@ export function NativeBackingWizard({
               })}
               <p className="text-xs text-muted-foreground">
                 {t(
-                  "Используем «Мою память» и свежий разбор выбранного аккаунта, если он есть. Без них - готовый сценарий, ничего писать не нужно.",
-                  "Uses My Memory and the selected account's recent analysis when available, or a ready example.",
+                  "Используем «Базу знаний о тебе» и свежий разбор выбранного аккаунта, если он есть. Без них - готовый сценарий, ничего писать не нужно.",
+                  "Uses Knowledge base about you and the selected account's recent analysis when available, or a ready example.",
                 )}
               </p>
             </fieldset>

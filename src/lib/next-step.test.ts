@@ -68,7 +68,7 @@ describe("следующее задание по состоянию аккаун
       { published: 0 },
     ])
       all.push(nextStep({ ...base, ...f }).text);
-    expect(all[0]).toMatch(/Память.*по желанию/s);
+    expect(all[0]).toMatch(/База знаний о тебе.*по желанию/s);
     expect(all[0]).not.toMatch(/Сначала|пока не/i);
     for (const t of all) {
       expect(t).not.toMatch(/[—–]|парти[яи]|42/i);

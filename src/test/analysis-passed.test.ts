@@ -9,10 +9,10 @@ describe("подпись разбора аккаунта", () => {
     expect(analysisSectionTitle(false)).toBe("Разобрать аккаунт");
     expect(analysisSectionTitle(false, "en")).toBe("Audit Account");
   });
-  it("пройден - «Моя память» / My Memory", () => {
+  it("пройден - «База знаний о тебе» / Knowledge base about you", () => {
     expect(isAnalysisPassed({ status: "completed" })).toBe(true);
     expect(isAnalysisPassed({ status: "running", brandProfile: "Профиль" })).toBe(true);
-    expect(analysisSectionTitle(true)).toBe("Моя память");
-    expect(analysisSectionTitle(true, "en")).toBe("My Memory");
+    expect(analysisSectionTitle(true)).toBe("База знаний о тебе");
+    expect(analysisSectionTitle(true, "en")).toBe("Knowledge base about you");
   });
 });

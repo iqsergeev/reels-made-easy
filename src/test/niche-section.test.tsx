@@ -60,11 +60,11 @@ describe("страница «Ниша»", () => {
     expect(page.textContent).not.toMatch(/zernio|openai|gpt/i);
   });
 
-  it("shows «Заполнить память» at the very top only while memory is not completed", async () => {
+  it("shows «Заполнить базу знаний о тебе» at the very top only while memory is not completed", async () => {
     getDirectionCard.mockResolvedValue({ ok: true, card: CARD });
     const { onUnpack } = renderPage({ unpackPending: true });
     const btn = await screen.findByTestId("niche-unpack-button");
-    expect(btn.textContent).toContain("Заполнить память");
+    expect(btn.textContent).toContain("Заполнить базу знаний о тебе");
     // Кнопка - первое в странице, выше заголовка.
     const page = screen.getByTestId("niche-section");
     expect(page.firstElementChild).toBe(screen.getByTestId("niche-unpack"));

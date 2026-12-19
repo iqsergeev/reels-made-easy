@@ -110,7 +110,7 @@ async function scenarioBrief(
   db: SupabaseClient,
   avoid: string[] = [],
 ) {
-  // Check My Memory (unpack) and optional Instagram analysis before falling back to prepared examples.
+  // Check Knowledge base about you (unpack) and optional Instagram analysis before falling back to prepared examples.
   // Explicit “no Instagram” + hand-entered scenario is not the user's saved
   // Personal Memory. Accept only the two declared fields; ignore other input.
   if (data.manualScenario) {
@@ -207,8 +207,8 @@ function workshopScenarioFailure(e: unknown, lang: BriefInput["lang"]): Scenario
 
 function unpackScenarioError(lang: "ru" | "en"): string {
   return lang === "en"
-    ? "Go through Memory first - then the story texts will match your direction."
-    : "Сначала пройди «Память» - тогда сценарные тексты подстроятся под твоё направление.";
+    ? "Go through the knowledge base about you first - then the story texts will match your direction."
+    : "Сначала пройди «Базу знаний о тебе» - тогда сценарные тексты подстроятся под твоё направление.";
 }
 
 /** «Сделать сценарные ролики»: на каждую подложку - 3 абзаца по образцам и описание. */

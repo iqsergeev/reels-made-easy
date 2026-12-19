@@ -32,7 +32,7 @@ export const SECTION_LABEL_RU: Record<FeedbackSection, string> = {
   studio: "Производство",
   library: "Мой контент",
   chat: "Чат",
-  unpack: "Память",
+  unpack: "База знаний о тебе",
   niche: "Ниша",
   socials: "Социальные сети",
   stats: "Статистика",
@@ -49,7 +49,7 @@ export const SECTION_LABEL_EN: Record<FeedbackSection, string> = {
   studio: "Production",
   library: "My content",
   chat: "Chat",
-  unpack: "Memory",
+  unpack: "Knowledge base about you",
   niche: "Niche",
   socials: "Social networks",
   stats: "Stats",
@@ -210,7 +210,7 @@ const POINT_RU: Record<
   { q: string; chips: FeedbackChip[]; section: FeedbackSection }
 > = {
   unpack: {
-    q: "Ты заполнил память. Что в ней было непонятно или неудобно?",
+    q: "Ты заполнил базу знаний о тебе. Что в ней было непонятно или неудобно?",
     chips: [
       { label: "Всё было понятно", rating: 5 },
       { label: "Вопросов многовато", rating: 2 },
@@ -250,7 +250,7 @@ const POINT_RU: Record<
 
 const POINT_EN: Record<FeedbackPoint, { q: string; chips: FeedbackChip[] }> = {
   unpack: {
-    q: "You finished memory. What was unclear or awkward in it?",
+    q: "You finished the knowledge base about you. What was unclear or awkward in it?",
     chips: [
       { label: "All clear", rating: 5 },
       { label: "Too many questions", rating: 2 },
@@ -331,7 +331,7 @@ export function feedbackQuestion(
 }
 
 const POINT_CONTEXT_RU: Record<FeedbackPoint, string> = {
-  unpack: "После памяти",
+  unpack: "После базы знаний о тебе",
   scenarios: "После 5 сценариев",
   reel: "После готового ролика",
   chat: "В «Чате»",
