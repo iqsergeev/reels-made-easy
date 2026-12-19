@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.547",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["Чат поддержки теперь в фирменных цветах xReels - тёмный фон, белый и серый текст"],
+      en: ["The support chat now uses the xReels brand colors - dark background, white and gray text"],
+    },
+  },
+  {
     version: "1.546",
     date: "2026-12-19",
     bullets: {
