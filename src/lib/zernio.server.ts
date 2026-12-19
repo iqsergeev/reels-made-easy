@@ -133,6 +133,8 @@ export async function createVideoPost(
     instagramTrial?: { graduationStrategy: "MANUAL" | "SS_PERFORMANCE" } | undefined;
     /** «Reels» (1.183): false - ролик только во вкладке Reels, не на основной сетке профиля (shareToFeed). */
     instagramShareToFeed?: false | undefined;
+    /** Пользовательская обложка (thumbnail) ролика (0102): подписанная https-ссылка. */
+    coverUrl?: string | undefined;
   },
 ): Promise<ZernioCreatedPost> {
   if (!p.accounts.length) throw new Error("Zernio: no accounts");
@@ -147,29 +149,42 @@ export async function createVideoPost(
     body: JSON.stringify({
       // Последняя чистка перед публикацией: невидимые символы, тире, кавычки, пробелы.
       content: humanizeCaption(p.caption),
-      mediaItems: [{ type: "video", url: p.videoUrl }],
+      mediaItems: [
+        {
+          type: "video",
+          url: p.videoUrl,
+          ...(p.coverUrl ? { thumbnail: p.coverUrl, instagramThumbnail: p.coverUrl } : {}),
+        },
+      ],
       platforms: p.accounts.map((account) => ({
         platform: account.platform,
         accountId: account.id,
-        ...(account.platform === "instagram" && (p.instagramAudio || p.instagramTrial || p.instagramShareToFeed === false)
+        ...(account.platform === "instagram" &&
+        (p.instagramAudio || p.instagramTrial || p.instagramShareToFeed === false || p.coverUrl)
           ? {
               platformSpecificData: {
                 ...(p.instagramAudio ? { audioConfiguration: p.instagramAudio } : {}),
                 ...(p.instagramShareToFeed === false ? { shareToFeed: false } : {}),
                 ...(p.instagramTrial ? { trialParams: { graduationStrategy: p.instagramTrial.graduationStrategy } } : {}),
+                ...(p.coverUrl ? { instagramThumbnail: p.coverUrl } : {}),
               },
             }
           : {}),
-        ...(account.platform === "tiktok" && p.tiktokAudio
+        ...(account.platform === "tiktok" && (p.tiktokAudio || p.coverUrl)
           ? {
               platformSpecificData: {
-                tiktokSettings: {
-                  musicSoundInfo: {
-                    musicSoundId: p.tiktokAudio.musicSoundId,
-                    musicSoundVolume: p.tiktokAudio.musicSoundVolume,
-                  },
-                  videoOriginalSoundVolume: p.tiktokAudio.videoOriginalSoundVolume,
-                },
+                ...(p.tiktokAudio
+                  ? {
+                      tiktokSettings: {
+                        musicSoundInfo: {
+                          musicSoundId: p.tiktokAudio.musicSoundId,
+                          musicSoundVolume: p.tiktokAudio.musicSoundVolume,
+                        },
+                        videoOriginalSoundVolume: p.tiktokAudio.videoOriginalSoundVolume,
+                      },
+                    }
+                  : {}),
+                ...(p.coverUrl ? { videoCoverImageUrl: p.coverUrl } : {}),
               },
             }
           : {}),

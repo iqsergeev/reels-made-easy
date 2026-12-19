@@ -64,6 +64,8 @@ export type CabinetOutput = {
   style?: ReelStyle;
   /** Превью (JPEG первого кадра, 0026), подписанная ссылка. Пусто - превью ещё не снято. */
   posterUrl?: string;
+  /** Пользовательская обложка (0102), подписанная ссылка. Пусто - обложка не задана. */
+  coverUrl?: string;
   /** Статус публикации по сетям (0029). Пусто, если таблицу ещё не накатили. */
   publications?: PlatformPublication[];
   /** Когда ролик собрали (created_at выхода). */
@@ -94,6 +96,8 @@ export type CabinetCalendarItem = {
   downloadUrl: string;
   /** Превью (JPEG первого кадра, 0026), подписанная ссылка. Пусто - превью ещё не снято. */
   posterUrl?: string;
+  /** Пользовательская обложка (0102), подписанная ссылка. Пусто - обложка не задана. */
+  coverUrl?: string;
   /** Статус публикации по сетям (0029). Пусто, если таблицу ещё не накатили. */
   publications?: PlatformPublication[];
   /** Когда ролик собрали (created_at выхода). */
@@ -557,7 +561,7 @@ export async function cabinetStateFor(context: UserScope) {
       // Подпись ссылок, превью, статусы публикаций и параметры видео не зависят друг от друга: один параллельный заход.
       const candidateIds = [...new Set([...visible, ...candidateRows].map((r) => r.id))];
       // Подпись ссылок, превью, статусы публикаций и параметры видео не зависят друг от друга: один параллельный заход.
-      const [view, download, posterUrl, publicationsByOutput, videoOptionsById] = await Promise.all([
+      const [view, download, posterUrl, coverUrl, publicationsByOutput, videoOptionsById] = await Promise.all([
         signPaths.length ? bucket.createSignedUrls(signPaths, SIGNED_URL_TTL) : Promise.resolve({ data: [], error: null }),
         // Ссылки «Скачать» (Content-Disposition: attachment) — и для «Готовых роликов», и для дня в «Календаре».
         signPaths.length
@@ -593,6 +597,35 @@ export async function cabinetStateFor(context: UserScope) {
             }
           }
           return posters;
+        })(),
+        // Пользовательские обложки постов (0102): подписанные ссылки из бакета reel-covers.
+        (async () => {
+          const covers = new Map<string, string>();
+          if (!candidateIds.length) return covers;
+          const { COVER_BUCKET } = await import("./reel-cover");
+          const { data: coverRows, error: coverError } = await db
+            .from("reel_batch_outputs")
+            .select("id, cover_path")
+            .in("id", candidateIds);
+          if (coverError) {
+            if (!isMissingColumn(coverError)) console.error("cabinet covers failed", coverError);
+            return covers;
+          }
+          const coverPaths = ((coverRows ?? []) as { id: string; cover_path?: string | null }[])
+            .filter((r) => r.cover_path)
+            .map((r) => [r.id, r.cover_path!] as const);
+          if (coverPaths.length) {
+            const signedCovers = await supabaseAdmin.storage
+              .from(COVER_BUCKET)
+              .createSignedUrls([...new Set(coverPaths.map(([, p]) => p))], SIGNED_URL_TTL);
+            if (signedCovers.error) console.error("cabinet cover sign failed", signedCovers.error);
+            const byPath = new Map((signedCovers.data ?? []).filter((s) => s.signedUrl).map((s) => [s.path, s.signedUrl]));
+            for (const [id, path] of coverPaths) {
+              const url = byPath.get(path);
+              if (url) covers.set(id, url);
+            }
+          }
+          return covers;
         })(),
         // Статусы публикаций читаем из базы. Сверка с внешним сервисом вынесена в syncCabinetPublications (в фоне).
         (async () => {
@@ -644,6 +677,7 @@ export async function cabinetStateFor(context: UserScope) {
             kind: kindByBatch.get(r.batch_id) ?? "regular",
             ...(styleByBatch.get(r.batch_id) ? { style: styleByBatch.get(r.batch_id)! } : {}),
             posterUrl: posterUrl.get(r.id) ?? "",
+            ...(coverUrl.get(r.id) ? { coverUrl: coverUrl.get(r.id)! } : {}),
             publications: publicationsByOutput.get(r.id) ?? [],
             ...(r.created_at ? { createdAt: r.created_at } : {}),
           };
@@ -667,6 +701,7 @@ export async function cabinetStateFor(context: UserScope) {
           url: viewUrl.get(r.object_path) ?? "",
           downloadUrl: downloadUrl.get(r.object_path) ?? viewUrl.get(r.object_path) ?? "",
           posterUrl: posterUrl.get(r.id) ?? "",
+          ...(coverUrl.get(r.id) ? { coverUrl: coverUrl.get(r.id)! } : {}),
           publications: publicationsByOutput.get(r.id) ?? [],
           ...(r.created_at ? { createdAt: r.created_at } : {}),
           ...(own ? { videoOptions: own } : {}),
@@ -1229,6 +1264,19 @@ export const publishOutputs = createServerFn({ method: "POST" })
       // The link must stay valid until the scheduled publish time.
       const ttl = when ? Math.ceil((Date.parse(when) - Date.now()) / 1000) + 86400 : 3600;
       const { data: signed } = await supabaseAdmin.storage.from("reel-ready-videos").createSignedUrl(row.object_path, ttl);
+      let signedCoverUrl: string | undefined;
+      const { data: coverRow, error: coverRowErr } = await supabaseAdmin
+        .from("reel_batch_outputs")
+        .select("cover_path")
+        .eq("id", row.id)
+        .maybeSingle();
+      if (!coverRowErr && (coverRow as { cover_path?: string | null } | null)?.cover_path) {
+        const { COVER_BUCKET } = await import("./reel-cover");
+        const { data: signedCover } = await supabaseAdmin.storage
+          .from(COVER_BUCKET)
+          .createSignedUrl((coverRow as { cover_path: string }).cover_path, ttl);
+        if (signedCover?.signedUrl) signedCoverUrl = signedCover.signedUrl;
+      }
       const caption = displayReelCaption(
         row.hook_text,
         wordFor(row),
@@ -1271,6 +1319,7 @@ export const publishOutputs = createServerFn({ method: "POST" })
           const post = await createVideoPost(key, {
             accounts,
             videoUrl: signed.signedUrl,
+            ...(signedCoverUrl ? { coverUrl: signedCoverUrl } : {}),
             caption,
             scheduledFor: when,
             instagramAudio: rowInstagramAudio,

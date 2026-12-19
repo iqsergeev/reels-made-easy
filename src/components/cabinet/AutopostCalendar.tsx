@@ -182,8 +182,18 @@ export function AutopostCalendar({
         ? null
         : "off";
 
+  /** Локальные правки обложек постов в текущей сессии, чтобы сетка недели и день обновлялись сразу. */
+  const [coverOverrides, setCoverOverrides] = useState<Record<string, string>>({});
+  const itemsWithCovers = useMemo(
+    () =>
+      Object.keys(coverOverrides).length
+        ? items.map((it) => (Object.prototype.hasOwnProperty.call(coverOverrides, it.id) ? { ...it, coverUrl: coverOverrides[it.id] ?? "" } : it))
+        : items,
+    [items, coverOverrides],
+  );
+
   /** Медиаплан - только ролики со слотом. В «Моём контенте» видны и подтверждённые без слота («Ещё не в плане»). */
-  const planItems = useMemo(() => items.filter((it) => Boolean(it.scheduledFor)), [items]);
+  const planItems = useMemo(() => itemsWithCovers.filter((it) => Boolean(it.scheduledFor)), [itemsWithCovers]);
   const unplannedItems = useMemo(
     () => items.filter((it) => !it.scheduledFor && it.publishStatus !== "published" && Boolean(it.url)),
     [items],
@@ -379,6 +389,7 @@ export function AutopostCalendar({
               : {})}
             onOpenProfile={onOpenProfile}
             hideThumb={mode === "library"}
+            onCoverChanged={(id, nextCoverUrl) => setCoverOverrides((prev) => ({ ...prev, [id]: nextCoverUrl }))}
             onSave={async ({ id, caption, codeWord, reward }) => {
               const res = await saveCaption({ data: { outputId: id, caption, codeWord, reward } });
               if (!res.ok) return { ok: false as const, error: res.error };

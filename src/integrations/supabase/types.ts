@@ -1311,6 +1311,7 @@ export type Database = {
           id: string
           object_path: string
           poster_path: string | null
+          cover_path?: string | null
           publish_status: string
           scheduled_for: string | null
           sequence: number
@@ -1328,6 +1329,7 @@ export type Database = {
           id?: string
           object_path: string
           poster_path?: string | null
+          cover_path?: string | null
           publish_status?: string
           scheduled_for?: string | null
           sequence: number
@@ -1344,6 +1346,7 @@ export type Database = {
           id?: string
           object_path?: string
           poster_path?: string | null
+          cover_path?: string | null
           publish_status?: string
           scheduled_for?: string | null
           sequence?: number
