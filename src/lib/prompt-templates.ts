@@ -1,7 +1,7 @@
-/** Готовые шаблоны промптов для «Видео с нейросетями» и «Картинок» (1.522). */
+/** Готовые шаблоны промптов для «Видео с нейросетями» и «Картинок» (1.524). */
 export type PromptTemplate = {
   id: string;
-  /** Иконка карточки (lucide), используется для шаблонов без видео-превью. */
+  /** Иконка карточки (lucide), используется для шаблонов без медиа-превью. */
   icon: "film" | "box" | "quote" | "move" | "sun" | "mic" | "image" | "user" | "layout" | "megaphone" | "city";
   /** Нейтральный тон превью: dark | mid | light. */
   tone: "dark" | "mid" | "light";
@@ -12,7 +12,7 @@ export type PromptTemplate = {
   videoUrl?: string;
   /** Постер-кадр для видео-карточки до наведения. */
   posterUrl?: string;
-  /** Готовая картинка-пример для шаблона картинки (открывается в модалке). */
+  /** Локальное превью-изображение для галереи картинок (открывается в модалке). */
   imageUrl?: string;
   title: { ru: string; en: string };
   lead: { ru: string; en: string };
@@ -143,32 +143,108 @@ export const VIDEO_TEMPLATES: PromptTemplate[] = [
 ];
 
 export const IMAGE_TEMPLATES: PromptTemplate[] = [
-  { id: "reels-cover", icon: "image", tone: "dark", aspect: "9:16",
-    title: { ru: "Обложка для Reels", en: "Reels cover" },
-    lead: { ru: "Яркий кадр со свободным местом под заголовок", en: "Bold frame with room for a title" },
-    prompt: { ru: "Обложка для Reels: человек крупным планом с эмоцией удивления, смотрит в камеру, контрастный свет, чистый фон, свободное место в верхней трети кадра под крупный заголовок, вертикальный кадр", en: "Reels cover: close-up of a person with a surprised expression looking at the camera, contrasty light, clean background, empty space in the top third for a large title, vertical frame" } },
-  { id: "expert-portrait", icon: "user", tone: "mid", aspect: "4:5",
+  {
+    id: "expert-portrait",
+    icon: "user",
+    tone: "mid",
+    aspect: "4:5",
+    imageUrl: "/templates/image/01-expert-portrait.jpg",
     title: { ru: "Портрет эксперта", en: "Expert portrait" },
-    lead: { ru: "Студийный деловой портрет", en: "Studio business portrait" },
-    prompt: { ru: "Студийный портрет эксперта: уверенный человек в однотонной одежде, мягкий рисующий свет, нейтральный серый фон, взгляд в камеру, лёгкая улыбка, фотореализм, высокая детализация", en: "Studio expert portrait: a confident person in plain clothes, soft key light, neutral gray background, looking at the camera, slight smile, photorealistic, high detail" } },
-  { id: "brand-product", icon: "box", tone: "light", aspect: "1:1",
+    lead: { ru: "Студийный журнальный портрет", en: "Editorial studio portrait" },
+    prompt: {
+      ru: "Студийный журнальный портрет эксперта: уверенный человек в тёмной водолазке и пиджаке, спокойный взгляд в камеру, лёгкая естественная улыбка, мягкий направленный свет, нейтральный серо-тёплый фон, объектив 85мм, фотореализм, высокая детализация",
+      en: "Editorial studio portrait of a confident founder in a dark turtleneck and tailored jacket, calm gaze into the camera, subtle natural smile, soft directional Rembrandt light, neutral warm gray backdrop, 85mm lens, photorealistic, high detail",
+    },
+  },
+  {
+    id: "brand-product",
+    icon: "box",
+    tone: "light",
+    aspect: "1:1",
+    imageUrl: "/templates/image/02-brand-product.jpg",
     title: { ru: "Предметное фото", en: "Product photo" },
-    lead: { ru: "Продукт бренда на чистом фоне", en: "Brand product on a clean background" },
-    prompt: { ru: "Предметное фото для бренда: [твой продукт] на светлом фоне с мягкой тенью, рядом натуральные материалы - камень и лён, рассеянный дневной свет, минимализм, коммерческая съёмка", en: "Brand product photo: [your product] on a light background with a soft shadow, natural materials nearby - stone and linen, diffused daylight, minimalism, commercial photography" } },
-  { id: "text-bg", icon: "layout", tone: "light", aspect: "4:5",
+    lead: { ru: "Премиальный кадр продукта на камне", en: "Luxury product shot on stone" },
+    prompt: {
+      ru: "Предметное фото для бренда: [твой продукт] на постаменте из натурального травертина рядом со сложенным бежевым льном, мягкий утренний свет из окна с деликатными тенями, чистый тёплый фон, минимализм, коммерческая съёмка",
+      en: "Luxury brand product photo: [your product] resting on a natural travertine stone pedestal next to folded beige linen, soft morning window light with gentle shadows, clean warm backdrop, minimalism, commercial photography",
+    },
+  },
+  {
+    id: "text-bg",
+    icon: "layout",
+    tone: "light",
+    aspect: "4:5",
+    imageUrl: "/templates/image/03-text-bg.jpg",
     title: { ru: "Фон под текст", en: "Text background" },
-    lead: { ru: "Минималистичная подложка для поста", en: "Minimal post backdrop" },
-    prompt: { ru: "Минималистичный фон под текст: мягкая бумажная текстура, светлые нейтральные тона, лёгкая тень от листьев в углу, много пустого пространства в центре, спокойная эстетика", en: "Minimal text background: soft paper texture, light neutral tones, a faint leaf shadow in the corner, lots of empty space in the center, calm aesthetic" } },
-  { id: "lifestyle", icon: "sun", tone: "mid", aspect: "4:5",
+    lead: { ru: "Светлая текстура для цитат и постов", en: "Minimal backdrop for quotes" },
+    prompt: {
+      ru: "Минималистичный фон под текст и цитаты: фактурная кремовая хлопковая бумага, мягкий утренний солнечный свет, лёгкая размытая тень от оливковых листьев в правом верхнем углу, много свободного пространства в центре, спокойная эстетика",
+      en: "Minimalist background for quotes and text: warm cream textured cotton paper, soft golden morning sunlight, delicate blurred shadow of olive leaves in the top right corner, generous empty space in the center, calm aesthetic",
+    },
+  },
+  {
+    id: "neon-street",
+    icon: "city",
+    tone: "dark",
+    aspect: "9:16",
+    imageUrl: "/templates/image/04-neon-street.jpg",
+    title: { ru: "Ночной неон", en: "Night neon street" },
+    lead: { ru: "Киношная улица под дождём", en: "Cinematic rainy night street" },
+    prompt: {
+      ru: "Кинематографичная ночная улица после дождя: мокрый асфальт отражает тёплый янтарный свет фонарей и холодные бирюзовые витрины, вдали идёт силуэт в плаще с прозрачным зонтом, лёгкий туман, 35мм плёночный стиль, атмосферный вертикальный кадр",
+      en: "Cinematic rainy city street at night: wet asphalt reflecting warm amber streetlights and cool teal storefront glow, a lone silhouette in a trench coat with a transparent umbrella in the misty distance, 35mm film look, atmospheric vertical frame",
+    },
+  },
+  {
+    id: "lifestyle",
+    icon: "sun",
+    tone: "mid",
+    aspect: "4:5",
+    imageUrl: "/templates/image/05-lifestyle.jpg",
     title: { ru: "Лайфстайл-кадр", en: "Lifestyle shot" },
-    lead: { ru: "Живой момент из жизни автора", en: "A real moment from the author's life" },
-    prompt: { ru: "Лайфстайл-кадр: человек работает за ноутбуком в уютном кафе, утренний свет из окна, чашка кофе на столе, естественные цвета, лёгкая глубина резкости, атмосфера спокойной продуктивности", en: "Lifestyle shot: a person working on a laptop in a cozy cafe, morning window light, a cup of coffee on the table, natural colors, shallow depth of field, calm productive mood" } },
-  { id: "ad", icon: "megaphone", tone: "dark", aspect: "1:1",
-    title: { ru: "Визуал для рекламы", en: "Ad visual" },
-    lead: { ru: "Цепляющий кадр для креатива", en: "Scroll-stopping ad frame" },
-    prompt: { ru: "Рекламный визуал: [твой продукт] в центре кадра на контрастном тёмном фоне, драматичный направленный свет, брызги воды вокруг, ощущение динамики, свободное место снизу под оффер, коммерческое качество", en: "Ad visual: [your product] in the center on a contrasting dark background, dramatic directional light, water splashes around, sense of motion, empty space at the bottom for the offer, commercial quality" } },
-  { id: "thumbnail", icon: "film", tone: "mid", aspect: "16:9",
-    title: { ru: "Превью для ролика", en: "Video thumbnail" },
-    lead: { ru: "Горизонтальное превью с эмоцией", en: "Horizontal thumbnail with emotion" },
-    prompt: { ru: "Превью для видео: человек слева показывает на пустое место справа, яркая эмоция, контрастный свет, размытый фон, место справа под крупный текст, горизонтальный кадр", en: "Video thumbnail: a person on the left pointing at empty space on the right, strong emotion, contrasty light, blurred background, room on the right for big text, horizontal frame" } },
+    lead: { ru: "Уютное утро в кофейне с ноутбуком", en: "Cozy sunlit cafe morning" },
+    prompt: {
+      ru: "Уютный лайфстайл-кадр в светлой кофейне: деревянный стол у окна, открытый ноутбук, керамическая чашка латте, блокнот и льняная салфетка в золотом утреннем свете, мягкое размытие фона с зеленью, естественные плёночные цвета",
+      en: "Cozy lifestyle shot in a sunlit minimalist cafe: wooden table by the window with an open laptop, ceramic latte cup, notebook, and linen napkin in warm golden morning light, softly blurred plants in background, natural film tones",
+    },
+  },
+  {
+    id: "studio-macro",
+    icon: "megaphone",
+    tone: "dark",
+    aspect: "1:1",
+    imageUrl: "/templates/image/06-studio-macro.jpg",
+    title: { ru: "Студийное макро", en: "Studio macro" },
+    lead: { ru: "Брызги воды и стекло на тёмном фоне", en: "Water splash macro on dark slate" },
+    prompt: {
+      ru: "Рекламное студийное макро: [твой продукт] в стеклянном флаконе на тёмном сланцевом фоне, вокруг застывшие в воздухе прозрачные брызги воды и мелкие капли, резкий контровой свет, динамика и свежесть, коммерческое качество",
+      en: "High-speed commercial studio macro: [your product] glass bottle on matte dark charcoal slate, surrounded by frozen sparkling water splashes and fine droplets, crisp rim lighting, fresh dynamic mood, commercial advertising quality",
+    },
+  },
+  {
+    id: "modern-arch",
+    icon: "film",
+    tone: "mid",
+    aspect: "16:9",
+    imageUrl: "/templates/image/07-modern-arch.jpg",
+    title: { ru: "Архитектура", en: "Modern architecture" },
+    lead: { ru: "Минималистичный павильон на закате", en: "Futuristic pavilion at golden hour" },
+    prompt: {
+      ru: "Архитектурная съёмка будущего: изогнутый минималистичный павильон из белого бетона и панорамного стекла в тёплом закатном свете, зеркальное отражение в спокойном бассейне на переднем плане, чистые геометрические тени, журнальное качество",
+      en: "Futuristic minimalist architecture: sleek curved white concrete and floor-to-ceiling glass pavilion in warm golden hour light, calm mirror reflection in a foreground pool, clean geometric shadows, architectural magazine photography",
+    },
+  },
+  {
+    id: "fashion-editorial",
+    icon: "image",
+    tone: "mid",
+    aspect: "9:16",
+    imageUrl: "/templates/image/08-fashion-editorial.jpg",
+    title: { ru: "Фэшн-съёмка", en: "Fashion editorial" },
+    lead: { ru: "Стильный образ на фоне камня", en: "Editorial look against stone wall" },
+    prompt: {
+      ru: "Фэшн-съёмка для журнала: стильный образ в объёмном бежевом шерстяном пальто и лаконичных очках на фоне фактурной каменной стены, чёткий послеполуденный свет с диагональными тенями, средний формат, чистая эстетика",
+      en: "High-fashion editorial portrait: stylish look in an oversized tailored camel wool trench coat and minimal sunglasses against a warm textured stone wall, crisp afternoon sun casting diagonal shadows, medium format film aesthetic",
+    },
+  },
 ];
