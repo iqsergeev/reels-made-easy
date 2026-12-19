@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.554",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["Контент-завод: карточки «Картинки», «Видео с нейросетями» и «Карусели» теперь сразу открывают раздел по клику"],
+      en: ["Content factory: the Images, AI video and Carousels cards now open the section right away"],
+    },
+  },
+  {
     version: "1.553",
     date: "2026-12-19",
     bullets: {
