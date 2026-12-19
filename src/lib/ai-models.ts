@@ -7,6 +7,9 @@ export type OkiTextChatMode = "grok" | "openai-smart" | "unavailable";
 export const SMART_FLAGSHIP: GatewayCall = { surface: "responses", model: "openai/gpt-6-astra" };
 export const SMART_FAST: GatewayCall = { surface: "responses", model: "openai/gpt-5.4-mini" };
 
+/** Vision-разбор кадров видео (Instagram Reels -> промпт): строго через OpenAI Responses API. */
+export const VIDEO_VISION_ANALYSIS_MODEL = "gpt-6.3-astra";
+
 const SCRIPT_RE =
   /сценар|скрипт|script|хук|hook|заголов|headline|caption|описани[ея] (к|для) (рилс|пост)|придумай|напиши (текст|пост|рилс)/i;
 
