@@ -39,9 +39,9 @@ export const EDITORIAL_THEMES: Record<PaletteId, EditorialTheme> = {
     border: "rgba(255, 255, 255, 0.12)",
     text: "#f8fafc",
     muted: "#9ca7b8",
-    accent: "#34d399",
-    accentText: "#09130f",
-    accentSoft: "rgba(52, 211, 153, 0.14)",
+    accent: "#f4f4f5",
+    accentText: "#0f1115",
+    accentSoft: "rgba(255, 255, 255, 0.12)",
     isLight: false,
   },
   snow: {

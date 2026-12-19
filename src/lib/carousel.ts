@@ -16,6 +16,8 @@ export type CarouselSlide = {
   alignV: AlignV;
   alignH: AlignH;
   showNumber: boolean;
+  /** Выбранное фото из галереи (/templates/image/...), опционально. */
+  photoUrl?: string | undefined;
 };
 export type PaletteId = "night" | "ocean" | "snow" | "forest" | "graphite";
 export type FontId = "inter" | "serif" | "narrow";
@@ -49,7 +51,7 @@ export const SLIDES_DEFAULT = 7;
 export type Palette = { bg: string; bg2: string; text: string; muted: string; accent: string; accentText: string };
 /** Без фиолетового и жёлтого. */
 export const PALETTES: Record<PaletteId, Palette> = {
-  night: { bg: "#0f1115", bg2: "#1a1d24", text: "#ffffff", muted: "#a7adb8", accent: "#34d399", accentText: "#0f1115" },
+  night: { bg: "#0f1115", bg2: "#1a1d24", text: "#ffffff", muted: "#a7adb8", accent: "#f4f4f5", accentText: "#0f1115" },
   ocean: { bg: "#0b2540", bg2: "#123a63", text: "#ffffff", muted: "#b6c8dc", accent: "#38bdf8", accentText: "#0b2540" },
   snow: { bg: "#f6f4ef", bg2: "#ebe7de", text: "#141414", muted: "#5b5b5b", accent: "#e4572e", accentText: "#ffffff" },
   forest: { bg: "#0f2e24", bg2: "#174536", text: "#f2f2ee", muted: "#b9cfc4", accent: "#6ee7b7", accentText: "#0f2e24" },
@@ -112,6 +114,7 @@ export function normalizeSlide(raw: unknown): CarouselSlide {
     alignV: r["alignV"] === "top" || r["alignV"] === "bottom" ? r["alignV"] : "center",
     alignH: r["alignH"] === "center" || r["alignH"] === "right" ? r["alignH"] : "left",
     showNumber: r["showNumber"] !== false,
+    ...(typeof r["photoUrl"] === "string" && /^\/templates\/image\/[a-zA-Z0-9._-]+$/.test(r["photoUrl"]) ? { photoUrl: r["photoUrl"] } : {}),
   };
 }
 
@@ -270,4 +273,104 @@ export type BgStatus = "none" | "processing" | "ready" | "failed";
 /** Сколько фонов уже есть у карусели (строка заведена). */
 export function hasBackgrounds(doc: Pick<CarouselDoc, "bgIds">): boolean {
   return doc.bgIds.some(Boolean);
+}
+
+/** Первым слайдом всегда закреплена обложка. */
+export function isCoverLocked(index: number): boolean {
+  return index === 0;
+}
+
+/** Последний слайд с призывом (CTA) закреплён в конце карусели. */
+export function isCtaLocked(slides: readonly Pick<CarouselSlide, "cta">[], index: number): boolean {
+  return slides.length > 1 && index === slides.length - 1 && Boolean(slides[index]?.cta?.trim());
+}
+
+/** Можно ли переставить слайд с позиции from на позицию to (с учётом закрепления обложки и CTA). */
+export function canMoveSlide(slides: readonly Pick<CarouselSlide, "cta">[], from: number, to: number): boolean {
+  if (from === to) return false;
+  if (from < 0 || from >= slides.length || to < 0 || to >= slides.length) return false;
+  if (isCoverLocked(from) || isCoverLocked(to)) return false;
+  if (isCtaLocked(slides, from) || isCtaLocked(slides, to)) return false;
+  return true;
+}
+
+/** Перестановка слайда с позиции from на позицию to. */
+export function moveSlide<T extends Pick<CarouselSlide, "cta">>(slides: readonly T[], from: number, to: number): { slides: T[]; activeIndex: number } {
+  if (!canMoveSlide(slides, from, to)) return { slides: [...slides], activeIndex: from };
+  const next = [...slides];
+  const [item] = next.splice(from, 1);
+  if (!item) return { slides: [...slides], activeIndex: from };
+  next.splice(to, 0, item);
+  return { slides: next, activeIndex: to };
+}
+
+/** Вставить новый слайд после index (или перед финальным CTA, если index - последний слайд с CTA). */
+export function insertSlideAfter(
+  slides: readonly CarouselSlide[],
+  afterIndex: number,
+  over: Partial<CarouselSlide> = {},
+): { slides: CarouselSlide[]; activeIndex: number } | null {
+  if (slides.length >= SLIDES_MAX) return null;
+  const clamped = Math.max(0, Math.min(slides.length - 1, afterIndex));
+  const at = isCtaLocked(slides, clamped) ? clamped : clamped + 1;
+  const ref = slides[Math.min(clamped, slides.length - 1)];
+  const created = blankSlide({
+    title: "Новый слайд",
+    subtitle: "Напиши короткий тезис или идею для этого слайда.",
+    username: ref?.username ?? "",
+    showNumber: ref?.showNumber ?? true,
+    alignV: "center",
+    alignH: "left",
+    ...over,
+  });
+  const next = [...slides];
+  next.splice(at, 0, created);
+  return { slides: next, activeIndex: at };
+}
+
+/** Удалить слайд по индексу. Последний оставшийся слайд удалить нельзя. */
+export function removeSlideAt(
+  slides: readonly CarouselSlide[],
+  index: number,
+): { slides: CarouselSlide[]; removed: CarouselSlide; activeIndex: number } | null {
+  if (slides.length <= 1 || index < 0 || index >= slides.length) return null;
+  const next = [...slides];
+  const [removed] = next.splice(index, 1);
+  if (!removed) return null;
+  return { slides: next, removed, activeIndex: Math.min(index, next.length - 1) };
+}
+
+/** Локальное добавление слайда в план (без перегенерации через ИИ). */
+export function insertPlanSlide(
+  slides: readonly { title: string; subtitle: string }[],
+  afterIndex?: number,
+): { title: string; subtitle: string }[] | null {
+  if (slides.length >= SLIDES_MAX) return null;
+  const next = [...slides];
+  const at = afterIndex === undefined ? Math.max(1, next.length - 1) : Math.max(1, Math.min(next.length, afterIndex + 1));
+  next.splice(at, 0, { title: "Новый слайд " + (at + 1), subtitle: "Короткий тезис по теме." });
+  return next;
+}
+
+/** Локальное удаление слайда из плана (минимум 1 слайд должен остаться). */
+export function removePlanSlide(
+  slides: readonly { title: string; subtitle: string }[],
+  index: number,
+): { title: string; subtitle: string }[] | null {
+  if (slides.length <= 1 || index < 0 || index >= slides.length) return null;
+  return slides.filter((_, i) => i !== index);
+}
+
+/** Локальная перестановка слайда в плане (обложка 0 закреплена первой). */
+export function movePlanSlide(
+  slides: readonly { title: string; subtitle: string }[],
+  from: number,
+  to: number,
+): { title: string; subtitle: string }[] {
+  if (from <= 0 || to <= 0 || from >= slides.length || to >= slides.length || from === to) return [...slides];
+  const next = [...slides];
+  const [item] = next.splice(from, 1);
+  if (!item) return [...slides];
+  next.splice(to, 0, item);
+  return next;
 }
