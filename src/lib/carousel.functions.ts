@@ -296,3 +296,61 @@ export const carouselBackgroundImage = createServerFn({ method: "POST" })
     const type = blob.type && blob.type.startsWith("image/") ? blob.type : "image/jpeg";
     return { ok: true as const, dataUrl: "data:" + type + ";base64," + buf.toString("base64") };
   });
+
+const renderSlideSchema = z.object({
+  doc: z.unknown(),
+  index: z.number().int().min(0).max(SLIDES_MAX - 1),
+  aspect: z.enum(["4:5", "1:1"]).optional(),
+  backgroundUrl: z.string().max(8 * 1024 * 1024).nullable().optional(),
+});
+
+/** Серверный рендер одного слайда в PNG (1080x1350 или 1080x1080). */
+export const renderCarouselSlidePngFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => renderSlideSchema.parse(d))
+  .handler(async ({ data }) => {
+    const doc = normalizeDoc(data.doc);
+    if (!doc || !doc.slides[data.index]) return { ok: false as const, error: "invalid" as const };
+    const { renderDocSlidePng } = await import("./carousel-satori.server");
+    const { slidePngFileName } = await import("./carousel");
+    const rendered = await renderDocSlidePng(doc, data.index, {
+      aspect: data.aspect ?? "4:5",
+      backgroundUrl: data.backgroundUrl ?? null,
+    });
+    return {
+      ok: true as const,
+      dataUrl: `data:image/png;base64,${rendered.png.toString("base64")}`,
+      width: rendered.width,
+      height: rendered.height,
+      fileName: slidePngFileName(data.index),
+    };
+  });
+
+const renderZipSchema = z.object({
+  doc: z.unknown(),
+  aspect: z.enum(["4:5", "1:1"]).optional(),
+  backgrounds: z.array(z.string().max(8 * 1024 * 1024).nullable()).max(SLIDES_MAX).optional(),
+});
+
+/** Серверный рендер всех слайдов карусели в ZIP-архив с PNG-файлами. */
+export const renderCarouselZipFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => renderZipSchema.parse(d))
+  .handler(async ({ data }) => {
+    const doc = normalizeDoc(data.doc);
+    if (!doc) return { ok: false as const, error: "invalid" as const };
+    const { renderDocAllSlidesPng } = await import("./carousel-satori.server");
+    const { makeZip } = await import("./carousel-export");
+    const { slidePngFileName } = await import("./carousel");
+    const slides = await renderDocAllSlidesPng(doc, {
+      aspect: data.aspect ?? "4:5",
+      backgrounds: data.backgrounds,
+    });
+    const zip = makeZip(slides.map((s, i) => ({ name: slidePngFileName(i), data: new Uint8Array(s.png) })));
+    return {
+      ok: true as const,
+      zipBase64: Buffer.from(zip).toString("base64"),
+      fileName: "carousel-png.zip",
+      count: slides.length,
+    };
+  });

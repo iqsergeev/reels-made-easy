@@ -52,6 +52,18 @@ export const PALETTES: Record<PaletteId, Palette> = {
   graphite: { bg: "#1f2328", bg2: "#2b3038", text: "#ffffff", muted: "#b3b8c0", accent: "#f87171", accentText: "#1f2328" },
 };
 export const PALETTE_ORDER: PaletteId[] = ["night", "ocean", "snow", "forest", "graphite"];
+export const PALETTE_LABELS: Record<PaletteId, string> = {
+  night: "Тёмный",
+  ocean: "Океан",
+  snow: "Бумага",
+  forest: "Хвоя",
+  graphite: "Графит",
+};
+export type CarouselAspect = "4:5" | "1:1";
+export function slidePngFileName(index: number): string {
+  const n = String(index + 1).padStart(2, "0");
+  return index === 0 ? `${n}-cover.png` : `${n}-slide.png`;
+}
 export const FONTS: Record<FontId, { family: string; weight: number }> = {
   inter: { family: '"Inter", "Inter Fallback", Arial, sans-serif', weight: 800 },
   serif: { family: 'Georgia, "Times New Roman", serif', weight: 700 },

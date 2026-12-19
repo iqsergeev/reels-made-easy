@@ -13,9 +13,12 @@ vi.mock("@/lib/carousel.functions", () => ({
 vi.mock("@/components/cabinet/CarouselParts", () => ({
   SlideCanvas: () => null,
   SlideEditDialog: () => null,
+  SlidePngPreviewDialog: () => null,
+  CarouselThemeBar: () => null,
   BgProgress: () => null,
   copyText: vi.fn(),
   runExport: vi.fn(),
+  runPngExport: vi.fn(),
   useCarouselBackgrounds: () => ({ bgs: [], statuses: [] }),
 }));
 

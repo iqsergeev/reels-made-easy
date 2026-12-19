@@ -35,6 +35,8 @@ import { Route as OauthAuthorizeRouteImport } from './routes/oauth.authorize'
 import { Route as OauthRegisterRouteImport } from './routes/oauth.register'
 import { Route as OauthTokenRouteImport } from './routes/oauth.token'
 import { Route as ProductsSlugRouteImport } from './routes/products.$slug'
+import { Route as ApiCarouselRenderRouteImport } from './routes/api/carousel/render'
+import { Route as ApiCarouselRenderSlideRouteImport } from './routes/api/carousel/render-slide'
 import { Route as ApiPublicAppReleaseRouteImport } from './routes/api/public/app-release'
 import { Route as ApiPublicLavaOfferRouteImport } from './routes/api/public/lava-offer'
 import { Route as ApiPublicLavaWebhookRouteImport } from './routes/api/public/lava-webhook'
@@ -187,6 +189,16 @@ const OauthTokenRoute = OauthTokenRouteImport.update({
 const ProductsSlugRoute = ProductsSlugRouteImport.update({
   id: '/products/$slug',
   path: '/products/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCarouselRenderRoute = ApiCarouselRenderRouteImport.update({
+  id: '/api/carousel/render',
+  path: '/api/carousel/render',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCarouselRenderSlideRoute = ApiCarouselRenderSlideRouteImport.update({
+  id: '/api/carousel/render-slide',
+  path: '/api/carousel/render-slide',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicAppReleaseRoute = ApiPublicAppReleaseRouteImport.update({
@@ -346,6 +358,8 @@ export interface FileRoutesByFullPath {
   '/oauth/token': typeof OauthTokenRoute
   '/products/$slug': typeof ProductsSlugRoute
   '/guides/': typeof GuidesIndexRoute
+  '/api/carousel/render': typeof ApiCarouselRenderRoute
+  '/api/carousel/render-slide': typeof ApiCarouselRenderSlideRoute
   '/api/public/app-release': typeof ApiPublicAppReleaseRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
@@ -397,6 +411,8 @@ export interface FileRoutesByTo {
   '/oauth/token': typeof OauthTokenRoute
   '/products/$slug': typeof ProductsSlugRoute
   '/guides': typeof GuidesIndexRoute
+  '/api/carousel/render': typeof ApiCarouselRenderRoute
+  '/api/carousel/render-slide': typeof ApiCarouselRenderSlideRoute
   '/api/public/app-release': typeof ApiPublicAppReleaseRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
@@ -450,6 +466,8 @@ export interface FileRoutesById {
   '/oauth/token': typeof OauthTokenRoute
   '/products/$slug': typeof ProductsSlugRoute
   '/guides/': typeof GuidesIndexRoute
+  '/api/carousel/render': typeof ApiCarouselRenderRoute
+  '/api/carousel/render-slide': typeof ApiCarouselRenderSlideRoute
   '/api/public/app-release': typeof ApiPublicAppReleaseRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
@@ -503,6 +521,8 @@ export interface FileRouteTypes {
     | '/oauth/token'
     | '/products/$slug'
     | '/guides/'
+    | '/api/carousel/render'
+    | '/api/carousel/render-slide'
     | '/api/public/app-release'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
@@ -554,6 +574,8 @@ export interface FileRouteTypes {
     | '/oauth/token'
     | '/products/$slug'
     | '/guides'
+    | '/api/carousel/render'
+    | '/api/carousel/render-slide'
     | '/api/public/app-release'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
@@ -606,6 +628,8 @@ export interface FileRouteTypes {
     | '/oauth/token'
     | '/products/$slug'
     | '/guides/'
+    | '/api/carousel/render'
+    | '/api/carousel/render-slide'
     | '/api/public/app-release'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
@@ -657,6 +681,8 @@ export interface RootRouteChildren {
   OauthTokenRoute: typeof OauthTokenRoute
   ProductsSlugRoute: typeof ProductsSlugRoute
   GuidesIndexRoute: typeof GuidesIndexRoute
+  ApiCarouselRenderRoute: typeof ApiCarouselRenderRoute
+  ApiCarouselRenderSlideRoute: typeof ApiCarouselRenderSlideRoute
   ApiPublicAppReleaseRoute: typeof ApiPublicAppReleaseRoute
   ApiPublicLavaOfferRoute: typeof ApiPublicLavaOfferRoute
   ApiPublicLavaWebhookRoute: typeof ApiPublicLavaWebhookRoute
@@ -865,6 +891,20 @@ declare module '@tanstack/react-router' {
       path: '/products/$slug'
       fullPath: '/products/$slug'
       preLoaderRoute: typeof ProductsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/carousel/render': {
+      id: '/api/carousel/render'
+      path: '/api/carousel/render'
+      fullPath: '/api/carousel/render'
+      preLoaderRoute: typeof ApiCarouselRenderRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/carousel/render-slide': {
+      id: '/api/carousel/render-slide'
+      path: '/api/carousel/render-slide'
+      fullPath: '/api/carousel/render-slide'
+      preLoaderRoute: typeof ApiCarouselRenderSlideRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/app-release': {
@@ -1076,6 +1116,8 @@ const rootRouteChildren: RootRouteChildren = {
   OauthTokenRoute: OauthTokenRoute,
   ProductsSlugRoute: ProductsSlugRoute,
   GuidesIndexRoute: GuidesIndexRoute,
+  ApiCarouselRenderRoute: ApiCarouselRenderRoute,
+  ApiCarouselRenderSlideRoute: ApiCarouselRenderSlideRoute,
   ApiPublicAppReleaseRoute: ApiPublicAppReleaseRoute,
   ApiPublicLavaOfferRoute: ApiPublicLavaOfferRoute,
   ApiPublicLavaWebhookRoute: ApiPublicLavaWebhookRoute,
