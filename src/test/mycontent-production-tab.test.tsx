@@ -87,10 +87,13 @@ describe("«Цех» → вкладка «Производство» в «Моё
     for (const kind of PRODUCTION_KINDS.filter((kind) => kind !== "backing")) {
       const button = screen.getByTestId("production-kind-" + kind);
       expect(button).toHaveAttribute("data-locked", "true");
-      expect(button).toHaveTextContent("Чуть позже");
+      expect(button).toHaveTextContent("Скоро");
+      expect(button).not.toHaveTextContent("Можно сейчас");
       fireEvent.click(button);
     }
     expect(onPick).not.toHaveBeenCalled();
+    expect(screen.getByTestId("production-kind-backing")).toHaveTextContent("Можно сейчас");
+    expect(screen.getByTestId("production-kind-backing")).not.toHaveAttribute("data-locked");
     fireEvent.click(screen.getByTestId("production-kind-backing"));
     expect(onPick).toHaveBeenCalledExactlyOnceWith("backing");
     onPick.mockClear();
@@ -157,11 +160,11 @@ describe("«Цех» → вкладка «Производство» в «Моё
         <ProductionKindsGrid onPick={vi.fn()} />
       </LangProvider>,
     );
-    for (const [kind, accent] of [["teleprompter", "text-cyan-700"], ["neural", "text-brand"], ["expert", "text-muted-foreground"], ["backing", "text-sky-700"], ["images", "text-emerald-700"], ["carousels", "text-rose-700"]] as const) {
+    for (const [kind, accent] of [["teleprompter", "text-foreground"], ["neural", "text-foreground"], ["expert", "text-muted-foreground"], ["backing", "text-foreground"], ["images", "text-foreground"], ["carousels", "text-foreground"]] as const) {
       const art = screen.getByTestId("production-kind-" + kind).querySelector("[data-lineart-kind]");
       expect(art?.classList.contains(accent)).toBe(true);
       expect(art?.className).not.toMatch(/(?:max-)?lg:text-/);
-      expect(art?.className).not.toMatch(/text-(?:violet|purple|amber|yellow)-/);
+      expect(art?.className).not.toMatch(/text-(?:violet|purple|amber|yellow|sky|emerald|cyan|rose|brand|peach)-/);
     }
   });
 

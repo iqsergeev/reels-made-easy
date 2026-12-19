@@ -34,6 +34,7 @@ import { ReadyReelPreview } from "./ReadyReelPreview";
 import { BackingThumb } from "./BackingThumb";
 import { sendBackingPoster } from "@/lib/use-backing-poster";
 import { journalDrop, journalSet, readJournal, splitJournal } from "@/lib/backing-upload-journal";
+import { bindFilePickerCancel, resetFileInput, restoreOrphanUiLocks } from "@/lib/file-picker-ui";
 
 /** «Последняя» - подложка, которая позже всех ушла в ролик. */
 export function lastUsedBackingPath(backings: readonly ReachBacking[]): string | undefined {
@@ -489,6 +490,8 @@ export function SharedBackingsView({
   const [uploads, setUploads] = useState<LocalUpload[]>([]);
   const uploadsRef = useRef<LocalUpload[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
+  const picking = useRef(false);
+  const [pickerEpoch, setPickerEpoch] = useState(0);
   const inputId = useId();
   const listId = useId();
   const lastUsedPath = lastUsedBackingPath(backings);
@@ -586,18 +589,77 @@ export function SharedBackingsView({
     queueMicrotask(() => kickUploads());
   };
 
+  const releasePicker = (remount: boolean) => {
+    picking.current = false;
+    resetFileInput(fileInput.current);
+    setDragging(false);
+    restoreOrphanUiLocks();
+    if (remount) setPickerEpoch((n) => n + 1);
+  };
+
   const pickFile = (e: ChangeEvent<HTMLInputElement>) => {
     // FileList «живой»: в Chrome после value = "" он пустеет, поэтому сначала копируем файлы.
     const files = Array.from(e.target.files ?? []);
     e.target.value = "";
+    picking.current = false;
+    restoreOrphanUiLocks();
+    if (!files.length) {
+      // Отмена без выбора: часть браузеров шлёт пустой change, поле нужно пересоздать.
+      releasePicker(true);
+      return;
+    }
     addFiles(files);
   };
+
+  const markPicking = () => {
+    picking.current = true;
+    setWatching(null);
+    restoreOrphanUiLocks();
+  };
+
+  useEffect(() => {
+    const input = fileInput.current;
+    if (!input) return;
+    return bindFilePickerCancel(input, () => releasePicker(true));
+  }, [pickerEpoch, inputId]);
+
+  useEffect(() => {
+    const onReturn = () => {
+      if (!picking.current) {
+        restoreOrphanUiLocks();
+        return;
+      }
+      window.setTimeout(() => {
+        if (!picking.current) return;
+        const input = fileInput.current;
+        // Файл с телефона может прийти позже фокуса: не сбрасываем поле, пока ждём change.
+        if (input?.files?.length) return;
+        picking.current = false;
+        if (input && document.activeElement === input) input.blur();
+        restoreOrphanUiLocks();
+      }, 800);
+    };
+    window.addEventListener("focus", onReturn);
+    window.addEventListener("pageshow", onReturn);
+    document.addEventListener("visibilitychange", onReturn);
+    return () => {
+      window.removeEventListener("focus", onReturn);
+      window.removeEventListener("pageshow", onReturn);
+      document.removeEventListener("visibilitychange", onReturn);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (watching !== null) return;
+    restoreOrphanUiLocks();
+  }, [watching]);
 
   // Кнопка выбора - это <label htmlFor> у видимого только для скринридеров поля:
   // так системное окно открывается и в Chrome, и в Safari на iPhone без click() из кода.
   const onPickerKey = (e: KeyboardEvent<HTMLLabelElement>) => {
     if (e.key !== "Enter" && e.key !== " ") return;
     e.preventDefault();
+    markPicking();
     fileInput.current?.click();
   };
 
@@ -653,6 +715,7 @@ export function SharedBackingsView({
   const watchingOn = watching && "path" in watching && watching.path ? selectedPaths.includes(watching.path) : false;
   const fileInputEl = (
     <input
+      key={pickerEpoch}
       ref={fileInput}
       id={inputId}
       type="file"
@@ -660,7 +723,9 @@ export function SharedBackingsView({
       accept="video/*,.mov,.mp4"
       multiple
       className="sr-only"
+      data-testid="backing-file-input"
       onChange={pickFile}
+      onClick={markPicking}
     />
   );
 
@@ -710,7 +775,7 @@ export function SharedBackingsView({
         onDrop={onDrop}
         className={cn(
           "mb-6 w-full min-w-0 max-w-[900px] rounded-xl border bg-card px-3 py-2 sm:px-4",
-          dragging ? "border-brand" : "border-border",
+          dragging ? "border-foreground" : "border-border",
           className,
         )}
       >
@@ -750,6 +815,7 @@ export function SharedBackingsView({
                   role="button"
                   tabIndex={0}
                   onKeyDown={onPickerKey}
+                  onPointerDown={markPicking}
                   className={`${cabinetPrimaryPillClass} self-start max-sm:ml-[2.625rem] sm:self-auto`}
                 >
                   {t.backings.uploadMore}
@@ -775,16 +841,16 @@ export function SharedBackingsView({
       onDrop={onDrop}
       className={cn(
         wizard ? "w-full min-w-0" : "mb-6 w-full min-w-0 max-w-[900px] rounded-xl border bg-card p-3 sm:p-4",
-        dragging ? "border-brand" : "border-border",
+        dragging ? "border-foreground" : "border-border",
         className,
       )}
     >
       {wizard ? (
         <>
-          <label htmlFor={inputId} role="button" tabIndex={0} onKeyDown={onPickerKey}
+          <label htmlFor={inputId} role="button" tabIndex={0} onKeyDown={onPickerKey} onPointerDown={markPicking}
             data-testid="native-backing-upload"
             className={cn("flex min-h-44 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed bg-background p-4 text-center",
-              dragging ? "border-brand" : "border-input")}>
+              dragging ? "border-foreground" : "border-input")}>
             <span className="grid size-11 place-items-center rounded-xl bg-muted"><Upload className="size-5" aria-hidden="true" /></span>
             <strong className="text-sm">{w("Подложки для видео", "Backing clips")}</strong>
             <span className="text-xs text-muted-foreground">{w("Видео сохраняются в твоей библиотеке подложек.", "Clips are saved to your backing library.")}</span>
@@ -862,12 +928,13 @@ export function SharedBackingsView({
             role="button"
             tabIndex={0}
             onKeyDown={onPickerKey}
+            onPointerDown={markPicking}
             className={cn(
               "flex aspect-[9/16] w-[88px] shrink-0 cursor-pointer snap-start flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed bg-background p-1.5 text-center text-[11px] font-semibold leading-tight sm:w-[100px]",
-              dragging ? "border-brand" : "border-input",
+              dragging ? "border-foreground" : "border-input",
             )}
           >
-            <Upload className="size-5 text-brand" aria-hidden="true" />
+            <Upload className="size-5 text-foreground" aria-hidden="true" />
             {t.backings.uploadNew}
           </label>}
           {uploads.map((item) => (
@@ -927,7 +994,7 @@ export function SharedBackingsView({
                   onClick={() => setWatching(b)}
                   className={cn(
                     "group relative block aspect-[9/16] w-full overflow-hidden rounded-lg border-2 bg-stage",
-                    on ? "border-peach" : "border-transparent hover:border-input",
+                    on ? "border-foreground" : "border-transparent hover:border-input",
                   )}
                 >
                   <BackingThumb key={b.url} backing={b} className="pointer-events-none" />
@@ -954,7 +1021,7 @@ export function SharedBackingsView({
                     }}
                     className={cn(
                       "absolute right-1 top-1 flex size-7 items-center justify-center rounded-full border-2",
-                      on ? "border-peach bg-peach text-peach-foreground" : "border-white/80 bg-black/45 text-transparent hover:bg-black/60",
+                      on ? "border-foreground bg-foreground text-background" : "border-white/80 bg-black/45 text-transparent hover:bg-black/60",
                       useAll && "cursor-default opacity-70",
                     )}
                   >
@@ -1015,6 +1082,7 @@ export function SharedBackingsView({
             role="button"
             tabIndex={0}
             onKeyDown={onPickerKey}
+            onPointerDown={markPicking}
             data-testid="backings-empty-add"
             className="mt-3 inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-foreground px-5 py-2 text-center text-[15px] font-medium text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-auto"
           >
@@ -1030,7 +1098,7 @@ export function SharedBackingsView({
       ) : backings.length > 0 ? (
         <button
           type="button"
-          className="mt-2 inline-flex min-h-9 items-center gap-1 text-left text-sm font-semibold text-brand underline-offset-4 hover:underline"
+          className="mt-2 inline-flex min-h-9 items-center gap-1 text-left text-sm font-semibold text-foreground underline-offset-4 hover:underline"
           aria-expanded={false}
           onClick={() => setExamplesOpen(true)}
         >
