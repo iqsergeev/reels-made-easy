@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.528",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "В «Картинках» появилась галерея из 8 живых шаблонов с примерами и промптами - открывай карточку и забирай промпт в один клик",
+        "Исправил загрузку превью видео в кабинете и медиаплане - обложки и ролики теперь открываются через xreels.one без чёрных заглушек",
+      ],
+      en: [
+        "Added a gallery of 8 live image templates with examples and prompts in «Images» - open any card to reuse its prompt in one click",
+        "Fixed video thumbnail loading across the cabinet and media plan - posters and videos now load via xreels.one without black placeholders",
+      ],
+    },
+  },
+  {
     version: "1.527",
     date: "2026-12-19",
     bullets: {
