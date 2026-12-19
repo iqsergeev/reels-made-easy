@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.550",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["В разделе «Карусели» появились 6 минималистичных фото-стилей с живыми превью 4:5 - Кинокадр, Белая галерея, Тёмное стекло, Две половины, Карточка с воздухом и Обложка 2026"],
+      en: ["Added 6 minimalist photo carousel styles with live 4:5 previews - Cinema Frame, Clean Frame, Dark Glass, Split Story, Polaroid Minimal, and Magazine Cover"],
+    },
+  },
+  {
     version: "1.549",
     date: "2026-12-19",
     bullets: {
