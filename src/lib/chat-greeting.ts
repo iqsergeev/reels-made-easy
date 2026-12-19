@@ -12,6 +12,7 @@ import { hasChatSectionLink, resolveChatSectionId } from "./cabinet-chat-links";
 import { sanitizeDashes } from "./hook-text";
 import { PASSIVE_PHRASES } from "./next-step";
 import { isAck, isGreeting, looksLikeUnpackGate, mentionsProvider } from "./cabinet-help";
+import { resolveOkiReplyLang } from "./oki-reply-lang";
 
 export type GreetingLang = "ru" | "en";
 export type DayPart = "morning" | "day" | "evening" | "night";
@@ -51,8 +52,8 @@ export type GreetingContext = {
   allowDayPart?: boolean;
 };
 
-export function greetingLang(question: string): GreetingLang {
-  return /[а-яё]/i.test(question) || !/[a-z]/i.test(question) ? "ru" : "en";
+export function greetingLang(question: string, uiLang?: GreetingLang | null): GreetingLang {
+  return resolveOkiReplyLang({ question, uiLang: uiLang ?? null });
 }
 
 export function moscowDayPart(now = new Date()): { dayPart: DayPart; moscowTime: string } {

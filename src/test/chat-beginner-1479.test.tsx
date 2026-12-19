@@ -115,10 +115,10 @@ describe("режим ответа берётся с сервера", () => {
     expect(menu).toHaveTextContent("Для текстовых ответов OKI использует настроенный Grok.");
     expect(menu).not.toHaveTextContent(/Gemini|OpenAI/);
     expect(within(menu).getByText("Подключить MCP")).toBeVisible();
-    expect(within(menu).getByText("Подключить внешний MCP-сервис к OKI пока нельзя.")).toBeVisible();
+    expect(within(menu).getByText("Подключить внешний MCP-сервис к агенту OKI в xReels пока нельзя.")).toBeVisible();
     const smart = within(menu).getByRole("button", { name: "Смарт-режим" });
     expect(smart).toBeDisabled();
-    expect(smart).toHaveAccessibleDescription("Нужно подтверждённое подключение MCP-сервиса к OKI.");
+    expect(smart).toHaveAccessibleDescription("Нужно подтверждённое подключение MCP-сервиса к агенту OKI в xReels.");
     fireEvent.click(smart);
     expect(onOpenSection).not.toHaveBeenCalled();
     const setup = within(menu).getByRole("link", { name: "Подключить xReels к другому ассистенту" });

@@ -541,16 +541,13 @@ describe("стартовый экран чата", () => {
     expect(ask).not.toHaveBeenCalled();
   });
 
-  it("кнопка разбора без Instagram даёт варианты и не запускает чужой разбор", () => {
+  it("кнопка разбора без Instagram даёт варианты и не запускает чужой разбор", async () => {
     const onOpenSection = vi.fn();
     wrap({ initialTurns: [], onOpenSection, socialAccounts: [{ id: "tt-a", platform: "tiktok", username: "qa" }] });
     fireEvent.click(screen.getByRole("button", { name: "Разобрать аккаунт" }));
-    expect(screen.getByTestId("assistant-focused-reply")).toHaveTextContent("Чтобы разобрать аккаунт, подключи Instagram");
-    expect(screen.getByRole("button", { name: "Рассказать о продукте" })).toBeVisible();
-    expect(onOpenSection).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Подключить аккаунт" }));
-    expect(onOpenSection).toHaveBeenCalledExactlyOnceWith("socials");
-    expect(ask).not.toHaveBeenCalled();
+    await waitFor(() => expect(ask).toHaveBeenCalled());
+    expect(ask.mock.calls[0]?.[0]?.data?.question).toBe("Сделать разбор аккаунта");
+    expect(ask.mock.calls[0]?.[0]?.data?.context?.lang).toBe("ru");
     expect(requestAnalysis).not.toHaveBeenCalled();
   });
 

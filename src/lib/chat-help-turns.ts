@@ -82,7 +82,7 @@ function cleanAnswerBody(raw: unknown): HelpAnswer | undefined {
     const text = str(r["text"], TEXT_MAX);
     const cta = r["cta"];
     return text
-      ? { kind: "text", text, ...(cta === "analyze_account" || cta === "unpack" || cta === "product_reel" ? { cta } : {}) }
+      ? { kind: "text", text, ...(cta === "analyze_account" || cta === "unpack" || cta === "product_reel" || cta === "describe_product" || cta === "connect_account" || cta === "retry_help" ? { cta } : {}) }
       : undefined;
   }
   if (r["kind"] === "ask_act") {

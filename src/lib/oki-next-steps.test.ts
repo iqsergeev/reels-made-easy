@@ -88,7 +88,11 @@ describe("chip guides", () => {
   it("asks only for a handle when no Instagram is connected", () => {
     const ask = okiChipGuideAnswer("Сделать разбор аккаунта", null);
     expect(ask?.text).toBe(auditAskHandle("ru"));
+    expect(ask?.text).toMatch(/хватит ссылки/);
+    expect(ask?.text).not.toMatch(/Got @|To run the full analysis/);
     expect(ask?.cta).toBeUndefined();
+    const urlLang = okiChipGuideAnswer("https://www.instagram.com/demo.brand/", null, "ru");
+    expect(urlLang).toBeNull();
     const ready = okiChipGuideAnswer("Сделать разбор аккаунта", { platform: "instagram" });
     expect(ready?.cta).toBe("analyze_account");
   });

@@ -168,9 +168,10 @@ export async function answerCasual(
   userId: string,
   now = new Date(),
   modelChoice?: string | null,
+  uiLang?: "ru" | "en" | null,
 ): Promise<GreetingResult> {
   const started = Date.now();
-  const lang = greetingLang(question);
+  const lang = greetingLang(question, uiLang);
   const { dayPart, moscowTime } = moscowDayPart(now);
   const withBudget = <T>(p: Promise<T>, fallback: T, ms: number): Promise<T> =>
     Promise.race([

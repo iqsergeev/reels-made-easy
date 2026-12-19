@@ -2,6 +2,7 @@
  * Следующие шаги OKI в чате: чипы под последним ответом, разбор метки модели
  * и запасной набор по состоянию аккаунта. Без React и сети.
  */
+import { resolveOkiReplyLang } from "./oki-reply-lang";
 
 export const OKI_NEXT_IDS = [
   "connect",
@@ -236,14 +237,14 @@ export function connectAccountGuide(lang: OkiNextLang, alreadyConnected: boolean
 
 export function auditAskHandle(lang: OkiNextLang): string {
   return lang === "en"
-    ? "Let’s analyze the account right here. Send the @handle or Instagram link, and I’ll do the full breakdown. If the account is not connected yet, I’ll also show how to connect it on [Connect account](cabinet:socials)."
-    : "Давай разберём аккаунт прямо здесь. Пришли @ник или ссылку на Instagram - я сделаю полный разбор. Если аккаунт ещё не подключён, заодно покажу, как подключить его на экране [Подключить аккаунт](cabinet:socials).";
+    ? "Send the @handle or Instagram link. A link is enough for a quick public breakdown, without connecting the account. Connecting is optional later, only if you want deeper analytics."
+    : "Пришли @ник или ссылку на Instagram. Для быстрого разбора хватит ссылки, подключать аккаунт не нужно. Подключение - по желанию, только если захочешь глубокую аналитику.";
 }
 
 export function auditNeedConnect(lang: OkiNextLang, handle: string): string {
   return lang === "en"
-    ? `Got @${handle}. To run the full analysis, connect this Instagram on [Connect account](cabinet:socials). After that I’ll start the breakdown right here in chat.`
-    : `Вижу @${handle}. Чтобы сделать полный разбор, подключи этот Instagram на экране [Подключить аккаунт](cabinet:socials). Сразу после входа запущу разбор прямо в чате.`;
+    ? `Got @${handle}. I’ll start a quick public breakdown without connecting the account. Connecting is optional later for deeper analytics.`
+    : `Вижу @${handle}. Сейчас сделаю быстрый разбор по открытым данным, без подключения аккаунта. Подключение понадобится только если захочешь глубокую аналитику.`;
 }
 
 export function okiChipGuideAnswer(
@@ -251,7 +252,7 @@ export function okiChipGuideAnswer(
   account?: { platform: string } | null,
   langHint?: OkiNextLang,
 ): { kind: "text"; text: string; cta?: "analyze_account" } | null {
-  const lang: OkiNextLang = langHint ?? (/[а-яё]/i.test(question) ? "ru" : "en");
+  const lang: OkiNextLang = langHint ?? resolveOkiReplyLang({ question });
   if (isConnectAccountQuestion(question)) {
     return { kind: "text", text: connectAccountGuide(lang, Boolean(account)) };
   }

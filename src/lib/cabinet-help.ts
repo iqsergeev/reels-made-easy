@@ -4,6 +4,7 @@ import { PASSIVE_EXAMPLES } from "./next-step";
 import { casualKind, fallbackGreeting, greetingLang, moscowDayPart } from "./chat-greeting";
 import { salesBriefRu } from "./oki-sales";
 import { okiNextPromptRule } from "./oki-next-steps";
+import { resolveOkiReplyLang, type OkiReplyLang } from "./oki-reply-lang";
 
 /** Разделы, из которых можно написать помощнику, и короткое описание кабинета после 1.64. */
 export const HELP_SECTIONS = ["library", "archive", "calendar", "socials", "studio", "stats", "autopilot", "chat"] as const;
@@ -34,6 +35,8 @@ export type HelpContext = {
   autopilotOn?: boolean;
   autopilotMode?: string | null;
   chatAccount?: { platform: string; username: string } | null;
+  /** Язык интерфейса кабинета: ссылка или @ник сами язык ответа не меняют. */
+  lang?: OkiReplyLang;
 };
 
 export type HelpIntent = "help" | "hooks" | "schedule" | "published" | "library";
@@ -62,7 +65,7 @@ export type HelpBilling = {
 };
 
 export type HelpAnswer = (
-  | { kind: "text"; text: string; cta?: "analyze_account" | "unpack" | "product_reel" | "describe_product" }
+  | { kind: "text"; text: string; cta?: "analyze_account" | "unpack" | "product_reel" | "describe_product" | "connect_account" | "retry_help" }
   | { kind: "cards"; summary: string; items: HelpCardItem[]; more: number; calendarDay?: string | null }
   | { kind: "ask_act"; text: string; action: OkiActKind }
 ) & { billing?: HelpBilling };
@@ -147,7 +150,7 @@ export function mentionsProvider(text: string): boolean {
  */
 export function appGuideRu(): string {
   return [
-    "Ты OKI, помощник кабинета xReels. Отвечай коротко, на «ты», только короткое тире «-». Не используй слова «партия», «Цех» (это «Производство»), «тарифы» (есть только «подписка») и «продюсер». Раздел про человека и его дело называй «База знаний о тебе», не «Ниша» и не «Направление». Не обещай фиксированное число роликов за сборку.",
+    "Ты агент OKI в xReels. Отвечай коротко, на «ты», только короткое тире «-». Язык ответа - язык интерфейса, ссылка и @ник его не меняют. Не используй слова «партия», «Цех» (это «Производство»), «тарифы» (есть только «подписка») и «продюсер». Раздел про человека и его дело называй «База знаний о тебе», не «Ниша» и не «Направление». Не обещай фиксированное число роликов за сборку.",
     ASSISTANT_IDENTITY_RULE,
     salesBriefRu(),
     `Веди сам: не спрашивай ${PASSIVE_EXAMPLES.map((p) => `«${p}»`).join(", ")} и не заканчивай ответ вопросом о желаниях человека. ${okiNextPromptRule()}`,
@@ -158,7 +161,7 @@ export function appGuideRu(): string {
       : "- Мой контент: галерея («Все», «Картинки», «Карусели», «Видео», «Скрытые») и поле генерации внизу (картинки и видео скоро). Во «Видео» - подтверждённые ролики, фильтры «В плане», «Ещё не в плане», «Вышли», «Не вышли», «Охватные». Публикации и архива здесь нет.",
     "- Медиаплан (бывший «Календарь»): расписание и публикация - вкладки Instagram и TikTok, сетка по дням, аккаунты, автопилот публикации, «Опубликовать». Подтверждённые ролики без слота - в блоке «Ещё не в плане»: «В план» (ближайший слот), «Выбрать время» (по Москве), «Все в план». У ролика «Как выложить»: «Reels», «Основная лента» или «Пробный» и музыка (трендовая или без), пока ролик не ушёл в очередь.",
     "- Автопилот публикации: берёт только подтверждённые ролики, ставит на слоты и выкладывает. У всех выключен; тумблер откроется после первых роликов и этапа оплаты (три бесплатные подложки израсходованы или есть подписка). Не обещай и не советуй включать его, пока он закрыт.",
-    "- Разбор аккаунта: xReels разбирает твой инстаграм-аккаунт - рилсы, цифры, профиль бренда; «Обновить разбор» - раз в сутки.",
+    "- Разбор аккаунта: хватит @ника или ссылки. Подключение по желанию. Полный разбор - рилсы и цифры; обновление раз в сутки.",
     "- В тренде и Статистика: пункты меню, пока «Скоро».",
     "- Чат: сюда можно прикрепить видео из галереи, выбрать простой заголовок или сценарный хук и просмотреть результат прямо в диалоге. Подключать соцсеть для первого шага не надо. Раздел «Производство» нужен для отдельной работы с подборками, а не для первого видео в чате. Не отправляй туда новичка автоматически и не требуй сначала проходить базу знаний о тебе.",
     "- База знаний о тебе (в «Настройках»): «Быстро, ~5 мин» - 5 вопросов (6 у подписчика), сразу хуки-заголовки с описанием, текст на подложку из слов человека и призыв к действию, профиль - черновик; «Подробно» - интервью по одному вопросу, профиль можно поправить и подтвердить. Из быстрой можно дойти до полной («Пройти полную базу знаний о тебе»), ответы сохраняются. Спешит - предложи быструю. База знаний о тебе не обязательна: без неё хуки пишутся по данным о деле. Хуки не повторяются.",
@@ -291,12 +294,12 @@ export function startInChatAnswer(
   return null;
 }
 
-export function fallbackHelpText(question: string): string {
+export function fallbackHelpText(question: string, langHint?: OkiReplyLang): string {
   const start = startInChatAnswer(question);
   if (start) return start.text;
   if (isGreeting(question) || isAck(question)) return casualHelpText(question);
   const q = question.toLowerCase();
-  const ru = /[а-яё]/i.test(question) || !/[a-z]/i.test(question);
+  const ru = (langHint ?? resolveOkiReplyLang({ question })) === "ru";
   const hit = (re: RegExp) => re.test(q);
   if (hit(/instagram|инстаграм|tiktok|тикток|соцсет|подключ|аккаунт/))
     return ru

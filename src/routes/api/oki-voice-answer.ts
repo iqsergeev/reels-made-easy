@@ -13,6 +13,7 @@ const bodySchema = z.object({
     socials: z.array(z.string()).optional(),
     autopilotOn: z.boolean().optional(),
     autopilotMode: z.string().nullable().optional(),
+    lang: z.enum(["ru", "en"]).optional(),
   }),
   turn: z
     .object({

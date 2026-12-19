@@ -34,7 +34,7 @@ export function shouldWelcome(mem: WelcomeMemory, brief: { show: boolean; starte
 }
 
 export const WELCOME_RU = {
-  text: "Привет, я OKI! В чате можно разобрать подключённый Instagram или рассказать о продукте. Затем подберём идею для Reels. Хочешь делать сам - делай, а если что-то непонятно, я подскажу.",
+  text: "Привет, я OKI! В чате можно разобрать Instagram по ссылке или @нику, без подключения аккаунта, или рассказать о продукте. Затем подберём идею для Reels. Хочешь делать сам - делай, а если что-то непонятно, я подскажу.",
   choices: {
     forme: "Сделай за меня",
     self: "Разберусь сам, подсказывай",
@@ -50,7 +50,7 @@ export const WELCOME_RU = {
 } as const;
 
 export const WELCOME_EN = {
-  text: "Hi, I'm OKI! In chat, we can analyze your connected Instagram or talk about your product. Then we'll pick an idea for a Reel.",
+  text: "Hi, I'm OKI! In chat, we can analyze Instagram from a link or @handle, without connecting the account, or talk about your product. Then we'll pick an idea for a Reel.",
   choices: {
     forme: "Do it for me",
     self: "I'll figure it out, just guide me",

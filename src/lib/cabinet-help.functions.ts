@@ -21,7 +21,9 @@ import { sanitizeDashes } from "./hook-text";
 import { humanizeRussianText } from "./text-humanizer.server";
 import { okiBlockText, type OkiBlock } from "./oki-gate";
 import { buildPublishedAnswer, buildScheduleAnswer, classifyHelp, generateVoiceHelpText, resolveDay, streamVoiceHelpText, voiceGuideRu } from "./cabinet-help.server";
-import { auditNeedConnect, okiChipGuideAnswer, parseInstagramHandle, stripOkiNextMarkup } from "./oki-next-steps";
+import { okiChipGuideAnswer, parseInstagramHandle, stripOkiNextMarkup } from "./oki-next-steps";
+import { resolveOkiReplyLang, type OkiReplyLang } from "./oki-reply-lang";
+import { formatPublicInstagramAudit } from "./oki-public-audit";
 
 const POSTER_BUCKET = "reel-posters";
 const SIGNED_URL_TTL = 3600;
@@ -40,7 +42,14 @@ const contextSchema = z.object({
     .object({ platform: z.string().max(20), username: z.string().max(80) })
     .nullable()
     .optional(),
+  lang: z.enum(["ru", "en"]).optional(),
 });
+
+function helpLang(
+  data: { question: string; context?: { lang?: OkiReplyLang | undefined } | null },
+): OkiReplyLang {
+  return resolveOkiReplyLang({ question: data.question, uiLang: data.context?.lang ?? null });
+}
 
 export const askCabinetHelp = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -84,7 +93,7 @@ export const askCabinetHelp = createServerFn({ method: "POST" })
         if (base && !res.ok && res.blocked)
           await saveHelpTurnFor(context.userId, {
             ...base,
-            answer: { kind: "text", text: okiBlockText(res.blocked, questionLang(data.question)), ...(res.account ? { billing: res.account } : {}) },
+            answer: { kind: "text", text: okiBlockText(res.blocked, helpLang(data)), ...(res.account ? { billing: res.account } : {}) },
           });
         // Готовый ответ помощника пишем сами; «hooks» браузер доделает (переписать хуки или ответ онбординга).
         if (base && res.ok && res.intent === "help") await saveHelpTurnFor(context.userId, { ...base, answer: res.answer });
@@ -138,10 +147,10 @@ async function loadPortraitLine(userId: string): Promise<string> {
 type CreditsRef = { admin: boolean; account?: import("./oki-billing.server").CreditAccount | null };
 
 /** Кредитов меньше 1 - модель не зовём, в ленте карточка «Кредиты закончились». null - можно отвечать. */
-async function creditsBlock(userId: string, question: string, ref: CreditsRef): Promise<{ ok: false; error: string; blocked: OkiBlock; account: HelpBilling } | null> {
+async function creditsBlock(userId: string, question: string, ref: CreditsRef, lang?: "ru" | "en"): Promise<{ ok: false; error: string; blocked: OkiBlock; account: HelpBilling } | null> {
   const gate = await (await import("./oki-billing.server")).okiCreditsGate(userId);
   // Карточка «Кредиты закончились» показывает подписку, остаток 0 из N и дату нового пакета.
-  if (!gate.ok) return { ok: false, error: okiBlockText("no_credits", questionLang(question)), blocked: "no_credits", account: gate.info };
+  if (!gate.ok) return { ok: false, error: okiBlockText("no_credits", lang ?? questionLang(question)), blocked: "no_credits", account: gate.info };
   ref.admin = gate.admin;
   ref.account = gate.account;
   return null;
@@ -179,7 +188,8 @@ export async function answerHelp(
   // Справочный шаг не вызывает модель и доступен без подписки и подключённой соцсети.
   const start = data.context.section === "chat" ? startInChatAnswer(data.question, data.context.chatAccount) : null;
   if (start) return { ok: true, intent: "help", answer: start };
-  const chipGuide = data.context.section === "chat" ? okiChipGuideAnswer(data.question, data.context.chatAccount) : null;
+  const lang = helpLang(data);
+  const chipGuide = data.context.section === "chat" ? okiChipGuideAnswer(data.question, data.context.chatAccount, lang) : null;
   if (chipGuide) return { ok: true, intent: "help", answer: chipGuide };
   const handleRaw = data.question.trim();
   const handle =
@@ -187,8 +197,9 @@ export async function answerHelp(
       ? parseInstagramHandle(handleRaw)
       : null;
   if (handle && data.context.chatAccount?.platform !== "instagram") {
-    const lang = /[а-яё]/i.test(data.question) ? "ru" : "en";
-    return { ok: true, intent: "help", answer: { kind: "text", text: auditNeedConnect(lang, handle) } };
+    const { runPublicInstagramAudit } = await import("./oki-public-audit.server");
+    const report = await runPublicInstagramAudit(handle, lang);
+    return { ok: true, intent: "help", answer: formatPublicInstagramAudit(handle, lang, report) };
   }
   // Свободная беседа в текстовом чате: отвечаем на саму реплику, без состояния публикаций,
   // вызова модели, записи в Память и затрат. Явные «что делать» имеют приоритет выше.
@@ -200,14 +211,14 @@ export async function answerHelp(
   if (productDraft) return { ok: true, intent: "help", answer: productDraft };
   // Серверная заглушка: проверка подписки и ключа ИИ ДО любого обращения к модели (экономит токены).
   const blocked = await (await import("./oki-gate.server")).checkOkiAccess(userId, undefined, Boolean(data.voice));
-  if (blocked) return { ok: false, error: okiBlockText(blocked, questionLang(data.question)), blocked };
+  if (blocked) return { ok: false, error: okiBlockText(blocked, lang), blocked };
   if (data.voice && !(await (await import("./oki-voice-access.server")).userCanOkiVoice(userId))) {
-    return { ok: false, error: okiBlockText("subscription", questionLang(data.question)), blocked: "subscription" };
+    return { ok: false, error: okiBlockText("subscription", lang), blocked: "subscription" };
   }
   if (!data.voice && data.context.section === "chat") {
     const { okiTextMode } = await import("./oki-text-mode.server");
     if (okiTextMode() === "unavailable") {
-      return { ok: false, error: okiBlockText("not_configured", questionLang(data.question)), blocked: "not_configured" } as const;
+      return { ok: false, error: okiBlockText("not_configured", lang), blocked: "not_configured" } as const;
     }
   }
   const ref: CreditsRef = { admin: false };
@@ -249,23 +260,23 @@ async function answerHelpPaid(
   {
     // «Кто тебя создал?», «На какой модели ты работаешь?» - всегда один ответ, без ИИ и без названий моделей.
     if (isIdentityQuestion(data.question))
-      return { ok: true, intent: "help", answer: { kind: "text", text: /[а-яё]/i.test(data.question) ? ASSISTANT_IDENTITY_RU : ASSISTANT_IDENTITY_EN } };
+      return { ok: true, intent: "help", answer: { kind: "text", text: helpLang(data) === "en" ? ASSISTANT_IDENTITY_EN : ASSISTANT_IDENTITY_RU } };
     // Приветствие и короткое «ок/спасибо» - живой ответ по контексту (модель, при сбое - пул вариантов), без гейта по распаковке.
     if (isGreeting(data.question) || isAck(data.question)) {
       const { answerCasual } = await import("./chat-greeting.server");
       const kind = isGreeting(data.question) ? "greeting" : "ack";
-      const res = await answerCasual(data.question, kind, loadFacts(context.userId), context.userId, new Date(), data.model);
+      const res = await answerCasual(data.question, kind, loadFacts(context.userId), context.userId, new Date(), data.model, helpLang(data));
       return { ok: true, intent: "help", answer: { kind: "text", text: res.text } };
     }
     const acted = await resolveOkiAction(context.userId, data.question);
     if (acted) return acted;
     // Дальше будет вызов модели: сначала остаток кредитов (до дневного счётчика - без кредитов вопрос не тратится).
-    const noCredits = await creditsBlock(context.userId, data.question, ref);
+    const noCredits = await creditsBlock(context.userId, data.question, ref, helpLang(data));
     if (noCredits) return noCredits;
-    const quota = await consumeOnboardingAiCall(context.userId, /[а-яё]/i.test(data.question) ? "ru" : "en");
+    const quota = await consumeOnboardingAiCall(context.userId, helpLang(data));
     // Сбой проверки лимита (не сам лимит) не должен оставлять человека без ответа.
     if (!quota.ok && "transient" in quota && quota.transient)
-      return { ok: true, intent: "help", answer: { kind: "text", text: await withTask(context.userId, fallbackHelpText(data.question)) } };
+      return { ok: true, intent: "help", answer: { kind: "text", text: await withTask(context.userId, fallbackHelpText(data.question, helpLang(data))) } };
     if (!quota.ok) return { ok: false, error: quota.error };
     let classified: Awaited<ReturnType<typeof classifyHelp>>;
     // Тариф и профиль человека: OKI честно и лично отвечает про платную версию, платным ничего не продаёт (oki-sales.ts).
@@ -276,7 +287,7 @@ async function answerHelpPaid(
       okiMemory(context.userId, 1500),
     ]);
     if (isPlanQuestion(data.question)) {
-      const lang = /[а-яё]/i.test(data.question) ? "ru" : "en";
+      const lang = helpLang(data);
       const text = await sales.answerPlanQuestion(data.question, salesCtx, lang, data.model);
       return { ok: true, intent: "help", answer: { kind: "text", text } };
     }
@@ -288,7 +299,7 @@ async function answerHelpPaid(
       const stateText = [facts ? stateLine(facts) : "", sales.salesStateLine(salesCtx)].filter(Boolean).join(". ") || null;
       const ask = (question: string, imgs: string[]) =>
         withTimeout(
-          classifyHelp(question, data.context as HelpContext, stateText, data.model, context.userId, memory, imgs),
+          classifyHelp(question, data.context as HelpContext, stateText, data.model, context.userId, memory, imgs, helpLang(data)),
           imgs.length ? CLASSIFY_TIMEOUT_MS + 15_000 : CLASSIFY_TIMEOUT_MS,
         );
       if (!prepared.imageCount) {
@@ -308,11 +319,11 @@ async function answerHelpPaid(
     } catch (e) {
       console.error("cabinet help classify failed", e instanceof Error ? e.message : "error");
       // ИИ не ответил (сбой, лимит, таймаут): отдаём короткие шаги со ссылками, а не голую ошибку.
-      return { ok: true, intent: "help", answer: { kind: "text", text: await withTask(context.userId, fallbackHelpText(data.question)) } };
+      return { ok: true, intent: "help", answer: { kind: "text", text: await withTask(context.userId, fallbackHelpText(data.question, helpLang(data))) } };
     }
     // Хуки и ролики делаются в «Цехе»: чат - помощник, сам ничего не собирает.
     if (classified.intent === "hooks") {
-      const lang = questionLang(data.question);
+      const lang = helpLang(data);
       if (parseOkiActChoice(data.question)) {
         /* already handled above */
       } else if (!(await loadOkiActWithoutAsking(context.userId))) {
@@ -327,7 +338,7 @@ async function answerHelpPaid(
         return {
           ok: true,
           intent: "help",
-          answer: { kind: "text", text: await withTask(context.userId, fallbackHelpText(data.question)) },
+          answer: { kind: "text", text: await withTask(context.userId, fallbackHelpText(data.question, helpLang(data))) },
         };
       const text = humanizeRussianText(rewriteDirectionToNiche(mentionsProvider(raw) ? ASSISTANT_IDENTITY_RU : raw));
       return { ok: true, intent: "help", answer: { kind: "text", text: await withTask(context.userId, text) } };
@@ -409,7 +420,7 @@ async function voiceInstructions(userId: string): Promise<string> {
 
 function finalizeVoiceText(question: string, raw: string): string {
   const cleaned = rewriteDirectionToNiche(mentionsProvider(raw) ? ASSISTANT_IDENTITY_RU : raw);
-  const text = humanizeRussianText(stripOkiNextMarkup(cleaned) || fallbackHelpText(question));
+  const text = humanizeRussianText(stripOkiNextMarkup(cleaned) || fallbackHelpText(question, "ru"));
   return capVoiceReply(text);
 }
 
@@ -419,17 +430,17 @@ async function answerHelpVoice(
   ref: CreditsRef = { admin: false },
 ): Promise<HelpResult> {
   if (isIdentityQuestion(data.question))
-    return { ok: true, intent: "help", answer: { kind: "text", text: /[а-яё]/i.test(data.question) ? ASSISTANT_IDENTITY_RU : ASSISTANT_IDENTITY_EN } };
+    return { ok: true, intent: "help", answer: { kind: "text", text: helpLang(data) === "en" ? ASSISTANT_IDENTITY_EN : ASSISTANT_IDENTITY_RU } };
   // Голос: «Тут?» / «Привет» - сразу вариант из пула под шаг человека, без ожидания модели (важна скорость озвучки).
   if (isGreeting(data.question) || isAck(data.question)) {
-    const text = await voiceCasualText(data.question, userId);
+    const text = await voiceCasualText(data.question, userId, helpLang(data));
     return { ok: true, intent: "help", answer: { kind: "text", text } };
   }
-  const noCredits = await creditsBlock(userId, data.question, ref);
+  const noCredits = await creditsBlock(userId, data.question, ref, helpLang(data));
   if (noCredits) return noCredits;
-  const quota = await consumeOnboardingAiCall(userId, /[а-яё]/i.test(data.question) ? "ru" : "en");
+  const quota = await consumeOnboardingAiCall(userId, helpLang(data));
   if (!quota.ok && "transient" in quota && quota.transient)
-    return { ok: true, intent: "help", answer: { kind: "text", text: fallbackHelpText(data.question) } };
+    return { ok: true, intent: "help", answer: { kind: "text", text: fallbackHelpText(data.question, helpLang(data)) } };
   if (!quota.ok) return { ok: false, error: quota.error };
   try {
     const instructions = await voiceInstructions(userId);
@@ -440,7 +451,7 @@ async function answerHelpVoice(
     return { ok: true, intent: "help", answer: { kind: "text", text } };
   } catch (e) {
     console.error("cabinet help voice failed", e instanceof Error ? e.message : "error");
-    return { ok: true, intent: "help", answer: { kind: "text", text: fallbackHelpText(data.question) } };
+    return { ok: true, intent: "help", answer: { kind: "text", text: fallbackHelpText(data.question, helpLang(data)) } };
   }
 }
 
@@ -465,11 +476,11 @@ export async function streamAnswerHelpVoice(
   }
   const blockedVoice = await (await import("./oki-gate.server")).checkOkiAccess(userId, undefined, true);
   if (!blockedVoice && !(await (await import("./oki-voice-access.server")).userCanOkiVoice(userId))) {
-    emit({ type: "done", ok: false, error: okiBlockText("subscription", questionLang(data.question)), blocked: "subscription" });
+    emit({ type: "done", ok: false, error: okiBlockText("subscription", helpLang(data)), blocked: "subscription" });
     return;
   }
   if (blockedVoice) {
-    emit({ type: "done", ok: false, error: okiBlockText(blockedVoice, questionLang(data.question)), blocked: blockedVoice });
+    emit({ type: "done", ok: false, error: okiBlockText(blockedVoice, helpLang(data)), blocked: blockedVoice });
     return;
   }
   // Итог («done») придерживаем до списания: в нём уходит цена ответа и остаток кредитов.
@@ -516,13 +527,13 @@ async function streamAnswerHelpVoiceInner(
     rawEmit(ev);
   };
   if (isIdentityQuestion(data.question)) {
-    const text = /[а-яё]/i.test(data.question) ? ASSISTANT_IDENTITY_RU : ASSISTANT_IDENTITY_EN;
+    const text = helpLang(data) === "en" ? ASSISTANT_IDENTITY_EN : ASSISTANT_IDENTITY_RU;
     emit({ type: "sentence", text });
     emit({ type: "done", ok: true, intent: "help", answer: { kind: "text", text } });
     return;
   }
   if (isGreeting(data.question) || isAck(data.question)) {
-    const text = await voiceCasualText(data.question, userId);
+    const text = await voiceCasualText(data.question, userId, helpLang(data));
     emit({ type: "sentence", text });
     emit({ type: "done", ok: true, intent: "help", answer: { kind: "text", text } });
     return;
@@ -535,19 +546,19 @@ async function streamAnswerHelpVoiceInner(
     emit({ type: "done", ok: true, intent: "help", answer: acted.answer });
     return;
   }
-  const noCredits = await creditsBlock(userId, data.question, ref);
+  const noCredits = await creditsBlock(userId, data.question, ref, helpLang(data));
   if (noCredits) {
     emit({ type: "done", ok: false, error: noCredits.error, blocked: noCredits.blocked, account: noCredits.account });
     return;
   }
-  const quota = await consumeOnboardingAiCall(userId, /[а-яё]/i.test(data.question) ? "ru" : "en");
+  const quota = await consumeOnboardingAiCall(userId, helpLang(data));
   timer.mark("quota");
   if (!quota.ok && !("transient" in quota && quota.transient)) {
     emit({ type: "done", ok: false, error: quota.error });
     return;
   }
   if (!quota.ok) {
-    const text = fallbackHelpText(data.question);
+    const text = fallbackHelpText(data.question, helpLang(data));
     emit({ type: "sentence", text });
     emit({ type: "done", ok: true, intent: "help", answer: { kind: "text", text } });
     return;
@@ -569,19 +580,19 @@ async function streamAnswerHelpVoiceInner(
       }
     }, userId);
     console.info("[oki-voice]", JSON.stringify({ stage: "llm", mode: "voice-stream", ms: Date.now() - started, chars: raw.length }));
-    const text = finalizeVoiceText(data.question, raw || fallbackHelpText(data.question));
+    const text = finalizeVoiceText(data.question, raw || fallbackHelpText(data.question, helpLang(data)));
     if (!sentFirst) emit({ type: "sentence", text });
     emit({ type: "done", ok: true, intent: "help", answer: { kind: "text", text } });
   } catch (e) {
     console.error("cabinet help voice stream failed", e instanceof Error ? e.message : "error");
-    const text = fallbackHelpText(data.question);
+    const text = fallbackHelpText(data.question, helpLang(data));
     emit({ type: "sentence", text });
     emit({ type: "done", ok: true, intent: "help", answer: { kind: "text", text } });
   }
 }
 
 /** Голос: пул приветствий под шаг человека, без ожидания модели. */
-async function voiceCasualText(question: string, userId: string): Promise<string> {
+async function voiceCasualText(question: string, userId: string, uiLang?: "ru" | "en"): Promise<string> {
   const [{ fallbackGreeting, greetingLang, moscowDayPart, casualKind }, facts] = await Promise.all([
     import("./chat-greeting"),
     peekCachedFacts(userId) ?? Promise.resolve(null),
@@ -589,7 +600,7 @@ async function voiceCasualText(question: string, userId: string): Promise<string
   void loadFacts(userId);
   const { dayPart, moscowTime } = moscowDayPart();
   return fallbackGreeting({
-    lang: greetingLang(question),
+    lang: greetingLang(question, uiLang),
     kind: casualKind(question) ?? "greeting",
     question,
     dayPart,

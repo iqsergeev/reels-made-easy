@@ -3,6 +3,8 @@
  * он сначала спрашивает: сам человек или OKI. Если включено «Делать без спроса» -
  * действует сразу.
  */
+import { resolveOkiReplyLang } from "./oki-reply-lang";
+
 export type OkiActKind = "hooks" | "collect" | "publish" | "unpack" | "generic";
 
 export const OKI_ACT_QUESTION_RU = "Хочешь сделать сам, или сделать мне?";
@@ -137,6 +139,6 @@ export function okiActPerformText(kind: OkiActKind, lang: "ru" | "en"): string {
   return "Договорились, веду я. Напиши, с чего начать, или открой [Производство](cabinet:studio) - я подскажу следующий шаг.";
 }
 
-export function questionLang(text: string): "ru" | "en" {
-  return /[а-яё]/i.test(text) ? "ru" : "en";
+export function questionLang(text: string, uiLang?: "ru" | "en" | null): "ru" | "en" {
+  return resolveOkiReplyLang({ question: text, uiLang: uiLang ?? null });
 }
