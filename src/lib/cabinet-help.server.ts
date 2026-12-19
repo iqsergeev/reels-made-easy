@@ -1,5 +1,5 @@
 import { moscowDateKey, shiftMoscowDateKey } from "./calendar-slots";
-import { sanitizeDashes } from "./hook-text";
+import { HUMANIZER_SYSTEM_PROMPT_RU, humanizeRussianText } from "./text-humanizer.server";
 import {
   appGuideRu,
   type HelpAnswer,
@@ -75,7 +75,7 @@ async function askJson(
         : null,
     answer:
       typeof parsed.answer === "string" && parsed.answer.trim()
-        ? sanitizeDashes(parsed.answer.trim())
+        ? humanizeRussianText(parsed.answer.trim())
         : null,
   };
 }
@@ -112,6 +112,7 @@ export async function classifyHelp(
       : []),
     "Классифицируй вопрос. intent=schedule - какие ролики запланированы на день или период; published - что уже вышло; library - сколько роликов в библиотеке или архиве; hooks - просит новые хуки; help - как пользоваться кабинетом или другой вопрос без запроса списка роликов.",
     "Если intent=help, напиши короткий ответ в поле answer (на «ты», короткое тире). Если направляешь в раздел меню, вставь ссылку [Название](cabinet:id) только когда это уместно по запросу, без перечня всех разделов. Если нужны данные из базы (список роликов), answer оставь null - список подставит сервер, не выдумывай ролики.",
+    HUMANIZER_SYSTEM_PROMPT_RU,
   ].join("\n");
   return askJson(instructions, question, resolveGatewayCall(modelChoice, question), userId, images);
 }
@@ -192,6 +193,7 @@ export function voiceGuideRu(accountState?: string | null, nextTask?: string | n
     "Память бывает быстрой («Быстро, ~5 мин»: 5 коротких вопросов, 6 у подписчика; сразу хуки-заголовки с описанием, текст на подложку из слов человека и призыв к действию; профиль - черновик без полной привязки к нише) и подробной. После памяти следующий шаг - подложки в [Производстве](cabinet:studio): там на подложках пишутся тексты и собираются ролики. Из быстрой можно дойти до полной, ответы сохраняются. Если человек спешит - предложи быструю.",
     "Если направляешь в раздел, вставь ссылку [Название](cabinet:id): Производство (вкладка «Моего контента») - cabinet:studio, В тренде - cabinet:trends, Память - cabinet:unpack, Медиаплан - cabinet:mediaplan, Мой контент - cabinet:content, Охваты - cabinet:reach.",
     "Не заканчивай вопросом о том, чего хочет человек, и не называй сторонние сервисы и модели.",
+    HUMANIZER_SYSTEM_PROMPT_RU,
     accountState
       ? `Состояние аккаунта сейчас: ${accountState}. Опирайся на него, когда советуешь, что делать дальше, но не перечисляй эти цифры без запроса.`
       : "",
@@ -229,7 +231,7 @@ export async function streamVoiceHelpText(
       maxTokens: OKI_VOICE_MAX_OUTPUT_TOKENS,
       onDelta,
     });
-    return sanitizeDashes(full.replace(/\s+/g, " ").trim());
+    return humanizeRussianText(full.replace(/\s+/g, " ").trim());
   }
   const { streamResponse } = await import("./ai-gateway.server");
   const stream = await streamResponse({
@@ -247,7 +249,7 @@ export async function streamVoiceHelpText(
     full += delta;
     await onDelta(delta, full);
   }
-  return sanitizeDashes(full.replace(/\s+/g, " ").trim());
+  return humanizeRussianText(full.replace(/\s+/g, " ").trim());
 }
 
 export async function generateVoiceHelpText(
@@ -266,7 +268,7 @@ export async function generateVoiceHelpText(
       ],
       maxTokens: OKI_VOICE_MAX_OUTPUT_TOKENS,
     });
-    return sanitizeDashes(text.replace(/\s+/g, " ").trim());
+    return humanizeRussianText(text.replace(/\s+/g, " ").trim());
   }
   const { generateResponse } = await import("./ai-gateway.server");
   const res = await generateResponse({
@@ -283,5 +285,5 @@ export async function generateVoiceHelpText(
     r.output_text ??
     r.output?.flatMap((o) => o.content ?? []).find((c) => c.type === "output_text")?.text ??
     "";
-  return sanitizeDashes(text.replace(/\s+/g, " ").trim());
+  return humanizeRussianText(text.replace(/\s+/g, " ").trim());
 }

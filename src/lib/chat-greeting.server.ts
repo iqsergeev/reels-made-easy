@@ -21,6 +21,7 @@ import {
 import { parseHelpTurns } from "./chat-help-turns";
 import { formatSlotStamp, moscowDateKey, shiftMoscowDateKey } from "./calendar-slots";
 import { isAck, isGreeting } from "./cabinet-help";
+import { HUMANIZER_SYSTEM_PROMPT_RU, humanizeRussianText } from "./text-humanizer.server";
 
 export const GREETING_TIMEOUT_MS = 4000;
 /** Быстрая модель: короткий ответ за 1-2 с, укладываемся в 4 с вместе с загрузкой контекста. */
@@ -138,7 +139,8 @@ async function generateGreeting(
   userId?: string | null,
 ): Promise<string | null> {
   const style = STYLES_RU[Math.floor(Math.random() * STYLES_RU.length)]!;
-  const { instructions, input } = greetingPrompt(ctx, style);
+  const { instructions: baseInstructions, input } = greetingPrompt(ctx, style);
+  const instructions = ctx.lang === "ru" ? `${baseInstructions}\n${HUMANIZER_SYSTEM_PROMPT_RU}` : baseInstructions;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), budgetMs);
   try {
@@ -229,7 +231,7 @@ export async function answerCasual(
           "[chat-greeting]",
           JSON.stringify({ source: "model", ms: Date.now() - started }),
         );
-        return { text: ok, source: "model" };
+        return { text: humanizeRussianText(ok) || ok, source: "model" };
       }
       console.info(
         "[chat-greeting]",

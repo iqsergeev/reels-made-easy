@@ -6,7 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ASSISTANT_IDENTITY_RULE, mentionsProvider } from "./cabinet-help";
 import { loadAuthorRow } from "./author-unpack.server";
 import { parseAuthorProfile, parseScenarios } from "./author-unpack";
-import { sanitizeDashes } from "./hook-text";
+import { HUMANIZER_SYSTEM_PROMPT_RU, humanizeRussianText } from "./text-humanizer.server";
 import { resolveGatewayCall } from "./ai-models";
 import { callAiModelText } from "./ai-model-call.server";
 import {
@@ -107,6 +107,7 @@ export async function answerPlanQuestion(
       person,
       "Сначала честно ответь на его вопрос. Потом, если есть профиль, одним предложением покажи, что это даёт именно ему. Заверши ссылкой [Подписка](cabinet:subscription) только если он спросил про цену, подписку или как получить; без вопроса «хочешь купить?» и без призывов.",
       ASSISTANT_IDENTITY_RULE,
+      ...(lang === "ru" ? [HUMANIZER_SYSTEM_PROMPT_RU] : []),
     ].join("\n");
     const raw = await callAiModelText({
       call: resolveGatewayCall(modelChoice, question),
@@ -120,7 +121,7 @@ export async function answerPlanQuestion(
         schema: { type: "object", additionalProperties: false, properties: { answer: { type: "string" } }, required: ["answer"] },
       },
     });
-    const answer = sanitizeDashes((JSON.parse(raw) as { answer?: string }).answer ?? "").trim();
+    const answer = humanizeRussianText((JSON.parse(raw) as { answer?: string }).answer ?? "").trim();
     if (!answer || answer.length > 1400 || mentionsProvider(answer) || !salesTextOk(answer)) return fallback;
     return answer;
   } catch (e) {

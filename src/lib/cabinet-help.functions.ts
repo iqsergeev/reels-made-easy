@@ -18,6 +18,7 @@ import { describeStateRu } from "./chat-proactive";
 import { isPlanQuestion } from "./oki-sales";
 import { capVoiceReply } from "./oki-voice";
 import { sanitizeDashes } from "./hook-text";
+import { humanizeRussianText } from "./text-humanizer.server";
 import { okiBlockText, type OkiBlock } from "./oki-gate";
 import { buildPublishedAnswer, buildScheduleAnswer, classifyHelp, generateVoiceHelpText, resolveDay, streamVoiceHelpText, voiceGuideRu } from "./cabinet-help.server";
 
@@ -313,7 +314,7 @@ async function answerHelpPaid(
           intent: "help",
           answer: { kind: "text", text: await withTask(context.userId, fallbackHelpText(data.question)) },
         };
-      const text = rewriteDirectionToNiche(mentionsProvider(raw) ? ASSISTANT_IDENTITY_RU : raw);
+      const text = humanizeRussianText(rewriteDirectionToNiche(mentionsProvider(raw) ? ASSISTANT_IDENTITY_RU : raw));
       return { ok: true, intent: "help", answer: { kind: "text", text: await withTask(context.userId, text) } };
     }
     try {
@@ -393,7 +394,7 @@ async function voiceInstructions(userId: string): Promise<string> {
 
 function finalizeVoiceText(question: string, raw: string): string {
   const cleaned = rewriteDirectionToNiche(mentionsProvider(raw) ? ASSISTANT_IDENTITY_RU : raw);
-  const text = sanitizeDashes(cleaned || fallbackHelpText(question));
+  const text = humanizeRussianText(cleaned || fallbackHelpText(question));
   return capVoiceReply(text);
 }
 
@@ -540,9 +541,10 @@ async function streamAnswerHelpVoiceInner(
     const raw = await streamVoiceHelpText(data.question, instructions, async (_delta, full) => {
       emit({ type: "delta", text: sanitizeDashes(full) });
       if (sentFirst) return;
-      const first = firstReadySentence(full);
-      if (first) {
+      const rawFirst = firstReadySentence(full);
+      if (rawFirst) {
         sentFirst = true;
+        const first = humanizeRussianText(rawFirst);
         emit({ type: "sentence", text: sanitizeDashes(first) });
         console.info("[oki-voice]", JSON.stringify({ stage: "llm-first-sentence", ms: Date.now() - started, chars: first.length }));
       }
