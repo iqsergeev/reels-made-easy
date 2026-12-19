@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.526",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["Исправил вёрстку карточек в разделе «Модули» - названия и описания теперь видны полностью"],
+      en: ["Fixed card layout in «Modules» - names and descriptions are now fully visible"],
+    },
+  },
+  {
     version: "1.525",
     date: "2026-12-19",
     bullets: {
