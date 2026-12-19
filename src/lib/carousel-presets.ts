@@ -46,7 +46,7 @@ export const CAROUSEL_PRESETS: readonly CarouselPresetMeta[] = [
     font: "inter",
     swatchBg: "#0E1013",
     swatchAccent: "#FFFFFF",
-    previewSrc: "/templates/carousel/editorial.jpg",
+    previewSrc: "/templates/carousel/editorial.webp",
     defaultPhotoFile: "01-expert-portrait.jpg",
     sample: {
       label: "ЛИЧНЫЙ БРЕНД",
@@ -67,7 +67,7 @@ export const CAROUSEL_PRESETS: readonly CarouselPresetMeta[] = [
     font: "inter",
     swatchBg: "#FAFAFA",
     swatchAccent: "#111214",
-    previewSrc: "/templates/carousel/clean-frame.jpg",
+    previewSrc: "/templates/carousel/clean-frame.webp",
     defaultPhotoFile: "05-lifestyle.jpg",
     sample: {
       label: "СИСТЕМА",
@@ -88,7 +88,7 @@ export const CAROUSEL_PRESETS: readonly CarouselPresetMeta[] = [
     font: "inter",
     swatchBg: "#0B0C0E",
     swatchAccent: "#D1D5DB",
-    previewSrc: "/templates/carousel/dark-glass.jpg",
+    previewSrc: "/templates/carousel/dark-glass.webp",
     defaultPhotoFile: "06-studio-macro.jpg",
     sample: {
       label: "УПАКОВКА БРЕНДА",
@@ -109,7 +109,7 @@ export const CAROUSEL_PRESETS: readonly CarouselPresetMeta[] = [
     font: "inter",
     swatchBg: "#F5F4F0",
     swatchAccent: "#121316",
-    previewSrc: "/templates/carousel/split-story.jpg",
+    previewSrc: "/templates/carousel/split-story.webp",
     defaultPhotoFile: "07-modern-arch.jpg",
     sample: {
       label: "СИСТЕМА ОХВАТОВ",
@@ -130,7 +130,7 @@ export const CAROUSEL_PRESETS: readonly CarouselPresetMeta[] = [
     font: "serif",
     swatchBg: "#F3F2EE",
     swatchAccent: "#151515",
-    previewSrc: "/templates/carousel/polaroid.jpg",
+    previewSrc: "/templates/carousel/polaroid.webp",
     defaultPhotoFile: "14-clean-minimalism.jpg",
     sample: {
       label: "ВИЗУАЛ БЕЗ ШУМА",
@@ -151,7 +151,7 @@ export const CAROUSEL_PRESETS: readonly CarouselPresetMeta[] = [
     font: "serif",
     swatchBg: "#141312",
     swatchAccent: "#F5F5F4",
-    previewSrc: "/templates/carousel/magazine.jpg",
+    previewSrc: "/templates/carousel/magazine.webp",
     defaultPhotoFile: "08-fashion-editorial.jpg",
     sample: {
       label: "ВЫПУСК 2026",

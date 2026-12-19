@@ -41,7 +41,7 @@ describe("шаблоны промптов (1.524)", () => {
     for (const t of VIDEO_TEMPLATES) {
       expect(t.duration).toBeTruthy();
       expect(t.videoUrl).toMatch(/^\/templates\/video\/.+\.mp4$/);
-      expect(t.posterUrl).toMatch(/^\/templates\/video\/.+\.jpg$/);
+      expect(t.posterUrl).toMatch(/^\/templates\/video\/.+\.(jpg|webp)$/);
       const mp4Path = path.join(process.cwd(), "public", t.videoUrl!);
       const jpgPath = path.join(process.cwd(), "public", t.posterUrl!);
       expect(existsSync(mp4Path), `Missing template video: ${mp4Path}`).toBe(true);

@@ -164,35 +164,42 @@ function TemplateModal({
   );
 }
 
+let activePromptPreviewStop: (() => void) | null = null;
+
 function MediaTemplateCard({
   t,
   lang,
   onOpen,
   sec,
   testId,
+  priority = false,
 }: {
   t: PromptTemplate;
   lang: "ru" | "en";
   onOpen: (t: PromptTemplate) => void;
   sec?: ((n: number) => string) | undefined;
   testId: string;
+  priority?: boolean;
 }) {
   const [active, setActive] = useState(false);
+  const [posterLoaded, setPosterLoaded] = useState(false);
+  const [videoReady, setVideoReady] = useState(false);
+  const cardRef = useRef<HTMLButtonElement>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const isVideo = Boolean(t.videoUrl);
   const poster = t.posterUrl ?? t.imageUrl;
 
-  const activate = () => {
-    setActive(true);
-    const v = videoRef.current;
-    if (v) {
-      const p = v.play();
-      if (p && typeof p.catch === "function") p.catch(() => {});
+  useEffect(() => {
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth > 0) {
+      setPosterLoaded(true);
     }
-  };
+  }, [poster]);
 
-  const deactivate = () => {
+  const stopPlayback = () => {
     setActive(false);
+    setVideoReady(false);
     const v = videoRef.current;
     if (v) {
       v.pause();
@@ -204,8 +211,55 @@ function MediaTemplateCard({
     }
   };
 
+  const stopRef = useRef(stopPlayback);
+  stopRef.current = stopPlayback;
+
+  useEffect(() => {
+    if (!isVideo || !active) return;
+    const el = cardRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries[0]?.isIntersecting) {
+          stopRef.current();
+          if (activePromptPreviewStop === stopRef.current) activePromptPreviewStop = null;
+        }
+      },
+      { rootMargin: "160px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [isVideo, active]);
+
+  useEffect(() => {
+    return () => {
+      if (activePromptPreviewStop === stopRef.current) activePromptPreviewStop = null;
+    };
+  }, []);
+
+  const activate = () => {
+    if (isVideo) {
+      if (activePromptPreviewStop && activePromptPreviewStop !== stopRef.current) {
+        activePromptPreviewStop();
+      }
+      activePromptPreviewStop = stopRef.current;
+    }
+    setActive(true);
+    const v = videoRef.current;
+    if (v) {
+      const p = v.play();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+    }
+  };
+
+  const deactivate = () => {
+    stopPlayback();
+    if (activePromptPreviewStop === stopRef.current) activePromptPreviewStop = null;
+  };
+
   return (
     <button
+      ref={cardRef}
       type="button"
       onClick={() => onOpen(t)}
       onMouseEnter={activate}
@@ -213,18 +267,33 @@ function MediaTemplateCard({
       onFocus={activate}
       onBlur={deactivate}
       aria-haspopup="dialog"
-      className="group relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-2xl border border-border bg-neutral-950 text-left transition-all duration-200 hover:border-foreground/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/40"
+      className="group relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-2xl border border-border bg-card text-left transition-all duration-200 hover:border-foreground/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/40"
       data-testid={testId + "-card"}
       data-template={t.id}
       data-active={active ? "true" : "false"}
     >
-      <span className="relative block aspect-[9/16] w-full overflow-hidden bg-neutral-950">
+      <span className="relative block aspect-[9/16] w-full overflow-hidden bg-muted">
+        {poster && !posterLoaded ? (
+          <span
+            aria-hidden="true"
+            data-testid={testId + "-skeleton"}
+            className="pointer-events-none absolute inset-0 animate-pulse bg-muted"
+          />
+        ) : null}
         {poster ? (
           <img
+            ref={imgRef}
             src={poster}
             alt={t.title[lang]}
-            loading="lazy"
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+            loading={priority ? "eager" : "lazy"}
+            decoding="async"
+            fetchPriority={priority ? "high" : undefined}
+            onLoad={() => setPosterLoaded(true)}
+            onError={() => setPosterLoaded(true)}
+            className={cn(
+              "h-full w-full object-cover transition-[opacity,transform] duration-300 group-hover:scale-[1.03]",
+              posterLoaded ? "opacity-100" : "opacity-0",
+            )}
             data-testid={testId + "-poster"}
           />
         ) : null}
@@ -237,10 +306,12 @@ function MediaTemplateCard({
             loop
             playsInline
             preload="none"
+            onLoadedData={() => setVideoReady(true)}
+            onCanPlay={() => setVideoReady(true)}
             aria-hidden="true"
             className={cn(
               "absolute inset-0 h-full w-full object-cover transition-opacity duration-200",
-              active ? "opacity-100" : "opacity-0",
+              active && videoReady ? "opacity-100" : "opacity-0",
             )}
             data-testid={testId + "-video"}
           />
@@ -397,9 +468,9 @@ export function PromptTemplates({
       </button>
       {open ? (
         <div className="mt-1.5 grid min-w-0 grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
-          {templates.map((t) => {
+          {templates.map((t, idx) => {
             if (t.videoUrl || t.imageUrl) {
-              return <MediaTemplateCard key={t.id} t={t} lang={lang} onOpen={setPreview} sec={sec} testId={testId} />;
+              return <MediaTemplateCard key={t.id} t={t} lang={lang} onOpen={setPreview} sec={sec} testId={testId} priority={idx < 4} />;
             }
             if (t.imageUrl) {
               return <ImageTemplateCard key={t.id} t={t} lang={lang} onPick={onPick} testId={testId} />;
