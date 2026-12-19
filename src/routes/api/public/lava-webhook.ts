@@ -12,6 +12,14 @@ export const Route = createFileRoute("/api/public/lava-webhook")({
           return await handleLavaWebhook(request, {
             addonOfferName: addonConfig.offerName,
             manualTiers: true,
+            productionOffers: {
+              backings: process.env["LAVA_BACKINGS_OFFER_ID"],
+              full: process.env["LAVA_FULL_OFFER_ID"],
+            },
+            recordPurchase: async (purchase) => {
+              const { recordVerifiedProductionPurchase } = await import("@/lib/verified-purchase.server");
+              return recordVerifiedProductionPurchase(admin, purchase);
+            },
             applyAddon: async (addon) => {
               // Доплата за аккаунт (миграция 0039). Без миграции - это не доплата, как раньше.
               const { data, error } = await admin.rpc("apply_lava_addon", {

@@ -93,7 +93,7 @@ function LaunchSubscriptions({ active }: { active: boolean }) {
       <h3 className="text-[20px] font-semibold">{c.title}</h3>
       <p className="mt-1 text-sm text-muted-foreground">
         {selling
-          ? "Подписка продлевается автоматически каждый месяц. Укажи почту от кабинета xReels. Доступ подключаем вручную после проверки оплаты."
+          ? "Подписка продлевается автоматически каждый месяц. Укажи почту от кабинета xReels. После оплаты доступ открывается сам."
           : active
             ? null
             : c.pending}

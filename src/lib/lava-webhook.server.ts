@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
+import { names as productionOfferNames } from "./manual-plans.server";
 
 const date = z.string().datetime({ offset: true });
 const base = z.object({
@@ -31,7 +32,50 @@ const invoiceSchema = z.object({
   // Название оффера: распознаём доплату за аккаунт, оплаченную по прямой ссылке.
   product: z.object({ offer: z.string().max(500).nullable().optional() }).partial().nullable().optional(),
   parentInvoice: z.object({ id: z.string().uuid().nullable().optional() }).partial().nullable().optional(),
+  receipt: z.object({
+    amount: z.unknown().optional(),
+    currency: z.unknown().optional(),
+  }).partial().nullable().optional(),
 });
+
+/** Старый оффер подписки: вебхук открывает доступ как раньше, без записи новой покупки. */
+export const LEGACY_SUBSCRIPTION_OFFER = "xReels - подписка";
+export const PRODUCTION_OFFER_PRICE_RUB = { backings: 1690, full: 4990 } as const;
+export type ProductionTier = keyof typeof PRODUCTION_OFFER_PRICE_RUB;
+
+const offerUuid = (value: string | undefined | null): string | null =>
+  value && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value) ? value.toLowerCase() : null;
+
+/** Новый тариф только по точному названию оффера из проверенного счёта. */
+export function productionTierFromOffer(offer: string | null | undefined): ProductionTier | null {
+  const name = offer?.trim();
+  if (name === productionOfferNames.backings) return "backings";
+  if (name === productionOfferNames.full) return "full";
+  return null;
+}
+
+export function configuredProductionOfferId(
+  tier: ProductionTier,
+  offers: { backings?: string | undefined; full?: string | undefined },
+): string | null {
+  const backings = offerUuid(offers.backings);
+  const full = offerUuid(offers.full);
+  if (!backings || !full || backings === full) return null;
+  return tier === "backings" ? backings : full;
+}
+
+/** Если в счёте есть сумма, она должна совпасть с ценой тарифа. Без суммы опираемся на название оффера. */
+export function invoiceMatchesProductionPrice(
+  tier: ProductionTier,
+  receipt: { amount?: unknown; currency?: unknown } | null | undefined,
+): boolean {
+  if (receipt?.amount == null || receipt.amount === "") return true;
+  const amount = paidAmount(receipt.amount);
+  if (amount == null) return false;
+  const currency = typeof receipt.currency === "string" ? receipt.currency.trim() : "";
+  if (currency && currency.toUpperCase() !== "RUB") return false;
+  return Math.round(amount) === PRODUCTION_OFFER_PRICE_RUB[tier];
+}
 
 export type SubscriptionUpdate = {
   p_email: string;
@@ -94,6 +138,14 @@ type Dependencies = {
   manualTiers?: boolean;
   fetchInvoice: typeof fetch;
   apply: (update: SubscriptionUpdate) => Promise<string | null>;
+  /** Канонические id новых офферов: пишем их в verified_production_purchases после выдачи доступа. */
+  productionOffers?: { backings?: string | undefined; full?: string | undefined };
+  recordPurchase?: ((purchase: {
+    email: string;
+    contractId: string;
+    offerId: string;
+    tier: ProductionTier;
+  }) => Promise<string | null>) | undefined;
   /**
    * Доплата за аккаунт: ищет событие среди своих контрактов доплат. 'not_addon' - это не доплата,
    * событие идёт в основную подписку. Доплата никогда не трогает profiles.subscription_*;
@@ -135,6 +187,8 @@ export async function handleLavaWebhook(request: Request, deps: Dependencies): P
   let update: SubscriptionUpdate;
   let paid: PaidEvent | null = null;
   let addon: AddonUpdate | null = null;
+  let productionTier: ProductionTier | null = null;
+  let productionOfferId: string | null = null;
   if (event.eventType === "subscription.cancelled") {
     addon = {
       p_email: event.buyer.email,
@@ -163,11 +217,21 @@ export async function handleLavaWebhook(request: Request, deps: Dependencies): P
     if (!invoice.success || invoice.data.buyer.email.toLowerCase() !== event.buyer.email.toLowerCase()) {
       return new Response("Invoice mismatch", { status: 422 });
     }
-    // Only the original subscription and the existing add-on may use the legacy handler.
-    // Direct purchases stay in the merchant sales register for manual reconciliation.
-    if (deps.manualTiers && invoice.data.product?.offer?.trim() !== "xReels - подписка" &&
-        !isAddonOffer(invoice.data.product?.offer, deps.addonOfferName)) {
+    const offerName = invoice.data.product?.offer;
+    productionTier = productionTierFromOffer(offerName);
+    // Неизвестные офферы по-прежнему не открывают доступ автоматически.
+    if (deps.manualTiers && offerName?.trim() !== LEGACY_SUBSCRIPTION_OFFER &&
+        !isAddonOffer(offerName, deps.addonOfferName) && !productionTier) {
       return new Response("Manual review", {status:200});
+    }
+    if (productionTier) {
+      if (!invoiceMatchesProductionPrice(productionTier, invoice.data.receipt)) {
+        return new Response("Manual review", {status:200});
+      }
+      productionOfferId = configuredProductionOfferId(productionTier, deps.productionOffers ?? {});
+      if (!productionOfferId || !deps.recordPurchase) {
+        return new Response("Offer verification unavailable", { status: 503 });
+      }
     }
     update = {
       p_email: event.buyer.email,
@@ -209,6 +273,27 @@ export async function handleLavaWebhook(request: Request, deps: Dependencies): P
   // Keep retries available if payment arrived before the buyer registered.
   if (result === "user_not_found") return new Response("Account not found", { status: 409 });
   if (result !== "applied" && result !== "duplicate_or_older") return new Response("Update failed", { status: 500 });
+  if (productionTier && productionOfferId && update.p_status === "active" && deps.recordPurchase) {
+    const recorded = await deps.recordPurchase({
+      email: update.p_email,
+      contractId: update.p_contract_id,
+      offerId: productionOfferId,
+      tier: productionTier,
+    });
+    if (recorded === "user_not_found" || recorded === "missing_profile") {
+      // Повтор старого события после продления: контракт в профиле уже другой.
+      if (result === "duplicate_or_older" && recorded === "missing_profile") {
+        await rewardReferrer(paid, deps);
+        return new Response("OK", { status: 200 });
+      }
+      return new Response(recorded === "user_not_found" ? "Account not found" : "Update failed", {
+        status: recorded === "user_not_found" ? 409 : 500,
+      });
+    }
+    if (recorded !== "applied" && recorded !== "duplicate_or_older") {
+      return new Response("Update failed", { status: 500 });
+    }
+  }
   await rewardReferrer(paid, deps);
   return new Response("OK", { status: 200 });
 }

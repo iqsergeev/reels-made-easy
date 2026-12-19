@@ -9,7 +9,7 @@
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
 
-- Payments go through lava.top: invoice creation uses LAVA_API_KEY; cabinet subscription state is stored in owner-readable profiles and updated only by the authenticated public webhook.
+- Payments go through lava.top: invoice creation uses LAVA_API_KEY; cabinet subscription state is stored in owner-readable profiles and updated only by the authenticated public webhook. The webhook auto-activates the legacy «xReels - подписка» offer and the new «xReels - Базовый» / «xReels - Полный доступ» offers; new-tier grants also write verified_production_purchases with LAVA_BACKINGS_OFFER_ID or LAVA_FULL_OFFER_ID so credits and production tools match the paid plan.
 - External render workers use bearer-protected /api/public/worker endpoints; privileged clients load only after fixed-digest constant-time authentication, keeping service credentials inside the site.
 - Queue claiming and output completion use service-role-only SQL transactions with row locks; incomplete source manifests cannot be claimed and unuploaded or cross-batch output paths cannot become ready.
 - Landing visual experiments use global semantic tokens and the cinematic-site presentation scope, keeping payment logic independent so redesigns do not alter checkout behavior.
