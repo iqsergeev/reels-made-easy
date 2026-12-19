@@ -68,7 +68,7 @@ export const RU = {
   why: "Порядок такой: сначала база знаний о тебе - я собираю твой профиль, потом подложки в «Производстве». На подложках пишутся тексты и собираются ролики под тебя и твоих клиентов, а не общие шаблоны.",
   steps: ["Интервью", "Профиль"],
   hello:
-    "Привет! Я OKI. 7 вопросов, по одному. Отвечай как другу, можно голосом. Если ответишь общими словами - переспрошу и попрошу конкретный случай. Начнём - ответь на первый вопрос ниже.",
+    "Привет! Я OKI. Сначала спрошу, для чего ты ведёшь блог, потом остальные вопросы по одному. Отвечай как другу, можно голосом. Если ответишь общими словами - переспрошу по текущему вопросу. Начнём - ответь на первый вопрос ниже.",
   helloExpress: (n: number) =>
     `Привет! Я OKI. Всего ${n} коротких вопросов, по одному - минут пять. Отвечай как другу, можно голосом. Сразу после них я напишу хуки-заголовки, текст на подложку и призыв к действию под тебя.`,
   modeTitle: "Как знакомимся?",
@@ -101,8 +101,8 @@ export const RU = {
   resume: (n: number) => `Продолжим с вопроса ${n}`,
   questionN: (n: number, t: number) => `Вопрос ${Math.min(n, t)} из ${t}`,
   progressShort: (n: number, t: number) => `${Math.min(n, t)}/${t}`,
-  q1Hint: "Например: «Я фитнес-тренер, 7 лет, пришёл после своей травмы».",
-  q1Chips: ["Я эксперт в своей теме", "У меня свой бизнес", "Я только начинаю"],
+  q1Hint: "Например: «Веду блог, чтобы продавать консультации» или «Выкладываю для себя и близких».",
+  q1Chips: ["Продажи", "Личный бренд", "Для себя"],
   stepsLocked: "откроется после интервью",
   stepsLockedHint: "Профиль откроется после интервью",
   retry: "Попробовать снова",
@@ -174,7 +174,7 @@ export const EN: typeof RU = {
   lead: "What OKI knows about you and your account.",
   why: "The order: first the knowledge base about you - I build your profile, then backing videos in the Workshop. Texts are written and reels are built on your backing videos, for you and your clients, not generic templates.",
   hello:
-    "Hi! I'm OKI. 7 questions, one at a time. Answer like you would a friend, voice is fine. If you answer in general words, I'll ask for a real example. Let's start - answer the first question below.",
+    "Hi! I'm OKI. First I'll ask why you run your blog, then the other questions one at a time. Answer like you would a friend, voice is fine. If you answer in general words, I'll ask again about the current question. Let's start - answer the first question below.",
   helloExpress: (n: number) =>
     `Hi! I'm OKI. Just ${n} short questions, one at a time - about five minutes. Answer like you would a friend, voice is fine. Right after, I'll write hook titles, clip text and a call to action for you.`,
   modeTitle: "How do we get acquainted?",
@@ -207,8 +207,8 @@ export const EN: typeof RU = {
   resume: (n: number) => `Let's continue from question ${n}`,
   questionN: (n: number, t: number) => `Question ${Math.min(n, t)} of ${t}`,
   progressShort: (n: number, t: number) => `${Math.min(n, t)}/${t}`,
-  q1Hint: "For example: «I'm a fitness coach, 7 years in, I started after my own injury».",
-  q1Chips: ["I'm an expert in my field", "I have my own business", "I'm just getting started"],
+  q1Hint: "For example: «I run a blog to sell consultations» or «I post for myself and people close to me».",
+  q1Chips: ["Sales", "Personal brand", "For myself"],
   stepsLocked: "opens after the interview",
   retry: "Try again",
   progress: (d: number, t: number) => `Question ${Math.min(d + 1, t)} of ${t}`,
@@ -448,8 +448,8 @@ export function AuthorUnpack({
         : firstQuickQuestion(lang)
       : "";
   const questionText = state?.current?.text || fallbackQuestion;
-  const questionNumber = Math.min((state?.progress.done ?? 0) + 1, state?.progress.total ?? 7);
-  const questionTotal = state?.progress.total ?? (expressNow ? (state?.expressLimit ?? 6) : 7);
+  const questionNumber = Math.min((state?.progress.done ?? 0) + 1, state?.progress.total ?? 8);
+  const questionTotal = state?.progress.total ?? (expressNow ? (state?.expressLimit ?? 6) : 8);
   const canAnswer = Boolean(
     state?.available &&
     state.status === "interview" &&

@@ -8,16 +8,14 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
-  ANSWER_MAX,
-  LONG_ANSWER,
   SCENARIO_TYPES,
   cleanAnswer,
   deepLeft,
   firstToShoot,
-  genericFollowup,
+  goalFromAnswers,
   isExpressMode,
-  looksVague,
   maxFollowups,
+  pickFollowup,
   mergeEdited,
   nextDeepBatch,
   nextTopic,
@@ -34,7 +32,6 @@ import {
   decideTurnAction,
   clarifyReply,
   reactionOnly,
-  ensureQuestionMark,
   looksLikeSkip,
   EXPRESS_MARK,
   EXPRESS_TOPICS,
@@ -45,6 +42,7 @@ import {
   type AuthorProfile,
   type CurrentQuestion,
   type Scenario,
+  type BlogGoal,
   type Topics,
 } from "./author-unpack";
 
@@ -105,7 +103,7 @@ export async function buildState(userId: string): Promise<AuthorUnpackResult> {
       canFull: true,
       status: "interview",
       current: null,
-      progress: { done: 0, total: 7 },
+      progress: { done: 0, total: 8 },
       history: [],
       profile: null,
       confirmed: false,
@@ -128,6 +126,7 @@ export async function buildState(userId: string): Promise<AuthorUnpackResult> {
   const profile = parseAuthorProfile(row?.profile);
   const scenarios = parseScenarios(row?.scenarios);
   const plan = await s.loadExpressPlan(userId);
+  const goal = goalFromAnswers(answers);
   return {
     ok: true,
     available: true,
@@ -139,7 +138,7 @@ export async function buildState(userId: string): Promise<AuthorUnpackResult> {
     canFull: plan.canFull,
     status,
     current: status === "interview" ? current : null,
-    progress: stageProgress(stage, topics, batch, plan.limit),
+    progress: stageProgress(stage, topics, batch, plan.limit, goal),
     history: answers.map((a) => ({
       topic: a.topic,
       question: a.question,
@@ -149,7 +148,7 @@ export async function buildState(userId: string): Promise<AuthorUnpackResult> {
     profile,
     confirmed: Boolean(row?.confirmed_at),
     needsProfile: Boolean(row) && status === "interview" && !current && answers.length > 0,
-    deepLeft: deepLeft(topics),
+    deepLeft: deepLeft(topics, goal),
     scenarios,
     firstScenario: firstToShoot(scenarios),
     scenariosAt: row?.scenarios_at ?? null,
@@ -158,10 +157,15 @@ export async function buildState(userId: string): Promise<AuthorUnpackResult> {
   };
 }
 
-function questionFor(topicId: string, lang: "ru" | "en", express = false): string {
+function questionFor(
+  topicId: string,
+  lang: "ru" | "en",
+  express = false,
+  goal: BlogGoal = "unknown",
+): string {
   const t = topicById(topicId);
   if (!t) return "";
-  return topicQuestion(t, lang, express);
+  return topicQuestion(t, lang, express, goal);
 }
 
 export const getAuthorUnpack = createServerFn({ method: "GET" })
@@ -250,6 +254,7 @@ export const startAuthorUnpack = createServerFn({ method: "POST" })
       const status = row?.status ?? "interview";
       const current = parseCurrent(row?.current);
       const answers = row ? await s.loadAnswers(context.userId) : [];
+      const goal = goalFromAnswers(answers);
       // Режим выбран на старте и ответов ещё нет: сеем первый вопрос выбранного режима (повторный выбор меняет режим).
       if (data.mode && status === "interview" && answers.length === 0) {
         const express = data.mode === "express";
@@ -260,7 +265,11 @@ export const startAuthorUnpack = createServerFn({ method: "POST" })
             stage: "quick",
             status: "interview",
             topics: { [first.id]: { status: "asked", followups: 0 } },
-            current: { topic: first.id, text: questionFor(first.id, data.lang, express), followup: false },
+            current: {
+              topic: first.id,
+              text: questionFor(first.id, data.lang, express),
+              followup: false,
+            },
             batch,
           });
           return await buildState(context.userId);
@@ -271,13 +280,17 @@ export const startAuthorUnpack = createServerFn({ method: "POST" })
         const topics = parseTopics(row?.topics);
         const batch = Array.isArray(row?.batch) ? (row.batch as string[]) : [];
         const stage = row?.stage === "deep" ? "deep" : "quick";
-        const first = nextTopic(stage, topics, batch) ?? nextTopic("quick", {}, []);
+        const first = nextTopic(stage, topics, batch, undefined, goal) ?? nextTopic("quick", {}, []);
         if (first)
           await s.saveAuthorRow(context.userId, {
             stage,
             status: "interview",
             topics: { ...topics, [first.id]: topics[first.id] ?? { status: "asked", followups: 0 } },
-            current: { topic: first.id, text: questionFor(first.id, data.lang), followup: false },
+            current: {
+              topic: first.id,
+              text: questionFor(first.id, data.lang, isExpressMode(stage, batch), goal),
+              followup: false,
+            },
             batch,
           });
       }
@@ -296,8 +309,9 @@ function advance(
   lang: "ru" | "en",
   ack?: string,
   limit?: number,
+  goal: BlogGoal = "unknown",
 ) {
-  const next = nextTopic(stage, topics, batch, limit);
+  const next = nextTopic(stage, topics, batch, limit, goal);
   if (!next) return { topics, current: null };
   const express = isExpressMode(stage, batch);
   const nextTopics: Topics = {
@@ -306,7 +320,7 @@ function advance(
   };
   const current: CurrentQuestion = {
     topic: next.id,
-    text: questionFor(next.id, lang, express),
+    text: questionFor(next.id, lang, express, goal),
     followup: false,
     ...(ack ? { ack } : {}),
   };
@@ -344,11 +358,13 @@ export const answerAuthorUnpack = createServerFn({ method: "POST" })
         : undefined;
       const st = topics[topic.id] ?? { status: "asked" as const, followups: 0 };
       const answer = cleanAnswer(data.answer);
+      const answersBefore = await s.loadAnswers(context.userId);
+      const goalBefore = goalFromAnswers(answersBefore);
 
       if (data.skip || !answer) {
         // Уточнение пропустили - тема всё равно засчитана, если по ней уже был ответ.
         topics[topic.id] = { ...st, status: current.followup ? "done" : "skipped" };
-        const next = advance(topics, stage, batch, data.lang, undefined, expressLimit);
+        const next = advance(topics, stage, batch, data.lang, undefined, expressLimit, goalBefore);
         await s.saveAuthorRow(context.userId, { topics: next.topics, current: next.current });
         return await buildState(context.userId);
       }
@@ -356,13 +372,12 @@ export const answerAuthorUnpack = createServerFn({ method: "POST" })
       // Один ход OKI (1.355): модель определяет, ответ ли это, и пишет живую реплику. Решение о сохранении
       // и переходе принимает код ДО записи ответа: «Что делаем?» / «чё делаем» не попадают в ответы.
       const express = isExpressMode(stage, batch);
-      const progress = stageProgress(stage, topics, batch, expressLimit);
+      const progress = stageProgress(stage, topics, batch, expressLimit, goalBefore);
       const stepN = Math.min(progress.done + 1, progress.total);
       const hint = heuristicReplyCheck(answer);
       const allowFollowup = !express && st.followups < maxFollowups(topic);
       // Явный вопрос к OKI или «пропустить» быстрая проверка ловит сама - модель не зовём.
       const skipModel = hint === "not_answer" || looksLikeSkip(answer);
-      const answersBefore = skipModel ? [] : await s.loadAnswers(context.userId);
       const turn = skipModel
         ? null
         : await s.unpackTurn({
@@ -376,12 +391,13 @@ export const answerAuthorUnpack = createServerFn({ method: "POST" })
             hint,
             allowFollowup,
             lang: data.lang,
+            goal: goalBefore,
           });
       const action = decideTurnAction(answer, hint, turn);
 
       if (action === "skip") {
         topics[topic.id] = { ...st, status: current.followup ? "done" : "skipped" };
-        const next = advance(topics, stage, batch, data.lang, undefined, expressLimit);
+        const next = advance(topics, stage, batch, data.lang, undefined, expressLimit, goalBefore);
         await s.saveAuthorRow(context.userId, { topics: next.topics, current: next.current });
         return await buildState(context.userId);
       }
@@ -419,14 +435,17 @@ export const answerAuthorUnpack = createServerFn({ method: "POST" })
         followup: current.followup,
       });
 
-      let followup = "";
       // Реакция без вопроса: спрашивает только следующий вопрос или уточнение (1.356).
       const ack = reactionOnly(turn?.reply ?? "", data.lang);
-      if (allowFollowup && saved.length < LONG_ANSWER * (topic.story ? 2 : 1)) {
-        if (turn) {
-          if (!turn.enough && turn.followup) followup = ensureQuestionMark(turn.followup);
-        } else if (looksVague(saved)) followup = ensureQuestionMark(genericFollowup(topic, data.lang));
-      }
+      const goal = goalFromAnswers([...answersBefore, { topic: topic.id, answer: saved }]);
+      const followup = pickFollowup({
+        topic,
+        answer: saved,
+        lang: data.lang,
+        allowFollowup,
+        turn,
+        goal,
+      });
 
       if (followup) {
         topics[topic.id] = { status: "asked", followups: st.followups + 1 };
@@ -436,7 +455,7 @@ export const answerAuthorUnpack = createServerFn({ method: "POST" })
         });
       } else {
         topics[topic.id] = { status: "done", followups: st.followups };
-        const next = advance(topics, stage, batch, data.lang, ack, expressLimit);
+        const next = advance(topics, stage, batch, data.lang, ack, expressLimit, goal);
         await s.saveAuthorRow(context.userId, { topics: next.topics, current: next.current });
       }
       return await buildState(context.userId);
@@ -606,9 +625,11 @@ export const startDeepUnpack = createServerFn({ method: "POST" })
       const res = await s.loadAuthorRow(context.userId);
       if (!res?.row) return { ok: false, error: FAIL };
       const topics = parseTopics(res.row.topics);
-      const batch = nextDeepBatch(topics);
+      const answers = await s.loadAnswers(context.userId);
+      const goal = goalFromAnswers(answers);
+      const batch = nextDeepBatch(topics, undefined, goal);
       if (batch.length === 0) return await buildState(context.userId);
-      const next = advance(topics, "deep", batch, data.lang);
+      const next = advance(topics, "deep", batch, data.lang, undefined, undefined, goal);
       await s.saveAuthorRow(context.userId, {
         stage: "deep",
         status: "interview",
@@ -643,7 +664,8 @@ export const continueToFullUnpack = createServerFn({ method: "POST" })
           error: data.lang === "en" ? FULL_UNPACK_NEEDS_PLAN_EN : FULL_UNPACK_NEEDS_PLAN_RU,
         };
       const topics = parseTopics(res.row.topics);
-      const next = advance(topics, "quick", [], data.lang);
+      const answers = await s.loadAnswers(context.userId);
+      const next = advance(topics, "quick", [], data.lang, undefined, undefined, goalFromAnswers(answers));
       await s.saveAuthorRow(context.userId, {
         stage: "quick",
         status: "interview",
