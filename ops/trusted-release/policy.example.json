@@ -1,0 +1,10 @@
+{
+  "apply_enabled": false,
+  "workflow_id": 0,
+  "workflow_blob_sha": "register-the-reviewed-workflow-git-blob",
+  "helper_tree_sha": "register-the-reviewed-ops-trusted-release-tree",
+  "bootstrap_commit_sha": "register-exact-reviewed-bootstrap-main-commit",
+  "main_ruleset_id": 0,
+  "runtime_image_id": "register-the-verified-local-image-id",
+  "compose_project": "xreels-web"
+}

@@ -1,0 +1,17 @@
+# Copy as /opt/xreels-web/xreels-release.compose.yml only after proving this
+# override matches the actual Node 22 site and localhost:3000 in staging.
+services:
+  web:
+    image: xreels-runtime:verified
+    pull_policy: never
+    command: ["node", "/app/.output/server/index.mjs"]
+    user: "1000:1000"
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges=true"]
+    volumes:
+      - type: bind
+        source: /var/lib/xreels-release/current
+        target: /app/.output
+        read_only: true
+        bind:
+          create_host_path: false
