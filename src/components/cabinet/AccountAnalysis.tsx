@@ -16,6 +16,7 @@ import {
 } from "@/lib/account-analysis";
 import type { AccountAnalysisView, ConnectResult, StartResult } from "@/lib/account-analysis.server";
 import { AnalysisPaywallCard } from "./AnalysisPaywall";
+import { analysisSectionTitle, isAnalysisPassed, writeAnalysisPassed } from "@/lib/analysis-passed";
 
 type SaveResult = { ok: true } | { ok: false; error: string };
 type LoadOpts = { username?: string | null; connectedAccountId?: string | null };
@@ -296,11 +297,13 @@ export function AccountAnalysis({ load, connect, start, save, onOpenKeys, onSubs
 
   const partialText = inProgress || status === "failed" ? (data?.analysis?.stats.run?.partial ?? "") : "";
   const hasAnalysis = Boolean(data?.analysis && data.analysis.status !== "connected");
+  const passed = isAnalysisPassed(data?.analysis ?? null);
+  useEffect(() => { if (data) writeAnalysisPassed(passed); }, [data, passed]);
   const showBioField = data?.bio.source === "none" || data?.bio.source === "own";
 
   return (
     <div className="w-full min-w-0 max-w-[960px]" data-testid="account-analysis">
-      <h1 className="text-[32px] leading-tight">Разбор аккаунта</h1>
+      <h1 className="text-[32px] leading-tight" data-testid="analysis-title">{analysisSectionTitle(passed)}</h1>
       <p className="mt-1 text-[15px] text-muted-foreground">
         xReels разбирает твой Instagram - рилсы, просмотры, охваты, сохранения и аудиторию - и собирает бренд-профиль: что заходит, для кого и каким тоном. Текст можно править.
       </p>
