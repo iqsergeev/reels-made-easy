@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.539",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["В «Картинках» слот «Референс» теперь по центру карточки, а поле промпта растёт по тексту - ничего не подрезается"],
+      en: ["In «Images» the «Reference» slot is now centered in the card, and the prompt field grows with the text - nothing gets cut off"],
+    },
+  },
+  {
     version: "1.538",
     date: "2026-12-19",
     bullets: {
