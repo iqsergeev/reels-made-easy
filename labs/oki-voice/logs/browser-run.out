@@ -1,0 +1,78 @@
+<torch_package_0>.multi_acc_v3_package.py:180: SyntaxWarning: invalid escape sequence '\^'
+  text = re.sub(r'[^{}]'.format(self.symbols[3:] + '\^'), '', text)
+== test1_question: речь [(3.0, 4.2375)]
+  [console] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [console] Failed to load resource: the server responded with a status of 404 (Not Found)
+   {"k": "ws", "type": "hello", "t_rel_ms": -108}
+   {"k": "mic_speech_onset", "amp": 745, "t_rel_ms": 3000}
+   {"k": "ws", "type": "vad_start", "turn": 1, "barge_in": false, "t_rel_ms": 3129}
+   {"k": "ws", "type": "partial", "turn": 1, "text": "Что ты умеешь?", "t_rel_ms": 3894}
+   {"k": "ws", "type": "vad_end", "turn": 1, "t_rel_ms": 4409}
+   {"k": "ws", "type": "final", "turn": 1, "text": "Что ты умеешь?", "t_rel_ms": 4537}
+   {"k": "ws", "type": "reply", "turn": 1, "text": "Ты сказал: Что ты умеешь?. Отлично, принято. Сейчас я расскажу, как я буду работать с твоим запросом. Сначала я уточню тему и формат. Потом соберу черн
+   {"k": "ws", "type": "tts_first", "turn": 1, "t_rel_ms": 4674}
+  audio_frame_count 102
+  turns {"1": {"recognized": "Что ты умеешь?", "reply_text": "Ты сказал: Что ты умеешь?. Отлично, принято. Сейчас я расскажу, как я буду работать с твоим запросом. Сначала я уточню т", "vad_start_rel_ms": 3129, "stt_final_after_vad_end_ms": null, "first_audio_frame_rel_ms": 4674, "play_start_rel_ms": 4675}}
+== test2_command: речь [(3.0, 5.525)]
+  [console] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [console] Failed to load resource: the server responded with a status of 404 (Not Found)
+   {"k": "ws", "type": "hello", "t_rel_ms": -144}
+   {"k": "mic_speech_onset", "amp": 2428, "t_rel_ms": 3000}
+   {"k": "ws", "type": "vad_start", "turn": 1, "barge_in": false, "t_rel_ms": 3097}
+   {"k": "ws", "type": "partial", "turn": 1, "text": "Сделай карусель.", "t_rel_ms": 3864}
+   {"k": "ws", "type": "partial", "turn": 1, "text": "Сделай карусель про утренней.", "t_rel_ms": 4642}
+   {"k": "ws", "type": "partial", "turn": 1, "text": "Сделай карусель про утренние привычки.", "t_rel_ms": 5380}
+   {"k": "ws", "type": "vad_end", "turn": 1, "t_rel_ms": 5688}
+   {"k": "ws", "type": "final", "turn": 1, "text": "Сделай карусель про утренние привычки.", "t_rel_ms": 5869}
+   {"k": "ws", "type": "reply", "turn": 1, "text": "Ты сказал: Сделай карусель про утренние привычки.. Отлично, принято. Сейчас я расскажу, как я буду работать с твоим запросом. Сначала я уточню тему и ф
+   {"k": "ws", "type": "tts_first", "turn": 1, "t_rel_ms": 6055}
+  audio_frame_count 107
+  turns {"1": {"recognized": "Сделай карусель про утренние привычки.", "reply_text": "Ты сказал: Сделай карусель про утренние привычки.. Отлично, принято. Сейчас я расскажу, как я буду работать с твоим запр", "vad_start_rel_ms": 3097, "stt_final_after_vad_end_ms": null, "first_audio_frame_rel_ms": 6055, "play_start_rel_ms": 6056}}
+== test3_barge: речь [(3.0, 5.9875), (8.6875, 10.425)]
+  [console] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [console] Failed to load resource: the server responded with a status of 404 (Not Found)
+   {"k": "ws", "type": "hello", "t_rel_ms": -160}
+   {"k": "mic_speech_onset", "amp": 16234, "t_rel_ms": 3000}
+   {"k": "ws", "type": "vad_start", "turn": 1, "barge_in": false, "t_rel_ms": 3065}
+   {"k": "ws", "type": "partial", "turn": 1, "text": "Расскажи подробнее.", "t_rel_ms": 3830}
+   {"k": "ws", "type": "partial", "turn": 1, "text": "Расскажи подробно, как ты умеешь", "t_rel_ms": 4611}
+   {"k": "ws", "type": "partial", "turn": 1, "text": "Расскажи подробно, как ты умеешь помогать.", "t_rel_ms": 5346}
+   {"k": "ws", "type": "vad_end", "turn": 1, "t_rel_ms": 6073}
+   {"k": "ws", "type": "partial", "turn": 1, "text": "Расскажи подробно, как ты умеешь помогать с Лилс.", "t_rel_ms": 6122}
+   {"k": "ws", "type": "final", "turn": 1, "text": "Расскажи подробно, как ты умеешь помогать с R.", "t_rel_ms": 6271}
+   {"k": "ws", "type": "reply", "turn": 1, "text": "Ты сказал: Расскажи подробно, как ты умеешь помогать с R.. Отлично, принято. Сейчас я расскажу, как я буду работать с твоим запросом. Сначала я уточню 
+   {"k": "ws", "type": "tts_first", "turn": 1, "t_rel_ms": 6511}
+   {"k": "mic_speech_onset", "amp": 858, "t_rel_ms": 8632}
+   {"k": "ws", "type": "stop", "turn": 1, "t_detect": 1797034875244.122, "t_rel_ms": 8730}
+   {"k": "src_stop", "t_rel_ms": 8730}
+   {"k": "src_stop", "t_rel_ms": 8730}
+   {"k": "src_stop", "t_rel_ms": 8730}
+   {"k": "src_stop", "t_rel_ms": 8730}
+   {"k": "src_stop", "t_rel_ms": 8730}
+   {"k": "src_stop", "t_rel_ms": 8730}
+   {"k": "src_stop", "t_rel_ms": 8730}
+   {"k": "src_stop", "t_rel_ms": 8730}
+   {"k": "src_stop", "t_rel_ms": 8730}
+   {"k": "src_stop", "t_rel_ms": 8730}
+   {"k": "src_stop", "t_rel_ms": 8730}
+   {"k": "src_stop", "t_rel_ms": 8730}
+   {"k": "src_stop", "t_rel_ms": 8730}
+   {"k": "src_stop", "t_rel_ms": 8730}
+   {"k": "src_stop", "t_rel_ms": 8730}
+   {"k": "src_stop", "t_rel_ms": 8730}
+   {"k": "src_stop", "t_rel_ms": 8730}
+   {"k": "src_stop", "t_rel_ms": 8730}
+   {"k": "ws", "type": "vad_start", "turn": 2, "barge_in": true, "t_rel_ms": 8730}
+   {"k": "ws", "type": "partial", "turn": 2, "text": "Stop.", "t_rel_ms": 9486}
+   {"k": "ws", "type": "vad_end", "turn": 2, "t_rel_ms": 9561}
+   {"k": "ws", "type": "final", "turn": 2, "text": "Stop.", "t_rel_ms": 9634}
+   {"k": "ws", "type": "reply", "turn": 2, "text": "Ты сказал: Stop.. Отлично, принято. Сейчас я расскажу, как я буду работать с твоим запросом. Сначала я уточню тему и формат. Потом соберу черновик кару
+   {"k": "ws", "type": "stop", "turn": 2, "t_detect": 1797034876172.501, "t_rel_ms": 9658}
+   {"k": "ws", "type": "vad_start", "turn": 3, "barge_in": true, "t_rel_ms": 9658}
+   {"k": "ws", "type": "partial", "turn": 3, "text": "Подожди.", "t_rel_ms": 10414}
+   {"k": "ws", "type": "vad_end", "turn": 3, "t_rel_ms": 10585}
+   {"k": "ws", "type": "final", "turn": 3, "text": "Подожди.", "t_rel_ms": 10645}
+   {"k": "ws", "type": "reply", "turn": 3, "text": "Ты сказал: Подожди.. Отлично, принято. Сейчас я расскажу, как я буду работать с твоим запросом. Сначала я уточню тему и формат. Потом соберу черновик к
+   {"k": "ws", "type": "tts_first", "turn": 3, "t_rel_ms": 10787}
+  audio_frame_count 227
+  turns {"1": {"recognized": "Расскажи подробно, как ты умеешь помогать с R.", "reply_text": "Ты сказал: Расскажи подробно, как ты умеешь помогать с R.. Отлично, принято. Сейчас я расскажу, как я буду работать с тв", "vad_start_rel_ms": 3065, "stt_final_after_vad_end_ms": null, "first_audio_frame_rel_ms": 6512, "play_start_rel_ms": 6512}, "2": {"recognized": "Stop.", "reply_text": "Ты сказал: Stop.. Отлично, принято. Сейчас я расскажу, как я буду работать с твоим запросом. Сначала я уточню тему и фор", "vad_start_rel_ms": 8730, "stt_final_after_vad_end_ms": null, "first_audio_frame_rel_ms": null, "play_start_rel_ms": null}, "3": {"recognized": "Подожди.", "reply_text": "Ты сказал: Подожди.. Отлично, принято. Сейчас я расскажу, как я буду работать с твоим запросом. Сначала я уточню тему и ", "vad_start_rel_ms": 9658, "stt_final_after_vad_end_ms": null, "first_audio_frame_rel_ms": 10787, "play_start_rel_ms": 10787}}

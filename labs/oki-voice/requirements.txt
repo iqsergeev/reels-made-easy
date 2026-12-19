@@ -1,0 +1,17 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
+numpy
+fastapi
+uvicorn[standard]
+websockets
+onnx-asr[cpu,hub]
+silero-stress
+silero-vad
+faster-whisper
+vosk
+piper-tts
+pywhispercpp
+soundfile
+jiwer
+playwright
+httpx

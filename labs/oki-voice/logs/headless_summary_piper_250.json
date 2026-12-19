@@ -1,0 +1,40 @@
+{
+ "vad_end": {
+  "med": 320,
+  "p90": 339
+ },
+ "stt": {
+  "med": 195,
+  "p90": 207
+ },
+ "reply": {
+  "med": 0,
+  "p90": 0
+ },
+ "tts_first": {
+  "med": 120,
+  "p90": 150
+ },
+ "play": {
+  "med": 1,
+  "p90": 3
+ },
+ "total": {
+  "med": 648,
+  "p90": 677
+ },
+ "barge_detect": {
+  "med": 97,
+  "p90": 107
+ },
+ "barge_silence": {
+  "med": 98,
+  "p90": 108
+ },
+ "turn2_total": {
+  "med": 632,
+  "p90": 701
+ },
+ "runs_ok": 8,
+ "frames_after_stop_total": 0
+}

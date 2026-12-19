@@ -1,0 +1,24 @@
+{
+ "silero": {
+  "engine": "silero-v5-cis",
+  "sr": 24000,
+  "first_audio_ms_med": 162.71879599844397,
+  "first_audio_ms_p90": 171.00140499860572,
+  "rtf_med": 0.04291172342268202,
+  "cancel_to_silence_ms_med": 13.06330599982175,
+  "cancel_to_silence_ms_p90": 13.067774996670778,
+  "synth_tail_after_cancel_ms_med": 11.308261498925276,
+  "runs": 6
+ },
+ "piper": {
+  "engine": "piper-ru_RU-denis-medium",
+  "sr": 22050,
+  "first_audio_ms_med": 115.41266350104706,
+  "first_audio_ms_p90": 127.15336699875479,
+  "rtf_med": 0.03439881080448855,
+  "cancel_to_silence_ms_med": 13.062070998785202,
+  "cancel_to_silence_ms_p90": 13.072899499093182,
+  "synth_tail_after_cancel_ms_med": 0.0,
+  "runs": 6
+ }
+}

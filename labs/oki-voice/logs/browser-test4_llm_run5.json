@@ -1,0 +1,4055 @@
+{
+ "events": [
+  {
+   "k": "ws",
+   "type": "hello",
+   "m": {
+    "type": "hello",
+    "sr_out": 24000,
+    "stt": "gigaam-v3-e2e-rnnt (onnx-asr)",
+    "tts": "silero-v5-cis",
+    "llm": "grok-4.20-0309-non-reasoning"
+   },
+   "t_rel_ms": -115
+  },
+  {
+   "k": "ws",
+   "type": "state",
+   "state": "listening",
+   "m": {
+    "type": "state",
+    "state": "listening",
+    "t": 1797035502171.5085
+   },
+   "t_rel_ms": -97
+  },
+  {
+   "k": "mic_first_send",
+   "t_rel_ms": 409
+  },
+  {
+   "k": "mic_speech_onset",
+   "amp": 20994,
+   "t_rel_ms": 3000
+  },
+  {
+   "k": "ws",
+   "type": "vad_start",
+   "turn": 1,
+   "barge_in": false,
+   "m": {
+    "type": "vad_start",
+    "turn": 1,
+    "barge_in": false,
+    "t": 1797035505336.4668
+   },
+   "t_rel_ms": 3064
+  },
+  {
+   "k": "ws",
+   "type": "state",
+   "state": "listening",
+   "m": {
+    "type": "state",
+    "state": "listening",
+    "t": 1797035505336.5967
+   },
+   "t_rel_ms": 3064
+  },
+  {
+   "k": "ws",
+   "type": "partial",
+   "turn": 1,
+   "text": "Привет!",
+   "t_rel_ms": 3824
+  },
+  {
+   "k": "ws",
+   "type": "partial",
+   "turn": 1,
+   "text": "Привет! Кто ты?",
+   "t_rel_ms": 4610
+  },
+  {
+   "k": "ws",
+   "type": "vad_end",
+   "turn": 1,
+   "m": {
+    "type": "vad_end",
+    "turn": 1,
+    "t": 1797035507000.3794
+   },
+   "t_rel_ms": 4728
+  },
+  {
+   "k": "ws",
+   "type": "state",
+   "state": "thinking",
+   "m": {
+    "type": "state",
+    "state": "thinking",
+    "t": 1797035507000.5757
+   },
+   "t_rel_ms": 4728
+  },
+  {
+   "k": "ws",
+   "type": "final",
+   "turn": 1,
+   "text": "Привет! Кто ты?",
+   "m": {
+    "type": "final",
+    "turn": 1,
+    "text": "Привет! Кто ты?",
+    "t_vad_end": 1797035507000.3765,
+    "t_stt": 1797035507161.2148,
+    "t": 1797035507161.2178
+   },
+   "t_rel_ms": 4891
+  },
+  {
+   "k": "ws",
+   "type": "llm_request",
+   "turn": 1,
+   "m": {
+    "type": "llm_request",
+    "turn": 1,
+    "history": [
+     {
+      "role": "user",
+      "content": "Привет! Кто ты?"
+     }
+    ],
+    "t": 1797035507161.733
+   },
+   "t_rel_ms": 4891
+  },
+  {
+   "k": "ws",
+   "type": "llm_first_token",
+   "turn": 1,
+   "m": {
+    "type": "llm_first_token",
+    "turn": 1,
+    "t": 1797035507583.1228
+   },
+   "t_rel_ms": 5311
+  },
+  {
+   "k": "ws",
+   "type": "sentence",
+   "turn": 1,
+   "text": "Привет.",
+   "m": {
+    "type": "sentence",
+    "turn": 1,
+    "idx": 0,
+    "text": "Привет.",
+    "t": 1797035507611.1868
+   },
+   "t_rel_ms": 5339
+  },
+  {
+   "k": "ws",
+   "type": "tts_first",
+   "turn": 1,
+   "m": {
+    "type": "tts_first",
+    "turn": 1,
+    "t_tts_first": 1797035507662.2344,
+    "t": 1797035507662.236
+   },
+   "t_rel_ms": 5390
+  },
+  {
+   "k": "ws",
+   "type": "state",
+   "state": "speaking",
+   "m": {
+    "type": "state",
+    "state": "speaking",
+    "t": 1797035507662.3127
+   },
+   "t_rel_ms": 5390
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5390
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5390
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5391
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5391
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5391
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5391
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5391
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5391
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5392
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5392
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5392
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5392
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5392
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5392
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5392
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5392
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5392
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5392
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5392
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5392
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5392
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5392
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5393
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5393
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5393
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5393
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5393
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5393
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5413
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5413
+  },
+  {
+   "k": "ws",
+   "type": "sentence",
+   "turn": 1,
+   "text": "Я OKI, голосовой ассистент xReels.",
+   "m": {
+    "type": "sentence",
+    "turn": 1,
+    "idx": 1,
+    "text": "Я OKI, голосовой ассистент xReels.",
+    "t": 1797035507696.6948
+   },
+   "t_rel_ms": 5425
+  },
+  {
+   "k": "ws",
+   "type": "llm_done",
+   "turn": 1,
+   "m": {
+    "type": "llm_done",
+    "turn": 1,
+    "chars": 44,
+    "t": 1797035507696.948
+   },
+   "t_rel_ms": 5425
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5434
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5434
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5454
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5454
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5475
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5475
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5496
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5496
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5517
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5517
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5537
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5537
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5558
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5558
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5578
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5578
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5599
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5599
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5620
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5620
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5630
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5630
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5651
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5651
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5671
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5671
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5692
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5692
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5713
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5713
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5733
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5733
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5754
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5754
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5775
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5775
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5795
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5795
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5816
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5816
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5837
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5837
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5857
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5857
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5878
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5878
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5898
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5898
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5919
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5919
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5940
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5940
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5950
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5950
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 480,
+   "t_rel_ms": 5970
+  },
+  {
+   "k": "src_start",
+   "dur": 0.01,
+   "t_rel_ms": 5971
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 5981
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 5981
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6002
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6002
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6022
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6022
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6043
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6043
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6063
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6064
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6084
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6084
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6105
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6105
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6125
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6125
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6146
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6146
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6166
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6166
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6187
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6187
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6208
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6208
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6228
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6228
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6249
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6249
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6269
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6269
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6290
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6290
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6301
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6301
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6322
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6322
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6342
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6342
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6363
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6363
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6384
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6384
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6404
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6404
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6425
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6425
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6446
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6446
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6467
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6467
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6488
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6488
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6509
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6509
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6529
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6529
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6549
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6550
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6570
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6570
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6581
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6581
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6601
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6601
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6622
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6622
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6643
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6643
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6663
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6663
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6684
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6684
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6704
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6705
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6725
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6725
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6746
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6746
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6767
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6767
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6788
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6788
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6809
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6809
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6830
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6830
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6850
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6850
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6861
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6861
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6881
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6881
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6902
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6902
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6922
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6922
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6943
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6944
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6964
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6964
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 6985
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 6985
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7005
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7005
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7026
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7026
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7047
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7047
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7068
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7068
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7089
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7089
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7100
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7100
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7121
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7121
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7143
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7143
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7163
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7163
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7184
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7184
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7205
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7205
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7226
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7226
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7247
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7247
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7267
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7267
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7288
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7288
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7309
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7309
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7330
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7330
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7341
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7341
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7361
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7361
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7382
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7382
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7402
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7402
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7423
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7423
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7443
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7444
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7464
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7464
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7485
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7485
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7505
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7506
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7526
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7526
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7547
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7547
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7567
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7567
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7588
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7588
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7609
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7609
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7629
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7629
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7650
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7650
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7660
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7660
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7681
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7681
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7701
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7701
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7722
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7722
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7743
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7743
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7763
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7763
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7783
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7783
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7804
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7804
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7824
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7824
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7845
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7845
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7866
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7866
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7887
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7887
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7907
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7907
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7927
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7927
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7948
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7948
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7969
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7969
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 7990
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 7990
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 8010
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 8010
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 8020
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 8020
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 8041
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 8041
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 8062
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 8062
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 8082
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 8082
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 8103
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 8103
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 8124
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 8124
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 8144
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 8144
+  },
+  {
+   "k": "audio_frame",
+   "turn": 1,
+   "bytes": 960,
+   "t_rel_ms": 8165
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 8165
+  },
+  {
+   "k": "ws",
+   "type": "tts_done",
+   "turn": 1,
+   "m": {
+    "type": "tts_done",
+    "turn": 1,
+    "t": 1797035510458.1626
+   },
+   "t_rel_ms": 8186
+  },
+  {
+   "k": "ws",
+   "type": "spoken",
+   "turn": 1,
+   "m": {
+    "type": "spoken",
+    "turn": 1,
+    "interrupted": false,
+    "full": "- Привет. Я OKI, голосовой ассистент xReels.",
+    "spoken": "Привет. Я OKI, голосовой ассистент xReels.",
+    "history_len": 2,
+    "t": 1797035510752.3245
+   },
+   "t_rel_ms": 8480
+  },
+  {
+   "k": "ws",
+   "type": "state",
+   "state": "listening",
+   "m": {
+    "type": "state",
+    "state": "listening",
+    "t": 1797035510752.4294
+   },
+   "t_rel_ms": 8480
+  },
+  {
+   "k": "mic_speech_onset",
+   "amp": 3468,
+   "t_rel_ms": 17590
+  },
+  {
+   "k": "ws",
+   "type": "vad_start",
+   "turn": 2,
+   "barge_in": false,
+   "m": {
+    "type": "vad_start",
+    "turn": 2,
+    "barge_in": false,
+    "t": 1797035519927.515
+   },
+   "t_rel_ms": 17655
+  },
+  {
+   "k": "ws",
+   "type": "state",
+   "state": "listening",
+   "m": {
+    "type": "state",
+    "state": "listening",
+    "t": 1797035519927.6433
+   },
+   "t_rel_ms": 17655
+  },
+  {
+   "k": "ws",
+   "type": "partial",
+   "turn": 2,
+   "text": "Придумай хук.",
+   "t_rel_ms": 18425
+  },
+  {
+   "k": "ws",
+   "type": "partial",
+   "turn": 2,
+   "text": "Придумай хук для Рилса про",
+   "t_rel_ms": 19205
+  },
+  {
+   "k": "ws",
+   "type": "partial",
+   "turn": 2,
+   "text": "Придумай хук для Рилса про утренние привычки.",
+   "t_rel_ms": 19942
+  },
+  {
+   "k": "ws",
+   "type": "vad_end",
+   "turn": 2,
+   "m": {
+    "type": "vad_end",
+    "turn": 2,
+    "t": 1797035522871.4028
+   },
+   "t_rel_ms": 20599
+  },
+  {
+   "k": "ws",
+   "type": "state",
+   "state": "thinking",
+   "m": {
+    "type": "state",
+    "state": "thinking",
+    "t": 1797035522871.706
+   },
+   "t_rel_ms": 20599
+  },
+  {
+   "k": "ws",
+   "type": "partial",
+   "turn": 2,
+   "text": "Придумай хук для Рилса про утренние привычки.",
+   "t_rel_ms": 20725
+  },
+  {
+   "k": "ws",
+   "type": "final",
+   "turn": 2,
+   "text": "Придумай хук для Рилса про утренние привычки.",
+   "m": {
+    "type": "final",
+    "turn": 2,
+    "text": "Придумай хук для Рилса про утренние привычки.",
+    "t_vad_end": 1797035522871.4,
+    "t_stt": 1797035523079.5278,
+    "t": 1797035523079.5312
+   },
+   "t_rel_ms": 20807
+  },
+  {
+   "k": "ws",
+   "type": "llm_request",
+   "turn": 2,
+   "m": {
+    "type": "llm_request",
+    "turn": 2,
+    "history": [
+     {
+      "role": "user",
+      "content": "Привет! Кто ты?"
+     },
+     {
+      "role": "assistant",
+      "content": "Привет. Я OKI, голосовой ассистент xReels."
+     },
+     {
+      "role": "user",
+      "content": "Придумай хук для Рилса про утренние привычки."
+     }
+    ],
+    "t": 1797035523081.3948
+   },
+   "t_rel_ms": 20810
+  },
+  {
+   "k": "ws",
+   "type": "llm_first_token",
+   "turn": 2,
+   "m": {
+    "type": "llm_first_token",
+    "turn": 2,
+    "t": 1797035523901.4358
+   },
+   "t_rel_ms": 21629
+  },
+  {
+   "k": "ws",
+   "type": "sentence",
+   "turn": 2,
+   "text": "Хук такой: «Я просыпаюсь в 5 утра и за 10 минут меняю весь день.",
+   "m": {
+    "type": "sentence",
+    "turn": 2,
+    "idx": 0,
+    "text": "Хук такой: «Я просыпаюсь в 5 утра и за 10 минут меняю весь день.",
+    "t": 1797035523901.941
+   },
+   "t_rel_ms": 21630
+  },
+  {
+   "k": "ws",
+   "type": "sentence",
+   "turn": 2,
+   "text": "Хочешь знать как?»",
+   "m": {
+    "type": "sentence",
+    "turn": 2,
+    "idx": 1,
+    "text": "Хочешь знать как?»",
+    "t": 1797035523902.8088
+   },
+   "t_rel_ms": 21630
+  },
+  {
+   "k": "ws",
+   "type": "llm_done",
+   "turn": 2,
+   "m": {
+    "type": "llm_done",
+    "turn": 2,
+    "chars": 83,
+    "t": 1797035523902.8713
+   },
+   "t_rel_ms": 21630
+  },
+  {
+   "k": "ws",
+   "type": "tts_first",
+   "turn": 2,
+   "m": {
+    "type": "tts_first",
+    "turn": 2,
+    "t_tts_first": 1797035524113.608,
+    "t": 1797035524113.61
+   },
+   "t_rel_ms": 21841
+  },
+  {
+   "k": "ws",
+   "type": "state",
+   "state": "speaking",
+   "m": {
+    "type": "state",
+    "state": "speaking",
+    "t": 1797035524113.7107
+   },
+   "t_rel_ms": 21841
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 21842
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 21842
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 21843
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 21843
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 21843
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 21843
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 21843
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 21843
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 21844
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 21844
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 21844
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 21844
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 21844
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 21844
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 21844
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 21844
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 21844
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 21844
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 21845
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 21845
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 21845
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 21845
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 21845
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 21845
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 21845
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 21845
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 21845
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 21845
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 21866
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 21866
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 21887
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 21887
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 21908
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 21908
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 21928
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 21928
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 21949
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 21949
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 21970
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 21970
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 21990
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 21990
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22011
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22011
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22022
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22022
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22051
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22051
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22062
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22062
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22082
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22082
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22102
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22103
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22123
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22123
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22143
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22143
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22163
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22163
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22184
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22184
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22205
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22205
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22225
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22226
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22246
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22246
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22267
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22267
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22287
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22287
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22308
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22308
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22329
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22329
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22350
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22350
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22370
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22370
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22390
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22390
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22411
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22411
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22422
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22422
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22442
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22442
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22463
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22463
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22483
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22483
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22504
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22504
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22525
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22525
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22546
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22546
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22566
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22566
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22587
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22587
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22607
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22607
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22628
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22628
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22649
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22649
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22669
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22669
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22690
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22690
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22711
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22711
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22731
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22731
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22742
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22742
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22762
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22762
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22783
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22783
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22803
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22804
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22824
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22824
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22844
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22844
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22864
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22864
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22885
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22885
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22906
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22906
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22926
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22926
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22947
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22947
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22968
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22968
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 22988
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 22988
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 23009
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 23009
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 23029
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 23030
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 23050
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 23050
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 23071
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 23071
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 23091
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 23091
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 23102
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 23102
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 23122
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 23122
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 23143
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 23143
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 23164
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 23164
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 23184
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 23184
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 23205
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 23205
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 23226
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 23226
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 23246
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 23246
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 23267
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 23267
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 23288
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 23288
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 23311
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 23311
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 23329
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 23329
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 23349
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 23350
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 23370
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 23370
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 23391
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 23391
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 23411
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 23411
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 23422
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 23422
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 23442
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 23443
+  },
+  {
+   "k": "mic_speech_onset",
+   "amp": 998,
+   "t_rel_ms": 23446
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 23463
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 23463
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 23484
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 23484
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 23504
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 23504
+  },
+  {
+   "k": "audio_frame",
+   "turn": 2,
+   "bytes": 960,
+   "t_rel_ms": 23525
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 23525
+  },
+  {
+   "k": "ws",
+   "type": "stop",
+   "turn": 2,
+   "t_detect": 1797035525815.1375,
+   "m": {
+    "type": "stop",
+    "turn": 2,
+    "t_detect": 1797035525815.1375,
+    "t": 1797035525815.3289
+   },
+   "t_rel_ms": 23543
+  },
+  {
+   "k": "src_stop",
+   "t_rel_ms": 23543
+  },
+  {
+   "k": "src_stop",
+   "t_rel_ms": 23543
+  },
+  {
+   "k": "src_stop",
+   "t_rel_ms": 23543
+  },
+  {
+   "k": "src_stop",
+   "t_rel_ms": 23543
+  },
+  {
+   "k": "src_stop",
+   "t_rel_ms": 23543
+  },
+  {
+   "k": "src_stop",
+   "t_rel_ms": 23543
+  },
+  {
+   "k": "src_stop",
+   "t_rel_ms": 23543
+  },
+  {
+   "k": "src_stop",
+   "t_rel_ms": 23543
+  },
+  {
+   "k": "src_stop",
+   "t_rel_ms": 23543
+  },
+  {
+   "k": "src_stop",
+   "t_rel_ms": 23543
+  },
+  {
+   "k": "src_stop",
+   "t_rel_ms": 23543
+  },
+  {
+   "k": "src_stop",
+   "t_rel_ms": 23543
+  },
+  {
+   "k": "src_stop",
+   "t_rel_ms": 23543
+  },
+  {
+   "k": "src_stop",
+   "t_rel_ms": 23543
+  },
+  {
+   "k": "src_stop",
+   "t_rel_ms": 23543
+  },
+  {
+   "k": "ws",
+   "type": "spoken",
+   "turn": 2,
+   "m": {
+    "type": "spoken",
+    "turn": 2,
+    "interrupted": true,
+    "full": "Хук такой: «Я просыпаюсь в 5 утра и за 10 минут меняю весь день. Хочешь знать как?»",
+    "spoken": "Хук такой: «Я...",
+    "history_len": 4,
+    "t": 1797035525815.4768
+   },
+   "t_rel_ms": 23544
+  },
+  {
+   "k": "ws",
+   "type": "vad_start",
+   "turn": 3,
+   "barge_in": true,
+   "m": {
+    "type": "vad_start",
+    "turn": 3,
+    "barge_in": true,
+    "t": 1797035525815.5474
+   },
+   "t_rel_ms": 23544
+  },
+  {
+   "k": "ws",
+   "type": "state",
+   "state": "listening",
+   "m": {
+    "type": "state",
+    "state": "listening",
+    "t": 1797035525815.579
+   },
+   "t_rel_ms": 23544
+  },
+  {
+   "k": "ws",
+   "type": "partial",
+   "turn": 3,
+   "text": "Стоп, короче.",
+   "t_rel_ms": 24323
+  },
+  {
+   "k": "ws",
+   "type": "vad_end",
+   "turn": 3,
+   "m": {
+    "type": "vad_end",
+    "turn": 3,
+    "t": 1797035527094.9917
+   },
+   "t_rel_ms": 24823
+  },
+  {
+   "k": "ws",
+   "type": "state",
+   "state": "thinking",
+   "m": {
+    "type": "state",
+    "state": "thinking",
+    "t": 1797035527095.191
+   },
+   "t_rel_ms": 24823
+  },
+  {
+   "k": "ws",
+   "type": "final",
+   "turn": 3,
+   "text": "Стоп, короче.",
+   "m": {
+    "type": "final",
+    "turn": 3,
+    "text": "Стоп, короче.",
+    "t_vad_end": 1797035527094.989,
+    "t_stt": 1797035527225.2332,
+    "t": 1797035527225.2356
+   },
+   "t_rel_ms": 24957
+  },
+  {
+   "k": "ws",
+   "type": "llm_request",
+   "turn": 3,
+   "m": {
+    "type": "llm_request",
+    "turn": 3,
+    "history": [
+     {
+      "role": "user",
+      "content": "Привет! Кто ты?"
+     },
+     {
+      "role": "assistant",
+      "content": "Привет. Я OKI, голосовой ассистент xReels."
+     },
+     {
+      "role": "user",
+      "content": "Придумай хук для Рилса про утренние привычки."
+     },
+     {
+      "role": "assistant",
+      "content": "Хук такой: «Я..."
+     },
+     {
+      "role": "user",
+      "content": "Стоп, короче."
+     }
+    ],
+    "t": 1797035527229.3518
+   },
+   "t_rel_ms": 24958
+  },
+  {
+   "k": "ws",
+   "type": "llm_first_token",
+   "turn": 3,
+   "m": {
+    "type": "llm_first_token",
+    "turn": 3,
+    "t": 1797035527775.174
+   },
+   "t_rel_ms": 25503
+  },
+  {
+   "k": "ws",
+   "type": "sentence",
+   "turn": 3,
+   "text": "Слушаю.",
+   "m": {
+    "type": "sentence",
+    "turn": 3,
+    "idx": 0,
+    "text": "Слушаю.",
+    "t": 1797035527775.7737
+   },
+   "t_rel_ms": 25504
+  },
+  {
+   "k": "ws",
+   "type": "llm_done",
+   "turn": 3,
+   "m": {
+    "type": "llm_done",
+    "turn": 3,
+    "chars": 7,
+    "t": 1797035527776.056
+   },
+   "t_rel_ms": 25504
+  },
+  {
+   "k": "ws",
+   "type": "tts_first",
+   "turn": 3,
+   "m": {
+    "type": "tts_first",
+    "turn": 3,
+    "t_tts_first": 1797035527827.7527,
+    "t": 1797035527827.7546
+   },
+   "t_rel_ms": 25555
+  },
+  {
+   "k": "ws",
+   "type": "state",
+   "state": "speaking",
+   "m": {
+    "type": "state",
+    "state": "speaking",
+    "t": 1797035527827.8525
+   },
+   "t_rel_ms": 25556
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25556
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25556
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25557
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25557
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25557
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25557
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25557
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25557
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25557
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25557
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25557
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25557
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25557
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25557
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25557
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25557
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25557
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25557
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25557
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25557
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25558
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25558
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25558
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25558
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25558
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25558
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25558
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25558
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25579
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25579
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25599
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25599
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25620
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25620
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25640
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25640
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25661
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25661
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25682
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25682
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25702
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25702
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25723
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25723
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25743
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25743
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25764
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25764
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25785
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25785
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25805
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25806
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25816
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25816
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25836
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25836
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25857
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25857
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25880
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25880
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25901
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25901
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25922
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25922
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25943
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25943
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25964
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25964
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 25984
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 25984
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 26005
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 26005
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 26025
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 26025
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 26046
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 26046
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 26056
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 26057
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 26077
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 26077
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 26098
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 26098
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 26118
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 26118
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 26139
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 26139
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 26159
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 26159
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 26180
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 26180
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 960,
+   "t_rel_ms": 26201
+  },
+  {
+   "k": "src_start",
+   "dur": 0.02,
+   "t_rel_ms": 26201
+  },
+  {
+   "k": "audio_frame",
+   "turn": 3,
+   "bytes": 840,
+   "t_rel_ms": 26221
+  },
+  {
+   "k": "src_start",
+   "dur": 0.0175,
+   "t_rel_ms": 26221
+  },
+  {
+   "k": "ws",
+   "type": "tts_done",
+   "turn": 3,
+   "m": {
+    "type": "tts_done",
+    "turn": 3,
+    "t": 1797035528514.1758
+   },
+   "t_rel_ms": 26242
+  },
+  {
+   "k": "ws",
+   "type": "spoken",
+   "turn": 3,
+   "m": {
+    "type": "spoken",
+    "turn": 3,
+    "interrupted": false,
+    "full": "Слушаю.",
+    "spoken": "Слушаю.",
+    "history_len": 6,
+    "t": 1797035528806.087
+   },
+   "t_rel_ms": 26534
+  },
+  {
+   "k": "ws",
+   "type": "state",
+   "state": "listening",
+   "m": {
+    "type": "state",
+    "state": "listening",
+    "t": 1797035528806.208
+   },
+   "t_rel_ms": 26534
+  }
+ ],
+ "turns": {
+  "1": {
+   "recognized": "Привет! Кто ты?",
+   "reply_text": "",
+   "vad_start_rel_ms": 3064,
+   "stt_final_after_vad_end_ms": null,
+   "first_audio_frame_rel_ms": 5390,
+   "play_start_rel_ms": 5390
+  },
+  "2": {
+   "recognized": "Придумай хук для Рилса про утренние привычки.",
+   "reply_text": "",
+   "vad_start_rel_ms": 17655,
+   "stt_final_after_vad_end_ms": null,
+   "first_audio_frame_rel_ms": 21842,
+   "play_start_rel_ms": 21842
+  },
+  "3": {
+   "recognized": "Стоп, короче.",
+   "reply_text": "",
+   "vad_start_rel_ms": 23544,
+   "stt_final_after_vad_end_ms": null,
+   "first_audio_frame_rel_ms": 25556,
+   "play_start_rel_ms": 25556
+  }
+ },
+ "wav_speech_marks_s": [
+  [
+   3.0,
+   4.575
+  ],
+  [
+   17.575,
+   20.5
+  ],
+  [
+   23.5,
+   24.7
+  ]
+ ],
+ "ui_log": [
+  "00:31:42.157 сервер: STT gigaam-v3-e2e-rnnt (onnx-asr), TTS silero-v5-cis",
+  "00:31:47.163 финал STT за 161 мс: Привет! Кто ты?",
+  "00:31:47.662 первый аудиочанк TTS через 501 мс после STT",
+  "00:31:47.662 начало воспроизведения, от vad_end ~702 мс",
+  "00:32:03.079 финал STT за 208 мс: Придумай хук для Рилса про утренние привычки.",
+  "00:32:04.113 первый аудиочанк TTS через 1034 мс после STT",
+  "00:32:04.114 начало воспроизведения, от vad_end ~1283 мс",
+  "00:32:05.815 перебивание: звук остановлен, от детекта 0 мс",
+  "00:32:07.229 финал STT за 130 мс: Стоп, короче.",
+  "00:32:07.827 первый аудиочанк TTS через 603 мс после STT",
+  "00:32:07.828 начало воспроизведения, от vad_end ~773 мс"
+ ],
+ "ui_state_last": "слушаю"
+}
