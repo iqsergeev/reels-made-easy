@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.533",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["Раздел разбора аккаунта до прохождения называется «Разобрать аккаунт», а после - «Моя память»"],
+      en: ["The account audit section is called «Audit Account» before the audit and «My Memory» after it"],
+    },
+  },
+  {
     version: "1.532",
     date: "2026-12-19",
     bullets: {
