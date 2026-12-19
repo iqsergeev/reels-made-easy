@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.521",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "В телесуфлёре Яппинга текст теперь плавно поднимается вверх как титры - можно спокойно читать в ритме без скачков по фразам.",
+        "Подстроили линию чтения ближе к камере и добавили ручную прокрутку текста свайпом или колесом мыши.",
+      ],
+      en: [
+        "Yapping teleprompter text now scrolls smoothly upward like movie credits - read at your own pace without jumpy cue switches.",
+        "Aligned the reading guide near the camera eye-line and added smooth manual drag and wheel scrolling.",
+      ],
+    },
+  },
+  {
     version: "1.520",
     date: "2026-12-19",
     bullets: {
