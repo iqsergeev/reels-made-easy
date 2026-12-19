@@ -263,8 +263,8 @@ export const backingWord = (n: number) => plural(n, "подложка", "под�
 export const SUPPORT_CONTACT = "";
 
 /** Поддержка в Telegram: блок в «Аккаунте» (и ссылка «Сменить почту можно через поддержку»). */
-export const SUPPORT_TELEGRAM_HANDLE = "@trygrowing_support";
-export const SUPPORT_TELEGRAM_URL = "https://t.me/trygrowing_support";
+export const SUPPORT_TELEGRAM_HANDLE = "@xReels_support_bot";
+export const SUPPORT_TELEGRAM_URL = "https://t.me/xReels_support_bot";
 
 /** Мем-ролики: кадр с лицом → фраза поверх → резкий переход на мем.
  *  В библиотеке только наши собственные ролики: чужие мемы вырезаны из

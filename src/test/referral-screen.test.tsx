@@ -47,7 +47,7 @@ describe("«Пригласи друга»", () => {
       "Доступные начисления выплачиваются вручную. Чтобы получить их, напиши администратору.",
     );
     const admin = screen.getByRole("link", { name: "Написать администратору" });
-    expect(admin).toHaveAttribute("href", "https://t.me/trygrowing_support");
+    expect(admin).toHaveAttribute("href", "https://t.me/xReels_support_bot");
     expect(screen.queryByText(/появятся позже/)).toBeNull();
     const text = document.body.textContent ?? "";
     expect(text).not.toMatch(/—|партия/i);

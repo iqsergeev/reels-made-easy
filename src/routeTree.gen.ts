@@ -44,6 +44,8 @@ import { Route as ApiPublicMaintenanceRouteImport } from './routes/api/public/ma
 import { Route as ApiPublicOkiTtsUrlRouteImport } from './routes/api/public/oki-tts-url'
 import { Route as ApiPublicOkiVoiceUrlRouteImport } from './routes/api/public/oki-voice-url'
 import { Route as ApiPublicTelegramWebhookRouteImport } from './routes/api/public/telegram-webhook'
+import { Route as ApiSupportMessagesRouteImport } from './routes/api/support/messages'
+import { Route as ApiTelegramSupportWebhookRouteImport } from './routes/api/telegram/support-webhook'
 import { Route as EnGuidesIndexRouteImport } from './routes/en.guides.index'
 import { Route as EnGuidesSlugRouteImport } from './routes/en.guides.$slug'
 import { Route as ApiPublicWorkerAutopilotRefillRouteImport } from './routes/api/public/worker/autopilot-refill'
@@ -237,6 +239,17 @@ const ApiPublicTelegramWebhookRoute =
     path: '/api/public/telegram-webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiSupportMessagesRoute = ApiSupportMessagesRouteImport.update({
+  id: '/api/support/messages',
+  path: '/api/support/messages',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTelegramSupportWebhookRoute =
+  ApiTelegramSupportWebhookRouteImport.update({
+    id: '/api/telegram/support-webhook',
+    path: '/api/telegram/support-webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const EnGuidesIndexRoute = EnGuidesIndexRouteImport.update({
   id: '/en/guides/',
   path: '/en/guides/',
@@ -367,6 +380,8 @@ export interface FileRoutesByFullPath {
   '/api/public/oki-tts-url': typeof ApiPublicOkiTtsUrlRoute
   '/api/public/oki-voice-url': typeof ApiPublicOkiVoiceUrlRoute
   '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
+  '/api/support/messages': typeof ApiSupportMessagesRoute
+  '/api/telegram/support-webhook': typeof ApiTelegramSupportWebhookRoute
   '/en/guides/$slug': typeof EnGuidesSlugRoute
   '/en/guides/': typeof EnGuidesIndexRoute
   '/api/public/worker/autopilot-refill': typeof ApiPublicWorkerAutopilotRefillRoute
@@ -420,6 +435,8 @@ export interface FileRoutesByTo {
   '/api/public/oki-tts-url': typeof ApiPublicOkiTtsUrlRoute
   '/api/public/oki-voice-url': typeof ApiPublicOkiVoiceUrlRoute
   '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
+  '/api/support/messages': typeof ApiSupportMessagesRoute
+  '/api/telegram/support-webhook': typeof ApiTelegramSupportWebhookRoute
   '/en/guides/$slug': typeof EnGuidesSlugRoute
   '/en/guides': typeof EnGuidesIndexRoute
   '/api/public/worker/autopilot-refill': typeof ApiPublicWorkerAutopilotRefillRoute
@@ -475,6 +492,8 @@ export interface FileRoutesById {
   '/api/public/oki-tts-url': typeof ApiPublicOkiTtsUrlRoute
   '/api/public/oki-voice-url': typeof ApiPublicOkiVoiceUrlRoute
   '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
+  '/api/support/messages': typeof ApiSupportMessagesRoute
+  '/api/telegram/support-webhook': typeof ApiTelegramSupportWebhookRoute
   '/en/guides/$slug': typeof EnGuidesSlugRoute
   '/en/guides/': typeof EnGuidesIndexRoute
   '/api/public/worker/autopilot-refill': typeof ApiPublicWorkerAutopilotRefillRoute
@@ -530,6 +549,8 @@ export interface FileRouteTypes {
     | '/api/public/oki-tts-url'
     | '/api/public/oki-voice-url'
     | '/api/public/telegram-webhook'
+    | '/api/support/messages'
+    | '/api/telegram/support-webhook'
     | '/en/guides/$slug'
     | '/en/guides/'
     | '/api/public/worker/autopilot-refill'
@@ -583,6 +604,8 @@ export interface FileRouteTypes {
     | '/api/public/oki-tts-url'
     | '/api/public/oki-voice-url'
     | '/api/public/telegram-webhook'
+    | '/api/support/messages'
+    | '/api/telegram/support-webhook'
     | '/en/guides/$slug'
     | '/en/guides'
     | '/api/public/worker/autopilot-refill'
@@ -637,6 +660,8 @@ export interface FileRouteTypes {
     | '/api/public/oki-tts-url'
     | '/api/public/oki-voice-url'
     | '/api/public/telegram-webhook'
+    | '/api/support/messages'
+    | '/api/telegram/support-webhook'
     | '/en/guides/$slug'
     | '/en/guides/'
     | '/api/public/worker/autopilot-refill'
@@ -690,6 +715,8 @@ export interface RootRouteChildren {
   ApiPublicOkiTtsUrlRoute: typeof ApiPublicOkiTtsUrlRoute
   ApiPublicOkiVoiceUrlRoute: typeof ApiPublicOkiVoiceUrlRoute
   ApiPublicTelegramWebhookRoute: typeof ApiPublicTelegramWebhookRoute
+  ApiSupportMessagesRoute: typeof ApiSupportMessagesRoute
+  ApiTelegramSupportWebhookRoute: typeof ApiTelegramSupportWebhookRoute
   EnGuidesSlugRoute: typeof EnGuidesSlugRoute
   EnGuidesIndexRoute: typeof EnGuidesIndexRoute
   ApiPublicWorkerAutopilotRefillRoute: typeof ApiPublicWorkerAutopilotRefillRoute
@@ -956,6 +983,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicTelegramWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/support/messages': {
+      id: '/api/support/messages'
+      path: '/api/support/messages'
+      fullPath: '/api/support/messages'
+      preLoaderRoute: typeof ApiSupportMessagesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/telegram/support-webhook': {
+      id: '/api/telegram/support-webhook'
+      path: '/api/telegram/support-webhook'
+      fullPath: '/api/telegram/support-webhook'
+      preLoaderRoute: typeof ApiTelegramSupportWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/en/guides/': {
       id: '/en/guides/'
       path: '/en/guides'
@@ -1125,6 +1166,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicOkiTtsUrlRoute: ApiPublicOkiTtsUrlRoute,
   ApiPublicOkiVoiceUrlRoute: ApiPublicOkiVoiceUrlRoute,
   ApiPublicTelegramWebhookRoute: ApiPublicTelegramWebhookRoute,
+  ApiSupportMessagesRoute: ApiSupportMessagesRoute,
+  ApiTelegramSupportWebhookRoute: ApiTelegramSupportWebhookRoute,
   EnGuidesSlugRoute: EnGuidesSlugRoute,
   EnGuidesIndexRoute: EnGuidesIndexRoute,
   ApiPublicWorkerAutopilotRefillRoute: ApiPublicWorkerAutopilotRefillRoute,

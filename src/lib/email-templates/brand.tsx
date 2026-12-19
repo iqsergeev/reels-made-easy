@@ -15,7 +15,7 @@ import type { ReactNode } from "react";
 
 export const BRAND_NAME = "xReels";
 export const BRAND_SITE = "https://xreels.fun";
-export const BRAND_SUPPORT = "@trygrowing_support";
+export const BRAND_SUPPORT = "@xReels_support_bot";
 
 /** Цвета как на сайте: кнопка #d4ff3a, внешний фон письма только #ffffff. */
 export const emailColors = {

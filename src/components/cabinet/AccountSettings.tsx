@@ -17,11 +17,13 @@ const card = "mt-4 max-w-[720px] rounded-lg border border-border bg-card p-4 sm:
 export function AccountSettings({
   verifyToken = null,
   minimal = false,
+  onOpenSupport,
 }: {
-  /** Только почта для входа: без документов и блока поддержки (они в меню профиля). */
-  minimal?: boolean;
-  /** Токен из ссылки «Подтвердить почту» (?verify=…), если пришёл по ней. */
-  verifyToken?: string | null;
+  verifyToken?: string | null | undefined;
+  /** Внутри листа настроек (1.298): только почта и пароль - документы переехали в меню профиля, а поддержка осталась там же. */
+  minimal?: boolean | undefined;
+  /** Открыть встроенный чат поддержки. */
+  onOpenSupport?: (() => void) | undefined;
 }) {
   const t = useT();
   const [email, setEmail] = useState<string | null>(null);
@@ -97,12 +99,27 @@ export function AccountSettings({
           {t.settings.supportText}{" "}
           <span className="font-semibold text-foreground">{SUPPORT_TELEGRAM_HANDLE}</span>
         </p>
-        <Button asChild variant="hero" size="lg" className={`mt-4 sm:w-auto ${cabinetCtaLgClass}`}>
-          <a href={SUPPORT_TELEGRAM_URL} target="_blank" rel="noopener noreferrer">
-            <MessageCircle aria-hidden="true" />
-            {t.settings.supportButton}
-          </a>
-        </Button>
+        <div className="mt-4 flex flex-wrap gap-2.5">
+          {onOpenSupport ? (
+            <Button
+              type="button"
+              variant="hero"
+              size="lg"
+              onClick={onOpenSupport}
+              data-testid="account-open-support-chat"
+              className={`sm:w-auto ${cabinetCtaLgClass}`}
+            >
+              <MessageCircle aria-hidden="true" />
+              {t.settings.supportOpenChat}
+            </Button>
+          ) : null}
+          <Button asChild variant={onOpenSupport ? "outline" : "hero"} size="lg" className={`sm:w-auto ${cabinetCtaLgClass}`}>
+            <a href={SUPPORT_TELEGRAM_URL} target="_blank" rel="noopener noreferrer">
+              <MessageCircle aria-hidden="true" />
+              {t.settings.supportButton}
+            </a>
+          </Button>
+        </div>
       </div>
         </>
       )}
