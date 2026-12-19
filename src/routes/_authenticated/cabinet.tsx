@@ -3534,6 +3534,11 @@ function CabinetPage() {
                             go("calendar", "ready");
                             window.scrollTo({ top: 0 });
                           }}
+                          onOpenMediaplan={() => {
+                            setLibraryTab("calendar");
+                            go("calendar", "calendar");
+                            window.scrollTo({ top: 0 });
+                          }}
                           retrySignal={buildRetry}
                           onQueued={() => {
                             void refresh(false);

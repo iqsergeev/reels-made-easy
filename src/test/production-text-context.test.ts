@@ -69,7 +69,7 @@ describe("Production text source: verified owner and selected Instagram", () => 
     expect(selected.promptContext).not.toMatch(/Приватные|owner|Дача/);
     expect(next.promptContext).toContain("Дача");
     expect(next.promptContext).not.toContain("Домашний кофе");
-    expect(unpack.loadUnpackProfile).not.toHaveBeenCalled();
+    expect(unpack.loadUnpackProfile).toHaveBeenCalledWith("owner");
     expect(unpack.loadRecentHooks).not.toHaveBeenCalled();
   });
 
@@ -92,7 +92,7 @@ describe("Production text source: verified owner and selected Instagram", () => 
     const { db } = fakeDb(link("a"), analysis("a", "1. Направление: Аксессуары", patch));
     const result = await loadProductionTextContext(db, "owner", { ...base, accountId: "a" }, "script");
     expect(result).toMatchObject({ needsBrief: true, promptContext: "", unpack: null });
-    expect(unpack.loadUnpackProfile).not.toHaveBeenCalled();
+    expect(unpack.loadUnpackProfile).toHaveBeenCalledWith("owner");
   });
 
   it("retains explicit product/audience when only the brief is available; never asks another account", async () => {

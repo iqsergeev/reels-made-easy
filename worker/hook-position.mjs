@@ -17,9 +17,9 @@ export const PLATE_FONT_SIZE = 64;
 export const PLATE_PADDING = 24;
 export const PLATE_LINE_HEIGHT = 1.3;
 export const PLATE_WRAP_CHARS = 22;
-export const PLATE_ALPHA = { none: 0, semi: 0.6, solid: 1 };
+export const PLATE_ALPHA = { none: 0, semi: 0.6, solid: 1, dark: 0.72 };
 
-const BACKGROUNDS = ["none", "semi", "solid"];
+const BACKGROUNDS = ["none", "semi", "solid", "dark"];
 const ALIGNS = ["left", "center", "right"];
 
 /** Разбор text_style: неверное отбрасываем. null - своего выбора нет (прежнее поведение воркера). */
@@ -52,9 +52,20 @@ export function plateTextX(align, padding = PLATE_PADDING) {
   return "(w-text_w)/2";
 }
 
-/** Стиль drawtext как в превью: белая плашка нужной плотности, почти чёрный текст, белая обводка без плотной плашки. */
+/** Стиль drawtext как в превью: тёмная или светлая плашка нужной плотности, контрастный текст. */
 export function plateDrawStyle(background = "solid") {
   const bg = BACKGROUNDS.includes(background) ? background : "solid";
+  if (bg === "dark") {
+    return {
+      name: "plate-dark",
+      text: 255,
+      box: 0,
+      boxAlpha: PLATE_ALPHA.dark,
+      border: 0,
+      borderAlpha: 0.85,
+      borderw: 0,
+    };
+  }
   return {
     name: `plate-${bg}`,
     text: 0x11,
