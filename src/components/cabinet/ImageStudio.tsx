@@ -1,5 +1,4 @@
-import { IMAGE_TEMPLATES, type PromptTemplate } from "@/lib/prompt-templates";
-import { PromptTemplates } from "./PromptTemplates";
+import type { PromptTemplate } from "@/lib/prompt-templates";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -831,16 +830,6 @@ export function ImageStudio({
             </div>
           ))
         )}
-        <div className="mb-2">
-          <PromptTemplates
-            key={turns.length === 0 ? "empty" : "busy"}
-            templates={IMAGE_TEMPLATES}
-            lang={lang === "en" ? "en" : "ru"}
-            defaultOpen={turns.length === 0}
-            onPick={pickTemplate}
-            testId="image-templates"
-          />
-        </div>
         <div ref={endRef} />
       </div>
 
