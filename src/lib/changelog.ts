@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.541",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "Обновили раздел «Мой контент»: единая медиа-витрина с крупными вертикальными карточками, один ряд фильтров с чипом «Готово к выходу» и выдвижная шторка действий по клику",
+      ],
+      en: [
+        "Redesigned «My content»: unified media showcase with large vertical cards, a single filter row with «Ready to publish», and a slide-out action drawer on click",
+      ],
+    },
+  },
+  {
     version: "1.540",
     date: "2026-12-19",
     bullets: {
