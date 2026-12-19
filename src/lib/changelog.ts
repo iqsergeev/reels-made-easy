@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.544",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "В кабинете появился встроенный чат поддержки 24/7 с быстрыми ответами, сбором отзывов и автоматической передачей багов команде",
+        "Поддержка в Telegram переехала в нового бота @xReels_support_bot",
+      ],
+      en: [
+        "Added a built-in 24/7 support chat in the cabinet with instant replies, feedback collection and automatic bug escalation to the team",
+        "Telegram support moved to the new @xReels_support_bot",
+      ],
+    },
+  },
+  {
     version: "1.543",
     date: "2026-12-19",
     bullets: {
