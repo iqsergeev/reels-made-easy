@@ -193,11 +193,11 @@ export const en: CabinetDict = {
     chat: "Chat",
     chatBeta: "beta",
     lockedHint: "Opens after the memory",
-    production: "Create",
+    production: "Content",
     sections: "Dashboard sections",
     reels: "Workshop",
     agent: "Agents at work",
-    library: "Studio",
+    library: "My content",
     trends: "Trending",
     stats: "Statistics",
     analysis: "Account analysis",
@@ -1539,7 +1539,7 @@ export const en: CabinetDict = {
   },
 
   myContent: {
-    title: "Studio",
+    title: "My content",
     filtersAria: "Content filter",
     filters: { all: "All", images: "Images", carousels: "Carousels", videos: "Videos", hidden: "Hidden" },
     production: "Content factory",

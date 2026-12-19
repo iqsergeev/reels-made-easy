@@ -67,8 +67,8 @@ describe("Студия -> Контент-завод: экран «Что соз�
     );
 
     // Шапка «Студия» и две вкладки «Контент-завод» и «Мой контент»
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Студия");
-    expect(screen.getAllByRole("tab").map((el) => el.textContent)).toEqual(["Контент-завод", "Мой контент3"]);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Контент-завод");
+    expect(screen.queryByTestId("content-pills")).toBeNull();
 
     // Уровень 1: верхний ряд
     const topIds = Array.from(screen.getByTestId("production-kinds-top").querySelectorAll("[data-testid^=production-kind-]"))

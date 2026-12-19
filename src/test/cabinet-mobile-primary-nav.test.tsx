@@ -18,14 +18,15 @@ describe("мобильное нижнее меню кабинета", () => {
     const nav = screen.getByRole("navigation", { name: "Основные разделы" });
     const buttons = within(nav).getAllByRole("button");
     expect(buttons.map((button) => button.textContent)).toEqual([
+      "Контент-завод",
+      "Мой контент",
       "OKI",
-      "Студия",
     ]);
     const active = within(nav).getByRole("button", { name: "OKI" });
     expect(active).toHaveAttribute("aria-current", "page");
     fireEvent.click(active);
     expect(onOpen).not.toHaveBeenCalled();
-    fireEvent.click(within(nav).getByRole("button", { name: "Студия" }));
+    fireEvent.click(within(nav).getByRole("button", { name: "Контент-завод" }));
     expect(onOpen.mock.calls).toEqual([["production"]]);
     expect(within(nav).queryByRole("button", { name: "Медиаплан" })).not.toBeInTheDocument();
     expect(nav).toHaveClass("lg:hidden", "shrink-0");

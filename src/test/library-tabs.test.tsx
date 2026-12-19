@@ -41,8 +41,8 @@ afterEach(() => {
 describe("«Библиотека»", () => {
   it("называется «Библиотека» в меню (ru и en)", () => {
     expect(SECTIONS.map((s) => s.key)).toEqual(["chat", "reels", "library", "stats"]);
-    expect(ru.nav.library).toBe("Студия");
-    expect(en.nav.library).toBe("Studio");
+    expect(ru.nav.library).toBe("Мой контент");
+    expect(en.nav.library).toBe("My content");
   });
 
   it("«Библиотека» - сетка с фильтрами, «Медиаплан» - план по площадкам и дням", async () => {
@@ -56,9 +56,9 @@ describe("«Библиотека»", () => {
       </LangProvider>,
     );
     await settled();
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Студия");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Мой контент");
     expect(within(screen.getByTestId("content-filters")).getAllByRole("tab").map((f) => f.textContent)).toEqual(["Все2", "Видео2", "Картинки", "Карусели", "Скрытые"]);
-    expect(within(screen.getByTestId("content-pills")).getAllByRole("tab").map((f) => f.textContent)).toEqual(["Контент-завод", "Мой контент2"]);
+    expect(screen.queryByTestId("content-pills")).toBeNull();
     const filters = within(screen.getByTestId("library-filters")).getAllByRole("tab");
     expect(filters.map((f) => f.textContent)).toEqual(["Все2", "В плане2", "Вышли0"]);
     expect(within(screen.getByTestId("library-grid")).getAllByRole("listitem")).toHaveLength(2);

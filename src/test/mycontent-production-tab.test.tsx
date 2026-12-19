@@ -44,7 +44,7 @@ describe("«Цех» → вкладка «Производство» в «Моё
   });
 
   it("заголовок вкладки браузера: «Мой контент», не «Цех»", () => {
-    expect(cabinetDocumentTitle(ru, "start")).toBe("Студия - xReels");
+    expect(cabinetDocumentTitle(ru, "start")).toBe("Контент-завод - xReels");
     expect(cabinetDocumentTitle(ru, "trends")).toBe("В тренде - xReels");
   });
 
@@ -55,11 +55,9 @@ describe("«Цех» → вкладка «Производство» в «Моё
         <MyContentHeader active="production" onPick={onPick} readyCount={8} />
       </LangProvider>,
     );
-    expect(screen.getAllByRole("tab").map((el) => el.textContent)).toEqual(["Контент-завод", "Мой контент8"]);
-    expect(screen.getByTestId("content-tab-production").getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Контент-завод");
+    expect(screen.queryByTestId("content-pills")).toBeNull();
     expect(screen.queryByTestId("content-filters")).toBeNull();
-    fireEvent.click(screen.getByTestId("content-tab-ready"));
-    expect(onPick).toHaveBeenCalledWith("all");
     rerender(
       <LangProvider initialLang="ru" initialSource="saved">
         <MyContentHeader active="carousels" activeFilter="carousels" onPick={onPick} counts={{ all: 3 }} />
@@ -68,8 +66,9 @@ describe("«Цех» → вкладка «Производство» в «Моё
     const filters = screen.getByTestId("content-filters");
     expect(Array.from(filters.querySelectorAll("[role=tab]")).map((el) => el.textContent)).toEqual(["Все3", "Видео", "Картинки", "Карусели", "Скрытые"]);
     expect(screen.getByTestId("content-tab-carousels").getAttribute("aria-selected")).toBe("true");
-    fireEvent.click(screen.getByTestId("content-tab-production"));
-    expect(onPick).toHaveBeenCalledWith("production");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Мой контент");
+    fireEvent.click(screen.getByTestId("content-tab-videos"));
+    expect(onPick).toHaveBeenCalledWith("videos");
   });
 
   it("открывает только подложки для новой аудитории и сохраняет редакторы у действующей подписки", () => {
@@ -166,15 +165,17 @@ describe("«Цех» → вкладка «Производство» в «Моё
   });
 
   it("группа меню называется «Мой контент»", () => {
-    expect(ru.nav.production).toBe("Создание");
-    expect(ru.nav.library).toBe("Студия");
+    expect(ru.nav.production).toBe("Контент");
+    expect(ru.nav.library).toBe("Мой контент");
   });
 
   it("в меню нет пункта «Цех»: «Мой контент» и отдельный «В тренде», «Модули» на месте", () => {
     const cab = readFileSync("src/routes/_authenticated/cabinet.tsx", "utf8");
     const menu = cab.slice(cab.indexOf("const sidebarItems: SidebarItem[]"), cab.indexOf("const navItems"));
     expect(menu).not.toContain("t.nav.reels");
-    expect(menu).toContain("label: t.nav.library");
+    expect(menu).toContain("label: t.myContent.production");
+    expect(menu).toContain("label: t.myContent.readyTab");
+    expect(menu).not.toContain("Студия");
     expect(menu).toContain("label: t.nav.trends");
     expect(menu).toContain("label: t.nav.modules");
     expect(ru.nav.trends).toBe("В тренде");

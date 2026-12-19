@@ -152,11 +152,11 @@ export const ru = {
     chat: "Чат",
     chatBeta: "бета",
     lockedHint: "Откроется после памяти",
-    production: "Создание",
+    production: "Контент",
     sections: "Разделы кабинета",
     reels: "Производство",
     agent: "Работа агентов",
-    library: "Студия",
+    library: "Мой контент",
     trends: "В тренде",
     stats: "Статистика",
     analysis: "Разбор аккаунта",
@@ -1531,7 +1531,7 @@ export const ru = {
   },
 
   myContent: {
-    title: "Студия",
+    title: "Мой контент",
     filtersAria: "Фильтр контента",
     filters: { all: "Все", images: "Картинки", carousels: "Карусели", videos: "Видео", hidden: "Скрытые" },
     production: "Контент-завод",

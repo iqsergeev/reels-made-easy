@@ -38,7 +38,7 @@ import {
   MessageSquareText,
   Settings as SettingsIcon,
   Share2,
-  Wand2, Sparkles, Plug, X, Blocks, TrendingUp
+  Wand2, Sparkles, Plug, X, Blocks, TrendingUp, Clapperboard
 } from "lucide-react";
 import { CabinetSidebar, type SidebarItem } from "@/components/cabinet/CabinetSidebar";
 import { CabinetMobilePrimaryNav } from "@/components/cabinet/CabinetMobilePrimaryNav";
@@ -2846,12 +2846,21 @@ function CabinetPage() {
       // «Мой контент» - главный раздел (1.437): вкладка «Производство» (бывший «Цех») и готовый контент.
       // id «studio» оставлен: на него завязаны замок экспресс-памяти и ссылки OKI.
       id: "studio",
-      label: t.nav.library,
-      icon: Images,
-      active: isReelsScreen(screen) || (screen === "calendar" && libraryTab !== "calendar"),
+      // «Контент-завод» и «Мой контент» - отдельные пункты меню, без общей «Студии».
+      label: t.myContent.production,
+      icon: Clapperboard,
+      active: isReelsScreen(screen),
       onSelect: () => openProduction(),
       badge: inWorkCount || undefined,
       busy: workshopBusy,
+      group: t.nav.production,
+    },
+    {
+      id: "ready",
+      label: t.myContent.readyTab,
+      icon: Images,
+      active: screen === "calendar" && libraryTab !== "calendar",
+      onSelect: () => pickContentTab("all"),
       group: t.nav.production,
     },
     {
