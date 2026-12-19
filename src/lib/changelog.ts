@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.553",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["Чат поддержки и блок «Поддержка» в «Моём аккаунте» теперь в фирменных цветах кабинета"],
+      en: ["The support chat and the Support block in My account now use the cabinet brand colors"],
+    },
+  },
+  {
     version: "1.552",
     date: "2026-12-19",
     bullets: {
