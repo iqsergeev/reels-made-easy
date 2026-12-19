@@ -11,6 +11,7 @@ import {
   ChevronRight,
   Copy,
   Download,
+  Eye,
   EyeOff,
   FileDown,
   FolderDown,
@@ -21,7 +22,23 @@ import {
 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { hasBackgrounds, type AlignH, type AlignV, type BgStatus, type CarouselDoc, type CarouselSlide } from "@/lib/carousel";
+import {
+  PALETTES,
+  CAROUSEL_PRESETS,
+  PALETTE_LABELS,
+  PALETTE_ORDER,
+  type CarouselPresetId,
+  type CarouselPresetMeta,
+  hasBackgrounds,
+  type AlignH,
+  type AlignV,
+  type BgStatus,
+  type CarouselAspect,
+  type CarouselDoc,
+  type CarouselSlide,
+  type PaletteId,
+} from "@/lib/carousel";
+import { renderCarouselSlidePngFn, renderCarouselZipFn } from "@/lib/carousel.functions";
 import { carouselBackgroundImage, carouselBackgroundStatus } from "@/lib/content.functions";
 import {
   SLIDE_H,
@@ -177,6 +194,225 @@ export async function runExport(kind: "archive" | "pdf" | "slide", doc: Carousel
   } catch {
     toast.error("Не получилось сохранить файл. Попробуй ещё раз.");
   }
+}
+
+
+function triggerDownload(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function base64ToBlob(base64: string, mime: string): Blob {
+  const raw = atob(base64);
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
+}
+
+/** Скачивает чёткий PNG одного слайда или ZIP-архив всех PNG-слайдов (с запасным вариантом через локальный экспорт). */
+export async function runPngExport(
+  kind: "archive" | "slide",
+  doc: CarouselDoc,
+  index = 0,
+  aspect: CarouselAspect = "4:5",
+  bgs: SlideBgs = [],
+) {
+  try {
+    if (kind === "slide") {
+      const res = await renderCarouselSlidePngFn({ data: { doc, index, aspect } });
+      if (res?.ok && res.dataUrl) {
+        const b64 = res.dataUrl.split(",")[1] ?? "";
+        triggerDownload(base64ToBlob(b64, "image/png"), res.fileName);
+        return;
+      }
+    } else {
+      const res = await renderCarouselZipFn({ data: { doc, aspect } });
+      if (res?.ok && res.zipBase64) {
+        triggerDownload(base64ToBlob(res.zipBase64, "application/zip"), res.fileName);
+        return;
+      }
+    }
+    await runExport(kind, doc, index, bgs);
+  } catch {
+    try {
+      await runExport(kind, doc, index, bgs);
+    } catch {
+      toast.error("Не получилось сохранить PNG. Попробуй ещё раз.");
+    }
+  }
+}
+
+/** Панель выбора редакционной темы и формата слайдов (4:5 или 1:1). */
+export function CarouselThemeBar({
+  palette,
+  preset,
+  aspect,
+  onPalette,
+  onPreset,
+  onAspect,
+}: {
+  palette: PaletteId;
+  preset?: CarouselPresetId | undefined;
+  aspect: CarouselAspect;
+  onPalette: (p: PaletteId) => void;
+  onPreset?: ((p: CarouselPresetMeta) => void) | undefined;
+  onAspect: (a: CarouselAspect) => void;
+}) {
+  return (
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-card p-2.5" data-testid="carousel-theme-bar">
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5" role="group" aria-label="Стиль оформления">
+        {onPreset
+          ? CAROUSEL_PRESETS.map((p) => {
+              const active = preset === p.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => onPreset(p)}
+                  className={cn(
+                    "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-semibold transition-colors",
+                    active ? "border-foreground bg-foreground text-background" : "border-border bg-background text-foreground hover:border-foreground/40",
+                  )}
+                  data-testid={"carousel-theme-preset-" + p.id}
+                >
+                  <span
+                    className="size-3 shrink-0 rounded-full border border-black/15"
+                    style={{ backgroundColor: p.swatchBg, boxShadow: "inset 0 0 0 2px " + p.swatchAccent }}
+                    aria-hidden="true"
+                  />
+                  {p.name}
+                </button>
+              );
+            })
+          : PALETTE_ORDER.map((id) => {
+              const p = PALETTES[id];
+              const active = palette === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => onPalette(id)}
+                  className={cn(
+                    "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-semibold transition-colors",
+                    active ? "border-foreground bg-foreground text-background" : "border-border bg-background text-foreground hover:border-foreground/40",
+                  )}
+                  data-testid={"carousel-theme-" + id}
+                >
+                  <span
+                    className="size-3 shrink-0 rounded-full border border-black/15"
+                    style={{ backgroundColor: p.bg, boxShadow: "inset 0 0 0 2px " + p.accent }}
+                    aria-hidden="true"
+                  />
+                  {PALETTE_LABELS[id]}
+                </button>
+              );
+            })}
+      </div>
+      <div className="inline-flex shrink-0 items-center rounded-full border border-border bg-background p-0.5" role="group" aria-label="Формат слайдов">
+        {(["4:5", "1:1"] as const).map((a) => (
+          <button
+            key={a}
+            type="button"
+            onClick={() => onAspect(a)}
+            className={cn(
+              "h-7 cursor-pointer rounded-full px-2.5 text-[12px] font-semibold transition-colors",
+              aspect === a ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
+            )}
+            data-testid={"carousel-aspect-" + a.replace(":", "x")}
+          >
+            {a}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Предпросмотр готового PNG-слайда в полном качестве с кнопкой скачивания. */
+export function SlidePngPreviewDialog({
+  doc,
+  index,
+  aspect,
+  onClose,
+}: {
+  doc: CarouselDoc;
+  index: number | null;
+  aspect: CarouselAspect;
+  onClose: () => void;
+}) {
+  const [dataUrl, setDataUrl] = useState<string | null>(null);
+  const [fileName, setFileName] = useState("slide.png");
+  const [loading, setLoading] = useState(false);
+  const [err, setErr] = useState(false);
+
+  useEffect(() => {
+    if (index === null) return;
+    let alive = true;
+    setLoading(true);
+    setErr(false);
+    setDataUrl(null);
+    void renderCarouselSlidePngFn({ data: { doc, index, aspect } })
+      .then((res) => {
+        if (!alive) return;
+        if (res?.ok && res.dataUrl) {
+          setDataUrl(res.dataUrl);
+          setFileName(res.fileName);
+        } else {
+          setErr(true);
+        }
+      })
+      .catch(() => {
+        if (alive) setErr(true);
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [doc, index, aspect]);
+
+  if (index === null) return null;
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[92dvh] max-w-[460px] overflow-y-auto p-4" data-testid="carousel-png-preview-dialog">
+        <DialogTitle className="text-[16px] font-semibold">
+          Слайд {index + 1} - PNG ({aspect === "1:1" ? "1080×1080" : "1080×1350"})
+        </DialogTitle>
+        <div className="mt-2 flex min-h-[280px] items-center justify-center overflow-hidden rounded-xl border border-border bg-muted/40">
+          {loading && (
+            <span className="inline-flex items-center gap-2 text-[13px] text-muted-foreground">
+              <Loader2 className="size-4 animate-spin" aria-hidden="true" /> Готовлю PNG...
+            </span>
+          )}
+          {!loading && err && <p className="px-4 text-center text-[13px] text-muted-foreground">Не получилось собрать предпросмотр. Попробуй ещё раз.</p>}
+          {!loading && dataUrl && <img src={dataUrl} alt={"Слайд " + (index + 1)} className="block h-auto max-h-[64dvh] w-full object-contain" />}
+        </div>
+        <div className="mt-3 flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="inline-flex h-10 cursor-pointer items-center justify-center rounded-full border border-border px-4 text-[13px] font-semibold">
+            Закрыть
+          </button>
+          {dataUrl && (
+            <button
+              type="button"
+              onClick={() => {
+                const b64 = dataUrl.split(",")[1] ?? "";
+                triggerDownload(base64ToBlob(b64, "image/png"), fileName);
+              }}
+              className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-foreground px-4 text-[13px] font-semibold text-background"
+            >
+              <Download className="size-4" aria-hidden="true" /> Скачать PNG
+            </button>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 export async function copyText(text: string) {
@@ -399,11 +635,11 @@ export function CarouselViewer({
                 <Pencil className="size-4" aria-hidden="true" /> Редактировать слайд
               </button>
             )}
-            <button type="button" className={btn} onClick={() => void runExport("slide", doc, i, bgs)} data-testid="carousel-viewer-download-slide">
-              <Download className="size-4" aria-hidden="true" /> Скачать слайд
+            <button type="button" className={btn} onClick={() => void runPngExport("slide", doc, i, "4:5", bgs)} data-testid="carousel-viewer-download-slide">
+              <Download className="size-4" aria-hidden="true" /> Скачать PNG
             </button>
-            <button type="button" className={btn} onClick={() => void runExport("archive", doc, 0, bgs)}>
-              <FolderDown className="size-4" aria-hidden="true" /> Скачать архив
+            <button type="button" className={btn} onClick={() => void runPngExport("archive", doc, 0, "4:5", bgs)}>
+              <FolderDown className="size-4" aria-hidden="true" /> Архив PNG
             </button>
             <button type="button" className={btn} onClick={() => void runExport("pdf", doc, 0, bgs)}>
               <FileDown className="size-4" aria-hidden="true" /> Сохранить PDF
