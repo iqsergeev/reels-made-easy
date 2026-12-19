@@ -102,10 +102,11 @@ describe("«Цех» → вкладка «Производство» в «Моё
     for (const kind of ["images", "neural", "carousels"] as const) {
       const button = screen.getByTestId("production-kind-" + kind);
       expect(button).not.toHaveAttribute("data-locked");
+      expect(button).not.toHaveTextContent("Шаблоны");
+      expect(button).not.toHaveAttribute("aria-expanded");
       fireEvent.click(button);
-      expect(screen.getByTestId("production-hub-drawer-" + kind)).toBeInTheDocument();
-      fireEvent.click(screen.getByTestId("production-hub-open-studio-" + kind));
       expect(onPick).toHaveBeenLastCalledWith(kind);
+      expect(screen.queryByTestId("production-hub-drawer-" + kind)).toBeNull();
     }
     expect(screen.getByTestId("production-kind-expert")).toHaveAttribute("data-locked", "true");
     expect(screen.getByTestId("production-kind-waiting")).toHaveTextContent("Ждут проверки: 2");

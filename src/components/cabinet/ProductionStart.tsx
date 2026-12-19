@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ChevronDown, Lock } from "lucide-react";
+import { ArrowLeft, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { useT } from "@/lib/cabinet-i18n";
 import { useLang } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
 import { listGeneratedContent, type GeneratedItem } from "@/lib/content.functions";
 import { isWorkshopProductActive, type WorkshopProduct } from "@/lib/workshop-products";
 import type { ContentModelGroup } from "@/lib/content-models";
@@ -17,7 +16,6 @@ import { isCarouselBackground } from "@/lib/carousel";
 import { Teleprompter } from "./Teleprompter";
 import { ProductionKindLineArt } from "./ProductionKindLineArt";
 import {
-  ProductionHubExpandedDrawer,
   ProductionHubGalleries,
   type HubTemplateKind,
   type ProductionTemplatePick,
@@ -108,16 +106,6 @@ export function ProductionKindsGrid({
   const { lang } = useLang();
   const c = t.myContent;
   const p = t.workshopProducts;
-  const en = lang === "en";
-  const neuralOpen = isProductionKindOpen("neural", legacyAccess, yapingAccess);
-  const [expandedKind, setExpandedKind] = useState<HubTemplateKind | null>(() => (neuralOpen ? "neural" : null));
-
-  useEffect(() => {
-    if (expandedKind && !isProductionKindOpen(expandedKind, legacyAccess, yapingAccess)) {
-      setExpandedKind(null);
-    }
-  }, [expandedKind, legacyAccess, yapingAccess]);
-
   const handleOpenStudio = (kind: HubTemplateKind) => {
     if (isProductionKindOpen(kind, legacyAccess, yapingAccess)) onPick(kind);
     else toast(t.subscriptionPage.launch.later, { id: "workshop-product-locked" });
@@ -194,14 +182,13 @@ export function ProductionKindsGrid({
         })}
       </ul>
 
-      {/* 2. Средний ряд: раскрывающиеся карточки Картинки, Видео с нейросетями, Карусели */}
+      {/* 2. Средний ряд: кликабельные карточки Картинки, Видео с нейросетями, Карусели */}
       <ul
         data-testid="production-kinds-expandable"
         className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-3 lg:mt-3 lg:gap-3"
       >
         {EXPANDABLE_PRODUCTION_KINDS.map((kind) => {
           const open = isProductionKindOpen(kind, legacyAccess, yapingAccess);
-          const expanded = open && expandedKind === kind;
           const info = c.kinds[kind];
           return (
             <li key={kind} className="min-w-0">
@@ -209,25 +196,18 @@ export function ProductionKindsGrid({
                 type="button"
                 data-testid={"production-kind-" + kind}
                 data-locked={open ? undefined : "true"}
-                data-expanded={expanded ? "true" : "false"}
                 title={info.body}
                 aria-description={info.body}
                 aria-disabled={!open || undefined}
-                aria-expanded={open ? expanded : undefined}
                 aria-label={open ? info.title : p.lockedAria(info.title)}
                 onClick={() => {
                   if (!open) {
                     toast(t.subscriptionPage.launch.later, { id: "workshop-product-locked" });
                     return;
                   }
-                  setExpandedKind((prev) => (prev === kind ? null : kind));
+                  onPick(kind);
                 }}
-                className={cn(
-                  "group relative flex size-full min-w-0 cursor-pointer flex-col gap-2 rounded-[22px] border bg-card p-3.5 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                  expanded
-                    ? "border-foreground/50 ring-1 ring-foreground/20"
-                    : "border-border hover:border-foreground/30",
-                )}
+                className="group relative flex size-full min-w-0 cursor-pointer flex-col gap-2 rounded-[22px] border border-border bg-card p-3.5 text-left transition-colors hover:border-foreground/30 hover:bg-muted/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 <span className="flex w-full min-w-0 items-start justify-between gap-2">
                   <span className="block min-w-0 flex-1">
@@ -238,20 +218,6 @@ export function ProductionKindsGrid({
                       {info.body}
                     </span>
                   </span>
-                  {open ? (
-                    <span
-                      className={cn(
-                        "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold transition-colors",
-                        expanded ? "bg-foreground text-background" : "bg-muted text-foreground",
-                      )}
-                    >
-                      <span>{expanded ? (en ? "Hide" : "Открыто") : en ? "Templates" : "Шаблоны"}</span>
-                      <ChevronDown
-                        className={cn("size-3.5 transition-transform", expanded && "rotate-180")}
-                        aria-hidden="true"
-                      />
-                    </span>
-                  ) : null}
                 </span>
                 <span className="relative mt-auto block w-full shrink-0">
                   <ProductionKindLineArt kind={kind} className={TILE_ACCENTS[kind]} />
@@ -267,16 +233,6 @@ export function ProductionKindsGrid({
           );
         })}
       </ul>
-
-      {/* Раскрытая панель быстрых шаблонов прямо под средним рядом */}
-      {expandedKind && isProductionKindOpen(expandedKind, legacyAccess, yapingAccess) ? (
-        <ProductionHubExpandedDrawer
-          activeKind={expandedKind}
-          lang={lang === "en" ? "en" : "ru"}
-          onOpenStudio={handleOpenStudio}
-          onUseTemplate={handleUseTemplate}
-        />
-      ) : null}
 
       {/* 3. Нижний блок: три полноценные витрины шаблонов */}
       <ProductionHubGalleries

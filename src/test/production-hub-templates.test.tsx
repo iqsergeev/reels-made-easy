@@ -80,8 +80,9 @@ describe("Студия -> Контент-завод: экран «Что соз�
       .map((el) => el.getAttribute("data-testid"));
     expect(midIds).toEqual(EXPANDABLE_PRODUCTION_KINDS.map((k) => "production-kind-" + k));
 
-    // По умолчанию раскрыта панель «Видео с нейросетями»
-    expect(screen.getByTestId("production-hub-drawer-neural")).toBeInTheDocument();
+    // Карточки без слова «Шаблоны» и без раскрывающейся панели
+    expect(screen.queryByTestId("production-hub-drawer-neural")).toBeNull();
+    expect(screen.getByTestId("production-kinds-expandable")).not.toHaveTextContent("Шаблоны");
 
     // Уровень 3: все 3 полные галереи шаблонов
     expect(screen.getByTestId("hub-gallery-neural")).toBeInTheDocument();
@@ -89,26 +90,23 @@ describe("Студия -> Контент-завод: экран «Что соз�
     expect(screen.getByTestId("hub-gallery-images")).toBeInTheDocument();
   });
 
-  it("переключает и сворачивает раскрывающуюся панель шаблонов (Видео -> Картинки -> Карусели -> свернуть)", () => {
+  it("клик по карточкам Картинки, Видео с нейросетями и Карусели сразу открывает раздел, без слова «Шаблоны»", () => {
+    const onPick = vi.fn();
     render(
       <LangProvider initialLang="ru" initialSource="saved">
-        <ProductionKindsGrid onPick={vi.fn()} onPickTemplate={vi.fn()} legacyAccess />
+        <ProductionKindsGrid onPick={onPick} onPickTemplate={vi.fn()} legacyAccess />
       </LangProvider>,
     );
-
-    expect(screen.getByTestId("production-hub-drawer-neural")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByTestId("production-kind-images"));
-    expect(screen.queryByTestId("production-hub-drawer-neural")).toBeNull();
-    expect(screen.getByTestId("production-hub-drawer-images")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByTestId("production-kind-carousels"));
-    expect(screen.queryByTestId("production-hub-drawer-images")).toBeNull();
-    expect(screen.getByTestId("production-hub-drawer-carousels")).toBeInTheDocument();
-
-    // Повторный клик сворачивает панель
-    fireEvent.click(screen.getByTestId("production-kind-carousels"));
-    expect(screen.queryByTestId("production-hub-drawer-carousels")).toBeNull();
+    for (const kind of ["images", "neural", "carousels"] as const) {
+      const card = screen.getByTestId("production-kind-" + kind);
+      expect(card.tagName).toBe("BUTTON");
+      expect(card).not.toHaveTextContent("Шаблоны");
+      expect(card).not.toHaveTextContent("Templates");
+      fireEvent.click(card);
+      expect(onPick).toHaveBeenLastCalledWith(kind);
+      expect(screen.queryByTestId("production-hub-drawer-" + kind)).toBeNull();
+    }
+    expect(onPick).toHaveBeenCalledTimes(3);
   });
 
   it("клик «Хочу такое же» на видео, картинках и каруселях передаёт нужный шаблон в onPickTemplate", () => {
@@ -209,7 +207,8 @@ describe("Студия -> Контент-завод: экран «Что соз�
         <ProductionKindsGrid onPick={vi.fn()} onPickTemplate={vi.fn()} legacyAccess />
       </LangProvider>,
     );
-    for (const id of ["hub-slider-drawer", "hub-slider-neural", "hub-slider-carousels", "hub-slider-images"]) {
+    expect(screen.queryByTestId("hub-slider-drawer-scroller")).toBeNull();
+    for (const id of ["hub-slider-neural", "hub-slider-carousels", "hub-slider-images"]) {
       const scroller = screen.getByTestId(id + "-scroller");
       expect(scroller.className).toContain("overflow-x-auto");
       expect(scroller.className).toContain("snap-x");
