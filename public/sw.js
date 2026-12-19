@@ -7,7 +7,7 @@
 var CACHE_VERSION = "v1";
 var CACHE_NAME = "xreels-offline-" + CACHE_VERSION;
 var OFFLINE_URL = "/offline.html";
-var PRECACHE = [OFFLINE_URL, "/favicon.svg"];
+var PRECACHE = [OFFLINE_URL, "/favicon.svg?v=339"];
 
 self.addEventListener("install", function (event) {
   event.waitUntil(

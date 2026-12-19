@@ -1,5 +1,5 @@
-/** Query, чтобы браузеры и iOS забыли старые иконки («Хитрые Reels.») и взяли логотип «xReels.» (сброс кэша v=338). */
-export const FAVICON_VERSION = "338";
+/** Query, чтобы браузеры и iOS забыли старые иконки («Хитрые Reels.») и взяли логотип «xReels.» (сброс кэша v=339, полная надпись xReels.). */
+export const FAVICON_VERSION = "339";
 
 const v = FAVICON_VERSION;
 
