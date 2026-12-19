@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.552",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["Меню профиля: пункт «Модули» убран - раздел остался в боковом меню"],
+      en: ["Profile menu: the «Modules» item is removed - the section stays in the sidebar"],
+    },
+  },
+  {
     version: "1.551",
     date: "2026-12-19",
     bullets: {
