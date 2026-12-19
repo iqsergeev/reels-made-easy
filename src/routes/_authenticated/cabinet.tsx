@@ -3098,7 +3098,6 @@ function CabinetPage() {
                         onSupport={openSupportChat}
                         onBilling={openSubscription}
                         onPartner={openReferral}
-                        onModules={openModulesSection}
                       />
                       </>
                     }
@@ -3112,7 +3111,6 @@ function CabinetPage() {
                         onSupport={openSupportChat}
                         onBilling={openSubscription}
                         onPartner={openReferral}
-                        onModules={openModulesSection}
                       />
                     )}
                   />
