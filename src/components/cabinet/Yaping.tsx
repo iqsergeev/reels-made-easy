@@ -1,12 +1,26 @@
-import { lazy, Suspense, useRef, useState } from "react";
-import { FileText, ScanText, Sparkles } from "lucide-react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { CalendarDays, FileText, ScanText, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLang } from "@/lib/i18n";
 import { speechSeconds } from "@/lib/teleprompter";
 import { prepareYapingScript } from "@/lib/yaping.functions";
+import {
+  readLocalDailyPlan,
+  todayPlanDateKey,
+  writeLocalDailyPlan,
+  type YapingDailyCard,
+} from "@/lib/yaping-daily";
+import {
+  createYapingDailyPlan,
+  loadYapingDailyPlan,
+  replaceYapingDailyCard,
+  reviseYapingDailyCard,
+  saveYapingDailyPlan,
+} from "@/lib/yaping-daily.functions";
+import { YapingDailyPlan } from "./YapingDailyPlan";
 
 /** Последний сценарий живёт только в памяти вкладки: если экран пересоберётся, суфлёр откроется снова. */
-let lastScript: { text: string; id: number } | null = null;
+let lastScript: { text: string; id: number; cardId?: string | null } | null = null;
 export function resetYapingMemory() {
   lastScript = null;
 }
@@ -18,8 +32,10 @@ const copy = {
     title: "Яппинг",
     label: "Сценарий, телесуфлёр и запись",
     headline: "Говори в кадре. Текст на экране.",
-    lead: "xReels напишет сценарий по твоей нише. Читай его с экрана и запиши ролик на фронтальную камеру.",
+    lead: "xReels напишет сценарий по твоей нише или соберёт план на день из 3-5 роликов. Читай с экрана и записывай на фронтальную камеру.",
     start: "Подготовить сценарий",
+    dailyStart: "Сценарий на день",
+    dailyPending: "Собираю план на день…",
     hint: "Без брифа. Видео сохраняется в «Мой контент».",
     another: "Новый сценарий",
     ready: "Сценарий готов",
@@ -36,8 +52,10 @@ const copy = {
     title: "Yapping",
     label: "Script, teleprompter, and recording",
     headline: "Speak to camera. The script is on screen.",
-    lead: "xReels writes a script for your niche. Read it on screen while recording with your front camera.",
+    lead: "xReels writes a script for your niche or builds a daily plan of 3-5 reels. Read on screen and record with your front camera.",
     start: "Write a script",
+    dailyStart: "Daily script plan",
+    dailyPending: "Building daily plan…",
     hint: "No brief. Your video saves to My Content.",
     another: "New script",
     ready: "Your script is ready",
@@ -52,18 +70,63 @@ const copy = {
   },
 } as const;
 
-/** Optional initial text is used in an isolated, local UI fixture, never from the URL. */
-export function Yaping({ initialScript, onOpenContent }: { initialScript?: string | undefined; onOpenContent?: (() => void) | undefined } = {}) {
+/** Optional initialScript / initialDailyPlan are used in isolated local UI fixtures, never from the URL. */
+export function Yaping({
+  initialScript,
+  initialDailyPlan,
+  onOpenContent,
+}: {
+  initialScript?: string | undefined;
+  initialDailyPlan?: YapingDailyCard[] | undefined;
+  onOpenContent?: (() => void) | undefined;
+} = {}) {
   const { lang } = useLang();
   const t = copy[lang];
   const sequence = useRef(0);
   const inFlight = useRef(false);
-  const [script, setScript] = useState<{ text: string; id: number } | null>(
-    () => (initialScript ? { text: initialScript, id: 0 } : lastScript),
+  const dailyInFlight = useRef(false);
+  const recorderAnchorRef = useRef<HTMLDivElement | null>(null);
+  const dateKey = todayPlanDateKey();
+
+  const [script, setScript] = useState<{ text: string; id: number; cardId?: string | null } | null>(
+    () => (initialScript ? { text: initialScript, id: 0, cardId: null } : lastScript),
   );
+  const [dailyCards, setDailyCards] = useState<YapingDailyCard[] | null>(() => {
+    if (initialDailyPlan) return initialDailyPlan;
+    if (initialScript) return null;
+    return readLocalDailyPlan(dateKey);
+  });
   const [pending, setPending] = useState(false);
+  const [dailyPending, setDailyPending] = useState(false);
+  const [busyCardId, setBusyCardId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [recordingBusy, setRecordingBusy] = useState(false);
+
+  useEffect(() => {
+    if (initialDailyPlan || initialScript) return;
+    let cancelled = false;
+    void Promise.resolve(loadYapingDailyPlan({ data: { lang } }))
+      .then((stored) => {
+        if (cancelled || !stored?.cards?.length) return;
+        setDailyCards((prev) => {
+          if (prev && prev.length > 0) return prev;
+          writeLocalDailyPlan(stored.dateKey, stored.cards);
+          return stored.cards;
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [initialDailyPlan, initialScript, lang]);
+
+  function persistCards(next: YapingDailyCard[]) {
+    setDailyCards(next);
+    writeLocalDailyPlan(dateKey, next);
+    if (!initialDailyPlan) {
+      void Promise.resolve(saveYapingDailyPlan({ data: { dateKey, cards: next } })).catch(() => {});
+    }
+  }
 
   async function generate() {
     if (inFlight.current || recordingBusy) return;
@@ -73,11 +136,12 @@ export function Yaping({ initialScript, onOpenContent }: { initialScript?: strin
     try {
       const result = await prepareYapingScript({ data: { lang } });
       if (result.ok) {
-        const next = { text: result.script, id: Date.now() + ++sequence.current };
+        const next = { text: result.script, id: Date.now() + ++sequence.current, cardId: null };
         lastScript = next;
         setScript(next);
+      } else {
+        setMessage(t[result.code]);
       }
-      else setMessage(t[result.code]);
     } catch {
       setMessage(t.failed);
     } finally {
@@ -86,8 +150,94 @@ export function Yaping({ initialScript, onOpenContent }: { initialScript?: strin
     }
   }
 
+  async function generateDaily() {
+    if (dailyInFlight.current || recordingBusy) return;
+    dailyInFlight.current = true;
+    setDailyPending(true);
+    setMessage("");
+    try {
+      const result = await createYapingDailyPlan({ data: { lang } });
+      if (result.ok) {
+        setDailyCards(result.plan.cards);
+        writeLocalDailyPlan(result.plan.dateKey, result.plan.cards);
+      } else {
+        setMessage(t[result.code]);
+      }
+    } catch {
+      setMessage(t.failed);
+    } finally {
+      dailyInFlight.current = false;
+      setDailyPending(false);
+    }
+  }
+
+  function sendCardToPrompter(card: YapingDailyCard) {
+    const next = { text: card.script, id: Date.now() + ++sequence.current, cardId: card.id };
+    lastScript = next;
+    setScript(next);
+    setMessage("");
+    if (typeof window !== "undefined") {
+      window.requestAnimationFrame(() => {
+        recorderAnchorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    }
+  }
+
+  function toggleCardDone(cardId: string) {
+    if (!dailyCards) return;
+    persistCards(dailyCards.map((c) => (c.id === cardId ? { ...c, done: !c.done } : c)));
+  }
+
+  function saveEditedCard(updated: YapingDailyCard) {
+    if (!dailyCards) return;
+    persistCards(dailyCards.map((c) => (c.id === updated.id ? updated : c)));
+    if (script?.cardId === updated.id) {
+      const next = { text: updated.script, id: Date.now() + ++sequence.current, cardId: updated.id };
+      lastScript = next;
+      setScript(next);
+    }
+  }
+
+  async function replaceCard(cardId: string) {
+    if (!dailyCards || busyCardId || recordingBusy) return;
+    setBusyCardId(cardId);
+    setMessage("");
+    try {
+      const excludeTopics = dailyCards.map((c) => c.topic);
+      const result = await replaceYapingDailyCard({ data: { lang, excludeTopics } });
+      if (result.ok) {
+        const replaced = { ...result.card, id: cardId, done: false };
+        persistCards(dailyCards.map((c) => (c.id === cardId ? replaced : c)));
+      } else {
+        setMessage(t[result.code]);
+      }
+    } catch {
+      setMessage(t.failed);
+    } finally {
+      setBusyCardId(null);
+    }
+  }
+
+  async function aiReviseCard(card: YapingDailyCard, instruction: string): Promise<boolean> {
+    if (!dailyCards || recordingBusy) return false;
+    setMessage("");
+    try {
+      const result = await reviseYapingDailyCard({ data: { lang, card, instruction } });
+      if (result.ok) {
+        saveEditedCard(result.card);
+        return true;
+      }
+      setMessage(t[result.code]);
+      return false;
+    } catch {
+      setMessage(t.failed);
+      return false;
+    }
+  }
+
   return (
     <section className="mx-auto grid w-full max-w-[740px] min-w-0 gap-4" aria-label={t.title}>
+      <div ref={recorderAnchorRef} />
       {script ? (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2 px-1">
@@ -103,6 +253,23 @@ export function Yaping({ initialScript, onOpenContent }: { initialScript?: strin
             </summary>
             <p className="whitespace-pre-wrap break-words px-4 pb-4 text-sm leading-relaxed">{script.text}</p>
           </details>
+          <div className="flex flex-wrap gap-2.5">
+            <Button type="button" onClick={() => void generate()} disabled={pending || recordingBusy} variant="outline" className="h-11 flex-1 rounded-full">
+              {pending ? t.pending : t.another}
+            </Button>
+            {!dailyCards && (
+              <Button
+                type="button"
+                onClick={() => void generateDaily()}
+                disabled={dailyPending || recordingBusy}
+                variant="outline"
+                className="h-11 flex-1 rounded-full border-border bg-[#2E2E2E] text-foreground hover:bg-[#3a3a3a]"
+              >
+                <CalendarDays className="size-4" aria-hidden="true" />
+                {dailyPending ? t.dailyPending : t.dailyStart}
+              </Button>
+            )}
+          </div>
         </>
       ) : (
         <div className="rounded-[22px] border border-border bg-card p-5 sm:p-8">
@@ -111,18 +278,51 @@ export function Yaping({ initialScript, onOpenContent }: { initialScript?: strin
           </div>
           <h2 className="mt-4 max-w-[19ch] text-[28px] font-bold leading-[1.07] tracking-tight sm:text-[38px]">{t.headline}</h2>
           <p className="mt-3 max-w-[43ch] text-sm leading-relaxed text-muted-foreground sm:text-base">{t.lead}</p>
-          <Button type="button" onClick={() => void generate()} disabled={pending} className="mt-6 h-12 w-full rounded-full bg-peach text-base font-semibold text-peach-foreground hover:bg-peach hover:brightness-105 sm:w-auto sm:px-6">
-            <Sparkles className="size-4" aria-hidden="true" />{pending ? t.pending : t.start}
-          </Button>
+          <div className="mt-6 flex flex-wrap gap-2.5">
+            <Button
+              type="button"
+              onClick={() => void generate()}
+              disabled={pending || dailyPending}
+              className="h-12 w-full rounded-full bg-peach text-base font-semibold text-peach-foreground hover:bg-peach hover:brightness-105 sm:w-auto sm:px-6"
+            >
+              <Sparkles className="size-4" aria-hidden="true" />{pending ? t.pending : t.start}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void generateDaily()}
+              disabled={dailyPending || pending}
+              className="h-12 w-full rounded-full border-border bg-[#2E2E2E] text-base font-semibold text-foreground hover:bg-[#3a3a3a] sm:w-auto sm:px-6"
+            >
+              <CalendarDays className="size-4" aria-hidden="true" />{dailyPending ? t.dailyPending : t.dailyStart}
+            </Button>
+          </div>
           <p className="mt-3 text-xs text-muted-foreground">{t.hint}</p>
         </div>
       )}
-      {script && (
-        <Button type="button" onClick={() => void generate()} disabled={pending || recordingBusy} variant="outline" className="h-12 w-full rounded-full">
-          {pending ? t.pending : t.another}
-        </Button>
+
+      {message && (
+        <p role="status" className="rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
+          {message}
+        </p>
       )}
-      {message && <p role="status" className="rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">{message}</p>}
+
+      {dailyCards && dailyCards.length > 0 && (
+        <YapingDailyPlan
+          lang={lang}
+          cards={dailyCards}
+          activeCardId={script?.cardId ?? null}
+          busyPlan={dailyPending}
+          busyCardId={busyCardId}
+          disabled={recordingBusy}
+          onRefreshPlan={() => void generateDaily()}
+          onSendToPrompter={sendCardToPrompter}
+          onToggleDone={toggleCardDone}
+          onSaveCard={saveEditedCard}
+          onReplaceCard={(id) => void replaceCard(id)}
+          onAiReviseCard={aiReviseCard}
+        />
+      )}
     </section>
   );
 }
