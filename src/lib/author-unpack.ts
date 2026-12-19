@@ -46,39 +46,78 @@ export type TopicId =
   | "words"
   | "goal";
 
-export type Topic = { id: TopicId; q: string; qEn: string; story?: boolean };
+export type BlogGoal = "commercial" | "personal" | "unknown";
 
-/** Быстрая распаковка: 7 тем, около 5 минут. */
+export type Topic = {
+  id: TopicId;
+  q: string;
+  qEn: string;
+  story?: boolean;
+  /** Вопрос про продажи: при некоммерческой цели блога его пропускаем. */
+  sales?: boolean;
+  qPersonal?: string;
+  qPersonalEn?: string;
+};
+
+const GOAL_QUESTION = {
+  id: "goal" as const,
+  q: "Для чего ты ведёшь блог? Продажи, личный бренд или для себя - самовыражение, близкие, просто в удовольствие. Напиши своими словами.",
+  qEn: "Why do you run your blog? Sales, a personal brand, or for yourself - self-expression, people close to you, just for fun. Write it in your own words.",
+};
+
+/** Подробная распаковка: цель блога, затем остальные темы. Продажи - только если цель коммерческая. */
 export const QUICK_TOPICS: Topic[] = [
+  GOAL_QUESTION,
   {
     id: "who",
     q: "Расскажи о себе, как новому знакомому: чем ты занимаешься, сколько лет уже в этом и как вообще в это пришёл?",
     qEn: "Tell me about yourself like you would a new friend: what do you do, for how many years, and how did you get into it?",
+    qPersonal:
+      "Расскажи о себе, как новому знакомому: чем ты занимаешься, о чём твой блог и как ты вообще начал выкладывать ролики?",
+    qPersonalEn:
+      "Tell me about yourself like you would a new friend: what do you do, what is your blog about, and how did you start posting videos?",
   },
   {
     id: "offer",
     q: "Что ты продаёшь или хочешь продавать через ролики? Услуга, товар, консультация, курс - и сколько это примерно стоит?",
     qEn: "What do you sell or want to sell through your videos? A service, a product, a consultation, a course - and roughly at what price?",
+    sales: true,
   },
   {
     id: "client",
     q: "Кто твой клиент? Сколько ему примерно лет, чем он живёт и в какой момент жизни обычно к тебе приходит?",
     qEn: "Who is your client? Roughly how old, what is their life like, and at what moment do they usually come to you?",
+    qPersonal:
+      "Кто смотрит твои ролики? Сколько им примерно лет, чем они живут и в какой момент обычно открывают твоё видео?",
+    qPersonalEn:
+      "Who watches your videos? Roughly how old are they, what is their life like, and when do they usually open your video?",
   },
   {
     id: "pain",
     q: "С какой проблемой к тебе приходят? Напиши так, как говорит сам клиент - его словами, можно прямо фразу из переписки.",
     qEn: "What problem do people come to you with? Write it the way the client says it - in their words, even a line from a chat.",
+    qPersonal:
+      "Что людям интересно или важно в твоих роликах? Напиши так, как сказал бы сам зритель - его словами.",
+    qPersonalEn:
+      "What do people care about in your videos? Write it the way a viewer would say it - in their words.",
   },
   {
     id: "now_after",
     q: "Как выглядит обычный день клиента сейчас, с этой проблемой? И как он будет выглядеть, когда проблема решится? Нужна простая бытовая картинка: что он видит, делает, говорит.",
     qEn: "What does your client's normal day look like now, with this problem? And once it's solved? Give me an everyday picture: what they see, do, say.",
+    qPersonal:
+      "Как выглядит обычный день человека, который тебя смотрит? И что меняется после твоего ролика? Нужна простая бытовая картинка: что он видит, делает, говорит.",
+    qPersonalEn:
+      "What does a normal day look like for someone who watches you? And what changes after your video? Give me an everyday picture: what they see, do, say.",
   },
   {
     id: "story",
     q: "Вспомни одну историю - свою или клиента, где сначала не получалось. Что пробовали, где ошиблись, какой был самый острый момент и чем всё закончилось?",
     qEn: "Recall one story - yours or a client's - where things didn't work at first. What was tried, where did it go wrong, what was the sharpest moment and how did it end?",
+    qPersonal:
+      "Вспомни одну историю из жизни или блога, где сначала не получалось. Что пробовал, где ошибся, какой был самый острый момент и чем всё закончилось?",
+    qPersonalEn:
+      "Recall one story from life or the blog where things didn't work at first. What did you try, where did it go wrong, what was the sharpest moment and how did it end?",
     story: true,
   },
   {
@@ -100,35 +139,38 @@ export const EXPRESS_FREE_LIMIT = 5;
 export const FULL_UNPACK_NEEDS_PLAN_RU = "Полная база знаний о тебе доступна с подпиской.";
 export const FULL_UNPACK_NEEDS_PLAN_EN = "Full knowledge base about you is available with a subscription.";
 export const EXPRESS_TOPICS: Topic[] = [
+  GOAL_QUESTION,
   {
     id: "who",
     q: "Расскажи коротко: кто ты и чем занимаешься?",
     qEn: "Tell me briefly: who are you and what do you do?",
+    qPersonal: "Расскажи коротко: кто ты, чем занимаешься и о чём твой блог?",
+    qPersonalEn: "Tell me briefly: who are you, what do you do, and what is your blog about?",
   },
   {
     id: "client",
     q: "Для кого твои ролики? Кто твой клиент или зритель?",
     qEn: "Who are your videos for? Who is your client or viewer?",
+    qPersonal: "Для кого твои ролики? Кто твой зритель?",
+    qPersonalEn: "Who are your videos for? Who is your viewer?",
   },
   {
     id: "offer",
     q: "Что ты продаёшь или чем полезен людям? Услуга, товар, курс, консультация - одной-двумя фразами.",
     qEn: "What do you sell or how are you useful to people? A service, a product, a course, a consultation - in a sentence or two.",
+    sales: true,
   },
   {
     id: "pain",
     q: "С какой проблемой к тебе обычно приходят? Напиши так, как это говорит сам клиент.",
     qEn: "What problem do people usually come to you with? Write it the way the client says it.",
+    qPersonal: "Что людям интересно в твоих роликах? Напиши так, как сказал бы сам зритель.",
+    qPersonalEn: "What do people care about in your videos? Write it the way a viewer would say it.",
   },
   {
     id: "voice",
     q: "Какой стиль и тон тебе ближе в роликах - по-дружески, строго, с юмором, дерзко?",
     qEn: "Which style and tone fit your videos best - friendly, strict, funny, bold?",
-  },
-  {
-    id: "goal",
-    q: "Чего ты хочешь от роликов: заявки, продажи, узнаваемость или подписчики?",
-    qEn: "What do you want from your videos: leads, sales, awareness or followers?",
   },
 ];
 
@@ -148,9 +190,18 @@ export function isExpressMode(stage: string | null | undefined, batch: unknown):
   return stage !== "deep" && Array.isArray(batch) && batch.includes(EXPRESS_MARK);
 }
 
-/** Текст вопроса темы: в экспрессе - короткая формулировка, иначе обычная. */
-export function topicQuestion(topic: Topic, lang: "ru" | "en", express: boolean): string {
+/** Текст вопроса темы: в экспрессе - короткая формулировка, иначе обычная. Для некоммерческой цели - формулировка без продаж. */
+export function topicQuestion(
+  topic: Topic,
+  lang: "ru" | "en",
+  express: boolean,
+  goal: BlogGoal = "unknown",
+): string {
   const t = express ? (EXPRESS_TOPICS.find((x) => x.id === topic.id) ?? topic) : topic;
+  if (goal === "personal") {
+    if (lang === "en" && t.qPersonalEn) return t.qPersonalEn;
+    if (lang !== "en" && t.qPersonal) return t.qPersonal;
+  }
   return lang === "en" ? t.qEn : t.q;
 }
 
@@ -166,21 +217,28 @@ export const DEEP_TOPICS: Topic[] = [
     id: "tried",
     q: "Что клиент обычно уже пробовал до тебя, чтобы решить проблему? И почему это не сработало?",
     qEn: "What has your client usually tried before you? And why didn't it work?",
+    qPersonal: "Что зритель обычно уже пробовал сам, пока не нашёл твои ролики? И почему этого не хватило?",
+    qPersonalEn: "What has a viewer usually tried on their own before finding your videos? And why wasn't that enough?",
   },
   {
     id: "fears",
     q: "Чего клиент боится или в чём сомневается, прежде чем купить? Что он говорит, когда тянет с решением?",
     qEn: "What is your client afraid of or unsure about before buying? What do they say when they stall?",
+    sales: true,
   },
   {
     id: "faq",
     q: "Какие вопросы тебе задают чаще всего? Напиши 2-3, как их обычно пишут.",
     qEn: "Which questions do you get asked most often? Write 2-3 the way people usually ask them.",
+    qPersonal: "Какие вопросы тебе пишут зрители чаще всего? Напиши 2-3, как их обычно пишут.",
+    qPersonalEn: "Which questions do viewers send you most often? Write 2-3 the way people usually ask them.",
   },
   {
     id: "results",
     q: "Какие у тебя самые сильные результаты? Цифры, сроки, «было - стало» у клиентов или у тебя.",
     qEn: "What are your strongest results? Numbers, timeframes, before and after - for clients or for you.",
+    qPersonal: "Какие у тебя самые сильные результаты в блоге или в жизни? Цифры, сроки, «было - стало», если они есть.",
+    qPersonalEn: "What are your strongest results in the blog or in life? Numbers, timeframes, before and after, if you have them.",
   },
   {
     id: "myths",
@@ -191,6 +249,10 @@ export const DEEP_TOPICS: Topic[] = [
     id: "story_client",
     q: "Расскажи историю клиента, которой ты гордишься. С чем он пришёл, какой был самый острый момент и чем всё закончилось?",
     qEn: "Tell me a client story you're proud of. What did they come with, what was the sharpest moment and how did it end?",
+    qPersonal:
+      "Расскажи историю из блога или жизни, которой ты гордишься. С чего всё началось, какой был самый острый момент и чем закончилось?",
+    qPersonalEn:
+      "Tell me a story from the blog or from life that you're proud of. How did it start, what was the sharpest moment and how did it end?",
     story: true,
   },
   {
@@ -203,27 +265,35 @@ export const DEEP_TOPICS: Topic[] = [
     id: "why_you",
     q: "Почему клиенты в итоге выбирают тебя, а не другого? Что они сами об этом говорят?",
     qEn: "Why do clients end up choosing you and not someone else? What do they say about it?",
+    qPersonal: "Почему люди остаются смотреть именно тебя, а не другой блог? Что они сами об этом пишут?",
+    qPersonalEn: "Why do people keep watching you and not another blog? What do they write about it?",
   },
   {
     id: "price",
     q: "Что тебе говорят про цену? Вспомни конкретный разговор: кто, что сказал и чем закончилось.",
     qEn: "What do people say about your price? Recall a specific conversation: who said what and how it ended.",
+    sales: true,
   },
   {
     id: "first_client",
     q: "Как ты нашёл своего первого клиента или сделал первую продажу?",
     qEn: "How did you get your first client or make your first sale?",
+    sales: true,
     story: true,
   },
   {
     id: "day",
     q: "Как выглядит твой обычный рабочий день? Что в нём есть такого, чего не видят со стороны?",
     qEn: "What does your normal working day look like? What's in it that people don't see from outside?",
+    qPersonal: "Как выглядит твой обычный день, когда ты снимаешь или выкладываешь ролики? Что в нём есть такого, чего не видят со стороны?",
+    qPersonalEn: "What does your normal day look like when you film or post videos? What's in it that people don't see from outside?",
   },
   {
     id: "dream",
     q: "Какой клиент для тебя идеальный? Опиши одного реального человека, с кем было легко и здорово.",
     qEn: "Who is your ideal client? Describe one real person it was easy and great to work with.",
+    qPersonal: "Какой зритель для тебя идеальный? Опиши одного реального человека, которому твои ролики особенно заходят.",
+    qPersonalEn: "Who is your ideal viewer? Describe one real person your videos especially land with.",
   },
   {
     id: "words",
@@ -234,6 +304,8 @@ export const DEEP_TOPICS: Topic[] = [
     id: "taboo",
     q: "Есть ли ещё темы, клиенты или подробности, которые нельзя показывать в роликах?",
     qEn: "Are there any other topics, clients or details that must never appear in videos?",
+    qPersonal: "Есть ли ещё темы или подробности, которые нельзя показывать в роликах?",
+    qPersonalEn: "Are there any other topics or details that must never appear in videos?",
   },
 ];
 
@@ -307,23 +379,184 @@ export function looksVague(answer: string): boolean {
   return words < 12 && !hasDetail;
 }
 
-export function genericFollowup(topic: Topic, lang: "ru" | "en" = "ru"): string {
-  if (lang === "en")
-    return topic.story
-      ? "Tell me more: what exactly happened at the sharpest moment, who said what, and how did it end?"
-      : "Can you give me one real example? Who it was, where it happened, what they said and how it ended.";
-  return topic.story
-    ? "Расскажи подробнее: что именно случилось в самый острый момент, кто что сказал и чем всё закончилось?"
-    : "А можешь вспомнить один конкретный случай? Кто это был, где, что сказал и чем закончилось.";
+export function refusesSale(answer: string): boolean {
+  const a = answer.toLowerCase().replace(/ё/g, "е");
+  return /не\s+хочу.{0,24}прода|ничего не прода|не\s+прода|без продаж|ничего не предлага|продавать не|нечего прода|don't sell|do not sell|not selling/.test(
+    a,
+  );
+}
+
+/** Цель блога по ответу на первый вопрос. Продажи спрашиваем только при commercial. */
+export function classifyBlogGoal(answer: string): BlogGoal {
+  const a = answer.toLowerCase().replace(/ё/g, "е").replace(/\s+/g, " ").trim();
+  if (!a) return "unknown";
+  if (/^продажи$|^sales$|^для продаж/.test(a)) return "commercial";
+  if (/^личный бренд$|^personal brand$|^для себя$|^for myself$/.test(a)) return "personal";
+  const noSale = refusesSale(a);
+  const sells =
+    /продаж|продаю|продавать|заявк|клиент|услуг|\bкурс|бизнес|заработ|монетиз|\bлид|консультац|товар|заказ|выручк|оффер/.test(
+      a,
+    );
+  if (sells && !noSale) return "commercial";
+  if (
+    noSale ||
+    /для себя|самовыра|хобби|удовольств|для души|родствен|близк|просто так|творчеств|личн\w*\s+бренд|узнаваем|подписчик|personal brand|for myself|self-express/.test(
+      a,
+    )
+  )
+    return "personal";
+  return "unknown";
+}
+
+export function goalFromAnswers(
+  answers: readonly { topic: string; answer: string }[],
+): BlogGoal {
+  for (let i = answers.length - 1; i >= 0; i--) {
+    const row = answers[i]!;
+    if (row.topic === "goal") return classifyBlogGoal(row.answer);
+  }
+  return "unknown";
+}
+
+export function isSalesTopic(id: TopicId): boolean {
+  return id === "offer" || id === "fears" || id === "price" || id === "first_client";
+}
+
+function topicsForGoal(pool: readonly Topic[], goal: BlogGoal): Topic[] {
+  if (goal !== "personal") return [...pool];
+  return pool.filter((t) => !t.sales && !isSalesTopic(t.id));
+}
+
+/** Уточнение по текущей теме, а не общий вопрос «кто это был». */
+export function genericFollowup(
+  topic: Topic,
+  lang: "ru" | "en" = "ru",
+  goal: BlogGoal = "unknown",
+): string {
+  const personal = goal === "personal";
+  if (lang === "en") {
+    if (topic.story)
+      return "Tell me more: what exactly happened at the sharpest moment, who said what, and how did it end?";
+    switch (topic.id) {
+      case "goal":
+        return "Please clarify: do you need the videos for sales, a personal brand, or for yourself?";
+      case "who":
+        return "Tell me a bit more: what do you do, and what do you usually want to talk about in videos?";
+      case "offer":
+        return "If you offer something, what is it and roughly what does it cost? If you don't sell anything, just say so.";
+      case "client":
+        return personal
+          ? "Who usually watches you? Age, what their life is like, and when they open your video?"
+          : "Who usually comes to you? Age, what their life is like, and at what moment?";
+      case "pain":
+        return personal
+          ? "What do viewers usually want from your videos? Write it in their words."
+          : "What problem do people come with? Write it the way the client says it.";
+      case "voice":
+        return "How do you usually talk: friendly, strict, funny or bold?";
+      default:
+        return "Can you say a bit more, in your own words, about this question?";
+    }
+  }
+  if (topic.story)
+    return "Расскажи подробнее: что именно случилось в самый острый момент, кто что сказал и чем всё закончилось?";
+  switch (topic.id) {
+    case "goal":
+      return "Уточни, пожалуйста: ролики нужны для продаж, для личного бренда или для себя?";
+    case "who":
+      return "Расскажи чуть подробнее: чем ты занимаешься и о чём обычно хочешь говорить в роликах?";
+    case "offer":
+      return "Если что-то предлагаешь - что именно и сколько это примерно стоит? Если ничего не продаёшь - так и напиши.";
+    case "client":
+      return personal
+        ? "Кто обычно тебя смотрит? Возраст, чем живут и в какой момент открывают твоё видео?"
+        : "Кто обычно к тебе приходит? Возраст, чем живут и в какой момент?";
+    case "pain":
+      return personal
+        ? "Что зрители обычно хотят от твоих роликов? Напиши их словами."
+        : "С какой проблемой к тебе приходят? Напиши так, как говорит сам клиент.";
+    case "voice":
+      return "Как ты обычно говоришь: по-дружески, строго, с юмором или дерзко?";
+    default:
+      return "Можешь чуть подробнее, своими словами, именно про этот вопрос?";
+  }
+}
+
+/** Ответ уже закрывает тему: отказ от продаж, ясная цель, короткое «кто ты». */
+export function answerLooksComplete(topic: Topic, answer: string): boolean {
+  const a = answer.trim();
+  if (!a) return false;
+  if (topic.id === "offer" && refusesSale(a)) return true;
+  if (topic.id === "goal") return classifyBlogGoal(a) !== "unknown";
+  if ((topic.id === "who" || topic.id === "voice") && (a.length >= 8 || a.split(/\s+/).length >= 2))
+    return true;
+  return !looksVague(a);
+}
+
+/** Уточнение должно быть про текущий вопрос, а не шаблон «кто это был». */
+export function followupFitsTopic(topic: Topic, followup: string): boolean {
+  const f = followup.toLowerCase().replace(/ё/g, "е");
+  if (!f.trim()) return false;
+  const clientish =
+    /кто это был|кто это|конкретный случай|что сказал|чем закончилось|живой пример|who it was|who was it|what they said/.test(
+      f,
+    );
+  if (clientish && !topic.story && topic.id !== "client" && topic.id !== "pain" && topic.id !== "story_client")
+    return false;
+  if (
+    (topic.id === "who" || topic.id === "goal" || topic.id === "voice") &&
+    /что ты прода|сколько стоит|what do you sell|your price/.test(f)
+  )
+    return false;
+  return true;
+}
+
+/**
+ * Нужно ли переспросить и каким текстом.
+ * Ясный ответ и отказ «ничего не продаю» дальше не уточняем.
+ * Чужое уточнение модели (про другого человека или другую тему) отбрасываем.
+ */
+export function pickFollowup(args: {
+  topic: Topic;
+  answer: string;
+  lang: "ru" | "en";
+  allowFollowup: boolean;
+  turn: { enough: boolean; followup: string } | null;
+  goal?: BlogGoal;
+}): string {
+  if (!args.allowFollowup) return "";
+  const cap = LONG_ANSWER * (args.topic.story ? 2 : 1);
+  if (args.answer.length >= cap) return "";
+  if (answerLooksComplete(args.topic, args.answer)) return "";
+  const goal = args.goal ?? "unknown";
+  if (args.turn) {
+    if (args.turn.enough) return "";
+    const f = args.turn.followup.trim();
+    if (f && followupFitsTopic(args.topic, f)) return ensureQuestionMark(f);
+    return ensureQuestionMark(genericFollowup(args.topic, args.lang, goal));
+  }
+  if (looksVague(args.answer))
+    return ensureQuestionMark(genericFollowup(args.topic, args.lang, goal));
+  return "";
 }
 
 /** Темы этапа: экспресс, быстрый (по порядку QUICK_TOPICS) или порция глубокого. */
-function topicPool(stage: "quick" | "deep", batch: readonly string[], limit?: number): Topic[] {
-  if (stage === "quick")
-    return isExpressMode(stage, batch)
-      ? EXPRESS_TOPICS.slice(0, limit && limit > 0 ? limit : EXPRESS_TOPICS.length)
-      : QUICK_TOPICS;
-  return DEEP_TOPICS.filter((t) => batch.includes(t.id));
+function topicPool(
+  stage: "quick" | "deep",
+  batch: readonly string[],
+  limit?: number,
+  goal: BlogGoal = "unknown",
+): Topic[] {
+  if (stage === "quick") {
+    const base = isExpressMode(stage, batch) ? EXPRESS_TOPICS : QUICK_TOPICS;
+    const fitted = topicsForGoal(base, goal);
+    if (isExpressMode(stage, batch) && limit && limit > 0) return fitted.slice(0, limit);
+    return fitted;
+  }
+  return topicsForGoal(
+    DEEP_TOPICS.filter((t) => batch.includes(t.id)),
+    goal,
+  );
 }
 
 /** Следующая тема этапа: быстрый - по порядку QUICK_TOPICS, глубокий - по текущей порции. */
@@ -332,20 +565,23 @@ export function nextTopic(
   topics: Topics,
   batch: readonly string[],
   limit?: number,
+  goal: BlogGoal = "unknown",
 ): Topic | null {
-  const pool = topicPool(stage, batch, limit);
+  const pool = topicPool(stage, batch, limit, goal);
   return pool.find((t) => !topics[t.id] || topics[t.id]?.status === "asked") ?? null;
 }
 
 /** Следующая порция глубокой распаковки: ещё не пройденные темы. */
-export function nextDeepBatch(topics: Topics, size = DEEP_BATCH): TopicId[] {
-  return DEEP_TOPICS.filter((t) => !topics[t.id] || topics[t.id]?.status === "asked")
+export function nextDeepBatch(topics: Topics, size = DEEP_BATCH, goal: BlogGoal = "unknown"): TopicId[] {
+  return topicsForGoal(DEEP_TOPICS, goal)
+    .filter((t) => !topics[t.id] || topics[t.id]?.status === "asked")
     .slice(0, size)
     .map((t) => t.id);
 }
 
-export function deepLeft(topics: Topics): number {
-  return DEEP_TOPICS.filter((t) => !topics[t.id] || topics[t.id]?.status === "asked").length;
+export function deepLeft(topics: Topics, goal: BlogGoal = "unknown"): number {
+  return topicsForGoal(DEEP_TOPICS, goal).filter((t) => !topics[t.id] || topics[t.id]?.status === "asked")
+    .length;
 }
 
 export function stageProgress(
@@ -353,8 +589,9 @@ export function stageProgress(
   topics: Topics,
   batch: readonly string[],
   limit?: number,
+  goal: BlogGoal = "unknown",
 ) {
-  const pool = topicPool(stage, batch, limit);
+  const pool = topicPool(stage, batch, limit, goal);
   const done = pool.filter(
     (t) => topics[t.id]?.status === "done" || topics[t.id]?.status === "skipped",
   ).length;
@@ -1128,7 +1365,7 @@ export type ReplyCheck = "answer" | "not_answer" | "unsure";
 export const TOPIC_ABOUT: Record<TopicId, { ru: string; en: string }> = {
   who: { ru: "тебя и чем ты занимаешься", en: "you and what you do" },
   offer: { ru: "то, что ты продаёшь", en: "what you sell" },
-  client: { ru: "твоего клиента", en: "your client" },
+  client: { ru: "твоего клиента или зрителя", en: "your client or viewer" },
   pain: { ru: "то, с чем к тебе приходят клиенты", en: "the problem clients come to you with" },
   now_after: { ru: "день клиента сейчас и после", en: "your client's day now and after" },
   story: { ru: "одну историю, где сначала не получалось", en: "one story where things didn't work at first" },
@@ -1147,7 +1384,7 @@ export const TOPIC_ABOUT: Record<TopicId, { ru: string; en: string }> = {
   dream: { ru: "твоего идеального клиента", en: "your ideal client" },
   words: { ru: "твои слова и фразы", en: "your words and phrases" },
   taboo: { ru: "темы, которые нельзя показывать", en: "topics you can't show" },
-  goal: { ru: "то, чего ты хочешь от роликов", en: "what you want from your videos" },
+  goal: { ru: "то, для чего ты ведёшь блог", en: "why you run your blog" },
 };
 
 function normReply(s: string): string {

@@ -62,14 +62,21 @@ function profile(): AuthorProfile {
 
 describe("author unpack: interview", () => {
   it("goes through quick topics in order and tracks coverage", () => {
-    expect(QUICK_TOPICS).toHaveLength(7);
-    expect(nextTopic("quick", {}, [])?.id).toBe("who");
-    expect(nextTopic("quick", { who: { status: "done", followups: 0 } }, [])?.id).toBe("offer");
+    expect(QUICK_TOPICS).toHaveLength(8);
+    expect(nextTopic("quick", {}, [])?.id).toBe("goal");
+    expect(nextTopic("quick", { goal: { status: "done", followups: 0 } }, [])?.id).toBe("who");
+    expect(
+      nextTopic(
+        "quick",
+        { goal: { status: "done", followups: 0 }, who: { status: "done", followups: 0 } },
+        [],
+      )?.id,
+    ).toBe("offer");
     const all = Object.fromEntries(
       QUICK_TOPICS.map((t) => [t.id, { status: "done", followups: 0 }]),
     );
     expect(nextTopic("quick", all, [])).toBeNull();
-    expect(stageProgress("quick", all, [])).toEqual({ done: 7, total: 7 });
+    expect(stageProgress("quick", all, [])).toEqual({ done: 8, total: 8 });
   });
   it("deep unpacking comes in batches of 5 until topics run out", () => {
     const b1 = nextDeepBatch({});
@@ -108,26 +115,26 @@ describe("author unpack: interview", () => {
 
 describe("author unpack: express mode (1.273)", () => {
   it("express has 6 short questions, in order, shared topics with the quick one", () => {
-    expect(EXPRESS_TOPICS.map((t) => t.id)).toEqual(["who", "client", "offer", "pain", "voice", "goal"]);
+    expect(EXPRESS_TOPICS.map((t) => t.id)).toEqual(["goal", "who", "client", "offer", "pain", "voice"]);
     const b = [EXPRESS_MARK];
     expect(isExpressMode("quick", b)).toBe(true);
     expect(isExpressMode("deep", b)).toBe(false);
     expect(isExpressMode("quick", [])).toBe(false);
-    expect(nextTopic("quick", {}, b)?.id).toBe("who");
-    expect(nextTopic("quick", { who: { status: "done", followups: 0 } }, b)?.id).toBe("client");
+    expect(nextTopic("quick", {}, b)?.id).toBe("goal");
+    expect(nextTopic("quick", { goal: { status: "done", followups: 0 } }, b)?.id).toBe("who");
     const all = Object.fromEntries(EXPRESS_TOPICS.map((t) => [t.id, { status: "done", followups: 0 }]));
     expect(nextTopic("quick", all, b)).toBeNull();
     expect(stageProgress("quick", all, b)).toEqual({ done: 6, total: 6 });
     for (const t of EXPRESS_TOPICS) expect(t.q).not.toMatch(/—|\bвы\b|\bВы\b/);
   });
-  it("free plan: express stops after 5 questions, the 6th (goal) is for subscribers", () => {
+  it("free plan: express stops after 5 questions, the 6th (voice) is for subscribers", () => {
     const b = [EXPRESS_MARK];
     const five = Object.fromEntries(
       EXPRESS_TOPICS.slice(0, EXPRESS_FREE_LIMIT).map((t) => [t.id, { status: "done", followups: 0 }]),
     );
     expect(EXPRESS_FREE_LIMIT).toBe(5);
     expect(nextTopic("quick", five, b, EXPRESS_FREE_LIMIT)).toBeNull();
-    expect(nextTopic("quick", five, b)?.id).toBe("goal");
+    expect(nextTopic("quick", five, b)?.id).toBe("voice");
     expect(stageProgress("quick", five, b, EXPRESS_FREE_LIMIT)).toEqual({ done: 5, total: 5 });
     expect(stageProgress("quick", five, b)).toEqual({ done: 5, total: 6 });
     expect(FULL_UNPACK_NEEDS_PLAN_RU).not.toMatch(/—/);
@@ -139,11 +146,12 @@ describe("author unpack: express mode (1.273)", () => {
     const parsed = parseTopics(done);
     expect(parsed.goal?.status).toBe("done");
     expect(nextTopic("quick", parsed, [])?.id).toBe("now_after");
-    expect(stageProgress("quick", parsed, [])).toEqual({ done: 5, total: 7 });
+    expect(stageProgress("quick", parsed, [])).toEqual({ done: 6, total: 8 });
   });
   it("question text is the short express wording only in express mode", () => {
     const who = topicById("who")!;
-    expect(topicQuestion(who, "ru", true)).toBe(EXPRESS_TOPICS[0]!.q);
+    expect(topicQuestion(topicById("goal")!, "ru", true)).toBe(EXPRESS_TOPICS[0]!.q);
+    expect(topicQuestion(who, "ru", true)).toBe(EXPRESS_TOPICS[1]!.q);
     expect(topicQuestion(who, "ru", false)).toBe(who.q);
     expect(topicById("goal")).toBeTruthy();
   });
