@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.524",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "Закреплённая панель ввода и кнопка «Отправить» в «Видео с нейросетями» и «Картинках»: поле всегда под рукой при прокрутке шаблонов.",
+      ],
+      en: [
+        "Pinned prompt bar with a Send button in AI Video and Images: the input stays at hand while you scroll templates.",
+      ],
+    },
+  },
+  {
     version: "1.523",
     date: "2026-12-19",
     bullets: {
