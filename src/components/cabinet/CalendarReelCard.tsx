@@ -462,7 +462,7 @@ export function CalendarReelCard({
   return (
     <div
       className={cn(
-        "flex cursor-pointer gap-3 rounded-2xl border p-3",
+        "flex w-full min-w-0 max-w-full cursor-pointer gap-3 overflow-hidden rounded-2xl border p-3",
         published || past ? "border-peach bg-accent" : "border-border bg-card",
       )}
       aria-expanded={open}
@@ -488,8 +488,8 @@ export function CalendarReelCard({
         ) : null}
       </div>
       )}
-      <div className="min-w-0 flex-1 py-0.5">
-        <div className="flex items-center justify-between gap-2">
+      <div className="min-w-0 max-w-full flex-1 overflow-hidden py-0.5">
+        <div className="flex min-w-0 items-center justify-between gap-2">
           <div
             className={cn(
               "text-[13px] font-bold",
@@ -524,7 +524,7 @@ export function CalendarReelCard({
                 <div
                   ref={clampRef}
                   className={cn(
-                    "mt-0.5 whitespace-pre-line text-[12px] leading-snug text-muted-foreground",
+                    "mt-0.5 whitespace-pre-line break-words text-[12px] leading-snug text-muted-foreground [overflow-wrap:anywhere]",
                     !expanded && "line-clamp-3",
                   )}
                 >
@@ -808,7 +808,7 @@ export function CalendarReelCard({
 
 function PublishStateBadge({ label }: { label: string }) {
   return (
-    <span className="inline-flex h-7 max-w-full items-center rounded-full bg-muted px-2.5 text-[11px] font-semibold text-foreground">
+    <span className="inline-flex min-h-7 min-w-0 max-w-full items-center whitespace-normal break-words rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-semibold leading-tight text-foreground">
       {label}
     </span>
   );
@@ -857,7 +857,7 @@ function PlatformPublishStatusList({
   };
   if (!visible.length) return null;
   return (
-    <ul className="mt-1.5 flex flex-col gap-1" onClick={stopBubble}>
+    <ul className="mt-1.5 flex min-w-0 max-w-full flex-col gap-1" onClick={stopBubble}>
       {visible.map((row) => {
         const name =
           row.platform === "instagram"
@@ -882,9 +882,9 @@ function PlatformPublishStatusList({
         return (
           <li
             key={`${row.platform}:${row.accountId ?? ""}`}
-            className="flex min-w-0 flex-wrap items-center gap-1.5 text-[11px] leading-snug"
+            className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 text-[11px] leading-snug"
           >
-            <span className="inline-flex min-w-0 items-center gap-1 font-semibold text-foreground">
+            <span className="inline-flex min-w-0 max-w-full items-center gap-1 font-semibold text-foreground">
               <PlatformIcon platform={row.platform} />
               <span className="min-w-0 truncate">{account ? `@${account.username.replace(/^@/, "")}` : name}</span>
             </span>
@@ -894,7 +894,7 @@ function PlatformPublishStatusList({
                   href={row.postUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex h-6 max-w-full items-center rounded-full bg-muted px-2 text-[10px] font-semibold text-foreground hover:bg-muted/80"
+                  className="inline-flex min-h-6 max-w-full items-center whitespace-normal break-words rounded-full bg-muted px-2 text-[10px] font-semibold text-foreground hover:bg-muted/80"
                 >
                   {chip}
                   <span className="sr-only">, {labels.openPost}</span>
@@ -905,7 +905,7 @@ function PlatformPublishStatusList({
             ) : row.status === "scheduled" || row.status === "publishing" ? (
               <PublishStateBadge label={chip ?? labels.scheduled} />
             ) : (
-              <span className="min-w-0 text-destructive">
+              <span className="min-w-0 max-w-full break-words text-destructive">
                 <span className="inline-flex h-6 items-center rounded-full bg-destructive/10 px-2 text-[10px] font-semibold">
                   {labels.failed}
                 </span>
