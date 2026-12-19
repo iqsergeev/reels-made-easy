@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.578",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "База знаний о тебе в режимах «Быстро» и «Подробно» начинается с трёх вопросов: зачем тебе ролики, какую проблему решаешь и что продаешь и кому",
+        "Третий вопрос задаём всем, даже если ты ничего не продаешь: тогда описываешь портрет зрителя",
+      ],
+      en: [
+        "Knowledge base about you in Quick and Detailed modes now starts with three questions: why you need the videos, what problem you solve, and what you sell and to whom",
+        "The third question is asked even if you do not sell: then you describe the viewer",
+      ],
+    },
+  },
+  {
     version: "1.577",
     date: "2026-12-19",
     bullets: {
