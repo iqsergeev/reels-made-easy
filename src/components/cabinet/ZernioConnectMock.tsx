@@ -719,7 +719,7 @@ function ZernioConnect({
 
   const statusBadge = (
     <span
-      className={`inline-flex min-h-6 shrink-0 items-center gap-1 rounded-full px-2 text-[11px] font-semibold ${
+      className={`inline-flex min-h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 text-[11px] font-semibold ${
         connected
           ? "bg-foreground text-background"
           : "border border-border bg-muted text-muted-foreground dark:bg-background"
@@ -732,18 +732,20 @@ function ZernioConnect({
   );
 
   const head = (
-    <div className="flex min-w-0 items-start gap-3">
-      <span
-        aria-hidden="true"
-        className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-background text-foreground"
-      >
-        <Send className="size-5" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-[16px] font-semibold leading-tight">Zernio</p>
+    <div className="min-w-0">
+      <div className="flex min-w-0 items-center justify-between gap-2" data-testid="module-head-zernio">
+        <span
+          aria-hidden="true"
+          className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-background text-foreground"
+        >
+          <Send className="size-5" />
+        </span>
+        {statusBadge}
+      </div>
+      <div className="mt-3 min-w-0">
+        <p className="break-words text-[16px] font-semibold leading-tight" data-testid="module-name-zernio">Zernio</p>
         <p className="mt-0.5 text-[13px] text-muted-foreground">{c.role}</p>
       </div>
-      {statusBadge}
     </div>
   );
 

@@ -61,7 +61,7 @@ export function ModulesList({
   return (
     <ul
       className={
-        compact ? "grid min-w-0 grid-cols-1 gap-3" : "grid min-w-0 grid-cols-1 gap-3 md:grid-cols-3"
+        compact ? "grid min-w-0 grid-cols-1 gap-3" : "grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3"
       }
       data-testid="modules-list"
     >
@@ -77,25 +77,25 @@ export function ModulesList({
             data-testid={`module-card-${id}`}
             data-module={id}
           >
-            <div className="flex min-w-0 items-start gap-3">
+            <div className="flex min-w-0 items-center justify-between gap-2" data-testid={"module-head-" + id}>
               <span
                 aria-hidden="true"
                 className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-background text-foreground"
               >
                 <Icon className="size-5" />
               </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[16px] font-semibold leading-tight">
-                  {MODULE_NAME[id]}
-                </p>
-                <p className="mt-0.5 text-[13px] text-muted-foreground">{item.role}</p>
-              </div>
               <span
-                className="inline-flex min-h-6 shrink-0 items-center rounded-full border border-border bg-muted px-2 text-[11px] font-semibold text-muted-foreground dark:bg-background"
+                className="inline-flex min-h-6 shrink-0 items-center whitespace-nowrap rounded-full border border-border bg-muted px-2 text-[11px] font-semibold text-muted-foreground dark:bg-background"
                 data-testid={"module-status-" + id}
               >
                 {keys?.[id].connected ? "Подключено" : "Не подключено"}
               </span>
+            </div>
+            <div className="mt-3 min-w-0">
+              <p className="break-words text-[16px] font-semibold leading-tight" data-testid={"module-name-" + id}>
+                {MODULE_NAME[id]}
+              </p>
+              <p className="mt-0.5 text-[13px] text-muted-foreground">{item.role}</p>
             </div>
             <p className="mt-3 text-[14px] leading-snug">{item.text}</p>
             <p
