@@ -21,6 +21,7 @@ import { sanitizeDashes } from "./hook-text";
 import { humanizeRussianText } from "./text-humanizer.server";
 import { okiBlockText, type OkiBlock } from "./oki-gate";
 import { buildPublishedAnswer, buildScheduleAnswer, classifyHelp, generateVoiceHelpText, resolveDay, streamVoiceHelpText, voiceGuideRu } from "./cabinet-help.server";
+import { auditNeedConnect, okiChipGuideAnswer, parseInstagramHandle, stripOkiNextMarkup } from "./oki-next-steps";
 
 const POSTER_BUCKET = "reel-posters";
 const SIGNED_URL_TTL = 3600;
@@ -178,6 +179,17 @@ export async function answerHelp(
   // Справочный шаг не вызывает модель и доступен без подписки и подключённой соцсети.
   const start = data.context.section === "chat" ? startInChatAnswer(data.question, data.context.chatAccount) : null;
   if (start) return { ok: true, intent: "help", answer: start };
+  const chipGuide = data.context.section === "chat" ? okiChipGuideAnswer(data.question, data.context.chatAccount) : null;
+  if (chipGuide) return { ok: true, intent: "help", answer: chipGuide };
+  const handleRaw = data.question.trim();
+  const handle =
+    data.context.section === "chat" && (/^@/.test(handleRaw) || /instagram\.com\//i.test(handleRaw))
+      ? parseInstagramHandle(handleRaw)
+      : null;
+  if (handle && data.context.chatAccount?.platform !== "instagram") {
+    const lang = /[а-яё]/i.test(data.question) ? "ru" : "en";
+    return { ok: true, intent: "help", answer: { kind: "text", text: auditNeedConnect(lang, handle) } };
+  }
   // Свободная беседа в текстовом чате: отвечаем на саму реплику, без состояния публикаций,
   // вызова модели, записи в Память и затрат. Явные «что делать» имеют приоритет выше.
   const smallTalk = !data.voice && data.context.section === "chat" ? okiTextSmallTalk(data.question) : null;
@@ -370,7 +382,7 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 /** Помощник всегда ведёт сам: к ответу - следующее задание по состоянию аккаунта (подложки, ролик, соцсети, график…). */
 async function withTask(userId: string, text: string): Promise<string> {
   const [facts, { nextStep, withNextTask }] = await Promise.all([loadFacts(userId), import("./next-step")]);
-  return withNextTask(text, facts ? nextStep(facts) : null);
+  return withNextTask(stripOkiNextMarkup(text), facts ? nextStep(facts) : null);
 }
 
 
@@ -397,7 +409,7 @@ async function voiceInstructions(userId: string): Promise<string> {
 
 function finalizeVoiceText(question: string, raw: string): string {
   const cleaned = rewriteDirectionToNiche(mentionsProvider(raw) ? ASSISTANT_IDENTITY_RU : raw);
-  const text = humanizeRussianText(cleaned || fallbackHelpText(question));
+  const text = humanizeRussianText(stripOkiNextMarkup(cleaned) || fallbackHelpText(question));
   return capVoiceReply(text);
 }
 

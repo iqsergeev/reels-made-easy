@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.568",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "Под каждым последним ответом OKI появляются чипы следующих шагов: подключить аккаунт, разобрать аккаунт, сделать видео, картинки или карусель",
+        "OKI сам предлагает, что сделать дальше, и берёт работу на себя - простой шаг больше не нужно угадывать",
+      ],
+      en: [
+        "Each latest OKI reply now shows next-step chips: connect an account, analyze the account, make a video, images, or a carousel",
+        "OKI suggests what to do next and takes the work on, so you do not have to guess the next step",
+      ],
+    },
+  },
+  {
     version: "1.567",
     date: "2026-12-19",
     bullets: {
