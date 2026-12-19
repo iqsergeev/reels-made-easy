@@ -376,11 +376,6 @@ export function AccountAnalysis({ load, connect, start, save, onOpenKeys, onSubs
                         ? errorText(data.analysis?.error ?? null)
                         : "Аккаунт подключён, разбора ещё не было."}
                 </p>
-                {data.analysis?.model && (
-                  <p className="mt-0.5 text-[12px] text-muted-foreground" data-testid="analysis-model-note">
-                    Только для владельца: модель {data.analysis.model}{data.analysis.stats.modelFallback ? " (запасная)" : ""}
-                  </p>
-                )}
               </div>
               <Button onClick={run} disabled={busy || inProgress || Boolean(data.analysis?.nextAt) || !data.persistable} className="shrink-0" data-testid="analysis-run">
                 {inProgress ? <RefreshCw className="size-4 animate-spin" aria-hidden="true" /> : hasAnalysis ? <RefreshCw className="size-4" aria-hidden="true" /> : <ScanSearch className="size-4" aria-hidden="true" />}
