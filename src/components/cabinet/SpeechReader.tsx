@@ -362,7 +362,7 @@ export default function SpeechReader({
   return (
     <section className="min-w-0 space-y-4" data-testid="speech-reader">
       <div
-        className="relative isolate h-[38svh] min-h-[260px] max-h-[420px] touch-none select-none overflow-hidden rounded-2xl border border-white/15 bg-[#151515] text-white sm:h-[44svh] sm:max-h-[460px]"
+        className="relative isolate h-[38svh] min-h-[260px] max-h-[420px] touch-none select-none overflow-hidden rounded-2xl [-webkit-text-size-adjust:100%] [text-size-adjust:100%] border border-white/15 bg-[#151515] text-white sm:h-[44svh] sm:max-h-[460px]"
         ref={current}
         tabIndex={-1}
         onWheel={handleWheel}
@@ -423,7 +423,7 @@ export default function SpeechReader({
           <div
             ref={trackRef}
             data-testid="speech-track"
-            className="mx-auto flex w-full max-w-[52ch] flex-col gap-5 px-6 pt-[76px] pb-[260px] text-center will-change-transform sm:px-8 sm:pt-[96px] sm:pb-[320px]"
+            className="mx-auto flex w-full max-w-[52ch] flex-col gap-5 px-6 pt-[76px] pb-[260px] text-center will-change-transform [-webkit-text-size-adjust:100%] [text-size-adjust:100%] sm:px-8 sm:pt-[96px] sm:pb-[320px]"
             
           >
             {cues.map((item, i) => (
@@ -436,12 +436,12 @@ export default function SpeechReader({
                 data-cue-index={i}
                 className={
                   i === index
-                    ? "font-semibold leading-snug text-white transition-opacity duration-200 [overflow-wrap:anywhere]"
+                    ? "font-semibold leading-snug text-white transition-colors duration-200 [overflow-wrap:anywhere]"
                     : i < index
-                      ? "font-medium leading-snug text-white/35 transition-opacity duration-200 [overflow-wrap:anywhere]"
-                      : "font-medium leading-snug text-white/75 transition-opacity duration-200 [overflow-wrap:anywhere]"
+                      ? "font-semibold leading-snug text-white/35 transition-colors duration-200 [overflow-wrap:anywhere]"
+                      : "font-semibold leading-snug text-white/75 transition-colors duration-200 [overflow-wrap:anywhere]"
                 }
-                style={{ fontSize: size }}
+                style={{ fontSize: size, lineHeight: 1.375, WebkitTextSizeAdjust: "100%", textSizeAdjust: "100%" }}
               >
                 {item.text}
               </p>
