@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CreditCard, Lock } from "lucide-react";
+import { CreditCard, LoaderCircle, Lock } from "lucide-react";
 import { SubscriptionUntil } from "./SubscriptionUntil";
 import { useT } from "@/lib/cabinet-i18n";
 import { SUBSCRIPTION_ANCHOR } from "@/lib/profile-sections";
@@ -60,19 +60,19 @@ export function SubscriptionScreen(p: SubscriptionScreenProps) {
             <p className="mt-3 text-sm text-muted-foreground">{c.existingBilling}</p>
           </div>
         )}
-        <LaunchSubscriptions active={active} />
+        <LaunchSubscriptions active={active} email={p.email} />
       </section>
     </div>
   );
 }
 
-function LaunchSubscriptions({ active }: { active: boolean }) {
+function LaunchSubscriptions({ active, email }: { active: boolean; email: string | null }) {
   const t = useT();
   const { lang } = useLang();
   const c = t.subscriptionPage.launch;
-  const [offers, setOffers] = useState<{ backings: string | null; full: string | null } | null>(
-    null,
-  );
+  const [offers, setOffers] = useState<{ backings: boolean; full: boolean } | null>(null);
+  const [busy, setBusy] = useState<"backings" | "full" | null>(null);
+  const [error, setError] = useState("");
   useEffect(() => {
     let current = true;
     if (!active && lang === "ru")
@@ -86,35 +86,62 @@ function LaunchSubscriptions({ active }: { active: boolean }) {
       current = false;
     };
   }, [active, lang]);
-  const links = !active && lang === "ru" ? offers : null;
-  const selling = links?.backings || links?.full;
+  const plans = !active && lang === "ru" ? offers : null;
+  const selling = Boolean(plans?.backings || plans?.full);
+
+  async function checkout(plan: "backings" | "full") {
+    if (busy) return;
+    if (!email) {
+      setError(t.paywall.errEmail);
+      return;
+    }
+    setError("");
+    setBusy(plan);
+    try {
+      const api = await import("@/lib/manual-plans.functions");
+      const result = await api.createManualPlanInvoice({
+        data: { plan, origin: window.location.origin },
+      });
+      if (result.ok && result.paymentUrl) {
+        window.location.href = result.paymentUrl;
+        return;
+      }
+      setError(t.serverError(result.ok ? c.checkoutFailed : result.error));
+    } catch {
+      setError(c.checkoutFailed);
+    }
+    setBusy(null);
+  }
+
   return (
     <section data-testid="launch-subscriptions" aria-label={c.title} className="mb-8 max-w-[720px]">
       <h3 className="text-[20px] font-semibold">{c.title}</h3>
       <p className="mt-1 text-sm text-muted-foreground">
-        {selling
-          ? "Подписка продлевается автоматически каждый месяц. Укажи почту от кабинета xReels. После оплаты доступ открывается сам."
-          : active
-            ? null
-            : c.pending}
+        {selling ? c.selling : active ? null : c.pending}
       </p>
       <div className="mt-4 grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2">
         {(["backings", "full"] as const).map((id) => (
           <article
             key={id}
             data-testid={"launch-plan-" + id}
-            className={"min-w-0 rounded-xl border bg-card p-4 sm:p-5 " + (id === "backings" ? "border-emerald-500 ring-1 ring-emerald-500/40 shadow-sm" : "border-border")}
+            className={
+              "min-w-0 rounded-xl border bg-card p-4 sm:p-5 " +
+              (id === "backings" ? "border-foreground" : "border-border")
+            }
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <h4 className="text-[16px] font-semibold">{c[id]}</h4>
                 {id === "backings" && (
-                  <span data-testid="best-seller-badge" className="inline-flex items-center rounded-full bg-emerald-600 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white">
+                  <span
+                    data-testid="best-seller-badge"
+                    className="inline-flex items-center rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-foreground"
+                  >
                     {c.bestSeller}
                   </span>
                 )}
               </div>
-              {!active && !links?.[id] && (id === "full" || selling) && (
+              {!active && !plans?.[id] && (id === "full" || selling) && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2 py-1 text-xs font-medium">
                   <Lock className="size-3" aria-hidden="true" />
                   {c.later}
@@ -146,19 +173,26 @@ function LaunchSubscriptions({ active }: { active: boolean }) {
                 <li key={item}>{item}</li>
               ))}
             </ul>
-            {links?.[id] && (
-              <a
-                href={links[id] ?? undefined}
-                rel="noopener noreferrer"
-                target="_blank"
-                className="mt-4 block w-full rounded-xl bg-foreground px-4 py-3 text-center text-background"
+            {plans?.[id] && (
+              <button
+                type="button"
+                data-testid={"launch-checkout-" + id}
+                disabled={busy !== null}
+                onClick={() => void checkout(id)}
+                className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-foreground px-4 py-3 text-center text-background disabled:opacity-60"
               >
-                Оформить за {LAUNCH_SUBSCRIPTION_RUB[id]}/мес
-              </a>
+                {busy === id && <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />}
+                {busy === id ? t.paywall.opening : c.checkout(LAUNCH_SUBSCRIPTION_RUB[id])}
+              </button>
             )}
           </article>
         ))}
       </div>
+      {error && (
+        <p role="alert" data-testid="launch-checkout-error" className="mt-4 text-sm text-destructive">
+          {error}
+        </p>
+      )}
     </section>
   );
 }

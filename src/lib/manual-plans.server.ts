@@ -1,8 +1,72 @@
 import { z } from "zod";
+import { createLavaInvoiceRequest } from "./lava-invoice.server";
 import type { LavaOfferInfo } from "./lava-offer-info.server";
 
 export const names = { backings: "xReels - Базовый", full: "xReels - Полный доступ" };
-export function manualPlanLinks(items: LavaOfferInfo[], env: Record<string, string | undefined>) {
+export type ManualPlan = keyof typeof names;
+export const MANUAL_PLAN_PRICE_RUB = { backings: 1690, full: 4990 } as const;
+
+const UNAVAILABLE = "Оплата временно недоступна";
+const FAILED = "Не удалось создать оплату, попробуй ещё раз";
+const NO_EMAIL = "Не видим почту аккаунта. Обнови страницу и попробуй ещё раз.";
+const ALREADY_ACTIVE = "Подписка уже активна";
+
+export type ManualPlanAvailability = { backings: boolean; full: boolean };
+
+export function paymentReturnOrigin(origin: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(origin);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:") return null;
+  const host = url.hostname.toLowerCase();
+  if (host === "xreels.fun" || host.endsWith(".xreels.fun") || host === "www.xreels.one") {
+    return "https://xreels.one";
+  }
+  return url.origin;
+}
+
+export function manualPlanOfferId(
+  plan: ManualPlan,
+  env: Record<string, string | undefined>,
+): string | null {
+  const basic = env["LAVA_BACKINGS_OFFER_ID"];
+  const full = env["LAVA_FULL_OFFER_ID"];
+  if (basic === full) return null;
+  const id = plan === "backings" ? basic : full;
+  return z.string().uuid().safeParse(id).success ? id! : null;
+}
+
+function offerReady(
+  items: LavaOfferInfo[],
+  product: string,
+  plan: ManualPlan,
+  id: string | undefined,
+  amount: number,
+) {
+  const matches = items.filter(
+    (o) =>
+      o.productId === product &&
+      o.offerId === id &&
+      o.productType === "SUBSCRIPTION" &&
+      o.offerName?.trim() === names[plan],
+  );
+  const prices = matches[0]?.prices.filter((p) => p.currency === "RUB");
+  return (
+    matches.length === 1 &&
+    prices?.length === 1 &&
+    prices[0]?.periodicity === "MONTHLY" &&
+    prices[0].amount === amount
+  );
+}
+
+/** Какие тарифы можно продавать: оффер, цена и месячная подписка совпали с каталогом. */
+export function manualPlanAvailability(
+  items: LavaOfferInfo[],
+  env: Record<string, string | undefined>,
+): ManualPlanAvailability | null {
   const product = env["LAVA_MANUAL_PRODUCT_ID"];
   const basic = env["LAVA_BACKINGS_OFFER_ID"],
     full = env["LAVA_FULL_OFFER_ID"];
@@ -13,21 +77,66 @@ export function manualPlanLinks(items: LavaOfferInfo[], env: Record<string, stri
     ![product, basic, full].every((id) => z.string().uuid().safeParse(id).success)
   )
     return null;
-  function link(tier: keyof typeof names, id: string | undefined, amount: number) {
-    const matches = items.filter(
-      (o) =>
-        o.productId === product &&
-        o.offerId === id &&
-        o.productType === "SUBSCRIPTION" &&
-        o.offerName?.trim() === names[tier],
-    );
-    const prices = matches[0]?.prices.filter((p) => p.currency === "RUB");
-    return matches.length === 1 &&
-      prices?.length === 1 &&
-      prices[0]?.periodicity === "MONTHLY" &&
-      prices[0].amount === amount
-      ? "https://app.lava.top/products/" + product + "/" + id
-      : null;
+  return {
+    backings: offerReady(items, product!, "backings", basic, MANUAL_PLAN_PRICE_RUB.backings),
+    full: offerReady(items, product!, "full", full, MANUAL_PLAN_PRICE_RUB.full),
+  };
+}
+
+export function invoiceReturnUrls(origin: string) {
+  const site = paymentReturnOrigin(origin);
+  if (!site) return {};
+  return {
+    successful_return_url: `${site}/cabinet?section=billing&payment=success`,
+    failure_return_url: `${site}/cabinet?section=billing&payment=failed`,
+    cancel_return_url: `${site}/cabinet?section=billing`,
+  };
+}
+
+type CheckoutDeps = {
+  env?: Record<string, string | undefined>;
+  loadOffers?: (apiKey: string, product: string) => Promise<LavaOfferInfo[]>;
+  createInvoice?: typeof createLavaInvoiceRequest;
+};
+
+export async function startManualPlanCheckout(
+  input: {
+    plan: ManualPlan;
+    origin: string;
+    email: string | null | undefined;
+    expiresAt: string | null | undefined;
+  },
+  deps: CheckoutDeps = {},
+): Promise<{ ok: true; paymentUrl: string } | { ok: false; error: string }> {
+  const env = deps.env ?? process.env;
+  const apiKey = env["LAVA_API_KEY"];
+  const product = env["LAVA_MANUAL_PRODUCT_ID"];
+  if (!apiKey || !product || env["LAVA_MANUAL_SALES"] !== "1") return { ok: false, error: UNAVAILABLE };
+  const email = input.email?.trim() ?? "";
+  if (!z.string().email().max(255).safeParse(email).success) return { ok: false, error: NO_EMAIL };
+  if (input.expiresAt && Date.parse(input.expiresAt) > Date.now()) {
+    return { ok: false, error: ALREADY_ACTIVE };
   }
-  return { backings: link("backings", basic, 1690), full: link("full", full, 4990) };
+  const offerId = manualPlanOfferId(input.plan, env);
+  if (!offerId) return { ok: false, error: UNAVAILABLE };
+  const loadOffers = deps.loadOffers ?? (await import("./lava-offer-info.server")).loadLavaOffers;
+  let available: ManualPlanAvailability | null = null;
+  try {
+    available = manualPlanAvailability(await loadOffers(apiKey, product), env);
+  } catch {
+    return { ok: false, error: FAILED };
+  }
+  if (!available?.[input.plan]) return { ok: false, error: UNAVAILABLE };
+  const createInvoice = deps.createInvoice ?? createLavaInvoiceRequest;
+  const result = await createInvoice(apiKey, {
+    email,
+    offerId,
+    currency: "RUB",
+    periodicity: "MONTHLY",
+    buyerLanguage: "RU",
+    fullName: email.split("@")[0] || "Клиент",
+    ...invoiceReturnUrls(input.origin),
+  });
+  if (!result.ok || !result.paymentUrl) return { ok: false, error: result.ok ? FAILED : result.error };
+  return { ok: true, paymentUrl: result.paymentUrl };
 }
