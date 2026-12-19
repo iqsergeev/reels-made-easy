@@ -103,17 +103,16 @@ export function AccountSettings({
           {onOpenSupport ? (
             <Button
               type="button"
-              variant="hero"
               size="lg"
               onClick={onOpenSupport}
               data-testid="account-open-support-chat"
-              className={`sm:w-auto ${cabinetCtaLgClass}`}
+              className={`sm:w-auto ${cabinetCtaLgClass} rounded-full bg-primary text-primary-foreground hover:opacity-90`}
             >
               <MessageCircle aria-hidden="true" />
               {t.settings.supportOpenChat}
             </Button>
           ) : null}
-          <Button asChild variant={onOpenSupport ? "outline" : "hero"} size="lg" className={`sm:w-auto ${cabinetCtaLgClass}`}>
+          <Button asChild variant="outline" size="lg" className={`sm:w-auto ${cabinetCtaLgClass} rounded-full border-border bg-card text-foreground hover:bg-muted`}>
             <a href={SUPPORT_TELEGRAM_URL} target="_blank" rel="noopener noreferrer">
               <MessageCircle aria-hidden="true" />
               {t.settings.supportButton}
