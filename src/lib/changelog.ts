@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.535",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "В «Каруселях» появилась галерея из 8 стилей оформления: Журнал, Швейцарская сетка, Светлый минимализм, Нуар, Океан-градиент, Фото-история, Крупный плакат и Бенто-разбор",
+        "Слайды каруселей рендерятся в высоком качестве PNG (1080×1350 и 1080×1080) - выбирай стиль и скачивай готовые слайды",
+      ],
+      en: [
+        "Added a gallery of 8 curated carousel styles: Editorial, Swiss Grid, Minimal Light, Noir, Ocean Gradient, Photo Story, Bold Poster, and Bento",
+        "Carousel slides render to crisp PNG (1080×1350 and 1080×1080) - pick a style and download ready-to-post slides",
+      ],
+    },
+  },
+  {
     version: "1.534",
     date: "2026-12-19",
     bullets: {
