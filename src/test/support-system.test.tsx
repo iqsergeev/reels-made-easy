@@ -15,11 +15,18 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 
 import {
+  SUPPORT_ATTACHMENT_MAX_BYTES,
   SUPPORT_START_REPLY,
+  formatTicketNumber,
+  normalizeSupportCategory,
+  normalizeTicketStatus,
   parseSupportClassification,
+  sanitizeSupportAttachments,
   sanitizeSupportText,
+  validateSupportAttachmentMeta,
 } from "@/lib/support";
 import {
+  detectImageMimeFromBytes,
   escalateBugWebhook,
   signBugWebhookHeader,
   verifyTelegramSecretToken,
@@ -45,7 +52,7 @@ function walkTsFiles(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-describe("support HMAC webhook signature & telegram secret", () => {
+describe("support HMAC webhook signature, attachments payload & telegram secret", () => {
   it("computes X-XReels-Signature as t=<ts>,v1=<hex_hmac_sha256(secret, t + '.' + rawBody)>", () => {
     const secret = "test_secret_key_123";
     const body = JSON.stringify({ summary: "Ошибка рендера", severity: "high" });
@@ -63,7 +70,7 @@ describe("support HMAC webhook signature & telegram secret", () => {
     expect(verifyTelegramSecretToken(null, "abc123")).toBe(false);
   });
 
-  it("escalateBugWebhook sends signed POST and does not throw on failure", async () => {
+  it("escalateBugWebhook sends signed POST with full ticket context & attachments", async () => {
     const calls: Array<{ url: string; init: RequestInit }> = [];
     const okFetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
       calls.push({ url: String(url), init: init ?? {} });
@@ -72,15 +79,32 @@ describe("support HMAC webhook signature & telegram secret", () => {
 
     const ok = await escalateBugWebhook(
       {
+        event: "objective_bug",
         ticketId: "t-1",
+        ticketNumber: 104,
+        status: "in_progress",
+        category: "bug",
         source: "cabinet",
         userId: "u-1",
+        userEmail: "user@example.test",
         telegramChatId: null,
         telegramUsername: null,
         severity: "high",
         summary: "Не грузится видео",
         userMessage: "Ошибка 500 при загрузке ролика",
         assistantReply: "Передал команде",
+        attachments: [
+          {
+            id: "att-1",
+            url: "https://storage.example.test/signed/screen.png",
+            name: "screen.png",
+            mimeType: "image/png",
+            sizeBytes: 42000,
+          },
+        ],
+        history: [{ role: "user", content: "Привет", attachmentsCount: 0 }],
+        page: "/cabinet?section=content-factory",
+        appVersion: "1.548",
         createdAt: "2026-12-19T07:00:00Z",
       },
       { url: "https://example.test/hook", secret: "wh_sec", fetchImpl: okFetch },
@@ -89,6 +113,13 @@ describe("support HMAC webhook signature & telegram secret", () => {
     expect(calls).toHaveLength(1);
     const headers = calls[0]!.init.headers as Record<string, string>;
     expect(headers["X-XReels-Signature"]).toMatch(/^t=\d+,v1=[a-f0-9]{64}$/);
+
+    const sentBody = JSON.parse(String(calls[0]!.init.body)) as Record<string, unknown>;
+    expect(sentBody["ticketNumber"]).toBe(104);
+    expect(sentBody["status"]).toBe("in_progress");
+    expect(sentBody["category"]).toBe("bug");
+    expect(sentBody["userEmail"]).toBe("user@example.test");
+    expect(sentBody["attachments"]).toHaveLength(1);
 
     const failFetch = vi.fn(async () => {
       throw new Error("network down");
@@ -109,6 +140,62 @@ describe("support HMAC webhook signature & telegram secret", () => {
       { url: "https://example.test/hook", secret: "wh_sec", fetchImpl: failFetch },
     );
     expect(failed).toBe(false);
+  });
+});
+
+describe("support attachments validation, magic bytes & ticket helpers", () => {
+  it("validates allowed MIME types and 5 MB size limit", () => {
+    expect(validateSupportAttachmentMeta({ mimeType: "image/png", sizeBytes: 1024 })).toEqual({ ok: true });
+    expect(validateSupportAttachmentMeta({ mimeType: "image/jpeg", sizeBytes: 2048 })).toEqual({ ok: true });
+    expect(validateSupportAttachmentMeta({ mimeType: "image/webp", sizeBytes: 4096 })).toEqual({ ok: true });
+    expect(validateSupportAttachmentMeta({ mimeType: "image/svg+xml", sizeBytes: 100 })).toEqual({
+      ok: false,
+      error: "invalid_type",
+    });
+    expect(validateSupportAttachmentMeta({ mimeType: "image/png", sizeBytes: 0 })).toEqual({
+      ok: false,
+      error: "empty_file",
+    });
+    expect(
+      validateSupportAttachmentMeta({ mimeType: "image/png", sizeBytes: SUPPORT_ATTACHMENT_MAX_BYTES + 1 }),
+    ).toEqual({
+      ok: false,
+      error: "too_large",
+    });
+  });
+
+  it("detects PNG, JPEG, WebP magic bytes and rejects non-images", () => {
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+    const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    const webp = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]);
+    const txt = new TextEncoder().encode("<html>not an image</html>");
+
+    expect(detectImageMimeFromBytes(png)).toBe("image/png");
+    expect(detectImageMimeFromBytes(jpg)).toBe("image/jpeg");
+    expect(detectImageMimeFromBytes(webp)).toBe("image/webp");
+    expect(detectImageMimeFromBytes(txt)).toBeNull();
+  });
+
+  it("sanitizes attachments list: max 3 items and blocks unsafe URLs", () => {
+    const clean = sanitizeSupportAttachments([
+      { id: "1", url: "https://cdn.example.test/1.png", name: "1.png", mimeType: "image/png", sizeBytes: 100 },
+      { id: "bad", url: "javascript:alert(1)", name: "xss.png", mimeType: "image/png", sizeBytes: 100 },
+      { id: "2", url: "https://cdn.example.test/2.jpg", name: "2.jpg", mimeType: "image/jpeg", sizeBytes: 200 },
+      { id: "3", url: "https://cdn.example.test/3.webp", name: "3.webp", mimeType: "image/webp", sizeBytes: 300 },
+      { id: "4", url: "https://cdn.example.test/4.png", name: "4.png", mimeType: "image/png", sizeBytes: 400 },
+    ]);
+    expect(clean.map((a) => a.id)).toEqual(["1", "2", "3"]);
+  });
+
+  it("normalizes ticket statuses, categories and formats ticket numbers", () => {
+    expect(formatTicketNumber(101)).toBe("#101");
+    expect(formatTicketNumber(null)).toBe("#---");
+    expect(normalizeTicketStatus("open")).toBe("new");
+    expect(normalizeTicketStatus("escalated")).toBe("in_progress");
+    expect(normalizeTicketStatus("resolved")).toBe("resolved");
+    expect(normalizeTicketStatus("closed")).toBe("closed");
+    expect(normalizeSupportCategory("feedback")).toBe("suggestion");
+    expect(normalizeSupportCategory("bug")).toBe("bug");
   });
 });
 
@@ -137,7 +224,7 @@ describe("support classifier parser & copy rules", () => {
         isObjectiveBug: false,
         severity: "low",
         summary: "Где кнопка создания карусели",
-        reply: "Открой раздел «Студия» — вкладка «Контент-завод». OpenAI и Zernio тут не при чём.",
+        reply: "Открой раздел «Контент-завод». OpenAI и Zernio тут не при чём.",
       }),
     );
     expect(res.kind).toBe("question");
@@ -162,91 +249,181 @@ describe("support classifier parser & copy rules", () => {
   });
 });
 
-describe("SupportChatSheet UI", () => {
-  it("renders quick chips, telegram button to @xReels_support_bot, and escalated badge", async () => {
+describe("SupportChatSheet UI (tickets + screenshots + monochrome)", () => {
+  it("renders tickets list with numbers, categories, statuses and uses strict monochrome tokens", () => {
     render(
       <LangProvider initialLang="ru" initialSource="saved">
         <SupportChatSheet
           open
           onClose={() => undefined}
-          initialMessages={[
+          initialView="tickets"
+          initialTickets={[
             {
-              id: "m1",
-              role: "user",
+              id: "tk-104",
+              ticketNumber: 104,
               kind: "bug",
-              content: "При экспорте карусели вылетает ошибка 500",
+              status: "in_progress",
+              severity: "high",
+              summary: "При экспорте карусели вылетает ошибка 500",
               isObjectiveBug: true,
-              escalated: true,
+              messageCount: 2,
+              attachmentCount: 1,
+              lastMessagePreview: "Передал команде на исправление",
               createdAt: "2026-12-19T07:00:00Z",
+              updatedAt: "2026-12-19T07:05:00Z",
             },
             {
-              id: "m2",
-              role: "assistant",
-              kind: "bug",
-              content: "Понял тебя - это технический сбой, уже передал команде на исправление!",
-              isObjectiveBug: true,
-              escalated: true,
-              createdAt: "2026-12-19T07:00:01Z",
+              id: "tk-103",
+              ticketNumber: 103,
+              kind: "suggestion",
+              status: "resolved",
+              severity: "low",
+              summary: "Добавить экспорт медиаплана на неделю",
+              isObjectiveBug: false,
+              messageCount: 3,
+              attachmentCount: 0,
+              lastMessagePreview: "Готово!",
+              createdAt: "2026-12-18T18:00:00Z",
+              updatedAt: "2026-12-19T06:00:00Z",
             },
           ]}
         />
       </LangProvider>,
     );
 
-    expect(screen.getByTestId("support-chip-question")).toHaveTextContent("Задать вопрос");
-    expect(screen.getByTestId("support-chip-feedback")).toHaveTextContent("Оставить отзыв");
-    expect(screen.getByTestId("support-chip-bug")).toHaveTextContent("Сообщить о баге");
-    expect(screen.getByTestId("support-escalated-badge")).toHaveTextContent("Передано команде");
+    expect(screen.getByTestId("support-tab-tickets")).toHaveTextContent("Мои тикеты");
+    expect(screen.getByTestId("support-tab-new")).toHaveTextContent("Новый тикет");
+    expect(screen.getByTestId("support-ticket-row-tk-104")).toHaveTextContent("#104");
+    expect(screen.getByTestId("support-ticket-row-tk-104")).toHaveTextContent("Баг");
+    expect(screen.getByTestId("support-ticket-row-tk-104")).toHaveTextContent("В работе");
+    expect(screen.getByTestId("support-ticket-row-tk-103")).toHaveTextContent("#103");
+    expect(screen.getByTestId("support-ticket-row-tk-103")).toHaveTextContent("Предложение");
+    expect(screen.getByTestId("support-ticket-row-tk-103")).toHaveTextContent("Решён");
+
     const tgLink = screen.getByTestId("support-chat-telegram-link");
     expect(tgLink).toHaveAttribute("href", "https://t.me/xReels_support_bot");
 
-    // Verify no purple or yellow colors in SupportChatSheet.tsx
-    const sheetSrc = readFileSync(join(__dirname, "../components/cabinet/SupportChatSheet.tsx"), "utf8");
-    expect(sheetSrc).not.toMatch(/purple|violet|indigo|fuchsia|yellow|amber|emerald|green|teal|lime/i);
+    // Verify strict monochrome: zero non-monochrome Tailwind colors and zero hardcoded hexes
+    const sheetSrc = readFileSync(
+      join(__dirname, "../components/cabinet/SupportChatSheet.tsx"),
+      "utf8",
+    );
+    expect(sheetSrc).not.toMatch(/purple|violet|indigo|fuchsia|yellow|amber|emerald|green|teal|lime|orange|cyan|pink|rose|blue/i);
+    expect(sheetSrc).not.toMatch(/#[0-9a-fA-F]{3,6}\b/);
   });
 
-  it("sends a message to POST /api/support/messages and renders the AI reply", async () => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({
-          ok: true,
-          userMessage: {
-            id: "u1",
-            role: "user",
-            kind: "question",
-            content: "Где найти шаблоны каруселей?",
-            isObjectiveBug: false,
-            escalated: false,
-            createdAt: "2026-12-19T07:01:00Z",
-          },
-          assistantMessage: {
-            id: "a1",
-            role: "assistant",
-            kind: "question",
-            content: "Открой «Студия» -> «Контент-завод» - там есть витрина каруселей.",
-            isObjectiveBug: false,
-            escalated: false,
-            createdAt: "2026-12-19T07:01:01Z",
-          },
-          escalated: false,
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } },
-      ),
-    );
+  it("uploads a screenshot, shows preview, sends ticket with attachment and opens lightbox", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            ok: true,
+            attachment: {
+              id: "att-105",
+              url: "https://storage.example.test/signed/bug.png",
+              storagePath: "u1/support/bug.png",
+              name: "bug.png",
+              mimeType: "image/png",
+              sizeBytes: 1234,
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            ok: true,
+            ticketId: "tk-105",
+            ticketNumber: 105,
+            ticketStatus: "in_progress",
+            ticket: {
+              id: "tk-105",
+              ticketNumber: 105,
+              kind: "bug",
+              status: "in_progress",
+              severity: "high",
+              summary: "Не грузится превью",
+              isObjectiveBug: true,
+              messageCount: 2,
+              attachmentCount: 1,
+              lastMessagePreview: "Тикет #105 передан команде",
+              createdAt: "2026-12-19T07:10:00Z",
+              updatedAt: "2026-12-19T07:10:01Z",
+            },
+            userMessage: {
+              id: "u1",
+              ticketId: "tk-105",
+              role: "user",
+              kind: "bug",
+              content: "Не грузится превью на мобилке",
+              isObjectiveBug: true,
+              escalated: true,
+              attachments: [
+                {
+                  id: "att-105",
+                  url: "https://storage.example.test/signed/bug.png",
+                  name: "bug.png",
+                  mimeType: "image/png",
+                  sizeBytes: 1234,
+                },
+              ],
+              createdAt: "2026-12-19T07:10:00Z",
+            },
+            assistantMessage: {
+              id: "a1",
+              ticketId: "tk-105",
+              role: "assistant",
+              kind: "bug",
+              content: "Понял тебя - тикет #105 уже передан команде со скриншотом!",
+              isObjectiveBug: true,
+              escalated: true,
+              createdAt: "2026-12-19T07:10:01Z",
+            },
+            escalated: true,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
 
     render(
       <LangProvider initialLang="ru" initialSource="saved">
-        <SupportChatSheet open onClose={() => undefined} initialMessages={[]} />
+        <SupportChatSheet open onClose={() => undefined} initialView="new" initialMessages={[]} />
       </LangProvider>,
     );
 
+    expect(screen.getByTestId("support-chip-bug")).toHaveTextContent("Баг");
+    expect(screen.getByTestId("support-chip-question")).toHaveTextContent("Вопрос");
+    expect(screen.getByTestId("support-chip-suggestion")).toHaveTextContent("Предложение");
+
+    const file = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4])], "bug.png", {
+      type: "image/png",
+    });
+    fireEvent.change(screen.getByTestId("support-file-input"), {
+      target: { files: [file] },
+    });
+
+    await waitFor(() => expect(screen.getByTestId("support-pending-attachments")).toBeInTheDocument());
+
     fireEvent.change(screen.getByTestId("support-chat-input"), {
-      target: { value: "Где найти шаблоны каруселей?" },
+      target: { value: "Не грузится превью на мобилке" },
     });
     fireEvent.click(screen.getByTestId("support-chat-send"));
 
     await waitFor(() =>
-      expect(screen.getByText(/Открой «Студия»/)).toBeInTheDocument(),
+      expect(screen.getByTestId("support-active-ticket-number")).toHaveTextContent("#105"),
+    );
+    expect(screen.getByTestId("support-active-ticket-status")).toHaveTextContent("В работе");
+    expect(screen.getByTestId("support-escalated-badge")).toHaveTextContent("Передано команде");
+
+    const thumb = screen.getByTestId("support-message-attachment");
+    fireEvent.click(thumb);
+    expect(screen.getByTestId("support-lightbox")).toBeInTheDocument();
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "/api/support/upload",
+      expect.objectContaining({ method: "POST" }),
     );
     expect(fetchSpy).toHaveBeenCalledWith(
       "/api/support/messages",
@@ -268,7 +445,7 @@ describe("SupportChatSheet UI", () => {
     expect(cabinetSrc).not.toMatch(/import\([^)]*SupportChatSheet/);
   });
 
-  it("stays open without crashing when GET /api/support/messages fails", async () => {
+  it("stays open without crashing when GET /api/support/tickets fails", async () => {
     vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new Error("network down"));
 
     render(
@@ -280,6 +457,6 @@ describe("SupportChatSheet UI", () => {
     await waitFor(() =>
       expect(screen.getByTestId("support-chat-sheet")).toBeInTheDocument(),
     );
-    expect(screen.getByTestId("support-chat-input")).toBeInTheDocument();
+    expect(screen.getByTestId("support-tickets-list")).toBeInTheDocument();
   });
 });
