@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.549",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "Раздел «Моя память» обновлён в фирменном тёмном стиле xReels - шапка профиля с главным инсайтом, плитки метрик, структурированные блоки бренд-профиля и топ рилсов по просмотрам",
+      ],
+      en: [
+        "My Memory updated in the signature dark xReels style - profile header with key insight, metric tiles, structured brand profile cards, and top reels by views",
+      ],
+    },
+  },
+  {
     version: "1.548",
     date: "2026-12-19",
     bullets: {
