@@ -31,6 +31,7 @@ import { AccountHandleList, type HandleAccount } from "./AccountHandle";
 import { MediaPlan } from "./MediaPlan";
 import { AutopilotHoldNote, type AutopilotHold } from "./AutopilotHoldNote";
 import { MyContent } from "./MyContent";
+import { MediaplanGenerated } from "./MediaplanGenerated";
 import { ReelVideoOptionsRow, type SaveReelVideoOptions } from "./ReelVideoOptionsRow";
 import { UnplannedReels, type PlanReels } from "./UnplannedReels";
 import type { VideoOptions } from "@/lib/video-mode";
@@ -573,9 +574,11 @@ export function AutopostCalendar({
               )}
           </div>
           {dayList(openDay)}
+          <MediaplanGenerated locale={t.locale} nowMs={nowMs} day={openDay} />
         </div>
       ) : (
         <>
+        <MediaplanGenerated locale={t.locale} nowMs={nowMs} onOpenDay={openDayScreen} />
         {onPlan && <UnplannedReels items={unplannedItems} slots={slots} onPlan={onPlan} />}
         <MediaPlan
           items={planItems}

@@ -36,6 +36,7 @@ export function LibraryGrid({
   initialFilter = "all",
   onFilter,
   reelCard,
+  planAction,
   onOpenDay,
   readyOnly = false,
   hideFilters = false,
@@ -47,6 +48,8 @@ export function LibraryGrid({
   onFilter?: (f: LibraryFilter) => void;
   /** Карточка ролика со всеми действиями (без миниатюры, редактор сразу открыт). */
   reelCard: (item: CabinetCalendarItem) => ReactNode;
+  /** Кнопка «В медиаплан» / «В плане · дата» под плиткой ролика. */
+  planAction?: ((item: CabinetCalendarItem) => ReactNode) | undefined;
   onOpenDay: (day: string) => void;
   /** Показать только готовые к выходу ролики (в плане, в очереди или ещё не в плане). */
   readyOnly?: boolean;
@@ -171,13 +174,11 @@ export function LibraryGrid({
   };
 
   const dotClass = (tone: DrawerStatusTone) =>
-    tone === "ready"
-      ? "bg-emerald-500"
-      : tone === "published"
-        ? "bg-[#2f80ff]"
-        : tone === "failed"
-          ? "bg-red-500"
-          : "bg-neutral-400";
+    tone === "ready" || tone === "published"
+      ? "bg-white"
+      : tone === "failed"
+        ? "bg-white/30"
+        : "bg-neutral-400";
 
   const fmt = (n: number) => n.toLocaleString(t.locale);
 
@@ -324,6 +325,7 @@ export function LibraryGrid({
                           </span>
                         </span>
                       </button>
+                      {planAction?.(it)}
                     </li>
                   );
                 })}

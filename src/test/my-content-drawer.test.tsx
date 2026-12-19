@@ -102,7 +102,7 @@ describe("«Мой контент» (Вариант 1 — единая меди�
     expect(screen.queryByText("Опубликованный ролик")).toBeNull();
 
     // Клик по карточке генерации открывает шторку с хештегами и кнопкой «Скачать»
-    fireEvent.click(within(screen.getByTestId("content-grid")).getByRole("button"));
+    fireEvent.click(within(screen.getByTestId("content-grid")).getAllByRole("button")[0]!);
     const detail = await screen.findByTestId("content-detail");
     expect(within(detail).getByText("#reels")).toBeInTheDocument();
     expect(within(detail).getByText("#маркетинг")).toBeInTheDocument();
@@ -111,7 +111,7 @@ describe("«Мой контент» (Вариант 1 — единая меди�
     await waitFor(() => expect(screen.queryByTestId("content-detail")).toBeNull());
 
     // Клик по карточке ролика открывает шторку с действиями reelCard
-    fireEvent.click(within(screen.getByTestId("library-grid")).getByRole("button"));
+    fireEvent.click(within(screen.getByTestId("library-grid")).getAllByRole("button")[0]!);
     const panel = await screen.findByTestId("library-panel");
     expect(within(panel).getByTestId("mock-reel-actions")).toHaveTextContent("Действия: Ролик в плане");
   });
