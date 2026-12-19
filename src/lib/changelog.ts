@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.575",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "В оферте уточнили, что сервис предоставляется «как есть» и «как доступно»: временные сбои и технические работы не считаются нарушением, коммерческий результат не гарантируется",
+        "В оферте и политике конфиденциальности указан адрес xreels.one",
+      ],
+      en: [
+        "The terms of service now state that the product is provided as is and as available: temporary outages and maintenance are not a breach, and commercial results are not guaranteed",
+        "The terms of service and the privacy policy now show the xreels.one address",
+      ],
+    },
+  },
+  {
     version: "1.574",
     date: "2026-12-19",
     bullets: {
