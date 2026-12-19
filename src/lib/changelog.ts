@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.561",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "Видео с подложкой: подключили «Мою память» по умолчанию для хуков, сценариев и описаний с хештегами, а при выборе Instagram память объединяется со свежим разбором",
+        "Видео с подложкой: починили возврат между шагами без потери правок и дубликатов черновиков, синхронизировали тёмную/светлую плашку в превью с готовым роликом и убрали лишние настройки",
+      ],
+      en: [
+        "Video with backing: connected My Memory by default for hooks, stories and captions with hashtags, combining with fresh Instagram analysis when selected",
+        "Video with backing: fixed step-back navigation without losing edits or duplicating drafts, synced dark/light preview plates with the final render, and cleaned up extra settings",
+      ],
+    },
+  },
+  {
     version: "1.560",
     date: "2026-12-19",
     bullets: {
