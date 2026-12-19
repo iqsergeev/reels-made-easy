@@ -2425,7 +2425,8 @@ function CabinetPage() {
         if (current && userIdRef.current === userId) setProductionEntitlement({ userId, ...access });
       })
       .catch(() => {
-        if (current && userIdRef.current === userId) setProductionEntitlement(null);
+        // Сбой сети не закрывает открытый суфлёр: оставляем последний известный доступ.
+        if (current && userIdRef.current === userId) setProductionEntitlement((prev) => (prev?.userId === userId ? prev : null));
       });
     return () => { current = false; };
   }, [loaded, screen, realPlan, features.admin, viewAsActive, loadYapingProductionAccess]);
