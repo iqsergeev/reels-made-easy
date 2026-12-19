@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.562",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "Редактор каруселей: обновили интерфейс - добавили пошаговую шкалу, крупное превью со свайпом и перестановкой слайдов, встроенную панель правок, загрузку и выбор фото, переписывание отдельного слайда и монохромный стиль «Кинокадр»",
+        "Публикация каруселей: теперь ты можешь публиковать карусели напрямую из редактора, «Моего контента» и «Медиаплана», а запланированные карусели выходят автоматически через автопилот",
+        "Статистика: открыли живую аналитику подключённых аккаунтов в разделе «Статистика» - она доступна по активной подписке",
+      ],
+      en: [
+        "Carousel editor: refreshed UX - added step bar, large preview with swipe and slide reordering, inline edit panel, photo upload and gallery picker, single-slide rewrite, and monochrome Cinema preset",
+        "Carousel publishing: publish carousels directly from the editor, My Content, and Mediaplan, with automatic publishing for scheduled carousels via autopilot",
+        "Stats: launched live analytics for connected accounts in the Stats section, available with an active subscription",
+      ],
+    },
+  },
+  {
     version: "1.561",
     date: "2026-12-19",
     bullets: {
