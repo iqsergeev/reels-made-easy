@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
-import { Download, LoaderCircle, Play, Trash2 } from "lucide-react";
+import { Download, Image as ImageIcon, LoaderCircle, Play, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -61,8 +61,9 @@ import { calendarDeleteBlock } from "@/lib/calendar-reel-delete";
 import { ReelPosterPreview } from "./ReelPosterPreview";
 import { SaveVideoLink } from "./SaveVideoLink";
 import { mediaPathKey, readableReelName } from "@/lib/saved-video";
-import { calendarReelChipClass } from "@/lib/calendar-reel-kind";
 import { PlatformIcon, type HandleAccount } from "./AccountHandle";
+import { resolveBrowserStorageUrl } from "@/integrations/supabase/browser-url";
+import { ReelCoverDialog, type CoverActionResult, type CoverRemoveResult } from "./ReelCoverDialog";
 
 export type CalendarCaptionSaveResult =
   | {
@@ -116,6 +117,12 @@ export type CalendarReelCardProps = {
   defaultOpen?: boolean;
   /** Строка под описанием (в «Медиаплане» - режим выхода и музыка ролика). */
   footer?: ReactNode;
+  /** Уведомление родителю при изменении/удалении пользовательской обложки поста. */
+  onCoverChanged?: (id: string, coverUrl: string) => void;
+  /** Переопределения серверных действий обложки для тестов и предпросмотра. */
+  coverUploadFn?: (input: { outputId: string; dataUrl: string }) => Promise<CoverActionResult>;
+  coverGenerateFn?: (input: { outputId: string; prompt: string }) => Promise<CoverActionResult>;
+  coverRemoveFn?: (input: { outputId: string }) => Promise<CoverRemoveResult>;
 };
 
 export function CalendarReelCard({
@@ -136,6 +143,10 @@ export function CalendarReelCard({
   hideThumb = false,
   defaultOpen = false,
   footer,
+  onCoverChanged,
+  coverUploadFn,
+  coverGenerateFn,
+  coverRemoveFn,
 }: CalendarReelCardProps) {
   const t = useT();
   const past = Date.parse(item.scheduledFor) <= nowMs;
@@ -152,6 +163,12 @@ export function CalendarReelCard({
   const [overflow, setOverflow] = useState(false);
   const [captionDraft, setCaptionDraft] = useState(() => stripLeadingHook(item.caption, item.hook));
   const [wordDraft, setWordDraft] = useState(item.codeWord);
+  const [coverDialogOpen, setCoverDialogOpen] = useState(false);
+  const [localCoverUrl, setLocalCoverUrl] = useState(item.coverUrl ?? "");
+  useEffect(() => {
+    setLocalCoverUrl(item.coverUrl ?? "");
+  }, [item.coverUrl]);
+  const effectiveCoverUrl = localCoverUrl.trim();
   const botCovers = useKeywordBotCovers(item.codeWord);
   const [rewardDraft, setRewardDraft] = useState(item.reward ?? "");
   const [busy, setBusy] = useState(false);
@@ -358,10 +375,7 @@ export function CalendarReelCard({
           ) : null}
           {item.style === "scenario" ? (
             <span
-              className={cn(
-                "pointer-events-none absolute left-2 top-2 inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold leading-none",
-                calendarReelChipClass(item.kind),
-              )}
+              className="pointer-events-none absolute left-2 top-2 inline-flex rounded-full border border-border bg-[#2E2E2E] px-2 py-0.5 text-[10px] font-medium leading-none text-foreground"
             >
               {t.calendar.typeScenario}
             </span>
@@ -462,8 +476,7 @@ export function CalendarReelCard({
   return (
     <div
       className={cn(
-        "flex w-full min-w-0 max-w-full cursor-pointer gap-3 overflow-hidden rounded-2xl border p-3",
-        published || past ? "border-peach bg-accent" : "border-border bg-card",
+        "flex w-full min-w-0 max-w-full cursor-pointer gap-3.5 overflow-hidden rounded-2xl border border-border bg-card p-3.5 transition-colors hover:border-foreground/20 sm:gap-4 sm:p-4",
       )}
       aria-expanded={open}
       onClick={() => {
@@ -472,38 +485,67 @@ export function CalendarReelCard({
       }}
     >
       {!hideThumb && (
-      <div className="relative aspect-[9/16] w-[88px] sm:w-[96px] shrink-0 overflow-hidden rounded-xl bg-muted" onClick={stop}>
-        {item.url ? <ReelPosterPreview key={mediaPathKey(item.url)} outputId={item.id} src={item.url} posterUrl={item.posterUrl} controls={false}  fallbackTitle={item.hook} /> : null}
-        {item.url ? (
-          <button
-            type="button"
-            aria-label={t.calendar.watch}
-            className="absolute inset-0 z-[2] flex items-center justify-center bg-black/25"
-            onClick={() => setWatching(true)}
-          >
-            <span className="flex size-8 items-center justify-center rounded-full bg-black/70 text-white">
-              <Play className="size-4 fill-current" aria-hidden="true" />
-            </span>
-          </button>
-        ) : null}
+      <div className="flex w-[96px] shrink-0 flex-col items-center gap-1.5 sm:w-[112px]" onClick={stop}>
+        <div className="relative aspect-[9/16] w-full overflow-hidden rounded-xl border border-border bg-black">
+          {effectiveCoverUrl ? (
+            <>
+              <img
+                src={resolveBrowserStorageUrl(effectiveCoverUrl)}
+                alt={t.calendar.coverBadge}
+                className="size-full object-contain"
+                data-testid="calendar-cover-image"
+              />
+              <span
+                className="pointer-events-none absolute left-1.5 top-1.5 z-[3] inline-flex items-center rounded-full border border-white/15 bg-black/80 px-1.5 py-0.5 text-[9px] font-semibold leading-none text-white"
+                data-testid="calendar-cover-badge"
+              >
+                {t.calendar.coverBadge}
+              </span>
+            </>
+          ) : item.url ? (
+            <ReelPosterPreview
+              key={mediaPathKey(item.url)}
+              outputId={item.id}
+              src={item.url}
+              posterUrl={item.posterUrl}
+              controls={false}
+              fit="contain"
+              fallbackTitle={item.hook}
+              className="size-full"
+            />
+          ) : (
+            <div className="flex size-full items-center justify-center px-2 text-center text-[10px] font-medium leading-tight text-muted-foreground">
+              9:16
+            </div>
+          )}
+          {item.url ? (
+            <button
+              type="button"
+              aria-label={t.calendar.watch}
+              className="absolute inset-0 z-[2] flex items-center justify-center bg-black/20 transition-colors hover:bg-black/35"
+              onClick={() => setWatching(true)}
+            >
+              <span className="flex size-8 items-center justify-center rounded-full border border-white/20 bg-black/75 text-white">
+                <Play className="size-4 fill-current" aria-hidden="true" />
+              </span>
+            </button>
+          ) : null}
+        </div>
+        <span className="w-full truncate text-center text-[11px] font-medium text-muted-foreground">
+          {effectiveCoverUrl ? t.calendar.coverBadge : t.calendar.previewCaption}
+        </span>
       </div>
       )}
-      <div className="min-w-0 max-w-full flex-1 overflow-hidden py-0.5">
+      <div className="flex min-w-0 max-w-full flex-1 flex-col overflow-hidden">
         <div className="flex min-w-0 items-center justify-between gap-2">
           <div
-            className={cn(
-              "text-[13px] font-bold",
-              published || past ? "text-brand" : "text-muted-foreground",
-            )}
+            className="text-[15px] font-bold tracking-tight text-foreground"
             onClick={stop}
           >
             {timeControl}
           </div>
           <span
-            className={cn(
-              "inline-flex shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold leading-none",
-              calendarReelChipClass(item.kind),
-            )}
+            className="inline-flex shrink-0 items-center rounded-full border border-border bg-[#2E2E2E] px-2.5 py-1 text-[11px] font-medium leading-none text-foreground"
           >
             {item.kind === "reach"
               ? t.calendar.typeReach
@@ -557,7 +599,7 @@ export function CalendarReelCard({
               </span>
               {botCovers ? (
                 <span
-                  className="inline-flex w-fit items-center rounded-full border border-emerald-500/50 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-400"
+                  className="inline-flex w-fit items-center rounded-full border border-border bg-[#2E2E2E] px-2 py-0.5 text-[11px] font-semibold text-foreground"
                   title={t.keywordBots.botBadgeTitle}
                   data-testid="calendar-bot-badge"
                 >
@@ -651,6 +693,7 @@ export function CalendarReelCard({
         <PlatformPublishStatusList
           publications={publications}
           locale={t.locale}
+          heading={t.calendar.publishDestinations}
           labels={{
             instagram: t.calendar.networkInstagram,
             tiktok: t.calendar.networkTiktok,
@@ -681,8 +724,19 @@ export function CalendarReelCard({
           </div>
         )}
 
-        {/* Опубликовать, скачать и удалить ролик — здесь, в дне календаря. Смотреть - постер. */}
-        <div className="mt-2 flex flex-wrap items-center gap-1.5" onClick={stop}>
+        {/* Обложка, публикация, скачивание и удаление ролика - здесь, в карточке слота. */}
+        <div className="mt-3 flex flex-wrap items-center gap-1.5" onClick={stop}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-8 rounded-lg border-border bg-background px-2.5 text-[12px] font-medium text-foreground hover:bg-[#2E2E2E]"
+            onClick={() => setCoverDialogOpen(true)}
+            data-testid="calendar-cover-button"
+          >
+            <ImageIcon className="size-3.5" aria-hidden="true" />
+            {t.calendar.coverButton}
+          </Button>
           {canPublish && (
             <Button type="button" variant="outline" size="sm" className="h-8 px-2.5 text-[12px]" onClick={() => setPublishing(true)}>
               {t.calendar.publish}
@@ -753,10 +807,28 @@ export function CalendarReelCard({
           </p>
         )}
         {footer ? (
-          <div className="mt-1.5 min-w-0" onClick={stop}>
+          <div className="mt-2.5 min-w-0 border-t border-border/70 pt-2" onClick={stop}>
             {footer}
           </div>
         ) : null}
+      </div>
+
+      <div className="contents" onClick={stop}>
+        <ReelCoverDialog
+          open={coverDialogOpen}
+          onOpenChange={setCoverDialogOpen}
+          outputId={item.id}
+          caption={visibleCaption}
+          hook={item.hook}
+          coverUrl={effectiveCoverUrl}
+          onChanged={(nextUrl) => {
+            setLocalCoverUrl(nextUrl);
+            onCoverChanged?.(item.id, nextUrl);
+          }}
+          {...(coverUploadFn ? { uploadFn: coverUploadFn } : {})}
+          {...(coverGenerateFn ? { generateFn: coverGenerateFn } : {})}
+          {...(coverRemoveFn ? { removeFn: coverRemoveFn } : {})}
+        />
       </div>
 
       {item.url && (
@@ -808,7 +880,7 @@ export function CalendarReelCard({
 
 function PublishStateBadge({ label }: { label: string }) {
   return (
-    <span className="inline-flex min-h-7 min-w-0 max-w-full items-center whitespace-normal break-words rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-semibold leading-tight text-foreground">
+    <span className="inline-flex min-h-6 min-w-0 max-w-full items-center whitespace-normal break-words rounded-full bg-[#2E2E2E] px-2.5 py-0.5 text-[11px] font-medium leading-tight text-foreground">
       {label}
     </span>
   );
@@ -823,6 +895,7 @@ function platformStatusTime(row: PlatformPublication, locale: string): string {
 function PlatformPublishStatusList({
   publications,
   locale,
+  heading,
   labels,
   canRetry,
   retryBusy,
@@ -830,6 +903,7 @@ function PlatformPublishStatusList({
 }: {
   publications: PlatformPublication[];
   locale: string;
+  heading?: string;
   labels: {
     instagram: string;
     tiktok: string;
@@ -857,7 +931,11 @@ function PlatformPublishStatusList({
   };
   if (!visible.length) return null;
   return (
-    <ul className="mt-1.5 flex min-w-0 max-w-full flex-col gap-1" onClick={stopBubble}>
+    <div className="mt-2.5 border-t border-border/70 pt-2.5" onClick={stopBubble}>
+      {heading ? (
+        <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">{heading}</div>
+      ) : null}
+      <ul className="flex min-w-0 max-w-full flex-col gap-1.5">
       {visible.map((row) => {
         const name =
           row.platform === "instagram"
@@ -928,7 +1006,8 @@ function PlatformPublishStatusList({
           </li>
         );
       })}
-    </ul>
+      </ul>
+    </div>
   );
 }
 

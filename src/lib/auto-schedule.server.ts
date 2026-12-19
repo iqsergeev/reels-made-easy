@@ -321,6 +321,19 @@ export async function autoScheduleFreshOutputs(p: {
       continue;
     }
     const { data: signed, error: signError } = await p.admin.storage.from("reel-ready-videos").createSignedUrl(row.object_path, ttl);
+    let signedCoverUrl: string | undefined;
+    const { data: coverRow, error: coverErr } = await p.admin
+      .from("reel_batch_outputs")
+      .select("cover_path")
+      .eq("id", row.id)
+      .maybeSingle();
+    if (!coverErr && (coverRow as { cover_path?: string | null } | null)?.cover_path) {
+      const { COVER_BUCKET } = await import("./reel-cover");
+      const { data: signedCover } = await p.admin.storage
+        .from(COVER_BUCKET)
+        .createSignedUrl((coverRow as { cover_path: string }).cover_path, ttl);
+      if (signedCover?.signedUrl) signedCoverUrl = signedCover.signedUrl;
+    }
     if (!signed?.signedUrl) {
       console.error("auto-schedule signed url failed", row.id, signError?.message ?? "no url");
       await writeScheduleError({
@@ -381,6 +394,7 @@ export async function autoScheduleFreshOutputs(p: {
           const post = await createVideoPost(key, {
             accounts,
             videoUrl: signed.signedUrl,
+            ...(signedCoverUrl ? { coverUrl: signedCoverUrl } : {}),
             caption,
             scheduledFor: when,
             instagramTrial: accounts.some((acc) => acc.platform === "instagram") ? instagramTrial : undefined,
