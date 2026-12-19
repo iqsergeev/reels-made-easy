@@ -7,7 +7,7 @@
 import { CREDIT_COSTS } from "./credits";
 import { CONTENT_MODELS, contentModel, videoAspects, videoQualities, type ContentModel, type ContentSlot } from "./content-models";
 
-export const VIDEO_STUDIO_MODELS: readonly string[] = ["seedance-2-mini", "seedance-2-fast", "seedance-2-pro", "seedance-2-5", "google-omni-flash"];
+export const VIDEO_STUDIO_MODELS: readonly string[] = ["seedance-2-mini", "seedance-2-fast", "seedance-2-pro", "seedance-2-5", "google-omni-flash", "happywan", "happywan-prime"];
 export const VIDEO_STUDIO_DEFAULT_MODEL = "seedance-2-fast";
 export const VIDEO_STUDIO_DEFAULT_DURATION = 6;
 
@@ -22,8 +22,11 @@ const PER_SEC: Record<string, number> = {
   "seedance-2-pro": 19 / 15,
   "seedance-2-5": 29 / 15,
   "google-omni-flash": 12.8 / 15,
+  "happywan": 20 / 15,
+  "happywan-prime": 28 / 15,
 };
-const QUALITY: Record<string, number> = { "720p": 1, "1080p": 2.5, "4K": 5 };
+const QUALITY: Record<string, number> = { "480p": 0.5, "720p": 1, "1080p": 2.5, "4K": 5 };
+const HAPPYWAN_QUALITY: Record<string, number> = { "480p": 0.5, "720p": 1, "1080p": 2, "4K": 4 };
 
 export type VideoCardSettings = {
   model: string;
@@ -35,7 +38,8 @@ export type VideoCardSettings = {
 
 export function videoPrice(s: VideoCardSettings): number {
   const per = PER_SEC[s.model] ?? 1;
-  const q = QUALITY[s.quality] ?? 1;
+  const qMap = s.model === "happywan" || s.model === "happywan-prime" ? HAPPYWAN_QUALITY : QUALITY;
+  const q = qMap[s.quality] ?? 1;
   return Math.max(1, Math.round((CREDIT_COSTS.video * per * q * s.duration) / VIDEO_STUDIO_DEFAULT_DURATION));
 }
 
@@ -53,7 +57,7 @@ export function clampVideoSettings(s: VideoCardSettings): VideoCardSettings {
     model: model.id,
     duration: Math.round(Math.min(d.max, Math.max(d.min, s.duration))),
     aspect: aspects.includes(s.aspect) ? s.aspect : aspects[0]!,
-    quality: qualities.includes(s.quality) ? s.quality : qualities[0]!,
+    quality: qualities.includes(s.quality) ? s.quality : (qualities.includes("720p") ? "720p" : qualities[0]!),
     // У Google Omni Flash нет переключателя звука у провайдера.
     sound: model.id === "google-omni-flash" ? false : s.sound,
   };
