@@ -1,4 +1,4 @@
-import { Clapperboard, Images } from "lucide-react";
+import { Clapperboard } from "lucide-react";
 import { OkiFace } from "./OkiFace";
 import type { MobilePrimaryScreen } from "./mobile-primary-destination";
 import { useT } from "@/lib/cabinet-i18n";
@@ -17,9 +17,9 @@ export function CabinetMobilePrimaryNav({
 }) {
   const t = useT();
   const items = [
-    { id: "content", label: t.nav.library, Icon: Images },
+    // Один пункт «Студия»: внутри вкладки «Контент-завод» и «Мой контент».
     { id: "oki", label: "OKI", Icon: null },
-    { id: "production", label: t.myContent.production, Icon: Clapperboard },
+    { id: "production", label: t.nav.library, Icon: Clapperboard },
   ] as const;
   return (
     <>
@@ -29,10 +29,10 @@ export function CabinetMobilePrimaryNav({
     <nav
       aria-label={t.nav.primaryNavigation}
       data-testid="cabinet-mobile-primary-nav"
-      className="relative z-30 grid shrink-0 grid-cols-3 gap-1 border-t border-[var(--side-border)] bg-[var(--side-bg)] px-2 pt-1 text-[var(--side-text)] lg:hidden"
+      className="relative z-30 grid shrink-0 grid-cols-2 gap-1 border-t border-[var(--side-border)] bg-[var(--side-bg)] px-2 pt-1 text-[var(--side-text)] lg:hidden"
     >
       {items.map(({ id, label, Icon }) => {
-        const selected = id === current;
+        const selected = id === current || (id === "production" && current === "content");
         return (
           <button
             key={id}

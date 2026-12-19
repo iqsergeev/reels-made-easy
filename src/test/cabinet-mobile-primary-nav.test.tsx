@@ -8,7 +8,7 @@ import { LangProvider } from "@/lib/i18n";
 afterEach(cleanup);
 
 describe("мобильное нижнее меню кабинета", () => {
-  it("три пункта по порядку, уже открытый OKI не сбрасывается", () => {
+  it("два пункта: OKI и одна «Студия», уже открытый OKI не сбрасывается", () => {
     const onOpen = vi.fn();
     render(
       <LangProvider initialLang="ru" initialSource="saved">
@@ -18,17 +18,15 @@ describe("мобильное нижнее меню кабинета", () => {
     const nav = screen.getByRole("navigation", { name: "Основные разделы" });
     const buttons = within(nav).getAllByRole("button");
     expect(buttons.map((button) => button.textContent)).toEqual([
-      "Мой контент",
       "OKI",
-      "Производство",
+      "Студия",
     ]);
     const active = within(nav).getByRole("button", { name: "OKI" });
     expect(active).toHaveAttribute("aria-current", "page");
     fireEvent.click(active);
     expect(onOpen).not.toHaveBeenCalled();
-    fireEvent.click(within(nav).getByRole("button", { name: "Мой контент" }));
-    fireEvent.click(within(nav).getByRole("button", { name: "Производство" }));
-    expect(onOpen.mock.calls).toEqual([["content"], ["production"]]);
+    fireEvent.click(within(nav).getByRole("button", { name: "Студия" }));
+    expect(onOpen.mock.calls).toEqual([["production"]]);
     expect(within(nav).queryByRole("button", { name: "Медиаплан" })).not.toBeInTheDocument();
     expect(nav).toHaveClass("lg:hidden", "shrink-0");
   });

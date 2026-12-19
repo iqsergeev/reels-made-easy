@@ -177,21 +177,18 @@ export function CarouselEditor({
       slidesCount: initialTemplate.slidesCount,
       topic: promptText,
     }));
-    setInput(promptText);
+    // «Хочу такое же» из «Контент-завода»: тема сразу уходит в чат как ответ пользователя.
+    setInput("");
+    setAnswered((x) => ({ ...x, topic: promptText }));
     setMsgs([
       {
         from: "me",
         text: (l === "en" ? "Create a carousel in style «" : "Сделай карусель в стиле «") + initialTemplate.title[l] + "»",
       },
-      {
-        from: "agent",
-        text:
-          l === "en"
-            ? "I pre-filled the topic, palette and font for this style. Edit the topic below if you want and click Next."
-            : "Подставил тему, палитру и шрифт этого стиля. Поправь тему ниже, если нужно, и нажми «Дальше».",
-      },
+      { from: "agent", text: Q_TEXT.topic },
+      { from: "me", text: promptText },
     ]);
-    setQ(0);
+    setQ(1);
     setPhase("asking");
     window.scrollTo({ top: 0 });
   }, [initialTemplate, lang]);

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Children, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUpRight, Check, Copy, Play, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { IMAGE_TEMPLATES, VIDEO_TEMPLATES, type PromptTemplate } from "@/lib/prompt-templates";
@@ -13,6 +13,34 @@ export type ProductionTemplatePick =
   | { kind: "carousels"; template: CarouselStyleTemplate };
 
 type ModalTarget = ProductionTemplatePick | null;
+
+function TemplateSlider({ children, testId }: { children: ReactNode; testId: string }) {
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const scrollBy = (dir: -1 | 1) => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir * Math.max(220, Math.floor(el.clientWidth * 0.8)), behavior: "smooth" });
+  };
+  const arrow = "absolute top-1/2 z-10 hidden size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-border bg-background/95 text-[20px] font-semibold leading-none text-foreground shadow-md hover:border-foreground/40 lg:inline-flex";
+  const items = Children.toArray(children);
+  return (
+    <div className="relative mt-3 min-w-0" data-testid={testId}>
+      <button type="button" aria-label="Назад" onClick={() => scrollBy(-1)} className={arrow + " left-0"} data-testid={testId + "-prev"}>‹</button>
+      <button type="button" aria-label="Вперёд" onClick={() => scrollBy(1)} className={arrow + " right-0"} data-testid={testId + "-next"}>›</button>
+      <div
+        ref={scrollerRef}
+        className="flex min-w-0 snap-x snap-mandatory gap-2.5 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:none] lg:gap-3 lg:px-11 [&::-webkit-scrollbar]:hidden"
+        data-testid={testId + "-scroller"}
+      >
+        {items.map((child, i) => (
+          <div key={i} className="w-[44%] shrink-0 snap-start sm:w-[30%] lg:w-[23%]">
+            {child}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 /** Визуальное HTML/CSS превью 4:5 слайда карусели (без фиолетового и жёлтого). */
 export function CarouselSlidePreview({
@@ -543,22 +571,22 @@ export function ProductionHubExpandedDrawer({
     neural: {
       title: en ? "AI video templates" : "Шаблоны: Видео с нейросетями",
       subtitle: en
-        ? "Pick a ready visual scene - the prompt and format will be filled in for you"
-        : "Выбери готовую сцену - промпт и формат подставятся в редактор",
+        ? "Pick a ready visual scene - the request starts right away"
+        : "Выбери готовую сцену - запрос сразу уйдёт в работу",
       anchorId: "hub-gallery-neural",
     },
     images: {
       title: en ? "Image templates" : "Шаблоны: Картинки",
       subtitle: en
-        ? "Pick a visual style - edit the prompt and generate in one click"
-        : "Выбери стиль кадра - поправь промпт под себя и запускай генерацию",
+        ? "Pick a visual style - the request starts right away"
+        : "Выбери стиль кадра - запрос сразу уйдёт в работу",
       anchorId: "hub-gallery-images",
     },
     carousels: {
       title: en ? "Carousel templates" : "Шаблоны: Карусели",
       subtitle: en
-        ? "Pick a visual layout - palette, font and topic will open ready to edit"
-        : "Выбери стиль слайдов - палитра, шрифт и тема сразу откроются в редакторе",
+        ? "Pick a visual layout - the carousel starts right away"
+        : "Выбери стиль слайдов - карусель сразу начнёт собираться",
       anchorId: "hub-gallery-carousels",
     },
   };
@@ -606,7 +634,7 @@ export function ProductionHubExpandedDrawer({
         </div>
       </div>
 
-      <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+      <TemplateSlider testId="hub-slider-drawer">
         {activeKind === "neural"
           ? VIDEO_TEMPLATES.slice(0, 4).map((tpl) => (
               <HubMediaTemplateCard
@@ -642,7 +670,7 @@ export function ProductionHubExpandedDrawer({
                   compact
                 />
               ))}
-      </div>
+      </TemplateSlider>
 
       {modal ? (
         <HubTemplateModal target={modal} lang={lang} onClose={() => setModal(null)} onUse={onUseTemplate} />
@@ -675,8 +703,8 @@ export function ProductionHubGalleries({
             </h3>
             <p className="mt-0.5 text-[12.5px] leading-snug text-muted-foreground">
               {en
-                ? "Hover to play, click «I want this» to pre-fill the prompt in the editor"
-                : "Наведи на карточку, чтобы увидеть движение - нажми «Хочу такое же», и промпт подставится в редактор"}
+                ? "Hover to play, click «I want this» to start right away"
+                : "Наведи на карточку, чтобы увидеть движение - нажми «Хочу такое же», и запрос сразу уйдёт в работу"}
             </p>
           </div>
           <button
@@ -689,7 +717,7 @@ export function ProductionHubGalleries({
             <ArrowUpRight className="size-3.5" aria-hidden="true" />
           </button>
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4 lg:gap-3.5">
+        <TemplateSlider testId="hub-slider-neural">
           {VIDEO_TEMPLATES.map((tpl) => (
             <HubMediaTemplateCard
               key={tpl.id}
@@ -701,7 +729,7 @@ export function ProductionHubGalleries({
               testIdPrefix={"hub-gallery-neural-" + tpl.id}
             />
           ))}
-        </div>
+        </TemplateSlider>
       </section>
 
       {/* 2. Шаблоны: Карусели */}
@@ -713,8 +741,8 @@ export function ProductionHubGalleries({
             </h3>
             <p className="mt-0.5 text-[12.5px] leading-snug text-muted-foreground">
               {en
-                ? "Ready visual styles 4:5 - click «I want this» to open the carousel editor with this style"
-                : "Готовые визуальные стили 4:5 - нажми «Хочу такое же», и редактор откроется с этим оформлением и темой"}
+                ? "Ready visual styles 4:5 - click «I want this» to start in this style"
+                : "Готовые визуальные стили 4:5 - нажми «Хочу такое же», и карусель сразу начнёт собираться в этом стиле"}
             </p>
           </div>
           <button
@@ -727,7 +755,7 @@ export function ProductionHubGalleries({
             <ArrowUpRight className="size-3.5" aria-hidden="true" />
           </button>
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:gap-3.5">
+        <TemplateSlider testId="hub-slider-carousels">
           {CAROUSEL_STYLE_TEMPLATES.map((tpl) => (
             <HubCarouselTemplateCard
               key={tpl.id}
@@ -738,7 +766,7 @@ export function ProductionHubGalleries({
               testIdPrefix={"hub-gallery-carousels-" + tpl.id}
             />
           ))}
-        </div>
+        </TemplateSlider>
       </section>
 
       {/* 3. Шаблоны: Картинки */}
@@ -750,8 +778,8 @@ export function ProductionHubGalleries({
             </h3>
             <p className="mt-0.5 text-[12.5px] leading-snug text-muted-foreground">
               {en
-                ? "Pick a style - the prompt and aspect ratio will be filled in for you"
-                : "Выбери визуальный стиль - промпт и формат подставятся в поле ввода, останется нажать «Отправить»"}
+                ? "Pick a style - the request starts right away"
+                : "Выбери визуальный стиль - запрос сразу уйдёт в работу"}
             </p>
           </div>
           <button
@@ -764,7 +792,7 @@ export function ProductionHubGalleries({
             <ArrowUpRight className="size-3.5" aria-hidden="true" />
           </button>
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4 lg:gap-3.5">
+        <TemplateSlider testId="hub-slider-images">
           {IMAGE_TEMPLATES.map((tpl) => (
             <HubMediaTemplateCard
               key={tpl.id}
@@ -776,7 +804,7 @@ export function ProductionHubGalleries({
               testIdPrefix={"hub-gallery-images-" + tpl.id}
             />
           ))}
-        </div>
+        </TemplateSlider>
       </section>
 
       {modal ? (

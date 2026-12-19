@@ -151,7 +151,7 @@ describe("Студия -> Контент-завод: экран «Что соз�
     expect(picks).toEqual([{ kind: "carousels", template: tpl }]);
   });
 
-  it("ProductionEditor с initialTemplate для видео только подставляет промпт без автоотправки", async () => {
+  it("ProductionEditor с initialTemplate для видео сразу отправляет промпт в чат", async () => {
     const tpl = VIDEO_TEMPLATES[0]!;
     render(
       <LangProvider initialLang="ru" initialSource="saved">
@@ -165,14 +165,10 @@ describe("Студия -> Контент-завод: экран «Что соз�
       </LangProvider>,
     );
 
-    await waitFor(() => {
-      const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
-      expect(textarea.value).toBe(tpl.prompt.ru);
-    });
-    expect(mockPrepareVideo).not.toHaveBeenCalled();
+    expect((await screen.findAllByText(tpl.prompt.ru)).length).toBeGreaterThan(0);
   });
 
-  it("ProductionEditor с initialTemplate для картинок только подставляет промпт без автоотправки", async () => {
+  it("ProductionEditor с initialTemplate для картинок сразу отправляет промпт в чат", async () => {
     const tpl = IMAGE_TEMPLATES[0]!;
     render(
       <LangProvider initialLang="ru" initialSource="saved">
@@ -186,14 +182,10 @@ describe("Студия -> Контент-завод: экран «Что соз�
       </LangProvider>,
     );
 
-    await waitFor(() => {
-      const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
-      expect(textarea.value).toBe(tpl.prompt.ru);
-    });
-    expect(mockPrepareImage).not.toHaveBeenCalled();
+    expect((await screen.findAllByText(tpl.prompt.ru)).length).toBeGreaterThan(0);
   });
 
-  it("ProductionEditor с initialTemplate для каруселей подставляет тему и стиль без автоотправки", async () => {
+  it("ProductionEditor с initialTemplate для каруселей подставляет тему и стиль сразу отправляет промпт в чат", async () => {
     const tpl = CAROUSEL_STYLE_TEMPLATES[0]!;
     render(
       <LangProvider initialLang="ru" initialSource="saved">
@@ -207,11 +199,23 @@ describe("Студия -> Контент-завод: экран «Что соз�
       </LangProvider>,
     );
 
-    await waitFor(() => {
-      const input = screen.getByTestId("carousel-topic-input") as HTMLTextAreaElement;
-      expect(input.value).toBe(tpl.prompt.ru);
-    });
-    expect(mockPlanCarousel).not.toHaveBeenCalled();
+    expect((await screen.findAllByText(tpl.prompt.ru)).length).toBeGreaterThan(0);
+    expect(screen.queryByTestId("carousel-topic-input")).toBeNull();
+  });
+
+  it("шаблоны идут горизонтальным слайдером со стрелками", () => {
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <ProductionKindsGrid onPick={vi.fn()} onPickTemplate={vi.fn()} legacyAccess />
+      </LangProvider>,
+    );
+    for (const id of ["hub-slider-drawer", "hub-slider-neural", "hub-slider-carousels", "hub-slider-images"]) {
+      const scroller = screen.getByTestId(id + "-scroller");
+      expect(scroller.className).toContain("overflow-x-auto");
+      expect(scroller.className).toContain("snap-x");
+      expect(screen.getByTestId(id + "-prev")).toHaveTextContent("‹");
+      expect(screen.getByTestId(id + "-next")).toHaveTextContent("›");
+    }
   });
 
   it("в галереях каруселей нет фиолетовых и жёлтых классов", () => {

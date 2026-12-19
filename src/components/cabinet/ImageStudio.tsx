@@ -611,6 +611,7 @@ export function ImageStudio({
     }, 0);
   };
 
+  const sendRef = useRef<(value?: string) => Promise<void>>(async () => {});
   const appliedInitialRef = useRef<string | null>(null);
   useEffect(() => {
     if (!initialTemplate) {
@@ -619,7 +620,10 @@ export function ImageStudio({
     }
     if (appliedInitialRef.current === initialTemplate.id) return;
     appliedInitialRef.current = initialTemplate.id;
-    pickTemplate(initialTemplate);
+    // «Хочу такое же» из «Контент-завода»: сразу отправляем промпт как сообщение пользователя.
+    presetRef.current = initialTemplate.aspect;
+    window.setTimeout(() => void sendRef.current(initialTemplate.prompt[lang === "en" ? "en" : "ru"]), 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialTemplate]);
 
   const applyList = useCallback((list: GeneratedItem[], initial: boolean) => {
@@ -669,8 +673,8 @@ export function ImageStudio({
 
   const scrollEnd = () => window.setTimeout(() => endRef.current?.scrollIntoView?.({ block: "end", behavior: "smooth" }), 50);
 
-  const send = async () => {
-    const prompt = text.trim();
+  const send = async (value?: string) => {
+    const prompt = (value ?? text).trim();
     const ownMemory = authorId === CONFIRMED_AUTHOR_SOURCE;
     const account = selectedProductionAccount(authorAccounts, authorId);
     if ((!prompt && !ownMemory && !account) || preparingRef.current) return;
@@ -771,6 +775,7 @@ export function ImageStudio({
 
   const gallery = useMemo(() => all.filter((g) => g.kind === "image" && g.url && !g.hidden), [all]);
   const authorSelected = authorId === CONFIRMED_AUTHOR_SOURCE || Boolean(selectedProductionAccount(authorAccounts, authorId));
+  sendRef.current = send;
   const sendLabel = authorSelected ? (lang === "en" ? "Prepare draft" : "Подготовить черновик") : s.send;
 
   return (
