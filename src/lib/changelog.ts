@@ -28,14 +28,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.538",
     date: "2026-12-19",
     bullets: {
-      ru: ["В «Картинках» слот «Референс» теперь по центру карточки, а поле промпта растёт под текст и не обрезает строки"],
-      en: ["In «Images» the «Reference» slot is now centered in the card, and the prompt field grows with the text without cutting lines"],
-    },
-  },
-  {
-    version: "1.538",
-    date: "2026-12-19",
-    bullets: {
       ru: ["В «Картинках» у стоимости генерации теперь единая иконка монетки - как везде в кабинете"],
       en: ["«Images» now shows the same coin icon next to the generation cost - as everywhere else in the cabinet"],
     },
