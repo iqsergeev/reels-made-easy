@@ -1,4 +1,5 @@
 import type { AnchorHTMLAttributes, MouseEvent } from "react";
+import { resolveBrowserStorageUrl } from "@/integrations/supabase/browser-url";
 import { canDirectDownload, saveVideoFile, withDownloadName } from "@/lib/saved-video";
 
 /**
@@ -15,16 +16,17 @@ export function SaveVideoLink({
   children,
   ...rest
 }: { url: string; name: string } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href" | "download">) {
+  const resolvedUrl = resolveBrowserStorageUrl(url);
   const handle = (event: MouseEvent<HTMLAnchorElement>) => {
     onClick?.(event);
     if (event.defaultPrevented) return;
     const hasAttr = "download" in document.createElement("a");
     if (canDirectDownload(navigator as never, hasAttr)) return;
     event.preventDefault();
-    void saveVideoFile({ url, name });
+    void saveVideoFile({ url: resolvedUrl, name });
   };
   return (
-    <a {...rest} href={withDownloadName(url, name)} download={name} rel="noopener" onClick={handle} data-save-video="">
+    <a {...rest} href={withDownloadName(resolvedUrl, name)} download={name} rel="noopener" onClick={handle} data-save-video="">
       {children}
     </a>
   );
