@@ -33,6 +33,19 @@ afterEach(cleanup);
 const wrap = () => render(<LangProvider initialLang="ru" initialSource="saved"><VideoStudio /></LangProvider>);
 
 describe("«Видео с нейросетями» (1.443)", () => {
+  it("клик по стартовой подсказке только подставляет промпт в поле и фокусирует его, без автоотправки", async () => {
+    wrap();
+    const ex = (await screen.findAllByTestId("video-example"))[0]!;
+    const label = ex.textContent ?? "";
+    fireEvent.click(ex);
+    const input = screen.getByRole("textbox") as HTMLTextAreaElement;
+    expect(input.value).toBe(label);
+    await waitFor(() => expect(document.activeElement).toBe(input));
+    expect(memory.expand).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+    expect(screen.getAllByTestId("video-example").length).toBeGreaterThan(0);
+  });
+
   it("цена: опора 50 кредитов = Fast 6 с 720p, растёт с длительностью и качеством", () => {
     const fast = defaultVideoSettings("кофейня");
     expect(fast).toEqual({ model: "seedance-2-fast", duration: 6, aspect: "9:16", quality: "720p", sound: false });

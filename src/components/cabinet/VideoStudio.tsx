@@ -468,10 +468,9 @@ export function VideoStudio({
       });
   };
 
-  const pickTemplate = (tpl: PromptTemplate) => {
-    const prompt = tpl.prompt[c === videoStudioEn ? "en" : "ru"];
+  // Prefill only - never auto-send: the user edits and presses «Отправить» themselves.
+  const prefillPrompt = (prompt: string) => {
     setText(prompt);
-    presetRef.current = { aspect: tpl.aspect, ...(tpl.duration ? { duration: tpl.duration } : {}) };
     window.setTimeout(() => {
       const el = inputRef.current;
       if (!el) return;
@@ -479,6 +478,10 @@ export function VideoStudio({
       el.setSelectionRange(prompt.length, prompt.length);
       el.scrollTop = el.scrollHeight;
     }, 0);
+  };
+  const pickTemplate = (tpl: PromptTemplate) => {
+    presetRef.current = { aspect: tpl.aspect, ...(tpl.duration ? { duration: tpl.duration } : {}) };
+    prefillPrompt(tpl.prompt[c === videoStudioEn ? "en" : "ru"]);
   };
 
   useEffect(() => {
@@ -712,7 +715,7 @@ export function VideoStudio({
             <p className="mx-auto mt-1 max-w-[440px] text-[13px] leading-snug text-muted-foreground">{c.emptyLead}</p>
             <div className="mt-4 flex flex-col items-center gap-1.5">
               {c.examples.map((ex) => (
-                <button key={ex} type="button" onClick={() => void send(ex)} className="max-w-full cursor-pointer rounded-full border border-border px-3 py-1.5 text-[13px] hover:border-foreground/40" data-testid="video-example">
+                <button key={ex} type="button" onClick={() => prefillPrompt(ex)} className="max-w-full cursor-pointer rounded-full border border-border px-3 py-1.5 text-[13px] hover:border-foreground/40" data-testid="video-example">
                   {ex}
                 </button>
               ))}
