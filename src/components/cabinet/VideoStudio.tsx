@@ -17,6 +17,7 @@ import { notifyOkiConversationChanged } from "@/lib/chat-session";
 import type { VideoChatEntry, VideoChatGenerationStatus } from "@/lib/video-chat-turns";
 import { VIDEO_TEMPLATES, type PromptTemplate } from "@/lib/prompt-templates";
 import { PromptTemplates } from "./PromptTemplates";
+import { ReelLinkToPrompt } from "./ReelLinkToPrompt";
 import {
   clampVideoSettings,
   defaultVideoSettings,
@@ -420,11 +421,13 @@ export function VideoStudio({
   conversationId = null,
   onConversationIdChange,
   initialTemplate = null,
+  onCreated,
 }: {
   authorAccounts?: readonly ChatAccount[];
   conversationId?: string | null;
   onConversationIdChange?: ((id: string | null) => void) | undefined;
   initialTemplate?: PromptTemplate | null;
+  onCreated?: (() => void) | undefined;
 }) {
   const c = useCopy();
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -701,6 +704,7 @@ export function VideoStudio({
   return (
     <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col" data-testid="video-studio">
       <div className="mx-auto flex w-full min-w-0 max-w-[760px] flex-1 flex-col gap-4 pb-4">
+        <ReelLinkToPrompt onCreated={onCreated} />
         {loadingThread ? (
           <div className="flex items-center justify-center gap-2 py-10 text-[13px] text-muted-foreground" data-testid="video-thread-loading">
             <Loader2 className="size-4 animate-spin" aria-hidden="true" /> {c.loadingChat}

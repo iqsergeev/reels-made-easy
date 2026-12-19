@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Lock } from "lucide-react";
+import { ArrowLeft, Link2, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { useT } from "@/lib/cabinet-i18n";
 import { useLang } from "@/lib/i18n";
@@ -12,6 +12,7 @@ import { MyContentHeader, type MyContentTab } from "./MyContentTabs";
 import { readGeneratedCache, writeGeneratedCache } from "@/lib/generated-cache";
 import { CarouselEditor } from "./CarouselEditor";
 import { VideoStudio } from "./VideoStudio";
+import { OPEN_REEL_LINK_FLAG } from "./ReelLinkToPrompt";
 import { isCarouselBackground } from "@/lib/carousel";
 import { Teleprompter } from "./Teleprompter";
 import { ProductionKindLineArt } from "./ProductionKindLineArt";
@@ -126,6 +127,42 @@ export function ProductionKindsGrid({
         {c.createTitle}
       </h2>
       <p className="mt-1 text-[12px] leading-snug text-muted-foreground lg:text-[14px]">{c.createLead}</p>
+
+      {/* Быстрая полоса: повторить ролик по ссылке на Instagram Reels */}
+      <button
+        type="button"
+        data-testid="production-reel-link-banner"
+        onClick={() => {
+          if (!isProductionKindOpen("neural", legacyAccess, yapingAccess)) {
+            toast(t.subscriptionPage.launch.later, { id: "workshop-product-locked" });
+            return;
+          }
+          try {
+            window.sessionStorage.setItem(OPEN_REEL_LINK_FLAG, "1");
+          } catch {
+            /* приватный режим */
+          }
+          onPick("neural");
+        }}
+        className="mt-3 flex w-full min-w-0 cursor-pointer items-center justify-between gap-3 rounded-[18px] border border-border bg-card px-3.5 py-2.5 text-left transition-colors hover:border-foreground/30 hover:bg-muted/40"
+      >
+        <span className="flex min-w-0 items-center gap-2.5">
+          <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-xl border border-border bg-[#2E2E2E] text-foreground">
+            <Link2 className="size-4" aria-hidden="true" />
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate text-[13.5px] font-semibold leading-tight text-foreground">
+              Повторить ролик по ссылке
+            </span>
+            <span className="mt-0.5 block truncate text-[12px] text-muted-foreground">
+              Вставь ссылку на Instagram Reels - разберём кадры и соберём промпт для видео с твоим лицом
+            </span>
+          </span>
+        </span>
+        <span className="shrink-0 rounded-full border border-border bg-[#2E2E2E] px-2.5 py-1 text-[11.5px] font-semibold text-foreground">
+          Разобрать
+        </span>
+      </button>
 
       {/* 1. Верхний ряд: Видео с подложкой, Яппинг, Экспертное видео */}
       <ul
@@ -403,6 +440,7 @@ function NeuralEditor({
           conversationId={videoChatId}
           onConversationIdChange={onVideoChatIdChange}
           initialTemplate={initialTemplate?.kind === "neural" ? initialTemplate.template : null}
+          onCreated={onCreated}
         />
       ) : (
         <ContentGenerationPanel key={kind} groups={EDITOR_GROUPS[kind]} onCreated={onCreated} onOpenChat={onOpenChat} galleryImages={visible} />
