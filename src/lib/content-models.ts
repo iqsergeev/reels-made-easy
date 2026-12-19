@@ -54,6 +54,8 @@ export const CONTENT_MODELS: readonly ContentModel[] = [
   { id: "seedance-2-pro", name: "Seedance 2.0 Pro", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 4, max: 15, def: 6 } },
   { id: "seedance-2-5", name: "Seedance 2.5", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 4, max: 30, def: 6 }, videoQualities: ["720p", "1080p"] },
   { id: "google-omni-flash", name: "Google Omni Flash", group: "video", slots: ["firstFrame", "imageRefs"], duration: { min: 4, max: 10, def: 6 }, aspects: ["9:16", "16:9"], videoQualities: ["720p"] },
+  { id: "happywan", name: "HappyWan", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 2, max: 45, def: 6 }, videoQualities: ["480p", "720p", "1080p"] },
+  { id: "happywan-prime", name: "HappyWan Prime", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 2, max: 45, def: 6 }, videoQualities: ["480p", "720p", "1080p", "4K"] },
   { id: "kling-avatar", name: "Kling Avatar", group: "avatar", slots: ["speaker", "speech"] },
   { id: "heygen-avatar", name: "HeyGen Avatar", group: "avatar", slots: ["speaker", "speech"], later: true },
 ];
@@ -139,9 +141,12 @@ const VIDEO_PER_SEC: Record<string, number> = {
   "seedance-2-pro": 19.2,
   "seedance-2-5": 22,
   "google-omni-flash": 12.8,
+  "happywan": 16,
+  "happywan-prime": 22.4,
 };
 const AVATAR_COST: Record<string, number> = { "kling-avatar": 32, "heygen-avatar": 32 };
-const VIDEO_QUALITY_MULT: Record<string, number> = { "720p": 1, "1080p": 1.5, "4K": 3 };
+const VIDEO_QUALITY_MULT: Record<string, number> = { "480p": 0.5, "720p": 1, "1080p": 1.5, "4K": 3 };
+const HAPPYWAN_QUALITY_MULT: Record<string, number> = { "480p": 0.5, "720p": 1, "1080p": 2, "4K": 4 };
 
 export function estimateCost(model: ContentModel, s: GenerationSettings): number {
   if (model.group === "avatar") return AVATAR_COST[model.id] ?? 32;
@@ -151,8 +156,10 @@ export function estimateCost(model: ContentModel, s: GenerationSettings): number
     return Math.max(1, Math.round(base * (SIZE_MULT[s.size] ?? 1) * q)) * s.count;
   }
   const perSec = VIDEO_PER_SEC[model.id] ?? 12;
-  const sound = s.sound || model.id === "google-omni-flash" ? 1 : 0.8;
-  return Math.max(1, Math.round(perSec * s.duration * (VIDEO_QUALITY_MULT[s.videoQuality] ?? 1) * sound));
+  const isHappyWan = model.id === "happywan" || model.id === "happywan-prime";
+  const qualityMult = isHappyWan ? (HAPPYWAN_QUALITY_MULT[s.videoQuality] ?? 1) : (VIDEO_QUALITY_MULT[s.videoQuality] ?? 1);
+  const sound = s.sound || model.id === "google-omni-flash" || isHappyWan ? 1 : 0.8;
+  return Math.max(1, Math.round(perSec * s.duration * qualityMult * sound));
 }
 
 /**

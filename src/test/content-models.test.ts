@@ -6,7 +6,7 @@ describe("«Мой контент»: каталог моделей", () => {
   it("порядок как в образце, по умолчанию Nano Banana Pro, 4:5, одна генерация", () => {
     expect(CONTENT_MODELS.map((m) => m.name)).toEqual([
       "Nano Banana 2 Lite", "Nano Banana 2", "Nano Banana Pro", "GPT Image 2",
-      "Seedance 2.0 Mini", "Seedance 2.0 Fast", "Seedance 2.0 Pro", "Seedance 2.5", "Google Omni Flash",
+      "Seedance 2.0 Mini", "Seedance 2.0 Fast", "Seedance 2.0 Pro", "Seedance 2.5", "Google Omni Flash", "HappyWan", "HappyWan Prime",
       "Kling Avatar", "HeyGen Avatar",
     ]);
     const m = contentModel(DEFAULT_MODEL_ID);
@@ -23,12 +23,17 @@ describe("«Мой контент»: каталог моделей", () => {
     expect(s("seedance-2-pro")).toBe(115); // 1.443: по умолчанию 6 с
     expect(s("google-omni-flash")).toBe(77);
     expect(s("heygen-avatar")).toBe(32);
+    expect(s("happywan", { duration: 10, videoQuality: "480p" })).toBe(80);
+    expect(s("happywan", { duration: 10, videoQuality: "720p" })).toBe(160);
+    expect(s("happywan", { duration: 10, videoQuality: "1080p" })).toBe(320);
+    expect(s("happywan-prime", { duration: 10, videoQuality: "720p" })).toBe(224);
+    expect(s("happywan-prime", { duration: 10, videoQuality: "4K" })).toBe(896);
   });
 
   it("поиск по названию и описанию, у каждой модели есть описание", () => {
     const d = (id: string) => ru.myContent.modelDesc[id] ?? "";
     for (const m of CONTENT_MODELS) expect(d(m.id)).not.toBe("");
-    expect(filterModels("", "video", d)).toHaveLength(5);
+    expect(filterModels("", "video", d)).toHaveLength(7);
     expect(filterModels("портрет", "image", d).map((m) => m.id)).toEqual(["nano-banana-pro", "kling-avatar", "heygen-avatar"]);
   });
 

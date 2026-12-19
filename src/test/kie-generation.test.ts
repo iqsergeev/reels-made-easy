@@ -33,6 +33,75 @@ describe("генерация «Мой контент»: сборка запро�
     expect(s25.ok && s25.body.input["reference_image_urls"]).toBeUndefined();
   });
 
+  it("HappyWan и HappyWan Prime: UPPERCASE resolution, 2-45 с, audio, кадры vs референсы", () => {
+    const hw = buildKieTask({
+      ...base,
+      model: "happywan",
+      aspect: "9:16",
+      params: { duration: 30, quality: "720p", sound: true },
+      refs: { firstFrame: ["https://x/f.jpg"], lastFrame: ["https://x/l.jpg"], imageRefs: ["https://x/r.jpg"] },
+    });
+    expect(hw).toEqual({
+      ok: true,
+      body: {
+        model: "happywan/video",
+        input: {
+          prompt: "кот на подоконнике",
+          duration: 30,
+          aspect_ratio: "9:16",
+          resolution: "720P",
+          audio: true,
+          first_frame_url: "https://x/f.jpg",
+          last_frame_url: "https://x/l.jpg",
+        },
+      },
+    });
+    const hwRefs = buildKieTask({
+      ...base,
+      model: "happywan",
+      aspect: "16:9",
+      params: { duration: 99, quality: "480p", sound: false },
+      refs: { imageRefs: ["https://x/r1.jpg"], videoRefs: ["https://x/v1.mp4"], audioRefs: ["https://x/a1.mp3"] },
+    });
+    expect(hwRefs).toEqual({
+      ok: true,
+      body: {
+        model: "happywan/video",
+        input: {
+          prompt: "кот на подоконнике",
+          duration: 45,
+          aspect_ratio: "16:9",
+          resolution: "480P",
+          audio: false,
+          reference_image_urls: ["https://x/r1.jpg"],
+          reference_video_urls: ["https://x/v1.mp4"],
+          reference_audio_urls: ["https://x/a1.mp3"],
+        },
+      },
+    });
+    const hwPrime = buildKieTask({
+      ...base,
+      model: "happywan-prime",
+      aspect: "1:1",
+      params: { duration: 1, quality: "4K", sound: true },
+      refs: { lastFrame: ["https://x/l.jpg"] },
+    });
+    expect(hwPrime).toEqual({
+      ok: true,
+      body: {
+        model: "happywan/video-prime",
+        input: {
+          prompt: "кот на подоконнике",
+          duration: 2,
+          aspect_ratio: "1:1",
+          resolution: "4K",
+          audio: true,
+          last_frame_url: "https://x/l.jpg",
+        },
+      },
+    });
+  });
+
   it("аватар: без портрета и аудио не запускаем", () => {
     expect(buildKieTask({ ...base, model: "kling-avatar" })).toEqual({ ok: false, error: "refs" });
     const r = buildKieTask({ ...base, model: "kling-avatar", refs: { speaker: ["https://x/p.jpg"], speech: ["https://x/s.mp3"] } });

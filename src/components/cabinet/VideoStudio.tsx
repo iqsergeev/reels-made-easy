@@ -297,6 +297,24 @@ function VideoCard({
               <span>{c.sec(d.min)}</span>
               <span>{c.sec(d.max)}</span>
             </div>
+            <div className="mt-2 flex flex-wrap gap-1">
+              {[5, 10, 15, 30, 45]
+                .filter((sec) => sec >= d.min && sec <= d.max)
+                .map((sec) => (
+                  <button
+                    key={sec}
+                    type="button"
+                    onClick={() => setS({ duration: sec })}
+                    className={cn(
+                      "cursor-pointer rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors",
+                      s.duration === sec ? "bg-foreground text-background" : "bg-muted text-foreground hover:bg-muted/80",
+                    )}
+                    data-testid={"video-duration-preset-" + sec}
+                  >
+                    {c.sec(sec)}
+                  </button>
+                ))}
+            </div>
           </div>
         </ChipMenu>
         <ChipMenu label={s.aspect} icon={null} aria={c.aspect} testId="video-chip-aspect">

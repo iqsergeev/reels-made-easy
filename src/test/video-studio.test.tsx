@@ -56,6 +56,25 @@ describe("«Видео с нейросетями» (1.443)", () => {
     expect(s25.duration).toBe(30);
   });
 
+  it("HappyWan и HappyWan Prime: 2-45 с, 480p-1080p/4K, звук и расчёт цены", () => {
+    const hw = clampVideoSettings({ model: "happywan", duration: 45, aspect: "9:16", quality: "4K", sound: true });
+    expect(hw).toEqual({ model: "happywan", duration: 45, aspect: "9:16", quality: "720p", sound: true });
+    const hwPrime = clampVideoSettings({ model: "happywan-prime", duration: 30, aspect: "9:16", quality: "4K", sound: true });
+    expect(hwPrime).toEqual({ model: "happywan-prime", duration: 30, aspect: "9:16", quality: "4K", sound: true });
+    expect(slotsFor("happywan")).toEqual(["firstFrame", "lastFrame", "imageRefs", "videoRefs", "audioRefs"]);
+    expect(slotsFor("happywan-prime")).toEqual(["firstFrame", "lastFrame", "imageRefs", "videoRefs", "audioRefs"]);
+
+    // 6 с: HappyWan 480p (33) < 720p (67) < 1080p (133); Prime 720p (93) < 1080p (187) < 4K (373)
+    expect(videoPrice({ model: "happywan", duration: 6, aspect: "9:16", quality: "480p", sound: true })).toBe(33);
+    expect(videoPrice({ model: "happywan", duration: 6, aspect: "9:16", quality: "720p", sound: true })).toBe(67);
+    expect(videoPrice({ model: "happywan", duration: 6, aspect: "9:16", quality: "1080p", sound: true })).toBe(133);
+    expect(videoPrice({ model: "happywan", duration: 30, aspect: "9:16", quality: "720p", sound: true })).toBe(333);
+    expect(videoPrice({ model: "happywan-prime", duration: 6, aspect: "9:16", quality: "480p", sound: true })).toBe(47);
+    expect(videoPrice({ model: "happywan-prime", duration: 6, aspect: "9:16", quality: "720p", sound: true })).toBe(93);
+    expect(videoPrice({ model: "happywan-prime", duration: 6, aspect: "9:16", quality: "1080p", sound: true })).toBe(187);
+    expect(videoPrice({ model: "happywan-prime", duration: 6, aspect: "9:16", quality: "4K", sound: true })).toBe(373);
+  });
+
   it("длительность и формат из текста запроса", () => {
     expect(hintsFromPrompt("видео 9:16 на 10 секунд")).toEqual({ duration: 10, aspect: "9:16" });
     expect(hintsFromPrompt("горизонтальное для ютуба")).toEqual({ aspect: "16:9" });

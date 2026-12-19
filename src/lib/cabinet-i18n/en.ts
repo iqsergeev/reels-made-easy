@@ -1610,6 +1610,8 @@ export const en: CabinetDict = {
       "seedance-2-pro": "Cinematic quality",
       "seedance-2-5": "Scenes up to 30 s and video editing",
       "google-omni-flash": "Speed and style",
+      "happywan": "Long clips up to 45 s with audio",
+      "happywan-prime": "Faster, up to 45 s and 4K",
       "kling-avatar": "The speaker portrait talks to your audio",
       "heygen-avatar": "A speaker portrait speaks your script",
     } as Record<string, string>,

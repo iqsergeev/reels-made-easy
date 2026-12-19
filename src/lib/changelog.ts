@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.520",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "В генераторе видео появились HappyWan и HappyWan Prime - длинные ролики до 45 секунд со звуком и поддержкой 4K.",
+        "В выборе длительности добавили быстрые пресеты 5, 10, 15, 30 и 45 секунд.",
+      ],
+      en: [
+        "Added HappyWan and HappyWan Prime to the video generator - single-pass clips up to 45 seconds with audio and 4K support.",
+        "Added quick 5, 10, 15, 30 and 45 second presets in the duration picker.",
+      ],
+    },
+  },
+  {
     version: "1.519",
     date: "2026-12-19",
     bullets: {

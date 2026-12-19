@@ -44,6 +44,8 @@ export const KIE_MODEL_IDS: Record<string, string> = {
   "seedance-2-pro": "bytedance/seedance-2",
   "seedance-2-5": "bytedance/seedance-2-5",
   "google-omni-flash": "google/gemini-omni-flash-1-2",
+  "happywan": "happywan/video",
+  "happywan-prime": "happywan/video-prime",
   "kling-avatar": "kling/ai-avatar-standard",
 };
 
@@ -101,6 +103,26 @@ export function buildKieTask(req: KieBuildInput): { ok: true; body: KieTaskBody 
     const input: Record<string, unknown> = { prompt, duration, aspect_ratio, resolution };
     if (firstFrame) input["first_frame_url"] = firstFrame;
     else if (imageRefs.length) input["image_urls"] = imageRefs.slice(0, 6);
+    return { ok: true, body: { model: kieModel, input } };
+  }
+
+  if (model.id === "happywan" || model.id === "happywan-prime") {
+    const hwResolution = (qualities.includes(q) ? q : "720p").toUpperCase();
+    const input: Record<string, unknown> = {
+      prompt: prompt.slice(0, 20000),
+      duration,
+      aspect_ratio,
+      resolution: hwResolution,
+      audio: p["sound"] !== false,
+    };
+    if (firstFrame || lastFrame) {
+      if (firstFrame) input["first_frame_url"] = firstFrame;
+      if (lastFrame) input["last_frame_url"] = lastFrame;
+    } else {
+      if (imageRefs.length) input["reference_image_urls"] = imageRefs.slice(0, 50);
+      if (req.refs.videoRefs?.length) input["reference_video_urls"] = req.refs.videoRefs.slice(0, 10);
+      if (req.refs.audioRefs?.length) input["reference_audio_urls"] = req.refs.audioRefs.slice(0, 10);
+    }
     return { ok: true, body: { model: kieModel, input } };
   }
 

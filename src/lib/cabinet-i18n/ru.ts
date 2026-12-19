@@ -1604,6 +1604,8 @@ export const ru = {
       "seedance-2-pro": "Кинематографичное качество",
       "seedance-2-5": "Сцены до 30 секунд и монтаж видео",
       "google-omni-flash": "Скорость и стиль",
+      "happywan": "Длинные ролики до 45 с со звуком",
+      "happywan-prime": "Быстрее, до 45 с и 4K",
       "kling-avatar": "Портрет спикера говорит под твоё аудио",
       "heygen-avatar": "Портрет спикера говорит твой текст",
     } as Record<string, string>,
