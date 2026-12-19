@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.532",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["Подсказки в видео-студии теперь подставляют промпт в поле ввода без автоотправки"],
+      en: ["Video studio suggestions now fill the prompt into the input without sending it automatically"],
+    },
+  },
+  {
     version: "1.531",
     date: "2026-12-19",
     bullets: {
