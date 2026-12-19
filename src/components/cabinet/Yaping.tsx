@@ -1,9 +1,10 @@
-import { lazy, Suspense, useRef, useState } from "react";
-import { FileText, ScanText, Sparkles } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { FileText, RotateCcw, ScanText, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLang } from "@/lib/i18n";
 import { speechSeconds } from "@/lib/teleprompter";
 import { prepareYapingScript } from "@/lib/yaping.functions";
+import { YappingRecorder } from "./YappingRecorder";
 
 /** Последний сценарий живёт только в памяти вкладки: если экран пересоберётся, суфлёр откроется снова. */
 let lastScript: { text: string; id: number } | null = null;
@@ -11,7 +12,7 @@ export function resetYapingMemory() {
   lastScript = null;
 }
 
-const Recorder = lazy(() => import("./YappingRecorder").then((module) => ({ default: module.YappingRecorder })));
+export const DEFAULT_YAPING_TIMEOUT_MS = 45_000;
 
 const copy = {
   ru: {
@@ -26,11 +27,12 @@ const copy = {
     seconds: "сек. чтения",
     allText: "Весь текст",
     pending: "Пишу сценарий…",
-    opening: "Открываю телесуфлёр…",
+    retry: "Попробовать снова",
     locked: "Яппинг пока недоступен для этого аккаунта.",
     "missing-niche": "В памяти пока нет ниши. Если у тебя есть разбор аккаунта, сначала добавь его в память.",
     busy: "Сценарий уже готовится. Подожди пару секунд и нажми ещё раз.",
     failed: "Не получилось написать сценарий. Попробуй ещё раз.",
+    timeout: "Сервер не ответил вовремя. Попробуй ещё раз.",
   },
   en: {
     title: "Yapping",
@@ -44,45 +46,96 @@ const copy = {
     seconds: "sec reading time",
     allText: "Full script",
     pending: "Writing the script…",
-    opening: "Opening the teleprompter…",
+    retry: "Try again",
     locked: "Yapping is not available for this account yet.",
     "missing-niche": "No saved niche yet. If you have an account analysis, add it to your saved context first.",
     busy: "A script is already being prepared. Wait a few seconds and try again.",
     failed: "Couldn't write the script. Try again.",
+    timeout: "The server didn't respond in time. Try again.",
   },
 } as const;
 
+class YapingTimeoutError extends Error {
+  constructor() {
+    super("Yaping script request timed out");
+    this.name = "YapingTimeoutError";
+  }
+}
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new YapingTimeoutError()), timeoutMs);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+
+type ErrorBanner = { text: string; retryable: boolean };
+
 /** Optional initial text is used in an isolated, local UI fixture, never from the URL. */
-export function Yaping({ initialScript, onOpenContent }: { initialScript?: string | undefined; onOpenContent?: (() => void) | undefined } = {}) {
+export function Yaping({
+  initialScript,
+  onOpenContent,
+  timeoutMs = DEFAULT_YAPING_TIMEOUT_MS,
+}: {
+  initialScript?: string | undefined;
+  onOpenContent?: (() => void) | undefined;
+  timeoutMs?: number | undefined;
+} = {}) {
   const { lang } = useLang();
   const t = copy[lang];
   const sequence = useRef(0);
   const inFlight = useRef(false);
+  const mounted = useRef(true);
   const [script, setScript] = useState<{ text: string; id: number } | null>(
     () => (initialScript ? { text: initialScript, id: 0 } : lastScript),
   );
   const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState("");
+  const [error, setError] = useState<ErrorBanner | null>(null);
   const [recordingBusy, setRecordingBusy] = useState(false);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   async function generate() {
     if (inFlight.current || recordingBusy) return;
     inFlight.current = true;
     setPending(true);
-    setMessage("");
+    setError(null);
     try {
-      const result = await prepareYapingScript({ data: { lang } });
+      const result = await withTimeout(prepareYapingScript({ data: { lang } }), timeoutMs);
+      if (!mounted.current) return;
       if (result.ok) {
         const next = { text: result.script, id: Date.now() + ++sequence.current };
         lastScript = next;
         setScript(next);
+      } else {
+        setError({
+          text: t[result.code],
+          retryable: result.code === "failed" || result.code === "busy",
+        });
       }
-      else setMessage(t[result.code]);
-    } catch {
-      setMessage(t.failed);
+    } catch (err) {
+      if (!mounted.current) return;
+      setError({
+        text: err instanceof YapingTimeoutError ? t.timeout : t.failed,
+        retryable: true,
+      });
     } finally {
       inFlight.current = false;
-      setPending(false);
+      if (mounted.current) setPending(false);
     }
   }
 
@@ -94,9 +147,7 @@ export function Yaping({ initialScript, onOpenContent }: { initialScript?: strin
             <p className="font-semibold">{t.ready}</p>
             <span className="rounded-full border border-border bg-card px-3 py-1 text-xs text-muted-foreground tabular-nums">≈ {speechSeconds(script.text)} {t.seconds}</span>
           </div>
-          <Suspense fallback={<div role="status">{t.opening}</div>}>
-            <Recorder key={script.id} script={script.text} lang={lang} disabled={pending} onBusyChange={setRecordingBusy} onOpenContent={onOpenContent} />
-          </Suspense>
+          <YappingRecorder key={script.id} script={script.text} lang={lang} disabled={pending} onBusyChange={setRecordingBusy} onOpenContent={onOpenContent} />
           <details className="rounded-2xl border border-border bg-card">
             <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">
               <FileText className="mr-2 inline size-4" aria-hidden="true" />{t.allText}
@@ -122,7 +173,16 @@ export function Yaping({ initialScript, onOpenContent }: { initialScript?: strin
           {pending ? t.pending : t.another}
         </Button>
       )}
-      {message && <p role="status" className="rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">{message}</p>}
+      {error && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
+          <p>{error.text}</p>
+          {error.retryable && (
+            <Button type="button" variant="outline" size="sm" onClick={() => void generate()} disabled={pending || recordingBusy} className="rounded-full">
+              <RotateCcw className="size-3.5" aria-hidden="true" />{t.retry}
+            </Button>
+          )}
+        </div>
+      )}
     </section>
   );
 }
