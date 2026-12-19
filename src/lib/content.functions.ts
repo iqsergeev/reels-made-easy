@@ -237,8 +237,28 @@ export const scheduleGeneratedContent = createServerFn({ method: "POST" })
     if (r.status === "failed" || (r.kind !== "carousel" && r.status !== "ready")) return { ok: false as const, error: "notReady" as const };
     const base = r.params && typeof r.params === "object" && !Array.isArray(r.params) ? { ...(r.params as Record<string, unknown>) } : {};
     const scheduledFor = data.scheduledFor ? new Date(data.scheduledFor).toISOString() : null;
-    if (scheduledFor) base["mediaplan_at"] = scheduledFor;
-    else delete base["mediaplan_at"];
+    if (scheduledFor) {
+      base["mediaplan_at"] = scheduledFor;
+      if (r.kind === "carousel" && (!base["publish_status"] || base["publish_status"] === "none")) {
+        base["carousel_autopublish"] = true;
+      }
+    } else {
+      delete base["mediaplan_at"];
+      if (r.kind === "carousel" && base["publish_status"] === "scheduled") {
+        const oldPostId = typeof base["zernio_post_id"] === "string" ? base["zernio_post_id"] : null;
+        if (oldPostId) {
+          const { loadUserZernioKey } = await import("./zernio-key.server");
+          const key = await loadUserZernioKey(context.userId, supabaseAdmin as never);
+          if (key) {
+            const { deleteVideoPost } = await import("./zernio.server");
+            await deleteVideoPost(key, oldPostId).catch(() => undefined);
+          }
+          delete base["zernio_post_id"];
+        }
+        base["publish_status"] = "none";
+        delete base["carousel_autopublish"];
+      }
+    }
     const { data: rows, error: upErr } = await supabaseAdmin
       .from("generated_content")
       .update({ params: base as never })

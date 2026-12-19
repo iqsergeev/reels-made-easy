@@ -201,6 +201,62 @@ export async function createVideoPost(
   throw new Error(`Zernio /posts ${res.status}: ${code}${String(body["error"] ?? "")}`);
 }
 
+export const CAROUSEL_MIN_MEDIA_ITEMS = 1;
+export const CAROUSEL_MAX_MEDIA_ITEMS = 10;
+
+export function validateCarouselMediaUrls(imageUrls: readonly string[]): string[] {
+  const cleaned = imageUrls.map((u) => (typeof u === "string" ? u.trim() : "")).filter(Boolean);
+  if (cleaned.length < CAROUSEL_MIN_MEDIA_ITEMS) {
+    throw new Error("Zernio: at least 1 image is required");
+  }
+  if (cleaned.length > CAROUSEL_MAX_MEDIA_ITEMS) {
+    throw new Error(`Zernio: maximum ${CAROUSEL_MAX_MEDIA_ITEMS} images per carousel`);
+  }
+  for (const url of cleaned) {
+    if (!/^https?:\/\//i.test(url)) {
+      throw new Error("Zernio: invalid image url");
+    }
+  }
+  return cleaned;
+}
+
+/** Публикация карусели (или одиночного изображения): массив mediaItems с type: "image". */
+export async function createCarouselPost(
+  key: string,
+  p: {
+    accounts: { id: string; platform: string }[];
+    imageUrls: string[];
+    caption: string;
+    scheduledFor?: string | undefined;
+    idempotencyKey: string;
+  },
+): Promise<ZernioCreatedPost> {
+  if (!p.accounts.length) throw new Error("Zernio: no accounts");
+  const urls = validateCarouselMediaUrls(p.imageUrls);
+  const res = await fetch(`${BASE}/posts`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+      "Idempotency-Key": p.idempotencyKey,
+    },
+    body: JSON.stringify({
+      content: humanizeCaption(p.caption),
+      mediaItems: urls.map((url) => ({ type: "image", url })),
+      platforms: p.accounts.map((account) => ({
+        platform: account.platform,
+        accountId: account.id,
+      })),
+      ...(p.scheduledFor ? { scheduledFor: p.scheduledFor } : { publishNow: true }),
+    }),
+  });
+  const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  const post = readPost(body);
+  if ((res.status === 200 || res.status === 201 || res.status === 207) && post) return post;
+  const code = typeof body["code"] === "string" ? `${body["code"]} ` : "";
+  throw new Error(`Zernio /posts ${res.status}: ${code}${String(body["error"] ?? "")}`);
+}
+
 /** Один пост Zernio: статус по сетям и ссылка на публикацию, если она уже есть. null - если запрос не удался. */
 export async function getVideoPost(key: string, postId: string): Promise<ZernioCreatedPost | null> {
   const id = postId.trim();

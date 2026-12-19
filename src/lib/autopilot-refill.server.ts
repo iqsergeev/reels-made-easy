@@ -299,7 +299,18 @@ export async function handleAutopilotRefillRequest(request: Request, token: stri
     } catch (error) {
       console.error("stats collect failed", error instanceof Error ? error.message.slice(0, 120) : "unknown");
     }
-    return json({ ...report, keywordBots, stats });
+    // Автопубликация запланированных каруселей из Медиаплана и синхронизация статусов.
+    let carousels: unknown = null;
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { autopilotPublishScheduledCarousels } = await import("./carousel-publish.server");
+      carousels = await autopilotPublishScheduledCarousels(
+        supabaseAdmin as unknown as Parameters<typeof autopilotPublishScheduledCarousels>[0],
+      );
+    } catch (error) {
+      console.error("carousel autopilot publish failed", error instanceof Error ? error.message.slice(0, 120) : "unknown");
+    }
+    return json({ ...report, keywordBots, stats, carousels });
   } catch (error) {
     console.error("autopilot refill failed", error instanceof Error ? error.message : error);
     return json({ error: "Worker operation failed" }, 500);

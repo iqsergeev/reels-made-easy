@@ -74,6 +74,7 @@ import {
 import { ToMediaplanDialog, toMediaplanCopy } from "./ToMediaplan";
 import { formatPlanLabel } from "@/lib/mediaplan-send";
 import { CONFIRMED_AUTHOR_SOURCE, ProductionAuthorPicker } from "./ProductionAuthorPicker";
+import { CarouselPublishDialog } from "./CarouselPublishDialog";
 import { selectedProductionAccount } from "@/lib/production-author-copy";
 import { accountHandle, type ChatAccount } from "@/lib/chat-account";
 import { useLang } from "@/lib/i18n";
@@ -258,6 +259,8 @@ export function CarouselEditor({
   const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
   const [plannedAt, setPlannedAt] = useState<string | null>(null);
   const [mediaplanOpen, setMediaplanOpen] = useState(false);
+  const [publishOpen, setPublishOpen] = useState(false);
+  const [publishParams, setPublishParams] = useState<Record<string, unknown>>({});
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [dragOver, setDragOver] = useState<number | null>(null);
   const [uploadedBgs, setUploadedBgs] = useState<Record<number, SlideBg | null>>({});
@@ -1357,17 +1360,28 @@ export function CarouselEditor({
             </div>
           )}
 
-          {/* Финальная панель действий: «В медиаплан», «Скачать» (единое меню), «В готовый контент» */}
+          {/* Финальная панель действий: «Опубликовать», «В медиаплан», «Скачать» (единое меню), «В готовый контент» */}
           <div
             className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-2.5 max-lg:sticky max-lg:bottom-2 max-lg:z-20 max-lg:bg-card/95 max-lg:backdrop-blur"
             data-testid="carousel-final-actions"
           >
+            {savedId ? (
+              <button
+                type="button"
+                className={cn(primary, "h-10 flex-1 px-4 text-[13px] lg:flex-none")}
+                disabled={bgPending}
+                onClick={() => setPublishOpen(true)}
+                data-testid="carousel-publish-btn"
+              >
+                <Send className="size-4 shrink-0" aria-hidden="true" /> Опубликовать
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => setMediaplanOpen(true)}
               data-testid="carousel-to-mediaplan"
               data-planned={plannedAt ? "true" : "false"}
-              className={cn(primary, "h-10 flex-1 px-4 text-[13px] lg:flex-none")}
+              className={cn(savedId ? ghost : primary, "h-10 flex-1 px-4 text-[13px] lg:flex-none")}
             >
               {plannedAt ? <CalendarCheck className="size-4 shrink-0" aria-hidden="true" /> : <CalendarPlus className="size-4 shrink-0" aria-hidden="true" />}
               <span className="truncate">{mpLabel}</span>
@@ -1451,6 +1465,8 @@ export function CarouselEditor({
               setDoc(null);
               setSavedId(null);
               setPlannedAt(null);
+              setPublishOpen(false);
+              setPublishParams({});
               setAnswered({});
               setQ(0);
               setMsgs([{ from: "agent", text: CAROUSEL_INTRO }]);
@@ -1500,6 +1516,22 @@ export function CarouselEditor({
             }
             onOpenMediaplan={onOpenMediaplan}
           />
+          {savedId ? (
+            <CarouselPublishDialog
+              open={publishOpen}
+              contentId={savedId}
+              doc={doc}
+              params={publishParams}
+              aspect={aspect}
+              onClose={() => setPublishOpen(false)}
+              onPublished={(next) => {
+                setPublishParams(next);
+                const mp = next["mediaplan_at"];
+                if (typeof mp === "string") setPlannedAt(mp);
+                else if (mp === null) setPlannedAt(null);
+              }}
+            />
+          ) : null}
         </>
       )}
     </section>

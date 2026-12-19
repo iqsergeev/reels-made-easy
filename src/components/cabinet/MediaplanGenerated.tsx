@@ -1,13 +1,27 @@
 import { useEffect, useMemo, useState } from "react";
-import { Film, Image as ImageIcon, Images, UserRound } from "lucide-react";
+import { Film, Image as ImageIcon, Images, RefreshCw, Send, UserRound } from "lucide-react";
 import { listGeneratedContent, type GeneratedItem } from "@/lib/content.functions";
 import { readGeneratedCache } from "@/lib/generated-cache";
 import { formatPlanLabel, generatedPlannedAt, mskDateKey } from "@/lib/mediaplan-send";
 import { parseDoc } from "@/lib/carousel";
+import { carouselPublishStatusLabel, readCarouselPublishMeta } from "@/lib/carousel-publish";
+import { CarouselPublishDialog } from "./CarouselPublishDialog";
 
 const COPY = {
-  ru: { title: "Картинки, карусели и видео в плане", day: "Картинки, карусели и видео на этот день" },
-  en: { title: "Images, carousels and videos in the plan", day: "Images, carousels and videos for this day" },
+  ru: {
+    title: "Картинки, карусели и видео в плане",
+    day: "Картинки, карусели и видео на этот день",
+    publishNow: "Опубликовать",
+    retry: "Повторить",
+    details: "Статус",
+  },
+  en: {
+    title: "Images, carousels and videos in the plan",
+    day: "Images, carousels and videos for this day",
+    publishNow: "Publish",
+    retry: "Retry",
+    details: "Status",
+  },
 } as const;
 
 type Planned = { item: GeneratedItem; at: string };
@@ -15,20 +29,29 @@ type Planned = { item: GeneratedItem; at: string };
 /**
  * Готовый контент, отправленный в медиаплан из «Моего контента» (params.mediaplan_at).
  * Без даты - ближайшие слоты; с датой - только этот день по Москве.
+ * Для каруселей показывает статус автопубликации и даёт опубликовать или повторить прямо из плана.
  */
 export function MediaplanGenerated({
   locale,
   nowMs,
   day,
   onOpenDay,
+  initialItems,
 }: {
   locale: string;
   nowMs: number;
   day?: string | undefined;
   onOpenDay?: ((day: string) => void) | undefined;
+  initialItems?: GeneratedItem[] | undefined;
 }) {
-  const [items, setItems] = useState<GeneratedItem[]>(() => readGeneratedCache() ?? []);
+  const [items, setItems] = useState<GeneratedItem[]>(() => initialItems ?? readGeneratedCache() ?? []);
+  const [publishItem, setPublishItem] = useState<GeneratedItem | null>(null);
+
   useEffect(() => {
+    if (initialItems) {
+      setItems(initialItems);
+      return;
+    }
     let alive = true;
     listGeneratedContent()
       .then((res) => {
@@ -38,7 +61,7 @@ export function MediaplanGenerated({
     return () => {
       alive = false;
     };
-  }, []);
+  }, [initialItems]);
 
   const planned = useMemo<Planned[]>(() => {
     const list: Planned[] = [];
@@ -55,6 +78,7 @@ export function MediaplanGenerated({
 
   if (!planned.length) return null;
   const c = COPY[locale.startsWith("en") ? "en" : "ru"];
+  const publishDoc = publishItem ? parseDoc(publishItem.params["carousel"]) : null;
 
   return (
     <section className="mt-5 min-w-0" data-testid="mediaplan-generated">
@@ -64,8 +88,21 @@ export function MediaplanGenerated({
           const Icon = g.kind === "image" ? ImageIcon : g.kind === "carousel" ? Images : g.kind === "avatar" ? UserRound : Film;
           const doc = g.kind === "carousel" ? parseDoc(g.params["carousel"]) : null;
           const title = doc?.slides[0]?.title || g.prompt;
+          const pubMeta = doc ? readCarouselPublishMeta(g.params) : null;
+          const statusLabel = pubMeta
+            ? pubMeta.status === "failed"
+              ? (locale.startsWith("en") ? "Error" : "Ошибка")
+              : carouselPublishStatusLabel(pubMeta.status === "none" ? "scheduled" : pubMeta.status, locale)
+            : null;
+          const actionLabel =
+            pubMeta?.status === "failed"
+              ? c.retry
+              : pubMeta?.status === "published" || pubMeta?.status === "publishing"
+                ? c.details
+                : c.publishNow;
+
           return (
-            <li key={g.id} className="w-[112px] shrink-0">
+            <li key={g.id} className="w-[128px] shrink-0">
               <button
                 type="button"
                 onClick={() => onOpenDay?.(mskDateKey(Date.parse(at)))}
@@ -80,16 +117,55 @@ export function MediaplanGenerated({
                   ) : (
                     <Icon className="absolute left-1/2 top-1/2 size-6 -translate-x-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                   )}
+                  {statusLabel ? (
+                    <span
+                      className="absolute left-1.5 right-1.5 top-1.5 truncate rounded-full bg-black/75 px-2 py-0.5 text-center text-[10px] font-semibold text-white"
+                      data-testid="mediaplan-carousel-status"
+                    >
+                      {statusLabel}
+                    </span>
+                  ) : null}
                   <span className="absolute bottom-1.5 left-1.5 right-1.5 truncate rounded-full bg-[#2E2E2E] px-2 py-0.5 text-center text-[10px] font-semibold text-white">
                     {formatPlanLabel(at, locale)}
                   </span>
                 </span>
                 <span className="mt-1 block truncate text-[12px] text-foreground">{title}</span>
               </button>
+              {doc ? (
+                <button
+                  type="button"
+                  onClick={() => setPublishItem(g)}
+                  data-testid="mediaplan-carousel-publish"
+                  className="mt-1.5 inline-flex h-7 w-full cursor-pointer items-center justify-center gap-1 rounded-full border border-border bg-card px-2 text-[11px] font-semibold text-foreground transition-colors hover:bg-muted"
+                >
+                  {pubMeta?.status === "failed" ? (
+                    <RefreshCw className="size-3 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Send className="size-3 shrink-0" aria-hidden="true" />
+                  )}
+                  <span className="truncate">{actionLabel}</span>
+                </button>
+              ) : null}
             </li>
           );
         })}
       </ul>
+
+      {publishItem && publishDoc ? (
+        <CarouselPublishDialog
+          open={true}
+          contentId={publishItem.id}
+          doc={publishDoc}
+          params={publishItem.params}
+          locale={locale}
+          onClose={() => setPublishItem(null)}
+          onPublished={(nextParams) => {
+            const updated: GeneratedItem = { ...publishItem, params: nextParams as GeneratedItem["params"] };
+            setItems((list) => list.map((item) => (item.id === updated.id ? updated : item)));
+            setPublishItem(updated);
+          }}
+        />
+      ) : null}
     </section>
   );
 }
