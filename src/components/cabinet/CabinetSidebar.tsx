@@ -429,8 +429,12 @@ export function CabinetSidebar({
         </div>
       </aside>
 
-      {/* Телефон: тонкая шапка с кнопкой меню, разделы - в шторке. */}
-      <div className="sticky top-0 z-40 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/90 px-2 pt-[env(safe-area-inset-top)] backdrop-blur lg:hidden">
+      {/* Телефон: тонкая шапка с кнопкой меню, разделы - в шторке.
+          min-h-14: padding-top safe-area добавляется сверху, кнопка меню остаётся целиком. */}
+      <div
+        data-testid="cabinet-mobile-header"
+        className="sticky top-0 z-40 flex min-h-14 shrink-0 items-center gap-2 border-b border-border bg-background/90 px-2 pt-[env(safe-area-inset-top)] backdrop-blur lg:hidden"
+      >
         <button
           ref={openRef}
           type="button"

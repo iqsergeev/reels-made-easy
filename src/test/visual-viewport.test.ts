@@ -41,9 +41,11 @@ describe("bottom bar sits right above the iOS keyboard", () => {
     expect(shell).toContain('className="absolute inset-x-0 top-[var(--vvt,0px)]');
     const css = readFileSync("src/styles.css", "utf8");
     expect(css).toMatch(/:root\[data-cabinet\],\s*:root\[data-cabinet\] body \{\s*overflow: hidden;\s*overscroll-behavior: none;/);
+    expect(css).toContain(':root[data-cabinet]:not([data-keyboard]):not([data-chatdoc]) [data-testid="cabinet-shell"]');
+    expect(css).toMatch(/position: fixed;\s*top: 0;\s*right: 0;\s*bottom: 0;\s*left: 0;/);
     const hook = readFileSync("src/lib/visual-viewport.ts", "utf8");
     expect(hook).toContain('removeAttribute("data-cabinet")');
-    expect(readFileSync("src/routes/__root.tsx", "utf8")).toContain("useVisualViewportVars(useRouterState");
+    expect(readFileSync("src/routes/__root.tsx", "utf8")).toContain("useVisualViewportVars(pathname)");
   });
 
   describe("touch drag while the keyboard is open", () => {

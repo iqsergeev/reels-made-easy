@@ -29,7 +29,7 @@ export function CabinetMobilePrimaryNav({
     <nav
       aria-label={t.nav.primaryNavigation}
       data-testid="cabinet-mobile-primary-nav"
-      className="relative z-30 grid shrink-0 grid-cols-3 gap-1 border-t border-[var(--side-border)] bg-[var(--side-bg)] px-2 pt-1 text-[var(--side-text)] lg:hidden"
+      className="relative bottom-0 z-30 grid shrink-0 grid-cols-3 gap-1 border-t border-[var(--side-border)] bg-[var(--side-bg)] px-2 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] text-[var(--side-text)] lg:hidden"
     >
       {items.map(({ id, label, Icon }) => {
         const selected = id === current;

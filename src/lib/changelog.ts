@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.572",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "На телефоне верхняя шапка кабинета больше не обрезается, а нижнее меню стоит у нижнего края экрана",
+      ],
+      en: [
+        "On the phone the cabinet top bar is fully visible, and the bottom menu sits on the bottom edge of the screen",
+      ],
+    },
+  },
+  {
     version: "1.571",
     date: "2026-12-19",
     bullets: {
