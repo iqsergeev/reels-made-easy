@@ -244,6 +244,7 @@ export function AuthForm({ mode, verifyLink = false }: { mode: Mode; verifyLink?
           <Button type="submit" disabled={busy} className="mt-6 min-h-12 w-full">
             {busy ? copy.busy : copy.code.confirmLinkButton}
           </Button>
+          <p className="mt-4 text-center text-xs text-muted-foreground" data-testid="auth-vpn-hint">{copy.vpnHint}</p>
         </form>
       ) : step === "email" ? (
         <form
@@ -318,6 +319,7 @@ export function AuthForm({ mode, verifyLink = false }: { mode: Mode; verifyLink?
               {screen.switchLink}
             </Link>
           </p>
+          <p className="mt-4 text-center text-xs text-muted-foreground" data-testid="auth-vpn-hint">{copy.vpnHint}</p>
         </form>
       ) : (
         <form
@@ -383,6 +385,7 @@ export function AuthForm({ mode, verifyLink = false }: { mode: Mode; verifyLink?
               {copy.code.changeEmail}
             </button>
           </div>
+          <p className="mt-4 text-center text-xs text-muted-foreground" data-testid="auth-vpn-hint">{copy.vpnHint}</p>
         </form>
       )}
     </div>
