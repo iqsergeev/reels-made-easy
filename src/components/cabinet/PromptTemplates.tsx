@@ -147,7 +147,86 @@ function VideoTemplateCard({
   );
 }
 
-/** Галерея шаблонов промптов (1.522): видео-карточки с превью по наведению и классические карточки для картинок. */
+function ImageTemplateCard({
+  t,
+  lang,
+  onPick,
+  testId,
+}: {
+  t: PromptTemplate;
+  lang: "ru" | "en";
+  onPick: (t: PromptTemplate) => void;
+  testId: string;
+}) {
+  const [active, setActive] = useState(false);
+  const en = lang === "en";
+
+  return (
+    <button
+      type="button"
+      onClick={() => onPick(t)}
+      onMouseEnter={() => setActive(true)}
+      onMouseLeave={() => setActive(false)}
+      onFocus={() => setActive(true)}
+      onBlur={() => setActive(false)}
+      className="group relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-2xl border border-border bg-neutral-950 text-left transition-all duration-200 hover:border-foreground/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/40"
+      data-testid={testId + "-card"}
+      data-template={t.id}
+      data-active={active ? "true" : "false"}
+    >
+      <span className="relative block aspect-[4/5] w-full overflow-hidden bg-neutral-950">
+        <img
+          src={t.imageUrl}
+          alt={t.title[lang]}
+          loading="lazy"
+          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+          data-testid={testId + "-image"}
+        />
+
+        {/* Верхняя строка: формат кадра */}
+        <span className="pointer-events-none absolute inset-x-2 top-2 flex items-center justify-between gap-1">
+          <span className="rounded-full bg-black/65 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">
+            {t.aspect}
+          </span>
+        </span>
+
+        {/* Нижняя подпись по умолчанию (скрывается при всплытии промпта) */}
+        <span
+          className={cn(
+            "pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent px-2.5 pb-2.5 pt-8 transition-opacity duration-200",
+            active ? "opacity-0" : "opacity-100",
+          )}
+        >
+          <span className="block truncate text-[13px] font-semibold text-white">{t.title[lang]}</span>
+          <span className="mt-0.5 hidden text-[11px] text-white/75 sm:line-clamp-1">{t.lead[lang]}</span>
+          <span className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-white/75 sm:hidden">
+            {t.prompt[lang]}
+          </span>
+        </span>
+
+        {/* Всплывающий оверлей с промптом при наведении или фокусе */}
+        <span
+          className={cn(
+            "pointer-events-none absolute inset-x-0 bottom-0 flex flex-col bg-gradient-to-t from-black/95 via-black/90 to-black/70 px-2.5 pb-2.5 pt-6 backdrop-blur-[2px] transition-all duration-200",
+            active ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0",
+          )}
+          data-testid={testId + "-prompt-overlay"}
+          data-active={active ? "true" : "false"}
+        >
+          <span className="truncate text-[12px] font-semibold text-white">{t.title[lang]}</span>
+          <span className="mt-1 line-clamp-5 text-[11px] leading-snug text-white/90">
+            {t.prompt[lang]}
+          </span>
+          <span className="mt-2 inline-flex w-fit items-center rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-medium text-white">
+            {en ? "Click to use" : "Нажми, чтобы подставить"}
+          </span>
+        </span>
+      </span>
+    </button>
+  );
+}
+
+/** Галерея шаблонов промптов (1.524): визуальные карточки с превью и всплывающим промптом для видео и картинок. */
 export function PromptTemplates({
   templates,
   lang,
@@ -184,6 +263,9 @@ export function PromptTemplates({
           {templates.map((t) => {
             if (t.videoUrl) {
               return <VideoTemplateCard key={t.id} t={t} lang={lang} onPick={onPick} sec={sec} testId={testId} />;
+            }
+            if (t.imageUrl) {
+              return <ImageTemplateCard key={t.id} t={t} lang={lang} onPick={onPick} testId={testId} />;
             }
             const Icon = ICONS[t.icon];
             return (

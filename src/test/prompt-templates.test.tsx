@@ -1,3 +1,5 @@
+import { existsSync, statSync } from "node:fs";
+import path from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LangProvider } from "@/lib/i18n";
@@ -25,20 +27,27 @@ afterEach(cleanup);
 
 const wrapRu = (node: React.ReactNode) => render(<LangProvider initialLang="ru" initialSource="saved">{node}</LangProvider>);
 
-describe("шаблоны промптов (1.522)", () => {
-  it("данные: 6-8 шаблонов, без длинного тире, без «вы» и без запрещённых брендов", () => {
+describe("шаблоны промптов (1.524)", () => {
+  it("данные: 8 шаблонов, без длинного тире, без «вы» и без запрещённых брендов, все медиафайлы на месте", () => {
     for (const list of [VIDEO_TEMPLATES, IMAGE_TEMPLATES]) {
       expect(list.length).toBeGreaterThanOrEqual(6);
       expect(list.length).toBeLessThanOrEqual(8);
       const all = JSON.stringify(list);
       expect(all).not.toContain("\u2014");
       expect(all).not.toMatch(/\b[Вв]ы\b|[Вв]аш/);
-      expect(all).not.toMatch(/alibaba|kie\.ai|virale|zernio|\bwan\b/i);
+      expect(all).not.toMatch(/grok|xai|alibaba|kie\.ai|virale|viralia|zernio|chatplace|\bwan\b|midjourney|dall-e|openai|satori|resvg/i);
     }
     for (const t of VIDEO_TEMPLATES) {
       expect(t.duration).toBeTruthy();
       expect(t.videoUrl).toMatch(/^\/templates\/video\/.+\.mp4$/);
       expect(t.posterUrl).toMatch(/^\/templates\/video\/.+\.jpg$/);
+    }
+    expect(IMAGE_TEMPLATES).toHaveLength(8);
+    for (const t of IMAGE_TEMPLATES) {
+      expect(t.imageUrl).toMatch(/^\/templates\/image\/.+\.(jpg|webp)$/);
+      const filePath = path.join(process.cwd(), "public", t.imageUrl!);
+      expect(existsSync(filePath), `Missing template image: ${filePath}`).toBe(true);
+      expect(statSync(filePath).size).toBeGreaterThan(5_000);
     }
   });
 
@@ -100,10 +109,31 @@ describe("шаблоны промптов (1.522)", () => {
     expect(screen.getAllByTestId("video-templates-card")).toHaveLength(VIDEO_TEMPLATES.length);
   });
 
-  it("Картинки: клик подставляет промпт и формат", async () => {
+  it("Картинки: живые карточки с превью, оверлей с промптом по наведению/фокусу и клик подставляет промпт и формат", async () => {
     wrapRu(<ImageStudio />);
     const cards = screen.getAllByTestId("image-templates-card");
+    const imgs = screen.getAllByTestId("image-templates-image") as HTMLImageElement[];
+    const overlays = screen.getAllByTestId("image-templates-prompt-overlay");
+
     expect(cards).toHaveLength(IMAGE_TEMPLATES.length);
+    expect(imgs).toHaveLength(IMAGE_TEMPLATES.length);
+    expect(overlays).toHaveLength(IMAGE_TEMPLATES.length);
+    expect(imgs[0]!.getAttribute("src")).toBe(IMAGE_TEMPLATES[0]!.imageUrl);
+    expect(overlays[0]!.getAttribute("data-active")).toBe("false");
+
+    fireEvent.mouseEnter(cards[0]!);
+    expect(overlays[0]!.getAttribute("data-active")).toBe("true");
+    expect(overlays[0]!.textContent).toContain(IMAGE_TEMPLATES[0]!.prompt.ru);
+    expect(overlays[0]!.textContent).toContain("Нажми, чтобы подставить");
+
+    fireEvent.mouseLeave(cards[0]!);
+    expect(overlays[0]!.getAttribute("data-active")).toBe("false");
+
+    fireEvent.focus(cards[2]!);
+    expect(overlays[2]!.getAttribute("data-active")).toBe("true");
+    fireEvent.blur(cards[2]!);
+    expect(overlays[2]!.getAttribute("data-active")).toBe("false");
+
     const tpl = IMAGE_TEMPLATES.find((t) => t.id === "brand-product")!;
     fireEvent.click(cards.find((c) => c.getAttribute("data-template") === tpl.id)!);
     const input = screen.getByTestId("studio-input") as HTMLTextAreaElement;
