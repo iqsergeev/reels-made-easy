@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.543",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["В Яппинге текст в суфлёре больше не меняет размер во время чтения - выбранный размер остаётся постоянным"],
+      en: ["In Yapping the teleprompter text no longer changes size while you read - the chosen size stays fixed"],
+    },
+  },
+  {
     version: "1.542",
     date: "2026-12-19",
     bullets: {
