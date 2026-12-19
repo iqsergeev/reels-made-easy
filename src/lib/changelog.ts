@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.560",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "Медиаплан: в карточках дня превью роликов 9:16 больше не обрезаются, а к посту можно загрузить свою обложку или сгенерировать её с ИИ",
+        "Мой контент: у готовых видео, каруселей и картинок появилась кнопка «В медиаплан» с выбором даты и времени и статусом «В плане»",
+        "Контент-завод: убрали лишние блоки шаблонов внутри «Картинок», «Видео с нейросетями» и «Каруселей», а ещё добавили разбор ссылки на Reels в промпт и видео со своим лицом",
+      ],
+      en: [
+        "Mediaplan: day cards now show uncropped 9:16 video previews, and you can upload your own post cover or generate one with AI",
+        "My content: finished videos, carousels and images now have a Send to mediaplan button with date and time picker and a Planned badge",
+        "Content factory: removed duplicate template blocks inside Images, AI video and Carousels, and added Reels link breakdown into a prompt and video with your face",
+      ],
+    },
+  },
+  {
     version: "1.559",
     date: "2026-12-19",
     bullets: {
