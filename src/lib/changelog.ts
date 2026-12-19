@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.574",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "Оплата подписок «Базовый» и «Полный доступ» переведена на автоматическое создание счёта для мгновенного открытия доступа",
+      ],
+      en: [
+        "Paying for Basic and Full access now creates the invoice automatically so access can open right away",
+      ],
+    },
+  },
+  {
     version: "1.573",
     date: "2026-12-19",
     bullets: {

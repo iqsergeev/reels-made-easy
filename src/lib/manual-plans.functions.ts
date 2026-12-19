@@ -1,5 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+const checkoutSchema = z.object({
+  plan: z.enum(["backings", "full"]),
+  origin: z.string().url().max(500),
+});
+
 export const getManualPlans = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -7,7 +14,7 @@ export const getManualPlans = createServerFn({ method: "POST" })
       product = process.env["LAVA_MANUAL_PRODUCT_ID"];
     if (!key || !product || process.env["LAVA_MANUAL_SALES"] !== "1") return null;
     const { loadLavaOffers } = await import("./lava-offer-info.server");
-    const { manualPlanLinks } = await import("./manual-plans.server");
+    const { manualPlanAvailability } = await import("./manual-plans.server");
     const { data, error } = await context.supabase
       .from("profiles")
       .select("subscription_expires_at")
@@ -19,5 +26,27 @@ export const getManualPlans = createServerFn({ method: "POST" })
       (data.subscription_expires_at && Date.parse(data.subscription_expires_at) > Date.now())
     )
       return null;
-    return manualPlanLinks(await loadLavaOffers(key, product), process.env);
+    return manualPlanAvailability(await loadLavaOffers(key, product), process.env);
+  });
+
+export const createManualPlanInvoice = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => checkoutSchema.parse(data))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin: admin } = await import("@/integrations/supabase/client.server");
+    const { startManualPlanCheckout } = await import("./manual-plans.server");
+    const { data: userData } = await admin.auth.admin.getUserById(context.userId);
+    const email = userData.user?.email?.trim() ?? null;
+    const { data: profile, error } = await context.supabase
+      .from("profiles")
+      .select("subscription_expires_at")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (error || !profile) return { ok: false as const, error: "Оплата временно недоступна" };
+    return startManualPlanCheckout({
+      plan: data.plan,
+      origin: data.origin,
+      email,
+      expiresAt: profile.subscription_expires_at,
+    });
   });
