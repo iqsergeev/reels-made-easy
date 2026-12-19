@@ -161,8 +161,8 @@ export function ChatStartCapabilities({
       </div>
       <p className="text-muted-foreground">
         {lang === "en"
-          ? "Expert video, Trends, and Statistics are not available yet."
-          : "Экспертное видео, «В тренде» и «Статистика» пока недоступны."}
+          ? "Trends and Statistics are not available yet."
+          : "«В тренде» и «Статистика» пока недоступны."}
       </p>
     </div>
   );

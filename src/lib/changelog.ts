@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.568",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "Карточки форматов в «Контент-заводе» стали кнопками: на каждой есть «Создать» и стрелка",
+        "«Экспертное видео» открыто: загрузи фото, напиши сценарий, выбери голос - готовый ролик появится в «Моём контенте»",
+      ],
+      en: [
+        "Format cards in the Content factory are buttons now: each one has Create and an arrow",
+        "Expert video is open: upload a photo, write a script, pick a voice - the finished reel shows up in My content",
+      ],
+    },
+  },
+  {
     version: "1.567",
     date: "2026-12-19",
     bullets: {

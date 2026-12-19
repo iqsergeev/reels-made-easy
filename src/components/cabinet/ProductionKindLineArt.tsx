@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import type { ProductionKind } from "./ProductionStart";
+import type { ProductionKind } from "./ProductionKindsGrid";
 
 /**
  * «Что создаём?»: один рисунок прямо на карточке в обеих темах и на всех экранах.

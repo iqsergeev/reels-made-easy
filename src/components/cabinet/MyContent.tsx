@@ -165,7 +165,8 @@ export function MyContent({
   }, [filter, generated, visibleGen, readyOnly]);
 
   const isYappingRecording = (g: GeneratedItem) => g.kind === "video" && g.model === YAPPING_RECORDING_MODEL;
-  const modelLabel = (g: GeneratedItem) => (isYappingRecording(g) ? c.yappingRecording : contentModel(g.model).name);
+  const modelLabel = (g: GeneratedItem) =>
+    isYappingRecording(g) ? c.yappingRecording : g.params["expert"] === true ? c.kinds.expert.title : contentModel(g.model).name;
   const downloadProps = (g: GeneratedItem) => {
     if (!g.url || !isYappingRecording(g)) return { href: g.url ?? undefined, download: true };
     const name = /\.webm(?:[?#]|$)/i.test(g.url) ? "xreels-yapping.webm" : "xreels-yapping.mp4";

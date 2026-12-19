@@ -88,11 +88,11 @@ describe("«Цех» → вкладка «Производство» в «Моё
       const button = screen.getByTestId("production-kind-" + kind);
       expect(button).toHaveAttribute("data-locked", "true");
       expect(button).toHaveTextContent("Скоро");
-      expect(button).not.toHaveTextContent("Можно сейчас");
+      expect(button).not.toHaveTextContent("Создать");
       fireEvent.click(button);
     }
     expect(onPick).not.toHaveBeenCalled();
-    expect(screen.getByTestId("production-kind-backing")).toHaveTextContent("Можно сейчас");
+    expect(screen.getByTestId("production-kind-backing")).toHaveTextContent("Создать");
     expect(screen.getByTestId("production-kind-backing")).not.toHaveAttribute("data-locked");
     fireEvent.click(screen.getByTestId("production-kind-backing"));
     expect(onPick).toHaveBeenCalledExactlyOnceWith("backing");
@@ -111,9 +111,14 @@ describe("«Цех» → вкладка «Производство» в «Моё
       expect(onPick).toHaveBeenLastCalledWith(kind);
       expect(screen.queryByTestId("production-hub-drawer-" + kind)).toBeNull();
     }
-    expect(screen.getByTestId("production-kind-expert")).toHaveAttribute("data-locked", "true");
+    expect(screen.getByTestId("production-kind-expert")).not.toHaveAttribute("data-locked");
+    expect(screen.getByTestId("production-kind-expert")).toHaveTextContent("Создать");
+    expect(screen.getByTestId("production-kind-expert")).not.toHaveTextContent("Скоро");
+    fireEvent.click(screen.getByTestId("production-kind-expert"));
+    expect(onPick).toHaveBeenLastCalledWith("expert");
     expect(screen.getByTestId("production-kind-waiting")).toHaveTextContent("Ждут проверки: 2");
     expect(isProductionKindOpen("images")).toBe(false);
+    expect(isProductionKindOpen("expert", true)).toBe(true);
     expect(isProductionKindOpen("neural", true)).toBe(NEURAL_EDITOR_ENABLED);
   });
 
@@ -150,7 +155,8 @@ describe("«Цех» → вкладка «Производство» в «Моё
       expect(art?.classList.contains("lg:w-24")).toBe(true);
       expect(art?.classList.contains("lg:h-16")).toBe(true);
       expect(tile.firstElementChild?.textContent).toContain(kind === "teleprompter" ? ru.subscriptionPage.launch.yaping : ru.myContent.kinds[kind].title);
-      expect(tile.lastElementChild?.querySelector("[data-lineart-kind]")?.getAttribute("data-lineart-kind")).toBe(kind);
+      expect(tile.querySelector("[data-lineart-kind]")?.getAttribute("data-lineart-kind")).toBe(kind);
+      expect(tile.lastElementChild?.textContent).toMatch(/Создать|Скоро|По подписке/);
     }
   });
 
@@ -160,7 +166,7 @@ describe("«Цех» → вкладка «Производство» в «Моё
         <ProductionKindsGrid onPick={vi.fn()} />
       </LangProvider>,
     );
-    for (const [kind, accent] of [["teleprompter", "text-foreground"], ["neural", "text-foreground"], ["expert", "text-muted-foreground"], ["backing", "text-foreground"], ["images", "text-foreground"], ["carousels", "text-foreground"]] as const) {
+    for (const [kind, accent] of [["teleprompter", "text-foreground"], ["neural", "text-foreground"], ["expert", "text-foreground"], ["backing", "text-foreground"], ["images", "text-foreground"], ["carousels", "text-foreground"]] as const) {
       const art = screen.getByTestId("production-kind-" + kind).querySelector("[data-lineart-kind]");
       expect(art?.classList.contains(accent)).toBe(true);
       expect(art?.className).not.toMatch(/(?:max-)?lg:text-/);
