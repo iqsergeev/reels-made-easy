@@ -232,7 +232,7 @@ describe("text style: preview and controls", () => {
     expect(rightLeft).toBeGreaterThan(left(centered[0]!) - 40);
   });
 
-  it("controls: 3-state background and 3 alignments, aria-labels, blue active segment, no color or stroke controls", () => {
+  it("controls: 3-state background and 3 alignments, aria-labels, monochrome active segment, no color or stroke controls", () => {
     const onChange = vi.fn();
     render(<TextStyleControls mode="simple" value={null} onChange={onChange} labels={LABELS} />);
     expect(screen.getByRole("radiogroup", { name: "Фон текста" })).toBeTruthy();
@@ -245,7 +245,7 @@ describe("text style: preview and controls", () => {
       "true",
     );
     expect(screen.getByRole("radio", { name: "Плотная плашка" }).className).toContain(
-      "bg-blue-600",
+      "bg-foreground",
     );
     expect(screen.getByTestId("workshop-text-style").textContent).not.toMatch(
       /цвет|обводк|color|stroke/i,

@@ -138,6 +138,7 @@ describe("«В медиаплан» в «Моём контенте»", () => {
       "src/components/cabinet/ToMediaplan.tsx",
       "src/components/cabinet/MediaplanGenerated.tsx",
       "src/components/cabinet/MyContent.tsx",
+      "src/components/cabinet/MyContentTabs.tsx",
       "src/components/cabinet/LibraryGrid.tsx",
     ];
     for (const f of files) {

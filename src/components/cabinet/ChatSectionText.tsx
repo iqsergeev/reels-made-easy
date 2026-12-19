@@ -1,5 +1,6 @@
 import type { ChatSectionId } from "@/lib/cabinet-chat-links";
 import { ChatMarkdown } from "@/lib/chat-markdown";
+import { stripOkiNextMarkup } from "@/lib/oki-next-steps";
 
 /** Текст ответа помощника: лёгкая markdown-разметка, ссылки [Название](cabinet:id) открывают раздел меню без перезагрузки. */
 export function ChatSectionText({
@@ -9,5 +10,5 @@ export function ChatSectionText({
   text: string;
   onOpen?: ((id: ChatSectionId) => void) | undefined;
 }) {
-  return <ChatMarkdown text={text} onOpen={onOpen} />;
+  return <ChatMarkdown text={stripOkiNextMarkup(text)} onOpen={onOpen} />;
 }

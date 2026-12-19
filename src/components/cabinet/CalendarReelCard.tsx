@@ -375,7 +375,7 @@ export function CalendarReelCard({
           ) : null}
           {item.style === "scenario" ? (
             <span
-              className="pointer-events-none absolute left-2 top-2 inline-flex rounded-full border border-border bg-[#2E2E2E] px-2 py-0.5 text-[10px] font-medium leading-none text-foreground"
+              className="pointer-events-none absolute left-2 top-2 inline-flex rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-medium leading-none text-white backdrop-blur-sm"
             >
               {t.calendar.typeScenario}
             </span>
@@ -545,7 +545,7 @@ export function CalendarReelCard({
             {timeControl}
           </div>
           <span
-            className="inline-flex shrink-0 items-center rounded-full border border-border bg-[#2E2E2E] px-2.5 py-1 text-[11px] font-medium leading-none text-foreground"
+            className="inline-flex shrink-0 items-center rounded-full border border-border bg-[var(--pill)] px-2.5 py-1 text-[11px] font-medium leading-none text-foreground"
           >
             {item.kind === "reach"
               ? t.calendar.typeReach
@@ -599,7 +599,7 @@ export function CalendarReelCard({
               </span>
               {botCovers ? (
                 <span
-                  className="inline-flex w-fit items-center rounded-full border border-border bg-[#2E2E2E] px-2 py-0.5 text-[11px] font-semibold text-foreground"
+                  className="inline-flex w-fit items-center rounded-full border border-border bg-[var(--pill)] px-2 py-0.5 text-[11px] font-semibold text-foreground"
                   title={t.keywordBots.botBadgeTitle}
                   data-testid="calendar-bot-badge"
                 >
@@ -730,7 +730,7 @@ export function CalendarReelCard({
             type="button"
             variant="outline"
             size="sm"
-            className="h-8 rounded-lg border-border bg-background px-2.5 text-[12px] font-medium text-foreground hover:bg-[#2E2E2E]"
+            className="h-8 rounded-lg border-border bg-background px-2.5 text-[12px] font-medium text-foreground hover:bg-muted"
             onClick={() => setCoverDialogOpen(true)}
             data-testid="calendar-cover-button"
           >
@@ -880,7 +880,7 @@ export function CalendarReelCard({
 
 function PublishStateBadge({ label }: { label: string }) {
   return (
-    <span className="inline-flex min-h-6 min-w-0 max-w-full items-center whitespace-normal break-words rounded-full bg-[#2E2E2E] px-2.5 py-0.5 text-[11px] font-medium leading-tight text-foreground">
+    <span className="inline-flex min-h-6 min-w-0 max-w-full items-center whitespace-normal break-words rounded-full bg-[var(--pill)] px-2.5 py-0.5 text-[11px] font-medium leading-tight text-foreground">
       {label}
     </span>
   );

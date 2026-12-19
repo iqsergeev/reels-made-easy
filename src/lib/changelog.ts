@@ -17,7 +17,7 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "1.568",
+    version: "1.571",
     date: "2026-12-19",
     bullets: {
       ru: [
@@ -27,6 +27,48 @@ export const CHANGELOG: ChangelogEntry[] = [
       en: [
         "Format cards in the Content factory are buttons now: each one has Create and an arrow",
         "Expert video is open: upload a photo, write a script, pick a voice - the finished reel shows up in My content",
+      ],
+    },
+  },
+  {
+    version: "1.570",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "Контент-завод: в витрине «Шаблоны: Карусели» теперь новые фото-стили - Кинокадр, Белая галерея, Тёмное стекло, Две половины, Карточка с воздухом и Обложка 2026",
+        "«Хочу такое же» сразу открывает «Карусели» в выбранном стиле",
+      ],
+      en: [
+        "Content factory: the Carousel templates showcase now uses the new photo styles - Cinema frame, White gallery, Dark glass, Two halves, Airy card and Cover 2026",
+        "I want this opens Carousels already set to the chosen style",
+      ],
+    },
+  },
+  {
+    version: "1.569",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "Под каждым последним ответом OKI появляются чипы следующих шагов: подключить аккаунт, разобрать аккаунт, сделать видео, картинки или карусель",
+        "OKI сам предлагает, что сделать дальше, и берёт работу на себя - простой шаг больше не нужно угадывать",
+      ],
+      en: [
+        "Each latest OKI reply now shows next-step chips: connect an account, analyze the account, make a video, images, or a carousel",
+        "OKI suggests what to do next and takes the work on, so you do not have to guess the next step",
+      ],
+    },
+  },
+  {
+    version: "1.568",
+    date: "2026-12-19",
+    bullets: {
+      ru: [
+        "В светлой теме плашки «В плане», «Сценарный», «Запланировано» и даты в окне медиаплана снова читаются",
+        "Кнопка «Создать» в «Моём контенте» стала чёрно-белой, как остальные кнопки кабинета",
+      ],
+      en: [
+        "In the light theme, Planned, Scenario, Scheduled, and media-plan date pills are readable again",
+        "The Create button in My content is black and white, matching the other cabinet buttons",
       ],
     },
   },
