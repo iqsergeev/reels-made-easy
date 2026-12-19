@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   ArrowUp, Check, ChevronLeft, ChevronRight, Download, Image as ImageIcon, ImagePlus, Info, Layers, Loader2, Maximize2,
-  Plus, RectangleHorizontal, RectangleVertical, Sparkles, Square, Upload, X, Zap,
+  Plus, RectangleHorizontal, RectangleVertical, Sparkles, Square, Upload, X, Coins,
 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -434,7 +434,7 @@ export function ImageGenerationCard({
                 aria-label={c.costAria(cost)}
                 data-testid="studio-cost"
               >
-                <Zap className="size-3.5" aria-hidden="true" />
+                <Coins className="size-3.5" aria-hidden="true" />
                 {cost}
               </span>
               <button
