@@ -60,7 +60,8 @@ import type { ChatSectionId } from "@/lib/cabinet-chat-links";
 import { StartStep, type UploadedClip } from "@/components/cabinet/StartStep";
 import { HookPreview } from "@/components/cabinet/HookPreview";
 import { saveCodeWord } from "@/lib/hook-preview.functions";
-import { deleteCalendarReel } from "@/lib/calendar-reel.functions";
+import { deleteCalendarReel, rescheduleCalendarReel } from "@/lib/calendar-reel.functions";
+import { moveScheduledToDay } from "@/lib/mediaplan";
 import { approveReel, planReels, setAutoApprove } from "@/lib/reel-approval.functions";
 import { setReelVideoOptions } from "@/lib/workshop-drafts.functions";
 import { saveCalendarReelCaption } from "@/lib/calendar-caption.functions";
@@ -666,6 +667,7 @@ function CabinetPage() {
   const storeCodeWord = useServerFn(saveCodeWord);
   const storeBrief = useServerFn(saveBrief);
   const removeCalendarReel = useServerFn(deleteCalendarReel);
+  const moveCalendarReel = useServerFn(rescheduleCalendarReel);
   const approveOutput = useServerFn(approveReel);
   const planOutputs = useServerFn(planReels);
   const storeAutoApprove = useServerFn(setAutoApprove);
@@ -3763,6 +3765,18 @@ function CabinetPage() {
                                 it.id === id ? { ...it, caption, codeWord, reward } : it,
                               ),
                             );
+                          }}
+                          onMoveReel={async (id, targetDayKey) => {
+                            const current = calendarItems.find((it) => it.id === id);
+                            const nextIso = moveScheduledToDay(current?.scheduledFor, targetDayKey, postingSlots[0] ?? "12:00");
+                            const res = await moveCalendarReel({ data: { outputId: id, scheduledFor: nextIso } });
+                            if (res.ok) {
+                              setCalendarItems((list) =>
+                                list.map((it) => (it.id === id ? { ...it, scheduledFor: res.scheduledFor } : it)),
+                              );
+                              return { ok: true as const };
+                            }
+                            return { ok: false as const, error: res.error };
                           }}
                           onDeleteReel={async (id) => {
                             const res = await removeCalendarReel({ data: { outputId: id } });

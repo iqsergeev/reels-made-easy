@@ -302,3 +302,24 @@ export function publishedPostKeys(
   }
   return [...out.values()];
 }
+
+/**
+ * Переносит запланированный ролик на другой день по Москве (YYYY-MM-DD),
+ * сохраняя его текущее время ЧЧ:ММ по Москве (или fallbackTime, если исходное время невалидно).
+ */
+export function moveScheduledToDay(
+  scheduledForIso: string | null | undefined,
+  targetDayKey: string,
+  fallbackTime = "12:00",
+): string {
+  let hhmm = fallbackTime;
+  const parsed = scheduledForIso ? Date.parse(scheduledForIso) : NaN;
+  if (Number.isFinite(parsed)) {
+    const msk = new Date(parsed + 3 * 3600 * 1000);
+    const hh = String(msk.getUTCHours()).padStart(2, "0");
+    const mm = String(msk.getUTCMinutes()).padStart(2, "0");
+    hhmm = `${hh}:${mm}`;
+  }
+  const next = new Date(`${targetDayKey}T${hhmm}:00+03:00`);
+  return Number.isFinite(next.getTime()) ? next.toISOString() : new Date(`${targetDayKey}T12:00:00+03:00`).toISOString();
+}

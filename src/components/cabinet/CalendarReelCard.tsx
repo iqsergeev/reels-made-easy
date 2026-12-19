@@ -472,7 +472,7 @@ export function CalendarReelCard({
       }}
     >
       {!hideThumb && (
-      <div className="relative aspect-[9/16] w-[72px] shrink-0 overflow-hidden rounded-md bg-muted" onClick={stop}>
+      <div className="relative aspect-[9/16] w-[88px] sm:w-[96px] shrink-0 overflow-hidden rounded-xl bg-muted" onClick={stop}>
         {item.url ? <ReelPosterPreview key={mediaPathKey(item.url)} outputId={item.id} src={item.url} posterUrl={item.posterUrl} controls={false}  fallbackTitle={item.hook} /> : null}
         {item.url ? (
           <button
