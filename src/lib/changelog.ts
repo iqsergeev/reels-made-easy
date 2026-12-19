@@ -17,11 +17,19 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.530",
+    date: "2026-12-19",
+    bullets: {
+      ru: ["Обновил галерею видео-шаблонов: 8 популярных вертикальных сцен 9:16, отсортированных по рейтингу - самые залетающие сверху"],
+      en: ["Refreshed the video template gallery: 8 popular vertical 9:16 scenes sorted by rating - the hottest ones on top"],
+    },
+  },
+  {
     version: "1.529",
     date: "2026-12-19",
     bullets: {
-      ru: ["Чаты из «Видео с нейросетями» теперь сохраняются в общем списке «Твои чаты» - можно вернуться и продолжить любой диалог"],
-      en: ["Chats from «Neural videos» are now saved in your chats list - come back and continue any conversation"],
+      ru: ["Ускорил разбор аккаунта и убрал лишние технические подписи из интерфейса", "Чаты из «Видео с нейросетями» теперь сохраняются в общем списке «Твои чаты» - можно вернуться и продолжить любой диалог"],
+      en: ["Sped up the account audit and removed extra technical labels from the interface", "Chats from «Neural videos» are now saved in your chats list - come back and continue any conversation"],
     },
   },
   {
