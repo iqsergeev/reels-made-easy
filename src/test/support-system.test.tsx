@@ -253,4 +253,33 @@ describe("SupportChatSheet UI", () => {
       expect.objectContaining({ method: "POST" }),
     );
   });
+
+  it("imports SupportChatSheet statically in cabinet.tsx so opening support never triggers a lazy chunk 404 reload", () => {
+    const cabinetSrc = readFileSync(
+      join(__dirname, "../routes/_authenticated/cabinet.tsx"),
+      "utf8",
+    );
+    expect(cabinetSrc).toContain(
+      'import { SupportChatSheet } from "@/components/cabinet/SupportChatSheet"',
+    );
+    expect(cabinetSrc).not.toMatch(
+      /lazyNamed\s*\(\s*\(\)\s*=>\s*import\([^)]*SupportChatSheet/,
+    );
+    expect(cabinetSrc).not.toMatch(/import\([^)]*SupportChatSheet/);
+  });
+
+  it("stays open without crashing when GET /api/support/messages fails", async () => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new Error("network down"));
+
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <SupportChatSheet open onClose={() => undefined} />
+      </LangProvider>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId("support-chat-sheet")).toBeInTheDocument(),
+    );
+    expect(screen.getByTestId("support-chat-input")).toBeInTheDocument();
+  });
 });

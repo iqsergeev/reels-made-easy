@@ -247,6 +247,7 @@ import { ProductionEditor, ProductionFlowHeader, ProductionStart, isEditorKind, 
 import { BuildProgressStrip } from "@/components/cabinet/BuildProgressStrip";
 import { StatsStub } from "@/components/cabinet/StatsStub";
 import { StatsPreview } from "@/components/cabinet/StatsPreview";
+import { SupportChatSheet } from "@/components/cabinet/SupportChatSheet";
 import { keywordBotWords } from "@/lib/keyword-bots.functions";
 import { cabinetDocumentTitle } from "@/lib/cabinet-tab-title";
 import { analysisSectionTitle, useAnalysisPassed } from "@/lib/analysis-passed";
@@ -261,7 +262,6 @@ import {
 
 /** Разделы, которых нет на первом экране: свои чанки, грузятся при открытии или заранее в простое (preloadCabinetSections). */
 const CabinetSettingsSheet = lazyNamed(() => import("@/components/cabinet/CabinetSettingsSheet"), "CabinetSettingsSheet");
-const SupportChatSheet = lazyNamed(() => import("@/components/cabinet/SupportChatSheet"), "SupportChatSheet");
 const KeywordBotsScreen = lazyNamed(() => import("@/components/cabinet/keyword-bots/KeywordBotsScreen"), "KeywordBotsScreen");
 const AutopilotSheet = lazyNamed(() => import("@/components/cabinet/AutopilotSheet"), "AutopilotSheet");
 const AssistantChat = lazyNamed(() => import("@/components/cabinet/AssistantChat"), "AssistantChat");
@@ -3981,11 +3981,11 @@ function CabinetPage() {
                     /></Suspense>
 )}
                     {supportSeen && (
-<Suspense fallback={null}><SupportChatSheet
-                      open={supportOpen}
-                      onClose={() => setSupportOpen(false)}
-                    /></Suspense>
-)}
+                      <SupportChatSheet
+                        open={supportOpen}
+                        onClose={() => setSupportOpen(false)}
+                      />
+                    )}
                     {autopilotPanel && autopilotSheetSeen && (
 <Suspense fallback={null}><AutopilotSheet
                         open={autopilotSheet}
