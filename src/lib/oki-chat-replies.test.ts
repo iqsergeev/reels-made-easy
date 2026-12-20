@@ -190,10 +190,12 @@ describe("выбор новичка", () => {
     const questions = await answerHelp({ question: "Несколько вопросов", context: ctx }, "u-funnel");
     expect(questions).toMatchObject({ ok: true, answer: { kind: "text", cta: "unpack", text: questionsBranchText("ru") } });
     const analysis = await answerHelp({ question: "Анализ аккаунта", context: ctx }, "u-funnel");
-    expect(analysis).toMatchObject({ ok: true, answer: { kind: "text", cta: "connect_account" } });
+    expect(analysis).toMatchObject({ ok: true, answer: { kind: "text" } });
     if (!analysis.ok || analysis.answer.kind !== "text") throw new Error("expected text");
-    expect(analysis.answer.text).toContain("API-ключ");
-    expect(analysis.answer.text).not.toMatch(/zernio|Скажи, что хочешь сделать/i);
+    expect(analysis.answer.cta).toBeUndefined();
+    expect(analysis.answer.text).toContain("@ник");
+    expect(analysis.answer.text).toMatch(/открытую страницу/);
+    expect(analysis.answer.text).not.toMatch(/API-ключ|Зарегистрируйся|zernio|Скажи, что хочешь сделать/i);
   });
 });
 

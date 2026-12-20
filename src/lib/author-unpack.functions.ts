@@ -196,6 +196,8 @@ export type MemoryPortraitResult =
       /** Сохранённый человеком портрет или null. */
       saved: string | null;
       savedAt: string | null;
+      builtLayers: { facts: string; voice: string; stories: string };
+      savedLayers: { facts: string; voice: string; stories: string } | null;
     }
   | { ok: false; error: string };
 
@@ -209,14 +211,23 @@ export const getMemoryPortrait = createServerFn({ method: "GET" })
       const res = await s.loadAuthorRow(context.userId);
       if (!res) return { ok: false, error: FAIL };
       const profile = res.row ? parseAuthorProfile(res.row.profile) : null;
-      const { buildMemoryPortrait } = await import("./memory-portrait");
+      const { buildMemoryPortrait, buildMemoryLayers, splitMemoryPortrait, joinMemoryLayers } = await import("./memory-portrait");
       const saved = await s.loadMemoryPortrait(context.userId);
+      const layers = await s.loadMemoryLayers(context.userId);
+      const builtLayers = buildMemoryLayers(profile, data.lang);
+      const savedLayers = layers.layered
+        ? { facts: layers.facts, voice: layers.voice, stories: layers.stories }
+        : saved.text
+          ? splitMemoryPortrait(saved.text, data.lang)
+          : null;
       return {
         ok: true,
-        hasProfile: Boolean(profile),
-        built: buildMemoryPortrait(profile, data.lang),
+        hasProfile: Boolean(profile) || Boolean(saved.text) || Boolean(savedLayers),
+        built: buildMemoryPortrait(profile, data.lang) || joinMemoryLayers(builtLayers, data.lang),
         saved: saved.text,
         savedAt: saved.savedAt,
+        builtLayers,
+        savedLayers,
       };
     } catch (e) {
       console.error("memory portrait get failed", e instanceof Error ? e.message : "error");
@@ -227,22 +238,56 @@ export const getMemoryPortrait = createServerFn({ method: "GET" })
 /** «База знаний о тебе»: «Сохранить» - портрет в одном поле до 10 000 символов. */
 export const saveMemoryPortrait = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ text: z.string().max(20000) }).parse(d))
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        text: z.string().max(20000).optional(),
+        facts: z.string().max(4000).optional(),
+        voice: z.string().max(4000).optional(),
+        stories: z.string().max(4000).optional(),
+      })
+      .parse(d),
+  )
   .handler(async ({ data, context }): Promise<{ ok: true; saved: string | null; savedAt: string | null } | { ok: false; error: string }> => {
     try {
-      const { clampPortrait, MEMORY_PORTRAIT_MAX } = await import("./memory-portrait");
-      if (data.text.length > MEMORY_PORTRAIT_MAX)
+      const { clampPortrait, MEMORY_PORTRAIT_MAX, joinMemoryLayers } = await import("./memory-portrait");
+      const layered = data.facts !== undefined || data.voice !== undefined || data.stories !== undefined;
+      const text = layered
+        ? joinMemoryLayers({ facts: data.facts ?? "", voice: data.voice ?? "", stories: data.stories ?? "" }).trim()
+        : clampPortrait(data.text ?? "").trim();
+      if (text.length > MEMORY_PORTRAIT_MAX)
         return { ok: false, error: "Слишком длинно: в базе знаний о тебе до 10 000 символов." };
-      const text = clampPortrait(data.text).trim();
       const s = await server();
-      // Пустое поле - сброс: память снова собирается из профиля.
-      const done = await s.saveMemoryPortrait(context.userId, text || null);
+      // Пустые поля - сброс: память снова собирается из профиля.
+      const done = layered
+        ? await s.saveMemoryLayers(context.userId, { facts: data.facts ?? "", voice: data.voice ?? "", stories: data.stories ?? "" })
+        : await s.saveMemoryPortrait(context.userId, text || null);
       if (!done) return { ok: false, error: FAIL };
       const saved = await s.loadMemoryPortrait(context.userId);
       return { ok: true, saved: saved.text, savedAt: saved.savedAt };
     } catch (e) {
       console.error("memory portrait save failed", e instanceof Error ? e.message : "error");
       return { ok: false, error: FAIL };
+    }
+  });
+
+/** Реакция на хук дописывается в слой голоса и учитывается в следующих ответах. */
+export const saveHookReaction = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ hook: z.string().min(1).max(180), reaction: z.enum(["hit", "miss", "formal"]), lang: langSchema }).parse(d),
+  )
+  .handler(async ({ data, context }): Promise<{ ok: true } | { ok: false }> => {
+    try {
+      const s = await server();
+      const layers = await s.loadMemoryLayers(context.userId);
+      const { hookReactionLine } = await import("./oki-hook-triple");
+      const line = hookReactionLine(data.hook, data.reaction, data.lang);
+      const voice = [layers.voice, line].filter(Boolean).join("\n").slice(0, 4000);
+      const done = await s.saveMemoryLayers(context.userId, { facts: layers.facts, voice, stories: layers.stories });
+      return done ? { ok: true } : { ok: false };
+    } catch {
+      return { ok: false };
     }
   });
 

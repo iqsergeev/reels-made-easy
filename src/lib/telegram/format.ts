@@ -53,6 +53,9 @@ export function helpAnswerMessage(answer: HelpAnswer): TgMessage {
   if (answer.kind === "ask_act") {
     return assistantMessage(`${answer.text}\n\n«Сделаю сам» / «Сделай ты»`);
   }
+  if (answer.kind === "hooks") {
+    return assistantMessage([answer.text, ...answer.items.map((item) => `${item.label}: ${item.text}`)].join("\n"));
+  }
   const lines = [answer.summary];
   for (const item of answer.items) {
     const where = [

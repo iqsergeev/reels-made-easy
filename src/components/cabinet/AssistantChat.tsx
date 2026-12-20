@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowDown,
   ArrowUp,
@@ -38,8 +37,8 @@ import {
   type BackingsNudgeMemory,
 } from "@/lib/backings-nudge";
 import { startInChatAnswer, type HelpAnswer } from "@/lib/cabinet-help";
-import { analysisBranchText, apiKeyErrorText, apiKeySavedText, newcomerForkText, questionsBranchText } from "@/lib/oki-dec20-funnel";
-import { saveZernioKey } from "@/lib/zernio-key.functions";
+import { saveHookReaction } from "@/lib/author-unpack.functions";
+import { analysisBranchText, questionsBranchText } from "@/lib/oki-dec20-funnel";
 import { okiNetworkErrorText } from "@/lib/oki-reply-lang";
 import {
   detectOkiNextFromUser,
@@ -184,14 +183,16 @@ function WelcomeComposerPlaceholder({
   examples,
   chatKey,
   paused,
+  holdMs,
   children,
 }: {
   examples: readonly string[];
   chatKey: string | null;
   paused: boolean;
+  holdMs?: number;
   children: (hint: string | null) => React.ReactNode;
 }) {
-  return children(useFocusedChatExamples(examples, chatKey, paused));
+  return children(useFocusedChatExamples(examples, chatKey, paused, holdMs));
 }
 
 /** Видимый отклик только до ответа на уже отправленный запрос. */
@@ -380,10 +381,8 @@ export function AssistantChat({
   const [focusedReply, setFocusedReply] = useState<"capabilities" | "account" | null>(null);
   const [showAddAccountForm, setShowAddAccountForm] = useState(false);
   const [recoverySubOpenTurnId, setRecoverySubOpenTurnId] = useState<string | null>(null);
-  const saveApiKey = useServerFn(saveZernioKey);
-  const [apiKeyDraft, setApiKeyDraft] = useState("");
-  const [apiKeyBusy, setApiKeyBusy] = useState(false);
-  const [apiKeyNote, setApiKeyNote] = useState("");
+  const [publicHandleDraft, setPublicHandleDraft] = useState("");
+  const [publicHandleNote, setPublicHandleNote] = useState("");
   const [funnelAsk, setFunnelAsk] = useState(false);
   const focusedReplyRef = useRef<HTMLDivElement>(null);
   const focusedCapabilitiesButtonRef = useRef<HTMLButtonElement>(null);
@@ -869,7 +868,9 @@ export function AssistantChat({
       Boolean(lastTurn?.answer) &&
       (detectOkiNextFromUser(lastTurn?.user ?? "") === "audit" ||
         /пришли @ник|send the @handle/i.test(lastTurn?.answer && lastTurn.answer.kind !== "cards" ? lastTurn.answer.text : ""));
-    const typedHandle = waitingHandle ? parseInstagramHandle(typed) : null;
+    const publicHandle =
+      own.length === 0 && (/^@/.test(typed) || /instagram\.com\//i.test(typed)) ? parseInstagramHandle(typed) : null;
+    const typedHandle = waitingHandle && !publicHandle ? parseInstagramHandle(typed) : null;
     if (typedHandle && activeAccountRef.current?.platform === "instagram" && own.length === 0) {
       if (value === undefined) {
         setText("");
@@ -1201,7 +1202,7 @@ export function AssistantChat({
     : null;
   // Под голосовой панелью и во время IME примеры не двигаются и не перекрывают ввод.
   const pauseFocusedExample = Boolean(text) || composing || okiVoiceOpen || focusedReply === "account";
-  const startPlaceholder = capabilitiesOpen && !focused ? S.focusedExamples[0] ?? A.placeholder : A.placeholder;
+  const startPlaceholder = S.focusedExamples[0] ?? A.placeholder;
   /** Прежнее поведение «Новый чат»: прошлые сообщения скрываются меткой времени. */
   const hideOldChat = () => {
     cancelChatMic();
@@ -1471,14 +1472,15 @@ export function AssistantChat({
           examples={S.focusedExamples}
           chatKey={focusedChatKey}
           paused={pauseFocusedExample}
+          holdMs={8000}
         >
           {(animatedPlaceholder) => (
             <div className="relative w-full min-w-0 basis-full px-2 pb-1 pt-1.5">
               <textarea
                 {...textareaProps}
                 placeholder={animatedPlaceholder !== null ? "" : startPlaceholder}
-                rows={2}
-                className={cn(textareaClass, "min-h-[52px] px-1", focusedStart && "text-[16px]")}
+                rows={7}
+                className={cn(textareaClass, "min-h-[11.5rem] px-1 sm:min-h-[9.5rem]", focusedStart && "text-[16px]")}
               />
               <CharCounter length={text.length} className="absolute right-2 top-0" />
               {animatedPlaceholder !== null && (
@@ -1647,21 +1649,6 @@ export function AssistantChat({
                 </span>
                 {S.focusedGreeting}
               </h1>
-              {plan === "demo" && !admin && (
-                <div className="w-full space-y-3 text-left" data-testid="oki-free-chat-start">
-                  <p className="text-center text-[15px] leading-relaxed text-foreground" data-testid="oki-newcomer-fork">
-                    {newcomerForkText(lang === "en" ? "en" : "ru")}
-                  </p>
-                  {typeof demoRemaining === "number" && (
-                    <p className="mx-auto inline-flex rounded-full bg-[var(--pill)] px-3 py-1 text-[15px] font-medium" data-testid="oki-free-remaining">
-                      {remainingBackingsLabel(demoRemaining)}
-                    </p>
-                  )}
-                  <OkiSalesCard
-                    point={demoRemaining === 0 ? "limit" : "free-start"}
-                  />
-                </div>
-              )}
               <div
                 ref={composerBoxRef}
                 data-testid="assistant-composer"
@@ -1753,6 +1740,9 @@ export function AssistantChat({
                         : "Какой аккаунт разобрать? Выбери подключённый аккаунт или добавь новый."
                       : analysisBranchText(lang === "en" ? "en" : "ru", false)}
                   </p>
+                  {hasInstagram && showAddAccountForm ? (
+                    <p>{analysisBranchText(lang === "en" ? "en" : "ru", false)}</p>
+                  ) : null}
                   <div className="flex flex-wrap gap-2">
                     {accounts
                       .filter((acc) => acc.platform === "instagram")
@@ -1775,15 +1765,17 @@ export function AssistantChat({
                             : `Текущий: ${accountHandle(acc)}`}
                         </button>
                       ))}
-                    <button
-                      type="button"
-                      data-testid="oki-add-new-account"
-                      className={focusedActionClass}
-                      aria-expanded={!hasInstagram || showAddAccountForm}
-                      onClick={() => setShowAddAccountForm((open) => !open)}
-                    >
-                      {lang === "en" ? "Add new account" : "Добавить новый аккаунт"}
-                    </button>
+                    {hasInstagram ? (
+                      <button
+                        type="button"
+                        data-testid="oki-add-new-account"
+                        className={focusedActionClass}
+                        aria-expanded={showAddAccountForm}
+                        onClick={() => setShowAddAccountForm((open) => !open)}
+                      >
+                        {lang === "en" ? "Add new account" : "Добавить новый аккаунт"}
+                      </button>
+                    ) : null}
                   </div>
                   {(!hasInstagram || showAddAccountForm) && (
                     <form
@@ -1791,33 +1783,37 @@ export function AssistantChat({
                       className="flex min-w-0 flex-col gap-2"
                       onSubmit={(e: FormEvent) => {
                         e.preventDefault();
-                        const key = apiKeyDraft.trim();
-                        if (!key || apiKeyBusy) return;
-                        setApiKeyBusy(true);
-                        setApiKeyNote("");
-                        void saveApiKey({ data: { key } })
-                          .then((res) => {
-                            setApiKeyDraft("");
-                            setApiKeyNote(res.ok ? apiKeySavedText(lang === "en" ? "en" : "ru") : apiKeyErrorText(lang === "en" ? "en" : "ru"));
-                          })
-                          .catch(() => setApiKeyNote(apiKeyErrorText(lang === "en" ? "en" : "ru")))
-                          .finally(() => setApiKeyBusy(false));
+                        const raw = publicHandleDraft.trim();
+                        const handle = parseInstagramHandle(raw);
+                        if (!handle) {
+                          setPublicHandleNote(
+                            lang === "en"
+                              ? "Send an Instagram profile link or @handle."
+                              : "Пришли ссылку на профиль Instagram или @ник.",
+                          );
+                          return;
+                        }
+                        const message = /^@/.test(raw) || /instagram\.com\//i.test(raw) ? raw : "@" + handle;
+                        setPublicHandleDraft("");
+                        setPublicHandleNote("");
+                        setFocusedReply(null);
+                        send(message);
                       }}
                     >
                       <input
-                        type="password"
+                        type="text"
                         autoComplete="off"
-                        data-testid="oki-chat-api-key"
-                        value={apiKeyDraft}
-                        onChange={(e) => setApiKeyDraft(e.target.value)}
-                        placeholder={lang === "en" ? "API key" : "API-ключ"}
-                        aria-label={lang === "en" ? "API key" : "API-ключ"}
+                        data-testid="oki-chat-public-handle"
+                        value={publicHandleDraft}
+                        onChange={(e) => setPublicHandleDraft(e.target.value)}
+                        placeholder={lang === "en" ? "Link or @handle" : "Ссылка или @ник"}
+                        aria-label={lang === "en" ? "Instagram link or handle" : "Ссылка на Instagram или @ник"}
                         className="chat-glass-chip min-h-11 w-full rounded-full px-4 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       />
-                      <button type="submit" disabled={apiKeyBusy || !apiKeyDraft.trim()} className={focusedActionClass}>
-                        {lang === "en" ? "Save key" : "Сохранить ключ"}
+                      <button type="submit" disabled={!publicHandleDraft.trim()} className={focusedActionClass}>
+                        {lang === "en" ? "Analyze" : "Разобрать"}
                       </button>
-                      {apiKeyNote ? <p className="text-[14px] text-foreground">{apiKeyNote}</p> : null}
+                      {publicHandleNote ? <p className="text-[14px] text-foreground">{publicHandleNote}</p> : null}
                     </form>
                   )}
                   <div className="flex flex-wrap gap-2">
@@ -1842,14 +1838,6 @@ export function AssistantChat({
                   </div>
                 </div>
               </BotBubble>
-              {!nextBusy && (
-                <OkiNextStepChips
-                  chips={chipsFor(S.focusedAnalyze, "", false)}
-                  disabled={nextBusy}
-                  label={A.nextStepsLabel}
-                  onPick={onNextStep}
-                />
-              )}
             </div>
           )}
           {/* Active first-run steps stay in the conversation; the empty welcome owns its entry actions. */}
@@ -1922,6 +1910,50 @@ export function AssistantChat({
                           >
                             {lang === "en" ? "Check analysis status" : "Проверить статус разбора"}
                           </button>
+                        )}
+                        {turn.answer.kind === "text" && turn.answer.observations && turn.answer.observations.length > 0 && (
+                          <div className="ml-5 flex flex-wrap gap-2" data-testid="oki-audit-observations">
+                            {turn.answer.observations.map((item) => (
+                              <button
+                                key={item}
+                                type="button"
+                                onClick={() => send(lang === "en" ? `Closer: ${item}` : `Ближе: ${item}`)}
+                                className="chat-glass-chip inline-flex min-h-11 max-w-full cursor-pointer items-center rounded-full px-3 text-left text-[14px] hover:bg-[var(--glass-fill-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              >
+                                {item}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        {turn.answer.kind === "hooks" && (
+                          <div className="ml-5 space-y-3" data-testid="oki-hook-triple">
+                            {turn.answer.items.map((item) => (
+                              <div key={item.angle} className="rounded-2xl border border-border bg-card p-3">
+                                <p className="text-[12px] text-muted-foreground">{item.label}</p>
+                                <p className="mt-1 text-[15px] leading-snug">{item.text}</p>
+                                <div className="mt-2 flex flex-wrap gap-2">
+                                  {([
+                                    ["hit", lang === "en" ? "Landed" : "Зашло"],
+                                    ["miss", lang === "en" ? "Missed" : "Мимо"],
+                                    ["formal", lang === "en" ? "Too formal" : "Слишком официально"],
+                                  ] as const).map(([reaction, label]) => (
+                                    <button
+                                      key={reaction}
+                                      type="button"
+                                      data-testid={`oki-hook-${reaction}`}
+                                      onClick={() => {
+                                        void saveHookReaction({ data: { hook: item.text, reaction, lang: lang === "en" ? "en" : "ru" } });
+                                        send(lang === "en" ? `${label}: ${item.text}` : `${label}: ${item.text}`);
+                                      }}
+                                      className="chat-glass-chip inline-flex min-h-10 cursor-pointer items-center rounded-full px-3 text-[13px] hover:bg-[var(--glass-fill-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                    >
+                                      {label}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
                         )}
                         {turn.answer.kind === "text" && turn.answer.cta === "describe_product" && (
                           <OkiAnalysisRecovery

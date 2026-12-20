@@ -1,6 +1,7 @@
 /** Тексты кабинета по-русски. Ключи — источник истины: en.ts обязан повторить их все
  *  (тип CabinetDict), иначе tsc упадёт. */
 import type { NicheId, PeriodId } from "../cabinet-content";
+import { newcomerForkText } from "../oki-dec20-funnel";
 
 /** Русские склонения: 1 ролик, 2 ролика, 5 роликов. */
 export function pluralRu(n: number, one: string, few: string, many: string) {
@@ -678,7 +679,7 @@ export const ru = {
     start: {
       title: "OKI",
       focusedGreeting: "Привет, я OKI",
-      focusedExamples: WELCOME_CHAT_EXAMPLES,
+      focusedExamples: [newcomerForkText("ru")],
       focusedAnalyze: "Разобрать аккаунт",
       focusedCapabilities: "Что ты умеешь?",
       subtitle: "контент-ассистент",

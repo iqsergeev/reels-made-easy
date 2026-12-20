@@ -72,6 +72,10 @@ describe("Студия -> Контент-завод: экран «Что соз�
     // Шапка «Студия» и две вкладки «Контент-завод» и «Мой контент»
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Контент-завод");
     expect(screen.queryByTestId("content-pills")).toBeNull();
+    expect(screen.queryByTestId("oki-free-start")).toBeNull();
+    expect(screen.queryByTestId("free-backing-counter")).toBeNull();
+    expect(screen.queryByTestId("oki-welcome")).toBeNull();
+    expect(screen.queryByText("Привет, я OKI")).toBeNull();
 
     // Уровень 1: верхний ряд
     const topIds = Array.from(screen.getByTestId("production-kinds-top").querySelectorAll("[data-testid^=production-kind-]"))
@@ -91,6 +95,33 @@ describe("Студия -> Контент-завод: экран «Что соз�
     expect(screen.getByTestId("hub-gallery-neural")).toBeInTheDocument();
     expect(screen.getByTestId("hub-gallery-carousels")).toBeInTheDocument();
     expect(screen.getByTestId("hub-gallery-images")).toBeInTheDocument();
+  });
+
+  it("без подписки не показывает чат OKI, счётчик подложек и предложение подписки", () => {
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <ProductionStart
+          readyItems={0}
+          onPickKind={vi.fn()}
+          onPickTemplate={vi.fn()}
+          onPickTab={vi.fn()}
+          onOpenMediaplan={vi.fn()}
+          freeRemaining={5}
+        />
+      </LangProvider>,
+    );
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Контент-завод");
+    expect(screen.getByTestId("library-open-mediaplan")).toBeVisible();
+    expect(screen.getByText("Что создаём?")).toBeVisible();
+    expect(screen.getByTestId("production-kinds-top")).toBeVisible();
+    expect(screen.queryByTestId("oki-free-start")).toBeNull();
+    expect(screen.queryByTestId("free-backing-counter")).toBeNull();
+    expect(screen.queryByTestId("oki-welcome")).toBeNull();
+    expect(screen.queryByText(/Привет, я OKI/)).toBeNull();
+    expect(screen.queryByText(/осталось 5 из 5/)).toBeNull();
+    expect(screen.queryByText(/Могу помочь начать с подложек/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Расскажи подробнее" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Сделай за меня" })).toBeNull();
   });
 
   it("клик по карточкам Картинки, Видео с нейросетями и Карусели сразу открывает раздел, без слова «Шаблоны»", () => {

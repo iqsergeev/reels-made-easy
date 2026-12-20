@@ -39,7 +39,18 @@ describe("Стартовый экран OKI, выбор аккаунта и ре
     // Поле ввода находится внутри центрального стартового блока, а не прибито к низу
     const composer = screen.getByTestId("assistant-composer");
     expect(composer).toHaveAttribute("data-dock", "center");
-    expect(screen.getByTestId("assistant-focused-start")).toContainElement(composer);
+    const start = screen.getByTestId("assistant-focused-start");
+    expect(start).toContainElement(composer);
+    expect(screen.queryByTestId("oki-free-remaining")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("oki-newcomer-fork")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Могу помочь начать с подложек/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Расскажи подробнее" })).not.toBeInTheDocument();
+    const heading = screen.getByRole("heading", { name: "Привет, я OKI" });
+    const chips = screen.getByTestId("assistant-start-chips");
+    expect(heading.compareDocumentPosition(composer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(composer.compareDocumentPosition(chips) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Разобрать аккаунт" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Несколько вопросов" })).toBeVisible();
   });
 
   it("в открытом диалоге показывает OKI в шапке и поле ввода снизу без подложки и тени", () => {
@@ -68,6 +79,11 @@ describe("Стартовый экран OKI, выбор аккаунта и ре
     // Можно открыть форму добавления нового аккаунта прямо в чате
     fireEvent.click(addNew);
     expect(screen.getByTestId("oki-add-account-form")).toBeVisible();
+    expect(screen.getByTestId("oki-chat-public-handle")).toBeVisible();
+    expect(screen.getByTestId("oki-account-choice")).toHaveTextContent("Пришли ссылку на профиль Instagram или @ник");
+    expect(screen.queryByTestId("oki-chat-api-key")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("oki-next-steps")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Создать видео нейросетями" })).not.toBeInTheDocument();
     // Выбор текущего запускает разбор именно его
     fireEvent.click(existing);
     expect(await screen.findByText(/Проверяю выбранный аккаунт|Разбор ещё идёт/)).toBeVisible();

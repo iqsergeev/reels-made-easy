@@ -18,31 +18,31 @@ const CURRENT_CATALOG = { mode: "current_subscription" } as const;
 
 const copy = {
   ru: {
-    free: "Хочешь сначала попробовать? Опиши продукт и аудиторию: вначале без подписки доступны 5 видео с хуками.",
+    free: "Бесплатно можно собрать 5 подложек из своих видео с хуками.",
     active: "Подписка уже активна. Её условия можно посмотреть в своём аккаунте.",
     unavailable:
       "Сейчас не могу подтвердить условия. Актуальная информация есть в разделе «Подписка».",
     legacy:
-      "Включает подложки и Яппинг. Оплата пока не открыта.",
+      "«Базовый»: автоподложки и Яппинг. «Полный доступ»: нейросети, автопилот и авторазмещение.",
     current: "Базовый",
     backings: "Базовый",
-    backingsDetails: "Для роликов на основе твоих видео.",
+    backingsDetails: "Автоподложки и Яппинг.",
     full: "Полный доступ",
-    fullDetails: "Для работы с ИИ-инструментами.",
+    fullDetails: "Нейросети, автопилот и авторазмещение.",
     perMonth: "в месяц",
     credits: (n: number) => `${n.toLocaleString("ru-RU")} кредитов в месяц.`,
   },
   en: {
-    free: "Want to try it first? Describe your product and audience: at the start, 5 videos with hooks are available without a subscription.",
+    free: "Free: 5 backing clips from your own videos with hooks.",
     active: "Your subscription is already active. You can review its terms in your account.",
     unavailable: "I can’t confirm the terms right now. Check Subscription for current details.",
     legacy:
-      "Includes backing videos and Yapping. Sales are not open yet.",
+      "Basic: auto backings and Yapping. Full access: neural tools, autopilot and auto placement.",
     current: "Basic",
     backings: "Basic",
-    backingsDetails: "For Reels made from your own clips.",
+    backingsDetails: "Auto backings and Yapping.",
     full: "Full access",
-    fullDetails: "For using AI tools.",
+    fullDetails: "Neural tools, autopilot and auto placement.",
     perMonth: "per month",
     credits: (n: number) => `${n.toLocaleString("en-US")} credits per month.`,
   },

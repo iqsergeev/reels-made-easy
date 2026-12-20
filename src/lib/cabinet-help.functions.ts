@@ -124,13 +124,18 @@ async function resolveOkiAction(
   if (choice) {
     const pending = await loadLastAskAct(userId);
     if (pending) {
+      if (choice !== "self" && pending.action === "hooks") {
+        return { ok: true, intent: "help", answer: await chatHooksAnswer(userId, lang) };
+      }
       const text = choice === "self" ? okiActSelfText(pending.action, lang) : okiActPerformText(pending.action, lang);
       return { ok: true, intent: "help", answer: { kind: "text", text: await withTask(userId, text) } };
     }
   }
   const action = detectOkiAction(question);
   if (!action) return null;
+  if (action === "hooks") return { ok: true, intent: "help", answer: await chatHooksAnswer(userId, lang) };
   if (await loadOkiActWithoutAsking(userId)) {
+    if (action === "hooks") return { ok: true, intent: "help", answer: await chatHooksAnswer(userId, lang) };
     return { ok: true, intent: "help", answer: { kind: "text", text: await withTask(userId, okiActPerformText(action, lang)) } };
   }
   return { ok: true, intent: "help", answer: { kind: "ask_act", text: okiActQuestion(lang), action } };
@@ -142,6 +147,11 @@ async function loadPortraitLine(userId: string): Promise<string> {
     const server = await import("./author-unpack.server");
     const { memoryPortraitPromptLine, buildMemoryPortrait } = await import("./memory-portrait");
     const saved = await server.loadMemoryPortrait(userId);
+    const layers = await server.loadMemoryLayers(userId);
+    if (layers.facts || layers.voice || layers.stories) {
+      const { memoryLayersPromptLine } = await import("./memory-portrait");
+      return memoryLayersPromptLine(layers);
+    }
     if (saved.text) return memoryPortraitPromptLine(saved.text);
     const res = await server.loadAuthorRow(userId);
     if (!res?.row?.confirmed_at) return "";
@@ -211,7 +221,7 @@ export async function answerHelp(
       answer: {
         kind: "text",
         text: analysisBranchText(lang, connected),
-        ...(connected ? { cta: "analyze_account" as const } : { cta: "connect_account" as const }),
+        ...(connected ? { cta: "analyze_account" as const } : {}),
       },
     };
   }
@@ -224,10 +234,20 @@ export async function answerHelp(
     data.context.section === "chat" && (/^@/.test(handleRaw) || /instagram\.com\//i.test(handleRaw))
       ? parseInstagramHandle(handleRaw)
       : null;
-  if (handle && data.context.chatAccount?.platform !== "instagram") {
+  if (handle) {
     const { runPublicInstagramAudit } = await import("./oki-public-audit.server");
     const report = await runPublicInstagramAudit(handle, lang);
-    return { ok: true, intent: "help", answer: formatPublicInstagramAudit(handle, lang, report) };
+    const answer = formatPublicInstagramAudit(handle, lang, report);
+    const memory = (await import("./oki-public-audit")).publicAuditMemoryText(handle, lang, report);
+    if (memory) {
+      const unpack = await import("./author-unpack.server");
+      const seeded = await unpack.seedMemoryPortraitIfEmpty(userId, memory).catch(() => false);
+      if (seeded) {
+        const { splitMemoryPortrait } = await import("./memory-portrait");
+        await unpack.saveMemoryLayers(userId, splitMemoryPortrait(memory, lang)).catch(() => false);
+      }
+    }
+    return { ok: true, intent: "help", answer };
   }
   // Свободная беседа в текстовом чате: отвечаем на саму реплику, без состояния публикаций,
   // вызова модели, записи в Память и затрат. Явные «что делать» имеют приоритет выше.
@@ -359,12 +379,7 @@ async function answerHelpPaid(
     // Хуки и ролики делаются в «Цехе»: чат - помощник, сам ничего не собирает.
     if (classified.intent === "hooks") {
       const lang = helpLang(data);
-      if (parseOkiActChoice(data.question)) {
-        /* already handled above */
-      } else if (!(await loadOkiActWithoutAsking(context.userId))) {
-        return { ok: true, intent: "help", answer: { kind: "ask_act", text: okiActQuestion(lang), action: "hooks" } };
-      }
-      return { ok: true, intent: "help", answer: { kind: "text", text: await withTask(context.userId, okiActPerformText("hooks", lang)) } };
+      return { ok: true, intent: "help", answer: await chatHooksAnswer(context.userId, lang) };
     }
     if (classified.intent === "help") {
       const raw =
@@ -440,6 +455,15 @@ async function classifyHelpWithRetry<T>(run: () => Promise<T>): Promise<T> {
 }
 
 /** Ответ чата без чужого «Следующего задания»: ведёт сама реплика, а не шаг аккаунта. */
+async function chatHooksAnswer(userId: string, lang: "ru" | "en"): Promise<HelpAnswer> {
+  const items = await (await import("./oki-hook-triple.server")).buildChatHookTriple(userId, lang);
+  const text =
+    lang === "en"
+      ? "Three hooks, three angles. Tap what landed, what missed, or what feels too formal."
+      : "Три хука, три угла. Нажми, что зашло, что мимо и что слишком официально.";
+  return { kind: "hooks", text, items };
+}
+
 async function withTask(_userId: string, text: string): Promise<string> {
   const { stripPassiveTail } = await import("./next-step");
   return stripPassiveTail(stripOkiNextMarkup(text));

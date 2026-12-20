@@ -71,8 +71,18 @@ export async function loadProductionTextContext(
       if (!row.error) handle = String(row.data?.["instagram_username"] ?? "").replace(/^@+/, "").trim();
     } catch { /* Older clients continue without a handle. */ }
   }
+  let promptContext = "";
+  if (!manualBrief) {
+    try {
+      const memory = await (await import("./author-unpack.server")).loadMemoryPortrait(userId);
+      const { memoryPortraitPromptLine } = await import("./memory-portrait");
+      promptContext = memoryPortraitPromptLine(memory.text);
+    } catch {
+      promptContext = "";
+    }
+  }
   return {
-    unpack, recent, history: hooksForPrompt(recent), handle, promptContext: "",
+    unpack, recent, history: hooksForPrompt(recent), handle, promptContext,
     fallbackTopic: "", fallbackAudience: "", accountUnavailable: false, needsBrief: false,
     manualBriefError: manualBrief ? manualScenarioBriefError(input.product ?? "", input.audience ?? "", input.lang) : null,
   };

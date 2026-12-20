@@ -604,6 +604,9 @@ export async function runAnalysisJob(userId: string, account: AnalysisAccount, z
     await setRow(admin, userId, key, {
       status: "completed", error: null, model: res.model, brand_profile: fin.text, analyzed_at: deps.now().toISOString(), stats: { ...stats, run: info },
     });
+    await import("./author-unpack.server")
+      .then((m) => m.seedMemoryPortraitIfEmpty(userId, fin.text))
+      .catch(() => false);
     steps.save = Date.now() - tSave;
     logRun(info, res.model);
     return "completed";
