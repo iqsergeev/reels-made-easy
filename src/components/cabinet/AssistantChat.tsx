@@ -1514,8 +1514,8 @@ export function AssistantChat({
               <textarea
                 {...textareaProps}
                 placeholder={animatedPlaceholder !== null ? "" : startPlaceholder}
-                rows={7}
-                className={cn(textareaClass, "min-h-[11.5rem] px-1 sm:min-h-[9.5rem]", focusedStart && "text-[16px]")}
+                rows={2}
+                className={cn(textareaClass, "min-h-[2.75rem] px-1 sm:min-h-[3rem]", focusedStart && "text-[15px]")}
               />
               <CharCounter length={text.length} className="absolute right-2 top-0" />
               {animatedPlaceholder !== null && (
@@ -1720,14 +1720,14 @@ export function AssistantChat({
   return (
     <div
       className={cn(
-        "chat-surface mx-auto flex h-full min-h-0 w-full flex-1 flex-col",
+        "chat-surface relative mx-auto flex h-full min-h-0 w-full flex-1 flex-col",
         empty ? "max-w-none" : "max-w-[760px]",
       )}
       data-testid="assistant-chat"
     >
       {/* На компьютере шапка чата внутри ленты: на телефоне её рисует общая шапка кабинета. */}
       <div
-        className="flex shrink-0 justify-center px-4 pb-1 pt-3"
+        className="pointer-events-none absolute inset-x-0 top-2.5 z-20 flex justify-center px-3"
         data-testid="assistant-header"
       >
         <OkiChatHeader subscriptionLabel={subscriptionLabel} faceState={pillState} hideBrand={focusedStart} testId="assistant-pill" />
@@ -1750,7 +1750,7 @@ export function AssistantChat({
         data-testid="assistant-feed"
         className={cn(
           "flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain pb-4",
-          empty ? "px-0 pt-0" : "px-4 pt-3",
+          empty ? "px-0 pt-0" : "px-4 pt-14",
           // Пустой чат: стартовый блок занимает ровно высоту окна (cqh), приглашения OKI уходят ниже и не сдвигают его.
           empty && "[container-type:size]",
         )}
@@ -1769,8 +1769,8 @@ export function AssistantChat({
               aria-labelledby="assistant-focused-start-title"
               data-testid="assistant-focused-start"
               className={cn(
-                "mx-auto flex w-full min-w-0 max-w-[820px] flex-col items-center px-4 text-center sm:px-6",
-                capabilitiesOpen ? "gap-3 pb-5 pt-5 sm:pt-8" : "min-h-[min(84cqh,620px)] justify-center gap-6 py-8",
+                "mx-auto flex w-full min-w-0 max-w-[740px] flex-col items-center px-4 text-center sm:px-6",
+                capabilitiesOpen ? "gap-3 pb-5 pt-14 sm:pt-16" : "gap-3.5 pb-6 pt-14 sm:pt-16",
               )}
               style={okiVoiceOpen ? { paddingTop: "max(2rem, var(--oki-bar-space, 0px))" } : undefined}
             >
@@ -1966,7 +1966,7 @@ export function AssistantChat({
                 <UserBubble>
                   {turn.scenarioTitle ? (
                     <div
-                      className="mb-1.5 inline-flex items-center rounded-full bg-[#2E2E2E] px-2.5 py-0.5 text-[11px] font-medium text-[#D4D4D4]"
+                      className="mb-1.5 inline-flex items-center rounded-full bg-[var(--pill)] px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground"
                       data-testid="oki-turn-scenario-badge"
                     >
                       Сценарий · {turn.scenarioTitle}
@@ -2268,7 +2268,7 @@ export function AssistantChat({
                     </button>
                   </>
                 )}
-                {turn.answer && lastTurn?.id === turn.id && !nextBusy && recoverySubOpenTurnId !== turn.id && (
+                {turn.answer && lastTurn?.id === turn.id && !nextBusy && recoverySubOpenTurnId !== turn.id && !activeScenario && (
                   <OkiNextStepChips
                     chips={chipsFor(turn.user, lastAnswerText, false, {
                       kind: turn.answer.kind,

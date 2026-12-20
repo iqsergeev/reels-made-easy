@@ -4,10 +4,8 @@ import { cn } from "@/lib/utils";
 import { formatScenarioAnswersBrief, type OkiScenarioCard } from "@/lib/oki-scenario-cards";
 
 /**
- * Пошаговая карточка вопросов OKI над полем ввода (в стиле пошагового мастера):
- * «Вопрос N из M», индикатор шагов, варианты ответов, «Свой вариант»,
- * «Пропустить» и финальный экран проверки ответов перед отправкой.
- * Строго монохромная тёмная палитра xReels.
+ * Компактная пошаговая карточка вопросов OKI над полем ввода.
+ * Токены темы из styles.css, все утверждённые вопросы и варианты ответов сохранены.
  */
 export function OkiScenarioFlowCard({
   scenario,
@@ -56,17 +54,17 @@ export function OkiScenarioFlowCard({
 
   return (
     <div
-      className="mb-2.5 w-full overflow-hidden rounded-[18px] border border-[#2A2A2A] bg-[#141414] p-4 text-left"
+      className="mb-2 w-full overflow-hidden rounded-[14px] border border-border bg-card px-3 py-2.5 text-left"
       data-testid="oki-scenario-flow"
       role="region"
       aria-label={`Пошаговый сценарий: ${scenario.title}`}
     >
-      <div className="mb-3 flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#A3A3A3]">
-            Сценарий · {scenario.title}
-          </div>
-          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <span className="truncate text-[11px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+            {scenario.title}
+          </span>
+          <div className="flex items-center gap-1">
             {scenario.steps.map((st, idx) => {
               const active = idx === stepIndex;
               const done = Boolean(answers[st.id]);
@@ -79,12 +77,12 @@ export function OkiScenarioFlowCard({
                     setStepIndex(idx);
                   }}
                   className={cn(
-                    "inline-flex h-6 min-w-6 cursor-pointer items-center justify-center rounded-full px-2 text-[12px] font-medium transition-colors",
+                    "inline-flex h-5 min-w-5 cursor-pointer items-center justify-center rounded-full px-1.5 text-[11px] font-medium transition-colors",
                     active
-                      ? "bg-[#F5F5F5] text-[#0A0A0A]"
+                      ? "bg-primary text-primary-foreground"
                       : done
-                        ? "bg-[#2E2E2E] text-[#F5F5F5]"
-                        : "bg-[#1F1F1F] text-[#A3A3A3]",
+                        ? "bg-[var(--pill)] text-foreground"
+                        : "bg-secondary text-muted-foreground",
                   )}
                 >
                   {idx + 1}
@@ -95,16 +93,16 @@ export function OkiScenarioFlowCard({
               type="button"
               onClick={() => setStepIndex(totalSteps)}
               className={cn(
-                "inline-flex h-6 cursor-pointer items-center justify-center rounded-full px-2.5 text-[12px] font-medium transition-colors",
-                isReview ? "bg-[#F5F5F5] text-[#0A0A0A]" : "bg-[#1F1F1F] text-[#A3A3A3]",
+                "inline-flex h-5 cursor-pointer items-center justify-center rounded-full px-2 text-[11px] font-medium transition-colors",
+                isReview ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground",
               )}
             >
               Проверка
             </button>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <span className="text-[12px] text-[#A3A3A3]" data-testid="oki-scenario-progress">
+        <div className="flex shrink-0 items-center gap-1.5">
+          <span className="text-[11px] text-muted-foreground" data-testid="oki-scenario-progress">
             {isReview ? "Проверка ответов" : `Вопрос ${stepIndex + 1} из ${totalSteps}`}
           </span>
           <button
@@ -112,19 +110,19 @@ export function OkiScenarioFlowCard({
             onClick={onClose}
             aria-label="Закрыть пошаговый сценарий"
             data-testid="oki-scenario-close"
-            className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full bg-[#1F1F1F] text-[#A3A3A3] transition-colors hover:bg-[#2E2E2E] hover:text-[#F5F5F5]"
+            className="inline-flex size-6 cursor-pointer items-center justify-center rounded-full bg-secondary text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
-            <X className="size-4" />
+            <X className="size-3.5" />
           </button>
         </div>
       </div>
 
       {currentStep ? (
-        <div className="space-y-2.5">
-          <p className="text-[15px] font-medium leading-snug text-[#F5F5F5]" data-testid="oki-scenario-question">
+        <div className="space-y-2">
+          <p className="text-[13.5px] font-medium leading-snug text-foreground" data-testid="oki-scenario-question">
             {currentStep.question}
           </p>
-          <div className="space-y-1.5">
+          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
             {currentStep.options.map((opt, idx) => {
               const selected = answers[currentStep.id] === opt.label;
               return (
@@ -134,57 +132,55 @@ export function OkiScenarioFlowCard({
                   data-testid={`oki-scenario-option-${opt.id}`}
                   onClick={() => selectAnswer(opt.label)}
                   className={cn(
-                    "flex w-full cursor-pointer items-start justify-between gap-3 rounded-[12px] border px-3 py-2.5 text-left transition-colors",
+                    "flex w-full cursor-pointer items-start gap-2 rounded-[10px] border px-2.5 py-1.5 text-left transition-colors",
                     selected
-                      ? "border-[#F5F5F5] bg-[#1F1F1F]"
-                      : "border-[#2A2A2A] bg-[#181818] hover:border-[#4A4A4A] hover:bg-[#1F1F1F]",
+                      ? "border-foreground bg-accent"
+                      : "border-border bg-secondary/50 hover:border-foreground/30 hover:bg-accent/70",
                   )}
                 >
-                  <div className="flex min-w-0 items-start gap-2.5">
-                    <span className="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-[6px] bg-[#2E2E2E] text-[12px] font-semibold text-[#F5F5F5]">
-                      {idx + 1}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[14px] font-medium text-[#F5F5F5]">{opt.label}</span>
-                        {opt.recommended ? (
-                          <span className="rounded-full bg-[#2E2E2E] px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.04em] text-[#D4D4D4]">
-                            Рекомендую
-                          </span>
-                        ) : null}
-                      </div>
-                      {opt.hint ? (
-                        <p className="mt-0.5 text-[12px] leading-snug text-[#A3A3A3]">{opt.hint}</p>
+                  <span className="mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-[5px] bg-[var(--pill)] text-[10px] font-semibold text-foreground">
+                    {idx + 1}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[12.5px] font-medium leading-tight text-foreground">{opt.label}</span>
+                      {opt.recommended ? (
+                        <span className="rounded-full bg-[var(--pill)] px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+                          Рекомендую
+                        </span>
                       ) : null}
-                    </div>
-                  </div>
+                    </span>
+                    {opt.hint ? (
+                      <span className="mt-0.5 block line-clamp-1 text-[11px] leading-tight text-muted-foreground">{opt.hint}</span>
+                    ) : null}
+                  </span>
                 </button>
               );
             })}
 
             {currentStep.allowCustom ? (
-              <div className="rounded-[12px] border border-[#2A2A2A] bg-[#181818] p-2.5">
+              <div className="rounded-[10px] border border-border bg-secondary/50 px-2.5 py-1.5">
                 {!customOpen ? (
                   <button
                     type="button"
                     data-testid="oki-scenario-custom-toggle"
                     onClick={() => setCustomOpen(true)}
-                    className="flex w-full cursor-pointer items-center gap-2.5 text-left text-[14px] text-[#A3A3A3] hover:text-[#F5F5F5]"
+                    className="flex h-full w-full cursor-pointer items-center gap-2 text-left text-[12.5px] text-muted-foreground hover:text-foreground"
                   >
-                    <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-[6px] bg-[#2E2E2E] text-[12px] font-semibold text-[#F5F5F5]">
+                    <span className="inline-flex size-4 shrink-0 items-center justify-center rounded-[5px] bg-[var(--pill)] text-[10px] font-semibold text-foreground">
                       {currentStep.options.length + 1}
                     </span>
                     <span>Свой вариант</span>
                   </button>
                 ) : (
-                  <div className="flex gap-2">
+                  <div className="flex gap-1.5">
                     <input
                       type="text"
                       value={customDraft}
                       onChange={(e) => setCustomDraft(e.target.value)}
                       placeholder={currentStep.customPlaceholder ?? "Напиши свой ответ..."}
                       data-testid="oki-scenario-custom-input"
-                      className="min-w-0 flex-1 rounded-[10px] border border-[#3A3A3A] bg-[#0A0A0A] px-3 py-2 text-[14px] text-[#F5F5F5] placeholder:text-[#737373] focus:outline-none focus:ring-1 focus:ring-[#F5F5F5]"
+                      className="min-w-0 flex-1 rounded-[8px] border border-input bg-background px-2.5 py-1 text-[12.5px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
                       onKeyDown={(e) => {
                         if (e.key === "Enter" && customDraft.trim()) {
                           e.preventDefault();
@@ -197,7 +193,7 @@ export function OkiScenarioFlowCard({
                       disabled={!customDraft.trim()}
                       data-testid="oki-scenario-custom-save"
                       onClick={() => selectAnswer(customDraft.trim())}
-                      className="shrink-0 cursor-pointer rounded-[10px] bg-[#F5F5F5] px-3.5 py-2 text-[13px] font-semibold text-[#0A0A0A] disabled:opacity-40"
+                      className="shrink-0 cursor-pointer rounded-[8px] bg-primary px-2.5 py-1 text-[12px] font-semibold text-primary-foreground disabled:opacity-40"
                     >
                       Далее
                     </button>
@@ -207,13 +203,13 @@ export function OkiScenarioFlowCard({
             ) : null}
           </div>
 
-          <div className="flex items-center justify-between pt-1">
+          <div className="flex items-center justify-between pt-0.5">
             <button
               type="button"
               onClick={goBack}
               disabled={stepIndex === 0}
               data-testid="oki-scenario-back"
-              className="cursor-pointer rounded-full px-3 py-1.5 text-[13px] text-[#A3A3A3] hover:text-[#F5F5F5] disabled:opacity-30"
+              className="cursor-pointer rounded-full px-2.5 py-1 text-[12px] text-muted-foreground hover:text-foreground disabled:opacity-30"
             >
               Назад
             </button>
@@ -221,25 +217,24 @@ export function OkiScenarioFlowCard({
               type="button"
               onClick={skipStep}
               data-testid="oki-scenario-skip"
-              className="cursor-pointer rounded-full border border-[#2A2A2A] bg-[#1F1F1F] px-3.5 py-1.5 text-[13px] font-medium text-[#D4D4D4] hover:border-[#4A4A4A] hover:text-[#F5F5F5]"
+              className="cursor-pointer rounded-full border border-border bg-secondary px-3 py-1 text-[12px] font-medium text-foreground/80 hover:border-foreground/30 hover:text-foreground"
             >
               Пропустить
             </button>
           </div>
         </div>
       ) : (
-        <div className="space-y-3" data-testid="oki-scenario-review">
-          <p className="text-[14px] font-medium text-[#F5F5F5]">
+        <div className="space-y-2" data-testid="oki-scenario-review">
+          <p className="text-[13px] font-medium text-foreground">
             Проверь ответы и отправь - дальше OKI соберёт результат:
           </p>
-          <p className="text-[12px] text-[#A3A3A3]">{scenario.resultSummary}</p>
-          <div className="space-y-1.5 rounded-[12px] border border-[#2A2A2A] bg-[#0F0F0F] p-3">
+          <div className="space-y-1 rounded-[10px] border border-border bg-background/60 p-2.5">
             {scenario.steps.map((st, idx) => (
-              <div key={st.id} className="flex items-baseline justify-between gap-3 text-[13px]">
-                <span className="text-[#A3A3A3]">
+              <div key={st.id} className="flex items-baseline justify-between gap-2 text-[12px]">
+                <span className="text-muted-foreground">
                   {idx + 1}. {st.question}
                 </span>
-                <span className="shrink-0 font-medium text-[#F5F5F5]">
+                <span className="shrink-0 font-medium text-foreground">
                   {answers[st.id] || "Пропущено"}
                 </span>
               </div>
@@ -251,13 +246,13 @@ export function OkiScenarioFlowCard({
             onChange={(e) => setReviewNote(e.target.value)}
             placeholder="Необязательно: добавь уточнение или ссылку..."
             data-testid="oki-scenario-note"
-            className="w-full rounded-[10px] border border-[#3A3A3A] bg-[#0A0A0A] px-3 py-2 text-[14px] text-[#F5F5F5] placeholder:text-[#737373] focus:outline-none focus:ring-1 focus:ring-[#F5F5F5]"
+            className="w-full rounded-[8px] border border-input bg-background px-2.5 py-1.5 text-[12.5px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
           />
           <div className="flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={goBack}
-              className="cursor-pointer rounded-full px-3 py-1.5 text-[13px] text-[#A3A3A3] hover:text-[#F5F5F5]"
+              className="cursor-pointer rounded-full px-2.5 py-1 text-[12px] text-muted-foreground hover:text-foreground"
             >
               Назад
             </button>
@@ -265,7 +260,7 @@ export function OkiScenarioFlowCard({
               type="button"
               data-testid="oki-scenario-submit"
               onClick={handleConfirm}
-              className="cursor-pointer rounded-full bg-[#F5F5F5] px-4 py-2 text-[14px] font-semibold text-[#0A0A0A] transition-opacity hover:opacity-90"
+              className="cursor-pointer rounded-full bg-primary px-3.5 py-1.5 text-[13px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
             >
               Отправить в OKI
             </button>

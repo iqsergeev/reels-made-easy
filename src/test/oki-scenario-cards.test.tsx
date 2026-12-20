@@ -85,6 +85,13 @@ describe("Карточки-сценарии нового чата OKI", () => {
     expect(first.querySelector('[data-testid="oki-scenario-card-steps"]')).toHaveTextContent("4 шага");
     expect(screen.getByTestId("oki-scenario-card-hooks-30")).toHaveTextContent("3 шага");
     expect(first.querySelector("svg, img")).toBeNull();
+    // Компактная прозрачная стеклянная шапка OKI поверх ленты и компактное поле ввода
+    const header = screen.getByTestId("assistant-header");
+    expect(header.className).toContain("absolute");
+    expect(screen.getByTestId("assistant-pill").className).toContain("cabinet-glass");
+    expect(screen.getByTestId("assistant-pill").className).toContain("w-fit");
+    const textarea = screen.getByRole("textbox");
+    expect(textarea).toHaveAttribute("rows", "2");
 
     // Фильтр по категории «Видео» показывает ровно 5 карточек
     fireEvent.click(screen.getByTestId("oki-scenario-tab-video"));
@@ -96,6 +103,7 @@ describe("Карточки-сценарии нового чата OKI", () => {
     expect(screen.getByText("Собери видео с подложкой и хуком для Reels")).toBeVisible();
     expect(screen.getByTestId("oki-scenario-flow")).toBeVisible();
     expect(screen.getByTestId("oki-scenario-progress")).toHaveTextContent("Вопрос 1 из 4");
+    expect(screen.queryByTestId("oki-next-steps")).not.toBeInTheDocument();
 
     // Проходим 4 шага: вариант -> свой вариант -> пропуск -> вариант
     fireEvent.click(screen.getByTestId("oki-scenario-option-pain"));
