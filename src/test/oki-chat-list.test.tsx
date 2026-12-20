@@ -4,10 +4,12 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 const list = vi.fn();
 const open = vi.fn();
 const del = vi.fn();
+const rename = vi.fn();
 vi.mock("@/lib/oki-conversations.functions", () => ({
   listOkiConversations: () => list(),
   openOkiConversation: (a: unknown) => open(a),
   deleteOkiConversation: (a: unknown) => del(a),
+  renameOkiConversation: (a: unknown) => rename(a),
 }));
 
 import { OkiChatList } from "@/components/cabinet/OkiChatList";
@@ -31,6 +33,7 @@ afterEach(() => {
   list.mockReset();
   open.mockReset();
   del.mockReset();
+  rename.mockReset();
   window.localStorage.clear();
 });
 
@@ -89,30 +92,114 @@ describe("список «Мои чаты» (несколько диалогов 
     ]);
   });
 
-  it("1.479: удалить чат - только после «Удалить чат?» и подтверждения; «Отмена» ничего не удаляет", async () => {
+  it("1.479: удалить чат - через меню действий и подтверждение; «Отмена» ничего не удаляет", async () => {
     list.mockResolvedValue({ available: true, activeId: items[0]!.id, items });
     del.mockResolvedValue({ available: true, deleted: true, activeId: items[0]!.id, items: [items[0]] });
     view();
-    const buttons = await screen.findAllByTestId("oki-chat-delete");
-    expect(buttons).toHaveLength(2);
-    fireEvent.click(buttons[1]!);
+    const actionButtons = await screen.findAllByTestId("oki-chat-actions");
+    expect(actionButtons).toHaveLength(2);
+    fireEvent.click(actionButtons[1]!);
+    fireEvent.click(await screen.findByTestId("oki-chat-delete"));
     expect(await screen.findByText("Удалить чат?")).toBeTruthy();
     fireEvent.click(screen.getByTestId("oki-chat-delete-no"));
     await waitFor(() => expect(screen.queryByTestId("oki-chat-delete-confirm")).toBeNull());
     expect(del).not.toHaveBeenCalled();
-    fireEvent.click((await screen.findAllByTestId("oki-chat-delete"))[1]!);
+
+    fireEvent.click((await screen.findAllByTestId("oki-chat-actions"))[1]!);
+    fireEvent.click(await screen.findByTestId("oki-chat-delete"));
     fireEvent.click(await screen.findByTestId("oki-chat-delete-yes"));
     await waitFor(() => expect(del).toHaveBeenCalledWith({ data: { id: items[1]!.id } }));
     await waitFor(() => expect(screen.getAllByTestId("oki-chat-list-item")).toHaveLength(1));
   });
 
-  it("1.479: ошибка сервера - чат остаётся, видна ошибка", async () => {
+  it("1.479: ошибка сервера при удалении - чат остаётся, видна ошибка", async () => {
     list.mockResolvedValue({ available: true, activeId: items[0]!.id, items });
     del.mockResolvedValue({ available: true, deleted: false, activeId: items[0]!.id, items });
     view();
-    fireEvent.click((await screen.findAllByTestId("oki-chat-delete"))[0]!);
+    fireEvent.click((await screen.findAllByTestId("oki-chat-actions"))[0]!);
+    fireEvent.click(await screen.findByTestId("oki-chat-delete"));
     fireEvent.click(await screen.findByTestId("oki-chat-delete-yes"));
     expect(await screen.findByTestId("oki-chat-delete-error")).toBeTruthy();
     expect(screen.getAllByTestId("oki-chat-list-item")).toHaveLength(2);
+  });
+
+  it("переименование через меню действий меняет название в списке и сохраняется на сервере", async () => {
+    list.mockResolvedValue({ available: true, activeId: items[0]!.id, items });
+    rename.mockResolvedValue({
+      available: true,
+      renamed: true,
+      activeId: items[0]!.id,
+      items: [
+        { ...items[0]!, title: "Сценарий яппинга на неделю" },
+        items[1]!,
+      ],
+    });
+    view();
+    fireEvent.click((await screen.findAllByTestId("oki-chat-actions"))[0]!);
+    fireEvent.click(await screen.findByTestId("oki-chat-rename"));
+
+    const input = (await screen.findByTestId("oki-chat-rename-input")) as HTMLInputElement;
+    expect(input.value).toBe("Как подключить Instagram");
+    expect(input.maxLength).toBe(80);
+
+    fireEvent.change(input, { target: { value: "  Сценарий   яппинга на неделю  " } });
+    fireEvent.submit(screen.getByTestId("oki-chat-rename-form"));
+
+    await waitFor(() =>
+      expect(rename).toHaveBeenCalledWith({
+        data: { id: items[0]!.id, title: "Сценарий яппинга на неделю" },
+      }),
+    );
+    await waitFor(() => expect(screen.queryByTestId("oki-chat-rename-form")).toBeNull());
+    expect(screen.getAllByTestId("oki-chat-list-item").map((r) => r.textContent)).toEqual([
+      "Сценарий яппинга на неделю",
+      "Новый чат",
+    ]);
+  });
+
+  it("пустое название отклоняется и не отправляется на сервер", async () => {
+    list.mockResolvedValue({ available: true, activeId: items[0]!.id, items });
+    view();
+    fireEvent.click((await screen.findAllByTestId("oki-chat-actions"))[0]!);
+    fireEvent.click(await screen.findByTestId("oki-chat-rename"));
+
+    const input = await screen.findByTestId("oki-chat-rename-input");
+    fireEvent.change(input, { target: { value: "    " } });
+    fireEvent.click(screen.getByTestId("oki-chat-rename-save"));
+
+    expect(await screen.findByTestId("oki-chat-rename-error")).toHaveTextContent("Введи название чата");
+    expect(rename).not.toHaveBeenCalled();
+    expect(screen.getByTestId("oki-chat-rename-form")).toBeTruthy();
+  });
+
+  it("Escape и кнопка «Отмена» закрывают редактирование без сохранения", async () => {
+    list.mockResolvedValue({ available: true, activeId: items[0]!.id, items });
+    view();
+    fireEvent.click((await screen.findAllByTestId("oki-chat-actions"))[0]!);
+    fireEvent.click(await screen.findByTestId("oki-chat-rename"));
+
+    const input = await screen.findByTestId("oki-chat-rename-input");
+    fireEvent.change(input, { target: { value: "Черновик" } });
+    fireEvent.keyDown(input, { key: "Escape" });
+
+    await waitFor(() => expect(screen.queryByTestId("oki-chat-rename-form")).toBeNull());
+    expect(rename).not.toHaveBeenCalled();
+    expect(screen.getAllByTestId("oki-chat-list-item")[0]!.textContent).toBe("Как подключить Instagram");
+
+    fireEvent.click((await screen.findAllByTestId("oki-chat-actions"))[0]!);
+    fireEvent.click(await screen.findByTestId("oki-chat-rename"));
+    fireEvent.change(await screen.findByTestId("oki-chat-rename-input"), { target: { value: "Другое" } });
+    fireEvent.click(screen.getByTestId("oki-chat-rename-cancel"));
+
+    await waitFor(() => expect(screen.queryByTestId("oki-chat-rename-form")).toBeNull());
+    expect(rename).not.toHaveBeenCalled();
+  });
+
+  it("кнопка действий доступна на телефоне без наведения мыши", async () => {
+    list.mockResolvedValue({ available: true, activeId: items[0]!.id, items });
+    view();
+    const btn = (await screen.findAllByTestId("oki-chat-actions"))[0]!;
+    expect(btn.className).not.toContain(" opacity-0 ");
+    expect(btn.className).toContain("lg:opacity-0");
   });
 });

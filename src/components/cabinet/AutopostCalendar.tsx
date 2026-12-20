@@ -559,7 +559,7 @@ export function AutopostCalendar({
             pickTab("calendar");
             openDayScreen(day);
           }}
-          onOpenChat={onOpenChat ?? (() => undefined)}
+          onOpenChat={onOpenChat}
           onOpenMediaplan={() => pickTab("calendar")}
           initialFilter={contentFilter}
           onOpenProduction={onOpenProduction}

@@ -8,6 +8,8 @@ import {
   listOkiConversationsFor,
   loadVideoStudioConversationFor,
   openOkiConversationFor,
+  RENAME_TITLE_MAX,
+  renameOkiConversationFor,
   saveOkiWorkshopTurnFor,
   saveVideoStudioConversationFor,
   type LoadVideoStudioConversationResult,
@@ -35,6 +37,25 @@ export const openOkiConversation = createServerFn({ method: "POST" })
   .handler(
     async ({ data, context }): Promise<OkiConversationsList & { opened: boolean }> =>
       openOkiConversationFor(context.userId, data.id),
+  );
+
+/** Переименовать свой диалог в «Твои чаты»: сервер проверяет владельца (id и user_id). */
+export const renameOkiConversation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        title: z
+          .string()
+          .transform((v) => v.replace(/\s+/g, " ").trim())
+          .pipe(z.string().min(1).max(RENAME_TITLE_MAX)),
+      })
+      .parse(data),
+  )
+  .handler(
+    async ({ data, context }): Promise<OkiConversationsList & { renamed: boolean }> =>
+      renameOkiConversationFor(context.userId, data.id, data.title),
   );
 
 /** Удалить свой диалог из «Твои чаты»: сервер проверяет владельца (id и user_id). */

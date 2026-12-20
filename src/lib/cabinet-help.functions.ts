@@ -16,6 +16,7 @@ import { loadLastAskAct, loadOkiActWithoutAsking } from "./oki-act.server";
 import type { AccountFacts } from "./next-step";
 import { describeStateRu } from "./chat-proactive";
 import { isPlanQuestion } from "./oki-sales";
+import { parseScenarioBriefCard, scenarioBriefPromptRule } from "./oki-scenario-cards";
 import { capVoiceReply } from "./oki-voice";
 import { sanitizeDashes } from "./hook-text";
 import { humanizeRussianText } from "./text-humanizer.server";
@@ -204,59 +205,64 @@ export async function answerHelp(
   userId: string,
   turnId?: string | null,
 ): Promise<{ ok: true; intent: "hooks" | "help"; answer: HelpAnswer } | { ok: false; error: string; blocked?: OkiBlock; account?: HelpBilling }> {
-  // Справочный шаг не вызывает модель и доступен без подписки и подключённой соцсети.
-  const start = data.context.section === "chat" ? startInChatAnswer(data.question, data.context.chatAccount) : null;
-  if (start) return { ok: true, intent: "help", answer: start };
   const lang = helpLang(data);
-  const chipGuide = data.context.section === "chat" ? okiChipGuideAnswer(data.question, data.context.chatAccount, lang) : null;
-  if (chipGuide) return { ok: true, intent: "help", answer: chipGuide };
-  const dec20 = data.context.section === "chat" ? detectDec20Choice(data.question) : null;
-  if (dec20 === "questions")
-    return { ok: true, intent: "help", answer: { kind: "text", cta: "unpack", text: questionsBranchText(lang) } };
-  if (dec20 === "analysis") {
-    const connected = data.context.chatAccount?.platform === "instagram";
-    return {
-      ok: true,
-      intent: "help",
-      answer: {
-        kind: "text",
-        text: analysisBranchText(lang, connected),
-        ...(connected ? { cta: "analyze_account" as const } : {}),
-      },
-    };
-  }
-  if (data.context.section === "chat" && isReelIdeasRequest(data.question)) {
-    const facts = await (await import("./oki-reel-ideas.server")).loadReelIdeaFacts(userId);
-    if (!hasReelIdeaTopic(facts)) return { ok: true, intent: "help", answer: reelIdeasNeedTopicAnswer(lang) };
-  }
-  const handleRaw = data.question.trim();
-  const handle =
-    data.context.section === "chat" && (/^@/.test(handleRaw) || /instagram\.com\//i.test(handleRaw))
-      ? parseInstagramHandle(handleRaw)
-      : null;
-  if (handle) {
-    const { runPublicInstagramAudit } = await import("./oki-public-audit.server");
-    const report = await runPublicInstagramAudit(handle, lang);
-    const answer = formatPublicInstagramAudit(handle, lang, report);
-    const memory = (await import("./oki-public-audit")).publicAuditMemoryText(handle, lang, report);
-    if (memory) {
-      const unpack = await import("./author-unpack.server");
-      const seeded = await unpack.seedMemoryPortraitIfEmpty(userId, memory).catch(() => false);
-      if (seeded) {
-        const { splitMemoryPortrait } = await import("./memory-portrait");
-        await unpack.saveMemoryLayers(userId, splitMemoryPortrait(memory, lang)).catch(() => false);
-      }
+  // Структурированный бриф пошагового сценария («Сценарий: ...») всегда идёт напрямую в генерацию результата,
+  // минуя справочные и кнопочные перехватчики (иначе «Разбор аккаунта» или «Подписка на продолжение» перехватываются).
+  const scenarioCard = parseScenarioBriefCard(data.question);
+  if (!scenarioCard) {
+    // Справочный шаг не вызывает модель и доступен без подписки и подключённой соцсети.
+    const start = data.context.section === "chat" ? startInChatAnswer(data.question, data.context.chatAccount) : null;
+    if (start) return { ok: true, intent: "help", answer: start };
+    const chipGuide = data.context.section === "chat" ? okiChipGuideAnswer(data.question, data.context.chatAccount, lang) : null;
+    if (chipGuide) return { ok: true, intent: "help", answer: chipGuide };
+    const dec20 = data.context.section === "chat" ? detectDec20Choice(data.question) : null;
+    if (dec20 === "questions")
+      return { ok: true, intent: "help", answer: { kind: "text", cta: "unpack", text: questionsBranchText(lang) } };
+    if (dec20 === "analysis") {
+      const connected = data.context.chatAccount?.platform === "instagram";
+      return {
+        ok: true,
+        intent: "help",
+        answer: {
+          kind: "text",
+          text: analysisBranchText(lang, connected),
+          ...(connected ? { cta: "analyze_account" as const } : {}),
+        },
+      };
     }
-    return { ok: true, intent: "help", answer };
+    if (data.context.section === "chat" && isReelIdeasRequest(data.question)) {
+      const facts = await (await import("./oki-reel-ideas.server")).loadReelIdeaFacts(userId);
+      if (!hasReelIdeaTopic(facts)) return { ok: true, intent: "help", answer: reelIdeasNeedTopicAnswer(lang) };
+    }
+    const handleRaw = data.question.trim();
+    const handle =
+      data.context.section === "chat" && (/^@/.test(handleRaw) || /instagram\.com\//i.test(handleRaw))
+        ? parseInstagramHandle(handleRaw)
+        : null;
+    if (handle) {
+      const { runPublicInstagramAudit } = await import("./oki-public-audit.server");
+      const report = await runPublicInstagramAudit(handle, lang);
+      const answer = formatPublicInstagramAudit(handle, lang, report);
+      const memory = (await import("./oki-public-audit")).publicAuditMemoryText(handle, lang, report);
+      if (memory) {
+        const unpack = await import("./author-unpack.server");
+        const seeded = await unpack.seedMemoryPortraitIfEmpty(userId, memory).catch(() => false);
+        if (seeded) {
+          const { splitMemoryPortrait } = await import("./memory-portrait");
+          await unpack.saveMemoryLayers(userId, splitMemoryPortrait(memory, lang)).catch(() => false);
+        }
+      }
+      return { ok: true, intent: "help", answer };
+    }
+    // Свободная беседа в текстовом чате: отвечаем на саму реплику, без состояния публикаций,
+    // вызова модели, записи в Память и затрат. Явные «что делать» имеют приоритет выше.
+    const smallTalk = !data.voice && data.context.section === "chat" ? okiTextSmallTalk(data.question) : null;
+    if (smallTalk) return { ok: true, intent: "help", answer: { kind: "text", text: smallTalk } };
+    // Пользователь сам отправил оба поля аварийной формы. Только текстовые заготовки:
+    // без вызова провайдера, квоты, кредитов, публикации или записи в «База знаний о тебе».
+    const productDraft = data.context.section === "chat" ? localProductHookAnswer(data.question) : null;
+    if (productDraft) return { ok: true, intent: "help", answer: productDraft };
   }
-  // Свободная беседа в текстовом чате: отвечаем на саму реплику, без состояния публикаций,
-  // вызова модели, записи в Память и затрат. Явные «что делать» имеют приоритет выше.
-  const smallTalk = !data.voice && data.context.section === "chat" ? okiTextSmallTalk(data.question) : null;
-  if (smallTalk) return { ok: true, intent: "help", answer: { kind: "text", text: smallTalk } };
-  // Пользователь сам отправил оба поля аварийной формы. Только текстовые заготовки:
-  // без вызова провайдера, квоты, кредитов, публикации или записи в «База знаний о тебе».
-  const productDraft = data.context.section === "chat" ? localProductHookAnswer(data.question) : null;
-  if (productDraft) return { ok: true, intent: "help", answer: productDraft };
   // Серверная заглушка: проверка подписки и ключа ИИ ДО любого обращения к модели (экономит токены).
   const blocked = await (await import("./oki-gate.server")).checkOkiAccess(userId, undefined, Boolean(data.voice));
   if (blocked) return { ok: false, error: okiBlockText(blocked, lang), blocked };
@@ -316,8 +322,11 @@ async function answerHelpPaid(
       const res = await answerCasual(data.question, kind, loadFacts(context.userId), context.userId, new Date(), data.model, helpLang(data));
       return { ok: true, intent: "help", answer: { kind: "text", text: res.text } };
     }
-    const acted = await resolveOkiAction(context.userId, data.question);
-    if (acted) return acted;
+    const scenarioCard = parseScenarioBriefCard(data.question);
+    if (!scenarioCard) {
+      const acted = await resolveOkiAction(context.userId, data.question);
+      if (acted) return acted;
+    }
     // Дальше будет вызов модели: сначала остаток кредитов (до дневного счётчика - без кредитов вопрос не тратится).
     const noCredits = await creditsBlock(context.userId, data.question, ref, helpLang(data));
     if (noCredits) return noCredits;
@@ -334,7 +343,7 @@ async function answerHelpPaid(
       sales.loadSalesContext(context.userId),
       okiMemory(context.userId, 1500),
     ]);
-    if (isPlanQuestion(data.question)) {
+    if (!scenarioCard && isPlanQuestion(data.question)) {
       const lang = helpLang(data);
       const text = await sales.answerPlanQuestion(data.question, salesCtx, lang, data.model);
       return { ok: true, intent: "help", answer: { kind: "text", text } };
@@ -345,10 +354,15 @@ async function answerHelpPaid(
       const prepared = chatImages.prepareChatQuestion(data.question);
       const images = prepared.imageCount ? await chatImages.loadChatImages(context.userId, prepared.imagePaths) : [];
       const stateText = [facts ? stateLine(facts) : "", sales.salesStateLine(salesCtx)].filter(Boolean).join(". ") || null;
-      const ideaFacts = isReelIdeasRequest(data.question)
-        ? await (await import("./oki-reel-ideas.server")).loadReelIdeaFacts(context.userId)
-        : null;
-      const extraRule = ideaFacts ? reelIdeasPromptRule(ideaFacts, helpLang(data)) : null;
+      const ideaFacts =
+        !scenarioCard && isReelIdeasRequest(data.question)
+          ? await (await import("./oki-reel-ideas.server")).loadReelIdeaFacts(context.userId)
+          : null;
+      const extraRule = scenarioCard
+        ? scenarioBriefPromptRule(scenarioCard, helpLang(data))
+        : ideaFacts
+          ? reelIdeasPromptRule(ideaFacts, helpLang(data))
+          : null;
       const ask = (question: string, imgs: string[]) =>
         classifyHelpWithRetry(
           () =>
@@ -381,11 +395,11 @@ async function answerHelpPaid(
       return { ok: true, intent: "help", answer: helpRetryAnswer(helpLang(data)) };
     }
     // Хуки и ролики делаются в «Цехе»: чат - помощник, сам ничего не собирает.
-    if (classified.intent === "hooks") {
+    if (!scenarioCard && classified.intent === "hooks") {
       const lang = helpLang(data);
       return { ok: true, intent: "help", answer: await chatHooksAnswer(context.userId, lang) };
     }
-    if (classified.intent === "help") {
+    if (classified.intent === "help" || scenarioCard) {
       const raw =
         classified.answer || "Не до конца понял вопрос - сформулируй чуть конкретнее, например: «как загрузить подложки».";
       if (looksLikeUnpackGate(raw) || looksLikeGenericHelpMenu(raw)) {

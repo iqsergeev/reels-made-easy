@@ -1,3 +1,4 @@
+import { isScenarioAnswersBrief } from "./oki-scenario-cards";
 import { analysisBranchText, questionsBranchText } from "./oki-dec20-funnel";
 import { helpRetryAnswer, helpSubscriptionRequiredAnswer } from "./oki-reel-ideas";
 import { planLimitReason } from "./plan-limit";
@@ -94,8 +95,9 @@ export type OkiChatChipContext = {
 
 /** Кнопки под ответом OKI: по теме реплики, без повтора только что запрошенного действия. «Поставить в медиаплан» - только если в сообщении было видео. */
 export function okiChatSuggestionChips(lang: OkiNextLang, lastUser?: string, extra?: OkiChatChipContext): OkiNextChip[] {
-  // Под хуками, выбором действия, ошибкой/повтором, экраном подписки и прямым вопросом к пользователю общие чипы не дублируем.
+  // Под хуками, выбором действия, ошибкой/повтором, экраном подписки, прямым вопросом и готовым результатом сценария общие чипы не дублируем.
   if (shouldSuppressOkiChips(extra)) return [];
+  if (lastUser && isScenarioAnswersBrief(lastUser)) return [];
   const hasVideo = Boolean(lastUser && chatMessageHasVideo(lastUser));
   const ctx: OkiNextContext = {
     lang,

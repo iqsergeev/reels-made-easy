@@ -288,7 +288,7 @@ export function ChatMicButton({
 
   function toggle() {
     if (locked) {
-      setNotice(lockHint ?? "В платной подписке я говорю с тобой голосом");
+      setNotice(lockHint ?? "Записывать голосовые можно в платной версии");
       return;
     }
     if (processing || (disabled && !capturing)) return;
@@ -337,7 +337,7 @@ export function ChatMicButton({
         data-locked={locked ? "true" : undefined}
         aria-label={
           locked
-            ? (lockHint ?? "В платной подписке я говорю с тобой голосом")
+            ? (lockHint ?? "Записывать голосовые можно в платной версии")
             : capturing
             ? t.chatFlow.voiceStop
             : processing
@@ -348,7 +348,7 @@ export function ChatMicButton({
         }
         title={
           locked
-            ? (lockHint ?? "В платной подписке я говорю с тобой голосом")
+            ? (lockHint ?? "Записывать голосовые можно в платной версии")
             : capturing ? t.chatFlow.voiceStop : browser.available ? copy.browserNote : copy.afterStop
         }
         className={cn(

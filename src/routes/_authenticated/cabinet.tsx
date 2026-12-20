@@ -2843,21 +2843,29 @@ function CabinetPage() {
     go("calendar", "ready");
     window.scrollTo({ top: 0 });
   };
+  const openNewChat = () => {
+    // «Новый чат»: новый пустой диалог OKI, прежний остаётся в списке «Твои чаты».
+    // Пока диалоги недоступны (миграция не применена) - как раньше: пустой стартовый экран.
+    void Promise.resolve()
+      .then(() => startOkiConversation())
+      .then((res) => {
+        if (screen !== "chat") {
+          go("chat");
+        }
+        if (res?.available) notifyOkiConversationChanged({ id: res.activeId, fresh: true });
+        else requestNewChat();
+        window.scrollTo({ top: 0 });
+      })
+      .catch(() => {
+        if (screen !== "chat") {
+          go("chat");
+        }
+        requestNewChat();
+      });
+  };
   const sidebarItems: SidebarItem[] = [
     {
-      // «Мой контент» - главный раздел (1.437): вкладка «Производство» (бывший «Цех») и готовый контент.
-      // id «studio» оставлен: на него завязаны замок экспресс-памяти и ссылки OKI.
-      id: "studio",
-      // «Контент-завод» и «Мой контент» - отдельные пункты меню, без общей «Студии».
-      label: t.myContent.production,
-      icon: Clapperboard,
-      active: isReelsScreen(screen),
-      onSelect: () => openProduction(),
-      badge: inWorkCount || undefined,
-      busy: workshopBusy,
-      group: t.nav.production,
-    },
-    {
+      // «Контент-завод» убран из меню: создание контента и шаблоны живут прямо в чатах OKI.
       id: "ready",
       label: t.myContent.readyTab,
       icon: Images,
@@ -2991,31 +2999,8 @@ function CabinetPage() {
           и сворачивается в полосу иконок, на телефоне - шторка по кнопке в левом верхнем углу. */}
                   <CabinetSidebar
                     items={screen === "onboard" || !loaded ? [] : navItems}
-                    onBrand={loaded && screen !== "onboard" ? () => openProduction() : undefined}
-                    onNewChat={
-                      loaded && screen !== "onboard"
-                        ? () => {
-                            // «Новый чат»: новый пустой диалог OKI, прежний остаётся в списке «Твои чаты».
-                            // Пока диалоги недоступны (миграция не применена) - как раньше: пустой стартовый экран.
-                            void Promise.resolve()
-                              .then(() => startOkiConversation())
-                              .then((res) => {
-                                if (screen !== "chat") {
-                                  go("chat");
-                                }
-                                if (res?.available) notifyOkiConversationChanged({ id: res.activeId, fresh: true });
-                                else requestNewChat();
-                                window.scrollTo({ top: 0 });
-                              })
-                              .catch(() => {
-                                if (screen !== "chat") {
-                                  go("chat");
-                                }
-                                requestNewChat();
-                              });
-                          }
-                        : undefined
-                    }
+                    onBrand={loaded && screen !== "onboard" ? () => openChat() : undefined}
+                    onNewChat={loaded && screen !== "onboard" ? () => openNewChat() : undefined}
                     chatList={
                       loaded && screen !== "onboard"
                         ? (after) => (
@@ -3703,7 +3688,7 @@ function CabinetPage() {
                           tab={libraryTab}
                           contentFilter={contentFilter}
                           onOpenProduction={openProduction}
-                          onOpenChat={openChat}
+                          onOpenChat={openNewChat}
                           loadViews={loadReelViews}
                           onTab={(next) => {
                             setLibraryTab(next);

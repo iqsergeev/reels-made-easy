@@ -70,6 +70,7 @@ export function MyContent({
   initialReelFilter = "all",
   reelCard,
   onOpenDay,
+  onOpenChat,
   onOpenMediaplan,
   initialFilter,
   onOpenProduction,
@@ -429,9 +430,9 @@ export function MyContent({
         readyOnly={readyOnly}
         readyOnlyCount={readyOnlyCount}
         onToggleReadyOnly={() => setReadyOnly((v) => !v)}
-        onCreate={onOpenProduction}
+        onCreate={onOpenChat ?? onOpenProduction}
         onPick={(tab) => {
-          if (tab === "production") onOpenProduction?.();
+          if (tab === "production") (onOpenChat ?? onOpenProduction)?.();
           else {
             setFilter(tab);
             if (tab === "hidden") setReadyOnly(false);
@@ -440,12 +441,12 @@ export function MyContent({
         onOpenMediaplan={onOpenMediaplan}
       />
 
-      {generatedLoaded && filter === "all" && counts.all === 0 && onOpenProduction && (
+      {generatedLoaded && filter === "all" && counts.all === 0 && (onOpenChat ?? onOpenProduction) && (
         <div className="mt-6 max-w-[520px] rounded-2xl border border-border bg-card p-6" data-testid="content-ready-empty">
           <p className="text-[14px] leading-relaxed text-muted-foreground">{c.readyEmpty}</p>
           <button
             type="button"
-            onClick={onOpenProduction}
+            onClick={onOpenChat ?? onOpenProduction}
             className="mt-4 inline-flex h-10 cursor-pointer items-center justify-center rounded-full bg-foreground px-5 text-[14px] font-semibold text-background hover:opacity-90"
           >
             {c.readyEmptyAction}

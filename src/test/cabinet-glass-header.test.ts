@@ -20,8 +20,8 @@ describe("стеклянная шапка кабинета", () => {
     expect(sidebar).toContain("cabinet-glass cabinet-glass-circle");
     expect(sidebar).toContain('data-testid="header-brand-pill"');
     expect(sidebar).not.toContain("bg-background/90");
+    expect(sidebar).not.toContain("<OkiChatHeader");
     expect(header).toContain("cabinet-glass cabinet-glass-pill");
-    expect(header).toContain('data-testid="oki-chat-subscription"');
     expect(status).toContain("cabinet-glass cabinet-glass-pill");
   });
 

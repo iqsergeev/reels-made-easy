@@ -384,7 +384,7 @@ export const OKI_SCENARIO_CARDS: readonly OkiScenarioCard[] = [
         customPlaceholder: "Напиши свою цель...",
       },
     ],
-    resultSummary: "Готовый пакет контента: хуки, сценарий, подпись к посту и кнопки перенести в «Контент-завод» или «Медиаплан».",
+    resultSummary: "Готовый пакет контента: хуки, сценарий, подпись к посту и кнопка перенести в «Медиаплан».",
   },
   {
     id: "hooks-30",
@@ -709,4 +709,54 @@ export function formatScenarioAnswersBrief(
     lines.push(`- Дополнительно: ${extra}`);
   }
   return lines.join("\n");
+}
+
+/**
+ * Распознаёт структурированный бриф пошагового сценария OKI, собранный через formatScenarioAnswersBrief.
+ * Возвращает карточку сценария, если сообщение начинается с «Сценарий: <название>» и содержит строки ответов «- ...».
+ */
+export function parseScenarioBriefCard(text: string): OkiScenarioCard | null {
+  const trimmed = text.trim();
+  if (!trimmed.startsWith("Сценарий:")) return null;
+  const firstNl = trimmed.indexOf("\n");
+  if (firstNl < 0) return null;
+  const title = trimmed.slice("Сценарий:".length, firstNl).trim();
+  const rest = trimmed.slice(firstNl + 1).trim();
+  if (!rest.startsWith("- ")) return null;
+  return OKI_SCENARIO_CARDS.find((card) => card.title === title) ?? null;
+}
+
+export function isScenarioAnswersBrief(text: string): boolean {
+  return parseScenarioBriefCard(text) !== null;
+}
+
+/**
+ * Дополнительное правило системного промпта для ответа на завершённый пошаговый сценарий.
+ * OKI делает всё внутри чата, не отправляет в другие разделы и не подменяет результат рассказом о подписке.
+ */
+export function scenarioBriefPromptRule(card: OkiScenarioCard, lang: "ru" | "en" = "ru"): string {
+  if (lang === "en") {
+    const specific =
+      card.id === "yapping"
+        ? "Write a ready-to-read spoken teleprompter script with short pauses (...) matching the chosen topic, length, tone, and ending, plus 3 opening line options."
+        : `Deliver the finished result for "${card.title}" directly in this chat following every chosen answer.`;
+    return [
+      `The user just completed the step-by-step scenario "${card.title}" and sent their answers.`,
+      `Always set intent="help" and ${specific}`,
+      "Do not talk about xReels subscription, prices, or limits: any mention of subscription/follow in the user's answers is a viewer CTA for their own video, not a billing question.",
+      "Do everything inside this chat and do not send the user to other dashboard sections or include cabinet links.",
+      "Do not append [[oki-next:...]] tags.",
+    ].join(" ");
+  }
+  const specific =
+    card.id === "yapping"
+      ? "Выдай готовый разговорный текст для телесуфлёра с короткими паузами (разбей по фразам с паузами «...») строго под выбранную тему, длительность, подачу и финал ролика, плюс 3 варианта первой фразы. Не пиши про хуки-подложки и не пересказывай чужой формат."
+      : `Выдай готовый результат для сценария «${card.title}» строго по всем выбранным ответам пользователя. Ориентир по сути: ${card.resultSummary}`;
+  return [
+    `Пользователь завершил пошаговый сценарий «${card.title}» и прислал выбранные параметры.`,
+    `Всегда ставь intent="help" и выполни задачу сразу прямо в этом чате. ${specific}`,
+    "Не рассказывай про подписку xReels, цены, лимиты или бесплатные подложки: слово «подписка» в ответах пользователя означает призыв зрителей подписаться на его профиль или продолжение, а не вопрос о платной версии.",
+    "Делай всё внутри этого чата, не отправляй пользователя в другие разделы кабинета и не вставляй ссылки вида [Название](cabinet:...).",
+    "Не добавляй в конце метку [[oki-next:...]].",
+  ].join(" ");
 }

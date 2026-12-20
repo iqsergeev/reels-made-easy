@@ -999,7 +999,14 @@ html[data-oki-voice-open="true"] [data-testid="cabinet-main"] *::after {
     backdrop-filter: none;
   }
   [data-testid="cabinet-mobile-header"][data-oki-chat="true"] {
-    min-height: calc(4.75rem + env(safe-area-inset-top, 0px));
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: auto;
+    width: auto;
+    min-height: 0;
+    padding: calc(env(safe-area-inset-top, 0px) + 0.5rem) 0.75rem 0;
+    pointer-events: none;
   }
   [data-testid="cabinet-column"] [data-testid="assistant-header"] {
     display: none;
@@ -1208,10 +1215,10 @@ html[data-oki-voice-open="true"] [data-testid="cabinet-main"] *::after {
 }
 
 .chat-capsule.chat-input-card {
-  min-height: 120px;
+  min-height: 84px;
   align-content: space-between;
   border-radius: 28px;
-  padding: 14px 12px 12px;
+  padding: 10px 10px 8px;
 }
 .chat-mode-btn { color: var(--foreground); background-color: transparent; }
 .chat-mode-btn:hover,
