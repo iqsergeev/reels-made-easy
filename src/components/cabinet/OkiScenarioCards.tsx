@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Lock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   OKI_SCENARIO_CATEGORIES,
@@ -7,21 +7,37 @@ import {
   type OkiScenarioCard,
   type OkiScenarioCategory,
 } from "@/lib/oki-scenario-cards";
+import {
+  getOkiScenarioLockedTier,
+  okiLockedAriaHint,
+  okiRequiredTierBadge,
+  type OkiSubscriptionTier,
+} from "@/lib/oki-plan-access";
 
 /** Компактные карточки-сценарии нового чата OKI: название, описание, счётчик шагов и призыв «Начать», без картинок. Токены темы из styles.css. */
 export function OkiScenarioCards({
   onSelect,
+  onLockedSelect,
+  tier = "full",
+  lang = "ru",
   disabled,
   className,
 }: {
   onSelect: (card: OkiScenarioCard) => void;
+  onLockedSelect?: (card: OkiScenarioCard, requiredTier: "basic" | "full") => void;
+  tier?: OkiSubscriptionTier;
+  lang?: "ru" | "en";
   disabled?: boolean;
   className?: string;
 }) {
   const [category, setCategory] = useState<OkiScenarioCategory>("all");
   const visibleCards = filterScenarioCards(category);
   return (
-    <div className={cn("w-full min-w-0 space-y-2.5 text-left", className)} data-testid="oki-scenario-cards">
+    <div
+      className={cn("w-full min-w-0 space-y-2.5 text-left", className)}
+      data-testid="oki-scenario-cards"
+      data-subscription-tier={tier}
+    >
       <div
         className="flex flex-wrap items-center justify-center gap-1.5"
         role="tablist"
@@ -51,49 +67,90 @@ export function OkiScenarioCards({
         })}
       </div>
       <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3" data-testid="oki-scenario-grid">
-        {visibleCards.map((card) => (
-          <button
-            key={card.id}
-            type="button"
-            disabled={disabled}
-            data-testid={`oki-scenario-card-${card.id}`}
-            onClick={() => onSelect(card)}
-            className="group flex min-w-0 cursor-pointer flex-col gap-1 rounded-[12px] border border-border bg-card px-3 py-2 text-left shadow-sm transition-[border-color,box-shadow,transform,background-color] duration-200 hover:-translate-y-0.5 hover:border-foreground/40 hover:bg-muted/40 hover:shadow-md active:translate-y-0 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <span className="flex items-start justify-between gap-1.5">
-              <span
-                className="min-w-0 text-[13px] font-semibold leading-snug text-foreground"
-                data-testid="oki-scenario-card-title"
-              >
-                {card.title}
-              </span>
-              <span
-                className="shrink-0 rounded-full bg-[var(--pill)] px-1.5 py-0.5 text-[10px] font-medium leading-none text-muted-foreground"
-                data-testid="oki-scenario-card-steps"
-              >
-                {card.steps.length} шага
-              </span>
-            </span>
-            <span
-              className="line-clamp-2 text-[11.5px] leading-[1.35] text-muted-foreground"
-              data-testid="oki-scenario-card-subtitle"
+        {visibleCards.map((card) => {
+          const lockedTier = getOkiScenarioLockedTier(card.id, tier);
+          const locked = lockedTier !== null;
+          return (
+            <button
+              key={card.id}
+              type="button"
+              disabled={!locked && disabled}
+              data-testid={`oki-scenario-card-${card.id}`}
+              data-locked={locked ? "true" : "false"}
+              data-required-tier={lockedTier ?? undefined}
+              aria-label={locked ? okiLockedAriaHint(card.title, lockedTier, lang) : undefined}
+              onClick={() => {
+                if (locked) {
+                  onLockedSelect?.(card, lockedTier);
+                  return;
+                }
+                onSelect(card);
+              }}
+              className={cn(
+                "group flex min-w-0 cursor-pointer flex-col gap-1 rounded-[12px] border px-3 py-2 text-left shadow-sm transition-[border-color,box-shadow,transform,background-color,opacity] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+                locked
+                  ? "border-border/70 bg-card/65 opacity-65 hover:border-foreground/30 hover:bg-card/85 hover:opacity-85 active:scale-[0.99]"
+                  : "border-border bg-card hover:-translate-y-0.5 hover:border-foreground/40 hover:bg-muted/40 hover:shadow-md active:translate-y-0 active:scale-[0.99]",
+              )}
             >
-              {card.subtitle}
-            </span>
-            <span className="mt-auto pt-1">
-              <span
-                className="inline-flex w-fit items-center gap-1 rounded-full bg-[var(--pill)] px-2 py-0.5 text-[11px] font-medium text-foreground transition-colors duration-200 group-hover:bg-primary group-hover:text-primary-foreground"
-                data-testid="oki-scenario-card-cta"
-              >
-                Начать
-                <ArrowRight
-                  className="size-3 transition-transform duration-200 group-hover:translate-x-0.5"
-                  aria-hidden="true"
-                />
+              <span className="flex items-start justify-between gap-1.5">
+                <span
+                  className={cn(
+                    "min-w-0 text-[13px] font-semibold leading-snug",
+                    locked ? "text-foreground/85" : "text-foreground",
+                  )}
+                  data-testid="oki-scenario-card-title"
+                >
+                  {card.title}
+                </span>
+                {locked ? (
+                  <span
+                    className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--pill)] text-muted-foreground"
+                    data-testid="oki-scenario-card-lock"
+                    aria-hidden="true"
+                  >
+                    <Lock className="size-3" />
+                  </span>
+                ) : (
+                  <span
+                    className="shrink-0 rounded-full bg-[var(--pill)] px-1.5 py-0.5 text-[10px] font-medium leading-none text-muted-foreground"
+                    data-testid="oki-scenario-card-steps"
+                  >
+                    {card.steps.length} шага
+                  </span>
+                )}
               </span>
-            </span>
-          </button>
-        ))}
+              <span
+                className="line-clamp-2 text-[11.5px] leading-[1.35] text-muted-foreground"
+                data-testid="oki-scenario-card-subtitle"
+              >
+                {card.subtitle}
+              </span>
+              <span className="mt-auto pt-1">
+                {locked ? (
+                  <span
+                    className="inline-flex w-fit items-center gap-1 rounded-full bg-[var(--pill)] px-2 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors duration-200 group-hover:text-foreground"
+                    data-testid="oki-scenario-card-cta"
+                  >
+                    <Lock className="size-2.5 shrink-0" aria-hidden="true" />
+                    <span>{okiRequiredTierBadge(lockedTier, lang)}</span>
+                  </span>
+                ) : (
+                  <span
+                    className="inline-flex w-fit items-center gap-1 rounded-full bg-[var(--pill)] px-2 py-0.5 text-[11px] font-medium text-foreground transition-colors duration-200 group-hover:bg-primary group-hover:text-primary-foreground"
+                    data-testid="oki-scenario-card-cta"
+                  >
+                    <span>Начать</span>
+                    <ArrowRight
+                      className="size-3 transition-transform duration-200 group-hover:translate-x-0.5"
+                      aria-hidden="true"
+                    />
+                  </span>
+                )}
+              </span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );

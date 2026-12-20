@@ -83,9 +83,18 @@ export function manualPlanAvailability(
   };
 }
 
-export function invoiceReturnUrls(origin: string) {
+export type ManualPlanReturnTo = "billing" | "chat";
+
+export function invoiceReturnUrls(origin: string, returnTo: ManualPlanReturnTo = "billing") {
   const site = paymentReturnOrigin(origin);
   if (!site) return {};
+  if (returnTo === "chat") {
+    return {
+      successful_return_url: `${site}/cabinet?payment=success`,
+      failure_return_url: `${site}/cabinet?payment=failed`,
+      cancel_return_url: `${site}/cabinet`,
+    };
+  }
   return {
     successful_return_url: `${site}/cabinet?section=billing&payment=success`,
     failure_return_url: `${site}/cabinet?section=billing&payment=failed`,
@@ -105,6 +114,7 @@ export async function startManualPlanCheckout(
     origin: string;
     email: string | null | undefined;
     expiresAt: string | null | undefined;
+    returnTo?: ManualPlanReturnTo | undefined;
   },
   deps: CheckoutDeps = {},
 ): Promise<{ ok: true; paymentUrl: string } | { ok: false; error: string }> {
@@ -135,7 +145,7 @@ export async function startManualPlanCheckout(
     periodicity: "MONTHLY",
     buyerLanguage: "RU",
     fullName: email.split("@")[0] || "Клиент",
-    ...invoiceReturnUrls(input.origin),
+    ...invoiceReturnUrls(input.origin, input.returnTo),
   });
   if (!result.ok || !result.paymentUrl) return { ok: false, error: result.ok ? FAILED : result.error };
   return { ok: true, paymentUrl: result.paymentUrl };

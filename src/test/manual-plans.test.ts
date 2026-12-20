@@ -53,6 +53,11 @@ describe("payment return origin", () => {
       cancel_return_url: "https://xreels.one/cabinet?section=billing",
     });
     expect(JSON.stringify(urls)).not.toContain("xreels.fun");
+    expect(invoiceReturnUrls("https://xreels.one", "chat")).toEqual({
+      successful_return_url: "https://xreels.one/cabinet?payment=success",
+      failure_return_url: "https://xreels.one/cabinet?payment=failed",
+      cancel_return_url: "https://xreels.one/cabinet",
+    });
   });
 });
 

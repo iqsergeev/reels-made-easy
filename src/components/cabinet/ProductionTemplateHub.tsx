@@ -1,5 +1,5 @@
 import { Children, useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUpRight, Check, ChevronLeft, ChevronRight, Copy, Play, Sparkles, X } from "lucide-react";
+import { ArrowDown, ArrowUpRight, Check, ChevronLeft, ChevronRight, Copy, Lock, Play, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSmoothPingPongAutoScroll } from "@/hooks/use-smooth-ping-pong-auto-scroll";
 import { IMAGE_TEMPLATES, VIDEO_TEMPLATES, type PromptTemplate } from "@/lib/prompt-templates";
@@ -248,6 +248,8 @@ function HubMediaTemplateCard({
   onUse,
   testIdPrefix,
   priority = false,
+  locked = false,
+  onLockedClick,
 }: {
   kind: "neural" | "images";
   template: PromptTemplate;
@@ -256,6 +258,8 @@ function HubMediaTemplateCard({
   onUse: (pick: ProductionTemplatePick) => void;
   testIdPrefix: string;
   priority?: boolean;
+  locked?: boolean;
+  onLockedClick?: (() => void) | undefined;
 }) {
   const [active, setActive] = useState(false);
   const [posterLoaded, setPosterLoaded] = useState(false);
@@ -341,16 +345,20 @@ function HubMediaTemplateCard({
   return (
     <div
       ref={cardRef}
-      className="group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card transition-all duration-200 hover:border-foreground/40"
+      className={cn(
+        "group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card transition-all duration-200 hover:border-foreground/40",
+        locked && "opacity-70 hover:opacity-90",
+      )}
       data-testid={testIdPrefix + "-card"}
       data-template={template.id}
+      data-locked={locked ? "true" : "false"}
       data-active={active ? "true" : "false"}
       onMouseEnter={activate}
       onMouseLeave={deactivate}
     >
       <button
         type="button"
-        onClick={() => onPreview(pick)}
+        onClick={() => (locked && onLockedClick ? onLockedClick() : onPreview(pick))}
         onFocus={activate}
         onBlur={deactivate}
         aria-haspopup="dialog"
@@ -411,7 +419,15 @@ function HubMediaTemplateCard({
             </span>
           ) : null}
         </span>
-        {isVideo && !active ? (
+        {locked ? (
+          <span
+            className="absolute right-2 top-2 flex size-7 items-center justify-center rounded-full bg-black/75 text-white backdrop-blur-sm"
+            data-testid={testIdPrefix + "-lock"}
+            aria-hidden="true"
+          >
+            <Lock className="size-3.5" />
+          </span>
+        ) : isVideo && !active ? (
           <span className="absolute right-2 top-2 flex size-7 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-sm">
             <Play className="size-3.5 fill-current" aria-hidden="true" />
           </span>
@@ -428,12 +444,26 @@ function HubMediaTemplateCard({
       <div className="p-2">
         <button
           type="button"
-          onClick={() => onUse(pick)}
-          className="flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-foreground px-2.5 text-[12px] font-semibold text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          onClick={() => (locked && onLockedClick ? onLockedClick() : onUse(pick))}
+          className={cn(
+            "flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 text-[12px] font-semibold transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            locked
+              ? "bg-[var(--pill)] text-foreground hover:bg-accent"
+              : "bg-foreground text-background hover:opacity-90",
+          )}
           data-testid={testIdPrefix + "-want-same"}
         >
-          <Sparkles className="size-3.5 shrink-0" aria-hidden="true" />
-          <span className="truncate">{en ? "I want this" : "Хочу такое же"}</span>
+          {locked ? (
+            <>
+              <Lock className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">{en ? "Full access" : "Полный доступ"}</span>
+            </>
+          ) : (
+            <>
+              <Sparkles className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">{en ? "I want this" : "Хочу такое же"}</span>
+            </>
+          )}
         </button>
       </div>
     </div>
@@ -447,6 +477,8 @@ function HubCarouselTemplateCard({
   onUse,
   testIdPrefix,
   compact = false,
+  locked = false,
+  onLockedClick,
 }: {
   template: CarouselStyleTemplate;
   lang: "ru" | "en";
@@ -454,25 +486,40 @@ function HubCarouselTemplateCard({
   onUse: (pick: ProductionTemplatePick) => void;
   testIdPrefix: string;
   compact?: boolean;
+  locked?: boolean;
+  onLockedClick?: (() => void) | undefined;
 }) {
   const en = lang === "en";
   const pick: ProductionTemplatePick = { kind: "carousels", template };
   return (
     <div
-      className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card transition-all duration-200 hover:border-foreground/40"
+      className={cn(
+        "group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card transition-all duration-200 hover:border-foreground/40",
+        locked && "opacity-70 hover:opacity-90",
+      )}
       data-testid={testIdPrefix + "-card"}
       data-template={template.id}
+      data-locked={locked ? "true" : "false"}
       data-preset={template.preset}
     >
       <button
         type="button"
-        onClick={() => onPreview(pick)}
-        aria-haspopup="dialog"
+        onClick={() => (locked && onLockedClick ? onLockedClick() : onPreview(pick))}
+        aria-haspopup={locked ? undefined : "dialog"}
         aria-label={template.title[lang]}
         className="relative block w-full cursor-pointer overflow-hidden text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         data-testid={testIdPrefix + "-preview"}
       >
         <CarouselSlidePreview template={template} lang={lang} compact={compact} />
+        {locked ? (
+          <span
+            className="absolute right-2 top-2 flex size-7 items-center justify-center rounded-full bg-black/75 text-white backdrop-blur-sm"
+            data-testid={testIdPrefix + "-lock"}
+            aria-hidden="true"
+          >
+            <Lock className="size-3.5" />
+          </span>
+        ) : null}
       </button>
       <div className="flex flex-1 flex-col gap-2 p-2.5">
         <div className="min-w-0">
@@ -490,12 +537,26 @@ function HubCarouselTemplateCard({
         </div>
         <button
           type="button"
-          onClick={() => onUse(pick)}
-          className="mt-auto flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-foreground px-2.5 text-[12px] font-semibold text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          onClick={() => (locked && onLockedClick ? onLockedClick() : onUse(pick))}
+          className={cn(
+            "mt-auto flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 text-[12px] font-semibold transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            locked
+              ? "bg-[var(--pill)] text-foreground hover:bg-accent"
+              : "bg-foreground text-background hover:opacity-90",
+          )}
           data-testid={testIdPrefix + "-want-same"}
         >
-          <Sparkles className="size-3.5 shrink-0" aria-hidden="true" />
-          <span className="truncate">{en ? "I want this" : "Хочу такое же"}</span>
+          {locked ? (
+            <>
+              <Lock className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">{en ? "Full access" : "Полный доступ"}</span>
+            </>
+          ) : (
+            <>
+              <Sparkles className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">{en ? "I want this" : "Хочу такое же"}</span>
+            </>
+          )}
         </button>
       </div>
     </div>
@@ -789,23 +850,48 @@ export function ProductionHubGalleries({
   lang,
   onOpenStudio,
   onUseTemplate,
+  lockedKinds,
+  onLockedClick,
 }: {
   lang: "ru" | "en";
   onOpenStudio: (kind: HubTemplateKind) => void;
   onUseTemplate: (pick: ProductionTemplatePick) => void;
+  lockedKinds?: Partial<Record<HubTemplateKind, boolean>>;
+  onLockedClick?: ((kind: HubTemplateKind) => void) | undefined;
 }) {
   const [modal, setModal] = useState<ModalTarget>(null);
   const en = lang === "en";
+  const neuralLocked = Boolean(lockedKinds?.neural);
+  const carouselsLocked = Boolean(lockedKinds?.carousels);
+  const imagesLocked = Boolean(lockedKinds?.images);
+
+  const lockBadge = (kind: HubTemplateKind) => (
+    <span
+      className="inline-flex items-center gap-1 rounded-full bg-[var(--pill)] px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+      data-testid={"hub-gallery-lock-" + kind}
+    >
+      <Lock className="size-3 shrink-0" aria-hidden="true" />
+      <span>{en ? "Full access" : "Полный доступ"}</span>
+    </span>
+  );
 
   return (
     <div className="mt-7 flex min-w-0 flex-col gap-8 lg:mt-9 lg:gap-10" data-testid="production-hub-galleries">
       {/* 1. Шаблоны: Видео с нейросетями */}
-      <section id="hub-gallery-neural" className="min-w-0 scroll-mt-4" data-testid="hub-gallery-neural">
+      <section
+        id="hub-gallery-neural"
+        className="min-w-0 scroll-mt-4"
+        data-testid="hub-gallery-neural"
+        data-locked={neuralLocked ? "true" : "false"}
+      >
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div className="min-w-0">
-            <h3 className="text-[17px] font-bold leading-tight text-foreground lg:text-[20px]">
-              {en ? "Templates: AI video" : "Шаблоны: Видео с нейросетями"}
-            </h3>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-[17px] font-bold leading-tight text-foreground lg:text-[20px]">
+                {en ? "Templates: AI video" : "Шаблоны: Видео с нейросетями"}
+              </h3>
+              {neuralLocked ? lockBadge("neural") : null}
+            </div>
             <p className="mt-0.5 text-[12.5px] leading-snug text-muted-foreground">
               {en
                 ? "Hover to play, click «I want this» to start right away"
@@ -814,12 +900,17 @@ export function ProductionHubGalleries({
           </div>
           <button
             type="button"
-            onClick={() => onOpenStudio("neural")}
-            className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-3.5 text-[12.5px] font-semibold text-foreground transition-colors hover:border-foreground/40"
+            onClick={() => (neuralLocked && onLockedClick ? onLockedClick("neural") : onOpenStudio("neural"))}
+            data-locked={neuralLocked ? "true" : "false"}
+            className={cn(
+              "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-3.5 text-[12.5px] font-semibold text-foreground transition-colors hover:border-foreground/40",
+              neuralLocked && "opacity-75 hover:opacity-100",
+            )}
             data-testid="hub-gallery-create-neural"
           >
+            {neuralLocked ? <Lock className="size-3.5" aria-hidden="true" /> : null}
             <span>{en ? "Create from scratch" : "Создать с нуля"}</span>
-            <ArrowUpRight className="size-3.5" aria-hidden="true" />
+            {!neuralLocked ? <ArrowUpRight className="size-3.5" aria-hidden="true" /> : null}
           </button>
         </div>
         <TemplateSlider testId="hub-slider-neural">
@@ -833,18 +924,28 @@ export function ProductionHubGalleries({
               onUse={onUseTemplate}
               testIdPrefix={"hub-gallery-neural-" + tpl.id}
               priority={idx < 4}
+              locked={neuralLocked}
+              onLockedClick={onLockedClick ? () => onLockedClick("neural") : undefined}
             />
           ))}
         </TemplateSlider>
       </section>
 
       {/* 2. Шаблоны: Карусели */}
-      <section id="hub-gallery-carousels" className="min-w-0 scroll-mt-4" data-testid="hub-gallery-carousels">
+      <section
+        id="hub-gallery-carousels"
+        className="min-w-0 scroll-mt-4"
+        data-testid="hub-gallery-carousels"
+        data-locked={carouselsLocked ? "true" : "false"}
+      >
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div className="min-w-0">
-            <h3 className="text-[17px] font-bold leading-tight text-foreground lg:text-[20px]">
-              {en ? "Templates: Carousels" : "Шаблоны: Карусели"}
-            </h3>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-[17px] font-bold leading-tight text-foreground lg:text-[20px]">
+                {en ? "Templates: Carousels" : "Шаблоны: Карусели"}
+              </h3>
+              {carouselsLocked ? lockBadge("carousels") : null}
+            </div>
             <p className="mt-0.5 text-[12.5px] leading-snug text-muted-foreground">
               {en
                 ? "Ready visual styles 4:5 - click «I want this» to start in this style"
@@ -853,12 +954,17 @@ export function ProductionHubGalleries({
           </div>
           <button
             type="button"
-            onClick={() => onOpenStudio("carousels")}
-            className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-3.5 text-[12.5px] font-semibold text-foreground transition-colors hover:border-foreground/40"
+            onClick={() => (carouselsLocked && onLockedClick ? onLockedClick("carousels") : onOpenStudio("carousels"))}
+            data-locked={carouselsLocked ? "true" : "false"}
+            className={cn(
+              "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-3.5 text-[12.5px] font-semibold text-foreground transition-colors hover:border-foreground/40",
+              carouselsLocked && "opacity-75 hover:opacity-100",
+            )}
             data-testid="hub-gallery-create-carousels"
           >
+            {carouselsLocked ? <Lock className="size-3.5" aria-hidden="true" /> : null}
             <span>{en ? "Create from scratch" : "Создать с нуля"}</span>
-            <ArrowUpRight className="size-3.5" aria-hidden="true" />
+            {!carouselsLocked ? <ArrowUpRight className="size-3.5" aria-hidden="true" /> : null}
           </button>
         </div>
         <TemplateSlider testId="hub-slider-carousels">
@@ -870,18 +976,28 @@ export function ProductionHubGalleries({
               onPreview={setModal}
               onUse={onUseTemplate}
               testIdPrefix={"hub-gallery-carousels-" + tpl.id}
+              locked={carouselsLocked}
+              onLockedClick={onLockedClick ? () => onLockedClick("carousels") : undefined}
             />
           ))}
         </TemplateSlider>
       </section>
 
       {/* 3. Шаблоны: Картинки */}
-      <section id="hub-gallery-images" className="min-w-0 scroll-mt-4" data-testid="hub-gallery-images">
+      <section
+        id="hub-gallery-images"
+        className="min-w-0 scroll-mt-4"
+        data-testid="hub-gallery-images"
+        data-locked={imagesLocked ? "true" : "false"}
+      >
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div className="min-w-0">
-            <h3 className="text-[17px] font-bold leading-tight text-foreground lg:text-[20px]">
-              {en ? "Templates: Images" : "Шаблоны: Картинки"}
-            </h3>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-[17px] font-bold leading-tight text-foreground lg:text-[20px]">
+                {en ? "Templates: Images" : "Шаблоны: Картинки"}
+              </h3>
+              {imagesLocked ? lockBadge("images") : null}
+            </div>
             <p className="mt-0.5 text-[12.5px] leading-snug text-muted-foreground">
               {en
                 ? "Pick a style - the request starts right away"
@@ -890,12 +1006,17 @@ export function ProductionHubGalleries({
           </div>
           <button
             type="button"
-            onClick={() => onOpenStudio("images")}
-            className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-3.5 text-[12.5px] font-semibold text-foreground transition-colors hover:border-foreground/40"
+            onClick={() => (imagesLocked && onLockedClick ? onLockedClick("images") : onOpenStudio("images"))}
+            data-locked={imagesLocked ? "true" : "false"}
+            className={cn(
+              "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-3.5 text-[12.5px] font-semibold text-foreground transition-colors hover:border-foreground/40",
+              imagesLocked && "opacity-75 hover:opacity-100",
+            )}
             data-testid="hub-gallery-create-images"
           >
+            {imagesLocked ? <Lock className="size-3.5" aria-hidden="true" /> : null}
             <span>{en ? "Create from scratch" : "Создать с нуля"}</span>
-            <ArrowUpRight className="size-3.5" aria-hidden="true" />
+            {!imagesLocked ? <ArrowUpRight className="size-3.5" aria-hidden="true" /> : null}
           </button>
         </div>
         <TemplateSlider testId="hub-slider-images">
@@ -909,6 +1030,8 @@ export function ProductionHubGalleries({
               onUse={onUseTemplate}
               testIdPrefix={"hub-gallery-images-" + tpl.id}
               priority={idx < 4}
+              locked={imagesLocked}
+              onLockedClick={onLockedClick ? () => onLockedClick("images") : undefined}
             />
           ))}
         </TemplateSlider>
