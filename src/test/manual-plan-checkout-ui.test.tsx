@@ -28,7 +28,11 @@ describe("launch plan checkout buttons", () => {
     createManualPlanInvoice.mockResolvedValue({ ok: true, paymentUrl: "https://pay.example.test/basic" });
     Object.defineProperty(window, "location", {
       configurable: true,
-      value: { origin: "https://xreels.one", href: "https://xreels.one/cabinet" },
+      value: {
+        origin: "https://xreels.one",
+        href: "https://xreels.one/cabinet",
+        assign: vi.fn(),
+      },
     });
     renderCatalog();
     const button = await screen.findByTestId("launch-checkout-backings");
@@ -37,7 +41,7 @@ describe("launch plan checkout buttons", () => {
     expect(createManualPlanInvoice).toHaveBeenCalledWith({
       data: { plan: "backings", origin: "https://xreels.one" },
     });
-    expect(window.location.href).toBe("https://pay.example.test/basic");
+    expect(window.location.assign).toHaveBeenCalledWith("https://pay.example.test/basic");
     expect(screen.queryByRole("link")).toBeNull();
     expect(document.body.innerHTML).not.toContain("app.lava.top/products");
   });
@@ -47,7 +51,11 @@ describe("launch plan checkout buttons", () => {
     createManualPlanInvoice.mockResolvedValue({ ok: true, paymentUrl: "https://pay.example.test/full" });
     Object.defineProperty(window, "location", {
       configurable: true,
-      value: { origin: "https://xreels.one", href: "https://xreels.one/cabinet" },
+      value: {
+        origin: "https://xreels.one",
+        href: "https://xreels.one/cabinet",
+        assign: vi.fn(),
+      },
     });
     renderCatalog();
     fireEvent.click(await screen.findByTestId("launch-checkout-full"));
@@ -55,7 +63,7 @@ describe("launch plan checkout buttons", () => {
     expect(createManualPlanInvoice).toHaveBeenCalledWith({
       data: { plan: "full", origin: "https://xreels.one" },
     });
-    expect(window.location.href).toBe("https://pay.example.test/full");
+    expect(window.location.assign).toHaveBeenCalledWith("https://pay.example.test/full");
   });
 
   it("shows an error and stays on the page when invoice creation fails", async () => {
@@ -63,13 +71,18 @@ describe("launch plan checkout buttons", () => {
     createManualPlanInvoice.mockResolvedValue({ ok: false, error: "Не удалось создать оплату, попробуй ещё раз" });
     Object.defineProperty(window, "location", {
       configurable: true,
-      value: { origin: "https://xreels.one", href: "https://xreels.one/cabinet" },
+      value: {
+        origin: "https://xreels.one",
+        href: "https://xreels.one/cabinet",
+        assign: vi.fn(),
+      },
     });
     renderCatalog();
     fireEvent.click(await screen.findByTestId("launch-checkout-backings"));
     expect(await screen.findByTestId("launch-checkout-error")).toHaveTextContent(
       "Не удалось создать оплату, попробуй ещё раз",
     );
+    expect(window.location.assign).not.toHaveBeenCalled();
     expect(window.location.href).toBe("https://xreels.one/cabinet");
   });
 
@@ -81,5 +94,31 @@ describe("launch plan checkout buttons", () => {
       "Не видим почту аккаунта",
     );
     expect(createManualPlanInvoice).not.toHaveBeenCalled();
+  });
+
+  it("shows the Basic checkout button before the catalog request finishes", () => {
+    getManualPlans.mockReturnValue(new Promise(() => {}));
+    renderCatalog();
+    expect(screen.getByTestId("launch-checkout-backings")).toHaveTextContent("Оформить за 1 690 ₽/мес");
+    expect(screen.queryByTestId("launch-checkout-full")).toBeNull();
+  });
+
+  it("keeps the email payment restriction and shows the error next to the button", async () => {
+    getManualPlans.mockResolvedValue({ backings: true, full: true });
+    createManualPlanInvoice.mockResolvedValue({
+      ok: false,
+      error: "С этой почтой оплатить нельзя. Укажи другую почту.",
+    });
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { origin: "https://xreels.one", href: "https://xreels.one/cabinet", assign: vi.fn() },
+    });
+    renderCatalog("owner@example.test");
+    fireEvent.click(await screen.findByTestId("launch-checkout-backings"));
+    expect(await screen.findByTestId("launch-checkout-error")).toHaveTextContent(
+      "С этой почтой оплатить нельзя. Укажи другую почту.",
+    );
+    expect(window.location.assign).not.toHaveBeenCalled();
+    expect(window.location.href).toBe("https://xreels.one/cabinet");
   });
 });

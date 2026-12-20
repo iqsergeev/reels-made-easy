@@ -228,7 +228,7 @@ describe("«Подписка»", () => {
     expect(screen.getByTestId("launch-plan-backings")).toHaveTextContent(/1\s690.*Разбор аккаунта.*Яппинг/);
     expect(screen.getByTestId("launch-plan-full")).toHaveTextContent(/Чуть позже.*4\s990.*Базовый.*озвучка.*2.500 кредитов/);
     expect(screen.getByTestId("launch-plan-full")).not.toHaveTextContent(/Яппинг/);
-    expect(within(launch).queryByRole("button")).toBeNull();
+    expect(screen.getByTestId("launch-checkout-backings")).toHaveTextContent(/Оформить за 1\s690/);
     expect(within(launch).queryByRole("link")).toBeNull();
     expect(screen.queryByLabelText("paywall-card")).toBeNull();
     expect(within(launch).queryByText("скидка 50%")).toBeNull();
