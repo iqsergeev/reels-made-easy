@@ -17,7 +17,7 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "1.582",
+    version: "1.583",
     date: "2026-12-20",
     bullets: {
       ru: [
@@ -29,7 +29,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     },
   },
   {
-    version: "1.581",
+    version: "1.582",
     date: "2026-12-20",
     bullets: {
       ru: [
@@ -41,6 +41,18 @@ export const CHANGELOG: ChangelogEntry[] = [
         "The phone bottom menu is gone - open sections from the menu button at the top left",
         "The round profile button is gone from the phone header. Open the account from the menu",
         "The video creation screen no longer shows New chat on a phone. A new OKI chat still starts from the menu",
+      ],
+    },
+  },
+  {
+    version: "1.581",
+    date: "2026-12-20",
+    bullets: {
+      ru: [
+        "Превью записи Яппинга в «Моём контенте» появляется сразу после сохранения",
+      ],
+      en: [
+        "A Yapping recording preview in My Content appears right after saving",
       ],
     },
   },

@@ -21,7 +21,7 @@ export function videoPreviewSrc(url: string, time = VIDEO_PREVIEW_TIME): string 
  * Первый кадр видео на клиенте, без ожидания сервера: object URL + canvas.
  * Если браузер не смог прочитать файл, возвращает null - тогда показываем само видео.
  */
-export function captureVideoPoster(file: File, timeoutMs = 4000): Promise<string | null> {
+export function captureVideoPoster(file: Blob, timeoutMs = 4000): Promise<string | null> {
   if (typeof document === "undefined") return Promise.resolve(null);
   return new Promise((resolve) => {
     const url = URL.createObjectURL(file);
