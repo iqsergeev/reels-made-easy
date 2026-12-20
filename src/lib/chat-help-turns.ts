@@ -89,7 +89,7 @@ function cleanAnswerBody(raw: unknown): HelpAnswer | undefined {
       ? {
           kind: "text",
           text,
-          ...(cta === "analyze_account" || cta === "unpack" || cta === "product_reel" || cta === "describe_product" || cta === "connect_account" || cta === "retry_help" ? { cta } : {}),
+          ...(cta === "analyze_account" || cta === "unpack" || cta === "product_reel" || cta === "describe_product" || cta === "connect_account" || cta === "retry_help" || cta === "subscription_basic" || cta === "subscription_full" ? { cta } : {}),
           ...(observations.length ? { observations } : {}),
         }
       : undefined;

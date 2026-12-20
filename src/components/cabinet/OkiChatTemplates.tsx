@@ -1,5 +1,9 @@
 import { cn } from "@/lib/utils";
 import {
+  isOkiTemplateKindLocked,
+  type OkiSubscriptionTier,
+} from "@/lib/oki-plan-access";
+import {
   ProductionHubGalleries,
   type HubTemplateKind,
   type ProductionTemplatePick,
@@ -7,24 +11,36 @@ import {
 
 /**
  * Витрины шаблонов (видео с нейросетями, карусели, картинки) внизу нового чата OKI,
- * сразу под карточками сценариев. Любой выбор запускается прямо в чате OKI.
+ * сразу под карточками сценариев. Любой выбор запускается прямо в чате OKI,
+ * а закрытые по подписке шаблоны ведут в раздел подписки.
  */
 export function OkiChatTemplates({
   lang,
+  tier = "full",
   onUseTemplate,
   onCreateFromScratch,
+  onLockedClick,
   className,
 }: {
   lang: "ru" | "en";
+  tier?: OkiSubscriptionTier;
   onUseTemplate: (pick: ProductionTemplatePick) => void;
   onCreateFromScratch: (kind: HubTemplateKind) => void;
+  onLockedClick?: (kind: HubTemplateKind) => void;
   className?: string;
 }) {
   const en = lang === "en";
+  const lockedKinds: Record<HubTemplateKind, boolean> = {
+    neural: isOkiTemplateKindLocked("neural", tier),
+    carousels: isOkiTemplateKindLocked("carousels", tier),
+    images: isOkiTemplateKindLocked("images", tier),
+  };
+
   return (
     <section
       aria-labelledby="oki-chat-templates-title"
       data-testid="oki-chat-templates"
+      data-subscription-tier={tier}
       className={cn(
         "mx-auto w-full min-w-0 max-w-[920px] px-4 pb-10 pt-2 text-left sm:px-6",
         className,
@@ -48,6 +64,8 @@ export function OkiChatTemplates({
           lang={lang}
           onOpenStudio={onCreateFromScratch}
           onUseTemplate={onUseTemplate}
+          lockedKinds={lockedKinds}
+          onLockedClick={onLockedClick}
         />
       </div>
     </section>

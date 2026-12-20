@@ -353,7 +353,7 @@ export function okiNextPromptRule(): string {
 function shouldSuppressOkiChips(extra?: OkiChatChipContext): boolean {
   if (!extra) return false;
   if (extra.answerKind === "hooks" || extra.answerKind === "ask_act") return true;
-  if (extra.answerCta === "retry_help" || extra.answerCta === "describe_product") return true;
+  if (extra.answerCta === "retry_help" || extra.answerCta === "describe_product" || extra.answerCta === "subscription_basic" || extra.answerCta === "subscription_full") return true;
   const text = extra.lastAnswer?.trim();
   if (!text) return false;
   if (

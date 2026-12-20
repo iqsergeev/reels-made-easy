@@ -5,6 +5,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 const checkoutSchema = z.object({
   plan: z.enum(["backings", "full"]),
   origin: z.string().url().max(500),
+  returnTo: z.enum(["billing", "chat"]).optional(),
 });
 
 export const getManualPlans = createServerFn({ method: "POST" })
@@ -48,5 +49,6 @@ export const createManualPlanInvoice = createServerFn({ method: "POST" })
       origin: data.origin,
       email,
       expiresAt: profile.subscription_expires_at,
+      returnTo: data.returnTo,
     });
   });

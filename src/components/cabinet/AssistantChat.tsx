@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import {
   ArrowDown,
   ArrowUp,
+  ChevronDown,
   FileText,
   Image as ImageIcon,
   Plus,
@@ -12,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
 import { askCabinetHelpMaybeVoice } from "@/lib/oki-voice-help-client";
 import { isPendingOkiVoiceTurn } from "@/lib/oki-voice-client";
-import { getChatHelpTurns } from "@/lib/onboarding-chat.functions";
+import { getChatHelpTurns, saveChatHelpTurn } from "@/lib/onboarding-chat.functions";
 import { requestChatAccountAnalysis, saveChatAccountAnalysis } from "@/lib/account-analysis.functions";
 import { chatAnalysisAnswer, productHookDraft, readProductHookDraft, waitForChatAccountAnalysis, type ChatAnalysisInput } from "@/lib/chat-account-analysis";
 import { HELP_TURN_PENDING_MS, collapseDuplicateChatTurns } from "@/lib/chat-help-turns";
@@ -126,11 +127,14 @@ import type { CapabilityRoute } from "@/lib/capabilities";
 import { OkiPodlozhkaFlow, OkiRestoredPodlozhka, type PodlozhkaApi, type PodlozhkaVideo } from "./OkiPodlozhkaFlow";
 import { hookTopic, type WorkshopDraftFocus } from "@/lib/podlozhka-project";
 import { OKI_SCENARIO_CARDS, parseScenarioBriefCard, type OkiScenarioCard } from "@/lib/oki-scenario-cards";
+import { resolveOkiSubscriptionTier, shouldShowTemplatesScrollHint } from "@/lib/oki-plan-access";
+import { shouldShowCompactOkiHeader } from "@/lib/oki-compact-header";
 import { parseYappingTeleprompterReply } from "@/lib/teleprompter";
 import { ScenarioReaderButton } from "./ScenarioReaderButton";
 import { OkiScenarioCards } from "./OkiScenarioCards";
 import { OkiScenarioFlowCard } from "./OkiScenarioFlowCard";
 import { OkiChatTemplates } from "./OkiChatTemplates";
+import { OkiChatSubscriptionCard, buildLockedSubscriptionReplyText } from "./OkiChatSubscriptionCard";
 import type { HubTemplateKind, ProductionTemplatePick } from "./ProductionTemplateHub";
 import {
   OKI_TEMPLATE_SCENARIO_ID,
@@ -501,11 +505,118 @@ export function AssistantChat({
   const convGenRef = useRef(0);
   /** Лента прокручена вверх: показываем круглую «↓» над полем ввода. */
   const [scrolledUp, setScrolledUp] = useState(false);
+  const templatesWrapRef = useRef<HTMLDivElement>(null);
+  const startTitleRef = useRef<HTMLHeadingElement>(null);
+  const [showTemplatesScrollHint, setShowTemplatesScrollHint] = useState(false);
+  const [showCompactHeader, setShowCompactHeader] = useState(false);
+  const okiTier = resolveOkiSubscriptionTier({ plan, admin, legacyProductionAccess });
+  const openSubscription = () => (onPickSubscription ? onPickSubscription() : onOpenSection?.("subscription"));
+  const openLockedSubscriptionInChat = (
+    featureTitle: string,
+    requiredTier: "basic" | "full",
+    scenarioTitle?: string,
+  ) => {
+    const replyLang = lang === "en" ? "en" : "ru";
+    const id = `plan-lock-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const at = Date.now();
+    const answer: HelpAnswer = {
+      kind: "text",
+      text: buildLockedSubscriptionReplyText(featureTitle, requiredTier, replyLang),
+      cta: requiredTier === "basic" ? "subscription_basic" : "subscription_full",
+    };
+    const nextTurn: AssistantTurn = {
+      id,
+      at,
+      user: featureTitle,
+      answer,
+      ...(scenarioTitle ? { scenarioTitle } : {}),
+    };
+    setFocusedReply(null);
+    setActiveScenario(null);
+    setTurns((cur) => [...cur, nextTurn]);
+    void saveChatHelpTurn({
+      data: {
+        turn: {
+          id,
+          at,
+          user: featureTitle,
+          answer,
+        },
+      },
+    }).catch(() => {});
+  };
+  const lockedTemplateTitle = (kind: HubTemplateKind) => {
+    if (lang === "en") {
+      if (kind === "neural") return "Templates: AI video";
+      if (kind === "carousels") return "Templates: Carousels";
+      return "Templates: Images";
+    }
+    if (kind === "neural") return "Шаблоны: Видео с нейросетями";
+    if (kind === "carousels") return "Шаблоны: Карусели";
+    return "Шаблоны: Картинки";
+  };
+  const updateTemplatesScrollHint = useCallback(() => {
+    const feed = feedRef.current;
+    const tpl = templatesWrapRef.current;
+    if (!feed || !tpl) {
+      setShowTemplatesScrollHint(false);
+      return;
+    }
+    const feedRect = feed.getBoundingClientRect();
+    const tplRect = tpl.getBoundingClientRect();
+    const templatesTopInViewport =
+      feedRect.height > 0 && tplRect.top !== 0 ? tplRect.top - feedRect.top : null;
+    setShowTemplatesScrollHint(
+      shouldShowTemplatesScrollHint({
+        scrollHeight: feed.scrollHeight,
+        clientHeight: feed.clientHeight,
+        scrollTop: feed.scrollTop,
+        templatesTopInViewport,
+      }),
+    );
+  }, []);
+  const updateCompactHeader = useCallback(() => {
+    const feed = feedRef.current;
+    if (!feed) {
+      setShowCompactHeader(false);
+      return;
+    }
+    const feedRect = feed.getBoundingClientRect();
+    const title = startTitleRef.current;
+    const titleRect = title?.getBoundingClientRect();
+    const heroBottomInViewport =
+      feedRect.height > 0 && titleRect && titleRect.height > 0
+        ? titleRect.bottom - feedRect.top
+        : null;
+    setShowCompactHeader(
+      shouldShowCompactOkiHeader({
+        scrollTop: feed.scrollTop,
+        heroBottomInViewport,
+      }),
+    );
+  }, []);
+  const scrollToStartTop = () => {
+    const el = feedRef.current;
+    if (!el) return;
+    if (typeof el.scrollTo === "function") el.scrollTo({ top: 0, behavior: "smooth" });
+    else el.scrollTop = 0;
+  };
+  const scrollToTemplates = () => {
+    const tpl = templatesWrapRef.current;
+    if (!tpl) return;
+    if (typeof tpl.scrollIntoView === "function") {
+      tpl.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else if (feedRef.current) {
+      feedRef.current.scrollTop = tpl.offsetTop;
+    }
+  };
   const saveTimerRef = useRef(0);
   const onFeedScroll = () => {
     const el = feedRef.current;
     if (!el) return;
     setScrolledUp(el.scrollHeight - el.scrollTop - el.clientHeight > 160);
+    updateTemplatesScrollHint();
+    updateCompactHeader();
     // Позиция в диалоге (1.479): запоминаем с небольшой паузой, чтобы не писать хранилище на каждый кадр.
     if (!initialScrollDoneRef.current || turnsRef.current === 0) return;
     window.clearTimeout(saveTimerRef.current);
@@ -1742,6 +1853,29 @@ export function AssistantChat({
     }
     send(chip.prompt);
   };
+  useEffect(() => {
+    if (!focusedStart || booting) {
+      setShowTemplatesScrollHint(false);
+      setShowCompactHeader(false);
+      return;
+    }
+    const sync = () => {
+      updateTemplatesScrollHint();
+      updateCompactHeader();
+    };
+    sync();
+    const raf = window.requestAnimationFrame(sync);
+    window.addEventListener("resize", sync);
+    const feed = feedRef.current;
+    const ro = typeof ResizeObserver !== "undefined" && feed ? new ResizeObserver(sync) : null;
+    if (ro && feed) ro.observe(feed);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener("resize", sync);
+      ro?.disconnect();
+    };
+  }, [focusedStart, booting, updateTemplatesScrollHint, updateCompactHeader]);
+
   const lastTurn = turns[turns.length - 1];
   const lastAnswerText =
     lastTurn?.answer?.kind === "cards" ? lastTurn.answer.summary : lastTurn?.answer && "text" in lastTurn.answer ? lastTurn.answer.text : "";
@@ -1758,6 +1892,41 @@ export function AssistantChat({
         {turns.some((turn) => turn.pending && !turn.answer && turn.id === waitingTurnId) ? A.working : ""}
       </div>
       <div className="relative flex min-h-0 flex-1 flex-col" data-testid="assistant-feed-wrap">
+      {focusedStart && !booting && (
+        <div
+          data-testid="oki-compact-scroll-header"
+          data-visible={showCompactHeader ? "true" : "false"}
+          aria-hidden={!showCompactHeader}
+          className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-center bg-transparent px-16 pt-[calc(env(safe-area-inset-top,0px)+0.5rem)]"
+        >
+          <button
+            type="button"
+            tabIndex={showCompactHeader ? 0 : -1}
+            onClick={scrollToStartTop}
+            aria-label={lang === "en" ? "Back to top - OKI" : "Наверх к OKI"}
+            data-testid="oki-compact-scroll-pill"
+            className={cn(
+              "cabinet-glass cabinet-glass-pill inline-flex h-10 w-fit max-w-full shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3.5 shadow-sm transition-all duration-200 ease-out hover:bg-[var(--glass-fill-strong)] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+              showCompactHeader
+                ? "pointer-events-auto translate-y-0 scale-100 cursor-pointer opacity-100"
+                : "pointer-events-none -translate-y-2 scale-95 opacity-0",
+            )}
+          >
+            <span aria-hidden="true" className="flex shrink-0 items-center">
+              <OkiFace
+                state={pillState}
+                size={20}
+                testId="oki-compact-header-face"
+                pulse="live"
+                levelSource={readOkiVoiceLevel}
+              />
+            </span>
+            <span className="font-display text-[14px] font-semibold leading-none tracking-tight text-foreground">
+              OKI
+            </span>
+          </button>
+        </div>
+      )}
       {historyFailed && !unpack.active && (
         <div className="absolute inset-x-4 top-1/3 z-10 mx-auto w-fit max-w-full text-center" role="alert">
           <p>{lang === "en" ? "Couldn’t load your chat history." : "Не удалось загрузить историю чата."}</p>
@@ -1775,6 +1944,13 @@ export function AssistantChat({
           empty ? "px-0 pt-0" : "px-4 pt-[calc(env(safe-area-inset-top,0px)+3.25rem)] lg:pt-4",
           // Пустой чат: стартовый блок занимает ровно высоту окна (cqh), приглашения OKI уходят ниже и не сдвигают его.
           empty && "[container-type:size]",
+          // Плавное затухание краёв ленты без верхней и нижней полос.
+          focusedStart && !booting && showCompactHeader && showTemplatesScrollHint &&
+            "max-sm:[mask-image:linear-gradient(to_bottom,transparent_0px,#000_48px,#000_calc(100%_-_16px),transparent)] max-sm:[-webkit-mask-image:linear-gradient(to_bottom,transparent_0px,#000_48px,#000_calc(100%_-_16px),transparent)]",
+          focusedStart && !booting && !showCompactHeader && showTemplatesScrollHint &&
+            "max-sm:[mask-image:linear-gradient(to_bottom,#000_calc(100%_-_16px),transparent)] max-sm:[-webkit-mask-image:linear-gradient(to_bottom,#000_calc(100%_-_16px),transparent)]",
+          focusedStart && !booting && showCompactHeader && !showTemplatesScrollHint &&
+            "max-sm:[mask-image:linear-gradient(to_bottom,transparent_0px,#000_48px,#000)] max-sm:[-webkit-mask-image:linear-gradient(to_bottom,transparent_0px,#000_48px,#000)]",
         )}
         aria-live="polite"
       >
@@ -1792,11 +1968,18 @@ export function AssistantChat({
               data-testid="assistant-focused-start"
               className={cn(
                 "mx-auto flex w-full min-w-0 max-w-[740px] flex-col items-center px-4 text-center sm:px-6",
-                capabilitiesOpen ? "gap-3 pb-5 pt-12 sm:pt-10" : "gap-3.5 pb-6 pt-12 sm:pt-10",
+                capabilitiesOpen ? "gap-3 pb-5 pt-6 sm:pt-8" : "gap-3.5 pb-6 pt-6 sm:pt-8",
               )}
               style={okiVoiceOpen ? { paddingTop: "max(2rem, var(--oki-bar-space, 0px))" } : undefined}
             >
-              <h1 id="assistant-focused-start-title" className="flex items-center justify-center gap-2.5 text-balance font-display text-[28px] font-semibold leading-tight tracking-tight sm:text-[38px]">
+              <h1
+                ref={startTitleRef}
+                id="assistant-focused-start-title"
+                className={cn(
+                  "flex items-center justify-center gap-2.5 text-balance font-display text-[28px] font-semibold leading-tight tracking-tight transition-all duration-200 motion-reduce:transition-none sm:text-[38px]",
+                  showCompactHeader && "scale-95 opacity-0",
+                )}
+              >
                 <span aria-hidden="true" className="shrink-0">
                   <OkiFace state={pillState} size={plan === "demo" && !admin ? 48 : 30} testId="assistant-start-face" pulse="live" levelSource={readOkiVoiceLevel} />
                 </span>
@@ -1806,12 +1989,18 @@ export function AssistantChat({
                 ref={composerBoxRef}
                 data-testid="assistant-composer"
                 data-dock="center"
-                className="w-full max-w-[688px] bg-transparent"
+                className={cn(
+                  "w-full max-w-[688px] bg-transparent transition-opacity duration-200 motion-reduce:transition-none",
+                  showCompactHeader && "pointer-events-none opacity-0",
+                )}
               >
                 {composer(true)}
               </div>
               <OkiScenarioCards
                 onSelect={startScenarioCard}
+                onLockedSelect={(card, requiredTier) => openLockedSubscriptionInChat(card.title, requiredTier, card.title)}
+                tier={okiTier}
+                lang={lang === "en" ? "en" : "ru"}
                 disabled={analysisBusy}
                 className="w-full pt-1"
               />
@@ -1846,11 +2035,15 @@ export function AssistantChat({
             </section>
           )}
           {focusedStart && (
-            <OkiChatTemplates
-              lang={lang === "en" ? "en" : "ru"}
-              onUseTemplate={handleUseChatTemplate}
-              onCreateFromScratch={handleCreateTemplateFromScratch}
-            />
+            <div ref={templatesWrapRef} data-testid="oki-chat-templates-anchor">
+              <OkiChatTemplates
+                lang={lang === "en" ? "en" : "ru"}
+                tier={okiTier}
+                onUseTemplate={handleUseChatTemplate}
+                onCreateFromScratch={handleCreateTemplateFromScratch}
+                onLockedClick={(kind) => openLockedSubscriptionInChat(lockedTemplateTitle(kind), "full")}
+              />
+            </div>
           )}
           {focusedStart && focusedReply === "account" && (
             <div
@@ -2015,7 +2208,7 @@ export function AssistantChat({
                         onMore={() => onOpenSection?.("subscription")}
                         onSetup={() => onOpenSection?.("mcp")}
                       />
-                    ) : turn.answer.kind !== "cards" && !(turn.answer.kind === "text" && turn.answer.cta === "describe_product") && planLimitReason(turn.answer.text) ? (
+                    ) : turn.answer.kind !== "cards" && !(turn.answer.kind === "text" && (turn.answer.cta === "describe_product" || turn.answer.cta === "subscription_basic" || turn.answer.cta === "subscription_full")) && planLimitReason(turn.answer.text) ? (
                       <PlanLimitCard
                         reason={planLimitReason(turn.answer.text) ?? "plan"}
                         onOpenPlan={() => onOpenSection?.("subscription")}
@@ -2160,7 +2353,14 @@ export function AssistantChat({
                             }
                           />
                         )}
-                        {turn.answer.kind === "text" && turn.answer.cta && turn.answer.cta !== "describe_product" && (
+                        {turn.answer.kind === "text" && (turn.answer.cta === "subscription_basic" || turn.answer.cta === "subscription_full") && (
+                          <OkiChatSubscriptionCard
+                            defaultPlan={turn.answer.cta === "subscription_basic" ? "backings" : "full"}
+                            currentTier={okiTier}
+                            lang={lang === "en" ? "en" : "ru"}
+                          />
+                        )}
+                        {turn.answer.kind === "text" && turn.answer.cta && turn.answer.cta !== "describe_product" && turn.answer.cta !== "subscription_basic" && turn.answer.cta !== "subscription_full" && (
                           <button
                             type="button"
                             onClick={turn.answer.cta === "product_reel"
@@ -2408,6 +2608,20 @@ export function AssistantChat({
           </div>
         </div>
       </div>
+      {focusedStart && !booting && showTemplatesScrollHint && (
+        <div className="pointer-events-none flex shrink-0 items-center justify-center bg-transparent px-4 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] pt-3.5 sm:hidden">
+          <button
+            type="button"
+            data-testid="oki-scroll-to-templates"
+            aria-label={lang === "en" ? "Scroll down to templates" : "Прокрутить к шаблонам"}
+            onClick={scrollToTemplates}
+            className="cabinet-glass cabinet-glass-pill pointer-events-auto inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-1.5 text-[12px] font-medium text-foreground shadow-sm transition-colors hover:bg-[var(--glass-fill-strong)] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span>{lang === "en" ? "Templates below" : "Шаблоны ниже"}</span>
+            <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
+          </button>
+        </div>
+      )}
       </div>
       {!booting && !focusedStart && (
         <div

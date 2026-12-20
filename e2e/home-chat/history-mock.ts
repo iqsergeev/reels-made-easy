@@ -10,3 +10,6 @@ export async function getChatHelpTurns() {
     }] : [],
   };
 }
+export async function saveChatHelpTurn() {
+  return { ok: true };
+}
