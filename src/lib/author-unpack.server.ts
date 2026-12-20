@@ -141,6 +141,86 @@ export async function loadMemoryPortrait(
   }
 }
 
+/** Три слоя памяти. Нет колонок - делим сохранённый портрет и ничего не стираем. */
+export async function loadMemoryLayers(userId: string): Promise<{
+  facts: string;
+  voice: string;
+  stories: string;
+  layered: boolean;
+}> {
+  const portrait = await loadMemoryPortrait(userId);
+  const { splitMemoryPortrait } = await import("./memory-portrait");
+  const fallback = splitMemoryPortrait(portrait.text ?? "");
+  try {
+    const db = await admin();
+    const { data, error } = await db
+      .from("author_profiles" as never)
+      .select("memory_facts, memory_voice, memory_stories")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error || !data) return { ...fallback, layered: false };
+    const row = data as { memory_facts?: string | null; memory_voice?: string | null; memory_stories?: string | null };
+    const facts = row.memory_facts?.trim() ?? "";
+    const voice = row.memory_voice?.trim() ?? "";
+    const stories = row.memory_stories?.trim() ?? "";
+    if (!facts && !voice && !stories) return { ...fallback, layered: false };
+    return { facts, voice, stories, layered: true };
+  } catch {
+    return { ...fallback, layered: false };
+  }
+}
+
+/** Пишет три слоя и собирает из них портрет. Старый текст не удаляем, пока слои пустые. */
+export async function saveMemoryLayers(
+  userId: string,
+  layers: { facts: string; voice: string; stories: string },
+): Promise<boolean> {
+  const { clipLayerSafe, joinMemoryLayers } = await import("./memory-portrait").then((m) => ({
+    joinMemoryLayers: m.joinMemoryLayers,
+    clipLayerSafe: (value: string) => value.trim().slice(0, 4000),
+  }));
+  const next = {
+    facts: clipLayerSafe(layers.facts),
+    voice: clipLayerSafe(layers.voice),
+    stories: clipLayerSafe(layers.stories),
+  };
+  const portrait = joinMemoryLayers(next);
+  let saved = await saveMemoryPortrait(userId, portrait || null);
+  if (!saved) {
+    const existing = await loadAuthorRow(userId);
+    if (!existing?.row) {
+      const db = await admin();
+      const { error } = await db.from("author_profiles" as never).upsert(
+        {
+          user_id: userId,
+          memory_portrait: portrait || null,
+          memory_portrait_at: portrait ? new Date().toISOString() : null,
+          updated_at: new Date().toISOString(),
+        } as never,
+        { onConflict: "user_id" },
+      );
+      saved = !error;
+    }
+  }
+  if (!saved) return false;
+  try {
+    const db = await admin();
+    const { error } = await db
+      .from("author_profiles" as never)
+      .update({
+        memory_facts: next.facts || null,
+        memory_voice: next.voice || null,
+        memory_stories: next.stories || null,
+        updated_at: new Date().toISOString(),
+      } as never)
+      .eq("user_id", userId);
+    if (error) console.error("memory layers save skipped", error.message);
+  } catch (e) {
+    console.error("memory layers save skipped", e instanceof Error ? e.message : "error");
+  }
+  return true;
+}
+
 /**
  * Кладёт разбор в «Мою память», только если человек ещё ничего туда не сохранил.
  * Уже записанный портрет не перетираем.

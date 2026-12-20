@@ -83,6 +83,102 @@ function block(title: string, lines: string[], empty: string): string {
   return [title, ...(lines.length ? lines : [empty])].join("\n");
 }
 
+export const MEMORY_LAYER_MAX = 4000;
+
+export type MemoryLayers = {
+  facts: string;
+  voice: string;
+  stories: string;
+};
+
+const LAYER_HEAD = {
+  ru: { facts: "Факты о тебе", voice: "Голос и тон", stories: "Истории удачных роликов" },
+  en: { facts: "Facts about you", voice: "Voice and tone", stories: "Stories of reels that worked" },
+} as const;
+
+function clipLayer(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  const t = sanitizeDashes(raw.replace(/\r\n?/g, "\n").trim());
+  return t.length > MEMORY_LAYER_MAX ? t.slice(0, MEMORY_LAYER_MAX) : t;
+}
+
+export function emptyMemoryLayers(): MemoryLayers {
+  return { facts: "", voice: "", stories: "" };
+}
+
+export function joinMemoryLayers(layers: MemoryLayers, lang: Lang = "ru"): string {
+  const h = LAYER_HEAD[lang];
+  return clampPortrait(
+    [
+      `${h.facts}\n${clipLayer(layers.facts)}`.trim(),
+      `${h.voice}\n${clipLayer(layers.voice)}`.trim(),
+      `${h.stories}\n${clipLayer(layers.stories)}`.trim(),
+    ].join("\n\n"),
+  );
+}
+
+/** Делит уже сохранённый портрет на три слоя и ничего из текста не выбрасывает. */
+export function splitMemoryPortrait(text: string, lang: Lang = "ru"): MemoryLayers {
+  const raw = text.replace(/\r\n?/g, "\n").trim();
+  if (!raw) return emptyMemoryLayers();
+  const h = LAYER_HEAD[lang];
+  const other = LAYER_HEAD[lang === "ru" ? "en" : "ru"];
+  const marks = [
+    { key: "facts" as const, titles: [h.facts, other.facts, "1. Кто ты", "1. Who you are", "2. Аудитория", "2. Audience"] },
+    { key: "voice" as const, titles: [h.voice, other.voice, "3. Голос", "3. Voice", "4. Подход", "4. Content", "5. Как общаться", "5. How to talk", "Как ты говоришь", "How you speak", "Чего не делаешь", "What you never"] },
+    { key: "stories" as const, titles: [h.stories, other.stories, "Истории, которые заходят", "Stories that land", "Что уже получилось", "What has already worked"] },
+  ];
+  const lines = raw.split("\n");
+  const buckets: MemoryLayers = emptyMemoryLayers();
+  let current: keyof MemoryLayers = "facts";
+  let matched = false;
+  for (const line of lines) {
+    const hit = marks.find((mark) => mark.titles.some((title) => line.trim().startsWith(title)));
+    if (hit) {
+      current = hit.key;
+      matched = true;
+      const rest = hit.titles.reduce((acc, title) => (acc.startsWith(title) ? acc.slice(title.length).replace(/^[:\s]+/, "") : acc), line.trim());
+      if (rest) buckets[current] = [buckets[current], rest].filter(Boolean).join("\n");
+      continue;
+    }
+    buckets[current] = [buckets[current], line].filter(Boolean).join("\n");
+  }
+  if (!matched) return { facts: clipLayer(raw), voice: "", stories: "" };
+  return {
+    facts: clipLayer(buckets.facts),
+    voice: clipLayer(buckets.voice),
+    stories: clipLayer(buckets.stories),
+  };
+}
+
+export function buildMemoryLayers(profile: AuthorProfile | null, lang: Lang = "ru"): MemoryLayers {
+  if (!profile) return emptyMemoryLayers();
+  const l = L[lang];
+  const facts = [
+    one(profile.summary?.text),
+    one(profile.about?.text),
+    one(profile.offer?.text) ? `${l.offer}: ${one(profile.offer?.text)}` : "",
+    one(profile.client?.text) ? `${l.client}: ${one(profile.client?.text)}` : "",
+    ...list(profile.pains),
+    ...list(profile.desires),
+  ].filter(Boolean);
+  const voice = [
+    one(profile.tone?.text) ? `${l.tone}: ${one(profile.tone?.text)}` : "",
+    ...list(profile.taboo, 6),
+    ...list(profile.myths, 5),
+  ].filter(Boolean);
+  const stories = [
+    ...list(profile.results, 5),
+    ...(profile.stories ?? []).map((s) => one(s?.title)).filter(Boolean).slice(0, 4).map((t) => `- ${t}`),
+  ];
+  return { facts: clipLayer(facts.join("\n")), voice: clipLayer(voice.join("\n")), stories: clipLayer(stories.join("\n")) };
+}
+
+export function memoryLayersPromptLine(layers: MemoryLayers): string {
+  const joined = joinMemoryLayers(layers);
+  return memoryPortraitPromptLine(joined);
+}
+
 /** Портрет из профиля. Нет профиля - пустая строка. Длина не больше MEMORY_PORTRAIT_MAX. */
 export function buildMemoryPortrait(profile: AuthorProfile | null, lang: Lang = "ru"): string {
   if (!profile) return "";

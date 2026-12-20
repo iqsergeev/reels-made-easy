@@ -37,6 +37,7 @@ import {
   type BackingsNudgeMemory,
 } from "@/lib/backings-nudge";
 import { startInChatAnswer, type HelpAnswer } from "@/lib/cabinet-help";
+import { saveHookReaction } from "@/lib/author-unpack.functions";
 import { analysisBranchText, questionsBranchText } from "@/lib/oki-dec20-funnel";
 import { okiNetworkErrorText } from "@/lib/oki-reply-lang";
 import {
@@ -1909,6 +1910,50 @@ export function AssistantChat({
                           >
                             {lang === "en" ? "Check analysis status" : "Проверить статус разбора"}
                           </button>
+                        )}
+                        {turn.answer.kind === "text" && turn.answer.observations && turn.answer.observations.length > 0 && (
+                          <div className="ml-5 flex flex-wrap gap-2" data-testid="oki-audit-observations">
+                            {turn.answer.observations.map((item) => (
+                              <button
+                                key={item}
+                                type="button"
+                                onClick={() => send(lang === "en" ? `Closer: ${item}` : `Ближе: ${item}`)}
+                                className="chat-glass-chip inline-flex min-h-11 max-w-full cursor-pointer items-center rounded-full px-3 text-left text-[14px] hover:bg-[var(--glass-fill-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              >
+                                {item}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        {turn.answer.kind === "hooks" && (
+                          <div className="ml-5 space-y-3" data-testid="oki-hook-triple">
+                            {turn.answer.items.map((item) => (
+                              <div key={item.angle} className="rounded-2xl border border-border bg-card p-3">
+                                <p className="text-[12px] text-muted-foreground">{item.label}</p>
+                                <p className="mt-1 text-[15px] leading-snug">{item.text}</p>
+                                <div className="mt-2 flex flex-wrap gap-2">
+                                  {([
+                                    ["hit", lang === "en" ? "Landed" : "Зашло"],
+                                    ["miss", lang === "en" ? "Missed" : "Мимо"],
+                                    ["formal", lang === "en" ? "Too formal" : "Слишком официально"],
+                                  ] as const).map(([reaction, label]) => (
+                                    <button
+                                      key={reaction}
+                                      type="button"
+                                      data-testid={`oki-hook-${reaction}`}
+                                      onClick={() => {
+                                        void saveHookReaction({ data: { hook: item.text, reaction, lang: lang === "en" ? "en" : "ru" } });
+                                        send(lang === "en" ? `${label}: ${item.text}` : `${label}: ${item.text}`);
+                                      }}
+                                      className="chat-glass-chip inline-flex min-h-10 cursor-pointer items-center rounded-full px-3 text-[13px] hover:bg-[var(--glass-fill-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                    >
+                                      {label}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
                         )}
                         {turn.answer.kind === "text" && turn.answer.cta === "describe_product" && (
                           <OkiAnalysisRecovery

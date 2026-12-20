@@ -82,9 +82,31 @@ function cleanAnswerBody(raw: unknown): HelpAnswer | undefined {
   if (r["kind"] === "text") {
     const text = str(r["text"], TEXT_MAX);
     const cta = r["cta"];
+    const observations = Array.isArray(r["observations"])
+      ? r["observations"].filter((item): item is string => typeof item === "string" && item.trim().length > 0).slice(0, 3)
+      : [];
     return text
-      ? { kind: "text", text, ...(cta === "analyze_account" || cta === "unpack" || cta === "product_reel" || cta === "describe_product" || cta === "connect_account" || cta === "retry_help" ? { cta } : {}) }
+      ? {
+          kind: "text",
+          text,
+          ...(cta === "analyze_account" || cta === "unpack" || cta === "product_reel" || cta === "describe_product" || cta === "connect_account" || cta === "retry_help" ? { cta } : {}),
+          ...(observations.length ? { observations } : {}),
+        }
       : undefined;
+  }
+  if (r["kind"] === "hooks") {
+    const text = str(r["text"], TEXT_MAX);
+    const items = Array.isArray(r["items"])
+      ? r["items"].flatMap((item) => {
+          if (!item || typeof item !== "object") return [];
+          const row = item as Record<string, unknown>;
+          const hook = str(row["text"], 180);
+          const label = str(row["label"], 40);
+          const angle = str(row["angle"], 20);
+          return hook && label && angle ? [{ angle, label, text: hook }] : [];
+        }).slice(0, 3)
+      : [];
+    return text && items.length === 3 ? { kind: "hooks", text, items } : undefined;
   }
   if (r["kind"] === "ask_act") {
     const text = str(r["text"], TEXT_MAX);

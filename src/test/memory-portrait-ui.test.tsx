@@ -19,44 +19,56 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("«База знаний о тебе»: портрет в одном поле", () => {
-  it("показывает собранный текст, счётчик и пометку; «Сохранить» включается после правки и сохраняет", async () => {
+const layers = { facts: "Риелтор", voice: "Коротко", stories: "Ролик про показ" };
+
+describe("«Моя память»: три слоя", () => {
+  it("показывает факты, голос и истории; «Сохранить» пишет три слоя", async () => {
     getMemoryPortrait.mockResolvedValue({
       ok: true,
       hasProfile: true,
-      built: "1. Кто ты\nРиелтор",
+      built: "собрано",
       saved: null,
       savedAt: null,
+      builtLayers: layers,
+      savedLayers: null,
     });
-    saveMemoryPortrait.mockResolvedValue({ ok: true, saved: "1. Кто ты\nРиелтор 6 лет", savedAt: "2026-12-11T17:00:00Z" });
+    saveMemoryPortrait.mockResolvedValue({ ok: true, saved: "ok", savedAt: "2026-12-11T17:00:00Z" });
     render(<MemoryPortrait lang="ru" />);
-    const field = (await screen.findByTestId("memory-portrait-text")) as HTMLTextAreaElement;
-    expect(field.value).toBe("1. Кто ты\nРиелтор");
-    expect(screen.getByTestId("memory-counter").textContent?.replace(/\s/g, " ")).toBe("17 из 10 000");
-    expect(screen.getByTestId("memory-note").textContent).toMatch(/в каждом ответе/);
+    const facts = (await screen.findByTestId("memory-portrait-text")) as HTMLTextAreaElement;
+    expect(facts.value).toBe("Риелтор");
+    expect((screen.getByTestId("memory-layer-voice") as HTMLTextAreaElement).value).toBe("Коротко");
+    expect((screen.getByTestId("memory-layer-stories") as HTMLTextAreaElement).value).toBe("Ролик про показ");
+    expect(screen.getByText("Факты о тебе")).toBeTruthy();
+    expect(screen.getByText("Голос и тон")).toBeTruthy();
+    expect(screen.getByText("Истории удачных роликов")).toBeTruthy();
     const save = screen.getByTestId("memory-save") as HTMLButtonElement;
     expect(save.disabled).toBe(true);
-    fireEvent.change(field, { target: { value: "1. Кто ты\nРиелтор 6 лет" } });
+    fireEvent.change(facts, { target: { value: "Риелтор 6 лет" } });
     expect(save.disabled).toBe(false);
     fireEvent.click(save);
-    await waitFor(() => expect(saveMemoryPortrait).toHaveBeenCalledWith({ data: { text: "1. Кто ты\nРиелтор 6 лет" } }));
+    await waitFor(() =>
+      expect(saveMemoryPortrait).toHaveBeenCalledWith({
+        data: { facts: "Риелтор 6 лет", voice: "Коротко", stories: "Ролик про показ" },
+      }),
+    );
     await waitFor(() => expect(screen.getByTestId("memory-status").textContent).toBe("Сохранено"));
-    expect(save.disabled).toBe(true);
   });
 
-  it("сохранённый портрет важнее собранного, «Собрать заново» возвращает собранный", async () => {
+  it("сохранённые слои важнее собранных, «Собрать заново» возвращает собранные", async () => {
     getMemoryPortrait.mockResolvedValue({
       ok: true,
       hasProfile: true,
       built: "собрано",
       saved: "моё",
       savedAt: "2026-12-11T17:00:00Z",
+      builtLayers: { facts: "собрано", voice: "", stories: "" },
+      savedLayers: { facts: "моё", voice: "мой голос", stories: "моя история" },
     });
     render(<MemoryPortrait lang="ru" />);
-    const field = (await screen.findByTestId("memory-portrait-text")) as HTMLTextAreaElement;
-    expect(field.value).toBe("моё");
+    const facts = (await screen.findByTestId("memory-portrait-text")) as HTMLTextAreaElement;
+    expect(facts.value).toBe("моё");
     fireEvent.click(screen.getByTestId("memory-rebuild"));
-    expect(field.value).toBe("собрано");
+    expect(facts.value).toBe("собрано");
   });
 
   it("сбой загрузки - сообщение и «Повторить», без вылета", async () => {

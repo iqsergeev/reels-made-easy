@@ -23,12 +23,12 @@ export const CHANGELOG: ChangelogEntry[] = [
       ru: [
         "В «Контент-заводе» больше нет чата OKI: сразу видны заголовок, «Медиаплан» и «Что создаём?»",
         "На старте OKI остались заголовок, поле ввода и кнопки «Разобрать аккаунт» и «Несколько вопросов»",
-        "Для нового аккаунта OKI просит ссылку или @ник, разбирает открытую страницу и запоминает это в базе знаний о тебе",
+        "«Моя память» делится на факты, голос и истории роликов. После разбора OKI называет наблюдения, а хуки даёт тройкой с реакциями",
       ],
       en: [
         "Content factory no longer shows OKI chat: the title, Mediaplan and What shall we create stay on screen",
         "The OKI start screen keeps the heading, the message field, and Analyze account plus A few questions",
-        "For a new account, OKI asks for a link or @handle, reads the public page and remembers it in the knowledge base about you",
+        "My memory is split into facts, voice and reel stories. After a breakdown OKI names observations, and hooks come as three choices with reactions",
       ],
     },
   },

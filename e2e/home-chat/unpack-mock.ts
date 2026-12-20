@@ -71,3 +71,4 @@ export const getAuthorUnpackBrief = async () => ({ show: true, started, userId: 
 // Этот стенд не сохраняет память.
 export const getMemoryPortrait = async () => ({ ok: false as const, error: "fixture" });
 export const saveMemoryPortrait = async () => getMemoryPortrait();
+export const saveHookReaction = async () => ({ ok: true });
