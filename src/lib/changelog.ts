@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.589",
+    date: "2026-12-20",
+    bullets: {
+      ru: [
+        "«База знаний о тебе» открывается сразу, без старого экрана «Разобрать аккаунт»",
+      ],
+      en: [
+        "Knowledge base about you opens directly, without the old Audit Account screen",
+      ],
+    },
+  },
+  {
     version: "1.588",
     date: "2026-12-20",
     bullets: {
