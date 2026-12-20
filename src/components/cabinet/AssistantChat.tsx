@@ -625,6 +625,32 @@ export function AssistantChat({
       if (cur && turnsRef.current > 0) saveChatScroll(chatKeyRef.current, distanceFromEnd(cur));
     }, 150);
   };
+  // Стрелка вниз только когда ниже реально есть что прокрутить: пересчёт при смене содержимого и размера окна.
+  useEffect(() => {
+    const el = feedRef.current;
+    if (!el) return;
+    const recalc = () => {
+      const cur = feedRef.current;
+      if (!cur) return;
+      updateTemplatesScrollHint();
+      const canScroll = cur.scrollHeight - cur.clientHeight > 4;
+      setScrolledUp(canScroll && cur.scrollHeight - cur.scrollTop - cur.clientHeight > 160);
+    };
+    recalc();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(recalc) : null;
+    ro?.observe(el);
+    Array.from(el.children).forEach((c) => ro?.observe(c));
+    const mo = typeof MutationObserver !== "undefined" ? new MutationObserver(recalc) : null;
+    mo?.observe(el, { childList: true, subtree: true });
+    window.addEventListener("resize", recalc);
+    window.visualViewport?.addEventListener("resize", recalc);
+    return () => {
+      ro?.disconnect();
+      mo?.disconnect();
+      window.removeEventListener("resize", recalc);
+      window.visualViewport?.removeEventListener("resize", recalc);
+    };
+  });
   const scrollToEnd = () => {
     const el = feedRef.current;
     if (!el) return;
@@ -2615,7 +2641,7 @@ export function AssistantChat({
         </div>
       </div>
       {focusedStart && !booting && showTemplatesScrollHint && (
-        <div className="pointer-events-none flex shrink-0 items-center justify-center bg-transparent px-4 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] pt-3.5 sm:hidden">
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex items-center justify-center bg-transparent px-4 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] sm:hidden">
           <button
             type="button"
             data-testid="oki-scroll-to-templates"
