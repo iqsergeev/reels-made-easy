@@ -321,7 +321,7 @@ export function CabinetSidebar({
           compact ? "w-10 justify-center" : "w-full px-3",
         )}
       >
-        <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-[var(--side-accent)] text-[var(--side-bg)]">
+        <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-[var(--side-accent)] text-white">
           <Plus className="size-4" strokeWidth={2.25} aria-hidden="true" />
         </span>
         <span className={compact ? "sr-only" : "min-w-0 truncate"}>{t.assistantChat.newChat}</span>

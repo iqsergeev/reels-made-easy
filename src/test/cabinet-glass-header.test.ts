@@ -32,4 +32,10 @@ describe("стеклянная шапка кабинета", () => {
     expect(css).toMatch(/\.chat-capsule \{[\s\S]*?backdrop-filter: blur\(var\(--glass-blur\)\)/);
     expect(css).toContain("--chat-bg: #0a0a0a");
   });
+
+  it("сохраняет синий круг с белым плюсом у кнопки «Новый чат»", () => {
+    expect(css).toContain("--side-accent: #2f80ff;");
+    expect(css).toContain("--side-accent: #1a73e8;");
+    expect(sidebar).toContain('bg-[var(--side-accent)] text-white');
+  });
 });
