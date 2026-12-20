@@ -37,6 +37,7 @@ describe("отказ по подписке", () => {
     expect(screen.getByTestId("plan-limit-slide-full").textContent).toContain("4\u00a0990\u00a0₽");
     expect(screen.getByTestId("plan-limit-slide-full").textContent).toContain("Всё из подписки «Базовый»");
     expect(screen.getByTestId("plan-limit-slide-full").textContent).toContain("2\u00a0500 кредитов каждый месяц");
+    expect(screen.getByTestId("plan-limit-slide-full").textContent).toMatch(/9\s980\s₽/);
 
     // Переключение кликом по вкладке на «Полный доступ»
     fireEvent.click(screen.getByTestId("plan-limit-tab-full"));

@@ -86,7 +86,7 @@ export function PlanLimitCard({
       name: launch.full,
       tagline: launch.fullTagline,
       price: fullPrice,
-      showOldPrice: false,
+      showOldPrice: true,
       items: p.fullItems(FULL_MONTHLY_CREDITS),
       icons: FULL_ICONS,
     },
