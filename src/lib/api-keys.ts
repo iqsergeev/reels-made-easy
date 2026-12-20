@@ -6,9 +6,9 @@
 
 /**
  * Рабочий домен MCP-коннектора: из него выводятся адрес сервера, OAuth (issuer, эндпоинты, resource)
- * и ссылки в подсказках. Старый домен для коннектора не используем (домен не отвечает).
+ * и ссылки в подсказках. Основной домен xReels - xreels.one (xreels.fun не используется).
  */
-export const MCP_ORIGIN = "https://xreels.fun";
+export const MCP_ORIGIN = "https://xreels.one";
 /** Адрес MCP-сервера (Streamable HTTP). Поддомен не используем: путь на основном домене. */
 export const MCP_SERVER_URL = `${MCP_ORIGIN}/mcp`;
 /** Страница тарифа: блок оплаты в «Социальных сетях». */

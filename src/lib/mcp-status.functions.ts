@@ -10,7 +10,7 @@ import { MCP_CLIENT_LABEL, type McpUsageClient } from "./mcp-client-detect";
  * Сервер пишет api_keys.last_used_at на каждый запрос к /mcp (и по ключу xr_, и по OAuth-токену xro_),
  * поэтому «подключено» = есть живой ключ, которым уже пользовались. Имя клиента - из OAuth-клиента
  * последнего токена этого ключа (если подключали через вход xReels), иначе - название ключа.
- * live: true - ещё и живой запрос к MCP_SERVER_URL (https://xreels.fun/mcp) (без ключа ждём 401 - значит сервер отвечает).
+ * live: true - ещё и живой запрос к MCP_SERVER_URL (https://xreels.one/mcp) (без ключа ждём 401 - значит сервер отвечает).
  */
 export type McpStatus = {
   ok: boolean;

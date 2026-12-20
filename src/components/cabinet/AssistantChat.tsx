@@ -625,6 +625,32 @@ export function AssistantChat({
       if (cur && turnsRef.current > 0) saveChatScroll(chatKeyRef.current, distanceFromEnd(cur));
     }, 150);
   };
+  // Стрелка вниз только когда ниже реально есть что прокрутить: пересчёт при смене содержимого и размера окна.
+  useEffect(() => {
+    const el = feedRef.current;
+    if (!el) return;
+    const recalc = () => {
+      const cur = feedRef.current;
+      if (!cur) return;
+      updateTemplatesScrollHint();
+      const canScroll = cur.scrollHeight - cur.clientHeight > 4;
+      setScrolledUp(canScroll && cur.scrollHeight - cur.scrollTop - cur.clientHeight > 160);
+    };
+    recalc();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(recalc) : null;
+    ro?.observe(el);
+    Array.from(el.children).forEach((c) => ro?.observe(c));
+    const mo = typeof MutationObserver !== "undefined" ? new MutationObserver(recalc) : null;
+    mo?.observe(el, { childList: true, subtree: true });
+    window.addEventListener("resize", recalc);
+    window.visualViewport?.addEventListener("resize", recalc);
+    return () => {
+      ro?.disconnect();
+      mo?.disconnect();
+      window.removeEventListener("resize", recalc);
+      window.visualViewport?.removeEventListener("resize", recalc);
+    };
+  });
   const scrollToEnd = () => {
     const el = feedRef.current;
     if (!el) return;
@@ -1854,9 +1880,14 @@ export function AssistantChat({
     send(chip.prompt);
   };
   useEffect(() => {
-    if (!focusedStart || booting) {
+    if (booting) {
       setShowTemplatesScrollHint(false);
       setShowCompactHeader(false);
+      return;
+    }
+    if (!focusedStart) {
+      setShowTemplatesScrollHint(false);
+      setShowCompactHeader(true);
       return;
     }
     const sync = () => {
@@ -1876,6 +1907,7 @@ export function AssistantChat({
     };
   }, [focusedStart, booting, updateTemplatesScrollHint, updateCompactHeader]);
 
+  const compactHeaderVisible = !booting && (!focusedStart || showCompactHeader);
   const lastTurn = turns[turns.length - 1];
   const lastAnswerText =
     lastTurn?.answer?.kind === "cards" ? lastTurn.answer.summary : lastTurn?.answer && "text" in lastTurn.answer ? lastTurn.answer.text : "";
@@ -1892,22 +1924,22 @@ export function AssistantChat({
         {turns.some((turn) => turn.pending && !turn.answer && turn.id === waitingTurnId) ? A.working : ""}
       </div>
       <div className="relative flex min-h-0 flex-1 flex-col" data-testid="assistant-feed-wrap">
-      {focusedStart && !booting && (
+      {!booting && (
         <div
           data-testid="oki-compact-scroll-header"
-          data-visible={showCompactHeader ? "true" : "false"}
-          aria-hidden={!showCompactHeader}
+          data-visible={compactHeaderVisible ? "true" : "false"}
+          aria-hidden={!compactHeaderVisible}
           className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-center bg-transparent px-16 pt-[calc(env(safe-area-inset-top,0px)+0.5rem)]"
         >
           <button
             type="button"
-            tabIndex={showCompactHeader ? 0 : -1}
+            tabIndex={compactHeaderVisible ? 0 : -1}
             onClick={scrollToStartTop}
             aria-label={lang === "en" ? "Back to top - OKI" : "Наверх к OKI"}
             data-testid="oki-compact-scroll-pill"
             className={cn(
               "cabinet-glass cabinet-glass-pill inline-flex h-10 w-fit max-w-full shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3.5 shadow-sm transition-all duration-200 ease-out hover:bg-[var(--glass-fill-strong)] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
-              showCompactHeader
+              compactHeaderVisible
                 ? "pointer-events-auto translate-y-0 scale-100 cursor-pointer opacity-100"
                 : "pointer-events-none -translate-y-2 scale-95 opacity-0",
             )}
@@ -1941,16 +1973,16 @@ export function AssistantChat({
         data-testid="assistant-feed"
         className={cn(
           "flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain pb-4",
-          empty ? "px-0 pt-0" : "px-4 pt-[calc(env(safe-area-inset-top,0px)+3.25rem)] lg:pt-4",
+          empty ? "px-0 pt-0" : "px-4 pt-[calc(env(safe-area-inset-top,0px)+3.75rem)] lg:pt-[3.75rem]",
           // Пустой чат: стартовый блок занимает ровно высоту окна (cqh), приглашения OKI уходят ниже и не сдвигают его.
           empty && "[container-type:size]",
           // Плавное затухание краёв ленты без верхней и нижней полос.
-          focusedStart && !booting && showCompactHeader && showTemplatesScrollHint &&
+          focusedStart && compactHeaderVisible && showTemplatesScrollHint &&
             "max-sm:[mask-image:linear-gradient(to_bottom,transparent_0px,#000_48px,#000_calc(100%_-_16px),transparent)] max-sm:[-webkit-mask-image:linear-gradient(to_bottom,transparent_0px,#000_48px,#000_calc(100%_-_16px),transparent)]",
-          focusedStart && !booting && !showCompactHeader && showTemplatesScrollHint &&
+          focusedStart && !booting && !compactHeaderVisible && showTemplatesScrollHint &&
             "max-sm:[mask-image:linear-gradient(to_bottom,#000_calc(100%_-_16px),transparent)] max-sm:[-webkit-mask-image:linear-gradient(to_bottom,#000_calc(100%_-_16px),transparent)]",
-          focusedStart && !booting && showCompactHeader && !showTemplatesScrollHint &&
-            "max-sm:[mask-image:linear-gradient(to_bottom,transparent_0px,#000_48px,#000)] max-sm:[-webkit-mask-image:linear-gradient(to_bottom,transparent_0px,#000_48px,#000)]",
+          compactHeaderVisible && !(focusedStart && showTemplatesScrollHint) &&
+            "[mask-image:linear-gradient(to_bottom,transparent_0px,#000_52px,#000)] [-webkit-mask-image:linear-gradient(to_bottom,transparent_0px,#000_52px,#000)]",
         )}
         aria-live="polite"
       >
@@ -2609,7 +2641,7 @@ export function AssistantChat({
         </div>
       </div>
       {focusedStart && !booting && showTemplatesScrollHint && (
-        <div className="pointer-events-none flex shrink-0 items-center justify-center bg-transparent px-4 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] pt-3.5 sm:hidden">
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex items-center justify-center bg-transparent px-4 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] sm:hidden">
           <button
             type="button"
             data-testid="oki-scroll-to-templates"
