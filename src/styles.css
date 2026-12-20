@@ -1637,3 +1637,15 @@ html[data-oki-voice-open="true"] [data-testid="cabinet-main"] *::after {
 }
 @keyframes oki-tw-blink { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .oki-tw-caret { animation: none; } }
+
+/* Стартовый экран OKI: мягкий радиальный свет сверху до нижней границы поля ввода (монохром). */
+.oki-start-glow {
+  height: calc(max(1.5rem, 16svh) + 15rem);
+  background: radial-gradient(130% 100% at 50% 0%, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.04) 55%, rgba(255, 255, 255, 0) 100%);
+}
+@media (min-width: 640px) {
+  .oki-start-glow { height: 19rem; }
+}
+:root[data-theme="light"] .oki-start-glow {
+  background: radial-gradient(130% 100% at 50% 0%, rgba(0, 0, 0, 0.045) 0%, rgba(0, 0, 0, 0.018) 55%, transparent 100%);
+}

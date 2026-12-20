@@ -2014,11 +2014,13 @@ export function AssistantChat({
               aria-labelledby="assistant-focused-start-title"
               data-testid="assistant-focused-start"
               className={cn(
-                "mx-auto flex w-full min-w-0 max-w-[740px] flex-col items-center px-4 text-center sm:px-6",
+                "relative isolate mx-auto flex w-full min-w-0 max-w-[740px] flex-col items-center px-4 text-center sm:px-6",
                 capabilitiesOpen ? "gap-3 pb-5 pt-6 sm:pt-8" : "gap-3.5 pb-6 pt-[max(1.5rem,16svh)] sm:pt-8",
               )}
               style={okiVoiceOpen ? { paddingTop: "max(2rem, var(--oki-bar-space, 0px))" } : undefined}
             >
+              {/* Мягкий монохромный свет сверху за приветствием и полем ввода: только фон, касания не ловит. */}
+              <div aria-hidden="true" data-testid="assistant-start-glow" className="oki-start-glow pointer-events-none absolute inset-x-0 top-0 -z-10" />
               <h1
                 ref={startTitleRef}
                 id="assistant-focused-start-title"
