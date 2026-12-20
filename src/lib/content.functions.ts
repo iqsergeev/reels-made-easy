@@ -22,6 +22,8 @@ export type GeneratedItem = {
   params: ContentParams;
   status: "queued" | "processing" | "ready" | "failed";
   url: string | null;
+  /** JPEG первого кадра записи Яппинга: карточка показывает картинку, видео грузится при просмотре. */
+  posterUrl?: string | null;
   /** Задача у провайдера уже создана (реальная генерация, а не старая заглушка). */
   live: boolean;
   aspect: string | null;
@@ -48,7 +50,7 @@ type Row = {
   task_id?: string | null;
 };
 
-function toItem(r: Row, url: string | null = null): GeneratedItem {
+function toItem(r: Row, url: string | null = null, posterUrl: string | null = null): GeneratedItem {
   return {
     id: r.id,
     kind: (["image", "carousel", "video", "avatar"].includes(r.kind) ? r.kind : "image") as GeneratedItem["kind"],
@@ -57,6 +59,7 @@ function toItem(r: Row, url: string | null = null): GeneratedItem {
     params: r.params && typeof r.params === "object" && !Array.isArray(r.params) ? (r.params as ContentParams) : {},
     status: (["queued", "processing", "ready", "failed"].includes(r.status) ? r.status : "queued") as GeneratedItem["status"],
     url,
+    posterUrl,
     live: Boolean(r.task_id),
     aspect: r.aspect,
     hidden: r.hidden,
@@ -101,15 +104,23 @@ export const listGeneratedContent = createServerFn({ method: "GET" })
     }
     // These files are private user uploads, not provider outputs. Their links do not depend on the AI flag.
     const recordings = rows.filter((r) => r.model === YAPPING_RECORDING_MODEL && r.kind === "video" && r.status === "ready");
+    let posters = new Map<string, string>();
     if (recordings.length) {
       const signed = await import("./yapping-recording.server")
         .then(({ signYappingRecordings }) => signYappingRecordings(context.userId, recordings))
         .catch(() => new Map<string, string>());
       for (const [path, url] of signed) urls.set(path, url);
+      posters = await import("./yapping-recording.server")
+        .then(({ signYappingPosters }) => signYappingPosters(context.userId, recordings))
+        .catch(() => new Map<string, string>());
     }
     return {
       ok: true as const,
-      items: rows.map((r) => toItem(r, r.file_path ? (urls.get(r.file_path) ?? null) : (heygenRowUrls.get(r.id) ?? null))),
+      items: rows.map((r) => toItem(
+        r,
+        r.file_path ? (urls.get(r.file_path) ?? null) : (heygenRowUrls.get(r.id) ?? null),
+        posters.get(r.id) ?? null,
+      )),
       live: CONTENT_GENERATION_LIVE,
     };
   });

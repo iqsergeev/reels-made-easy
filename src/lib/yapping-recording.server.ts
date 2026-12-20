@@ -1,6 +1,8 @@
+import { POSTER_BUCKET, parsePosterDataUrl } from "./reel-poster";
 import {
-  isYappingRecordingPath, looksLikeYappingRecording, validYappingRecordingSize, yappingRecordingMime,
-  yappingRecordingPath, YAPPING_RECORDING_BUCKET, type YappingRecordingMime,
+  isYappingRecordingPath, looksLikeYappingRecording, validYappingRecordingSize, yappingPosterPath,
+  yappingPosterPathFromParams, yappingRecordingMime, yappingRecordingPath, YAPPING_RECORDING_BUCKET,
+  YAPPING_RECORDING_MODEL, type YappingRecordingMime,
 } from "./yapping-recording";
 
 type ErrorCode = "invalid" | "locked" | "limit" | "expired" | "not_uploaded" | "unavailable";
@@ -149,4 +151,57 @@ export async function signYappingRecordings(
   if (!paths.length) return out;
   for (const item of await sign(paths)) if (item.path && item.signedUrl && paths.includes(item.path)) out.set(item.path, item.signedUrl);
   return out;
+}
+
+async function issuePosterReadUrls(paths: string[]) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin.storage.from(POSTER_BUCKET).createSignedUrls(paths, 7 * 86_400);
+  return data ?? [];
+}
+
+export async function signYappingPosters(
+  ownerId: string,
+  rows: readonly { id: string; user_id?: string | undefined; params?: unknown }[],
+  sign: (paths: string[]) => Promise<readonly { path?: string | null; signedUrl?: string | null }[]> = issuePosterReadUrls,
+): Promise<Map<string, string>> {
+  const wanted = rows.flatMap((row) => {
+    if (row.user_id !== ownerId) return [];
+    const path = yappingPosterPathFromParams(row.params, ownerId, row.id);
+    return path ? [{ id: row.id, path }] : [];
+  });
+  const out = new Map<string, string>();
+  if (!wanted.length) return out;
+  const paths = [...new Set(wanted.map((row) => row.path))];
+  const signed = new Map<string, string>();
+  for (const item of await sign(paths)) if (item.path && item.signedUrl && paths.includes(item.path)) signed.set(item.path, item.signedUrl);
+  for (const row of wanted) {
+    const url = signed.get(row.path);
+    if (url) out.set(row.id, url);
+  }
+  return out;
+}
+
+export async function saveYappingPoster(ownerId: string, id: string, dataUrl: string): Promise<{ ok: true } | { ok: false }> {
+  const path = yappingPosterPath(ownerId, id);
+  const bytes = parsePosterDataUrl(dataUrl);
+  if (!path || !bytes) return { ok: false };
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row, error } = await supabaseAdmin.from("generated_content")
+      .select("id,user_id,model,kind,status,params")
+      .eq("id", id)
+      .eq("user_id", ownerId)
+      .maybeSingle();
+    if (error || !row || row.model !== YAPPING_RECORDING_MODEL || row.kind !== "video" || row.status !== "ready") return { ok: false };
+    const up = await supabaseAdmin.storage.from(POSTER_BUCKET)
+      .upload(path, bytes, { contentType: "image/jpeg", upsert: true, cacheControl: "31536000" });
+    if (up.error) return { ok: false };
+    const params = row.params && typeof row.params === "object" && !Array.isArray(row.params)
+      ? { ...(row.params as Record<string, unknown>), poster_path: path }
+      : { poster_path: path };
+    const { error: updateError } = await supabaseAdmin.from("generated_content").update({ params }).eq("id", id).eq("user_id", ownerId);
+    return updateError ? { ok: false } : { ok: true };
+  } catch {
+    return { ok: false };
+  }
 }

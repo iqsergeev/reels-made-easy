@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.581",
+    date: "2026-12-20",
+    bullets: {
+      ru: [
+        "Превью записи Яппинга в «Моём контенте» появляется сразу после сохранения",
+      ],
+      en: [
+        "A Yapping recording preview in My Content appears right after saving",
+      ],
+    },
+  },
+  {
     version: "1.580",
     date: "2026-12-20",
     bullets: {

@@ -24,6 +24,19 @@ export function isYappingRecordingPath(path: string, userId: string, recordingId
   return YAPPING_RECORDING_MIMES.some((mime) => yappingRecordingPath(userId, recordingId, mime) === path);
 }
 
+/** JPEG первого кадра в бакете reel-posters: карточка «Мой контент» не качает весь файл записи. */
+export function yappingPosterPath(userId: string, recordingId: string): string | null {
+  if (!UUID.test(userId) || !UUID.test(recordingId)) return null;
+  return userId.toLowerCase() + "/" + recordingId.toLowerCase() + ".jpg";
+}
+
+export function yappingPosterPathFromParams(params: unknown, userId: string, recordingId: string): string | null {
+  const expected = yappingPosterPath(userId, recordingId);
+  if (!expected || !params || typeof params !== "object" || Array.isArray(params)) return null;
+  const value = (params as { poster_path?: unknown }).poster_path;
+  return value === expected ? expected : null;
+}
+
 function ascii(bytes: Uint8Array, from: number, to: number): string {
   return String.fromCharCode(...bytes.subarray(from, to));
 }
