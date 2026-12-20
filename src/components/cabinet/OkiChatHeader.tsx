@@ -6,11 +6,13 @@ import { cn } from "@/lib/utils";
 export function OkiChatHeader({
   subscriptionLabel,
   faceState = "idle",
+  hideBrand = false,
   className,
   testId = "oki-chat-header",
 }: {
   subscriptionLabel: string;
   faceState?: OkiFaceState;
+  hideBrand?: boolean;
   className?: string;
   testId?: string;
 }) {
@@ -19,18 +21,23 @@ export function OkiChatHeader({
       className={cn("flex min-w-0 flex-col items-center justify-center text-center", className)}
       data-testid={testId}
     >
-      <div className="flex min-w-0 items-center justify-center gap-2">
-        <OkiFace
-          state={faceState}
-          size={28}
-          testId="oki-chat-header-face"
-          pulse="live"
-          levelSource={readOkiVoiceLevel}
-        />
-        <span className="truncate text-[17px] font-semibold leading-none text-foreground">OKI</span>
-      </div>
+      {!hideBrand && (
+        <div className="flex min-w-0 items-center justify-center gap-2" data-testid="oki-chat-header-brand">
+          <OkiFace
+            state={faceState}
+            size={28}
+            testId="oki-chat-header-face"
+            pulse="live"
+            levelSource={readOkiVoiceLevel}
+          />
+          <span className="truncate text-[17px] font-semibold leading-none text-foreground">OKI</span>
+        </div>
+      )}
       <p
-        className="cabinet-glass cabinet-glass-pill mt-1.5 inline-flex max-w-full items-center truncate px-2.5 py-1 text-[11px] leading-none text-muted-foreground"
+        className={cn(
+          "cabinet-glass cabinet-glass-pill inline-flex max-w-full items-center truncate px-2.5 py-1 text-[11px] leading-none text-muted-foreground",
+          !hideBrand && "mt-1.5",
+        )}
         data-testid="oki-chat-subscription"
       >
         {subscriptionLabel}

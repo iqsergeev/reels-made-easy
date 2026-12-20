@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.590",
+    date: "2026-12-20",
+    bullets: {
+      ru: [
+        "На стартовом экране OKI поле ввода стоит по центру, а заголовок OKI сверху не дублируется",
+        "Кнопка «Разобрать аккаунт» открывает выбор прямо в чате: выбрать подключённый аккаунт или добавить новый",
+        "Просмотр подписок открывается внутри чата OKI без перехода в другие разделы и без лишних кнопок снизу",
+      ],
+      en: [
+        "On the OKI welcome screen, the chat input is centered and the top OKI label is not duplicated",
+        "Analyze account opens an inline choice in chat: pick a connected account or add a new one",
+        "Subscription details open inside OKI chat without leaving the window or showing distracting action chips below",
+      ],
+    },
+  },
+  {
     version: "1.589",
     date: "2026-12-20",
     bullets: {

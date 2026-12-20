@@ -77,7 +77,7 @@ describe("1.479: стартовый экран для новичка", () => {
     expect(screen.getByRole("heading", { name: "Привет, я OKI" })).toBeVisible();
     expect(screen.getByTestId("assistant-start-chips").querySelectorAll("button")).toHaveLength(2);
     expect(screen.queryByTestId("assistant-start-utp")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Анализ аккаунта" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Разобрать аккаунт" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Несколько вопросов" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Что ты умеешь?" })).not.toBeInTheDocument();
     expect(ask).not.toHaveBeenCalled();

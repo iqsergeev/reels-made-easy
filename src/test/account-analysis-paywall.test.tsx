@@ -57,8 +57,9 @@ describe("«Разбор аккаунта»: заглушка без подпи�
       </LangProvider>,
     );
     const chip = screen.getByTestId("assistant-start-unpack");
-    expect(chip.textContent).toContain("Анализ аккаунта");
+    expect(chip.textContent).toContain("Разобрать аккаунт");
     fireEvent.click(chip);
+    fireEvent.click(await screen.findByTestId("oki-pick-existing-account"));
     const messages = await screen.findAllByText(/Для разбора аккаунта нужна подписка/);
     expect(messages.length).toBeGreaterThan(0);
     expect(onOpenSection).not.toHaveBeenCalled();
