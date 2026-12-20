@@ -29,7 +29,7 @@ import {
 type Phase = "off" | "teaser" | "details" | "later";
 
 const bubble =
-  "max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-bl-md bg-muted px-4 py-2.5 text-[13px] leading-relaxed text-foreground";
+  "max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-bl-md bg-muted px-4 py-2.5 text-[16px] leading-relaxed text-foreground";
 
 export function OkiSalesCard({
   point,
@@ -128,7 +128,7 @@ export function OkiSalesCard({
               update((m) => markInterest(m, Date.now()));
               setPhase("details");
             }}
-            className="min-h-10 max-w-full cursor-pointer rounded-full bg-foreground px-3.5 py-1.5 text-left text-[13px] font-medium text-background transition-opacity hover:opacity-90"
+            className="min-h-10 max-w-full cursor-pointer rounded-full bg-foreground px-3.5 py-1.5 text-left text-[15px] font-medium text-background transition-opacity hover:opacity-90"
           >
             {chips.more}
           </button>
@@ -139,7 +139,7 @@ export function OkiSalesCard({
               update((m) => snoozeSales(m, Date.now()));
               setPhase("later");
             }}
-            className="min-h-10 cursor-pointer rounded-full px-3 py-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+            className="min-h-10 cursor-pointer rounded-full px-3 py-1.5 text-[15px] text-muted-foreground transition-colors hover:text-foreground"
           >
             {chips.later}
           </button>
@@ -152,7 +152,7 @@ export function OkiSalesCard({
               type="button"
               data-testid="oki-sales-open"
               onClick={onOpenSubscription}
-              className="min-h-10 max-w-full cursor-pointer rounded-full bg-foreground px-3.5 py-1.5 text-left text-[13px] font-medium text-background transition-opacity hover:opacity-90"
+              className="min-h-10 max-w-full cursor-pointer rounded-full bg-foreground px-3.5 py-1.5 text-left text-[15px] font-medium text-background transition-opacity hover:opacity-90"
             >
               {chips.open}
             </button>
@@ -164,7 +164,7 @@ export function OkiSalesCard({
               update((m) => snoozeSales(m, Date.now()));
               setPhase("later");
             }}
-            className="min-h-10 cursor-pointer rounded-full px-3 py-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+            className="min-h-10 cursor-pointer rounded-full px-3 py-1.5 text-[15px] text-muted-foreground transition-colors hover:text-foreground"
           >
             {chips.notYet}
           </button>

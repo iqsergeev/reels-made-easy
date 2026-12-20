@@ -347,6 +347,9 @@ describe("аварийный текст о продукте", () => {
   it("не придумывает факты, спрашивает недостающие поля и готовит только три локальных хука", () => {
     expect(localProductHookAnswer(productHookDraft("ru"))?.text).toBe("Допиши в двух строках, что продаёшь и кому.");
     expect(localProductHookAnswer("Предложи хуки")).toBeNull();
+    expect(localProductHookAnswer("Предложи три хука для Reels прямо в чате.\nЧто продаю:\nКому:")?.text).toBe(
+      "Допиши в двух строках, что продаёшь и кому.",
+    );
     const question = productHookDraft("ru").replace("Что продаю:", "Что продаю: Курс по керамике [ссылка](https://example.test/hidden)")
       .replace("Кому:", "Кому: начинающим мастерам (cabinet:studio)");
     const answer = localProductHookAnswer(question)?.text ?? "";

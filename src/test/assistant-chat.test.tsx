@@ -216,7 +216,7 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     expect(cta).toHaveTextContent("Рассказать о продукте");
     await waitFor(() => expect(cta).not.toBeDisabled());
     fireEvent.click(cta);
-    expect(screen.getByTestId("assistant-input")).toHaveValue("Предложи три хука для Reels прямо в чате.\nЧто продаю:\nКому: ");
+    expect(screen.getByTestId("assistant-input")).toHaveValue("Предложи хуки для видео Reels прямо в чате.\nЧто продаю:\nКому: ");
     expect(screen.getByTestId("assistant-feed")).toHaveTextContent("Что продаёшь и кому?");
     expect(requestAnalysis.mock.calls.map(([r]) => r.data.action)).toEqual(["start", "status"]);
     expect(saveAnalysis).not.toHaveBeenCalled();
@@ -237,7 +237,7 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     expect(screen.getByTestId("assistant-feed")).toHaveTextContent("Покупка подписки не устранит этот сбой.");
     const product = screen.getByRole("button", { name: "Рассказать о продукте" });
     fireEvent.click(product);
-    expect(screen.getByTestId("assistant-input")).toHaveValue("Предложи три хука для Reels прямо в чате.\nЧто продаю:\nКому: ");
+    expect(screen.getByTestId("assistant-input")).toHaveValue("Предложи хуки для видео Reels прямо в чате.\nЧто продаю:\nКому: ");
     expect(requestAnalysis).toHaveBeenCalledOnce();
     expect(saveAnalysis).not.toHaveBeenCalled();
     expect(ask).not.toHaveBeenCalled();
@@ -258,7 +258,7 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     const panel = screen.getByRole("region", { name: "Помочь выбрать" });
     expect(panel).toHaveTextContent("Базовый");
     expect(panel).toHaveTextContent("1 690 ₽ в месяц");
-    expect(panel).toHaveTextContent("три черновых хука доступны без подписки");
+    expect(panel).toHaveTextContent("вначале без подписки доступны 5 видео с хуками");
     expect(panel).not.toHaveTextContent(/1 ?590|4 ?990|2 ?500/);
     expect(onOpenSection).not.toHaveBeenCalled();
     expect(onPickSubscription).not.toHaveBeenCalled();

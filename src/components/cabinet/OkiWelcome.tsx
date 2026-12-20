@@ -24,11 +24,11 @@ import {
 } from "@/lib/oki-welcome";
 
 const bubble =
-  "max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-bl-md bg-muted px-4 py-2.5 text-[13px] leading-relaxed text-foreground";
+  "max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-bl-md bg-muted px-4 py-2.5 text-[16px] leading-relaxed text-foreground";
 const primary =
-  "min-h-10 max-w-full cursor-pointer rounded-full bg-foreground px-3.5 py-1.5 text-left text-[13px] font-medium text-background transition-opacity hover:opacity-90";
+  "min-h-10 max-w-full cursor-pointer rounded-full bg-foreground px-3.5 py-1.5 text-left text-[15px] font-medium text-background transition-opacity hover:opacity-90";
 const secondary =
-  "min-h-10 max-w-full cursor-pointer rounded-full border border-border bg-background px-3.5 py-1.5 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-muted";
+  "min-h-10 max-w-full cursor-pointer rounded-full border border-border bg-background px-3.5 py-1.5 text-left text-[15px] font-medium text-foreground transition-colors hover:bg-muted";
 
 function save(userId: string, value: { choice: WelcomeChoice | null; laterUntil: number }) {
   try {
@@ -92,7 +92,7 @@ export function OkiWelcome({
               save(userId, { choice: null, laterUntil: Date.now() + WELCOME_LATER_MS });
               onHide?.();
             }}
-            className="min-h-10 cursor-pointer rounded-full px-3 py-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+            className="min-h-10 cursor-pointer rounded-full px-3 py-1.5 text-[15px] text-muted-foreground transition-colors hover:text-foreground"
           >
             {w.later}
           </button>

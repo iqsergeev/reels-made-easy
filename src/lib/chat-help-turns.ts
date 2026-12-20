@@ -6,6 +6,7 @@
 import type { HelpAnswer, HelpBilling, HelpCardItem, HelpSection } from "./cabinet-help";
 import { isHelpSection } from "./cabinet-help";
 import type { OkiActKind } from "./oki-act";
+import { chatMessageHasVideo } from "./chat-attachment-parse";
 
 export type StoredHelpTurn = {
   id: string;
@@ -142,6 +143,47 @@ export function upsertHelpTurn(list: readonly StoredHelpTurn[], turn: StoredHelp
 
 /** Ход без ответа младше этого ещё ждёт ответа сервера (после перезагрузки крутим точки и опрашиваем). */
 export const HELP_TURN_PENDING_MS = 3 * 60 * 1000;
+
+const DUPLICATE_TURN_MS = 8_000;
+
+function answerText(answer: HelpAnswer | undefined): string {
+  if (!answer) return "";
+  return answer.kind === "cards" ? answer.summary : answer.text;
+}
+
+function isMediaplanChipPrompt(user: string): boolean {
+  const text = user.trim().toLowerCase();
+  return text === "поставить в медиаплан" || text === "add to media plan";
+}
+
+/**
+ * Убрать случайный повтор: тот же вопрос и тот же ответ подряд за несколько секунд,
+ * либо нажатие «Поставить в медиаплан» без видео, если OKI ответил тем же текстом.
+ * Повтор того же вопроса позже и другой ответ не трогаем.
+ */
+export function collapseDuplicateChatTurns<T extends { at: number; user: string; answer?: HelpAnswer }>(
+  turns: readonly T[],
+): T[] {
+  const out: T[] = [];
+  for (const turn of turns) {
+    const prev = out[out.length - 1];
+    if (prev) {
+      const sameUser = prev.user.trim() === turn.user.trim();
+      const sameAnswer = Boolean(answerText(prev.answer)) && answerText(prev.answer) === answerText(turn.answer);
+      if (sameUser && sameAnswer && turn.at - prev.at <= DUPLICATE_TURN_MS) continue;
+      if (
+        sameAnswer &&
+        isMediaplanChipPrompt(turn.user) &&
+        !chatMessageHasVideo(turn.user) &&
+        !chatMessageHasVideo(prev.user)
+      ) {
+        continue;
+      }
+    }
+    out.push(turn);
+  }
+  return out;
+}
 
 /** Ответ в ленте на просьбу переписать хуки после итогов: одинаковый у сервера и браузера. */
 export function rewriteReplyText(

@@ -7,11 +7,11 @@ import { FIRST_RUN_RU as T } from "@/lib/oki-first-run";
 import type { CapabilityRoute } from "@/lib/capabilities";
 
 const BOT_CARD =
-  "max-w-[88%] break-words rounded-[20px] px-4 py-3 text-[13px] leading-[1.6] chat-bot-bubble text-foreground";
+  "max-w-[88%] break-words rounded-[20px] px-4 py-3 text-[16px] leading-[1.6] chat-bot-bubble text-foreground";
 const primary =
-  "min-h-10 max-w-full cursor-pointer rounded-full bg-foreground px-3.5 py-1.5 text-left text-[13px] font-medium text-background transition-opacity hover:opacity-90";
+  "min-h-10 max-w-full cursor-pointer rounded-full bg-foreground px-3.5 py-1.5 text-left text-[16px] font-medium text-background transition-opacity hover:opacity-90";
 const secondary =
-  "min-h-10 max-w-full cursor-pointer rounded-full border border-border bg-background px-3.5 py-1.5 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-muted";
+  "min-h-10 max-w-full cursor-pointer rounded-full border border-border bg-background px-3.5 py-1.5 text-left text-[16px] font-medium text-foreground transition-colors hover:bg-muted";
 
 /** Шаг печатается машинкой один раз: при повторном показе (возврат в чат, перезагрузка) - сразу целиком (1.479). */
 function Msg({ children, testId }: { children: ReactNode; testId: string }) {
@@ -88,7 +88,7 @@ export function OkiFirstRun({
               {T.connect}
             </button>
           </Buttons>
-          <p className="pl-10 text-[13px] leading-snug text-muted-foreground" data-testid="oki-first-run-hint">
+          <p className="pl-10 text-[16px] leading-snug text-muted-foreground" data-testid="oki-first-run-hint">
             {T.hint}
           </p>
         </>

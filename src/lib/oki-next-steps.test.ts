@@ -4,7 +4,6 @@ import {
   auditAskHandle,
   connectAccountGuide,
   fallbackOkiNextIds,
-  messageHasVideoAttachment,
   okiChatSuggestionChips,
   okiChipGuideAnswer,
   okiNextPromptRule,
@@ -74,6 +73,29 @@ describe("fallbackOkiNextIds", () => {
     expect(fallback.chips.length).toBeGreaterThanOrEqual(2);
     expect(fallback.chips[0]?.label).toBe("Подключить аккаунт");
   });
+
+  it("не предлагает медиаплан без видеофайла и оставляет его, если видео есть", () => {
+    const answer =
+      "Скажи, что хочешь сделать: разобрать аккаунт, придумать Reels про продукт или найти нужную функцию. Начнём прямо в чате.\n\nСледующее задание: открой Статистику, посмотри охваты вышедших роликов и напиши мне, какие зашли лучше - подскажу, что снять дальше.";
+    const textOnly = resolveOkiNextChips(answer, {
+      ...base,
+      socials: 1,
+      hasInstagram: true,
+      lastUser: "Сделай рилс",
+      lastAnswer: answer,
+    });
+    expect(textOnly.chips.map((chip) => chip.id)).not.toContain("mediaplan");
+    expect(textOnly.chips.length).toBeGreaterThanOrEqual(2);
+    const withVideo = resolveOkiNextChips(answer, {
+      ...base,
+      socials: 1,
+      hasInstagram: true,
+      lastUser: "Сделай рилс\nВложение: ролик.mp4 [video]: storage://chat-attachments/u/ролик.mp4",
+      lastAnswer: answer,
+      hasVideo: true,
+    });
+    expect(withVideo.chips.map((chip) => chip.id)).toContain("mediaplan");
+  });
 });
 
 describe("chip guides", () => {
@@ -113,8 +135,7 @@ describe("кнопки макета чата OKI", () => {
       "Разобрать аккаунт",
       "Придумать Reels",
     ]);
-    expect(messageHasVideoAttachment("Сделай рилс")).toBe(false);
-    expect(messageHasVideoAttachment("Сделай рилс\nВложение: clip.mp4 [video]: storage://chat-attachments/u/a.mp4")).toBe(true);
+    expect(okiChatSuggestionChips("ru", "Сделай рилс").map((c) => c.id)).not.toContain("mediaplan");
     expect(okiChatSuggestionChips("ru", "Вложение: clip.mp4 [video]").map((c) => c.id)).toEqual([
       "connect",
       "audit",

@@ -17,7 +17,7 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "1.579",
+    version: "1.580",
     date: "2026-12-20",
     bullets: {
       ru: [
@@ -29,6 +29,22 @@ export const CHANGELOG: ChangelogEntry[] = [
         "OKI chat now shows the icon and name at the top, with subscription status underneath. The bottom menu is hidden on this screen - open sections from the menu button on the left",
         "The model picker, connection status and account row above the input are gone. Newcomers get a compact Connect account button in the chat",
         "Under an OKI reply: Connect account, Analyze an account and Come up with Reels. Add to media plan appears only if the message included a video",
+      ],
+    },
+  },
+  {
+    version: "1.579",
+    date: "2026-12-20",
+    bullets: {
+      ru: [
+        "В чате OKI текст сообщений, подсказок и поля ввода стал крупнее",
+        "Кнопка «Поставить в медиаплан» в чате появляется только если в сообщении есть видео",
+        "Без подписки OKI пишет, что вначале доступны 5 видео с хуками",
+      ],
+      en: [
+        "OKI chat messages, suggestions and the input field now use larger text",
+        "The Add to media plan button in chat appears only when the message includes a video",
+        "Without a subscription, OKI says 5 videos with hooks are available at the start",
       ],
     },
   },

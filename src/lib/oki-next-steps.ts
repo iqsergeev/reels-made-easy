@@ -2,6 +2,7 @@
  * Следующие шаги OKI в чате: чипы под последним ответом, разбор метки модели
  * и запасной набор по состоянию аккаунта. Без React и сети.
  */
+import { chatMessageHasVideo } from "./chat-attachment-parse";
 import { resolveOkiReplyLang } from "./oki-reply-lang";
 
 export const OKI_NEXT_IDS = [
@@ -36,6 +37,8 @@ export type OkiNextContext = {
   lastUser?: string;
   lastAnswer?: string;
   capabilitiesReply?: boolean;
+  /** «Поставить в медиаплан» только если в сообщении хода есть видеофайл. */
+  hasVideo?: boolean;
 };
 
 const ID_SET = new Set<string>(OKI_NEXT_IDS);
@@ -76,15 +79,10 @@ export function okiNextChip(id: OkiNextId, lang: OkiNextLang): OkiNextChip {
   return { id, label: row.label, prompt: row.prompt };
 }
 
-/** В сообщении есть видеофайл: только тогда под ответом можно предложить медиаплан. */
-export function messageHasVideoAttachment(text: string): boolean {
-  return /(?:^|\n)\s*(?:Вложение|Attachment):[^\n]*\[video\]/i.test(text);
-}
-
 /** Кнопки под ответом OKI как в макете чата. «Поставить в медиаплан» - только если в сообщении было видео. */
 export function okiChatSuggestionChips(lang: OkiNextLang, lastUser?: string): OkiNextChip[] {
   const ids: OkiNextId[] = ["connect", "audit", "ideas"];
-  if (lastUser && messageHasVideoAttachment(lastUser)) ids.push("mediaplan");
+  if (lastUser && chatMessageHasVideo(lastUser)) ids.push("mediaplan");
   return okiNextChips(ids, lang);
 }
 
@@ -232,12 +230,24 @@ export function fallbackOkiNextIds(ctx: OkiNextContext): OkiNextId[] {
   return take(["audit", "neural", "carousel", "images"]);
 }
 
+function chipsForVideo(ids: readonly OkiNextId[], ctx: OkiNextContext): OkiNextId[] {
+  const allowed = (id: OkiNextId) => ctx.hasVideo === true || id !== "mediaplan";
+  const next = ids.filter(allowed);
+  if (next.length >= 2) return next.slice(0, 4);
+  for (const id of fallbackOkiNextIds(ctx)) {
+    if (!allowed(id) || next.includes(id)) continue;
+    next.push(id);
+    if (next.length >= 4) break;
+  }
+  return next;
+}
+
 export function resolveOkiNextChips(rawAnswer: string, ctx: OkiNextContext): { text: string; chips: OkiNextChip[] } {
   const parsed = parseOkiNextMarkup(rawAnswer);
   const fallback = fallbackOkiNextIds(ctx);
-  const ids = parsed.ids.length >= 2 ? parsed.ids.slice(0, 4) : fallback;
-  const chips = okiNextChips(ids.length >= 2 ? ids : fallback, ctx.lang);
-  return { text: parsed.text, chips: chips.length >= 2 ? chips : okiNextChips(fallback, ctx.lang) };
+  const ids = chipsForVideo(parsed.ids.length >= 2 ? parsed.ids.slice(0, 4) : fallback, ctx);
+  const chips = okiNextChips(ids.length >= 2 ? ids : chipsForVideo(fallback, ctx), ctx.lang);
+  return { text: parsed.text, chips: chips.length >= 2 ? chips : okiNextChips(chipsForVideo(fallback, ctx), ctx.lang) };
 }
 
 export function connectAccountGuide(lang: OkiNextLang, alreadyConnected: boolean): string {
