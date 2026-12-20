@@ -21,12 +21,13 @@ afterEach(() => {
 });
 
 describe("shouldShowCompactOkiHeader", () => {
-  it("скрыта в самом начале прокрутки", () => {
+  it("скрыта в самом начале прокрутки нового чата", () => {
     expect(shouldShowCompactOkiHeader({ scrollTop: 0, heroBottomInViewport: 92 })).toBe(false);
     expect(shouldShowCompactOkiHeader({ scrollTop: 0, heroBottomInViewport: null })).toBe(false);
+    expect(shouldShowCompactOkiHeader({ scrollTop: 0, heroBottomInViewport: 92, focusedStart: true })).toBe(false);
   });
 
-  it("появляется, когда заголовок ушёл к верхнему краю экрана", () => {
+  it("появляется на стартовом экране, когда заголовок ушёл к верхнему краю экрана", () => {
     expect(shouldShowCompactOkiHeader({ scrollTop: 40, heroBottomInViewport: 52 })).toBe(false);
     expect(shouldShowCompactOkiHeader({ scrollTop: 80, heroBottomInViewport: 18 })).toBe(true);
     expect(shouldShowCompactOkiHeader({ scrollTop: 180, heroBottomInViewport: -60 })).toBe(true);
@@ -36,10 +37,15 @@ describe("shouldShowCompactOkiHeader", () => {
     expect(shouldShowCompactOkiHeader({ scrollTop: 30, heroBottomInViewport: null })).toBe(false);
     expect(shouldShowCompactOkiHeader({ scrollTop: 56, heroBottomInViewport: null })).toBe(true);
   });
+
+  it("всегда видна в начатом диалоге (focusedStart === false)", () => {
+    expect(shouldShowCompactOkiHeader({ scrollTop: 0, focusedStart: false })).toBe(true);
+    expect(shouldShowCompactOkiHeader({ scrollTop: 240, focusedStart: false })).toBe(true);
+  });
 });
 
-describe("Компактная шапка OKI при прокрутке нового чата", () => {
-  it("на старте скрыта, при прокрутке вниз показывает однострочную капсулу OKI и прячет её при возврате наверх", async () => {
+describe("Компактная шапка OKI во всех чатах", () => {
+  it("на старте нового чата скрыта, при прокрутке вниз показывает однострочную капсулу OKI и прячет её при возврате наверх", async () => {
     render(
       <LangProvider initialLang="ru" initialSource="saved">
         <AssistantChat plan="demo" admin={false} legacyProductionAccess={false} initialTurns={[]} />
@@ -97,7 +103,7 @@ describe("Компактная шапка OKI при прокрутке ново
     expect(compactHeader).toHaveAttribute("aria-hidden", "true");
   });
 
-  it("не рендерится в активном диалоге с сообщениями", () => {
+  it("всегда отображается в начатом диалоге с сообщениями без верхней полосы и с отступом под капсулу", async () => {
     render(
       <LangProvider initialLang="ru" initialSource="saved">
         <AssistantChat
@@ -106,14 +112,42 @@ describe("Компактная шапка OKI при прокрутке ново
             {
               id: "t1",
               at: Date.now(),
-              user: "Привет",
-              answer: { kind: "text", text: "Давай разберём идею." },
+              user: "Собери видео с подложкой и хуком для Reels",
+              answer: {
+                kind: "text",
+                text: "Отлично, соберём Reels с подложкой. Ответь на 4 коротких вопроса, и я подготовлю хук, текст на экран и запуск сборки.",
+              },
             },
           ]}
         />
       </LangProvider>,
     );
 
-    expect(screen.queryByTestId("oki-compact-scroll-header")).not.toBeInTheDocument();
+    const feed = await screen.findByTestId("assistant-feed");
+    const compactHeader = screen.getByTestId("oki-compact-scroll-header");
+    const compactPill = screen.getByTestId("oki-compact-scroll-pill");
+
+    expect(compactHeader).toHaveAttribute("data-visible", "true");
+    expect(compactHeader).toHaveAttribute("aria-hidden", "false");
+    expect(compactHeader.className).toContain("px-16");
+    expect(compactHeader.className).toContain("bg-transparent");
+    expect(compactHeader.className).not.toContain("bg-background");
+    expect(compactHeader.className).not.toContain("border-b");
+    expect(compactPill).toHaveTextContent("OKI");
+    expect(compactPill).toHaveAttribute("tabindex", "0");
+    expect(compactPill.className).toContain("cabinet-glass");
+    expect(compactPill.className).toContain("cabinet-glass-pill");
+    expect(compactPill.className).toContain("whitespace-nowrap");
+    expect(screen.getByTestId("oki-compact-header-face")).toBeInTheDocument();
+
+    // Лента сообщений имеет верхний отступ, чтобы сообщения не перекрывались капсулой и кнопкой меню
+    expect(feed.className).toContain("pt-[calc(env(safe-area-inset-top,0px)+3.75rem)]");
+    expect(feed.className).toContain("lg:pt-[3.75rem]");
+
+    // Нажатие на капсулу прокручивает диалог наверх
+    const scrollTo = vi.fn();
+    feed.scrollTo = scrollTo;
+    fireEvent.click(compactPill);
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "smooth" });
   });
 });
