@@ -640,7 +640,7 @@ export function AssistantChat({
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(recalc) : null;
     ro?.observe(el);
     Array.from(el.children).forEach((c) => ro?.observe(c));
-    const mo = typeof MutationObserver !== "undefined" ? new MutationObserver(recalc) : null;
+    const mo = typeof MutationObserver !== "undefined" ? new MutationObserver(() => { Array.from(el.children).forEach((c) => ro?.observe(c)); recalc(); }) : null;
     mo?.observe(el, { childList: true, subtree: true });
     window.addEventListener("resize", recalc);
     window.visualViewport?.addEventListener("resize", recalc);
@@ -650,7 +650,10 @@ export function AssistantChat({
       window.removeEventListener("resize", recalc);
       window.visualViewport?.removeEventListener("resize", recalc);
     };
-  });
+    // Один раз на монтирование: без массива зависимостей наблюдатели пересоздавались на каждый рендер,
+    // а каждый новый ResizeObserver сразу вызывал recalc -> setState -> рендер -> снова (лишние кадры во время прокрутки).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const scrollToEnd = () => {
     const el = feedRef.current;
     if (!el) return;
@@ -1967,6 +1970,23 @@ export function AssistantChat({
           </button>
         </div>
       )}
+      {/* Затухание краёв ленты: слои не ловят касания и не трогают сам скролл-контейнер. */}
+      <div
+        aria-hidden="true"
+        data-testid="assistant-feed-fade-top"
+        className={cn(
+          "pointer-events-none absolute inset-x-0 top-0 z-[5] h-12 bg-gradient-to-b from-background to-transparent transition-opacity duration-150",
+          compactHeaderVisible ? "opacity-100" : "opacity-0",
+        )}
+      />
+      <div
+        aria-hidden="true"
+        data-testid="assistant-feed-fade-bottom"
+        className={cn(
+          "pointer-events-none absolute inset-x-0 bottom-0 z-[5] h-4 bg-gradient-to-t from-background to-transparent transition-opacity duration-150 sm:hidden",
+          focusedStart && !booting && showTemplatesScrollHint ? "opacity-100" : "opacity-0",
+        )}
+      />
       <div
         ref={feedRef}
         onScroll={onFeedScroll}
@@ -1976,13 +1996,8 @@ export function AssistantChat({
           empty ? "px-0 pt-0" : "px-4 pt-[calc(env(safe-area-inset-top,0px)+3.75rem)] lg:pt-[3.75rem]",
           // Пустой чат: стартовый блок занимает ровно высоту окна (cqh), приглашения OKI уходят ниже и не сдвигают его.
           empty && "[container-type:size]",
-          // Плавное затухание краёв ленты без верхней и нижней полос.
-          focusedStart && compactHeaderVisible && showTemplatesScrollHint &&
-            "max-sm:[mask-image:linear-gradient(to_bottom,transparent_0px,#000_48px,#000_calc(100%_-_16px),transparent)] max-sm:[-webkit-mask-image:linear-gradient(to_bottom,transparent_0px,#000_48px,#000_calc(100%_-_16px),transparent)]",
-          focusedStart && !booting && !compactHeaderVisible && showTemplatesScrollHint &&
-            "max-sm:[mask-image:linear-gradient(to_bottom,#000_calc(100%_-_16px),transparent)] max-sm:[-webkit-mask-image:linear-gradient(to_bottom,#000_calc(100%_-_16px),transparent)]",
-          compactHeaderVisible && !(focusedStart && showTemplatesScrollHint) &&
-            "[mask-image:linear-gradient(to_bottom,transparent_0px,#000_52px,#000)] [-webkit-mask-image:linear-gradient(to_bottom,transparent_0px,#000_52px,#000)]",
+          // Затухание краёв - отдельными слоями поверх ленты (ниже), а не mask-image на самой ленте:
+          // смена mask-image на прокручиваемом блоке посреди инерции в iOS Safari обрывает прокрутку (стопор у шаблонов).
         )}
         aria-live="polite"
       >
@@ -1999,11 +2014,13 @@ export function AssistantChat({
               aria-labelledby="assistant-focused-start-title"
               data-testid="assistant-focused-start"
               className={cn(
-                "mx-auto flex w-full min-w-0 max-w-[740px] flex-col items-center px-4 text-center sm:px-6",
-                capabilitiesOpen ? "gap-3 pb-5 pt-6 sm:pt-8" : "gap-3.5 pb-6 pt-6 sm:pt-8",
+                "relative isolate mx-auto flex w-full min-w-0 max-w-[740px] flex-col items-center px-4 text-center sm:px-6",
+                capabilitiesOpen ? "gap-3 pb-5 pt-6 sm:pt-8" : "gap-3.5 pb-6 pt-[max(1.5rem,16svh)] sm:pt-8",
               )}
               style={okiVoiceOpen ? { paddingTop: "max(2rem, var(--oki-bar-space, 0px))" } : undefined}
             >
+              {/* Мягкий монохромный свет сверху за приветствием и полем ввода: только фон, касания не ловит. */}
+              <div aria-hidden="true" data-testid="assistant-start-glow" className="oki-start-glow pointer-events-none absolute inset-x-0 top-0 -z-10" />
               <h1
                 ref={startTitleRef}
                 id="assistant-focused-start-title"
