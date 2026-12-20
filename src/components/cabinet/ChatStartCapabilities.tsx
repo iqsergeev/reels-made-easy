@@ -145,7 +145,7 @@ export function ChatStartCapabilities({
                           ? onOpenCapability(tool.route)
                           : onOpenSection?.(tool.fallback)
                       }
-                      className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-border px-3 text-left font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:text-muted-foreground"
+                      className="chat-glass-chip inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-left font-medium hover:bg-[var(--glass-fill-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:text-muted-foreground"
                     >
                       {locked && <Lock className="size-3" aria-hidden="true" />}
                       {tool.label}

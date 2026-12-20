@@ -49,7 +49,7 @@ export function OkiFreeStart({
       </div>
       <p className="text-[13px] leading-relaxed text-muted-foreground">{OKI_FREE_START_COPY.tools}</p>
       <p
-        className="inline-flex rounded-full bg-[var(--pill)] px-3 py-1 text-[13px] font-medium text-foreground"
+        className="chat-glass-chip inline-flex rounded-full px-3 py-1 text-[13px] font-medium text-foreground"
         data-testid="oki-free-remaining"
       >
         {remainingBackingsLabel(remaining)}
