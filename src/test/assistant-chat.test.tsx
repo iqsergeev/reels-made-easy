@@ -840,3 +840,49 @@ describe("typed small talk when the request cannot reach the server", () => {
     expect(screen.getByTestId("assistant-chat").textContent).not.toMatch(/Медиаплан|ближайшая публикация/iu);
   });
 });
+
+describe("повтор после обрыва связи не дублирует сообщение пользователя", () => {
+  it("кнопка «Попробовать ещё раз» перезапускает тот же turn на месте, без второго пузыря сводки", async () => {
+    const summary = [
+      "Сценарий: Карусель в Instagram",
+      "- Какой формат карусели делаем? Список ошибок",
+      "- Сколько слайдов делаем? 7-9 слайдов (глубокий разбор)",
+      "- Какой визуальный стиль ближе? Светлая редакционная вёрстка",
+      "- Что ставим на последний слайд? Напиши кодовое слово",
+    ].join("\n");
+    ask
+      .mockRejectedValueOnce(new Error("502 Bad Gateway"))
+      .mockResolvedValueOnce({ ok: true, answer: { kind: "text", text: "Готово, вот структура карусели." } });
+
+    wrap({ initialTurns: [] });
+    fireEvent.change(await screen.findByTestId("assistant-input"), { target: { value: summary } });
+    fireEvent.click(screen.getByTestId("assistant-send"));
+
+    expect(await screen.findByText(/Связь оборвалась/u)).toBeInTheDocument();
+    expect(screen.getAllByText(/Сценарий: Карусель в Instagram/u)).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Попробовать ещё раз" }));
+
+    expect(await screen.findByText("Готово, вот структура карусели.")).toBeInTheDocument();
+    expect(screen.getAllByText(/Сценарий: Карусель в Instagram/u)).toHaveLength(1);
+    expect(screen.queryByText(/Связь оборвалась/u)).not.toBeInTheDocument();
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(ask.mock.calls[1]?.[0]?.data?.turn?.id).toBe(ask.mock.calls[0]?.[0]?.data?.turn?.id);
+  });
+
+  it("повтор для turn без ответа (после обрыва) также обновляет существующий turn без дубля", async () => {
+    const summary = "Сценарий: Карусель в Instagram\n- Список ошибок";
+    ask.mockResolvedValueOnce({ ok: true, answer: { kind: "text", text: "Ответ после повтора." } });
+
+    wrap({ initialTurns: [{ id: "lost-turn-1", at: 1700000000000, user: summary }] });
+    expect(await screen.findByText(/Связь оборвалась/u)).toBeInTheDocument();
+    expect(screen.getAllByText(/Сценарий: Карусель в Instagram/u)).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Попробовать ещё раз" }));
+
+    expect(await screen.findByText("Ответ после повтора.")).toBeInTheDocument();
+    expect(screen.getAllByText(/Сценарий: Карусель в Instagram/u)).toHaveLength(1);
+    expect(ask).toHaveBeenCalledOnce();
+    expect(ask.mock.calls[0]?.[0]?.data?.turn?.id).toBe("lost-turn-1");
+  });
+});

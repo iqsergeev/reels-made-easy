@@ -96,7 +96,8 @@ describe("OkiChatList: отображение, открытие и удален�
     expect(openConv).not.toHaveBeenCalled();
 
     // Удаление видео-чата через диалог подтверждения
-    fireEvent.click(screen.getAllByTestId("oki-chat-delete")[0]!);
+    fireEvent.click(screen.getAllByTestId("oki-chat-actions")[0]!);
+    fireEvent.click(await screen.findByTestId("oki-chat-delete"));
     fireEvent.click(await screen.findByTestId("oki-chat-delete-yes"));
     await waitFor(() => expect(delConv).toHaveBeenCalledWith({ data: { id: videoId } }));
     await waitFor(() => expect(onDeletedVideoChat).toHaveBeenCalledWith(videoId));

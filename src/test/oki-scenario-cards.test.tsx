@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const askCabinetHelpMock = vi.fn(async (..._args: unknown[]) => ({ ok: true, answer: { kind: "text", text: "Принял, готовлю результат." } }));
 
@@ -69,7 +69,7 @@ describe("Карточки-сценарии нового чата OKI", () => {
     expect(brief).not.toMatch(/[—–]/);
   });
 
-  it("в новом чате OKI показывает карточки, фильтрует категории и ведёт пошагово после клика", () => {
+  it("в новом чате OKI показывает карточки, фильтрует категории и ведёт пошагово после клика", async () => {
     render(
       <LangProvider initialLang="ru" initialSource="saved">
         <AssistantChat initialTurns={[]} />
@@ -84,12 +84,31 @@ describe("Карточки-сценарии нового чата OKI", () => {
     expect(first.querySelector('[data-testid="oki-scenario-card-subtitle"]')).toHaveTextContent("Готовый Reels: фоновое видео, хук и субтитры");
     expect(first.querySelector('[data-testid="oki-scenario-card-steps"]')).toHaveTextContent("4 шага");
     expect(screen.getByTestId("oki-scenario-card-hooks-30")).toHaveTextContent("3 шага");
-    expect(first.querySelector("svg, img")).toBeNull();
-    // Компактная прозрачная стеклянная шапка OKI поверх ленты и компактное поле ввода
-    const header = screen.getByTestId("assistant-header");
-    expect(header.className).toContain("absolute");
-    expect(screen.getByTestId("assistant-pill").className).toContain("cabinet-glass");
-    expect(screen.getByTestId("assistant-pill").className).toContain("w-fit");
+    expect(first.querySelector("img")).toBeNull();
+    // Анимация при наведении и призыв «Начать» со стрелкой
+    expect(first.className).toContain("group");
+    expect(first.className).toContain("hover:-translate-y-0.5");
+    expect(first.className).toContain("hover:border-foreground/40");
+    expect(first.className).toContain("hover:bg-muted/40");
+    expect(first.className).toContain("hover:shadow-md");
+    expect(first.className).toContain("active:scale-[0.99]");
+    const cta = first.querySelector('[data-testid="oki-scenario-card-cta"]');
+    expect(cta).not.toBeNull();
+    expect(cta).toHaveTextContent("Начать");
+    const ctaArrow = cta?.querySelector("svg");
+    expect(ctaArrow).not.toBeNull();
+    expect(ctaArrow?.getAttribute("class") ?? "").toContain("group-hover:translate-x-0.5");
+    // Все 12 карточек показывают призыв «Начать» и остаются без картинок
+    const allCards = screen.getByTestId("oki-scenario-grid").querySelectorAll("button");
+    expect(allCards).toHaveLength(12);
+    for (const btn of allCards) {
+      expect(btn.querySelector("img")).toBeNull();
+      expect(btn.querySelector('[data-testid="oki-scenario-card-cta"]')).toHaveTextContent("Начать");
+    }
+    // Верхняя полоска OKI убрана: нет капсулы OKI и статуса подписки
+    expect(screen.queryByTestId("assistant-header")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("assistant-pill")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("oki-chat-subscription")).not.toBeInTheDocument();
     const textarea = screen.getByRole("textbox");
     expect(textarea).toHaveAttribute("rows", "2");
 
@@ -121,8 +140,20 @@ describe("Карточки-сценарии нового чата OKI", () => {
     expect(screen.getByTestId("oki-scenario-review")).toBeVisible();
     expect(screen.getByText("Ночная улица в дождь")).toBeVisible();
 
+    // Поле ввода в активном чате компактнее (max-w-[600px], не 760px)
+    const composerInner = screen.getByTestId("assistant-composer-inner");
+    expect(composerInner.className).toContain("max-w-[600px]");
+    expect(composerInner.className).not.toContain("max-w-[760px]");
+
     // Отправляем собранные ответы в OKI
     fireEvent.click(screen.getByTestId("oki-scenario-submit"));
     expect(screen.queryByTestId("oki-scenario-flow")).not.toBeInTheDocument();
+
+    // После ответа OKI на завершённый сценарий лишние кнопки-подсказки не появляются
+    await waitFor(() => expect(screen.getByText("Принял, готовлю результат.")).toBeVisible());
+    expect(screen.queryByTestId("oki-next-steps")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Сделать ещё вариант" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Сделать карусель" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Подключить аккаунт" })).not.toBeInTheDocument();
   });
 });

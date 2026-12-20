@@ -143,9 +143,9 @@ it("новый человек: в «Готовом контенте» есть �
       </LangProvider>,
     );
     const box = await screen.findByTestId("content-ready-empty");
-    expect(box).toHaveTextContent("Тут появится твой готовый контент. Создай первый ролик во вкладке «Контент-завод».");
-    expect(box.textContent).not.toMatch(/—|тариф/i);
-    fireEvent.click(within(box).getByRole("button", { name: "Перейти в «Контент-завод»" }));
+    expect(box).toHaveTextContent("Тут появится твой готовый контент. Создай первый ролик в новом чате с OKI.");
+    expect(box.textContent).not.toMatch(/—|тариф|контент-завод/i);
+    fireEvent.click(within(box).getByRole("button", { name: "Открыть новый чат" }));
     expect(onOpenProduction).toHaveBeenCalledTimes(1);
     // В «Картинках» и «Скрытых» заглушки «Готового контента» нет.
     fireEvent.click(screen.getByRole("tab", { name: new RegExp(ru.myContent.filters.images) }));

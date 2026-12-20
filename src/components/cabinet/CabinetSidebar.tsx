@@ -5,7 +5,6 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
 import { isChatDoc } from "@/lib/visual-viewport";
 import { sheetCloseFocusClass } from "@/components/cabinet/sheet-close";
-import { OkiChatHeader } from "@/components/cabinet/OkiChatHeader";
 
 /**
  * Куда вернуть прокрутку окна, пока открыта телефонная шторка.
@@ -439,8 +438,10 @@ export function CabinetSidebar({
         data-testid="cabinet-mobile-header"
         data-oki-chat={okiChatHeader ? "true" : undefined}
         className={cn(
-          "sticky top-0 z-40 flex shrink-0 items-center gap-2 bg-transparent px-3 pt-[env(safe-area-inset-top)] lg:hidden",
-          okiChatHeader ? "relative min-h-[4.75rem] border-b-0" : "min-h-14 border-b-0",
+          "z-40 flex items-center gap-2 bg-transparent px-3 lg:hidden",
+          okiChatHeader
+            ? "pointer-events-none absolute left-0 top-0 border-b-0 pt-[calc(env(safe-area-inset-top)+0.5rem)]"
+            : "sticky top-0 min-h-14 shrink-0 border-b-0 pt-[env(safe-area-inset-top)]",
         )}
       >
         <button
@@ -450,7 +451,7 @@ export function CabinetSidebar({
           aria-label={t.nav.openMenu}
           aria-expanded={drawer}
           data-testid="drawer-open"
-          className="cabinet-glass cabinet-glass-circle relative z-10 inline-flex size-10 cursor-pointer items-center justify-center text-foreground transition-colors hover:bg-[var(--glass-fill-strong)]"
+          className="cabinet-glass cabinet-glass-circle pointer-events-auto relative z-10 inline-flex size-10 cursor-pointer items-center justify-center text-foreground transition-colors hover:bg-[var(--glass-fill-strong)]"
         >
           <Menu className="size-5" aria-hidden="true" />
           {items.some((it) => it.busy) ? (
@@ -461,15 +462,7 @@ export function CabinetSidebar({
             />
           ) : null}
         </button>
-        {okiChatHeader ? (
-          <>
-            <OkiChatHeader
-              subscriptionLabel={okiChatHeader.subscriptionLabel}
-              className="pointer-events-none absolute inset-x-12 top-[calc(env(safe-area-inset-top)+0.45rem)]"
-            />
-            <span className="ml-auto size-10 shrink-0" aria-hidden="true" />
-          </>
-        ) : (
+        {okiChatHeader ? null : (
           <>
             <div className="cabinet-glass cabinet-glass-pill inline-flex h-10 min-w-0 items-center px-3" data-testid="header-brand-pill">
               {brand("header")}

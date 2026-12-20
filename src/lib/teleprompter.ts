@@ -94,3 +94,118 @@ export function computeCreditsOffset(
   const tailStep = lastHeight > 0 ? lastHeight + 20 : step;
   return Math.max(0, startY + tailStep * Math.min(1, frac));
 }
+
+export type ParsedYappingReply = {
+  openings: string[];
+  script: string;
+};
+
+function stripInlineMarkdown(line: string): string {
+  return line
+    .replace(/^#{1,6}\s+/u, "")
+    .replace(/\*\*([^*]+)\*\*/gu, "$1")
+    .replace(/__([^_]+)__/gu, "$1")
+    .replace(/^[*_]+|[*_]+$/gu, "")
+    .trim();
+}
+
+function stripOpeningPrefix(line: string): string {
+  const cleaned = stripInlineMarkdown(line)
+    .replace(/^(?:\d+[.)]\s+|[-–—•*]\s+)/u, "")
+    .trim();
+  if (
+    (cleaned.startsWith("«") && cleaned.endsWith("»")) ||
+    (cleaned.startsWith('"') && cleaned.endsWith('"'))
+  ) {
+    return cleaned.slice(1, -1).trim();
+  }
+  return cleaned;
+}
+
+const OPENINGS_HEADER_RE =
+  /(?:вариант\S*\s+перв\S*\s+фраз|перв\S*\s+фраз|хук\S*\s+для\s+старта|opening\s+line|first\s+line)/iu;
+const SCRIPT_HEADER_RE =
+  /(?:текст\s+для\s+(?:теле)?суфл|текст\s+для\s+озвуч|разговорн\S*\s+текст|сценарий\s+для\s+(?:теле)?суфл|teleprompter\s+script|spoken\s+script)/iu;
+const LIST_ITEM_RE = /^(?:\d+[.)]\s+|[-–—•*]\s+)/u;
+
+/** Извлекает 3 варианта первой фразы и текст для телесуфлёра из ответа OKI на сценарий «Яппинг». */
+export function parseYappingTeleprompterReply(rawText: string): ParsedYappingReply {
+  const sanitized = rawText
+    .replace(/\[\[oki-next:[^\]]*\]\]/giu, "")
+    .replace(/\r\n/g, "\n")
+    .trim();
+  if (!sanitized) return { openings: [], script: "" };
+
+  const lines = sanitized.split("\n");
+  let section: "none" | "openings" | "script" = "none";
+  const openings: string[] = [];
+  const scriptLines: string[] = [];
+  const fallbackLines: string[] = [];
+  let sawBlankInOpenings = false;
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) {
+      if (section === "openings" && openings.length > 0) sawBlankInOpenings = true;
+      continue;
+    }
+
+    const headingCandidate = stripInlineMarkdown(trimmed).replace(/:+$/u, "").trim();
+    const isShortHeading = headingCandidate.length <= 90;
+
+    if (isShortHeading && OPENINGS_HEADER_RE.test(headingCandidate) && !LIST_ITEM_RE.test(trimmed)) {
+      section = "openings";
+      sawBlankInOpenings = false;
+      continue;
+    }
+    if (isShortHeading && SCRIPT_HEADER_RE.test(headingCandidate) && !LIST_ITEM_RE.test(trimmed)) {
+      section = "script";
+      sawBlankInOpenings = false;
+      continue;
+    }
+
+    if (section === "openings") {
+      if (sawBlankInOpenings && !LIST_ITEM_RE.test(trimmed) && openings.length >= 2) {
+        section = "script";
+        const cleaned = stripInlineMarkdown(trimmed);
+        if (cleaned) scriptLines.push(cleaned);
+        continue;
+      }
+      if (LIST_ITEM_RE.test(trimmed) || openings.length < 3) {
+        const item = stripOpeningPrefix(trimmed);
+        if (item && speechWords(item) > 0 && openings.length < 5) {
+          openings.push(item);
+        }
+      } else {
+        section = "script";
+        const cleaned = stripInlineMarkdown(trimmed);
+        if (cleaned) scriptLines.push(cleaned);
+      }
+      continue;
+    }
+
+    const cleaned = stripInlineMarkdown(trimmed);
+    if (!cleaned) continue;
+    if (section === "script") {
+      scriptLines.push(cleaned);
+    } else {
+      fallbackLines.push(cleaned);
+    }
+  }
+
+  const script = (scriptLines.length > 0 ? scriptLines : fallbackLines).join("\n").trim();
+  if (!script && openings.length > 0) {
+    return { openings: [], script: openings.join("\n") };
+  }
+  return { openings, script };
+}
+
+/** Склеивает выбранную первую фразу с основным текстом для телесуфлёра без дублирования. */
+export function combineOpeningAndScript(script: string, opening?: string | null): string {
+  const cleanScript = script.trim();
+  const cleanOpening = (opening ?? "").trim();
+  if (!cleanOpening) return cleanScript;
+  if (!cleanScript) return cleanOpening;
+  if (cleanScript.toLowerCase().startsWith(cleanOpening.toLowerCase())) return cleanScript;
+  return cleanOpening + "\n" + cleanScript;
+}

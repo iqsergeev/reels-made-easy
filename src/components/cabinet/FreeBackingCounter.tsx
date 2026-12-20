@@ -31,7 +31,7 @@ export function BasicUpgradeHint() {
       className="mt-3 rounded-xl border border-border bg-[var(--pill)] px-3 py-2 text-[13px] leading-snug text-foreground"
       data-testid="basic-upgrade-hint"
     >
-      В полном пакете за 4 990 ₽ открываются остальные форматы «Контент-завода»: картинки, карусели, видео с нейросетями и экспертные ролики.
+      В полном пакете за 4 990 ₽ открываются остальные форматы создания в чате OKI: картинки, карусели, видео с нейросетями и экспертные ролики.
     </p>
   );
 }

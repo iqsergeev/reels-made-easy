@@ -1,3 +1,4 @@
+import { isScenarioAnswersBrief } from "./oki-scenario-cards";
 /**
  * Мягкая продажа платной версии от OKI (1.237).
  * Идея: человек сам должен спросить, как получить подписку. Поэтому OKI:
@@ -99,12 +100,18 @@ export function salesBriefRu(): string {
 
 /** Вопрос про платную версию, подписку, цену или «как получить». */
 export function isPlanQuestion(text: string): boolean {
+  if (isScenarioAnswersBrief(text)) return false;
   const t = text.toLowerCase();
   const asks =
     /платн(ая|ой|ую|ом|ые|ых|ого)(?!\p{L})|подписк|тариф|премиум|premium|(?<!\p{L})про[- ]верси|сколько (это )?стоит|стоимост|(?<!\p{L})цен[аыуе](?!\p{L})|что входит|что откроется|за что (надо |нужно )?плат|зачем (мне )?плат|как (получить|купить|оформить|открыть) (полн|платн|доступ)|(paid|premium) (plan|version)|subscription|pricing|how much/u.test(
       t,
     );
-  return asks && !/подписчик|подписаться на (меня|канал|аккаунт)/u.test(t);
+  return (
+    asks &&
+    !/подписчик|подписаться на (меня|канал|аккаунт)|подписк[ауеи]\s+на\s+(профиль|продолжение|меня|канал|аккаунт|блог)/u.test(
+      t,
+    )
+  );
 }
 
 /** Слова давления и выдуманные обещания: ответ с ними не отдаём, берём честный запасной текст. */
@@ -209,9 +216,9 @@ export function salesTeaser(point: SalesPoint, c: SalesContext, lang: Lang = "ru
 
 export function salesDetails(c: SalesContext, lang: Lang = "ru"): string {
   if (lang === "en")
-    return `Free: 5 backing clips from your own videos with hooks. Basic (${OKI_PRICE} a month): auto backings and Yapping. Full access (${LAUNCH_SUBSCRIPTION_RUB.full} a month): neural tools, autopilot and auto placement.`;
-  const example = c.hook ? ` Например, «${c.hook}» можно использовать в ролике из своей подложки.` : "";
-  return `Бесплатно - 5 подложек из своих видео с хуками. База знаний о тебе, профиль и сценарии бесплатны и остаются с тобой. «Базовый» (${OKI_PRICE} в месяц): автоподложки и Яппинг. «Полный доступ» (${LAUNCH_SUBSCRIPTION_RUB.full} в месяц): нейросети, автопилот и авторазмещение.${example}`;
+    return `Free: 5 backing clips, profile & scripts. Basic (${OKI_PRICE}/mo): auto backings & Yapping. Full access (${LAUNCH_SUBSCRIPTION_RUB.full}/mo): neural tools, autopilot & auto placement.`;
+  const example = c.hook ? ` Хук «${c.hook}» можно взять в ролик.` : "";
+  return `Бесплатно: 5 подложек, база знаний и сценарии. «Базовый» (${OKI_PRICE}/мес): автоподложки и Яппинг. «Полный доступ» (${LAUNCH_SUBSCRIPTION_RUB.full}/мес): нейросети, автопилот и авторазмещение.${example}`;
 }
 
 export function salesLater(lang: Lang = "ru"): string {

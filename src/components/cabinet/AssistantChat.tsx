@@ -72,8 +72,6 @@ import {
   resolveChatAccount,
   type ChatAccount,
 } from "@/lib/chat-account";
-import { OkiChatHeader } from "./OkiChatHeader";
-import { formatSubscriptionEnd } from "./SubscriptionStatus";
 import {
   OkiSpeakButton,
   useOkiVoiceCallState,
@@ -127,9 +125,18 @@ import { useLang } from "@/lib/i18n";
 import type { CapabilityRoute } from "@/lib/capabilities";
 import { OkiPodlozhkaFlow, OkiRestoredPodlozhka, type PodlozhkaApi, type PodlozhkaVideo } from "./OkiPodlozhkaFlow";
 import { hookTopic, type WorkshopDraftFocus } from "@/lib/podlozhka-project";
-import type { OkiScenarioCard } from "@/lib/oki-scenario-cards";
+import { OKI_SCENARIO_CARDS, parseScenarioBriefCard, type OkiScenarioCard } from "@/lib/oki-scenario-cards";
+import { parseYappingTeleprompterReply } from "@/lib/teleprompter";
+import { ScenarioReaderButton } from "./ScenarioReaderButton";
 import { OkiScenarioCards } from "./OkiScenarioCards";
 import { OkiScenarioFlowCard } from "./OkiScenarioFlowCard";
+import { OkiChatTemplates } from "./OkiChatTemplates";
+import type { HubTemplateKind, ProductionTemplatePick } from "./ProductionTemplateHub";
+import {
+  OKI_TEMPLATE_SCENARIO_ID,
+  buildOkiFromScratchPrompt,
+  buildOkiTemplatePrompt,
+} from "@/lib/oki-template-prompt";
 
 
 function readSince(): number {
@@ -328,6 +335,10 @@ function resizeComposerInput(el: HTMLTextAreaElement | null, max = 128) {
   el.style.height = `${Math.min(el.scrollHeight, max)}px`;
 }
 
+function isScenarioTurn(turn: { scenarioTitle?: string; user: string }): boolean {
+  return Boolean(turn.scenarioTitle) || /^\s*Сценарий:\s/i.test(turn.user);
+}
+
 export function AssistantChat({
   onOpenSection,
   onOpenCapability,
@@ -373,10 +384,6 @@ export function AssistantChat({
   const t = useT();
   const { lang } = useLang();
   const A = t.assistantChat;
-  const subscriptionLabel =
-    plan === "active"
-      ? t.subStatus.active(formatSubscriptionEnd(subscriptionExpiresAt))
-      : t.subStatus.none;
   /** «Пройти распаковку» прямо в чате: те же вопросы и сохранение, что в разделе «Распаковка». */
   const unpack = useChatUnpack(lang === "en" ? "en" : "ru");
   const [allTurns, setTurns] = useState<AssistantTurn[]>(initialTurns ?? []);
@@ -417,6 +424,22 @@ export function AssistantChat({
         answer: { kind: "text", text: card.introReply },
       },
     ]);
+  };
+  const handleUseChatTemplate = (pick: ProductionTemplatePick) => {
+    setFocusedReply(null);
+    setActiveScenario(null);
+    send(buildOkiTemplatePrompt(pick, lang === "en" ? "en" : "ru"));
+  };
+  const handleCreateTemplateFromScratch = (kind: HubTemplateKind) => {
+    const scenarioId = OKI_TEMPLATE_SCENARIO_ID[kind];
+    const card = scenarioId ? OKI_SCENARIO_CARDS.find((c) => c.id === scenarioId) : undefined;
+    if (card) {
+      startScenarioCard(card);
+      return;
+    }
+    setFocusedReply(null);
+    setActiveScenario(null);
+    send(buildOkiFromScratchPrompt(kind, lang === "en" ? "en" : "ru"));
   };
   const focusedReplyRef = useRef<HTMLDivElement>(null);
   const focusedCapabilitiesButtonRef = useRef<HTMLButtonElement>(null);
@@ -852,7 +875,7 @@ export function AssistantChat({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [firstRun, turns.length]);
 
-  const send = (value?: string) => {
+  const send = (value?: string, replaceTurnId?: string) => {
     const typed = (value ?? text).trim();
     if (funnelAsk && typed && value === undefined) {
       setText("");
@@ -894,7 +917,7 @@ export function AssistantChat({
       setAttachments([]);
     }
     // Идёт распаковка в чате: сообщение - ответ на вопрос OKI, а не вопрос помощнику.
-    if (unpack.canAnswer && own.length === 0 && !smallTalk && !startInChatAnswer(v) && !readProductHookDraft(v)) {
+    if (!replaceTurnId && unpack.canAnswer && own.length === 0 && !smallTalk && !startInChatAnswer(v) && !readProductHookDraft(v)) {
       unpack.submit(v);
       return;
     }
@@ -906,7 +929,7 @@ export function AssistantChat({
     const publicHandle =
       own.length === 0 && (/^@/.test(typed) || /instagram\.com\//i.test(typed)) ? parseInstagramHandle(typed) : null;
     const typedHandle = waitingHandle && !publicHandle ? parseInstagramHandle(typed) : null;
-    if (typedHandle && activeAccountRef.current?.platform === "instagram" && own.length === 0) {
+    if (!replaceTurnId && typedHandle && activeAccountRef.current?.platform === "instagram" && own.length === 0) {
       if (value === undefined) {
         setText("");
         setAttachments([]);
@@ -914,8 +937,9 @@ export function AssistantChat({
       runChatAnalysisRef.current();
       return;
     }
-    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const at = Date.now();
+    const replacing = replaceTurnId ? turns.find((x) => x.id === replaceTurnId) : undefined;
+    const id = replacing ? replacing.id : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const at = replacing?.at ?? Date.now();
     sendLockRef.current = true;
     const video = own.find((a) => a.kind === "video");
     if (video) {
@@ -932,7 +956,11 @@ export function AssistantChat({
       return;
     }
     stickToEndRef.current = true;
-    setTurns((cur) => [...cur, { id, at, user: v, pending: true }]);
+    setTurns((cur) =>
+      replacing && cur.some((x) => x.id === id)
+        ? cur.map((x) => (x.id === id ? { id, at, user: v, pending: true } : x))
+        : [...cur, { id, at, user: v, pending: true }],
+    );
     setWaitingTurnId(id);
     setBusy(true);
     const finish = (answer: HelpAnswer) =>
@@ -1486,14 +1514,14 @@ export function AssistantChat({
     "aria-label": A.placeholder,
   };
   const textareaClass =
-    "block max-h-32 min-h-7 w-full min-w-0 resize-none overflow-y-auto bg-transparent px-2 py-0.5 text-[16px] leading-normal text-foreground outline-none placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted-foreground";
+    "block max-h-32 min-h-6 w-full min-w-0 resize-none overflow-y-auto bg-transparent px-1.5 py-0.5 text-[16px] leading-snug text-foreground outline-none placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted-foreground";
 
   const composer = (start: boolean) => (
     <form
       data-testid={start ? "assistant-start-form" : undefined}
       className={cn(
         "chat-capsule relative flex min-w-0 flex-wrap items-end gap-1 text-left",
-        start ? "chat-input-card min-h-[68px] w-full p-2.5" : "min-h-[52px] items-center p-1.5",
+        start ? "chat-input-card min-h-[56px] w-full px-2 py-1.5" : "min-h-[42px] items-center px-1.5 py-0.5",
         start && focusedStart && "focus-within:ring-2 focus-within:ring-ring/40",
       )}
       onSubmit={(e) => {
@@ -1510,12 +1538,12 @@ export function AssistantChat({
           holdMs={8000}
         >
           {(animatedPlaceholder) => (
-            <div className="relative w-full min-w-0 basis-full px-2 pb-1 pt-1.5">
+            <div className="relative w-full min-w-0 basis-full px-2 pb-0.5 pt-1">
               <textarea
                 {...textareaProps}
                 placeholder={animatedPlaceholder !== null ? "" : startPlaceholder}
                 rows={2}
-                className={cn(textareaClass, "min-h-[2.75rem] px-1 sm:min-h-[3rem]", focusedStart && "text-[15px]")}
+                className={cn(textareaClass, "min-h-[2.25rem] px-1 sm:min-h-[2.5rem]", focusedStart && "text-[15px]")}
               />
               <CharCounter length={text.length} className="absolute right-2 top-0" />
               {animatedPlaceholder !== null && (
@@ -1545,6 +1573,7 @@ export function AssistantChat({
         onInsert={insertLine}
         onAttach={(item) => setAttachments((cur) => [...cur, item])}
         onUploadingChange={setUploadingAttachment}
+        buttonClassName="chat-round-btn !size-9"
         testId={start ? "assistant-start-plus" : "assistant-plus"}
       />
       {start && <div className="min-w-0 flex-1" aria-hidden="true" />}
@@ -1572,7 +1601,7 @@ export function AssistantChat({
           disabled={busy}
           locked={plan === "demo" && !canOkiVoice({ active: false, admin })}
           lockHint={okiVoiceLockHint(lang === "en" ? "en" : "ru")}
-          className={cn("chat-icon-btn !bg-transparent", start ? "!size-11" : "!size-10")}
+          className="chat-icon-btn !bg-transparent !size-9"
         />
         <button
           type="submit"
@@ -1582,10 +1611,10 @@ export function AssistantChat({
           disabled={!hasText || busy || uploadingAttachment || text.length > MAX_LEN}
           className={cn(
             "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full transition-opacity hover:opacity-90 disabled:cursor-not-allowed",
-            start ? "chat-send-grey size-11 disabled:opacity-60" : "chat-send-btn size-10 disabled:opacity-30",
+            start ? "chat-send-grey size-9 disabled:opacity-60" : "chat-send-btn size-9 disabled:opacity-30",
           )}
         >
-          <ArrowUp className="size-5" aria-hidden="true" />
+          <ArrowUp className="size-[18px]" aria-hidden="true" />
         </button>
       </div>
     </form>
@@ -1725,13 +1754,6 @@ export function AssistantChat({
       )}
       data-testid="assistant-chat"
     >
-      {/* На компьютере шапка чата внутри ленты: на телефоне её рисует общая шапка кабинета. */}
-      <div
-        className="pointer-events-none absolute inset-x-0 top-2.5 z-20 flex justify-center px-3"
-        data-testid="assistant-header"
-      >
-        <OkiChatHeader subscriptionLabel={subscriptionLabel} faceState={pillState} hideBrand={focusedStart} testId="assistant-pill" />
-      </div>
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only" data-testid="assistant-working-announcement">
         {turns.some((turn) => turn.pending && !turn.answer && turn.id === waitingTurnId) ? A.working : ""}
       </div>
@@ -1750,7 +1772,7 @@ export function AssistantChat({
         data-testid="assistant-feed"
         className={cn(
           "flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain pb-4",
-          empty ? "px-0 pt-0" : "px-4 pt-14",
+          empty ? "px-0 pt-0" : "px-4 pt-[calc(env(safe-area-inset-top,0px)+3.25rem)] lg:pt-4",
           // Пустой чат: стартовый блок занимает ровно высоту окна (cqh), приглашения OKI уходят ниже и не сдвигают его.
           empty && "[container-type:size]",
         )}
@@ -1770,7 +1792,7 @@ export function AssistantChat({
               data-testid="assistant-focused-start"
               className={cn(
                 "mx-auto flex w-full min-w-0 max-w-[740px] flex-col items-center px-4 text-center sm:px-6",
-                capabilitiesOpen ? "gap-3 pb-5 pt-14 sm:pt-16" : "gap-3.5 pb-6 pt-14 sm:pt-16",
+                capabilitiesOpen ? "gap-3 pb-5 pt-12 sm:pt-10" : "gap-3.5 pb-6 pt-12 sm:pt-10",
               )}
               style={okiVoiceOpen ? { paddingTop: "max(2rem, var(--oki-bar-space, 0px))" } : undefined}
             >
@@ -1822,6 +1844,13 @@ export function AssistantChat({
                 />
               )}
             </section>
+          )}
+          {focusedStart && (
+            <OkiChatTemplates
+              lang={lang === "en" ? "en" : "ru"}
+              onUseTemplate={handleUseChatTemplate}
+              onCreateFromScratch={handleCreateTemplateFromScratch}
+            />
           )}
           {focusedStart && focusedReply === "account" && (
             <div
@@ -2007,6 +2036,21 @@ export function AssistantChat({
                             onOpen={onOpenSection}
                           />
                         </BotBubble>
+                        {turn.answer.kind === "text" &&
+                          !isDailyLimitMessage(turn.answer.text) &&
+                          parseScenarioBriefCard(turn.user)?.id === "yapping" && (() => {
+                            const parsed = parseYappingTeleprompterReply(stripOkiNextMarkup(turn.answer.text));
+                            if (!parsed.script && parsed.openings.length === 0) return null;
+                            return (
+                              <div className="ml-5 pt-0.5" data-testid="oki-yapping-teleprompter-action">
+                                <ScenarioReaderButton
+                                  script={parsed.script}
+                                  openings={parsed.openings}
+                                  className="chat-glass-chip inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border-border bg-transparent px-4 text-sm font-medium text-foreground hover:bg-[var(--glass-fill-strong)] hover:text-foreground"
+                                />
+                              </div>
+                            );
+                          })()}
                         {turn.analysisCheckAccountId && activeAccount?.platform === "instagram" && turn.analysisCheckAccountId === activeAccount.id && (
                           <button
                             type="button"
@@ -2126,9 +2170,9 @@ export function AssistantChat({
                                 : turn.answer.cta === "connect_account"
                                   ? () => onOpenSection?.("socials")
                                   : turn.answer.cta === "retry_help"
-                                    ? () => send(turn.user)
+                                    ? () => send(turn.user, turn.id)
                                     : unpack.open}
-                            disabled={analysisBusy}
+                            disabled={turn.answer.cta === "retry_help" ? busy : analysisBusy}
                             data-testid="oki-guidance-action"
                             className="chat-glass-chip ml-5 inline-flex min-h-9 cursor-pointer items-center rounded-full px-4 text-sm font-medium hover:bg-[var(--glass-fill-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
@@ -2261,14 +2305,14 @@ export function AssistantChat({
                       type="button"
                       data-testid="oki-guidance-action"
                       disabled={busy}
-                      onClick={() => send(turn.user)}
+                      onClick={() => send(turn.user, turn.id)}
                       className="chat-glass-chip ml-5 inline-flex min-h-9 cursor-pointer items-center rounded-full px-4 text-sm font-medium hover:bg-[var(--glass-fill-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {lang === "en" ? "Try again" : "Попробовать ещё раз"}
                     </button>
                   </>
                 )}
-                {turn.answer && lastTurn?.id === turn.id && !nextBusy && recoverySubOpenTurnId !== turn.id && !activeScenario && (
+                {turn.answer && lastTurn?.id === turn.id && !nextBusy && recoverySubOpenTurnId !== turn.id && !activeScenario && !isScenarioTurn(turn) && (
                   <OkiNextStepChips
                     chips={chipsFor(turn.user, lastAnswerText, false, {
                       kind: turn.answer.kind,
@@ -2371,7 +2415,7 @@ export function AssistantChat({
           data-testid="assistant-composer"
           data-dock="bottom"
           className={cn(
-            "relative z-10 shrink-0 overflow-x-visible bg-transparent px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 sm:px-4",
+            "relative z-10 shrink-0 overflow-x-visible bg-transparent px-3 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1 sm:px-4",
           )}
         >
           {scrolledUp && (
@@ -2386,7 +2430,7 @@ export function AssistantChat({
               <ArrowDown className="size-5" aria-hidden="true" />
             </button>
           )}
-          <div className="mx-auto w-full max-w-[760px]">
+          <div className="mx-auto w-full max-w-[600px]" data-testid="assistant-composer-inner">
             {activeScenario ? (
               <OkiScenarioFlowCard
                 key={activeScenario.id}

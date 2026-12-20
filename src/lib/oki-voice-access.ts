@@ -6,8 +6,8 @@ export function canOkiVoice(access: { active: boolean; admin: boolean }): boolea
   return Boolean(access.active || access.admin);
 }
 
-export const OKI_VOICE_LOCK_HINT_RU = "В платной подписке я говорю с тобой голосом";
-export const OKI_VOICE_LOCK_HINT_EN = "With a paid subscription I can talk with you by voice";
+export const OKI_VOICE_LOCK_HINT_RU = "Записывать голосовые можно в платной версии";
+export const OKI_VOICE_LOCK_HINT_EN = "Voice messages can be recorded in the paid plan";
 
 export function okiVoiceLockHint(lang: "ru" | "en" = "ru"): string {
   return lang === "en" ? OKI_VOICE_LOCK_HINT_EN : OKI_VOICE_LOCK_HINT_RU;

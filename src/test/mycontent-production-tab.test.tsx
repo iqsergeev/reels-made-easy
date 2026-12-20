@@ -183,7 +183,7 @@ describe("«Цех» → вкладка «Производство» в «Моё
     const cab = readFileSync("src/routes/_authenticated/cabinet.tsx", "utf8");
     const menu = cab.slice(cab.indexOf("const sidebarItems: SidebarItem[]"), cab.indexOf("const navItems"));
     expect(menu).not.toContain("t.nav.reels");
-    expect(menu).toContain("label: t.myContent.production");
+    expect(menu).not.toContain("label: t.myContent.production");
     expect(menu).toContain("label: t.myContent.readyTab");
     expect(menu).not.toContain("Студия");
     expect(menu).toContain("label: t.nav.trends");
@@ -202,6 +202,6 @@ describe("«Цех» → вкладка «Производство» в «Моё
     expect(cab).toContain('useState<"grid" | "backing" | EditorKind>("grid")');
     expect(cab).toContain('(kind === "backing" || isEditorKind(kind)) && isProductionKindOpen(kind, legacyProductionAccess, yapingAccess)');
     expect(cab).toContain('screen === "start" && isEditorKind(productionView)');
-    expect(cab).toContain('onBrand={loaded && screen !== "onboard" ? () => openProduction() : undefined}');
+    expect(cab).toContain('onBrand={loaded && screen !== "onboard" ? () => openChat() : undefined}');
   });
 });

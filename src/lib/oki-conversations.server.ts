@@ -27,6 +27,7 @@ const TABLE = "oki_conversations";
 /** Все операции с диалогами одного человека идут по очереди: без гонки «Новый чат» + «Новый чат» (дубли диалогов). */
 const lockKey = (userId: string) => "oki-conversations:" + userId;
 const TITLE_MAX = 60;
+export const RENAME_TITLE_MAX = 80;
 
 export type OkiConversationKind = "oki" | "video";
 
@@ -65,6 +66,13 @@ async function adminDb() {
 
 function missing(error: { code?: string | null; message?: string | null } | null | undefined): boolean {
   return isMissingRelation(error) || /oki_conversations/i.test(error?.message ?? "");
+}
+
+/** Нормализация названия при ручном переименовании: схлопываем пробелы, режем до RENAME_TITLE_MAX. Пустое -> "". */
+export function normalizeConversationTitle(raw: string): string {
+  const text = raw.replace(/\s+/g, " ").trim();
+  if (!text) return "";
+  return text.length > RENAME_TITLE_MAX ? text.slice(0, RENAME_TITLE_MAX).trimEnd() : text;
 }
 
 export function conversationTitle(turns: readonly StoredHelpTurn[]): string {
@@ -431,6 +439,44 @@ async function openOkiConversationNow(
   } catch (e) {
     console.error("oki conversation open failed", e instanceof Error ? e.message : "error");
     return { available: false, activeId: null, items: [], opened: false };
+  }
+}
+
+/**
+ * Переименовать свой диалог. Строка ищется и обновляется только по id И user_id.
+ * Пустое название отклоняется; updated_at не трогаем, чтобы чат не прыгал по списку.
+ */
+export function renameOkiConversationFor(
+  userId: string,
+  id: string,
+  rawTitle: string,
+): Promise<OkiConversationsList & { renamed: boolean }> {
+  return withKeyLock(lockKey(userId), () => renameOkiConversationNow(userId, id, rawTitle));
+}
+
+async function renameOkiConversationNow(
+  userId: string,
+  id: string,
+  rawTitle: string,
+): Promise<OkiConversationsList & { renamed: boolean }> {
+  try {
+    const db = await adminDb();
+    const rows = await ensureRows(db, userId);
+    if (rows === null) return { ...toList(null), renamed: false };
+    const title = normalizeConversationTitle(rawTitle);
+    if (!title) return { ...toList(rows), renamed: false };
+    const target = rows.find((r) => r.id === id);
+    if (!target) return { ...toList(rows), renamed: false };
+    const { error } = await db
+      .from(TABLE as never)
+      .update({ title } as never)
+      .eq("id", id)
+      .eq("user_id", userId);
+    if (error) throw new Error(error.message);
+    return { ...toList(await listRows(db, userId)), renamed: true };
+  } catch (e) {
+    console.error("oki conversation rename failed", e instanceof Error ? e.message : "error");
+    return { available: false, activeId: null, items: [], renamed: false };
   }
 }
 
