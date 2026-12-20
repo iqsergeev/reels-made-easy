@@ -793,6 +793,7 @@ export function CarouselViewer({
 }) {
   const [i, setI] = useState(0);
   const n = doc.slides.length;
+  const viewerTouchStart = useRef<{ x: number; y: number } | null>(null);
   const own = useCarouselBackgrounds(bgState ? null : carouselId, doc);
   const { bgs, statuses } = bgState ?? own;
   useEffect(() => {
@@ -876,7 +877,24 @@ export function CarouselViewer({
           </div>
         </aside>
         <section className="order-1 flex min-w-0 flex-1 flex-col items-center justify-center gap-3 bg-muted/60 px-3 pb-3 pt-14 lg:order-2 lg:p-6">
-          <div className="relative w-full max-w-[min(440px,calc((100dvh-260px)*0.8))] max-lg:max-w-[min(340px,100%)]">
+          <div
+            className="relative w-full max-w-[min(440px,calc((100dvh-260px)*0.8))] touch-pan-y max-lg:max-w-[min(340px,100%)]"
+            onTouchStart={(e) => {
+              const t = e.touches[0];
+              viewerTouchStart.current = t ? { x: t.clientX, y: t.clientY } : null;
+            }}
+            onTouchEnd={(e) => {
+              const start = viewerTouchStart.current;
+              viewerTouchStart.current = null;
+              const t = e.changedTouches[0];
+              if (!start || !t) return;
+              const dx = t.clientX - start.x;
+              const dy = t.clientY - start.y;
+              if (Math.abs(dx) < 36 || Math.abs(dx) <= Math.abs(dy)) return;
+              if (dx < 0) setI((x) => Math.min(n - 1, x + 1));
+              else setI((x) => Math.max(0, x - 1));
+            }}
+          >
             <SlideCanvas doc={doc} index={i} scale={0.6} bg={bgs[i]} status={statuses[i]} />
             <button type="button" className={cn(arrow, "-left-2 lg:-left-14")} disabled={i === 0} onClick={() => setI(i - 1)} aria-label="Предыдущий слайд">
               <ChevronLeft className="size-5" aria-hidden="true" />

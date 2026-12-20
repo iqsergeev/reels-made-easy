@@ -1,5 +1,5 @@
 import { Children, useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUpRight, Check, Copy, Play, Sparkles, X } from "lucide-react";
+import { ArrowDown, ArrowUpRight, Check, ChevronLeft, ChevronRight, Copy, Play, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSmoothPingPongAutoScroll } from "@/hooks/use-smooth-ping-pong-auto-scroll";
 import { IMAGE_TEMPLATES, VIDEO_TEMPLATES, type PromptTemplate } from "@/lib/prompt-templates";
@@ -78,6 +78,162 @@ export function CarouselSlidePreview({
           loaded ? "opacity-100" : "opacity-0",
         )}
       />
+    </div>
+  );
+}
+
+
+/** Интерактивный просмотр всех слайдов шаблона карусели: свайп, стрелки, клавиши и точки. */
+function CarouselTemplateSlideViewer({
+  template,
+  lang,
+}: {
+  template: CarouselStyleTemplate;
+  lang: "ru" | "en";
+}) {
+  const en = lang === "en";
+  const slides = template.previewSlides.length > 0 ? template.previewSlides : [template.previewSrc];
+  const total = slides.length;
+  const [slideIndex, setSlideIndex] = useState(0);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const pointerStart = useRef<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    setSlideIndex(0);
+  }, [template.id]);
+
+  const safeIndex = Math.min(slideIndex, Math.max(0, total - 1));
+  const currentSrc = slides[safeIndex] ?? template.previewSrc;
+
+  useEffect(() => {
+    if (total <= 1) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        setSlideIndex((i) => Math.min(total - 1, i + 1));
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        setSlideIndex((i) => Math.max(0, i - 1));
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [total]);
+
+  // Предзагрузка соседних слайдов, чтобы перелистывание было мгновенным.
+  useEffect(() => {
+    if (typeof Image === "undefined") return;
+    for (const nextIdx of [safeIndex - 1, safeIndex + 1]) {
+      const src = slides[nextIdx];
+      if (!src) continue;
+      const pre = new Image();
+      pre.src = src;
+    }
+  }, [safeIndex, slides]);
+
+  const goPrev = () => setSlideIndex((i) => Math.max(0, i - 1));
+  const goNext = () => setSlideIndex((i) => Math.min(total - 1, i + 1));
+
+  const applySwipe = (dx: number, dy: number) => {
+    if (Math.abs(dx) < 36 || Math.abs(dx) <= Math.abs(dy)) return;
+    if (dx < 0) goNext();
+    else goPrev();
+  };
+
+  return (
+    <div
+      className="flex w-full max-w-[290px] flex-col items-center gap-2.5 select-none sm:max-w-[300px]"
+      data-testid="hub-template-carousel-viewer"
+    >
+      <div
+        className="relative w-full touch-pan-y overflow-hidden rounded-2xl bg-neutral-900 shadow-xl"
+        data-testid="hub-template-carousel-stage"
+        onTouchStart={(e) => {
+          const t = e.touches[0];
+          touchStart.current = t ? { x: t.clientX, y: t.clientY } : null;
+        }}
+        onTouchEnd={(e) => {
+          const start = touchStart.current;
+          touchStart.current = null;
+          const t = e.changedTouches[0];
+          if (!start || !t) return;
+          applySwipe(t.clientX - start.x, t.clientY - start.y);
+        }}
+        onPointerDown={(e) => {
+          if (e.pointerType !== "mouse") return;
+          pointerStart.current = { x: e.clientX, y: e.clientY };
+        }}
+        onPointerUp={(e) => {
+          if (e.pointerType !== "mouse") return;
+          const start = pointerStart.current;
+          pointerStart.current = null;
+          if (!start) return;
+          applySwipe(e.clientX - start.x, e.clientY - start.y);
+        }}
+      >
+        <div className="relative aspect-[4/5] w-full overflow-hidden bg-neutral-900">
+          <img
+            src={currentSrc}
+            alt={`${template.title[lang]} - ${en ? "Slide" : "Слайд"} ${safeIndex + 1} ${en ? "of" : "из"} ${total}`}
+            draggable={false}
+            className="size-full object-cover"
+            data-testid="hub-template-carousel-img"
+          />
+        </div>
+
+        {total > 1 ? (
+          <>
+            <button
+              type="button"
+              onClick={goPrev}
+              disabled={safeIndex === 0}
+              aria-label={en ? "Previous slide" : "Предыдущий слайд"}
+              data-testid="hub-template-carousel-prev"
+              className="absolute left-2 top-1/2 z-10 inline-flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-black/70 text-white backdrop-blur-sm transition-opacity hover:bg-black/90 disabled:cursor-default disabled:opacity-25"
+            >
+              <ChevronLeft className="size-5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={goNext}
+              disabled={safeIndex >= total - 1}
+              aria-label={en ? "Next slide" : "Следующий слайд"}
+              data-testid="hub-template-carousel-next"
+              className="absolute right-2 top-1/2 z-10 inline-flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-black/70 text-white backdrop-blur-sm transition-opacity hover:bg-black/90 disabled:cursor-default disabled:opacity-25"
+            >
+              <ChevronRight className="size-5" aria-hidden="true" />
+            </button>
+          </>
+        ) : null}
+      </div>
+
+      {total > 1 ? (
+        <div className="flex items-center gap-3">
+          <span
+            className="text-[12px] font-medium tabular-nums text-white/70"
+            data-testid="hub-template-carousel-counter"
+          >
+            {safeIndex + 1} / {total}
+          </span>
+          <div className="flex items-center gap-1.5" role="tablist" aria-label={en ? "Carousel slides" : "Слайды карусели"}>
+            {slides.map((_, idx) => (
+              <button
+                key={idx}
+                type="button"
+                role="tab"
+                aria-selected={idx === safeIndex}
+                aria-label={(en ? "Slide " : "Слайд ") + (idx + 1)}
+                onClick={() => setSlideIndex(idx)}
+                data-testid={"hub-template-carousel-dot-" + idx}
+                className={cn(
+                  "h-1.5 cursor-pointer rounded-full transition-all",
+                  idx === safeIndex ? "w-5 bg-white" : "w-1.5 bg-white/30 hover:bg-white/55",
+                )}
+              />
+            ))}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -414,11 +570,14 @@ function HubTemplateModal({
           <X className="size-4" aria-hidden="true" />
         </button>
 
-        <div className="flex h-[40dvh] min-w-0 shrink-0 items-center justify-center bg-black p-4 sm:h-auto sm:w-[46%]">
+        <div
+          className={cn(
+            "flex min-w-0 shrink-0 items-center justify-center bg-black p-4 sm:h-auto sm:w-[46%]",
+            target.kind === "carousels" ? "h-auto max-h-[54dvh] py-4 sm:max-h-none" : "h-[40dvh]",
+          )}
+        >
           {target.kind === "carousels" ? (
-            <div className="w-full max-w-[260px] overflow-hidden rounded-2xl shadow-xl">
-              <CarouselSlidePreview template={target.template} lang={lang} />
-            </div>
+            <CarouselTemplateSlideViewer template={target.template} lang={lang} />
           ) : target.template.videoUrl ? (
             <video
               src={target.template.videoUrl}
