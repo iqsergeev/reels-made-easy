@@ -64,7 +64,7 @@ export function OkiAnalysisRecovery({
         role="region"
         aria-label={label}
         hidden={!expanded}
-        className="my-1 min-w-0 max-w-[540px] space-y-3 break-words rounded-2xl border border-border bg-background px-3.5 py-3 text-[13px] leading-relaxed"
+        className="my-1 min-w-0 max-w-[540px] space-y-3 break-words rounded-2xl border border-border bg-background px-3.5 py-3 text-[16px] leading-relaxed"
       >
         {help && (
           <>

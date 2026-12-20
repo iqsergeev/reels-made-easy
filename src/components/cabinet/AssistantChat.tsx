@@ -17,7 +17,8 @@ import { isPendingOkiVoiceTurn } from "@/lib/oki-voice-client";
 import { getChatHelpTurns } from "@/lib/onboarding-chat.functions";
 import { requestChatAccountAnalysis, saveChatAccountAnalysis } from "@/lib/account-analysis.functions";
 import { chatAnalysisAnswer, productHookDraft, readProductHookDraft, waitForChatAccountAnalysis, type ChatAnalysisInput } from "@/lib/chat-account-analysis";
-import { HELP_TURN_PENDING_MS } from "@/lib/chat-help-turns";
+import { HELP_TURN_PENDING_MS, collapseDuplicateChatTurns } from "@/lib/chat-help-turns";
+import { chatMessageHasVideo } from "@/lib/chat-attachment-parse";
 import { getChatProactiveState, type ChatProactiveState } from "@/lib/chat-proactive.functions";
 import {
   EMPTY_MEMORY,
@@ -155,10 +156,10 @@ export type AssistantTurn = {
 
 const MAX_LEN = OKI_INPUT_MAX;
 
-const bubble = "max-w-[88%] break-words rounded-[20px] px-4 py-3 text-[13px] leading-[1.6]";
-/** Кнопка-подсказка на стартовом экране: 13 px, высота 40 px, серая обводка, без цветной заливки. */
+const bubble = "max-w-[88%] break-words rounded-[20px] px-4 py-3 text-[16px] leading-[1.6]";
+/** Кнопка-подсказка на стартовом экране: 15 px, высота 40 px, серая обводка, без цветной заливки. */
 const starterChip =
-  "inline-flex h-10 max-w-full min-w-0 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--chat-capsule-border)] px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-[var(--chat-btn)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "inline-flex h-10 max-w-full min-w-0 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--chat-capsule-border)] px-3 text-[15px] font-medium text-muted-foreground transition-colors hover:bg-[var(--chat-btn)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 function BotBubble({
   children,
@@ -201,7 +202,7 @@ function WelcomeComposerPlaceholder({
 function ChatWorking({ label }: { label: string }) {
   return (
     <div
-      className="flex min-w-0 items-center gap-2 py-1 pl-1 text-[13px] font-medium leading-5 text-muted-foreground"
+      className="flex min-w-0 items-center gap-2 py-1 pl-1 text-[15px] font-medium leading-5 text-muted-foreground"
       aria-hidden="true"
       data-testid="assistant-working"
     >
@@ -421,7 +422,7 @@ export function AssistantChat({
   const [multiChat, setMultiChat] = useState(false);
   const since = multiChat ? 0 : sinceMark;
   const turns = useMemo(
-    () => (since ? allTurns.filter((x) => x.at >= since) : allTurns),
+    () => collapseDuplicateChatTurns(since ? allTurns.filter((x) => x.at >= since) : allTurns),
     [allTurns, since],
   );
   const [focused, setFocused] = useState(false);
@@ -433,6 +434,8 @@ export function AssistantChat({
   /** «Подложка» (этап 1): ходы с видео из «+» - OKI ведёт проект сам, без запроса к модели. */
   const [podlozhka, setPodlozhka] = useState<Record<string, { video: PodlozhkaVideo; request: string; conversationId: string | null }>>({});
   const [busy, setBusy] = useState(false);
+  /** Синхронный замок: два быстрых нажатия до перерисовки не должны создать два одинаковых хода. */
+  const sendLockRef = useRef(false);
   const [waitingTurnId, setWaitingTurnId] = useState<string | null>(null);
   const feedRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -823,7 +826,7 @@ export function AssistantChat({
       return;
     }
     const own = value === undefined ? attachments : [];
-    if ((!typed && own.length === 0) || busy || unpack.busy !== null) return;
+    if ((!typed && own.length === 0) || busy || sendLockRef.current || unpack.busy !== null) return;
     if (value === undefined && uploadingAttachment) return;
     const lines = own.map((a) => attachmentLine(a, A.attach.attached));
     // Ссылки на вложения не режем лимитом текста: обрезаем только набранный текст.
@@ -858,6 +861,7 @@ export function AssistantChat({
     }
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const at = Date.now();
+    sendLockRef.current = true;
     const video = own.find((a) => a.kind === "video");
     if (video) {
       const conversationId = historyConversationIdRef.current;
@@ -869,6 +873,7 @@ export function AssistantChat({
         ...cur,
         { id, at, user: v, answer: { kind: "text", text: "Принял, видео на месте 👌" } },
       ]);
+      sendLockRef.current = false;
       return;
     }
     stickToEndRef.current = true;
@@ -919,6 +924,7 @@ export function AssistantChat({
               : { kind: "text", text: okiNetworkErrorText(lang === "en" ? "en" : "ru"), cta: "retry_help" }),
         );
       } finally {
+        sendLockRef.current = false;
         setWaitingTurnId((current) => (current === id ? null : current));
         setBusy(false);
         // На телефоне не возвращаем фокус сами: иначе после ответа снова выезжает клавиатура и экран дёргается.
@@ -984,8 +990,8 @@ export function AssistantChat({
       kind: "text", text: en ? "I couldn’t verify that the analysis belongs to the selected account." : "Не удалось подтвердить, что разбор относится к выбранному аккаунту.",
     }, true);
     const recovery = (status: string) => {
-      const followup = en ? "What do you sell and who is it for? I can draft three Reel hooks here without analyzing your account."
-        : "Что продаёшь и кому? По этим вводным можно подобрать три черновых хука для Reels прямо здесь, без разбора аккаунта.";
+      const followup = en ? "What do you sell and who is it for? I can draft hooks for videos here without analyzing your account."
+        : "Что продаёшь и кому? По этим вводным можно подобрать хуки для видео прямо здесь, без разбора аккаунта.";
       update({ kind: "text", cta: "describe_product", text: status + "\n\n" + followup });
     };
     const checking: HelpAnswer = {
@@ -1439,7 +1445,7 @@ export function AssistantChat({
     "aria-label": A.placeholder,
   };
   const textareaClass =
-    "block max-h-32 min-h-7 w-full min-w-0 resize-none overflow-y-auto bg-transparent px-2 py-0.5 text-[14px] leading-normal text-foreground outline-none placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted-foreground";
+    "block max-h-32 min-h-7 w-full min-w-0 resize-none overflow-y-auto bg-transparent px-2 py-0.5 text-[16px] leading-normal text-foreground outline-none placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted-foreground";
 
   const composer = (start: boolean) => (
     <form
@@ -1476,7 +1482,7 @@ export function AssistantChat({
                   data-testid="assistant-typing"
                   // Узкий экран: длинная фраза переносится на следующую строку, а не обрезается (поле в две строки).
                   className={cn(
-                    "pointer-events-none absolute inset-x-3 top-2 block whitespace-normal break-words text-left text-[14px] leading-normal text-muted-foreground",
+                    "pointer-events-none absolute inset-x-3 top-2 block whitespace-normal break-words text-left text-[16px] leading-normal text-muted-foreground",
                     focusedStart && "text-[16px] motion-reduce:hidden",
                   )}
                 >
@@ -1561,6 +1567,7 @@ export function AssistantChat({
       ...(lastUser ? { lastUser } : {}),
       ...(lastAnswer ? { lastAnswer: stripOkiNextMarkup(lastAnswer) } : {}),
       capabilitiesReply,
+      hasVideo: chatMessageHasVideo(lastUser ?? ""),
     }).chips;
   const onNextStep = (chip: OkiNextChip) => {
     if (nextBusy) return;
@@ -1673,7 +1680,7 @@ export function AssistantChat({
                     Помогу собрать ролики из твоих коротких видео. На бесплатной версии открыты «Подложка + хук» и экспресс-распаковка.
                   </p>
                   {typeof demoRemaining === "number" && (
-                    <p className="mx-auto inline-flex rounded-full bg-[var(--pill)] px-3 py-1 text-[13px] font-medium" data-testid="oki-free-remaining">
+                    <p className="mx-auto inline-flex rounded-full bg-[var(--pill)] px-3 py-1 text-[15px] font-medium" data-testid="oki-free-remaining">
                       {remainingBackingsLabel(demoRemaining)}
                     </p>
                   )}
@@ -1954,7 +1961,7 @@ export function AssistantChat({
                           type="button"
                           data-testid="chat-limit-mcp-button"
                           onClick={() => onOpenSection?.("mcp")}
-                          className="min-h-10 max-w-full cursor-pointer rounded-full bg-foreground px-3.5 py-1.5 text-left text-[13px] font-medium text-background transition-colors hover:opacity-90"
+                          className="min-h-10 max-w-full cursor-pointer rounded-full bg-foreground px-3.5 py-1.5 text-left text-[15px] font-medium text-background transition-colors hover:opacity-90"
                         >
                           {A.mcpButton}
                         </button>
@@ -1978,7 +1985,7 @@ export function AssistantChat({
                           data-testid="oki-act-self"
                           disabled={busy}
                           onClick={() => send(t.okiAct.self)}
-                          className="min-h-10 max-w-full cursor-pointer rounded-full border border-border bg-background px-3.5 py-1.5 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+                          className="min-h-10 max-w-full cursor-pointer rounded-full border border-border bg-background px-3.5 py-1.5 text-left text-[15px] font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
                         >
                           {t.okiAct.self}
                         </button>
@@ -1987,7 +1994,7 @@ export function AssistantChat({
                           data-testid="oki-act-oki"
                           disabled={busy}
                           onClick={() => send(t.okiAct.oki)}
-                          className="min-h-10 max-w-full cursor-pointer rounded-full bg-foreground px-3.5 py-1.5 text-left text-[13px] font-medium text-background transition-colors hover:opacity-90 disabled:opacity-50"
+                          className="min-h-10 max-w-full cursor-pointer rounded-full bg-foreground px-3.5 py-1.5 text-left text-[15px] font-medium text-background transition-colors hover:opacity-90 disabled:opacity-50"
                         >
                           {t.okiAct.oki}
                         </button>
@@ -2057,7 +2064,7 @@ export function AssistantChat({
                       disabled={busy}
                       data-chip={chip.kind === "section" ? `section:${chip.section}` : "ask"}
                       className={cn(
-                        "min-h-10 max-w-full cursor-pointer whitespace-normal break-words rounded-full px-3.5 py-1.5 text-left text-[13px] font-medium transition-colors disabled:opacity-50",
+                        "min-h-10 max-w-full cursor-pointer whitespace-normal break-words rounded-full px-3.5 py-1.5 text-left text-[15px] font-medium transition-colors disabled:opacity-50",
                         i === 0
                           ? "bg-foreground text-background hover:opacity-90"
                           : "border border-border bg-background text-foreground hover:bg-muted",
@@ -2069,7 +2076,7 @@ export function AssistantChat({
                   <button
                     type="button"
                     onClick={closeHint}
-                    className="min-h-10 cursor-pointer rounded-full px-3 py-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+                    className="min-h-10 cursor-pointer rounded-full px-3 py-1.5 text-[15px] text-muted-foreground transition-colors hover:text-foreground"
                   >
                     {A.hintLater}
                   </button>
@@ -2199,7 +2206,7 @@ function OkiBlockCard({
               type="button"
               onClick={onPick}
               data-testid="oki-block-pick"
-              className="inline-flex min-h-10 max-w-full cursor-pointer items-center rounded-full bg-foreground px-4 py-1.5 text-left text-[13px] font-medium text-background transition-opacity hover:opacity-90"
+              className="inline-flex min-h-10 max-w-full cursor-pointer items-center rounded-full bg-foreground px-4 py-1.5 text-left text-[15px] font-medium text-background transition-opacity hover:opacity-90"
             >
               {labels.pick}
             </button>
@@ -2207,7 +2214,7 @@ function OkiBlockCard({
               type="button"
               onClick={onMore}
               data-testid="oki-block-more"
-              className="inline-flex min-h-10 max-w-full cursor-pointer items-center rounded-full border border-border px-4 py-1.5 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-muted"
+              className="inline-flex min-h-10 max-w-full cursor-pointer items-center rounded-full border border-border px-4 py-1.5 text-left text-[15px] font-medium text-foreground transition-colors hover:bg-muted"
             >
               {labels.more}
             </button>
@@ -2217,7 +2224,7 @@ function OkiBlockCard({
             type="button"
             onClick={onMore}
             data-testid="oki-block-credits"
-            className="inline-flex min-h-10 max-w-full cursor-pointer items-center rounded-full bg-foreground px-4 py-1.5 text-left text-[13px] font-medium text-background transition-opacity hover:opacity-90"
+            className="inline-flex min-h-10 max-w-full cursor-pointer items-center rounded-full bg-foreground px-4 py-1.5 text-left text-[15px] font-medium text-background transition-opacity hover:opacity-90"
           >
             {labels.credits}
           </button>
@@ -2226,7 +2233,7 @@ function OkiBlockCard({
             type="button"
             onClick={onSetup}
             data-testid="oki-block-setup"
-            className="inline-flex min-h-10 max-w-full cursor-pointer items-center rounded-full bg-foreground px-4 py-1.5 text-left text-[13px] font-medium text-background transition-opacity hover:opacity-90"
+            className="inline-flex min-h-10 max-w-full cursor-pointer items-center rounded-full bg-foreground px-4 py-1.5 text-left text-[15px] font-medium text-background transition-opacity hover:opacity-90"
           >
             {labels.setup}
           </button>
@@ -2261,14 +2268,14 @@ function BackingsNudgeCard({ onAdd, onClose }: { onAdd: () => void; onClose: () 
           type="button"
           onClick={onAdd}
           data-testid="assistant-backings-nudge-add"
-          className="min-h-10 max-w-full cursor-pointer rounded-full bg-foreground px-3.5 py-1.5 text-left text-[13px] font-medium text-background transition-opacity hover:opacity-90"
+          className="min-h-10 max-w-full cursor-pointer rounded-full bg-foreground px-3.5 py-1.5 text-left text-[15px] font-medium text-background transition-opacity hover:opacity-90"
         >
           {BACKINGS_NUDGE_RU.add}
         </button>
         <button
           type="button"
           onClick={onClose}
-          className="min-h-10 cursor-pointer rounded-full px-3 py-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+          className="min-h-10 cursor-pointer rounded-full px-3 py-1.5 text-[15px] text-muted-foreground transition-colors hover:text-foreground"
         >
           {BACKINGS_NUDGE_RU.later}
         </button>

@@ -18,7 +18,7 @@ const CURRENT_CATALOG = { mode: "current_subscription" } as const;
 
 const copy = {
   ru: {
-    free: "Хочешь сначала попробовать? Опиши продукт и аудиторию: три черновых хука доступны без подписки.",
+    free: "Хочешь сначала попробовать? Опиши продукт и аудиторию: вначале без подписки доступны 5 видео с хуками.",
     active: "Подписка уже активна. Её условия можно посмотреть в своём аккаунте.",
     unavailable:
       "Сейчас не могу подтвердить условия. Актуальная информация есть в разделе «Подписка».",
@@ -33,7 +33,7 @@ const copy = {
     credits: (n: number) => `${n.toLocaleString("ru-RU")} кредитов в месяц.`,
   },
   en: {
-    free: "Want to try it first? Describe your product and audience: three draft hooks are available without a subscription.",
+    free: "Want to try it first? Describe your product and audience: at the start, 5 videos with hooks are available without a subscription.",
     active: "Your subscription is already active. You can review its terms in your account.",
     unavailable: "I can’t confirm the terms right now. Check Subscription for current details.",
     legacy:

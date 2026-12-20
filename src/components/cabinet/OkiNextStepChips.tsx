@@ -29,7 +29,7 @@ export function OkiNextStepChips({
           data-next={chip.id}
           disabled={disabled}
           onClick={() => onPick(chip)}
-          className="inline-flex min-h-9 max-w-full cursor-pointer items-center rounded-full border border-[var(--border)] bg-[var(--pill)] px-3 py-1.5 text-left text-[13px] font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+          className="inline-flex min-h-10 max-w-full cursor-pointer items-center rounded-full border border-[var(--border)] bg-[var(--pill)] px-3 py-1.5 text-left text-[15px] font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
         >
           <span className="min-w-0 break-words">{chip.label}</span>
         </button>

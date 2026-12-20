@@ -48,7 +48,7 @@ describe("фактический маршрут текста OKI", () => {
   it("аварийный ответ про продукт не звонит ни одной модели даже при недоступном маршруте", async () => {
     stubs.access.mockResolvedValue("not_configured");
     stubs.mode.mockReturnValue("unavailable");
-    const question = "Предложи три хука для Reels прямо в чате.\nЧто продаю: Курс по керамике\nКому: начинающим мастерам";
+    const question = "Предложи хуки для видео Reels прямо в чате.\nЧто продаю: Курс по керамике\nКому: начинающим мастерам";
     const result = await answerHelp({ question, context: { section: "chat" } }, "synthetic-user", "draft-1");
     expect(result).toMatchObject({ ok: true, intent: "help", answer: { kind: "text", text: expect.stringContaining("Черновые хуки (без разбора аккаунта)") } });
     if (!result.ok || result.answer.kind !== "text") throw new Error("expected local draft");
