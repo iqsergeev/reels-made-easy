@@ -28,6 +28,17 @@ export type SubscriptionScreenProps = {
   embedded?: boolean;
 };
 
+/** Берём только https-ссылку оплаты: иначе клик никуда не уводит. */
+export function checkoutPaymentUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Блок тарифа и оплаты. Живёт в «Социальных сетях» под подключением сетей.
  * Старый адрес ?section=subscription открывает этот же блок.
@@ -71,39 +82,54 @@ function LaunchSubscriptions({ active, email }: { active: boolean; email: string
   const { lang } = useLang();
   const c = t.subscriptionPage.launch;
   const [offers, setOffers] = useState<{ backings: boolean; full: boolean } | null>(null);
+  const [catalogReady, setCatalogReady] = useState(false);
   const [busy, setBusy] = useState<"backings" | "full" | null>(null);
   const [error, setError] = useState("");
+  const [errorPlan, setErrorPlan] = useState<"backings" | "full" | null>(null);
   useEffect(() => {
     let current = true;
     if (!active && lang === "ru")
       void import("@/lib/manual-plans.functions")
         .then((api) => api.getManualPlans())
         .then((result) => {
-          if (current) setOffers(result);
+          if (!current) return;
+          setOffers(result);
+          setCatalogReady(true);
         })
-        .catch(() => {});
+        .catch(() => {
+          if (current) setCatalogReady(true);
+        });
     return () => {
       current = false;
     };
   }, [active, lang]);
-  const plans = !active && lang === "ru" ? offers : null;
-  const selling = Boolean(plans?.backings || plans?.full);
+  const sellingNow = !active && lang === "ru";
+  const selling = sellingNow && (catalogReady ? Boolean(offers?.backings || offers?.full) : true);
+  const canBuy = (id: "backings" | "full") => {
+    if (!sellingNow) return false;
+    // «Базовый» показываем сразу: каталог оплаты проверяется уже при клике.
+    if (!catalogReady) return id === "backings";
+    return Boolean(offers?.[id]);
+  };
 
   async function checkout(plan: "backings" | "full") {
     if (busy) return;
     if (!email) {
+      setErrorPlan(plan);
       setError(t.paywall.errEmail);
       return;
     }
     setError("");
+    setErrorPlan(plan);
     setBusy(plan);
     try {
       const api = await import("@/lib/manual-plans.functions");
       const result = await api.createManualPlanInvoice({
         data: { plan, origin: window.location.origin },
       });
-      if (result.ok && result.paymentUrl) {
-        window.location.href = result.paymentUrl;
+      const paymentUrl = result.ok ? checkoutPaymentUrl(result.paymentUrl) : null;
+      if (paymentUrl) {
+        window.location.assign(paymentUrl);
         return;
       }
       setError(t.serverError(result.ok ? c.checkoutFailed : result.error));
@@ -141,7 +167,7 @@ function LaunchSubscriptions({ active, email }: { active: boolean; email: string
                   </span>
                 )}
               </div>
-              {!active && !plans?.[id] && (id === "full" || selling) && (
+              {!active && !canBuy(id) && (id === "full" || selling) && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2 py-1 text-xs font-medium">
                   <Lock className="size-3" aria-hidden="true" />
                   {c.later}
@@ -173,7 +199,7 @@ function LaunchSubscriptions({ active, email }: { active: boolean; email: string
                 <li key={item}>{item}</li>
               ))}
             </ul>
-            {plans?.[id] && (
+            {canBuy(id) && (
               <button
                 type="button"
                 data-testid={"launch-checkout-" + id}
@@ -185,14 +211,18 @@ function LaunchSubscriptions({ active, email }: { active: boolean; email: string
                 {busy === id ? t.paywall.opening : c.checkout(LAUNCH_SUBSCRIPTION_RUB[id])}
               </button>
             )}
+            {error && errorPlan === id && (
+              <p
+                role="alert"
+                data-testid="launch-checkout-error"
+                className="mt-3 text-sm text-destructive"
+              >
+                {error}
+              </p>
+            )}
           </article>
         ))}
       </div>
-      {error && (
-        <p role="alert" data-testid="launch-checkout-error" className="mt-4 text-sm text-destructive">
-          {error}
-        </p>
-      )}
     </section>
   );
 }
