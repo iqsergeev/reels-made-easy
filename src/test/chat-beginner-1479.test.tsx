@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const modelStatus = vi.fn(async (): Promise<import("@/lib/ai-models").OkiTextChatMode> => "openai-smart");
 vi.mock("@/lib/oki-text-mode.functions", () => ({ getOkiTextMode: () => modelStatus() }));
@@ -103,55 +103,21 @@ describe("1.479: стартовый экран для новичка", () => {
 });
 
 describe("режим ответа берётся с сервера", () => {
-  it("оставляет Grok активным, показывает закрытый Смарт и отдельно ведёт в настройки MCP без запроса к модели", async () => {
-    window.localStorage.setItem("xreels.chat_ai_model", "gemini-3.8-flash");
-    modelStatus.mockResolvedValue("grok");
-    const onOpenSection = vi.fn();
-    wrap({ initialTurns: [], onOpenSection });
-    await waitFor(() => expect(screen.getByTestId("chat-model-label")).toHaveTextContent("Grok"));
+  it("в чате нет выбора модели и статуса MCP над полем ввода", async () => {
+    wrap({ initialTurns: [] });
+    await waitFor(() => expect(screen.getByTestId("assistant-input")).toBeVisible());
+    expect(screen.queryByTestId("chat-mode-trigger")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("chat-model-label")).not.toBeInTheDocument();
     expect(screen.queryByTestId("mcp-status-badge")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByTestId("chat-mode-trigger"));
-    const menu = await screen.findByTestId("chat-model-menu");
-    expect(menu).toHaveTextContent("Для текстовых ответов OKI использует настроенный Grok.");
-    expect(menu).not.toHaveTextContent(/Gemini|OpenAI/);
-    expect(within(menu).getByText("Подключить MCP")).toBeVisible();
-    expect(within(menu).getByText("Подключить внешний MCP-сервис к агенту OKI в xReels пока нельзя.")).toBeVisible();
-    const smart = within(menu).getByRole("button", { name: "Смарт-режим" });
-    expect(smart).toBeDisabled();
-    expect(smart).toHaveAccessibleDescription("Нужно подтверждённое подключение MCP-сервиса к агенту OKI в xReels.");
-    fireEvent.click(smart);
-    expect(onOpenSection).not.toHaveBeenCalled();
-    const setup = within(menu).getByRole("link", { name: "Подключить xReels к другому ассистенту" });
-    expect(setup).toHaveAttribute("href", "/cabinet?section=mcp");
-    fireEvent.click(setup);
-    expect(onOpenSection).toHaveBeenCalledExactlyOnceWith("mcp");
-    expect(screen.getByTestId("chat-model-label")).toHaveTextContent("Grok");
-    expect(modelStatus).toHaveBeenCalledTimes(1);
     expect(ask).not.toHaveBeenCalled();
   });
 
-  it("не разблокирует Смарт в открытом чате при реальном входящем подключении Grok к xReels", async () => {
-    modelStatus.mockResolvedValue("grok");
-    const at = new Date().toISOString();
-    mcpStatus.mockResolvedValue({ ...noMcp, connected: true, keys: 1, client: "Grok",
-      lastUsedAt: at, reachable: true, clients: { grok: at } });
+  it("в открытом диалоге тоже нет выбора модели и плашки MCP", async () => {
     wrap({ initialTurns: history });
-    await waitFor(() => expect(screen.getByTestId("chat-model-label")).toHaveTextContent("Grok"));
-    await waitFor(() => expect(screen.getByTestId("mcp-status-badge-text")).toHaveTextContent("MCP подключён · Grok"));
-    fireEvent.click(screen.getByTestId("chat-mode-trigger"));
-    const menu = await screen.findByTestId("chat-model-menu");
-    expect(within(menu).getByRole("button", { name: "Смарт-режим" })).toBeDisabled();
+    await screen.findByText("Ответ из истории два");
+    expect(screen.queryByTestId("chat-mode-trigger")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("mcp-status-badge")).not.toBeInTheDocument();
     expect(ask).not.toHaveBeenCalled();
-  });
-
-  it("в начатом чате при недоступности не обещает моделей и показывает статус", async () => {
-    modelStatus.mockResolvedValue("unavailable");
-    wrap({ initialTurns: history });
-    await waitFor(() => expect(screen.getByTestId("chat-model-label")).toHaveTextContent("Модель недоступна"));
-    fireEvent.click(screen.getByTestId("chat-mode-trigger"));
-    const menu = await screen.findByTestId("chat-model-menu");
-    expect(menu).not.toHaveTextContent(/Gemini|OpenAI|Grok|Смарт/);
-    expect(modelStatus).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -163,16 +129,11 @@ describe("1.479: история не печатается машинкой за�
     expect(screen.queryByTestId("assistant-greeting")).toBeNull();
   });
 
-  it("показывает текущий режим модели в открытом диалоге", async () => {
+  it("в открытом диалоге поле ввода стоит внизу без выбора модели", async () => {
     wrap({ initialTurns: history });
     await screen.findByText("Ответ из истории два");
-    expect(screen.getAllByTestId("chat-mode-trigger")).toHaveLength(1);
-    await waitFor(() => expect(screen.getByTestId("chat-model-label").textContent).toBe(ru.assistantChat.modelPicker.smart));
-    fireEvent.click(screen.getByTestId("chat-mode-trigger"));
-    const menu = await screen.findByTestId("chat-model-menu");
-    expect(menu).toHaveTextContent(ru.assistantChat.modelPicker.smartHint);
-    expect(within(menu).queryByRole("button", { name: "Смарт-режим" })).toBeNull();
-    expect(within(menu).queryByText("Подключить MCP")).toBeNull();
+    expect(screen.getByTestId("assistant-composer")).toContainElement(screen.getByTestId("assistant-input"));
+    expect(screen.queryByTestId("chat-mode-trigger")).toBeNull();
   });
 
   it("новый ответ печатается один раз; повторный показ ленты (remount) - сразу целиком", async () => {

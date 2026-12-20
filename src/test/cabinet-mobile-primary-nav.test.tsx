@@ -50,6 +50,7 @@ describe("мобильное нижнее меню кабинета", () => {
     expect(binding).toContain('pickContentTab("all")');
     expect(binding).toContain("openProduction()");
     expect(binding).toContain("openChat();");
+    expect(source).toContain('screen !== "chat"');
     expect(binding).not.toMatch(
       /createOkiConversation|startOkiConversation|go\("calendar",\s*"calendar"\)/,
     );

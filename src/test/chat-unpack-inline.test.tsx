@@ -84,9 +84,11 @@ describe("«Обновить базу знаний о тебе» прямо в �
       current: { topic: "client", text: "Кто твой идеальный клиент?", followup: false },
       progress: { done: 1, total: 7 },
     });
-    wrap({ initialTurns: [], onOpenSection });
-    fireEvent.click(screen.getByTestId("assistant-start-unpack"));
-    fireEvent.click(screen.getByRole("button", { name: "Рассказать о продукте" }));
+    wrap({
+      initialTurns: [{ id: "u1", at: 1, user: "Разобрать аккаунт", answer: { kind: "text", text: "Давай заполним базу знаний о тебе.", cta: "unpack" } }],
+      onOpenSection,
+    });
+    fireEvent.click(screen.getByTestId("oki-guidance-action"));
     // Выбор режима - быстрые ответы-кнопки в самом чате.
     fireEvent.click(await screen.findByTestId("chat-unpack-full"));
     expect(await screen.findByText(q1.text)).toBeTruthy();
@@ -101,7 +103,7 @@ describe("«Обновить базу знаний о тебе» прямо в �
     // Ответ человека не ушёл помощнику, и страница раздела «Распаковка» не открывалась.
     expect(ask).not.toHaveBeenCalled();
     expect(onOpenSection).not.toHaveBeenCalled();
-    expect(screen.getByTestId("assistant-pill").textContent).toContain("OKI");
+    expect(screen.getByTestId("assistant-header").textContent).toContain("OKI");
   });
 });
 

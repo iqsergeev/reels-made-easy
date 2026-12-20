@@ -38,9 +38,9 @@ describe("Пустой чат: без подсказки при вводе и с
     expect(screen.queryByTestId("assistant-typing-hint")).toBeNull();
     expect(document.body.textContent).not.toContain("Что сделаем сегодня");
     expect(document.body.textContent).not.toContain("Допиши мысль");
-    // Поле по-прежнему на стартовом экране, по центру.
+    // Стартовый экран на месте, поле ввода закреплено внизу.
     expect(screen.getByTestId("assistant-focused-start")).toBeTruthy();
-    expect(screen.queryByTestId("assistant-composer")).toBeNull();
+    expect(screen.getByTestId("assistant-composer")).toContainElement(input);
 
     // Стираем по частям и полностью - подсказки нет.
     fireEvent.change(input, { target: { value: "п" } });

@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.579",
+    date: "2026-12-20",
+    bullets: {
+      ru: [
+        "В чате OKI сверху знак и имя, под ними статус подписки. Нижнее меню на этом экране скрыто - разделы открываются кнопкой меню слева",
+        "Над полем ввода больше нет выбора модели, статуса подключения и строки аккаунта. Новичку в чате есть компактная кнопка «Подключить аккаунт»",
+        "Под ответом OKI кнопки «Подключить аккаунт», «Разобрать аккаунт» и «Придумать Reels». «Поставить в медиаплан» появляется, только если в сообщении было видео",
+      ],
+      en: [
+        "OKI chat now shows the icon and name at the top, with subscription status underneath. The bottom menu is hidden on this screen - open sections from the menu button on the left",
+        "The model picker, connection status and account row above the input are gone. Newcomers get a compact Connect account button in the chat",
+        "Under an OKI reply: Connect account, Analyze an account and Come up with Reels. Add to media plan appears only if the message included a video",
+      ],
+    },
+  },
+  {
     version: "1.578",
     date: "2026-12-19",
     bullets: {

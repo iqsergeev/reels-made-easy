@@ -957,6 +957,12 @@ html[data-oki-voice-open="true"] [data-testid="cabinet-main"] *::after {
     min-height: calc(3.5rem + env(safe-area-inset-top, 0px));
     padding-top: env(safe-area-inset-top, 0px);
   }
+  [data-testid="cabinet-mobile-header"][data-oki-chat="true"] {
+    min-height: calc(4.25rem + env(safe-area-inset-top, 0px));
+  }
+  [data-testid="cabinet-column"] [data-testid="assistant-header"] {
+    display: none;
+  }
   [data-testid="cabinet-mobile-primary-nav"] {
     position: relative;
     bottom: 0;

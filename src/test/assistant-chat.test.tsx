@@ -490,9 +490,10 @@ describe("стартовый экран чата", () => {
     expect(screen.getByTestId("assistant-start-chips").querySelectorAll("button")).toHaveLength(2);
     expect(screen.getByTestId("assistant-start-unpack")).toHaveTextContent("Разобрать аккаунт");
     expect(screen.getByTestId("assistant-start-capabilities")).toHaveTextContent("Что ты умеешь?");
-    expect(screen.getByTestId("chat-mode-trigger")).toBeVisible();
-    fireEvent.keyDown(screen.getByTestId("chat-account-trigger"), { key: "Enter" });
-    expect(await screen.findByTestId("chat-account-add")).toBeVisible();
+    expect(screen.getByTestId("oki-newcomer-connect")).toHaveTextContent("Подключить аккаунт");
+    expect(screen.queryByTestId("chat-mode-trigger")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("chat-account-trigger")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("chat-account-bar")).not.toBeInTheDocument();
     for (const id of ["assistant-start-utp", "assistant-starter", "capabilities", "assistant-start-plan", "chat-account-connect", "assistant-proactive", "mcp-status-badge", "mcp-status-badge-placeholder"]) {
       expect(screen.queryByTestId(id), id).not.toBeInTheDocument();
     }
@@ -525,7 +526,7 @@ describe("стартовый экран чата", () => {
     fireEvent.click(trigger);
     const reply = screen.getByRole("region", { name: "Ответ OKI" });
     expect(screen.getByTestId("assistant-focused-start")).toContainElement(reply);
-    expect(screen.getByTestId("assistant-focused-start")).toContainElement(input);
+    expect(screen.getByTestId("assistant-composer")).toContainElement(input);
     expect(reply).toContainElement(screen.getByRole("heading", { name: "Вот что можно сделать в xReels." }));
     expect(input).toHaveValue("");
     expect(input).toHaveAccessibleName(ru.assistantChat.placeholder);
@@ -754,7 +755,7 @@ describe("лимит длины запроса к OKI", () => {
 describe("оформление компактного приветствия", () => {
   it("оставляет поле и приветствие без прежнего декоративного слоя", () => {
     wrap({ initialTurns: [] });
-    expect(screen.getByTestId("assistant-focused-start")).toContainElement(
+    expect(screen.getByTestId("assistant-composer")).toContainElement(
       screen.getByTestId("assistant-start-form"),
     );
     expect(screen.queryByTestId("assistant-glow")).not.toBeInTheDocument();
@@ -778,24 +779,26 @@ describe("кнопки поля ввода", () => {
 });
 
 describe("компактный стартовый экран: шапка и аккаунт", () => {
-  it("шапка показывает «Нет аккаунта» и предлагает подключение через меню", () => {
-    wrap({ initialTurns: [] });
-    expect(screen.getByTestId("chat-account-current").textContent).toBe("Нет аккаунта");
-    expect(screen.queryByTestId("chat-account-connect")).not.toBeInTheDocument();
-    fireEvent.keyDown(screen.getByTestId("chat-account-trigger"), { key: "Enter" });
-    expect(screen.getByTestId("chat-account-add").textContent).toContain("Добавить аккаунт");
-    expect(screen.getByTestId("chat-account-none").textContent).toContain("Без аккаунта");
+  it("в чате нет строки аккаунта, новичку показана компактная кнопка подключения", () => {
+    const onOpenSection = vi.fn();
+    wrap({ initialTurns: [], onOpenSection });
+    expect(screen.queryByTestId("chat-account-bar")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("chat-account-current")).not.toBeInTheDocument();
+    expect(screen.getByTestId("oki-chat-subscription").textContent).toBe("Подписка не оплачена");
+    fireEvent.click(screen.getByTestId("oki-newcomer-connect"));
+    expect(onOpenSection).toHaveBeenCalledExactlyOnceWith("socials");
   });
-  it("не предлагает повторно подключить аккаунт в шапке; добавить ещё можно из меню", () => {
+  it("с подключённым аккаунтом кнопку новичка не показывает", () => {
     wrap({ initialTurns: [], socialAccounts: [{ id: "ig-1", platform: "instagram", username: "test_account" }] });
-    expect(screen.queryByTestId("chat-account-connect")).toBeNull();
-    fireEvent.keyDown(screen.getByTestId("chat-account-trigger"), { key: "Enter" });
-    expect(screen.getByTestId("chat-account-add")).toBeTruthy();
+    expect(screen.queryByTestId("oki-newcomer-connect")).toBeNull();
+    expect(screen.queryByTestId("chat-account-bar")).toBeNull();
   });
 
-  it("в поле ввода есть селектор режима с иконкой искры", () => {
+  it("над полем ввода нет выбора модели и статуса подключения", () => {
     wrap({ initialTurns: [] });
-    expect(screen.getByTestId("chat-mode-trigger")).toBeTruthy();
+    expect(screen.queryByTestId("chat-mode-trigger")).toBeNull();
+    expect(screen.queryByTestId("mcp-status-badge")).toBeNull();
+    expect(screen.getByTestId("assistant-composer")).toContainElement(screen.getByTestId("assistant-input"));
   });
 });
 
