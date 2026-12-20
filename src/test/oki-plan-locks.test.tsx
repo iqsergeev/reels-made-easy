@@ -341,11 +341,11 @@ describe("AssistantChat: оплата подписки в чате по закр
     expect(arrow).toBeVisible();
     expect(arrow).toHaveTextContent("Шаблоны ниже");
     const wrapper = arrow.parentElement!;
-    expect(wrapper.className).toContain("shrink-0");
+    expect(wrapper.className).toContain("fixed");
     expect(wrapper.className).toContain("bg-transparent");
     expect(wrapper.className).not.toContain("border-t");
     expect(wrapper.className).not.toContain("bg-background");
-    expect(wrapper.className).not.toContain("absolute");
+    expect(wrapper.className).not.toContain("pt-3.5");
 
     fireEvent.click(arrow);
     expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
