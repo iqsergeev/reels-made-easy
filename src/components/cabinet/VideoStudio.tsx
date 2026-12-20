@@ -723,7 +723,7 @@ export function VideoStudio({
           </div>
         ) : (
           <>
-            <div className="flex items-center justify-end">
+            <div className="flex items-center justify-end max-lg:hidden">
               <button
                 type="button"
                 onClick={startNewChat}

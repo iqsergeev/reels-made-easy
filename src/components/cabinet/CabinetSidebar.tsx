@@ -287,7 +287,7 @@ export function CabinetSidebar({
   /** Блок профиля с меню аккаунта. Функция получает «панель свёрнута». */
   account?: ReactNode | ((collapsed: boolean) => ReactNode);
   drawerBar?: ReactNode;
-  /** Аватар с меню профиля в телефонной шапке (справа). */
+  /** Статус подписки в телефонной шапке (справа). Круглого аватара там нет. */
   headerAccount?: ReactNode;
   /** Чат OKI на телефоне: по центру знак и имя, под ними статус подписки. Без логотипа xReels и без круглой кнопки справа. */
   okiChatHeader?: { subscriptionLabel: string } | undefined;

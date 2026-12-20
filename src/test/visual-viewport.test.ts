@@ -15,7 +15,14 @@ describe("bottom bar sits right above the iOS keyboard", () => {
 
   it("keyboard closed or a tiny toolbar: back to the full screen, no stuck offset", () => {
     expect(viewportVars(844, { height: 844, offsetTop: 0 })).toEqual({ vvh: 844, vvt: 0, kbh: 0, open: false });
-    expect(viewportVars(844, { height: 800, offsetTop: 4 })).toEqual({ vvh: 844, vvt: 0, kbh: 0, open: false });
+    expect(viewportVars(844, { height: 836, offsetTop: 0 })).toEqual({ vvh: 844, vvt: 0, kbh: 0, open: false });
+    expect(viewportVars(844, { height: 800, offsetTop: 4 }, false)).toEqual({ vvh: 844, vvt: 0, kbh: 0, open: false });
+  });
+
+  it("while the chat field is focused, the shell follows the keyboard from the first pixels", () => {
+    expect(viewportVars(844, { height: 800, offsetTop: 0 }).open).toBe(true);
+    expect(viewportVars(844, { height: 800, offsetTop: 0 })).toEqual({ vvh: 800, vvt: 0, kbh: 44, open: true });
+    expect(viewportVars(844, { height: 800, offsetTop: 4 }, false).open).toBe(false);
   });
 
   it("cabinet shell and composers use the vars, viewport asks Android to resize content", () => {
@@ -41,6 +48,9 @@ describe("bottom bar sits right above the iOS keyboard", () => {
     expect(shell).toContain('className="absolute inset-x-0 top-[var(--vvt,0px)]');
     const css = readFileSync("src/styles.css", "utf8");
     expect(css).toMatch(/:root\[data-cabinet\],\s*:root\[data-cabinet\] body \{\s*overflow: hidden;\s*overscroll-behavior: none;/);
+    expect(css).toContain("overflow-x: hidden");
+    expect(readFileSync("src/routes/__root.tsx", "utf8")).toContain("user-scalable=no");
+    expect(readFileSync("src/routes/__root.tsx", "utf8")).toContain("maximum-scale=1");
     expect(css).toContain(':root[data-cabinet]:not([data-keyboard]):not([data-chatdoc]) [data-testid="cabinet-shell"]');
     expect(css).toMatch(/position: fixed;\s*top: 0;\s*right: 0;\s*bottom: 0;\s*left: 0;/);
     const hook = readFileSync("src/lib/visual-viewport.ts", "utf8");
