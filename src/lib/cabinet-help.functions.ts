@@ -28,6 +28,7 @@ import { analysisBranchText, detectDec20Choice, questionsBranchText } from "./ok
 import {
   hasReelIdeaTopic,
   helpRetryAnswer,
+  helpSubscriptionRequiredAnswer,
   isReelIdeasRequest,
   looksLikeGenericHelpMenu,
   reelIdeasNeedTopicAnswer,
@@ -135,7 +136,6 @@ async function resolveOkiAction(
   if (!action) return null;
   if (action === "hooks") return { ok: true, intent: "help", answer: await chatHooksAnswer(userId, lang) };
   if (await loadOkiActWithoutAsking(userId)) {
-    if (action === "hooks") return { ok: true, intent: "help", answer: await chatHooksAnswer(userId, lang) };
     return { ok: true, intent: "help", answer: { kind: "text", text: await withTask(userId, okiActPerformText(action, lang)) } };
   }
   return { ok: true, intent: "help", answer: { kind: "ask_act", text: okiActQuestion(lang), action } };
@@ -372,6 +372,10 @@ async function answerHelpPaid(
         }
       }
     } catch (e) {
+      if (isOkiNotPaidError(e)) {
+        console.error("cabinet help classify blocked: no active paid subscription");
+        return { ok: true, intent: "help", answer: helpSubscriptionRequiredAnswer(helpLang(data)) };
+      }
       console.error("cabinet help classify failed", e instanceof Error ? e.message : "error");
       // ИИ не ответил после повтора: коротко просим повторить, без общего меню и чужого задания.
       return { ok: true, intent: "help", answer: helpRetryAnswer(helpLang(data)) };
@@ -429,6 +433,10 @@ async function answerHelpPaid(
       return { ok: false, error: "Не получилось загрузить данные. Попробуй ещё раз." };
     }
   }
+}
+
+function isOkiNotPaidError(e: unknown): boolean {
+  return e instanceof Error && (e.name === "OkiNotPaidError" || e.message === "oki: no active paid subscription");
 }
 
 const CLASSIFY_TIMEOUT_MS = 25_000;
@@ -523,6 +531,10 @@ async function answerHelpVoice(
     const text = finalizeVoiceText(data.question, raw);
     return { ok: true, intent: "help", answer: { kind: "text", text } };
   } catch (e) {
+    if (isOkiNotPaidError(e)) {
+      console.error("cabinet help voice blocked: no active paid subscription");
+      return { ok: false, error: okiBlockText("subscription", helpLang(data)), blocked: "subscription" };
+    }
     console.error("cabinet help voice failed", e instanceof Error ? e.message : "error");
     return { ok: true, intent: "help", answer: helpRetryAnswer(helpLang(data)) };
   }
@@ -657,6 +669,11 @@ async function streamAnswerHelpVoiceInner(
     if (!sentFirst) emit({ type: "sentence", text });
     emit({ type: "done", ok: true, intent: "help", answer: { kind: "text", text } });
   } catch (e) {
+    if (isOkiNotPaidError(e)) {
+      console.error("cabinet help voice stream blocked: no active paid subscription");
+      emit({ type: "done", ok: false, error: okiBlockText("subscription", helpLang(data)), blocked: "subscription" });
+      return;
+    }
     console.error("cabinet help voice stream failed", e instanceof Error ? e.message : "error");
     const retry = helpRetryAnswer(helpLang(data));
     emit({ type: "sentence", text: retry.text });

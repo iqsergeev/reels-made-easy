@@ -38,6 +38,13 @@ import {
 } from "@/lib/backings-nudge";
 import { startInChatAnswer, type HelpAnswer } from "@/lib/cabinet-help";
 import { saveHookReaction } from "@/lib/author-unpack.functions";
+import {
+  fallbackRewriteHook,
+  hookFollowUpActions,
+  hookReactionReply,
+  isHookAngleId,
+  type HookReaction,
+} from "@/lib/oki-hook-triple";
 import { analysisBranchText, questionsBranchText } from "@/lib/oki-dec20-funnel";
 import { okiNetworkErrorText } from "@/lib/oki-reply-lang";
 import {
@@ -81,7 +88,6 @@ import { OKI_NEW_CHAT_EVENT } from "./OkiVoiceBar";
 import { OKI_CHAT_VOICE_UI } from "@/lib/oki-chat-voice-ui";
 import { ChatMicButton, cancelChatMic } from "./ChatMicButton";
 import { canOkiVoice, okiVoiceLockHint } from "@/lib/oki-voice-access";
-import { remainingBackingsLabel } from "./OkiFreeStart";
 import { cancelVoiceDictation } from "./VoiceDictationButton";
 import { getAuthorUnpackBrief } from "@/lib/author-unpack.functions";
 import { OKI_AVATAR } from "@/lib/author-unpack";
@@ -96,8 +102,7 @@ import { collectTypedIds } from "@/lib/chat-typed";
 import {
   distanceFromEnd,
   readActiveChatKey,
-  readChatScroll,
-  restoreTarget,
+  openTarget,
   saveActiveChatKey,
   saveChatScroll,
   chatKey,
@@ -110,8 +115,6 @@ import { okiBillingLine, okiNoCreditsDetails } from "@/lib/credits";
 import { BOT_CARD, USER_BUBBLE } from "./chat-bubbles";
 import { OkiSalesCard } from "./OkiSalesCard";
 import { parseWelcome, shouldWelcome, welcomeStorageKey } from "@/lib/oki-welcome";
-import { OkiFeedbackCard } from "./OkiFeedbackCard";
-import { lastVisitedSection } from "@/lib/oki-feedback";
 import { PlanLimitCard } from "./PlanLimitCard";
 import { CharCounter } from "./CharCounter";
 import { useFocusedChatExamples } from "@/lib/focused-chat-examples";
@@ -372,6 +375,18 @@ export function AssistantChat({
   /** «Пройти распаковку» прямо в чате: те же вопросы и сохранение, что в разделе «Распаковка». */
   const unpack = useChatUnpack(lang === "en" ? "en" : "ru");
   const [allTurns, setTurns] = useState<AssistantTurn[]>(initialTurns ?? []);
+  const [hookCards, setHookCards] = useState<
+    Record<
+      string,
+      {
+        text: string;
+        tried: string[];
+        reaction?: HookReaction;
+        reply?: string;
+        busy?: boolean;
+      }
+    >
+  >({});
   /**
    * Сохранённая лента уже пришла с сервера. До этого не рисуем ни пустой стартовый экран, ни поле ввода:
    * иначе при открытии чат сначала показывает стартовый экран, потом верх истории и прыгает вниз (1.38x).
@@ -719,14 +734,15 @@ export function AssistantChat({
   // Первый показ ленты: сразу внизу, до отрисовки кадра и без плавной прокрутки - лента не едет сверху вниз.
   const initialScrollDoneRef = useRef(false);
   const skipSmoothRef = useRef(false);
-  // 1.479: открываем там, где человек был в этом диалоге; позиции нет - у последних сообщений. Наверх не прыгаем.
+  // Открываем чат с перепиской у последних сообщений, внизу ленты (2026-12-20). Сохранённую позицию не берём:
+  // из-за неё лента открывалась вверху. Поздние карточки держит pin ниже (stick=true), пока человек сам не уйдёт вверх.
   useLayoutEffect(() => {
     if (!historyLoaded || switching || initialScrollDoneRef.current) return;
     initialScrollDoneRef.current = true;
     const el = feedRef.current;
     if (!el || (turns.length === 0 && !unpack.active)) return;
     if (!initialTurns && restoreTick === 0) chatKeyRef.current = readActiveChatKey();
-    const target = restoreTarget(el, unpack.active ? null : readChatScroll(chatKeyRef.current));
+    const target = openTarget(el);
     el.scrollTop = target.top;
     stickToEndRef.current = target.stick;
     lastScrollTopRef.current = el.scrollTop;
@@ -1563,13 +1579,109 @@ export function AssistantChat({
   const hasInstagram = accounts.some((account) => account.platform === "instagram");
   const nextLang = lang === "en" ? "en" : "ru";
   const nextBusy = busy || analysisBusy || turns.some((turn) => turn.pending);
-  const chipsFor = (lastUser?: string, lastAnswer?: string, _capabilitiesReply = false) =>
+  const chipsFor = (
+    lastUser?: string,
+    lastAnswer?: string,
+    _capabilitiesReply = false,
+    answerMeta?: { kind?: HelpAnswer["kind"] | undefined; cta?: string | undefined },
+  ) =>
     okiChatSuggestionChips(nextLang, lastUser, {
       lastAnswer,
+      answerKind: answerMeta?.kind,
+      answerCta: answerMeta?.cta,
       socials: accounts.length,
       hasInstagram,
       paid: plan === "active" || admin,
     });
+  const onHookReaction = (
+    turnId: string,
+    item: { angle: string; label: string; text: string },
+    reaction: HookReaction,
+  ) => {
+    const key = `${turnId}:${item.angle}`;
+    const current = hookCards[key];
+    if (current?.busy) return;
+    const currentText = current?.text ?? item.text;
+    const tried = current?.tried ?? [];
+    const angle = isHookAngleId(item.angle) ? item.angle : "pain";
+    setHookCards((prev) => ({
+      ...prev,
+      [key]: {
+        text: currentText,
+        tried,
+        reaction,
+        reply:
+          reaction === "hit"
+            ? hookReactionReply("hit", nextLang)
+            : nextLang === "en"
+              ? "Rewriting this hook..."
+              : "Переписываю вариант...",
+        busy: true,
+      },
+    }));
+    void saveHookReaction({
+      data: {
+        hook: currentText,
+        reaction,
+        lang: nextLang,
+        angle,
+        triedHooks: tried,
+      },
+    })
+      .then((res) => {
+        if (reaction === "hit") {
+          setHookCards((prev) => ({
+            ...prev,
+            [key]: {
+              text: currentText,
+              tried,
+              reaction: "hit",
+              reply: res.ok ? res.reply : hookReactionReply("hit", nextLang),
+              busy: false,
+            },
+          }));
+          return;
+        }
+        const rewritten =
+          res.ok && res.rewrittenHook
+            ? res.rewrittenHook
+            : fallbackRewriteHook({ angle, hook: currentText, reaction, triedHooks: tried, lang: nextLang });
+        setHookCards((prev) => ({
+          ...prev,
+          [key]: {
+            text: rewritten,
+            tried: [...tried, currentText],
+            reply: res.ok ? res.reply : hookReactionReply(reaction, nextLang),
+            busy: false,
+          },
+        }));
+      })
+      .catch(() => {
+        if (reaction === "hit") {
+          setHookCards((prev) => ({
+            ...prev,
+            [key]: {
+              text: currentText,
+              tried,
+              reaction: "hit",
+              reply: hookReactionReply("hit", nextLang),
+              busy: false,
+            },
+          }));
+          return;
+        }
+        const rewritten = fallbackRewriteHook({ angle, hook: currentText, reaction, triedHooks: tried, lang: nextLang });
+        setHookCards((prev) => ({
+          ...prev,
+          [key]: {
+            text: rewritten,
+            tried: [...tried, currentText],
+            reply: hookReactionReply(reaction, nextLang),
+            busy: false,
+          },
+        }));
+      });
+  };
   const onNextStep = (chip: OkiNextChip) => {
     if (nextBusy) return;
     if (chip.id === "audit" && hasInstagram) {
@@ -1888,11 +2000,6 @@ export function AssistantChat({
                           autoPlayToken={turn.id}
                           typed={typedIds.has(turn.id)}
                         >
-                          {plan === "demo" && !admin && typeof demoRemaining === "number" && (
-                            <span className="mb-1 block text-[12px] text-muted-foreground" data-testid="oki-reply-remaining">
-                              {remainingBackingsLabel(demoRemaining)}
-                            </span>
-                          )}
                           <ChatSectionText
                             text={
                               turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text
@@ -1927,32 +2034,76 @@ export function AssistantChat({
                         )}
                         {turn.answer.kind === "hooks" && (
                           <div className="ml-5 space-y-3" data-testid="oki-hook-triple">
-                            {turn.answer.items.map((item) => (
-                              <div key={item.angle} className="rounded-2xl border border-border bg-card p-3">
-                                <p className="text-[12px] text-muted-foreground">{item.label}</p>
-                                <p className="mt-1 text-[15px] leading-snug">{item.text}</p>
-                                <div className="mt-2 flex flex-wrap gap-2">
-                                  {([
-                                    ["hit", lang === "en" ? "Landed" : "Зашло"],
-                                    ["miss", lang === "en" ? "Missed" : "Мимо"],
-                                    ["formal", lang === "en" ? "Too formal" : "Слишком официально"],
-                                  ] as const).map(([reaction, label]) => (
-                                    <button
-                                      key={reaction}
-                                      type="button"
-                                      data-testid={`oki-hook-${reaction}`}
-                                      onClick={() => {
-                                        void saveHookReaction({ data: { hook: item.text, reaction, lang: lang === "en" ? "en" : "ru" } });
-                                        send(lang === "en" ? `${label}: ${item.text}` : `${label}: ${item.text}`);
-                                      }}
-                                      className="chat-glass-chip inline-flex min-h-10 cursor-pointer items-center rounded-full px-3 text-[13px] hover:bg-[var(--glass-fill-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                    >
-                                      {label}
-                                    </button>
-                                  ))}
+                            {turn.answer.items.map((item) => {
+                              const cardKey = `${turn.id}:${item.angle}`;
+                              const card = hookCards[cardKey];
+                              const activeText = card?.text ?? item.text;
+                              const followUps = card?.reaction === "hit" ? hookFollowUpActions(activeText, nextLang) : [];
+                              return (
+                                <div key={item.angle} className="rounded-2xl border border-border bg-card p-3" data-testid={`oki-hook-card-${item.angle}`}>
+                                  <p className="text-[12px] text-muted-foreground">{item.label}</p>
+                                  {card?.reply && card.reaction !== "hit" && (
+                                    <p className="mt-1 text-[13px] text-muted-foreground" data-testid="oki-hook-reply">
+                                      {card.reply}
+                                    </p>
+                                  )}
+                                  <p className="mt-1 text-[15px] leading-snug" data-testid="oki-hook-text">{activeText}</p>
+                                  <div className="mt-2 flex flex-wrap gap-2">
+                                    {([
+                                      ["hit", lang === "en" ? "Landed" : "Зашло"],
+                                      ["miss", lang === "en" ? "Missed" : "Мимо"],
+                                      ["formal", lang === "en" ? "Too formal" : "Слишком официально"],
+                                    ] as const).map(([reaction, label]) => {
+                                      const selected = card?.reaction === reaction;
+                                      return (
+                                        <button
+                                          key={reaction}
+                                          type="button"
+                                          data-testid={`oki-hook-${reaction}`}
+                                          aria-pressed={selected}
+                                          disabled={card?.busy}
+                                          onClick={() => onHookReaction(turn.id, item, reaction)}
+                                          className={cn(
+                                            "inline-flex min-h-10 cursor-pointer items-center rounded-full px-3 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+                                            selected
+                                              ? "bg-foreground text-background hover:opacity-90"
+                                              : "chat-glass-chip hover:bg-[var(--glass-fill-strong)]",
+                                          )}
+                                        >
+                                          {label}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                  {card?.reaction === "hit" && card.reply && (
+                                    <div className="mt-3 space-y-2 border-t border-border pt-2.5" data-testid="oki-hook-followup">
+                                      <p className="text-[13px] leading-snug text-muted-foreground" data-testid="oki-hook-reply">
+                                        {card.reply}
+                                      </p>
+                                      <div className="flex flex-wrap gap-2" data-testid="oki-hook-next-actions">
+                                        {followUps.map((action, idx) => (
+                                          <button
+                                            key={action.id}
+                                            type="button"
+                                            disabled={busy}
+                                            data-testid={`oki-hook-next-${action.id}`}
+                                            onClick={() => send(action.prompt)}
+                                            className={cn(
+                                              "inline-flex min-h-10 cursor-pointer items-center rounded-full px-3 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+                                              idx === 0
+                                                ? "bg-foreground text-background hover:opacity-90"
+                                                : "chat-glass-chip hover:bg-[var(--glass-fill-strong)]",
+                                            )}
+                                          >
+                                            {action.label}
+                                          </button>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
                                 </div>
-                              </div>
-                            ))}
+                              );
+                            })}
                           </div>
                         )}
                         {turn.answer.kind === "text" && turn.answer.cta === "describe_product" && (
@@ -2119,7 +2270,10 @@ export function AssistantChat({
                 )}
                 {turn.answer && lastTurn?.id === turn.id && !nextBusy && recoverySubOpenTurnId !== turn.id && (
                   <OkiNextStepChips
-                    chips={chipsFor(turn.user, lastAnswerText)}
+                    chips={chipsFor(turn.user, lastAnswerText, false, {
+                      kind: turn.answer.kind,
+                      cta: turn.answer.kind === "text" ? turn.answer.cta : undefined,
+                    })}
                     disabled={nextBusy}
                     label={A.nextStepsLabel}
                     onPick={onNextStep}
@@ -2206,18 +2360,6 @@ export function AssistantChat({
                 <OkiSalesCard
                   point="chat"
                 />
-              )}
-            {/* Вопрос про обратную связь: изредка, при тех же условиях, что и продажа; одна инициатива OKI за сессию. Точечно - про раздел, где человек только что был. */}
-            {!initialTurns &&
-              !focusedStart &&
-              !guided &&
-              okiReady &&
-              hintReady &&
-              !oki &&
-              !hint &&
-              !nudge &&
-              !turns.some((x) => x.pending) && (
-                <OkiFeedbackCard point="chat" section={lastVisitedSection()} />
               )}
           </div>
         </div>

@@ -1,3 +1,5 @@
+import { analysisBranchText, questionsBranchText } from "./oki-dec20-funnel";
+import { helpRetryAnswer, helpSubscriptionRequiredAnswer } from "./oki-reel-ideas";
 import { describe, expect, it } from "vitest";
 import { appGuideRu } from "./cabinet-help";
 import {
@@ -147,5 +149,37 @@ describe("prompt rule", () => {
     expect(rule).not.toMatch(/[—–]/);
     expect(appGuideRu()).toContain("[[oki-next:");
     expect(appGuideRu()).toMatch(/Давай я сам соберу/);
+  });
+});
+
+describe("okiChatSuggestionChips - вопрос опросника", () => {
+  it("не показывает кнопки под «Чем ты занимаешься?»", () => {
+    expect(okiChatSuggestionChips("ru", "Несколько вопросов", { lastAnswer: questionsBranchText("ru") })).toEqual([]);
+    expect(okiChatSuggestionChips("en", "A few questions", { lastAnswer: questionsBranchText("en") })).toEqual([]);
+  });
+  it("оставляет кнопки под другими ответами", () => {
+    expect(okiChatSuggestionChips("ru", "Привет", { lastAnswer: "Привет! Чем помочь?" }).length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("okiChatSuggestionChips - логика шага диалога", () => {
+  it("не показывает общие кнопки под тройкой хуков, ошибкой, экраном подписки и прямым вопросом", () => {
+    expect(okiChatSuggestionChips("ru", "Дай хуки", { answerKind: "hooks", lastAnswer: "Три хука, три угла." })).toEqual([]);
+    expect(okiChatSuggestionChips("ru", "Сделай ролик", { answerKind: "ask_act", lastAnswer: "Сделаешь сам или мне собрать?" })).toEqual([]);
+    expect(
+      okiChatSuggestionChips("ru", "Зашло: хук", {
+        answerKind: "text",
+        answerCta: "retry_help",
+        lastAnswer: helpRetryAnswer("ru").text,
+      }),
+    ).toEqual([]);
+    expect(
+      okiChatSuggestionChips("ru", "Создать картинки", {
+        answerKind: "text",
+        lastAnswer: helpSubscriptionRequiredAnswer("ru").text,
+      }),
+    ).toEqual([]);
+    expect(okiChatSuggestionChips("ru", "Разобрать аккаунт", { lastAnswer: analysisBranchText("ru", false) })).toEqual([]);
+    expect(okiChatSuggestionChips("ru", "Разобрать аккаунт", { lastAnswer: auditAskHandle("ru") })).toEqual([]);
   });
 });

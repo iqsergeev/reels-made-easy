@@ -7,7 +7,7 @@ export const PAY_METHODS = [
     hint: "МИР, Visa, Mastercard российских банков",
     labelEn: "Russian card",
     hintEn: "MIR, Visa, Mastercard issued by Russian banks",
-    price: "1 590 ₽",
+    price: "1 690 ₽",
     lava: { currency: "RUB" },
   },
   {
@@ -16,7 +16,7 @@ export const PAY_METHODS = [
     hint: "Через приложение банка",
     labelEn: "SBP",
     hintEn: "Russian fast payments via bank app",
-    price: "1 590 ₽",
+    price: "1 690 ₽",
     lava: { currency: "RUB", paymentProvider: "PAY2ME", paymentMethod: "SBP" },
   },
   {

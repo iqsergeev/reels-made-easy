@@ -63,6 +63,17 @@ export function helpRetryAnswer(lang: OkiReplyLang): Extract<HelpAnswer, { kind:
   };
 }
 
+/** Нет активной платной подписки (OkiNotPaidError): понятный отказ вместо «сервер недоступен», в чате открывает карточку подписки. */
+export function helpSubscriptionRequiredAnswer(lang: OkiReplyLang): Extract<HelpAnswer, { kind: "text" }> {
+  return {
+    kind: "text",
+    text:
+      lang === "en"
+        ? "OKI requires a subscription to reply. Get a subscription or top up your balance in [Subscription](cabinet:subscription)."
+        : "Чтобы OKI отвечал, нужна активная подписка или пополнение баланса. Оформи подписку в разделе [Подписка](cabinet:subscription).",
+  };
+}
+
 /** Общее меню вместо ответа на уже названную задачу. */
 export function looksLikeGenericHelpMenu(text: string): boolean {
   return /скажи,\s*что хочешь сделать|tell me what you want to do/i.test(text);

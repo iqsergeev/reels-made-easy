@@ -30,7 +30,7 @@ export function isDiscountActive(now: number | Date = Date.now()): boolean {
   return t <= Date.parse(PRICE_DISCOUNT.endsAt);
 }
 
-/** «Старая» цена: «1 590 ₽» -> «3 180 ₽», «$19.40» -> «$38.80». Формат строки сохраняется. */
+/** «Старая» цена: «1 690 ₽» -> «3 380 ₽», «$19.40» -> «$38.80». Формат строки сохраняется. */
 export function oldPrice(price: string, multiplier: number = PRICE_DISCOUNT.multiplier): string {
   const m = price.match(/^(\D*?)(\d(?:[\d\s\u00a0\u202f]*\d)?(?:[.,]\d+)?)(\D*)$/);
   if (!m) return price;

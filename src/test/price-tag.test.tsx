@@ -15,9 +15,9 @@ describe("цена с скидкой", () => {
   it("зачёркнутая цена вдвое выше, текущая крупно, бейдж и срок", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-10T12:00:00+03:00"));
-    wrap(<PriceTag price="1 590 ₽" suffix="в месяц" />);
-    expect(screen.getByTestId("price-old").textContent).toBe("3\u00a0180\u00a0₽");
-    expect(screen.getByTestId("price-now").textContent).toBe("1\u00a0590\u00a0₽");
+    wrap(<PriceTag price="1 690 ₽" suffix="в месяц" />);
+    expect(screen.getByTestId("price-old").textContent).toBe("3\u00a0380\u00a0₽");
+    expect(screen.getByTestId("price-now").textContent).toBe("1\u00a0690\u00a0₽");
     expect(screen.getByTestId("discount-badge").textContent).toBe("скидка 50%");
     expect(screen.getByTestId("price-note").textContent).toBe("Цена действует в декабре");
     expect(screen.getByTestId("price-tag").textContent).not.toMatch(/—/);
@@ -28,14 +28,14 @@ describe("цена с скидкой", () => {
     vi.setSystemTime(new Date("2027-01-01T00:05:00+03:00"));
     wrap(
       <>
-        <PriceTag price="1 590 ₽" />
+        <PriceTag price="1 690 ₽" />
         <PromoBanner onGet={() => undefined} />
       </>,
     );
     expect(screen.queryByTestId("price-old")).toBeNull();
     expect(screen.queryByTestId("discount-badge")).toBeNull();
     expect(screen.queryByTestId("promo-banner")).toBeNull();
-    expect(screen.getByTestId("price-now").textContent).toBe("1\u00a0590\u00a0₽");
+    expect(screen.getByTestId("price-now").textContent).toBe("1\u00a0690\u00a0₽");
   });
 
   it("баннер: заголовок, срок и кнопка ведут к оплате", () => {

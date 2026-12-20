@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { getPayMethod } from "@/lib/lava-methods";
 
 describe("lava.top payment methods", () => {
-  it("Russian card pays 1 590 ₽ in rubles", () => {
-    expect(getPayMethod("card_ru").price).toBe("1 590 ₽");
+  it("Russian card pays 1 690 ₽ in rubles", () => {
+    expect(getPayMethod("card_ru").price).toBe("1 690 ₽");
     expect(getPayMethod("card_ru").lava.currency).toBe("RUB");
   });
   it("СБП goes through PAY2ME in rubles", () => {

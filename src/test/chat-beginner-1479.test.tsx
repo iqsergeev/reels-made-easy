@@ -199,14 +199,14 @@ describe("1.479: позиция прокрутки чата", () => {
     }
   });
 
-  it("сохранённая позиция восстанавливается при открытии", async () => {
+  it("с сохранённой позицией чат всё равно открывается у последних сообщений", async () => {
     Object.defineProperty(HTMLElement.prototype, "scrollHeight", { configurable: true, get() { return 2000; } });
     Object.defineProperty(HTMLElement.prototype, "clientHeight", { configurable: true, get() { return 500; } });
     try {
       saveChatScroll("default", 600);
       wrap({ initialTurns: history });
       await screen.findByText("Ответ из истории два");
-      expect(screen.getByTestId("assistant-feed").scrollTop).toBe(900);
+      expect(screen.getByTestId("assistant-feed").scrollTop).toBe(1500);
     } finally {
       Reflect.deleteProperty(HTMLElement.prototype, "scrollHeight");
       Reflect.deleteProperty(HTMLElement.prototype, "clientHeight");
