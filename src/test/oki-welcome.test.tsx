@@ -136,7 +136,7 @@ describe("Начало в чате без второго маршрута", () =
     }}} />);
     fireEvent.change(await screen.findByTestId("assistant-input"), { target: { value: question } });
     fireEvent.click(screen.getByTestId("assistant-send"));
-    expect(await screen.findByTestId("assistant-feed")).toHaveTextContent("анализ аккаунта или несколько вопросов");
+    expect(await screen.findByTestId("assistant-feed")).toHaveTextContent("Что выберешь?");
     expect(screen.queryByTestId("oki-welcome")).toBeNull();
     expect(screen.queryByTestId("assistant-oki")).toBeNull();
     expect(screen.getByTestId("assistant-feed")).not.toHaveTextContent(/Производств|память/i);
@@ -150,7 +150,7 @@ describe("Начало в чате без второго маршрута", () =
     ]} initialProactive={{ userId: "u9", facts: {
       direction: true, backings: 0, reels: 0, awaiting: 0, socials: 1, keywordBots: 0,
     }}} />);
-    expect(await screen.findByTestId("assistant-feed")).toHaveTextContent("анализ аккаунта или несколько вопросов");
+    expect(await screen.findByTestId("assistant-feed")).toHaveTextContent("Что выберешь?");
     expect(screen.getByTestId("assistant-feed")).not.toHaveTextContent(/Производств|память/i);
   });
 });

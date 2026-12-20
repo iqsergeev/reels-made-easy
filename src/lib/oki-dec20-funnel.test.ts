@@ -19,13 +19,14 @@ describe("воронка 20 декабря", () => {
 
   it("новичку даёт выбор анализа или вопросов и не называет сторонние сервисы", () => {
     const fork = newcomerForkText("ru");
-    expect(fork).toMatch(/анализ аккаунта или несколько вопросов/);
-    expect(fork).toMatch(/5 бесплатных видео с хуками/);
+    expect(fork).toMatch(/Что выберешь/);
+    expect(fork).toMatch(/пять бесплатных видео/);
+    expect(fork.match(/несколько вопросов/g)?.length).toBe(1);
     expect(fork).not.toMatch(/zernio|тариф|цех|—/i);
     expect(questionsBranchText("ru")).toMatch(/Чем ты занимаешься/);
-    expect(analysisBranchText("ru", false)).toMatch(/Подключить аккаунт/);
+    expect(analysisBranchText("ru", false)).toMatch(/API-ключ/);
     expect(analysisBranchText("ru", false)).toMatch(/несколько вопросов/);
-    expect(analysisBranchText("ru", false)).not.toMatch(/zernio|api-ключ|сторонн/i);
+    expect(analysisBranchText("ru", false)).not.toMatch(/zernio|сторонн/i);
     expect(detectDec20Choice("Несколько вопросов")).toBe("questions");
     expect(detectDec20Choice("Анализ аккаунта")).toBe("analysis");
   });

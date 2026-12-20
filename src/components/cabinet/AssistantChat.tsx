@@ -1,12 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowDown,
   ArrowUp,
   FileText,
-  Lightbulb,
   Image as ImageIcon,
   Plus,
-  ScanSearch,
   Video,
   X,
 } from "lucide-react";
@@ -39,7 +38,8 @@ import {
   type BackingsNudgeMemory,
 } from "@/lib/backings-nudge";
 import { startInChatAnswer, type HelpAnswer } from "@/lib/cabinet-help";
-import { analysisBranchText, newcomerForkText } from "@/lib/oki-dec20-funnel";
+import { analysisBranchText, apiKeyErrorText, apiKeySavedText, newcomerForkText, questionsBranchText } from "@/lib/oki-dec20-funnel";
+import { saveZernioKey } from "@/lib/zernio-key.functions";
 import { okiNetworkErrorText } from "@/lib/oki-reply-lang";
 import {
   detectOkiNextFromUser,
@@ -378,6 +378,11 @@ export function AssistantChat({
   const [historyLoaded, setHistoryLoaded] = useState(Boolean(initialTurns));
   const [historyFailed, setHistoryFailed] = useState(false);
   const [focusedReply, setFocusedReply] = useState<"capabilities" | "account" | null>(null);
+  const saveApiKey = useServerFn(saveZernioKey);
+  const [apiKeyDraft, setApiKeyDraft] = useState("");
+  const [apiKeyBusy, setApiKeyBusy] = useState(false);
+  const [apiKeyNote, setApiKeyNote] = useState("");
+  const [funnelAsk, setFunnelAsk] = useState(false);
   const focusedReplyRef = useRef<HTMLDivElement>(null);
   const focusedCapabilitiesButtonRef = useRef<HTMLButtonElement>(null);
   /** Ходы, ответ на которые на этом показе ленты ещё писался: только их ответ печатается машинкой (1.479). */
@@ -813,6 +818,24 @@ export function AssistantChat({
 
   const send = (value?: string) => {
     const typed = (value ?? text).trim();
+    if (funnelAsk && typed && value === undefined) {
+      setText("");
+      setFunnelAsk(false);
+      setTurns((cur) => [
+        ...cur,
+        {
+          id: `funnel-a-${Date.now()}`,
+          at: Date.now(),
+          user: typed,
+          answer: {
+            kind: "text",
+            text: lang === "en" ? "Got it. Let’s go through a few questions." : "Понял. Давай пройдём несколько вопросов.",
+          },
+        },
+      ]);
+      unpack.open();
+      return;
+    }
     // Первый запуск, шаг 1: только явная команда без вложений открывает экран подключения.
     if (value === undefined && attachments.length === 0 && firstRunRef.current?.step === 1 && accounts.length === 0 && isFirstRunKeyword(typed)) {
       setText("");
@@ -1083,6 +1106,9 @@ export function AssistantChat({
   }, [firstRun, accounts.length]);
   // Same welcome on first entry, refresh, and an explicitly created chat; never during history restore.
   const empty = historyLoaded && !switching && !historyFailed && turns.length === 0 && !unpack.active;
+  useEffect(() => {
+    if (unpack.active && unpack.needChoice) unpack.pickMode("express");
+  }, [unpack.active, unpack.needChoice, unpack]);
   const focusedStart = empty;
   const capabilitiesOpen = focusedStart && focusedReply === "capabilities";
   useEffect(() => {
@@ -1635,25 +1661,7 @@ export function AssistantChat({
                   />
                 </div>
               )}
-              {accounts.length === 0 && (
-                <button
-                  type="button"
-                  data-testid="oki-newcomer-connect"
-                  className="inline-flex min-h-10 max-w-full cursor-pointer items-center rounded-full border border-[var(--border)] bg-[var(--pill)] px-3.5 py-1.5 text-[15px] font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  onClick={() => onOpenSection?.("socials")}
-                >
-                  {lang === "en" ? "Connect account" : "Подключить аккаунт"}
-                </button>
-              )}
               <div className="flex flex-wrap justify-center gap-2" role="group" aria-label={S.startersLabel} data-testid="assistant-start-chips">
-                <button
-                  type="button"
-                  data-testid="oki-start-questions"
-                  className={focusedActionClass}
-                  onClick={() => unpack.open()}
-                >
-                  {lang === "en" ? "A few questions" : "Несколько вопросов"}
-                </button>
                 <button
                   type="button"
                   data-testid="assistant-start-unpack"
@@ -1663,20 +1671,25 @@ export function AssistantChat({
                   aria-expanded={activeAccount?.platform === "instagram" ? undefined : focusedReply === "account"}
                   aria-controls={focusedReply === "account" ? "assistant-focused-reply" : undefined}
                 >
-                  <ScanSearch className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-                  {S.focusedAnalyze}
+                  {lang === "en" ? "Account analysis" : "Анализ аккаунта"}
                 </button>
                 <button
                   type="button"
-                  data-testid="assistant-start-capabilities"
-                  ref={focusedCapabilitiesButtonRef}
+                  data-testid="oki-start-questions"
                   className={focusedActionClass}
-                  onClick={() => toggleFocusedReply("capabilities")}
-                  aria-expanded={focusedReply === "capabilities"}
-                  aria-controls={focusedReply === "capabilities" ? "assistant-focused-reply" : undefined}
+                  onClick={() => {
+                    setFunnelAsk(true);
+                    setTurns([
+                      {
+                        id: "funnel-q",
+                        at: Date.now(),
+                        user: lang === "en" ? "A few questions" : "Несколько вопросов",
+                        answer: { kind: "text", text: questionsBranchText(lang === "en" ? "en" : "ru") },
+                      },
+                    ]);
+                  }}
                 >
-                  <Lightbulb className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-                  {S.focusedCapabilities}
+                  {lang === "en" ? "A few questions" : "Несколько вопросов"}
                 </button>
               </div>
               {capabilitiesOpen && (
@@ -1722,17 +1735,60 @@ export function AssistantChat({
               <BotBubble>
                 <div className="space-y-3">
                   <p>
-                    {lang === "en"
-                      ? hasInstagram ? "Choose your Instagram account in the menu above to analyze it." : "Send an @handle or Instagram link. A link is enough for a quick public breakdown. Connecting the account is optional."
-                      : analysisBranchText(lang === "en" ? "en" : "ru", hasInstagram)}
+                    {analysisBranchText(lang === "en" ? "en" : "ru", hasInstagram)}
                   </p>
-                  <div className="flex flex-wrap gap-2">
-                    {!hasInstagram && (
-                      <button type="button" className={focusedActionClass} onClick={() => onOpenSection?.("socials")}>
-                        {lang === "en" ? "Connect an account" : "Подключить аккаунт"}
+                  {!hasInstagram && (
+                    <form
+                      className="flex min-w-0 flex-col gap-2"
+                      onSubmit={(e: FormEvent) => {
+                        e.preventDefault();
+                        const key = apiKeyDraft.trim();
+                        if (!key || apiKeyBusy) return;
+                        setApiKeyBusy(true);
+                        setApiKeyNote("");
+                        void saveApiKey({ data: { key } })
+                          .then((res) => {
+                            setApiKeyDraft("");
+                            setApiKeyNote(res.ok ? apiKeySavedText(lang === "en" ? "en" : "ru") : apiKeyErrorText(lang === "en" ? "en" : "ru"));
+                            if (res.ok) onOpenSection?.("socials");
+                          })
+                          .catch(() => setApiKeyNote(apiKeyErrorText(lang === "en" ? "en" : "ru")))
+                          .finally(() => setApiKeyBusy(false));
+                      }}
+                    >
+                      <input
+                        type="password"
+                        autoComplete="off"
+                        data-testid="oki-chat-api-key"
+                        value={apiKeyDraft}
+                        onChange={(e) => setApiKeyDraft(e.target.value)}
+                        placeholder={lang === "en" ? "API key" : "API-ключ"}
+                        aria-label={lang === "en" ? "API key" : "API-ключ"}
+                        className="min-h-11 w-full rounded-full border border-border bg-background px-4 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      />
+                      <button type="submit" disabled={apiKeyBusy || !apiKeyDraft.trim()} className={focusedActionClass}>
+                        {lang === "en" ? "Save key" : "Сохранить ключ"}
                       </button>
-                    )}
-                    <button type="button" className={focusedActionClass} onClick={unpack.open}>
+                      {apiKeyNote ? <p className="text-[14px] text-foreground">{apiKeyNote}</p> : null}
+                    </form>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      className={focusedActionClass}
+                      onClick={() => {
+                        setFocusedReply(null);
+                        setFunnelAsk(true);
+                        setTurns([
+                          {
+                            id: "funnel-q",
+                            at: Date.now(),
+                            user: lang === "en" ? "A few questions" : "Несколько вопросов",
+                            answer: { kind: "text", text: questionsBranchText(lang === "en" ? "en" : "ru") },
+                          },
+                        ]);
+                      }}
+                    >
                       {lang === "en" ? "A few questions" : "Несколько вопросов"}
                     </button>
                   </div>

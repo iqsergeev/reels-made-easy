@@ -161,7 +161,7 @@ describe("проверка кредитов до модели и списани�
   it("подсказка с чего начать не расходует кредиты или дневной лимит", async () => {
     bank.balance = 0;
     await expect(answerHelp({ question: "Привет, что делать в системе?", context: ctx }, "u1", "start"))
-      .resolves.toMatchObject({ ok: true, intent: "help", answer: { kind: "text", text: expect.stringContaining("анализ аккаунта или несколько вопросов") } });
+      .resolves.toMatchObject({ ok: true, intent: "help", answer: { kind: "text", text: expect.stringContaining("Что выберешь?") } });
     expect(provider.calls).toBe(0);
     expect(quota.consume).not.toHaveBeenCalled();
     expect(bank.debits).toEqual([]);

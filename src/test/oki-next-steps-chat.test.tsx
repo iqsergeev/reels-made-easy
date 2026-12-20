@@ -52,8 +52,9 @@ function wrap(props: Partial<React.ComponentProps<typeof AssistantChat>> = {}) {
 
 describe("чипы следующих шагов OKI", () => {
   it("показывает 2-4 чипа под ответом «Что ты умеешь?»", async () => {
-    wrap();
-    fireEvent.click(await screen.findByRole("button", { name: "Что ты умеешь?" }));
+    wrap({
+      initialTurns: [{ id: "cap", at: 1, user: "Что ты умеешь?", answer: { kind: "text", text: "Могу разобрать аккаунт и задать вопросы." } }],
+    });
     const chips = await screen.findByTestId("oki-next-steps");
     const buttons = chips.querySelectorAll("button");
     expect(buttons.length).toBeGreaterThanOrEqual(2);

@@ -46,25 +46,37 @@ export const DEC20_DEEP_RU = [
 
 export function newcomerForkText(lang: OkiReplyLang): string {
   return lang === "en"
-    ? "You can connect an account now and I’ll analyze it, or I can ask a few questions before we make 5 free videos with hooks so you can try the system. Which do you choose: account analysis, or a few questions? Analysis needs a short connect, and I’ll walk you through it. Or I can ask a few questions and we’ll make hook headlines from the answers."
-    : "Можно сейчас подключить аккаунт, и я сделаю его анализ. Или задам несколько вопросов, а потом сделаем 5 бесплатных видео с хуками, чтобы ты попробовал систему. Что выберешь: анализ аккаунта или несколько вопросов? Для анализа понадобится немного времени на подключение, я всё расскажу. Или ответь на несколько вопросов, и от них сделаем хуки-заголовки.";
+    ? "We can connect an account now and analyze it, or I can ask a few questions before we make five free videos so you can try the system. What do you choose? Account analysis takes a little time to connect, and I’ll walk you through it. Or I can ask a few questions and we’ll make strong hook headlines from the answers."
+    : "Можно сейчас подключить аккаунт, и мы сделаем его анализ, либо я задам несколько вопросов, перед тем как сделать пять бесплатных видео, чтобы ты попробовал систему. Что выберешь? Для анализа понадобится немного времени на подключение, я всё расскажу. Ответы на вопросы станут основой для хуков-заголовков.";
 }
 
 export function analysisBranchText(lang: OkiReplyLang, connected: boolean): string {
   if (lang === "en") {
     return connected
-      ? "I’ll analyze the connected account right here. If you would rather skip connecting for now, answer a few questions and we’ll make hook headlines from them."
-      : "Open Connect account, pick Instagram or TikTok, and log in. If anything is unclear, write to me and I’ll help until the account is connected. If you would rather not connect yet, answer a few questions and we’ll go through them.";
+      ? "I’ll analyze the connected account right here. If you would rather not connect yet, answer a few questions."
+      : "Sign up and paste the API key into this field. If anything is unclear, write to me and I’ll help. If you would rather not connect yet, answer a few questions.";
   }
   return connected
-    ? "Сейчас разберу подключённый аккаунт прямо здесь. Если пока не хочешь опираться на подключение, ответь на несколько вопросов, и от них сделаем хуки-заголовки."
-    : "Открой «Подключить аккаунт», выбери Instagram или TikTok и войди. Если что-то непонятно, напиши - помогу, пока аккаунт не подключится. Если пока не хочешь подключать, просто ответь на несколько вопросов, и мы по ним пробежимся.";
+    ? "Сейчас разберу подключённый аккаунт прямо здесь. Если пока не хочешь подключать, ответь на несколько вопросов."
+    : "Зарегистрируйся и вставь API-ключ в это поле. Если что-то непонятно, пиши - я помогу. Если пока не хочешь подключать, ответь на несколько вопросов.";
 }
 
 export function questionsBranchText(lang: OkiReplyLang): string {
   return lang === "en"
-    ? "Let’s keep it light. What do you do, and what is your line of work? After that I’ll sketch general hook headlines, then you can upload your videos."
-    : "Не будем сильно усложнять. Чем ты занимаешься и какое у тебя направление? Потом набросаю общие хуки-заголовки, и можно будет загрузить свои видео.";
+    ? "What do you do, and what is your niche? After that I’ll sketch hook headlines, then you can upload your videos."
+    : "Чем ты занимаешься, в какой нише? Какое у тебя направление? Потом набросаю хуки-заголовки, и можно будет загрузить свои видео.";
+}
+
+export function apiKeySavedText(lang: OkiReplyLang): string {
+  return lang === "en"
+    ? "The key is saved. Next we’ll connect the account. If anything is unclear, write to me."
+    : "Ключ сохранён. Дальше подключим аккаунт. Если что-то непонятно, пиши.";
+}
+
+export function apiKeyErrorText(lang: OkiReplyLang): string {
+  return lang === "en"
+    ? "That key was not accepted. Check that you pasted it in full, or write to me and I’ll help."
+    : "Этот ключ не подошёл. Проверь, что вставил его целиком, или напиши - я помогу.";
 }
 
 export function newcomerForkAnswer(lang: OkiReplyLang): Extract<HelpAnswer, { kind: "text" }> {

@@ -192,7 +192,7 @@ describe("выбор новичка", () => {
     const analysis = await answerHelp({ question: "Анализ аккаунта", context: ctx }, "u-funnel");
     expect(analysis).toMatchObject({ ok: true, answer: { kind: "text", cta: "connect_account" } });
     if (!analysis.ok || analysis.answer.kind !== "text") throw new Error("expected text");
-    expect(analysis.answer.text).toContain("Подключить аккаунт");
+    expect(analysis.answer.text).toContain("API-ключ");
     expect(analysis.answer.text).not.toMatch(/zernio|Скажи, что хочешь сделать/i);
   });
 });

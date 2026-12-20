@@ -141,7 +141,7 @@ describe("сервер: модель не вызывается без подпи
     gate.configured = false;
     gate.textMode = "unavailable";
     await expect(answerHelp({ question: "Привет, что делать в системе?", context: ctx }, "u1"))
-      .resolves.toMatchObject({ ok: true, intent: "help", answer: { kind: "text", text: expect.stringContaining("анализ аккаунта или несколько вопросов") } });
+      .resolves.toMatchObject({ ok: true, intent: "help", answer: { kind: "text", text: expect.stringContaining("Что выберешь?") } });
     gate.configured = true;
     gate.textMode = "openai-smart";
     await expect(answerHelp({ question: "Как собрать первый ролик?", context: ctx }, "u1"))

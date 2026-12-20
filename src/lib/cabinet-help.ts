@@ -288,8 +288,8 @@ export function startInChatAnswer(
   if (ru.test(clean) || en.test(clean)) {
     const lang = ru.test(clean) ? "ru" : "en";
     return { kind: "text", text: lang === "en"
-      ? "You can connect an account now and I’ll analyze it, or I can ask a few questions before we make 5 free videos with hooks so you can try the system. Which do you choose: account analysis, or a few questions?"
-      : "Можно сейчас подключить аккаунт, и я сделаю его анализ. Или задам несколько вопросов, а потом сделаем 5 бесплатных видео с хуками, чтобы ты попробовал систему. Что выберешь: анализ аккаунта или несколько вопросов?" };
+      ? "We can connect an account now and analyze it, or I can ask a few questions before we make five free videos so you can try the system. What do you choose?"
+      : "Можно сейчас подключить аккаунт, и мы сделаем его анализ. Либо я задам несколько вопросов, перед тем как сделать пять бесплатных видео, чтобы ты попробовал систему. Что выберешь?" };
   }
   return null;
 }
