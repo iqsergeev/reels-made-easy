@@ -52,7 +52,7 @@ import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { currentEmail } from "@/lib/auth";
 import { Wordmark } from "@/components/Wordmark";
 import { ProfileMenu } from "@/components/cabinet/ProfileMenu";
-import { SubscriptionStatus } from "@/components/cabinet/SubscriptionStatus";
+import { formatSubscriptionEnd, SubscriptionStatus } from "@/components/cabinet/SubscriptionStatus";
 import { uniqueHandles, type HandleAccount } from "@/components/cabinet/AccountHandle";
 import { PaymentBanner, type PaymentState } from "@/components/cabinet/PaymentBanner";
 import { isReelsScreen } from "@/components/cabinet/CabinetNav";
@@ -3076,31 +3076,40 @@ function CabinetPage() {
                         ) : null}
                       </>
                     }
-                    headerAccount={
-                      <>
-                      {loaded && screen !== "onboard" ? (
-                        <SubscriptionStatus
-                          compact
-                          className="mr-2"
-                          active={plan === "active"}
-                          expiresAt={subscriptionExpiresAt}
-                          autopilotOn={menuAutopilotOn}
-                          onSubscribe={openSubscription}
-                          onOpenAutopilot={openMediaplanFromMenu}
-                        />
-                      ) : null}
-                      <ProfileMenu
-                        variant="avatar"
-                        locked={cabinetClosed}
-                        onLocked={openExpressUnpack}
-                        onAccount={openAccountSettings}
-                        onChangelog={openChangelog}
-                        onSupport={openSupportChat}
-                        onBilling={openSubscription}
-                        onPartner={openReferral}
-                      />
-                      </>
-                    }
+                    {...(screen === "chat"
+                      ? {
+                          okiChatHeader: {
+                            subscriptionLabel:
+                              plan === "active" ? t.subStatus.active(formatSubscriptionEnd(subscriptionExpiresAt)) : t.subStatus.none,
+                          },
+                        }
+                      : {
+                          headerAccount: (
+                            <>
+                              {loaded && screen !== "onboard" ? (
+                                <SubscriptionStatus
+                                  compact
+                                  className="mr-2"
+                                  active={plan === "active"}
+                                  expiresAt={subscriptionExpiresAt}
+                                  autopilotOn={menuAutopilotOn}
+                                  onSubscribe={openSubscription}
+                                  onOpenAutopilot={openMediaplanFromMenu}
+                                />
+                              ) : null}
+                              <ProfileMenu
+                                variant="avatar"
+                                locked={cabinetClosed}
+                                onLocked={openExpressUnpack}
+                                onAccount={openAccountSettings}
+                                onChangelog={openChangelog}
+                                onSupport={openSupportChat}
+                                onBilling={openSubscription}
+                                onPartner={openReferral}
+                              />
+                            </>
+                          ),
+                        })}
                     account={(collapsed) => (
                       <ProfileMenu
                         collapsed={collapsed}
@@ -3838,6 +3847,7 @@ function CabinetPage() {
                           admin={Boolean(shown.admin)}
                           demoRemaining={plan === "active" || shown.admin ? undefined : demoRemaining}
                           socialAccounts={socialAccounts}
+                          subscriptionExpiresAt={subscriptionExpiresAt}
                         /></Suspense>
                       )}
 
@@ -3946,7 +3956,7 @@ function CabinetPage() {
 
                       {/* Подвала с офертой и политикой в кабинете нет: документы только в «Аккаунт» → «Документы». */}
                     </main>
-                    {loaded && !cabinetClosed && screen !== "onboard" && (
+                    {loaded && !cabinetClosed && screen !== "onboard" && screen !== "chat" && (
                       <CabinetMobilePrimaryNav
                         current={mobilePrimaryDestination(screen, libraryTab)}
                         onOpen={(target) => {

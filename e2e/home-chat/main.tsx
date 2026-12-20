@@ -10,6 +10,8 @@ const params = new URLSearchParams(location.search);
 const scene = params.get("scene") ?? "start";
 document.documentElement.setAttribute("data-theme", params.get("theme") ?? "dark");
 const long = `**С чего начать съёмки**\n\nВот короткий план на неделю:\n\n- **Хук.** Первые три секунды решают всё: начни с боли клиента.\n- **Подложка.** Короткое видео с тобой в кадре.\n  - один ракурс\n  - без монтажа\n- **Призыв.** Одна фраза в конце.\n\n1. Сними три подложки\n2. Напиши хуки в «Цехе»\n\n\`\`\`\nхук + подложка + призыв\n\`\`\`\n\nЕсли что-то непонятно - спроси.`;
+const mockupReply =
+  "Скажи, что хочешь сделать: разобрать аккаунт, придумать Reels про продукт или найти нужную функцию. Начнём прямо в чате. Следующее задание: открой Статистику, посмотри охваты вышедших роликов и напиши мне, какие зашли лучше - подскажу, что снять дальше.";
 const turns: AssistantTurn[] =
   scene === "chat"
     ? [
@@ -17,7 +19,9 @@ const turns: AssistantTurn[] =
         { id: "2", at: Date.now() - 30000, user: "А сколько подложек нужно?", answer: { kind: "text", text: "Для начала хватит **трёх**: [Цех](cabinet:studio) подскажет, что снять." } },
         { id: "3", at: Date.now() - 1000, user: "Спасибо, теперь распиши подробнее", pending: true },
       ]
-    : [];
+    : scene === "mockup"
+      ? [{ id: "m1", at: Date.now() - 1000, user: "Сделай рилс", answer: { kind: "text", text: mockupReply } }]
+      : [];
 const mk = (id: string, label: string, icon: SidebarItem["icon"], active = false, group?: string): SidebarItem => ({
   id, label, icon, active, onSelect: () => {}, ...(group ? { group } : {}),
 });
@@ -48,13 +52,22 @@ const App = () => scene === "sidebar" ? (
   </LangProvider>
 ) : (
   <LangProvider initialLang={params.get("lang") === "en" ? "en" : "ru"} initialSource="saved">
-    <div style={{ height: "100dvh", display: "flex", flexDirection: "column" }} data-testid="cabinet-main">
-      <div id="oki-voice-bar-slot" />
-      <AssistantChat
-        {...(scene === "chat" ? { initialTurns: turns } : {})}
-        plan="active"
-        onOpenSection={() => {}}
+    <div style={{ height: "100dvh", display: "flex", flexDirection: "column" }} data-testid="cabinet-shell">
+      <CabinetSidebar
+        items={sidebarItems}
+        okiChatHeader={{ subscriptionLabel: params.get("paid") === "1" ? "Подписка активна" : "Подписка не оплачена" }}
+        onNewChat={() => {}}
       />
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" data-testid="cabinet-column">
+        <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }} data-testid="cabinet-main">
+          <div id="oki-voice-bar-slot" />
+          <AssistantChat
+            {...(scene === "chat" || scene === "mockup" ? { initialTurns: turns } : {})}
+            plan={params.get("paid") === "1" ? "active" : "demo"}
+            onOpenSection={() => {}}
+          />
+        </div>
+      </div>
     </div>
   </LangProvider>
 );

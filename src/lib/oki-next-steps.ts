@@ -2,11 +2,13 @@
  * Следующие шаги OKI в чате: чипы под последним ответом, разбор метки модели
  * и запасной набор по состоянию аккаунта. Без React и сети.
  */
+import { chatMessageHasVideo } from "./chat-attachment-parse";
 import { resolveOkiReplyLang } from "./oki-reply-lang";
 
 export const OKI_NEXT_IDS = [
   "connect",
   "audit",
+  "ideas",
   "neural",
   "images",
   "carousel",
@@ -48,7 +50,8 @@ export function isOkiNextId(v: unknown): v is OkiNextId {
 const COPY: Record<OkiNextLang, Record<OkiNextId, { label: string; prompt: string }>> = {
   ru: {
     connect: { label: "Подключить аккаунт", prompt: "Подключить аккаунт" },
-    audit: { label: "Сделать разбор аккаунта", prompt: "Сделать разбор аккаунта" },
+    audit: { label: "Разобрать аккаунт", prompt: "Разобрать аккаунт" },
+    ideas: { label: "Придумать Reels", prompt: "Придумать Reels" },
     neural: { label: "Создать видео нейросетями", prompt: "Создать видео нейросетями" },
     images: { label: "Создать картинки", prompt: "Создать картинки" },
     carousel: { label: "Сделать карусель", prompt: "Сделать карусель" },
@@ -59,7 +62,8 @@ const COPY: Record<OkiNextLang, Record<OkiNextId, { label: string; prompt: strin
   },
   en: {
     connect: { label: "Connect account", prompt: "Connect account" },
-    audit: { label: "Analyze the account", prompt: "Analyze the account" },
+    audit: { label: "Analyze an account", prompt: "Analyze an account" },
+    ideas: { label: "Come up with Reels", prompt: "Come up with Reels" },
     neural: { label: "Create AI videos", prompt: "Create AI videos" },
     images: { label: "Create images", prompt: "Create images" },
     carousel: { label: "Make a carousel", prompt: "Make a carousel" },
@@ -73,6 +77,13 @@ const COPY: Record<OkiNextLang, Record<OkiNextId, { label: string; prompt: strin
 export function okiNextChip(id: OkiNextId, lang: OkiNextLang): OkiNextChip {
   const row = COPY[lang][id];
   return { id, label: row.label, prompt: row.prompt };
+}
+
+/** Кнопки под ответом OKI как в макете чата. «Поставить в медиаплан» - только если в сообщении было видео. */
+export function okiChatSuggestionChips(lang: OkiNextLang, lastUser?: string): OkiNextChip[] {
+  const ids: OkiNextId[] = ["connect", "audit", "ideas"];
+  if (lastUser && chatMessageHasVideo(lastUser)) ids.push("mediaplan");
+  return okiNextChips(ids, lang);
 }
 
 export function okiNextChips(ids: readonly OkiNextId[], lang: OkiNextLang): OkiNextChip[] {
@@ -130,7 +141,8 @@ export function detectOkiNextFromUser(text: string): OkiNextId | null {
   if (!t) return null;
   if (/подключ[а-я]* аккаунт|connect account|как подключить (instagram|tiktok|youtube|аккаунт)/i.test(t))
     return "connect";
-  if (/разбор аккаунт|разобрать аккаунт|analyze (the )?account|account analysis/i.test(t)) return "audit";
+  if (/разбор аккаунт|разобрать аккаунт|analyze (an |the )?account|account analysis/i.test(t)) return "audit";
+  if (/придумать reels|come up with reels/i.test(t)) return "ideas";
   if (/видео нейросет|ai video|create ai video/i.test(t)) return "neural";
   if (/создать картинк|create images|сделай картинк/i.test(t)) return "images";
   if (/карусел|carousel/i.test(t)) return "carousel";

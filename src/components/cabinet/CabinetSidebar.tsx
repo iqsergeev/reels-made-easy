@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
 import { isChatDoc } from "@/lib/visual-viewport";
 import { sheetCloseFocusClass } from "@/components/cabinet/sheet-close";
+import { OkiChatHeader } from "@/components/cabinet/OkiChatHeader";
 
 /**
  * Куда вернуть прокрутку окна, пока открыта телефонная шторка.
@@ -271,6 +272,7 @@ export function CabinetSidebar({
   account,
   drawerBar,
   headerAccount,
+  okiChatHeader,
   onBrand,
   onNewChat,
   chatList,
@@ -287,6 +289,8 @@ export function CabinetSidebar({
   drawerBar?: ReactNode;
   /** Аватар с меню профиля в телефонной шапке (справа). */
   headerAccount?: ReactNode;
+  /** Чат OKI на телефоне: по центру знак и имя, под ними статус подписки. Без логотипа xReels и без круглой кнопки справа. */
+  okiChatHeader?: { subscriptionLabel: string } | undefined;
   /** «Новый чат»: открывает пустой стартовый экран OKI. Нет - кнопки нет. */
   onNewChat?: (() => void) | undefined;
   /** Раскрывающийся список диалогов OKI под разделами. Функция получает «после выбора». */
@@ -433,7 +437,11 @@ export function CabinetSidebar({
           min-h-14: padding-top safe-area добавляется сверху, кнопка меню остаётся целиком. */}
       <div
         data-testid="cabinet-mobile-header"
-        className="sticky top-0 z-40 flex min-h-14 shrink-0 items-center gap-2 border-b border-border bg-background/90 px-2 pt-[env(safe-area-inset-top)] backdrop-blur lg:hidden"
+        data-oki-chat={okiChatHeader ? "true" : undefined}
+        className={cn(
+          "sticky top-0 z-40 flex shrink-0 items-center gap-2 bg-background/90 px-2 pt-[env(safe-area-inset-top)] backdrop-blur lg:hidden",
+          okiChatHeader ? "relative min-h-[4.25rem] border-b-0" : "min-h-14 border-b border-border",
+        )}
       >
         <button
           ref={openRef}
@@ -442,7 +450,7 @@ export function CabinetSidebar({
           aria-label={t.nav.openMenu}
           aria-expanded={drawer}
           data-testid="drawer-open"
-          className="relative inline-flex size-10 cursor-pointer items-center justify-center rounded-xl text-foreground transition-colors hover:bg-muted"
+          className="relative z-10 inline-flex size-10 cursor-pointer items-center justify-center rounded-xl text-foreground transition-colors hover:bg-muted"
         >
           <Menu className="size-5" aria-hidden="true" />
           {items.some((it) => it.busy) ? (
@@ -453,8 +461,20 @@ export function CabinetSidebar({
             />
           ) : null}
         </button>
-        {brand("header")}
-        {headerAccount ? <div className="ml-auto flex shrink-0 items-center pr-1" data-testid="header-account">{headerAccount}</div> : null}
+        {okiChatHeader ? (
+          <>
+            <OkiChatHeader
+              subscriptionLabel={okiChatHeader.subscriptionLabel}
+              className="pointer-events-none absolute inset-x-12 top-[calc(env(safe-area-inset-top)+0.45rem)]"
+            />
+            <span className="ml-auto size-10 shrink-0" aria-hidden="true" />
+          </>
+        ) : (
+          <>
+            {brand("header")}
+            {headerAccount ? <div className="ml-auto flex shrink-0 items-center pr-1" data-testid="header-account">{headerAccount}</div> : null}
+          </>
+        )}
       </div>
       {drawer && (
         <div

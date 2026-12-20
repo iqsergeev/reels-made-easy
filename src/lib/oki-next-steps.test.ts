@@ -4,6 +4,7 @@ import {
   auditAskHandle,
   connectAccountGuide,
   fallbackOkiNextIds,
+  okiChatSuggestionChips,
   okiChipGuideAnswer,
   okiNextPromptRule,
   parseInstagramHandle,
@@ -109,14 +110,14 @@ describe("chip guides", () => {
   });
 
   it("asks only for a handle when no Instagram is connected", () => {
-    const ask = okiChipGuideAnswer("Сделать разбор аккаунта", null);
+    const ask = okiChipGuideAnswer("Разобрать аккаунт", null);
     expect(ask?.text).toBe(auditAskHandle("ru"));
     expect(ask?.text).toMatch(/хватит ссылки/);
     expect(ask?.text).not.toMatch(/Got @|To run the full analysis/);
     expect(ask?.cta).toBeUndefined();
     const urlLang = okiChipGuideAnswer("https://www.instagram.com/demo.brand/", null, "ru");
     expect(urlLang).toBeNull();
-    const ready = okiChipGuideAnswer("Сделать разбор аккаунта", { platform: "instagram" });
+    const ready = okiChipGuideAnswer("Разобрать аккаунт", { platform: "instagram" });
     expect(ready?.cta).toBe("analyze_account");
   });
 
@@ -124,6 +125,23 @@ describe("chip guides", () => {
     expect(parseInstagramHandle("@demo.brand")).toBe("demo.brand");
     expect(parseInstagramHandle("https://instagram.com/demo.brand/")).toBe("demo.brand");
     expect(parseInstagramHandle("просто текст")).toBeNull();
+  });
+});
+
+describe("кнопки макета чата OKI", () => {
+  it("под ответом три шага, медиаплан только если в сообщении было видео", () => {
+    expect(okiChatSuggestionChips("ru").map((c) => c.label)).toEqual([
+      "Подключить аккаунт",
+      "Разобрать аккаунт",
+      "Придумать Reels",
+    ]);
+    expect(okiChatSuggestionChips("ru", "Сделай рилс").map((c) => c.id)).not.toContain("mediaplan");
+    expect(okiChatSuggestionChips("ru", "Вложение: clip.mp4 [video]").map((c) => c.id)).toEqual([
+      "connect",
+      "audit",
+      "ideas",
+      "mediaplan",
+    ]);
   });
 });
 

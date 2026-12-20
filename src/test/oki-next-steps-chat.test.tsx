@@ -59,6 +59,9 @@ describe("чипы следующих шагов OKI", () => {
     expect(buttons.length).toBeGreaterThanOrEqual(2);
     expect(buttons.length).toBeLessThanOrEqual(4);
     expect(chips).toHaveTextContent("Подключить аккаунт");
+    expect(chips).toHaveTextContent("Разобрать аккаунт");
+    expect(chips).toHaveTextContent("Придумать Reels");
+    expect(chips).not.toHaveTextContent("Поставить в медиаплан");
   });
 
   it("чипы только у последнего ответа и клик отправляет шаг OKI", async () => {
@@ -101,7 +104,7 @@ describe("чипы следующих шагов OKI", () => {
     });
     expect(await screen.findByText("Могу прямо сейчас сделать карусель.")).toBeVisible();
     expect(screen.queryByText(/oki-next/)).toBeNull();
-    expect(screen.getByTestId("oki-next-steps")).toHaveTextContent("Сделать карусель");
+    expect(screen.getByTestId("oki-next-steps")).toHaveTextContent("Придумать Reels");
   });
 
   it("не показывает «Поставить в медиаплан», если в сообщении нет видео", async () => {

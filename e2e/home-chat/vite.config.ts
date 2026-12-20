@@ -7,7 +7,18 @@ import path from "node:path";
 export default defineConfig({
   root: __dirname,
   publicDir: path.resolve(__dirname, "../../public"),
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    {
+      name: "stub-workshop-draft-request",
+      enforce: "pre",
+      resolveId(id) {
+        if (id.includes("workshop-draft-request.server")) return path.resolve(__dirname, "draft-request-stub.ts");
+        return null;
+      },
+    },
+    react(),
+    tailwindcss(),
+  ],
   resolve: {
     alias: [
       { find: /^@tanstack\/react-start(\/server)?$/, replacement: path.resolve(__dirname, "react-start-stub.ts") },

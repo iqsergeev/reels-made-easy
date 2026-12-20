@@ -18,7 +18,6 @@ import { getChatHelpTurns } from "@/lib/onboarding-chat.functions";
 import { requestChatAccountAnalysis, saveChatAccountAnalysis } from "@/lib/account-analysis.functions";
 import { chatAnalysisAnswer, productHookDraft, readProductHookDraft, waitForChatAccountAnalysis, type ChatAnalysisInput } from "@/lib/chat-account-analysis";
 import { HELP_TURN_PENDING_MS, collapseDuplicateChatTurns } from "@/lib/chat-help-turns";
-import { chatMessageHasVideo } from "@/lib/chat-attachment-parse";
 import { getChatProactiveState, type ChatProactiveState } from "@/lib/chat-proactive.functions";
 import {
   EMPTY_MEMORY,
@@ -43,8 +42,8 @@ import { startInChatAnswer, type HelpAnswer } from "@/lib/cabinet-help";
 import { okiNetworkErrorText } from "@/lib/oki-reply-lang";
 import {
   detectOkiNextFromUser,
+  okiChatSuggestionChips,
   parseInstagramHandle,
-  resolveOkiNextChips,
   stripOkiNextMarkup,
   type OkiNextChip,
 } from "@/lib/oki-next-steps";
@@ -60,18 +59,14 @@ import {
   splitChatAttachments,
   type ParsedChatAttachment,
 } from "@/lib/chat-attachments";
-import { McpStatusBadge } from "./McpStatusBadge";
-import { ChatAccountSwitcher } from "./ChatAccountSwitcher";
-import { ChatModelPicker } from "./ChatModelPicker";
-import { getOkiTextMode } from "@/lib/oki-text-mode.functions";
-import type { OkiTextChatMode } from "@/lib/ai-models";
 import {
   accountHandle,
   readChatAccountChoice,
   resolveChatAccount,
-  saveChatAccountChoice,
   type ChatAccount,
 } from "@/lib/chat-account";
+import { OkiChatHeader } from "./OkiChatHeader";
+import { formatSubscriptionEnd } from "./SubscriptionStatus";
 import {
   OkiSpeakButton,
   useOkiVoiceCallState,
@@ -337,6 +332,7 @@ export function AssistantChat({
   admin = false,
   demoRemaining,
   socialAccounts,
+  subscriptionExpiresAt,
   podlozhkaApi,
 }: {
   onOpenSection?: ((id: ChatSectionId) => void) | undefined;
@@ -357,23 +353,20 @@ export function AssistantChat({
   /** Владелец: голос как у платной подписки. */
   admin?: boolean | undefined;
   demoRemaining?: number | undefined;
-  /** Подключённые аккаунты соцсетей - для переключателя аккаунта в шапке «Чата». */
+  /** Подключённые аккаунты соцсетей - для разбора и подсказок в чате. */
   socialAccounts?: ChatAccount[] | undefined;
+  /** Срок подписки для строки статуса в шапке чата. */
+  subscriptionExpiresAt?: string | null | undefined;
   /** Тесты и макет: подмена сети флоу «Подложки». */
   podlozhkaApi?: PodlozhkaApi | undefined;
 }) {
   const t = useT();
   const { lang } = useLang();
   const A = t.assistantChat;
-  const [textMode, setTextMode] = useState<OkiTextChatMode | "loading">("loading");
-  useEffect(() => {
-    let alive = true;
-    void Promise.resolve()
-      .then(() => getOkiTextMode())
-      .then((mode) => { if (alive) setTextMode(mode); })
-      .catch(() => { if (alive) setTextMode("unavailable"); });
-    return () => { alive = false; };
-  }, []);
+  const subscriptionLabel =
+    plan === "active"
+      ? t.subStatus.active(formatSubscriptionEnd(subscriptionExpiresAt))
+      : t.subStatus.none;
   /** «Пройти распаковку» прямо в чате: те же вопросы и сохранение, что в разделе «Распаковка». */
   const unpack = useChatUnpack(lang === "en" ? "en" : "ru");
   const [allTurns, setTurns] = useState<AssistantTurn[]>(initialTurns ?? []);
@@ -1087,23 +1080,6 @@ export function AssistantChat({
     if (firstRun && firstRun.step === 1 && accounts.length > 0) setFirstRunStep(2);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [firstRun, accounts.length]);
-  const selectAccount = (id: string | null) => {
-    if (analysisRunRef.current && activeAccountRef.current?.id !== id) {
-      analysisRunRef.current.abort();
-      analysisRunRef.current = null;
-      setAnalysisBusy(false);
-      const turnId = analysisTurnRef.current;
-      const previousAccountId = activeAccountRef.current?.id;
-      analysisTurnRef.current = null;
-      setTurns((cur) => cur.map((turn) => turn.id === turnId ? {
-        ...turn, analysisCheckAccountId: previousAccountId, answer: {
-        kind: "text", text: lang === "en" ? "The selection changed. Select that account again to check its analysis." : "Аккаунт сменился. Чтобы проверить разбор, выбери его снова.",
-      } } : turn));
-    }
-    setAccountChoice(id);
-    saveChatAccountChoice(id);
-  };
-
   // Same welcome on first entry, refresh, and an explicitly created chat; never during history restore.
   const empty = historyLoaded && !switching && !historyFailed && turns.length === 0 && !unpack.active;
   const focusedStart = empty;
@@ -1505,7 +1481,6 @@ export function AssistantChat({
         onUploadingChange={setUploadingAttachment}
         testId={start ? "assistant-start-plus" : "assistant-plus"}
       />
-      {start && <ChatModelPicker mode={textMode} onOpenMcp={onOpenSection ? () => onOpenSection("mcp") : undefined} />}
       {start && <div className="min-w-0 flex-1" aria-hidden="true" />}
       {!start && (
         <div className="relative min-w-0 flex-1 self-center">
@@ -1557,18 +1532,8 @@ export function AssistantChat({
   const hasInstagram = accounts.some((account) => account.platform === "instagram");
   const nextLang = lang === "en" ? "en" : "ru";
   const nextBusy = busy || analysisBusy || turns.some((turn) => turn.pending);
-  const chipsFor = (lastUser?: string, lastAnswer?: string, capabilitiesReply = false) =>
-    resolveOkiNextChips(lastAnswer ?? "", {
-      lang: nextLang,
-      socials: Math.max(accounts.length, accountFacts?.socials ?? 0),
-      hasInstagram,
-      paid: plan === "active" || admin,
-      hasKnowledge: Boolean(accountFacts?.direction),
-      ...(lastUser ? { lastUser } : {}),
-      ...(lastAnswer ? { lastAnswer: stripOkiNextMarkup(lastAnswer) } : {}),
-      capabilitiesReply,
-      hasVideo: chatMessageHasVideo(lastUser ?? ""),
-    }).chips;
+  const chipsFor = (lastUser?: string, _lastAnswer?: string, _capabilitiesReply = false) =>
+    okiChatSuggestionChips(nextLang, lastUser);
   const onNextStep = (chip: OkiNextChip) => {
     if (nextBusy) return;
     if (chip.id === "audit" && hasInstagram) {
@@ -1593,43 +1558,17 @@ export function AssistantChat({
       )}
       data-testid="assistant-chat"
     >
-      <ChatAccountSwitcher
-        accounts={accounts}
-        active={activeAccount}
-        labels={A.account}
-        compact={focusedStart}
-        onSelect={selectAccount}
-        onConnect={() => onOpenSection?.("socials")}
-      />
-      {/* 1.488: лента и плашка OKI в одном слое - плашка висит над лентой, отдельной полосы над перепиской нет. */}
+      {/* На компьютере шапка чата внутри ленты: на телефоне её рисует общая шапка кабинета. */}
+      <div
+        className="flex shrink-0 justify-center px-4 pb-1 pt-3"
+        data-testid="assistant-header"
+      >
+        <OkiChatHeader subscriptionLabel={subscriptionLabel} faceState={pillState} testId="assistant-pill" />
+      </div>
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only" data-testid="assistant-working-announcement">
         {turns.some((turn) => turn.pending && !turn.answer && turn.id === waitingTurnId) ? A.working : ""}
       </div>
       <div className="relative flex min-h-0 flex-1 flex-col" data-testid="assistant-feed-wrap">
-      {!empty && !booting && (
-        <div
-          className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center px-4 pt-2"
-          data-testid="assistant-header"
-        >
-          {/* Плавающая плашка сверху по центру: круглый знак OKI и имя. */}
-          {!empty && (
-            <div
-              className="chat-pill pointer-events-auto inline-flex min-h-10 max-w-[60%] items-center gap-2 rounded-full py-1 pl-1 pr-4 text-[15px] font-medium"
-              data-testid="assistant-pill"
-            >
-              <OkiFace
-                state={pillState}
-                size={32}
-                testId="assistant-pill-face"
-                cut="var(--chat-capsule)"
-                pulse="live"
-                levelSource={readOkiVoiceLevel}
-              />
-              <span className="min-w-0 truncate">OKI</span>
-            </div>
-          )}
-        </div>
-      )}
       {historyFailed && !unpack.active && (
         <div className="absolute inset-x-4 top-1/3 z-10 mx-auto w-fit max-w-full text-center" role="alert">
           <p>{lang === "en" ? "Couldn’t load your chat history." : "Не удалось загрузить историю чата."}</p>
@@ -1644,7 +1583,7 @@ export function AssistantChat({
         data-testid="assistant-feed"
         className={cn(
           "flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain pb-4",
-          empty ? "px-0 pt-0" : "px-4 pt-14",
+          empty ? "px-0 pt-0" : "px-4 pt-3",
           // Пустой чат: стартовый блок занимает ровно высоту окна (cqh), приглашения OKI уходят ниже и не сдвигают его.
           empty && "[container-type:size]",
         )}
@@ -1690,7 +1629,16 @@ export function AssistantChat({
                   />
                 </div>
               )}
-              {composer(true)}
+              {accounts.length === 0 && (
+                <button
+                  type="button"
+                  data-testid="oki-newcomer-connect"
+                  className="inline-flex min-h-10 max-w-full cursor-pointer items-center rounded-full border border-[var(--border)] bg-[var(--pill)] px-3.5 py-1.5 text-[15px] font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  onClick={() => onOpenSection?.("socials")}
+                >
+                  {lang === "en" ? "Connect account" : "Подключить аккаунт"}
+                </button>
+              )}
               <div className="flex flex-wrap justify-center gap-2" role="group" aria-label={S.startersLabel} data-testid="assistant-start-chips">
                 <button
                   type="button"
@@ -2124,7 +2072,7 @@ export function AssistantChat({
         </div>
       </div>
       </div>
-      {!empty && !booting && (
+      {!booting && (
         <div
           ref={composerBoxRef}
           data-testid="assistant-composer"
@@ -2147,11 +2095,7 @@ export function AssistantChat({
             </button>
           )}
           <div className="mx-auto w-full max-w-[760px]">
-            <div className="mb-1 flex min-w-0 flex-wrap items-center justify-between gap-x-2">
-              <ChatModelPicker mode={textMode} onOpenMcp={onOpenSection ? () => onOpenSection("mcp") : undefined} />
-              <McpStatusBadge onOpen={() => onOpenSection?.("mcp")} />
-            </div>
-            {composer(false)}
+            {composer(empty)}
           </div>
         </div>
       )}
