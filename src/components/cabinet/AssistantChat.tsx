@@ -127,6 +127,9 @@ import { useLang } from "@/lib/i18n";
 import type { CapabilityRoute } from "@/lib/capabilities";
 import { OkiPodlozhkaFlow, OkiRestoredPodlozhka, type PodlozhkaApi, type PodlozhkaVideo } from "./OkiPodlozhkaFlow";
 import { hookTopic, type WorkshopDraftFocus } from "@/lib/podlozhka-project";
+import type { OkiScenarioCard } from "@/lib/oki-scenario-cards";
+import { OkiScenarioCards } from "./OkiScenarioCards";
+import { OkiScenarioFlowCard } from "./OkiScenarioFlowCard";
 
 
 function readSince(): number {
@@ -150,6 +153,8 @@ export type AssistantTurn = {
   blocked?: OkiBlock;
   /** Локальная кнопка проверки: запрос статуса, а не новый разбор. */
   analysisCheckAccountId?: string | undefined;
+  /** Название выбранной карточки-сценария (показывается плашкой в сообщении человека). */
+  scenarioTitle?: string;
 };
 
 const MAX_LEN = OKI_INPUT_MAX;
@@ -399,6 +404,20 @@ export function AssistantChat({
   const [publicHandleDraft, setPublicHandleDraft] = useState("");
   const [publicHandleNote, setPublicHandleNote] = useState("");
   const [funnelAsk, setFunnelAsk] = useState(false);
+  const [activeScenario, setActiveScenario] = useState<OkiScenarioCard | null>(null);
+  const startScenarioCard = (card: OkiScenarioCard) => {
+    setFocusedReply(null);
+    setActiveScenario(card);
+    setTurns([
+      {
+        id: `scenario-${card.id}-${Date.now()}`,
+        at: Date.now(),
+        user: card.starterPrompt,
+        scenarioTitle: card.title,
+        answer: { kind: "text", text: card.introReply },
+      },
+    ]);
+  };
   const focusedReplyRef = useRef<HTMLDivElement>(null);
   const focusedCapabilitiesButtonRef = useRef<HTMLButtonElement>(null);
   /** Ходы, ответ на которые на этом показе ленты ещё писался: только их ответ печатается машинкой (1.479). */
@@ -1750,8 +1769,8 @@ export function AssistantChat({
               aria-labelledby="assistant-focused-start-title"
               data-testid="assistant-focused-start"
               className={cn(
-                "mx-auto flex w-full min-w-0 max-w-[688px] flex-col items-center px-4 text-center sm:px-6",
-                capabilitiesOpen ? "gap-3 pb-5 pt-5 sm:pt-8" : "min-h-[min(84cqh,620px)] justify-center gap-5 py-8",
+                "mx-auto flex w-full min-w-0 max-w-[820px] flex-col items-center px-4 text-center sm:px-6",
+                capabilitiesOpen ? "gap-3 pb-5 pt-5 sm:pt-8" : "min-h-[min(84cqh,620px)] justify-center gap-6 py-8",
               )}
               style={okiVoiceOpen ? { paddingTop: "max(2rem, var(--oki-bar-space, 0px))" } : undefined}
             >
@@ -1769,40 +1788,11 @@ export function AssistantChat({
               >
                 {composer(true)}
               </div>
-              <div className="flex flex-wrap justify-center gap-2" role="group" aria-label={S.startersLabel} data-testid="assistant-start-chips">
-                <button
-                  type="button"
-                  data-testid="assistant-start-unpack"
-                  className={focusedActionClass}
-                  disabled={analysisBusy}
-                  onClick={() => {
-                    setShowAddAccountForm(false);
-                    toggleFocusedReply("account");
-                  }}
-                  aria-expanded={focusedReply === "account"}
-                  aria-controls={focusedReply === "account" ? "assistant-focused-reply" : undefined}
-                >
-                  {lang === "en" ? "Analyze account" : "Разобрать аккаунт"}
-                </button>
-                <button
-                  type="button"
-                  data-testid="oki-start-questions"
-                  className={focusedActionClass}
-                  onClick={() => {
-                    setFunnelAsk(true);
-                    setTurns([
-                      {
-                        id: "funnel-q",
-                        at: Date.now(),
-                        user: lang === "en" ? "A few questions" : "Несколько вопросов",
-                        answer: { kind: "text", text: questionsBranchText(lang === "en" ? "en" : "ru") },
-                      },
-                    ]);
-                  }}
-                >
-                  {lang === "en" ? "A few questions" : "Несколько вопросов"}
-                </button>
-              </div>
+              <OkiScenarioCards
+                onSelect={startScenarioCard}
+                disabled={analysisBusy}
+                className="w-full pt-1"
+              />
               {capabilitiesOpen && (
                 <div
                   ref={focusedReplyRef}
@@ -1973,7 +1963,17 @@ export function AssistantChat({
           <div className="mx-auto w-full min-w-0 max-w-[640px] space-y-4">
             {turns.map((turn) => (
               <div key={turn.id} className="space-y-2" data-testid="assistant-turn">
-                <UserBubble>{turn.user}</UserBubble>
+                <UserBubble>
+                  {turn.scenarioTitle ? (
+                    <div
+                      className="mb-1.5 inline-flex items-center rounded-full bg-[#2E2E2E] px-2.5 py-0.5 text-[11px] font-medium text-[#D4D4D4]"
+                      data-testid="oki-turn-scenario-badge"
+                    >
+                      Сценарий · {turn.scenarioTitle}
+                    </div>
+                  ) : null}
+                  <div>{turn.user}</div>
+                </UserBubble>
                 {turn.answer ? (
                   <>
                     {turn.answer.kind === "text" && (turn.blocked ?? okiBlockFromText(turn.answer.text)) ? (
@@ -2387,6 +2387,17 @@ export function AssistantChat({
             </button>
           )}
           <div className="mx-auto w-full max-w-[760px]">
+            {activeScenario ? (
+              <OkiScenarioFlowCard
+                key={activeScenario.id}
+                scenario={activeScenario}
+                onClose={() => setActiveScenario(null)}
+                onSubmit={(summaryText) => {
+                  setActiveScenario(null);
+                  send(summaryText);
+                }}
+              />
+            ) : null}
             {composer(empty)}
           </div>
         </div>
