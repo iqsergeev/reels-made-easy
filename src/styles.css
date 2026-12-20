@@ -1488,7 +1488,7 @@ html[data-oki-voice-open="true"] [data-testid="cabinet-main"] *::after {
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.22);
 }
 
-/* Левое меню кабинета: фон, разделитель, активная строка, монохромный акцент. */
+/* Левое меню кабинета: фон, разделитель, активная строка, синий акцент кнопки «Новый чат». */
 :root {
   --side-bg: #1f1f1f;
   --side-border: #2e2e2e;
@@ -1496,7 +1496,7 @@ html[data-oki-voice-open="true"] [data-testid="cabinet-main"] *::after {
   --side-text: #ececec;
   --side-muted: #8e8e8e;
   --side-pill-border: #3a3a3a;
-  --side-accent: #f5f5f5;
+  --side-accent: #2f80ff;
 }
 :root[data-theme="light"] {
   --side-bg: #ffffff;
@@ -1505,7 +1505,7 @@ html[data-oki-voice-open="true"] [data-testid="cabinet-main"] *::after {
   --side-text: #1a1a1a;
   --side-muted: #7a7a7a;
   --side-pill-border: #d6d6d6;
-  --side-accent: #111111;
+  --side-accent: #1a73e8;
 }
 
 /* Боковое меню кабинета на невысоком экране компьютера (высота окна до 860px, например 1280x800 и 1280x700):
