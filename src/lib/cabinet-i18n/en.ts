@@ -2221,21 +2221,69 @@ export const en: CabinetDict = {
   },
 
   planLimit: {
-    aria: "Plan",
-    leadPlan: "This isn't included in your plan.",
+    aria: "Subscription",
+    sliderAria: "Choose subscription",
+    swipeHint: "Swipe or switch subscription",
+    prevPlan: "Basic subscription",
+    nextPlan: "Full access subscription",
+    leadPlan: "This isn't included in your subscription.",
     leadDemo: "Your free clips are used up.",
-    leadHook: "On the free plan each clip gets one headline or one scenario reel.",
-    leadExpress: "On the free plan the quick knowledge base about you is up to five questions.",
+    leadHook: "Without a subscription each clip gets one headline or one scenario reel.",
+    leadExpress: "Without a subscription the quick knowledge base about you is up to five questions.",
     leadSub: "A subscription unlocks all of this:",
     dialogTitle: "To build the reel, subscribe first",
     title: "xReels subscription",
     perMonth: (price: string) => `${price} a month`,
     items: (n: number) => [
-      { title: "Unlimited builds", text: `More than ${n} clips and as many headlines and scenarios per clip as you like` },
-      { title: "Calendar publishing", text: "Reels go out on your media plan, autopilot builds the approved ones" },
-      { title: "Full knowledge base about you", text: "All questions with no cap, a breakdown of your socials, niche, hooks and tone, made for you" },
+      {
+        title: "Unlimited Reels with backings",
+        text: `More than ${n} clips, unlimited headlines and scripts, clean framing and subtitles`,
+      },
+      {
+        title: "Yapping with a teleprompter",
+        text: "Write a script, read it straight to camera and save the finished video in My Content",
+      },
+      {
+        title: "Account analysis and full knowledge base",
+        text: "All questions with no cap, breakdown of your socials, niche, hooks, topics and tone",
+      },
+      {
+        title: "Calendar publishing",
+        text: "Reels go out on schedule in your media plan across connected accounts",
+      },
+      {
+        title: "OKI smart assistant",
+        text: "Ideas, video structure and copy edits in one chat",
+      },
+    ],
+    fullItems: (credits: number) => [
+      {
+        title: "Everything in Basic",
+        text: "Unlimited backings, Yapping with a teleprompter, account analysis, knowledge base, media plan and OKI chat",
+      },
+      {
+        title: "AI and digital avatar videos",
+        text: "Create from scratch with templates or your own description, including scripted and expert videos",
+      },
+      {
+        title: "Carousels and images from trending templates",
+        text: "Design-studio visuals in minutes right inside OKI chat",
+      },
+      {
+        title: "Natural voiceover",
+        text: "No mic, no retakes",
+      },
+      {
+        title: "Autopilot and auto-publishing",
+        text: "Autopilot builds approved reels and publishes them on schedule",
+      },
+      {
+        title: `${credits.toLocaleString("en-US")} credits every month`,
+        text: "Enough for a steady stream of social content",
+      },
     ],
     button: "Subscribe",
+    buttonFor: (planName: string) => `Subscribe to ${planName}`,
   },
 
   subscribeBar: {
