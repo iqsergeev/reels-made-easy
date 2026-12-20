@@ -1,7 +1,7 @@
 import { NativeCaptionAction } from "./NativeCaptionAction";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { MOBILE_PRODUCTION_ACTION_DOCK_ID } from "./CabinetMobilePrimaryNav";
+import { MOBILE_PRODUCTION_ACTION_DOCK_ID } from "./MobileProductionActionDock";
 import { useServerFn } from "@tanstack/react-start";
 import { CalendarDays, ChevronLeft, FolderOpen, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";

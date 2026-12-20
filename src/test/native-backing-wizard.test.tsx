@@ -18,7 +18,7 @@ vi.mock("@/lib/hook-preview.functions", () => ({ generateHookPreview: api.hookSo
 vi.mock("@/lib/use-backing-poster", () => ({ sendBackingPoster: vi.fn(), useBackingPosterSaver: () => undefined }));
 
 import { NativeBackingWizard } from "@/components/cabinet/NativeBackingWizard";
-import { CabinetMobilePrimaryNav } from "@/components/cabinet/CabinetMobilePrimaryNav";
+import { MobileProductionActionDock } from "@/components/cabinet/MobileProductionActionDock";
 import { LangProvider } from "@/lib/i18n";
 import type { WorkshopDraft } from "@/lib/workshop-drafts";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
@@ -92,7 +92,7 @@ function start(
           onOpenLibrary={extra?.onOpenLibrary}
         />
       </main>
-      {withDock && <CabinetMobilePrimaryNav current="production" onOpen={() => {}} />}
+      {withDock && <MobileProductionActionDock />}
     </LangProvider>
   );
   const page = render(content());
@@ -117,7 +117,7 @@ afterEach(() => {
 });
 
 describe("native video backing wizard", () => {
-  it("docks only the current primary action above mobile navigation, then restores inline on desktop", async () => {
+  it("docks only the current primary action at the bottom on mobile, then restores inline on desktop", async () => {
     api.hookSource.mockResolvedValue({
       hooks: ["Хук 1 из памяти", "Хук 2 из памяти", "Хук 3 из памяти", "Хук 4 из памяти", "Хук 5 из памяти", "Хук 6 из памяти"],
       source: "ai",
@@ -129,9 +129,8 @@ describe("native video backing wizard", () => {
     try {
       const flow = start(clips, undefined, undefined, true);
       const dock = screen.getByTestId("mobile-production-action-dock");
-      const nav = screen.getByTestId("cabinet-mobile-primary-nav");
       const primary = () => screen.getByTestId("native-backing-next");
-      expect(dock.nextElementSibling).toBe(nav);
+      expect(screen.queryByTestId("cabinet-mobile-primary-nav")).toBeNull();
       expect(dock).toContainElement(primary());
       expect(primary()).toHaveTextContent("Выбрать хуки");
       next();

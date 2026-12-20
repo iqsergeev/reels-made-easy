@@ -17,7 +17,7 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "1.584",
+    version: "1.586",
     date: "2026-12-20",
     bullets: {
       ru: [
@@ -29,6 +29,34 @@ export const CHANGELOG: ChangelogEntry[] = [
         "AI video opens as a new empty chat, without earlier messages",
         "Removed the New chat button and the generation card: describing an idea starts the video right away",
         "If a reel link is unavailable, the screen says so and mp4 upload stays available",
+      ],
+    },
+  },
+  {
+    version: "1.585",
+    date: "2026-12-20",
+    bullets: {
+      ru: [
+        "На телефоне поле ввода в чате больше не прыгает, когда открывается клавиатура: чат и строка ввода остаются на месте",
+      ],
+      en: [
+        "On a phone the chat input no longer jumps when the keyboard opens: the chat and the input line stay in place",
+      ],
+    },
+  },
+  {
+    version: "1.584",
+    date: "2026-12-20",
+    bullets: {
+      ru: [
+        "На телефоне нижнее меню убрано - разделы открываются кнопкой меню слева сверху",
+        "В шапке на телефоне больше нет круглой кнопки профиля справа. Аккаунт открывается из меню",
+        "На экране создания видео на телефоне больше нет кнопки «Новый чат». Новый чат с OKI по-прежнему начинается из меню",
+      ],
+      en: [
+        "The phone bottom menu is gone - open sections from the menu button at the top left",
+        "The round profile button is gone from the phone header. Open the account from the menu",
+        "The video creation screen no longer shows New chat on a phone. A new OKI chat still starts from the menu",
       ],
     },
   },

@@ -177,7 +177,6 @@ export const en: CabinetDict = {
     paywallCta: "Subscribe",
   },
   nav: {
-    primaryNavigation: "Main destinations",
     calendar: "Media plan",
     socials: "Social networks",
     direction: "Niche",

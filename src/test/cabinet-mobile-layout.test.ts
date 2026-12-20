@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-describe("мобильная оболочка кабинета: шапка и нижнее меню", () => {
+describe("мобильная оболочка кабинета: шапка без нижнего меню", () => {
   const css = readFileSync("src/styles.css", "utf8");
   const sidebar = readFileSync("src/components/cabinet/CabinetSidebar.tsx", "utf8");
-  const nav = readFileSync("src/components/cabinet/CabinetMobilePrimaryNav.tsx", "utf8");
+  const dock = readFileSync("src/components/cabinet/MobileProductionActionDock.tsx", "utf8");
   const shell = readFileSync("src/routes/_authenticated/cabinet.tsx", "utf8");
 
   it("шапка телефона не запирает safe-area внутрь фиксированной высоты h-14", () => {
@@ -30,13 +30,15 @@ describe("мобильная оболочка кабинета: шапка и н
     expect(shell).toContain("top-[var(--vvt,0px)]");
   });
 
-  it("нижнее меню держит safe-area внутри себя и стоит у нижнего края", () => {
-    expect(nav).toContain("bottom-0");
-    expect(nav).toContain("pb-[max(0.25rem,env(safe-area-inset-bottom))]");
-    expect(nav).toContain("shrink-0");
-    const block = css.split('[data-testid="cabinet-mobile-primary-nav"]')[1] ?? "";
-    expect(block).toContain("bottom: 0");
-    expect(block).toContain("padding-bottom: max(0.25rem, env(safe-area-inset-bottom))");
+  it("нижнего меню разделов нет, слот кнопки производства держит safe-area", () => {
+    expect(shell).not.toContain("CabinetMobilePrimaryNav");
+    expect(shell).not.toContain("cabinet-mobile-primary-nav");
+    expect(shell).toContain("<MobileProductionActionDock />");
+    expect(dock).toContain('data-testid="mobile-production-action-dock"');
+    expect(dock).toContain("empty:hidden");
+    expect(dock).toContain("pb-[max(0.5rem,env(safe-area-inset-bottom))]");
+    expect(dock).not.toContain("cabinet-mobile-primary-nav");
+    expect(css).not.toContain("cabinet-mobile-primary-nav");
   });
 
   it("прокрутка экрана оставляет место под шапкой и не прячет контент по горизонтали", () => {

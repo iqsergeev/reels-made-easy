@@ -1,64 +1,52 @@
 import { readFileSync } from "node:fs";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CabinetMobilePrimaryNav } from "@/components/cabinet/CabinetMobilePrimaryNav";
-import { mobilePrimaryDestination } from "@/components/cabinet/mobile-primary-destination";
+import { Clapperboard } from "lucide-react";
+import { CabinetSidebar } from "@/components/cabinet/CabinetSidebar";
 import { LangProvider } from "@/lib/i18n";
 
 afterEach(cleanup);
 
-describe("мобильное нижнее меню кабинета", () => {
-  it("два пункта: OKI и одна «Студия», уже открытый OKI не сбрасывается", () => {
-    const onOpen = vi.fn();
+describe("мобильный кабинет без нижнего меню", () => {
+  it("разделы и новый чат OKI открываются из меню слева сверху", () => {
+    const onProduction = vi.fn();
+    const onNewChat = vi.fn();
     render(
       <LangProvider initialLang="ru" initialSource="saved">
-        <CabinetMobilePrimaryNav current="oki" onOpen={onOpen} />
+        <CabinetSidebar
+          items={[
+            { id: "production", label: "Контент-завод", icon: Clapperboard, active: false, onSelect: onProduction },
+          ]}
+          onNewChat={onNewChat}
+        />
       </LangProvider>,
     );
-    const nav = screen.getByRole("navigation", { name: "Основные разделы" });
-    const buttons = within(nav).getAllByRole("button");
-    expect(buttons.map((button) => button.textContent)).toEqual([
-      "Контент-завод",
-      "Мой контент",
-      "OKI",
-    ]);
-    const active = within(nav).getByRole("button", { name: "OKI" });
-    expect(active).toHaveAttribute("aria-current", "page");
-    fireEvent.click(active);
-    expect(onOpen).not.toHaveBeenCalled();
-    fireEvent.click(within(nav).getByRole("button", { name: "Контент-завод" }));
-    expect(onOpen.mock.calls).toEqual([["production"]]);
-    expect(within(nav).queryByRole("button", { name: "Медиаплан" })).not.toBeInTheDocument();
-    expect(nav).toHaveClass("lg:hidden", "shrink-0");
+    expect(screen.queryByTestId("cabinet-mobile-primary-nav")).toBeNull();
+    expect(screen.queryByTestId("profile-avatar-header")).toBeNull();
+    fireEvent.click(screen.getByTestId("drawer-open"));
+    const drawer = screen.getByTestId("cabinet-drawer");
+    fireEvent.click(drawer.querySelector("[data-nav='production']")!);
+    expect(onProduction).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId("drawer-open"));
+    fireEvent.click(within(screen.getByTestId("cabinet-drawer")).getByTestId("sidebar-new-chat"));
+    expect(onNewChat).toHaveBeenCalledTimes(1);
   });
 
-  it("различает медиаплан и библиотеку даже при общей исходной странице", () => {
-    expect(mobilePrimaryDestination("calendar", "calendar")).toBeNull();
-    expect(mobilePrimaryDestination("calendar", "ready")).toBe("content");
-    expect(mobilePrimaryDestination("calendar", "archive")).toBe("content");
-    expect(mobilePrimaryDestination("start", "calendar")).toBe("production");
-    expect(mobilePrimaryDestination("queued", "calendar")).toBe("production");
-    expect(mobilePrimaryDestination("chat", "calendar")).toBe("oki");
-    expect(mobilePrimaryDestination("onboard", "ready")).toBeNull();
-    expect(mobilePrimaryDestination("analysis", "ready")).toBeNull();
-  });
-
-  it("использует существующие переходы кабинета и не создаёт чат", () => {
+  it("кабинет не рисует нижнее меню и круглый аватар в шапке", () => {
     const source = readFileSync("src/routes/_authenticated/cabinet.tsx", "utf8");
-    const start = source.indexOf("<CabinetMobilePrimaryNav");
-    const binding = source.slice(start, source.indexOf("/>", start));
-    expect(binding).toContain('pickContentTab("all")');
-    expect(binding).toContain("openProduction()");
-    expect(binding).toContain("openChat();");
-    expect(source).toContain('screen !== "chat"');
-    expect(binding).not.toMatch(
-      /createOkiConversation|startOkiConversation|go\("calendar",\s*"calendar"\)/,
-    );
-    const openChat = source.slice(
-      source.indexOf("const openChat ="),
-      source.indexOf("const inWorkCount"),
-    );
-    expect(openChat).toContain('go("chat")');
-    expect(openChat).not.toMatch(/requestNewChat|notifyOkiConversationChanged/);
+    expect(source).not.toContain("CabinetMobilePrimaryNav");
+    expect(source).not.toContain("cabinet-mobile-primary-nav");
+    expect(source).not.toContain('variant="avatar"');
+    expect(source).not.toContain("profile-avatar-header");
+    expect(source).toContain("<MobileProductionActionDock />");
+    expect(source).toContain("onNewChat=");
+    expect(readFileSync("src/components/cabinet/CabinetSidebar.tsx", "utf8")).toContain('data-testid="drawer-open"');
+  });
+
+  it("на телефоне «Видео с нейросетями» прячет кнопку «Новый чат»", () => {
+    const video = readFileSync("src/components/cabinet/VideoStudio.tsx", "utf8");
+    expect(video).toContain('data-testid="video-new-chat"');
+    expect(video).toContain("max-lg:hidden");
+    expect(video).toMatch(/max-lg:hidden[\s\S]*data-testid="video-new-chat"/);
   });
 });
