@@ -1,15 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const stubs = vi.hoisted(() => ({
-  begin: vi.fn(), finish: vi.fn(), upload: vi.fn(), from: vi.fn(), clear: vi.fn(),
+  begin: vi.fn(), finish: vi.fn(), upload: vi.fn(), from: vi.fn(), clear: vi.fn(), poster: vi.fn(), capture: vi.fn(),
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { storage: { from: stubs.from } } }));
 vi.mock("@/lib/generated-cache", () => ({ clearGeneratedCache: stubs.clear }));
+vi.mock("@/lib/video-preview", () => ({ captureVideoPoster: stubs.capture }));
 vi.mock("@/lib/yapping-recording.functions", () => ({
-  beginYappingRecordingUpload: stubs.begin, finishYappingRecordingUpload: stubs.finish,
+  beginYappingRecordingUpload: stubs.begin, finishYappingRecordingUpload: stubs.finish, saveYappingRecordingPoster: stubs.poster,
 }));
 
 import { saveYappingRecording } from "@/lib/yapping-recording-client";
+import { clearYappingPreviewCache, readYappingPreview } from "@/lib/yapping-preview-cache";
 const file = () => new Blob([new Uint8Array(100)], { type: "video/webm;codecs=vp8" });
 
 beforeEach(() => {
@@ -18,6 +20,9 @@ beforeEach(() => {
   stubs.finish.mockImplementation(async ({ data: { id } }) => ({ ok: true, id, state: "ready" }));
   stubs.upload.mockResolvedValue({ error: null });
   stubs.from.mockReturnValue({ uploadToSignedUrl: stubs.upload });
+  stubs.capture.mockResolvedValue(null);
+  stubs.poster.mockResolvedValue({ ok: true });
+  clearYappingPreviewCache();
 });
 
 describe("save to My Content", () => {
@@ -44,5 +49,14 @@ describe("save to My Content", () => {
     stubs.upload.mockRejectedValueOnce(new Error("network"));
     await expect(saveYappingRecording(file())).resolves.toEqual({ id: expect.any(String) });
     expect(stubs.finish).toHaveBeenCalledOnce();
+  });
+  it("keeps a local poster so My Content can show the take without downloading the recording", async () => {
+    const jpeg = "data:image/jpeg;base64," + "A".repeat(120);
+    stubs.capture.mockResolvedValue(jpeg);
+    const saved = await saveYappingRecording(file());
+    expect(stubs.capture).toHaveBeenCalledOnce();
+    expect(stubs.poster).toHaveBeenCalledExactlyOnceWith({ data: { id: saved.id, dataUrl: jpeg } });
+    expect(readYappingPreview(saved.id)?.poster).toBe(jpeg);
+    expect(readYappingPreview(saved.id)?.videoUrl).toMatch(/^blob:/);
   });
 });

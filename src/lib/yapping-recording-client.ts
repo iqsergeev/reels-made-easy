@@ -1,10 +1,21 @@
 import { supabase } from "@/integrations/supabase/client";
 import { clearGeneratedCache } from "./generated-cache";
-import { beginYappingRecordingUpload, finishYappingRecordingUpload } from "./yapping-recording.functions";
+import { captureVideoPoster } from "./video-preview";
+import { rememberYappingPreview } from "./yapping-preview-cache";
+import { beginYappingRecordingUpload, finishYappingRecordingUpload, saveYappingRecordingPoster } from "./yapping-recording.functions";
 import { validYappingRecordingSize, yappingRecordingMime, YAPPING_RECORDING_BUCKET } from "./yapping-recording";
 export { YAPPING_RECORDING_MAX_BYTES } from "./yapping-recording";
 
 const sessions = new WeakMap<Blob, { id: string; pending?: Promise<{ id: string }> }>();
+
+async function keepLocalPreview(id: string, file: Blob, poster: string | null) {
+  rememberYappingPreview(id, {
+    ...(poster ? { poster } : {}),
+    videoUrl: URL.createObjectURL(file),
+  });
+  if (!poster) return;
+  await saveYappingRecordingPoster({ data: { id, dataUrl: poster } }).catch(() => undefined);
+}
 
 /** Uploads directly to the owner's private slot, then saves to My Content; the same Blob can retry safely. */
 export function saveYappingRecording(file: Blob): Promise<{ id: string }> {
@@ -18,9 +29,12 @@ export function saveYappingRecording(file: Blob): Promise<{ id: string }> {
   if (session.pending) return session.pending;
   const { id } = session;
   const pending = (async () => {
+    // Кадр снимаем с локального файла параллельно с загрузкой: в «Мой контент» превью не ждёт весь ролик.
+    const posterTask = captureVideoPoster(file, 3500).catch(() => null);
     const prepared = await beginYappingRecordingUpload({ data: { id, mime, size: file.size } });
     if (!prepared.ok) throw new Error(prepared.error);
     if (prepared.state === "ready") {
+      await keepLocalPreview(id, file, await posterTask);
       clearGeneratedCache();
       return { id: prepared.id };
     }
@@ -36,6 +50,7 @@ export function saveYappingRecording(file: Blob): Promise<{ id: string }> {
     }
     const result = await finishYappingRecordingUpload({ data: { id } });
     if (!result.ok) throw new Error(failed && result.error === "not_uploaded" ? "upload" : result.error);
+    await keepLocalPreview(id, file, await posterTask);
     clearGeneratedCache();
     return { id: result.id };
   })();

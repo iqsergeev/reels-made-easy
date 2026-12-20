@@ -17,7 +17,7 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "1.582",
+    version: "1.583",
     date: "2026-12-20",
     bullets: {
       ru: [
@@ -31,7 +31,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     },
   },
   {
-    version: "1.581",
+    version: "1.582",
     date: "2026-12-20",
     bullets: {
       ru: [
@@ -41,6 +41,18 @@ export const CHANGELOG: ChangelogEntry[] = [
       en: [
         "OKI answers the request itself: Come up with Reels gives ideas or one question about the product, without asking again what you want to do",
         "If an answer could not be prepared, the chat briefly asks to retry. Buttons under a reply follow the conversation and do not repeat the step you just chose",
+      ],
+    },
+  },
+  {
+    version: "1.581",
+    date: "2026-12-20",
+    bullets: {
+      ru: [
+        "Превью записи Яппинга в «Моём контенте» появляется сразу после сохранения",
+      ],
+      en: [
+        "A Yapping recording preview in My Content appears right after saving",
       ],
     },
   },
