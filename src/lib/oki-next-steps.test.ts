@@ -75,8 +75,7 @@ describe("fallbackOkiNextIds", () => {
   });
 
   it("не предлагает медиаплан без видеофайла и оставляет его, если видео есть", () => {
-    const answer =
-      "Скажи, что хочешь сделать: разобрать аккаунт, придумать Reels про продукт или найти нужную функцию. Начнём прямо в чате.\n\nСледующее задание: открой Статистику, посмотри охваты вышедших роликов и напиши мне, какие зашли лучше - подскажу, что снять дальше.";
+    const answer = "Сейчас придумаю идеи Reels про твой продукт.";
     const textOnly = resolveOkiNextChips(answer, {
       ...base,
       socials: 1,
@@ -129,19 +128,14 @@ describe("chip guides", () => {
 });
 
 describe("кнопки макета чата OKI", () => {
-  it("под ответом три шага, медиаплан только если в сообщении было видео", () => {
-    expect(okiChatSuggestionChips("ru").map((c) => c.label)).toEqual([
-      "Подключить аккаунт",
-      "Разобрать аккаунт",
-      "Придумать Reels",
-    ]);
+  it("кнопки идут по разговору, медиаплан только если в сообщении было видео", () => {
+    const start = okiChatSuggestionChips("ru");
+    expect(start.length).toBeGreaterThanOrEqual(2);
+    expect(start.length).toBeLessThanOrEqual(4);
+    expect(start.map((c) => c.id)).toContain("connect");
     expect(okiChatSuggestionChips("ru", "Сделай рилс").map((c) => c.id)).not.toContain("mediaplan");
-    expect(okiChatSuggestionChips("ru", "Вложение: clip.mp4 [video]").map((c) => c.id)).toEqual([
-      "connect",
-      "audit",
-      "ideas",
-      "mediaplan",
-    ]);
+    expect(okiChatSuggestionChips("ru", "Придумать Reels").map((c) => c.id)).not.toContain("ideas");
+    expect(okiChatSuggestionChips("ru", "Вложение: clip.mp4 [video]").map((c) => c.id)).toContain("mediaplan");
   });
 });
 

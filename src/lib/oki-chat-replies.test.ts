@@ -1,0 +1,219 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const provider = vi.hoisted(() => ({
+  call: vi.fn(async () =>
+    JSON.stringify({
+      intent: "help",
+      day: null,
+      period: null,
+      answer: "Три идеи Reels про керамику: вопрос мастеру, ошибка новичка и кадр до/после.",
+    }),
+  ),
+}));
+const ideaFacts = vi.hoisted(() => ({
+  product: "",
+  audience: "",
+  about: "",
+  portrait: "",
+}));
+const facts = vi.hoisted(() => ({
+  load: vi.fn(async () => ({
+    direction: true,
+    free: true,
+    backings: 2,
+    reels: 3,
+    socials: 1,
+    autopilot: false,
+    autopilotUnlocked: false,
+    planned: 1,
+    published: 2,
+  })),
+}));
+
+vi.mock("./ai-model-call.server", () => ({
+  callAiModelText: provider.call,
+  stripJsonFence: (t: string) => t,
+}));
+vi.mock("@tanstack/react-start", () => {
+  const b: any = new Proxy(function () {}, { get: () => () => b });
+  return { createServerFn: () => b, createServerOnlyFn: (f: unknown) => f };
+});
+vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
+vi.mock("./keep-alive.server", () => ({ keepAlive: <T,>(p: T) => p }));
+vi.mock("./onboarding-chat.functions", () => ({
+  consumeOnboardingAiCall: vi.fn(async () => ({ ok: true })),
+  saveHelpTurnFor: vi.fn(async () => {}),
+}));
+vi.mock("./publish-status.server", () => ({ loadPublications: vi.fn(async () => []) }));
+vi.mock("./social-accounts.server", () => ({ loadSocialAccounts: vi.fn(async () => []) }));
+vi.mock("./next-step.server", () => ({ loadAccountFacts: facts.load }));
+vi.mock("./oki-sales.server", () => ({
+  loadSalesContext: vi.fn(async () => null),
+  salesStateLine: vi.fn(() => ""),
+  answerPlanQuestion: vi.fn(async () => "x"),
+}));
+vi.mock("./oki-act.server", () => ({
+  loadLastAskAct: vi.fn(async () => null),
+  loadOkiActWithoutAsking: vi.fn(async () => true),
+}));
+vi.mock("./oki-text-mode.server", () => ({ okiTextMode: () => "openai-smart" }));
+vi.mock("./oki-gate.server", async () => {
+  const real = await vi.importActual<typeof import("./oki-gate.server")>("./oki-gate.server");
+  return {
+    ...real,
+    checkOkiAccess: (userId: string) =>
+      real.checkOkiAccess(userId, {
+        isPaid: async () => true,
+        isAdmin: async () => false,
+        isConfigured: () => true,
+      }),
+  };
+});
+vi.mock("./oki-reel-ideas.server", () => ({
+  loadReelIdeaFacts: vi.fn(async () => ({ ...ideaFacts })),
+}));
+vi.mock("./oki-memory.server", () => ({
+  memoryBlockWithin: vi.fn(async () => null),
+  rememberFromMessage: vi.fn(async () => {}),
+}));
+vi.mock("./oki-billing.server", () => ({
+  okiCreditsGate: vi.fn(async () => ({ ok: true, admin: true, account: null })),
+  chargeAiUsage: vi.fn(async () => null),
+  OKI_BILLABLE_CALL_KINDS: [],
+}));
+
+import { answerHelp } from "./cabinet-help.functions";
+import { fallbackHelpText } from "./cabinet-help";
+import { helpRetryAnswer, isReelIdeasRequest, reelIdeasNeedTopicAnswer } from "./oki-reel-ideas";
+import { okiChatSuggestionChips } from "./oki-next-steps";
+import { questionsBranchText } from "./oki-dec20-funnel";
+
+const ctx = { section: "chat" } as never;
+const GENERIC = "Скажи, что хочешь сделать";
+const NEXT_TASK = "Следующее задание";
+
+beforeEach(() => {
+  provider.call.mockReset();
+  provider.call.mockResolvedValue(
+    JSON.stringify({
+      intent: "help",
+      day: null,
+      period: null,
+      answer: "Три идеи Reels про керамику: вопрос мастеру, ошибка новичка и кадр до/после.",
+    }),
+  );
+  ideaFacts.product = "";
+  ideaFacts.audience = "";
+  ideaFacts.about = "";
+  ideaFacts.portrait = "";
+  facts.load.mockClear();
+});
+
+describe("запрос «Придумать Reels»", () => {
+  it("узнаёт просьбу и без темы задаёт один вопрос, без общего меню", async () => {
+    expect(isReelIdeasRequest("Придумать Reels")).toBe(true);
+    const res = await answerHelp({ question: "Придумать Reels", context: ctx }, "u-ideas");
+    expect(res.ok).toBe(true);
+    if (!res.ok || res.answer.kind !== "text") throw new Error("expected text");
+    expect(res.answer.text).toBe(reelIdeasNeedTopicAnswer("ru").text);
+    expect(res.answer.text).toMatch(/что продаёшь или про какую тему/);
+    expect(res.answer.text).not.toContain(GENERIC);
+    expect(res.answer.text).not.toContain(NEXT_TASK);
+    expect(provider.call).not.toHaveBeenCalled();
+  });
+
+  it("если продукт уже известен, модель даёт идеи, а не спрашивает снова что сделать", async () => {
+    ideaFacts.product = "курс по керамике";
+    ideaFacts.audience = "начинающие мастера";
+    const res = await answerHelp({ question: "Придумать Reels", context: ctx }, "u-ideas");
+    expect(res.ok).toBe(true);
+    if (!res.ok || res.answer.kind !== "text") throw new Error("expected text");
+    expect(provider.call).toHaveBeenCalled();
+    expect(res.answer.text).toContain("Три идеи Reels про керамику");
+    expect(res.answer.text).not.toContain(GENERIC);
+    expect(res.answer.text).not.toMatch(/что хочешь сделать/i);
+    expect(res.answer.text).not.toContain(NEXT_TASK);
+    const instructions = String(provider.call.mock.calls[0]?.[0]?.instructions ?? "");
+    expect(instructions).toMatch(/курс по керамике/);
+    expect(instructions).toMatch(/Не спрашивай, что он хочет сделать/);
+  });
+});
+
+describe("обрыв связи с моделью", () => {
+  it("повторяет временный сбой и отдаёт ответ модели", async () => {
+    provider.call
+      .mockRejectedValueOnce(new Error("socket hang up"))
+      .mockResolvedValueOnce(
+        JSON.stringify({ intent: "help", day: null, period: null, answer: "Подложки загружаются в Производстве." }),
+      );
+    const res = await answerHelp({ question: "Как загрузить подложки?", context: ctx }, "u-retry");
+    expect(provider.call).toHaveBeenCalledTimes(2);
+    expect(res.ok).toBe(true);
+    if (!res.ok || res.answer.kind !== "text") throw new Error("expected text");
+    expect(res.answer.text).toContain("Подложки загружаются в Производстве.");
+    expect(res.answer.text).not.toContain(GENERIC);
+    expect(res.answer.cta).toBeUndefined();
+  });
+
+  it("известный запрос и два обрыва: повтор без шаблона", async () => {
+    ideaFacts.product = "курс по керамике";
+    provider.call.mockRejectedValue(new Error("socket hang up"));
+    const res = await answerHelp({ question: "Как загрузить подложки?", context: ctx }, "u-fail");
+    expect(provider.call).toHaveBeenCalledTimes(2);
+    expect(res.ok).toBe(true);
+    if (!res.ok || res.answer.kind !== "text") throw new Error("expected text");
+    expect(res.answer).toEqual(helpRetryAnswer("ru"));
+    expect(res.answer.text).not.toContain(GENERIC);
+    expect(res.answer.text).not.toContain("разобрать аккаунт");
+    expect(res.answer.text).not.toContain(NEXT_TASK);
+    expect(res.answer.cta).toBe("retry_help");
+  });
+});
+
+describe("следующее задание", () => {
+  it("не дописывает чужое «Следующее задание» к ответу", async () => {
+    provider.call.mockResolvedValue(
+      JSON.stringify({ intent: "help", day: null, period: null, answer: "Подложки загружаются в Производстве." }),
+    );
+    const res = await answerHelp({ question: "Как загрузить подложки?", context: ctx }, "u-task");
+    expect(res.ok).toBe(true);
+    if (!res.ok || res.answer.kind !== "text") throw new Error("expected text");
+    expect(res.answer.text).toBe("Подложки загружаются в Производстве.");
+    expect(res.answer.text).not.toContain(NEXT_TASK);
+    expect(res.answer.text).not.toContain("Статистику");
+    expect(facts.load).toHaveBeenCalled();
+  });
+});
+
+describe("выбор новичка", () => {
+  it("несколько вопросов ведут к онбордингу, анализ без аккаунта - к подключению", async () => {
+    const questions = await answerHelp({ question: "Несколько вопросов", context: ctx }, "u-funnel");
+    expect(questions).toMatchObject({ ok: true, answer: { kind: "text", cta: "unpack", text: questionsBranchText("ru") } });
+    const analysis = await answerHelp({ question: "Анализ аккаунта", context: ctx }, "u-funnel");
+    expect(analysis).toMatchObject({ ok: true, answer: { kind: "text", cta: "connect_account" } });
+    if (!analysis.ok || analysis.answer.kind !== "text") throw new Error("expected text");
+    expect(analysis.answer.text).toContain("API-ключ");
+    expect(analysis.answer.text).not.toMatch(/zernio|Скажи, что хочешь сделать/i);
+  });
+});
+
+describe("кнопки под ответом", () => {
+  it("после «Придумать Reels» не повторяет эту кнопку и не держит одно и то же меню", () => {
+    const chips = okiChatSuggestionChips("ru", "Придумать Reels", {
+      lastAnswer: "Сейчас придумаю идеи Reels. Напиши, что продаёшь или про какую тему снимать.",
+      socials: 0,
+      paid: false,
+    });
+    expect(chips.map((c) => c.id)).not.toContain("ideas");
+    expect(chips.map((c) => c.label)).not.toContain("Придумать Reels");
+    expect(chips.length).toBeGreaterThanOrEqual(2);
+    expect(chips.length).toBeLessThanOrEqual(4);
+    expect(chips.map((c) => c.id)).not.toEqual(["connect", "audit", "ideas"]);
+  });
+
+  it("запасной текст больше не предлагает общее меню", () => {
+    expect(fallbackHelpText("Придумать Reels")).not.toContain(GENERIC);
+    expect(fallbackHelpText("абракадабра")).not.toContain(GENERIC);
+    expect(fallbackHelpText("абракадабра")).toMatch(/Сервер сейчас недоступен/);
+  });
+});

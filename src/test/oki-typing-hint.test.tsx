@@ -50,9 +50,7 @@ describe("Пустой чат: без подсказки при вводе и с
     expect(document.body.textContent).not.toContain("Допиши мысль");
     // Справка встроена в тот же стартовый экран и не открывается сама.
     expect(screen.queryByTestId("assistant-start-capability-reply")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Что ты умеешь?" }));
-    expect(screen.getByTestId("assistant-focused-start")).toContainElement(
-      screen.getByTestId("assistant-start-capability-reply"),
-    );
+    expect(screen.getByRole("button", { name: "Анализ аккаунта" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Несколько вопросов" })).toBeVisible();
   });
 });

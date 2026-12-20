@@ -79,11 +79,44 @@ export function okiNextChip(id: OkiNextId, lang: OkiNextLang): OkiNextChip {
   return { id, label: row.label, prompt: row.prompt };
 }
 
-/** Кнопки под ответом OKI как в макете чата. «Поставить в медиаплан» - только если в сообщении было видео. */
-export function okiChatSuggestionChips(lang: OkiNextLang, lastUser?: string): OkiNextChip[] {
-  const ids: OkiNextId[] = ["connect", "audit", "ideas"];
-  if (lastUser && chatMessageHasVideo(lastUser)) ids.push("mediaplan");
-  return okiNextChips(ids, lang);
+export type OkiChatChipContext = {
+  lastAnswer?: string;
+  socials?: number;
+  hasInstagram?: boolean;
+  paid?: boolean;
+  hasKnowledge?: boolean;
+};
+
+/** Кнопки под ответом OKI: по теме реплики, без повтора только что запрошенного действия. «Поставить в медиаплан» - только если в сообщении было видео. */
+export function okiChatSuggestionChips(lang: OkiNextLang, lastUser?: string, extra?: OkiChatChipContext): OkiNextChip[] {
+  const hasVideo = Boolean(lastUser && chatMessageHasVideo(lastUser));
+  const ctx: OkiNextContext = {
+    lang,
+    socials: extra?.socials ?? 0,
+    hasInstagram: extra?.hasInstagram ?? false,
+    paid: extra?.paid ?? false,
+    hasKnowledge: extra?.hasKnowledge ?? false,
+    lastUser,
+    lastAnswer: extra?.lastAnswer,
+    hasVideo,
+  };
+  const asked = lastUser ? detectOkiNextFromUser(lastUser) : null;
+  const resolved = extra?.lastAnswer ? resolveOkiNextChips(extra.lastAnswer, ctx) : { chips: okiNextChips(fallbackOkiNextIds(ctx), lang) };
+  const ids = resolved.chips.map((chip) => chip.id).filter((id) => id !== asked && (hasVideo || id !== "mediaplan"));
+  for (const id of fallbackOkiNextIds(ctx)) {
+    if (id === asked || ids.includes(id) || (!hasVideo && id === "mediaplan")) continue;
+    ids.push(id);
+    if (ids.length >= 4) break;
+  }
+  if (ids.length < 2) {
+    for (const id of ["backing", "unpack", "audit", "connect", "neural"] as const) {
+      if (id === asked || ids.includes(id)) continue;
+      ids.push(id);
+      if (ids.length >= 2) break;
+    }
+  }
+  if (hasVideo && asked !== "mediaplan" && !ids.includes("mediaplan")) ids.unshift("mediaplan");
+  return okiNextChips(ids.slice(0, 4), lang);
 }
 
 export function okiNextChips(ids: readonly OkiNextId[], lang: OkiNextLang): OkiNextChip[] {
@@ -202,6 +235,9 @@ export function fallbackOkiNextIds(ctx: OkiNextContext): OkiNextId[] {
   const free = !ctx.paid;
   const noSocial = ctx.socials <= 0;
 
+  if (topic === "ideas") {
+    return take([free ? "backing" : "neural", "variant", noSocial ? "connect" : "audit", free ? "unpack" : "carousel"]);
+  }
   if (topic === "connect") {
     return take(["audit", "neural", "carousel", free ? "backing" : "images"]);
   }
@@ -233,13 +269,15 @@ export function fallbackOkiNextIds(ctx: OkiNextContext): OkiNextId[] {
 function chipsForVideo(ids: readonly OkiNextId[], ctx: OkiNextContext): OkiNextId[] {
   const allowed = (id: OkiNextId) => ctx.hasVideo === true || id !== "mediaplan";
   const next = ids.filter(allowed);
-  if (next.length >= 2) return next.slice(0, 4);
-  for (const id of fallbackOkiNextIds(ctx)) {
-    if (!allowed(id) || next.includes(id)) continue;
-    next.push(id);
-    if (next.length >= 4) break;
+  if (next.length < 2) {
+    for (const id of fallbackOkiNextIds(ctx)) {
+      if (!allowed(id) || next.includes(id)) continue;
+      next.push(id);
+      if (next.length >= 4) break;
+    }
   }
-  return next;
+  if (ctx.hasVideo === true && !next.includes("mediaplan")) next.unshift("mediaplan");
+  return next.slice(0, 4);
 }
 
 export function resolveOkiNextChips(rawAnswer: string, ctx: OkiNextContext): { text: string; chips: OkiNextChip[] } {
@@ -300,5 +338,5 @@ export function okiChipGuideAnswer(
 
 /** Короткая добавка к системному промпту: проактивность и метка шагов. */
 export function okiNextPromptRule(): string {
-  return "Веди сам как напарник: делай работу за человека («Давай я сам соберу...», «Могу прямо сейчас...»), без сухого домашнего задания. В конце ответа добавь строку [[oki-next:id,id]] с 2-4 id: connect, audit, neural, images, carousel, backing, unpack, mediaplan, variant. Эту строку человеку не объясняй.";
+  return "Веди сам как напарник: делай работу за человека («Давай я сам соберу...», «Могу прямо сейчас...»), без сухого домашнего задания. В конце ответа добавь строку [[oki-next:id,id]] с 2-4 id: connect, audit, neural, images, carousel, backing, unpack, mediaplan, variant. Не повторяй только что запрошенное действие. Эту строку человеку не объясняй.";
 }

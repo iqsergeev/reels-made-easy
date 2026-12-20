@@ -17,7 +17,7 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "1.583",
+    version: "1.585",
     date: "2026-12-20",
     bullets: {
       ru: [
@@ -29,7 +29,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     },
   },
   {
-    version: "1.582",
+    version: "1.584",
     date: "2026-12-20",
     bullets: {
       ru: [
@@ -41,6 +41,34 @@ export const CHANGELOG: ChangelogEntry[] = [
         "The phone bottom menu is gone - open sections from the menu button at the top left",
         "The round profile button is gone from the phone header. Open the account from the menu",
         "The video creation screen no longer shows New chat on a phone. A new OKI chat still starts from the menu",
+      ],
+    },
+  },
+  {
+    version: "1.583",
+    date: "2026-12-20",
+    bullets: {
+      ru: [
+        "В новом чате OKI предлагает только анализ аккаунта или несколько вопросов. Для анализа ключ вставляют прямо в чат",
+        "Если сервер недоступен, OKI так и пишет и предлагает вернуться чуть позже",
+      ],
+      en: [
+        "In a new chat OKI first offers account analysis or a few questions, then continues through onboarding and unpacking",
+        "If the server is unavailable, OKI says so and asks to come back a little later",
+      ],
+    },
+  },
+  {
+    version: "1.582",
+    date: "2026-12-20",
+    bullets: {
+      ru: [
+        "OKI отвечает на саму просьбу: «Придумать Reels» даёт идеи или один вопрос про продукт, без повторного «что хочешь сделать»",
+        "Если ответ не собрался, чат коротко просит повторить. Кнопки под ответом идут по разговору и не повторяют только что выбранный шаг",
+      ],
+      en: [
+        "OKI answers the request itself: Come up with Reels gives ideas or one question about the product, without asking again what you want to do",
+        "If an answer could not be prepared, the chat briefly asks to retry. Buttons under a reply follow the conversation and do not repeat the step you just chose",
       ],
     },
   },
