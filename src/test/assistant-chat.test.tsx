@@ -154,8 +154,9 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     });
     const onOpenSection = vi.fn();
     wrap({ initialTurns: [], onOpenSection, socialAccounts: [{ id: "ig-1", platform: "instagram", username: "test_account" }] });
-    expect(screen.getByTestId("assistant-start-unpack").textContent).toBe("Анализ аккаунта");
+    expect(screen.getByTestId("assistant-start-unpack").textContent).toBe("Разобрать аккаунт");
     fireEvent.click(screen.getByTestId("assistant-start-unpack"));
+    fireEvent.click(await screen.findByTestId("oki-pick-existing-account"));
     expect(await screen.findAllByText(/Из сохранённого разбора/)).not.toHaveLength(0);
     expect(requestAnalysis).toHaveBeenCalledExactlyOnceWith({ data: { accountId: "ig-1", action: "start", lang: "ru" } });
     expect(onOpenSection).not.toHaveBeenCalled();
@@ -176,6 +177,7 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
         .mockResolvedValueOnce({ state: "ready", accountId: "ig-1", analyzedAt: null, summary: "Готовый результат по выбранному аккаунту." });
       wrap({ initialTurns: [], socialAccounts: [{ id: "ig-1", platform: "instagram", username: "test_account" }] });
       fireEvent.click(screen.getByTestId("assistant-start-unpack"));
+      fireEvent.click(await screen.findByTestId("oki-pick-existing-account"));
       fireEvent.click(await screen.findByRole("button", { name: "Проверить статус разбора" }));
       await waitFor(() => expect(requestAnalysis).toHaveBeenCalledTimes(2));
       await waitFor(() => expect(screen.getByRole("button", { name: "Проверить статус разбора" })).toBeEnabled());
@@ -199,6 +201,7 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     });
     wrap({ initialTurns: [], socialAccounts: [{ id: "ig-1", platform: "instagram", username: "test_account" }] });
     fireEvent.click(screen.getByTestId("assistant-start-unpack"));
+    fireEvent.click(await screen.findByTestId("oki-pick-existing-account"));
     expect(await screen.findByText(/Не удалось подтвердить, что разбор относится к выбранному аккаунту/)).toBeVisible();
     expect(screen.queryByText("Не тот аккаунт.")).not.toBeInTheDocument();
     expect(saveAnalysis).not.toHaveBeenCalled();
@@ -210,6 +213,7 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
       .mockResolvedValueOnce({ state: "failed", accountId: "ig-1", reason: "billing_unavailable" });
     wrap({ initialTurns: [], socialAccounts: [{ id: "ig-1", platform: "instagram", username: "test_account" }] });
     fireEvent.click(screen.getByTestId("assistant-start-unpack"));
+    fireEvent.click(await screen.findByTestId("oki-pick-existing-account"));
     expect(await screen.findByText(/Разбор временно недоступен из-за оплаты на нашей стороне/)).toBeTruthy();
     expect(screen.getByTestId("assistant-feed")).not.toHaveTextContent(/402|grok|xai/i);
     const cta = screen.getByTestId("oki-guidance-action");
@@ -232,6 +236,7 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     });
     wrap({ initialTurns: [], socialAccounts: [{ id: "ig-1", platform: "instagram", username: "test_account" }] });
     fireEvent.click(screen.getByTestId("assistant-start-unpack"));
+    fireEvent.click(await screen.findByTestId("oki-pick-existing-account"));
     expect(await screen.findByText(/Предыдущий разбор от 14 декабря 2026 г. \(данные могли измениться\)/)).toBeTruthy();
     expect(await screen.findByText(/Прежняя подтверждённая сводка/)).toBeTruthy();
     expect(screen.getByTestId("assistant-feed")).toHaveTextContent("Покупка подписки не устранит этот сбой.");
@@ -249,6 +254,7 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     const onPickSubscription = vi.fn();
     wrap({ initialTurns: [], onOpenSection, onPickSubscription, socialAccounts: [{ id: "ig-1", platform: "instagram", username: "test_account" }] });
     fireEvent.click(screen.getByTestId("assistant-start-unpack"));
+    fireEvent.click(await screen.findByTestId("oki-pick-existing-account"));
     expect(await screen.findByText(/Покупка подписки не устранит этот сбой/)).toBeVisible();
     const help = screen.getByRole("button", { name: "Помочь выбрать" });
     expect(help).toHaveAttribute("aria-expanded", "false");
@@ -266,12 +272,12 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     expect(ask).not.toHaveBeenCalled();
     expect(screen.queryByTestId("oki-billing")).not.toBeInTheDocument();
     expect(screen.queryByTestId("paywall-card")).not.toBeInTheDocument();
-    const link = screen.getByRole("link", { name: "Посмотреть тарифы" });
-    expect(link).toHaveAttribute("href", "/cabinet?section=subscription");
-    fireEvent.click(link);
-    expect(onOpenSection).toHaveBeenCalledExactlyOnceWith("subscription");
+    // Режим одного окна: кнопка «Посмотреть подписки» не переводит в другую вкладку, а показывает подписки прямо в чате и скрывает отвлекающие кнопки ниже.
+    expect(screen.queryByTestId("oki-next-steps")).not.toBeInTheDocument();
+    const plansBtn = screen.getByRole("button", { name: "Посмотреть подписки" });
+    fireEvent.click(plansBtn);
+    expect(onOpenSection).not.toHaveBeenCalled();
     expect(onPickSubscription).not.toHaveBeenCalled();
-    fireEvent.click(help);
     expect(help).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("region", { name: "Помочь выбрать" })).not.toBeInTheDocument();
   });
@@ -280,6 +286,7 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     requestAnalysis.mockResolvedValue({ state: "unavailable", reason: "subscription", accountId: "ig-1" });
     wrap({ initialTurns: [], socialAccounts: [{ id: "ig-1", platform: "instagram", username: "test_account" }] }, "en");
     fireEvent.click(screen.getByTestId("assistant-start-unpack"));
+    fireEvent.click(await screen.findByTestId("oki-pick-existing-account"));
     expect(await screen.findByText(/Account analysis requires a subscription/)).toBeVisible();
     expect(screen.getByTestId("assistant-feed")).not.toHaveTextContent("on our side");
     expect(screen.getByRole("button", { name: "Describe your product" })).toBeVisible();
@@ -302,6 +309,7 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
       { id: "ig-2", platform: "instagram", username: "chosen" },
     ] });
     fireEvent.click(await screen.findByTestId("assistant-start-unpack"));
+    fireEvent.click((await screen.findAllByTestId("oki-pick-existing-account"))[1]!);
     await waitFor(() => expect(saveAnalysis).toHaveBeenCalledExactlyOnceWith({ data: {
       id: expect.stringMatching(/^analysis-\d{13}-[a-z0-9]{6}$/),
       accountId: "ig-2", conversationId, analyzedAt, lang: "ru",
@@ -488,7 +496,7 @@ describe("стартовый экран чата", () => {
     fireEvent.blur(input);
     expect(screen.getByTestId("assistant-typing")).toBeVisible();
     expect(screen.getByTestId("assistant-start-chips").querySelectorAll("button")).toHaveLength(2);
-    expect(screen.getByTestId("assistant-start-unpack")).toHaveTextContent("Анализ аккаунта");
+    expect(screen.getByTestId("assistant-start-unpack")).toHaveTextContent("Разобрать аккаунт");
     expect(screen.getByTestId("oki-start-questions")).toHaveTextContent("Несколько вопросов");
     expect(screen.queryByTestId("assistant-start-capabilities")).not.toBeInTheDocument();
     expect(screen.queryByTestId("oki-newcomer-connect")).not.toBeInTheDocument();
@@ -520,7 +528,7 @@ describe("стартовый экран чата", () => {
   it("кнопка анализа без Instagram просит API-ключ в чате и не запускает чужой разбор", async () => {
     const onOpenSection = vi.fn();
     wrap({ initialTurns: [], onOpenSection, socialAccounts: [{ id: "tt-a", platform: "tiktok", username: "qa" }] });
-    fireEvent.click(screen.getByRole("button", { name: "Анализ аккаунта" }));
+    fireEvent.click(screen.getByRole("button", { name: "Разобрать аккаунт" }));
     expect(await screen.findByTestId("oki-chat-api-key")).toBeVisible();
     expect(screen.getByTestId("assistant-focused-reply")).toHaveTextContent("вставь API-ключ");
     expect(screen.getByTestId("assistant-focused-reply")).not.toHaveTextContent(/zernio/i);
@@ -762,7 +770,7 @@ describe("компактный стартовый экран: шапка и ак
   });
   it("с подключённым аккаунтом кнопку новичка не показывает", () => {
     wrap({ initialTurns: [], socialAccounts: [{ id: "ig-1", platform: "instagram", username: "test_account" }] });
-    expect(screen.getByTestId("assistant-start-unpack")).toHaveTextContent("Анализ аккаунта");
+    expect(screen.getByTestId("assistant-start-unpack")).toHaveTextContent("Разобрать аккаунт");
     expect(screen.queryByTestId("chat-account-bar")).toBeNull();
   });
 

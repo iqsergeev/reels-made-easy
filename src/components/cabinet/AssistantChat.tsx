@@ -378,6 +378,8 @@ export function AssistantChat({
   const [historyLoaded, setHistoryLoaded] = useState(Boolean(initialTurns));
   const [historyFailed, setHistoryFailed] = useState(false);
   const [focusedReply, setFocusedReply] = useState<"capabilities" | "account" | null>(null);
+  const [showAddAccountForm, setShowAddAccountForm] = useState(false);
+  const [recoverySubOpenTurnId, setRecoverySubOpenTurnId] = useState<string | null>(null);
   const saveApiKey = useServerFn(saveZernioKey);
   const [apiKeyDraft, setApiKeyDraft] = useState("");
   const [apiKeyBusy, setApiKeyBusy] = useState(false);
@@ -978,8 +980,8 @@ export function AssistantChat({
   const analysisTurnRef = useRef<string | null>(null);
   const [analysisBusy, setAnalysisBusy] = useState(false);
   useEffect(() => () => analysisRunRef.current?.abort(), []);
-  const runChatAnalysis = (resume?: AssistantTurn) => {
-    const owner = activeAccountRef.current;
+  const runChatAnalysis = (resume?: AssistantTurn, targetAccount?: ChatAccount) => {
+    const owner = targetAccount ?? activeAccountRef.current;
     if (!owner || owner.platform !== "instagram" || analysisRunRef.current) return;
     if (resume && resume.analysisCheckAccountId !== owner.id) return;
     const action = resume ? "status" : "start";
@@ -1595,7 +1597,7 @@ export function AssistantChat({
         className="flex shrink-0 justify-center px-4 pb-1 pt-3"
         data-testid="assistant-header"
       >
-        <OkiChatHeader subscriptionLabel={subscriptionLabel} faceState={pillState} testId="assistant-pill" />
+        <OkiChatHeader subscriptionLabel={subscriptionLabel} faceState={pillState} hideBrand={focusedStart} testId="assistant-pill" />
       </div>
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only" data-testid="assistant-working-announcement">
         {turns.some((turn) => turn.pending && !turn.answer && turn.id === waitingTurnId) ? A.working : ""}
@@ -1657,21 +1659,31 @@ export function AssistantChat({
                   )}
                   <OkiSalesCard
                     point={demoRemaining === 0 ? "limit" : "free-start"}
-                    onOpenSubscription={() => (onPickSubscription ? onPickSubscription() : onOpenSection?.("subscription"))}
                   />
                 </div>
               )}
+              <div
+                ref={composerBoxRef}
+                data-testid="assistant-composer"
+                data-dock="center"
+                className="w-full max-w-[688px] bg-transparent"
+              >
+                {composer(true)}
+              </div>
               <div className="flex flex-wrap justify-center gap-2" role="group" aria-label={S.startersLabel} data-testid="assistant-start-chips">
                 <button
                   type="button"
                   data-testid="assistant-start-unpack"
                   className={focusedActionClass}
                   disabled={analysisBusy}
-                  onClick={activeAccount?.platform === "instagram" ? () => runChatAnalysis() : () => setFocusedReply("account")}
-                  aria-expanded={activeAccount?.platform === "instagram" ? undefined : focusedReply === "account"}
+                  onClick={() => {
+                    setShowAddAccountForm(false);
+                    toggleFocusedReply("account");
+                  }}
+                  aria-expanded={focusedReply === "account"}
                   aria-controls={focusedReply === "account" ? "assistant-focused-reply" : undefined}
                 >
-                  {lang === "en" ? "Account analysis" : "Анализ аккаунта"}
+                  {lang === "en" ? "Analyze account" : "Разобрать аккаунт"}
                 </button>
                 <button
                   type="button"
@@ -1733,12 +1745,49 @@ export function AssistantChat({
               className="mx-auto w-full min-w-0 max-w-[688px] px-4 pb-6 outline-none sm:px-6"
             >
               <BotBubble>
-                <div className="space-y-3">
+                <div className="space-y-3" data-testid="oki-account-choice">
                   <p>
-                    {analysisBranchText(lang === "en" ? "en" : "ru", hasInstagram)}
+                    {accounts.some((a) => a.platform === "instagram")
+                      ? lang === "en"
+                        ? "Which account should I analyze? Pick a connected account or add a new one."
+                        : "Какой аккаунт разобрать? Выбери подключённый аккаунт или добавь новый."
+                      : analysisBranchText(lang === "en" ? "en" : "ru", false)}
                   </p>
-                  {!hasInstagram && (
+                  <div className="flex flex-wrap gap-2">
+                    {accounts
+                      .filter((acc) => acc.platform === "instagram")
+                      .map((acc) => (
+                        <button
+                          key={acc.id}
+                          type="button"
+                          data-testid="oki-pick-existing-account"
+                          disabled={analysisBusy}
+                          className={focusedActionClass}
+                          onClick={() => {
+                            setAccountChoice(acc.id);
+                            activeAccountRef.current = acc;
+                            setFocusedReply(null);
+                            runChatAnalysis(undefined, acc);
+                          }}
+                        >
+                          {lang === "en"
+                            ? `Current: ${accountHandle(acc)}`
+                            : `Текущий: ${accountHandle(acc)}`}
+                        </button>
+                      ))}
+                    <button
+                      type="button"
+                      data-testid="oki-add-new-account"
+                      className={focusedActionClass}
+                      aria-expanded={!hasInstagram || showAddAccountForm}
+                      onClick={() => setShowAddAccountForm((open) => !open)}
+                    >
+                      {lang === "en" ? "Add new account" : "Добавить новый аккаунт"}
+                    </button>
+                  </div>
+                  {(!hasInstagram || showAddAccountForm) && (
                     <form
+                      data-testid="oki-add-account-form"
                       className="flex min-w-0 flex-col gap-2"
                       onSubmit={(e: FormEvent) => {
                         e.preventDefault();
@@ -1750,7 +1799,6 @@ export function AssistantChat({
                           .then((res) => {
                             setApiKeyDraft("");
                             setApiKeyNote(res.ok ? apiKeySavedText(lang === "en" ? "en" : "ru") : apiKeyErrorText(lang === "en" ? "en" : "ru"));
-                            if (res.ok) onOpenSection?.("socials");
                           })
                           .catch(() => setApiKeyNote(apiKeyErrorText(lang === "en" ? "en" : "ru")))
                           .finally(() => setApiKeyBusy(false));
@@ -1880,7 +1928,9 @@ export function AssistantChat({
                             lang={lang === "en" ? "en" : "ru"}
                             active={plan === "active"}
                             onDescribe={() => applyStarter(productHookDraft(lang === "en" ? "en" : "ru"))}
-                            onOpenSubscription={onOpenSection ? () => onOpenSection("subscription") : undefined}
+                            onSubscriptionViewChange={(open) =>
+                              setRecoverySubOpenTurnId((cur) => (open ? turn.id : cur === turn.id ? null : cur))
+                            }
                           />
                         )}
                         {turn.answer.kind === "text" && turn.answer.cta && turn.answer.cta !== "describe_product" && (
@@ -2035,7 +2085,7 @@ export function AssistantChat({
                     </button>
                   </>
                 )}
-                {turn.answer && lastTurn?.id === turn.id && !nextBusy && (
+                {turn.answer && lastTurn?.id === turn.id && !nextBusy && recoverySubOpenTurnId !== turn.id && (
                   <OkiNextStepChips
                     chips={chipsFor(turn.user, lastAnswerText)}
                     disabled={nextBusy}
@@ -2123,7 +2173,6 @@ export function AssistantChat({
               !turns.some((x) => x.pending) && (
                 <OkiSalesCard
                   point="chat"
-                  onOpenSubscription={() => onOpenSection?.("subscription")}
                 />
               )}
             {/* Вопрос про обратную связь: изредка, при тех же условиях, что и продажа; одна инициатива OKI за сессию. Точечно - про раздел, где человек только что был. */}
@@ -2142,7 +2191,7 @@ export function AssistantChat({
         </div>
       </div>
       </div>
-      {!booting && (
+      {!booting && !focusedStart && (
         <div
           ref={composerBoxRef}
           data-testid="assistant-composer"
