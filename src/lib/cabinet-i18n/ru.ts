@@ -679,7 +679,7 @@ export const ru = {
     start: {
       title: "OKI",
       focusedGreeting: "Привет, я OKI",
-      focusedExamples: [newcomerForkText("ru")],
+      focusedExamples: ["Напиши идею или выбери сценарий ниже..."],
       focusedAnalyze: "Разобрать аккаунт",
       focusedCapabilities: "Что ты умеешь?",
       subtitle: "контент-ассистент",

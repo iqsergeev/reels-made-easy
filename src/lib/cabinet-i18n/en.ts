@@ -703,7 +703,7 @@ export const en: CabinetDict = {
     start: {
       title: "OKI",
       focusedGreeting: "Hi, I’m OKI",
-      focusedExamples: [newcomerForkText("en")],
+      focusedExamples: ["Write an idea or pick a scenario below..."],
       focusedAnalyze: "Analyze an account",
       focusedCapabilities: "What can you do?",
       subtitle: "content assistant",
