@@ -34,7 +34,7 @@ export function readOkiLiveSecret(): string | null {
 
 /** Адрес релея для браузера: тот же хост, что у сайта (wss через Caddy). */
 export function okiLiveUrl(requestUrl: string | null | undefined, token: string): string {
-  let host = "xreels.fun";
+  let host = "xreels.one";
   try {
     if (requestUrl) {
       const u = new URL(requestUrl);

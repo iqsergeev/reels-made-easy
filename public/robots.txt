@@ -8,4 +8,4 @@ Disallow: /reset-password
 Disallow: /presentation
 Disallow: /api/
 
-Sitemap: https://xreels.fun/sitemap.xml
+Sitemap: https://xreels.one/sitemap.xml

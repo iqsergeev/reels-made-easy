@@ -84,7 +84,7 @@ async function fetchHtml(
         headers: {
           Accept: "text/html,application/xhtml+xml",
           "Accept-Language": "ru,en;q=0.8",
-          "User-Agent": "Mozilla/5.0 (compatible; xReelsBot/1.0; +https://xreels.fun)",
+          "User-Agent": "Mozilla/5.0 (compatible; xReelsBot/1.0; +https://xreels.one)",
         },
       });
       if (res.status < 300 || res.status >= 400) break;

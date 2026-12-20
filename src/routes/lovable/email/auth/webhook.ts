@@ -13,7 +13,7 @@ const SITE_NAME = "xReels"
 const SENDER_DOMAIN = "notify.xreels.one"
 const ROOT_DOMAIN = "xreels.one"
 const FROM_DOMAIN = "notify.xreels.one"
-const SITE_URL = "https://xreels.fun"
+const SITE_URL = "https://xreels.one"
 
 // The SDK handler owns verification, dispatch, and retry semantics; this file
 // owns only the email decisions: subjects, templates, and per-type props.
