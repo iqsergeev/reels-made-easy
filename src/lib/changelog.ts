@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.586",
+    date: "2026-12-20",
+    bullets: {
+      ru: [
+        "«Видео с нейросетями» открывается новым пустым чатом, без прошлых сообщений",
+        "Убрали кнопку «Новый чат» и карточку генерации: после описания идеи видео снимается сразу",
+        "Если ролик по ссылке недоступен, так и пишем и оставляем загрузку mp4",
+      ],
+      en: [
+        "AI video opens as a new empty chat, without earlier messages",
+        "Removed the New chat button and the generation card: describing an idea starts the video right away",
+        "If a reel link is unavailable, the screen says so and mp4 upload stays available",
+      ],
+    },
+  },
+  {
     version: "1.585",
     date: "2026-12-20",
     bullets: {

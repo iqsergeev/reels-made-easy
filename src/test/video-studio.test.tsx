@@ -97,25 +97,32 @@ describe("«Видео с нейросетями» (1.443)", () => {
     const all = JSON.stringify(videoStudioRu) + videoStudioRu.priceTip(1, 2) + videoStudioRu.restate(6, "9:16");
     expect(all).not.toMatch(/[\u2014\u2013]/);
     expect(all).not.toMatch(/kie|grok|xai|virale|chatplace/i);
+    expect(videoStudioRu.emptyLead).not.toMatch(/карточк/i);
   });
 
-  it("поток: запрос -> карточка с подробным промптом -> «Создать» -> сводка и заглушка", async () => {
+  it("поток: запрос сразу запускает генерацию, без карточки и без «Проверь карточку»", async () => {
     create.mockResolvedValue({ ok: true, item: { id: "11111111-1111-1111-1111-111111111111", kind: "video", model: "seedance-2-fast", prompt: "p", params: {}, status: "processing", url: null, live: true, aspect: "9:16", hidden: false, createdAt: new Date().toISOString() }, items: [], stub: false });
     wrap();
     expect(screen.getByTestId("video-studio-empty")).toBeTruthy();
     fireEvent.change(screen.getByTestId("video-composer-input"), { target: { value: "утренняя кофейня, пар над чашкой" } });
     fireEvent.submit(screen.getByTestId("video-composer"));
-    await waitFor(() => expect(screen.getByTestId("video-card")).toBeTruthy());
-    expect((screen.getByTestId("video-card-prompt") as HTMLTextAreaElement).value).toContain("quiet cafe");
-    expect(screen.getByTestId("video-chip-model").textContent).toContain("Seedance 2.0 Fast");
-    expect(screen.getByTestId("video-price").textContent).toContain("50");
-    await waitFor(() => expect(screen.getByTestId("video-price-tip").textContent).toContain("хватит ещё на 10 видео"));
-    for (const s of ["firstFrame", "lastFrame", "imageRefs", "videoRefs", "audioRefs"]) expect(screen.getByTestId("video-slot-" + s)).toBeTruthy();
-    fireEvent.click(screen.getByTestId("video-create"));
-    await waitFor(() => expect(screen.getByTestId("video-card-summary")).toBeTruthy());
-    expect(screen.getByTestId("video-pending")).toBeTruthy();
-    const arg = create.mock.calls[0]![0] as { data: { model: string; aspect: string; params: Record<string, unknown> } };
+    await waitFor(() => expect(create).toHaveBeenCalled());
+    expect(screen.queryByTestId("video-card")).toBeNull();
+    expect(screen.queryByText(/Проверь карточку/)).toBeNull();
+    expect(screen.queryByTestId("video-new-chat")).toBeNull();
+    await waitFor(() => expect(screen.getByTestId("video-pending")).toBeTruthy());
+    const arg = create.mock.calls[0]![0] as { data: { model: string; aspect: string; prompt: string; params: Record<string, unknown> } };
+    expect(arg.data.prompt).toContain("quiet cafe");
     expect(arg.data).toMatchObject({ model: "seedance-2-fast", aspect: "9:16", params: { duration: 6, quality: "720p", sound: false } });
+  });
+
+  it("открытие экрана не показывает прошлый чат из браузера", () => {
+    window.localStorage.setItem("xreels:video-studio:v1", JSON.stringify([{ id: "old", user: "Test", reply: "Видео на 6 с, 9:16. Проверь карточку и нажми «Создать».", prompt: "Test", settings: { model: "seedance-2-fast", duration: 6, aspect: "9:16", quality: "720p", sound: false }, refs: {}, state: "draft" }]));
+    wrap();
+    expect(screen.getByTestId("video-studio-empty")).toBeTruthy();
+    expect(screen.queryByText("Test")).toBeNull();
+    expect(screen.queryByText(/Проверь карточку/)).toBeNull();
+    expect(screen.queryByTestId("video-card")).toBeNull();
   });
   it("на экране генерации видео нет блока «Черновик из базы знаний о тебе»; дублирующих шаблонов нет, поле ввода на месте", () => {
     render(<LangProvider initialLang="ru" initialSource="saved"><VideoStudio authorAccounts={[{ id: "coffee", username: "coffee", platform: "instagram" }]} /></LangProvider>);
