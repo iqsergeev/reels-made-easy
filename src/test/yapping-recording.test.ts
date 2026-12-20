@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import {
-  isYappingRecordingPath, looksLikeYappingRecording, validYappingRecordingSize, yappingRecordingMime,
-  yappingRecordingPath, YAPPING_RECORDING_MAX_BYTES,
+  isYappingRecordingPath, looksLikeYappingRecording, validYappingRecordingSize, yappingPosterPath,
+  yappingPosterPathFromParams, yappingRecordingMime, yappingRecordingPath, YAPPING_RECORDING_MAX_BYTES,
 } from "@/lib/yapping-recording";
-import { beginYappingRecording, finalizeYappingRecording, signYappingRecordings, type YappingRecordingDeps } from "@/lib/yapping-recording.server";
+import { beginYappingRecording, finalizeYappingRecording, signYappingPosters, signYappingRecordings, type YappingRecordingDeps } from "@/lib/yapping-recording.server";
 
 const owner = "11111111-1111-4111-8111-111111111111";
 const other = "22222222-2222-4222-8222-222222222222";
@@ -139,5 +139,23 @@ describe("reservation and finalization", () => {
     expect(sql).toContain("'yapping-recording', '', 'ready', recording_path, NULL");
     expect(library.indexOf("const recordings = rows.filter")).toBeGreaterThan(library.indexOf("urls = await gen.signGenerated"));
     expect(library).toContain("signYappingRecordings(context.userId, recordings)");
+    expect(library).toContain("signYappingPosters(context.userId, recordings)");
+  });
+  it("accepts only the owner poster path stored on the recording", () => {
+    expect(yappingPosterPath(owner, id)).toBe(owner + "/" + id + ".jpg");
+    expect(yappingPosterPathFromParams({ poster_path: owner + "/" + id + ".jpg" }, owner, id)).toBe(owner + "/" + id + ".jpg");
+    expect(yappingPosterPathFromParams({ poster_path: other + "/" + id + ".jpg" }, owner, id)).toBeNull();
+    expect(yappingPosterPathFromParams({}, owner, id)).toBeNull();
+  });
+  it("signs only posters that belong to this account", async () => {
+    const poster = owner + "/" + id + ".jpg";
+    const sign = vi.fn(async () => [{ path: poster, signedUrl: "poster-link" }, { path: other + "/" + id + ".jpg", signedUrl: "wrong" }]);
+    const urls = await signYappingPosters(owner, [
+      { id, user_id: owner, params: { poster_path: poster } },
+      { id, user_id: other, params: { poster_path: poster } },
+      { id, user_id: owner, params: { poster_path: other + "/" + id + ".jpg" } },
+    ], sign);
+    expect(sign).toHaveBeenCalledExactlyOnceWith([poster]);
+    expect([...urls]).toEqual([[id, "poster-link"]]);
   });
 });

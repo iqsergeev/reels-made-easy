@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Download, EyeOff, Eye, Film, Image as ImageIcon, Images, Layers, Send, UserRound } from "lucide-react";
 import type { ContentFilter } from "@/lib/content-models";
@@ -8,6 +8,7 @@ import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
 import { contentModel } from "@/lib/content-models";
 import { withDownloadName } from "@/lib/saved-video";
 import { YAPPING_RECORDING_MODEL } from "@/lib/yapping-recording";
+import { readYappingPreview, rememberYappingPreview } from "@/lib/yapping-preview-cache";
 import { listGeneratedContent, scheduleGeneratedContent, setGeneratedHidden, updateCarousel, type GeneratedItem } from "@/lib/content.functions";
 import { rescheduleCalendarReel } from "@/lib/calendar-reel.functions";
 import { GENERATED_PLAN_KEY, generatedPlannedAt, mskDateKey } from "@/lib/mediaplan-send";
@@ -26,6 +27,30 @@ import { isCarouselBackground, parseDoc, type CarouselDoc } from "@/lib/carousel
 import { CarouselThumb, CarouselViewer, SlideEditDialog, runExport, useCarouselBackgrounds } from "./CarouselParts";
 
 type Entry = { type: "gen"; at: number; item: GeneratedItem };
+
+/** Карточка записи Яппинга: сначала JPEG-кадр, видео грузится только при просмотре. */
+function YappingThumb({ item }: { item: GeneratedItem }) {
+  const local = readYappingPreview(item.id);
+  const poster = local?.poster ?? item.posterUrl ?? undefined;
+  const src = local?.videoUrl ?? item.url ?? "";
+  const onPoster = useCallback((dataUrl: string) => {
+    rememberYappingPreview(item.id, { poster: dataUrl });
+    void import("@/lib/yapping-recording.functions")
+      .then(({ saveYappingRecordingPoster }) => saveYappingRecordingPoster({ data: { id: item.id, dataUrl } }))
+      .catch(() => undefined);
+  }, [item.id]);
+  if (!src) return null;
+  return (
+    <ReadyReelPreview
+      src={src}
+      poster={poster}
+      onPoster={poster ? undefined : onPoster}
+      controls={false}
+      fit="contain"
+      className="absolute inset-0 size-full"
+    />
+  );
+}
 
 function extractHashtags(text: string): string[] {
   const matches = text.match(/#[\p{L}\p{N}_-]+/gu);
@@ -271,7 +296,7 @@ export function MyContent({
                   className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                 />
               ) : isYappingRecording(g) ? (
-                <ReadyReelPreview src={g.url} controls={false} fit="contain" className="absolute inset-0 size-full" />
+                <YappingThumb item={g} />
               ) : (
                 <HoverVideoThumb src={g.url} />
               )
@@ -569,7 +594,13 @@ export function MyContent({
               open.kind === "image" ? (
                 <img src={open.url} alt="" className="size-full object-cover" />
               ) : (
-                <video src={open.url} controls playsInline className="size-full object-contain bg-black" />
+                <video
+                  src={open.url}
+                  poster={isYappingRecording(open) ? (readYappingPreview(open.id)?.poster ?? open.posterUrl ?? undefined) : undefined}
+                  controls
+                  playsInline
+                  className="size-full object-contain bg-black"
+                />
               )
             ) : (
               <div className="flex size-full items-center justify-center p-4 text-center text-[13px] font-semibold text-muted-foreground">

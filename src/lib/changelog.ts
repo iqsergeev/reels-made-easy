@@ -17,7 +17,7 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "1.581",
+    version: "1.584",
     date: "2026-12-20",
     bullets: {
       ru: [
@@ -29,6 +29,46 @@ export const CHANGELOG: ChangelogEntry[] = [
         "AI video opens as a new empty chat, without earlier messages",
         "Removed the New chat button and the generation card: describing an idea starts the video right away",
         "If a reel link is unavailable, the screen says so and mp4 upload stays available",
+      ],
+    },
+  },
+  {
+    version: "1.583",
+    date: "2026-12-20",
+    bullets: {
+      ru: [
+        "В новом чате OKI предлагает только анализ аккаунта или несколько вопросов. Для анализа ключ вставляют прямо в чат",
+        "Если сервер недоступен, OKI так и пишет и предлагает вернуться чуть позже",
+      ],
+      en: [
+        "In a new chat OKI first offers account analysis or a few questions, then continues through onboarding and unpacking",
+        "If the server is unavailable, OKI says so and asks to come back a little later",
+      ],
+    },
+  },
+  {
+    version: "1.582",
+    date: "2026-12-20",
+    bullets: {
+      ru: [
+        "OKI отвечает на саму просьбу: «Придумать Reels» даёт идеи или один вопрос про продукт, без повторного «что хочешь сделать»",
+        "Если ответ не собрался, чат коротко просит повторить. Кнопки под ответом идут по разговору и не повторяют только что выбранный шаг",
+      ],
+      en: [
+        "OKI answers the request itself: Come up with Reels gives ideas or one question about the product, without asking again what you want to do",
+        "If an answer could not be prepared, the chat briefly asks to retry. Buttons under a reply follow the conversation and do not repeat the step you just chose",
+      ],
+    },
+  },
+  {
+    version: "1.581",
+    date: "2026-12-20",
+    bullets: {
+      ru: [
+        "Превью записи Яппинга в «Моём контенте» появляется сразу после сохранения",
+      ],
+      en: [
+        "A Yapping recording preview in My Content appears right after saving",
       ],
     },
   },
