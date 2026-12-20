@@ -21,7 +21,7 @@ import {
 } from "@/lib/account-analysis";
 import type { AccountAnalysisView, ConnectResult, StartResult } from "@/lib/account-analysis.server";
 import { AnalysisPaywallCard } from "./AnalysisPaywall";
-import { analysisSectionTitle, isAnalysisPassed, writeAnalysisPassed } from "@/lib/analysis-passed";
+import { analysisSectionTitle, isAnalysisPassed, readAnalysisPassed, writeAnalysisPassed } from "@/lib/analysis-passed";
 
 type SaveResult = { ok: true } | { ok: false; error: string };
 type LoadOpts = { username?: string | null; connectedAccountId?: string | null };
@@ -240,6 +240,8 @@ export function AccountAnalysis({ load, connect, start, save, onOpenKeys, onSubs
   const [saving, setSaving] = useState(false);
   const [nick, setNick] = useState("");
   const [bio, setBio] = useState("");
+  // Пока сервер не ответил, берём прошлый результат: иначе уже пройденный раздел сначала рисует «Разобрать аккаунт».
+  const [knownPassed, setKnownPassed] = useState(readAnalysisPassed);
   const ret = useRef<ReturnType<typeof readReturn> | undefined>(undefined);
 
   const refresh = useCallback(() => {
@@ -343,8 +345,13 @@ export function AccountAnalysis({ load, connect, start, save, onOpenKeys, onSubs
 
   const partialText = inProgress || status === "failed" ? (data?.analysis?.stats.run?.partial ?? "") : "";
   const hasAnalysis = Boolean(data?.analysis && data.analysis.status !== "connected");
-  const passed = isAnalysisPassed(data?.analysis ?? null);
-  useEffect(() => { if (data) writeAnalysisPassed(passed); }, [data, passed]);
+  const passed = data ? isAnalysisPassed(data.analysis ?? null) : knownPassed;
+  useEffect(() => {
+    if (!data) return;
+    const next = isAnalysisPassed(data.analysis ?? null);
+    setKnownPassed(next);
+    writeAnalysisPassed(next);
+  }, [data]);
   const showBioField = data?.bio.source === "none" || data?.bio.source === "own";
   const followersCount = typeof stats.followers === "number" ? stats.followers : typeof data?.account?.followers === "number" ? data.account.followers : null;
   const reelsCount = data?.reels.length || (typeof stats.reels === "number" ? stats.reels : 0);
@@ -357,8 +364,10 @@ export function AccountAnalysis({ load, connect, start, save, onOpenKeys, onSubs
             {analysisSectionTitle(passed)}
           </h1>
           <p className="mt-1 text-[14px] text-muted-foreground sm:text-[15px]">
-            {passed && data?.analysis?.analyzedAt
-              ? "Всё, что xReels знает о тебе и твоём аккаунте. Обновлено " + fmtDate(data.analysis.analyzedAt)
+            {passed
+              ? (data?.analysis?.analyzedAt
+                ? "Всё, что xReels знает о тебе и твоём аккаунте. Обновлено " + fmtDate(data.analysis.analyzedAt)
+                : "Всё, что xReels знает о тебе и твоём аккаунте.")
               : "xReels разбирает твой Instagram - рилсы, просмотры, охваты, сохранения и аудиторию - и собирает бренд-профиль: что заходит, для кого и каким тоном. Текст можно править."}
           </p>
         </div>

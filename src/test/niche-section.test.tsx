@@ -127,7 +127,7 @@ describe("страница «Ниша»", () => {
 describe("«Ниша» в кабинете", () => {
   const cabinet = readFileSync("src/routes/_authenticated/cabinet.tsx", "utf8");
   it("the menu has account analysis in place of memory and no niche item", () => {
-    expect(cabinet).toMatch(/id: "unpack",\s+label: t\.nav\.analysis,/);
+    expect(cabinet).toMatch(/id: "unpack",\s+label: analysisSectionTitle\(/);
     expect(cabinet).not.toMatch(/id: "niche",\s+label: t\.nav\.direction,/);
     expect(cabinet).not.toContain("<NicheSection");
     expect(cabinet).toContain("onOpenNiche={() => openUnpack()}");

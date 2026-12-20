@@ -6,7 +6,9 @@ export const ANALYSIS_PASSED_EVENT = "xreels:analysis-passed";
 
 export type AnalysisLang = "ru" | "en";
 
-export function isAnalysisPassed(a: { status?: string | null; brandProfile?: string | null } | null | undefined): boolean {
+export function isAnalysisPassed(
+  a: { status?: string | null; brandProfile?: string | null } | null | undefined,
+): boolean {
   if (!a) return false;
   return a.status === "completed" || Boolean(a.brandProfile && a.brandProfile.trim());
 }
@@ -19,7 +21,11 @@ export function analysisSectionTitle(passed: boolean, lang: AnalysisLang = "ru")
 
 export function readAnalysisPassed(): boolean {
   if (typeof window === "undefined") return false;
-  try { return window.localStorage.getItem(ANALYSIS_PASSED_KEY) === "1"; } catch { return false; }
+  try {
+    return window.localStorage.getItem(ANALYSIS_PASSED_KEY) === "1";
+  } catch {
+    return false;
+  }
 }
 
 export function writeAnalysisPassed(passed: boolean): void {
@@ -27,18 +33,24 @@ export function writeAnalysisPassed(passed: boolean): void {
   try {
     if (passed) window.localStorage.setItem(ANALYSIS_PASSED_KEY, "1");
     else window.localStorage.removeItem(ANALYSIS_PASSED_KEY);
-  } catch { /* приватный режим */ }
+  } catch {
+    /* приватный режим */
+  }
   window.dispatchEvent(new Event(ANALYSIS_PASSED_EVENT));
 }
 
 export function useAnalysisPassed(): boolean {
-  const [passed, setPassed] = useState(false);
+  // Читаем сразу: иначе меню и заголовок на кадр показывают старое «Разобрать аккаунт».
+  const [passed, setPassed] = useState(readAnalysisPassed);
   useEffect(() => {
     const sync = () => setPassed(readAnalysisPassed());
     sync();
     window.addEventListener(ANALYSIS_PASSED_EVENT, sync);
     window.addEventListener("storage", sync);
-    return () => { window.removeEventListener(ANALYSIS_PASSED_EVENT, sync); window.removeEventListener("storage", sync); };
+    return () => {
+      window.removeEventListener(ANALYSIS_PASSED_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
   }, []);
   return passed;
 }

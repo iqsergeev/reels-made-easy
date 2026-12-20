@@ -1663,7 +1663,8 @@ function CabinetPage() {
               const fresh =
                 !ws.niche && !ws.batch && !ws.readyBatch && ws.activeBatches.length === 0;
               if (fresh) {
-                setScreen("unpack");
+                // Сразу «Разбор аккаунта» / «База знаний о тебе»: экран unpack больше не рисуем, иначе мелькает старая распаковка.
+                setScreen("analysis");
                 window.history.replaceState(
                   window.history.state,
                   "",
@@ -1849,9 +1850,9 @@ function CabinetPage() {
               );
             }
           }
-          // Новый человек без ниши и сборок - сразу в «Распаковку». Остальные - в «Цех».
+          // Новый человек без ниши и сборок - сразу в раздел базы знаний. Остальные - в «Цех».
           else if (!st.niche && !st.batch && !st.readyBatch && !st.activeBatches.length) {
-            setScreen("unpack");
+            setScreen("analysis");
             window.history.replaceState(
               window.history.state,
               "",
@@ -2477,8 +2478,10 @@ function CabinetPage() {
   );
 
   useEffect(() => {
-    document.title = cabinetDocumentTitle(t, screen, libraryTab);
-  }, [t, screen, libraryTab]);
+    document.title = screen === "analysis"
+      ? `${analysisSectionTitle(analysisPassed, lang)} - xReels`
+      : cabinetDocumentTitle(t, screen, libraryTab);
+  }, [t, screen, libraryTab, analysisPassed, lang]);
 
   /** Ушли из «Социальных сетей» - карточку продления больше не держим открытой. */
   useEffect(() => {
