@@ -105,13 +105,13 @@ function ReadyPlayback({ url, lang }: { url: string; lang: string }) {
 }
 
 const readyPrimaryBtn =
-  "inline-flex min-h-10 max-w-full cursor-pointer items-center gap-1.5 rounded-full bg-foreground px-4 py-2 text-left text-[13px] font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-50";
+  "inline-flex min-h-10 max-w-full cursor-pointer items-center gap-1.5 rounded-full bg-foreground px-4 py-2 text-left text-[15px] font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-50";
 
 const readySecondaryBtn =
-  "inline-flex min-h-10 max-w-full cursor-pointer items-center rounded-full border border-border px-4 py-2 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50";
+  "inline-flex min-h-10 max-w-full cursor-pointer items-center rounded-full border border-border px-4 py-2 text-left text-[15px] font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50";
 
 const readySuggestionChip =
-  "inline-flex min-h-10 max-w-full min-w-0 cursor-pointer items-center rounded-full border border-[var(--chat-capsule-border)] px-3.5 py-2 text-left text-[13px] font-medium text-muted-foreground transition-colors hover:bg-[var(--chat-btn)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
+  "inline-flex min-h-10 max-w-full min-w-0 cursor-pointer items-center rounded-full border border-[var(--chat-capsule-border)] px-3.5 py-2 text-left text-[15px] font-medium text-muted-foreground transition-colors hover:bg-[var(--chat-btn)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
 
 function ReadyReelNextSteps({
   lang,
@@ -248,7 +248,7 @@ function ReadyReelNextSteps({
       </div>
 
       {planError && (
-        <p role="alert" className="text-[13px] text-destructive" data-testid="oki-podlozhka-mediaplan-error">
+        <p role="alert" className="text-[15px] text-destructive" data-testid="oki-podlozhka-mediaplan-error">
           {planError}
         </p>
       )}

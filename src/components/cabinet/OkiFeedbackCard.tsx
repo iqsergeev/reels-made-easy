@@ -34,13 +34,13 @@ type Phase = "off" | "ask" | "write" | "details" | "thanks" | "snoozed" | "never
 export const FEEDBACK_YIELD_MS = 2500;
 
 const bubble =
-  "max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-bl-md bg-muted px-4 py-2.5 text-[13px] leading-relaxed text-foreground";
+  "max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-bl-md bg-muted px-4 py-2.5 text-[16px] leading-relaxed text-foreground";
 const primaryBtn =
-  "min-h-10 max-w-full cursor-pointer rounded-full bg-foreground px-3.5 py-1.5 text-left text-[13px] font-medium text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40";
+  "min-h-10 max-w-full cursor-pointer rounded-full bg-foreground px-3.5 py-1.5 text-left text-[15px] font-medium text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40";
 const chipBtn =
-  "min-h-10 max-w-full cursor-pointer whitespace-normal break-words rounded-full border border-border bg-background px-3.5 py-1.5 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-muted";
+  "min-h-10 max-w-full cursor-pointer whitespace-normal break-words rounded-full border border-border bg-background px-3.5 py-1.5 text-left text-[15px] font-medium text-foreground transition-colors hover:bg-muted";
 const quietBtn =
-  "min-h-10 cursor-pointer rounded-full px-3 py-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground";
+  "min-h-10 cursor-pointer rounded-full px-3 py-1.5 text-[15px] text-muted-foreground transition-colors hover:text-foreground";
 
 export function OkiFeedbackCard({
   point,

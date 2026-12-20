@@ -99,8 +99,14 @@ export async function waitForChatAccountAnalysis(
 }
 
 const productQuestions = {
-  ru: ["Предложи три хука для Reels прямо в чате.", "Что продаю:", "Кому:"],
-  en: ["Suggest three Reel hooks here in chat.", "What I sell:", "Who it is for:"],
+  ru: ["Предложи хуки для видео Reels прямо в чате.", "Что продаю:", "Кому:"],
+  en: ["Suggest hooks for Reel videos here in chat.", "What I sell:", "Who it is for:"],
+} as const;
+
+/** Старые черновики в поле ввода начинались с просьбы про три хука. */
+const LEGACY_PRODUCT_OPENING = {
+  ru: "Предложи три хука для Reels прямо в чате.",
+  en: "Suggest three Reel hooks here in chat.",
 } as const;
 
 export function productHookDraft(lang: ChatAnalysisLang) {
@@ -119,7 +125,7 @@ export function readProductHookDraft(question: string): { lang: ChatAnalysisLang
   const lines = question.split(/\r?\n/u).map((line) => line.trim());
   for (const lang of ["ru", "en"] as const) {
     const [opening, product, audience] = productQuestions[lang];
-    if (lines[0] !== opening) continue;
+    if (lines[0] !== opening && lines[0] !== LEGACY_PRODUCT_OPENING[lang]) continue;
     return { lang, product: productHookFact(lines, product), audience: productHookFact(lines, audience) };
   }
   return null;

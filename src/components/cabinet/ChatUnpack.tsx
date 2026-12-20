@@ -244,9 +244,9 @@ function Working({ label }: { label: string }) {
 
 /** Быстрые ответы под карточкой OKI: светлая «таблетка» без рамки-кнопки в стиле чата. */
 const quick =
-  "inline-flex min-h-10 max-w-full cursor-pointer items-center gap-2 rounded-full border border-border bg-transparent px-3.5 py-1.5 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40";
+  "inline-flex min-h-10 max-w-full cursor-pointer items-center gap-2 rounded-full border border-border bg-transparent px-3.5 py-1.5 text-left text-[15px] font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40";
 const quickMain =
-  "inline-flex min-h-10 max-w-full cursor-pointer items-center gap-2 rounded-full bg-foreground px-3.5 py-1.5 text-left text-[13px] font-medium text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40";
+  "inline-flex min-h-10 max-w-full cursor-pointer items-center gap-2 rounded-full bg-foreground px-3.5 py-1.5 text-left text-[15px] font-medium text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40";
 
 export function ChatUnpackFeed({
   u,
@@ -320,7 +320,7 @@ export function ChatUnpackFeed({
           {u.busy === "answer" && <Working label={t.thinking} />}
           {u.canAnswer && !u.pending && u.busy !== "answer" && (
             <div className="space-y-2" data-testid="chat-unpack-question">
-              <p className="pl-1 text-[13px] font-medium text-muted-foreground" data-testid="chat-unpack-progress">
+              <p className="pl-1 text-[15px] font-medium text-muted-foreground" data-testid="chat-unpack-progress">
                 {t.questionN(u.number, u.total)}
               </p>
               <OkiCard

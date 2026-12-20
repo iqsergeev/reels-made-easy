@@ -103,4 +103,28 @@ describe("чипы следующих шагов OKI", () => {
     expect(screen.queryByText(/oki-next/)).toBeNull();
     expect(screen.getByTestId("oki-next-steps")).toHaveTextContent("Сделать карусель");
   });
+
+  it("не показывает «Поставить в медиаплан», если в сообщении нет видео", async () => {
+    const answer =
+      "Скажи, что хочешь сделать: разобрать аккаунт, придумать Reels про продукт или найти нужную функцию. Начнём прямо в чате.\n\nСледующее задание: открой Статистику, посмотри охваты вышедших роликов и напиши мне, какие зашли лучше - подскажу, что снять дальше.";
+    wrap({
+      initialTurns: [{ id: "a", at: 1, user: "Сделай рилс", answer: { kind: "text", text: answer } }],
+      socialAccounts: [{ id: "ig-1", platform: "instagram", username: "demo" }],
+    });
+    const chips = await screen.findByTestId("oki-next-steps");
+    expect(chips).not.toHaveTextContent("Поставить в медиаплан");
+  });
+
+  it("не рисует повтор того же ответа после «Поставить в медиаплан»", async () => {
+    const answer = "Один и тот же ответ про ролики.";
+    wrap({
+      initialTurns: [
+        { id: "a", at: 1, user: "Сделай рилс", answer: { kind: "text", text: answer } },
+        { id: "b", at: 2, user: "Поставить в медиаплан", answer: { kind: "text", text: answer } },
+      ],
+    });
+    expect(await screen.findByText("Сделай рилс")).toBeVisible();
+    expect(screen.getAllByText(answer)).toHaveLength(1);
+    expect(screen.queryByText("Поставить в медиаплан")).toBeNull();
+  });
 });

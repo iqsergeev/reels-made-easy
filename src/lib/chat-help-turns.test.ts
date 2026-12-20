@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HELP_TURNS_KEPT, cleanHelpTurn, parseHelpTurns, upsertHelpTurn } from "./chat-help-turns";
+import { HELP_TURNS_KEPT, cleanHelpTurn, collapseDuplicateChatTurns, parseHelpTurns, upsertHelpTurn } from "./chat-help-turns";
 
 describe("chat help turns storage", () => {
   it("keeps the message, then the answer for the same id, in time order", () => {
@@ -33,5 +33,17 @@ describe("chat help turns storage", () => {
     const list = parseHelpTurns(raw);
     expect(list).toHaveLength(HELP_TURNS_KEPT);
     expect(list[0]!.id).toBe("t5");
+  });
+
+  it("прячет повтор того же ответа и нажатие медиаплана без видео", () => {
+    const reply = { kind: "text" as const, text: "Один и тот же ответ" };
+    const collapsed = collapseDuplicateChatTurns([
+      { id: "a", at: 1_000, user: "Сделай рилс", answer: reply },
+      { id: "b", at: 2_000, user: "Сделай рилс", answer: reply },
+      { id: "c", at: 20_000, user: "Сделай рилс", answer: reply },
+      { id: "d", at: 21_000, user: "Поставить в медиаплан", answer: reply },
+      { id: "e", at: 22_000, user: "Другой вопрос", answer: { kind: "text" as const, text: "Другой ответ" } },
+    ]);
+    expect(collapsed.map((turn) => turn.id)).toEqual(["a", "c", "e"]);
   });
 });

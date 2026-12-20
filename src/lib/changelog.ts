@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.579",
+    date: "2026-12-20",
+    bullets: {
+      ru: [
+        "В чате OKI текст сообщений, подсказок и поля ввода стал крупнее",
+        "Кнопка «Поставить в медиаплан» в чате появляется только если в сообщении есть видео",
+        "Без подписки OKI пишет, что вначале доступны 5 видео с хуками",
+      ],
+      en: [
+        "OKI chat messages, suggestions and the input field now use larger text",
+        "The Add to media plan button in chat appears only when the message includes a video",
+        "Without a subscription, OKI says 5 videos with hooks are available at the start",
+      ],
+    },
+  },
+  {
     version: "1.578",
     date: "2026-12-19",
     bullets: {

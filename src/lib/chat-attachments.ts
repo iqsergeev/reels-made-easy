@@ -12,6 +12,7 @@ export { CHAT_ATTACH_BUCKET, STORAGE_REF_PREFIX };
 export type { ChatAttachKind };
 export {
   attachmentLine,
+  chatMessageHasVideo,
   splitChatAttachments,
   storageRef,
   type ParsedChatAttachment,

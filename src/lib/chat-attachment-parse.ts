@@ -27,6 +27,16 @@ export function attachmentLine(
   return item.url ? `${head}: ${item.url}` : head;
 }
 
+const VIDEO_EXT_RE = /\.(mp4|mov|webm)(\?|#|$)/i;
+
+/** В сообщении есть видеофайл: метка [video] или расширение ролика. */
+export function chatMessageHasVideo(text: string): boolean {
+  return splitChatAttachments(text).attachments.some((item) => {
+    if (item.kind === "video") return true;
+    return VIDEO_EXT_RE.test(item.name) || VIDEO_EXT_RE.test(item.url ?? "");
+  });
+}
+
 /** Отделяет строки вложений от текста сообщения человека. */
 export function splitChatAttachments(text: string): {
   text: string;
