@@ -325,7 +325,11 @@ export function fallbackHelpText(question: string, langHint?: OkiReplyLang): str
     return ru
       ? "Кодовые слова настраиваются в разделе [Кодовые слова](cabinet:keywords)."
       : "Code words are set up in [Code words](cabinet:keywords).";
+  if (hit(/придумать reels|придумай reels|придумай ролики|идеи (для )?reels|come up with reels|reel ideas/))
+    return ru
+      ? "Сейчас придумаю идеи Reels. Напиши, что продаёшь или про какую тему снимать - сразу предложу несколько идей."
+      : "I’ll come up with Reel ideas right here. Write what you sell or the topic to shoot - I’ll suggest a few ideas from that.";
   return ru
-    ? "Скажи, что хочешь сделать: разобрать аккаунт, придумать Reels про продукт или найти нужную функцию. Начнём прямо в чате."
-    : "Tell me what you want to do: analyze your account, come up with a product Reel, or find a feature. We’ll start right here.";
+    ? "Не получилось подготовить ответ. Напиши ещё раз - продолжу с твоего запроса."
+    : "I could not prepare an answer. Write again and I’ll continue from your request.";
 }

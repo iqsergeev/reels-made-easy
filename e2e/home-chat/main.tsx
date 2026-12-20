@@ -11,7 +11,7 @@ const scene = params.get("scene") ?? "start";
 document.documentElement.setAttribute("data-theme", params.get("theme") ?? "dark");
 const long = `**С чего начать съёмки**\n\nВот короткий план на неделю:\n\n- **Хук.** Первые три секунды решают всё: начни с боли клиента.\n- **Подложка.** Короткое видео с тобой в кадре.\n  - один ракурс\n  - без монтажа\n- **Призыв.** Одна фраза в конце.\n\n1. Сними три подложки\n2. Напиши хуки в «Цехе»\n\n\`\`\`\nхук + подложка + призыв\n\`\`\`\n\nЕсли что-то непонятно - спроси.`;
 const mockupReply =
-  "Скажи, что хочешь сделать: разобрать аккаунт, придумать Reels про продукт или найти нужную функцию. Начнём прямо в чате. Следующее задание: открой Статистику, посмотри охваты вышедших роликов и напиши мне, какие зашли лучше - подскажу, что снять дальше.";
+  "Сейчас придумаю идеи Reels. Напиши, что продаёшь или про какую тему снимать - сразу предложу несколько идей.";
 const turns: AssistantTurn[] =
   scene === "chat"
     ? [
@@ -20,8 +20,10 @@ const turns: AssistantTurn[] =
         { id: "3", at: Date.now() - 1000, user: "Спасибо, теперь распиши подробнее", pending: true },
       ]
     : scene === "mockup"
-      ? [{ id: "m1", at: Date.now() - 1000, user: "Сделай рилс", answer: { kind: "text", text: mockupReply } }]
-      : [];
+      ? [{ id: "m1", at: Date.now() - 1000, user: "Придумать Reels", answer: { kind: "text", text: mockupReply } }]
+      : scene === "retry"
+        ? [{ id: "r1", at: Date.now() - 1000, user: "Придумать Reels", answer: { kind: "text", cta: "retry_help", text: "Не получилось подготовить ответ. Нажми «Попробовать ещё раз» - продолжу с твоего запроса." } }]
+        : [];
 const mk = (id: string, label: string, icon: SidebarItem["icon"], active = false, group?: string): SidebarItem => ({
   id, label, icon, active, onSelect: () => {}, ...(group ? { group } : {}),
 });
@@ -62,7 +64,7 @@ const App = () => scene === "sidebar" ? (
         <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }} data-testid="cabinet-main">
           <div id="oki-voice-bar-slot" />
           <AssistantChat
-            {...(scene === "chat" || scene === "mockup" ? { initialTurns: turns } : {})}
+            {...(scene === "chat" || scene === "mockup" || scene === "retry" ? { initialTurns: turns } : {})}
             plan={params.get("paid") === "1" ? "active" : "demo"}
             onOpenSection={() => {}}
           />

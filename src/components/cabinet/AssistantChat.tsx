@@ -1532,8 +1532,13 @@ export function AssistantChat({
   const hasInstagram = accounts.some((account) => account.platform === "instagram");
   const nextLang = lang === "en" ? "en" : "ru";
   const nextBusy = busy || analysisBusy || turns.some((turn) => turn.pending);
-  const chipsFor = (lastUser?: string, _lastAnswer?: string, _capabilitiesReply = false) =>
-    okiChatSuggestionChips(nextLang, lastUser);
+  const chipsFor = (lastUser?: string, lastAnswer?: string, _capabilitiesReply = false) =>
+    okiChatSuggestionChips(nextLang, lastUser, {
+      lastAnswer,
+      socials: accounts.length,
+      hasInstagram,
+      paid: plan === "active" || admin,
+    });
   const onNextStep = (chip: OkiNextChip) => {
     if (nextBusy) return;
     if (chip.id === "audit" && hasInstagram) {

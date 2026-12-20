@@ -10,7 +10,7 @@ import { moscowDateKey } from "./calendar-slots";
 import { loadPublications } from "./publish-status.server";
 import { loadSocialAccounts } from "./social-accounts.server";
 import { formatSlotTime } from "./calendar-slots";
-import { ASSISTANT_IDENTITY_EN, ASSISTANT_IDENTITY_RU, fallbackHelpText, startInChatAnswer, isAck, isGreeting, isHelpSection, looksLikeUnpackGate, rewriteDirectionToNiche, isIdentityQuestion, mentionsProvider, type HelpAnswer, type HelpBilling, type HelpCardItem, type HelpContext } from "./cabinet-help";
+import { ASSISTANT_IDENTITY_EN, ASSISTANT_IDENTITY_RU, startInChatAnswer, isAck, isGreeting, isHelpSection, looksLikeUnpackGate, rewriteDirectionToNiche, isIdentityQuestion, mentionsProvider, type HelpAnswer, type HelpBilling, type HelpCardItem, type HelpContext } from "./cabinet-help";
 import { detectOkiAction, okiActPerformText, okiActQuestion, okiActSelfText, parseOkiActChoice, questionLang } from "./oki-act";
 import { loadLastAskAct, loadOkiActWithoutAsking } from "./oki-act.server";
 import type { AccountFacts } from "./next-step";
@@ -24,6 +24,14 @@ import { buildPublishedAnswer, buildScheduleAnswer, classifyHelp, generateVoiceH
 import { okiChipGuideAnswer, parseInstagramHandle, stripOkiNextMarkup } from "./oki-next-steps";
 import { resolveOkiReplyLang, type OkiReplyLang } from "./oki-reply-lang";
 import { formatPublicInstagramAudit } from "./oki-public-audit";
+import {
+  hasReelIdeaTopic,
+  helpRetryAnswer,
+  isReelIdeasRequest,
+  looksLikeGenericHelpMenu,
+  reelIdeasNeedTopicAnswer,
+  reelIdeasPromptRule,
+} from "./oki-reel-ideas";
 
 const POSTER_BUCKET = "reel-posters";
 const SIGNED_URL_TTL = 3600;
@@ -191,6 +199,10 @@ export async function answerHelp(
   const lang = helpLang(data);
   const chipGuide = data.context.section === "chat" ? okiChipGuideAnswer(data.question, data.context.chatAccount, lang) : null;
   if (chipGuide) return { ok: true, intent: "help", answer: chipGuide };
+  if (data.context.section === "chat" && isReelIdeasRequest(data.question)) {
+    const facts = await (await import("./oki-reel-ideas.server")).loadReelIdeaFacts(userId);
+    if (!hasReelIdeaTopic(facts)) return { ok: true, intent: "help", answer: reelIdeasNeedTopicAnswer(lang) };
+  }
   const handleRaw = data.question.trim();
   const handle =
     data.context.section === "chat" && (/^@/.test(handleRaw) || /instagram\.com\//i.test(handleRaw))
@@ -276,7 +288,7 @@ async function answerHelpPaid(
     const quota = await consumeOnboardingAiCall(context.userId, helpLang(data));
     // Сбой проверки лимита (не сам лимит) не должен оставлять человека без ответа.
     if (!quota.ok && "transient" in quota && quota.transient)
-      return { ok: true, intent: "help", answer: { kind: "text", text: await withTask(context.userId, fallbackHelpText(data.question, helpLang(data))) } };
+      return { ok: true, intent: "help", answer: helpRetryAnswer(helpLang(data)) };
     if (!quota.ok) return { ok: false, error: quota.error };
     let classified: Awaited<ReturnType<typeof classifyHelp>>;
     // Тариф и профиль человека: OKI честно и лично отвечает про платную версию, платным ничего не продаёт (oki-sales.ts).
@@ -297,10 +309,17 @@ async function answerHelpPaid(
       const prepared = chatImages.prepareChatQuestion(data.question);
       const images = prepared.imageCount ? await chatImages.loadChatImages(context.userId, prepared.imagePaths) : [];
       const stateText = [facts ? stateLine(facts) : "", sales.salesStateLine(salesCtx)].filter(Boolean).join(". ") || null;
+      const ideaFacts = isReelIdeasRequest(data.question)
+        ? await (await import("./oki-reel-ideas.server")).loadReelIdeaFacts(context.userId)
+        : null;
+      const extraRule = ideaFacts ? reelIdeasPromptRule(ideaFacts, helpLang(data)) : null;
       const ask = (question: string, imgs: string[]) =>
-        withTimeout(
-          classifyHelp(question, data.context as HelpContext, stateText, data.model, context.userId, memory, imgs, helpLang(data)),
-          imgs.length ? CLASSIFY_TIMEOUT_MS + 15_000 : CLASSIFY_TIMEOUT_MS,
+        classifyHelpWithRetry(
+          () =>
+            withTimeout(
+              classifyHelp(question, data.context as HelpContext, stateText, data.model, context.userId, memory, imgs, helpLang(data), extraRule),
+              imgs.length ? CLASSIFY_TIMEOUT_MS + 15_000 : CLASSIFY_TIMEOUT_MS,
+            ),
         );
       if (!prepared.imageCount) {
         classified = await ask(data.question, []);
@@ -318,8 +337,8 @@ async function answerHelpPaid(
       }
     } catch (e) {
       console.error("cabinet help classify failed", e instanceof Error ? e.message : "error");
-      // ИИ не ответил (сбой, лимит, таймаут): отдаём короткие шаги со ссылками, а не голую ошибку.
-      return { ok: true, intent: "help", answer: { kind: "text", text: await withTask(context.userId, fallbackHelpText(data.question, helpLang(data))) } };
+      // ИИ не ответил после повтора: коротко просим повторить, без общего меню и чужого задания.
+      return { ok: true, intent: "help", answer: helpRetryAnswer(helpLang(data)) };
     }
     // Хуки и ролики делаются в «Цехе»: чат - помощник, сам ничего не собирает.
     if (classified.intent === "hooks") {
@@ -334,12 +353,13 @@ async function answerHelpPaid(
     if (classified.intent === "help") {
       const raw =
         classified.answer || "Не до конца понял вопрос - сформулируй чуть конкретнее, например: «как загрузить подложки».";
-      if (looksLikeUnpackGate(raw))
-        return {
-          ok: true,
-          intent: "help",
-          answer: { kind: "text", text: await withTask(context.userId, fallbackHelpText(data.question, helpLang(data))) },
-        };
+      if (looksLikeUnpackGate(raw) || looksLikeGenericHelpMenu(raw)) {
+        if (isReelIdeasRequest(data.question)) {
+          const facts = await (await import("./oki-reel-ideas.server")).loadReelIdeaFacts(context.userId);
+          if (!hasReelIdeaTopic(facts)) return { ok: true, intent: "help", answer: reelIdeasNeedTopicAnswer(helpLang(data)) };
+        }
+        return { ok: true, intent: "help", answer: helpRetryAnswer(helpLang(data)) };
+      }
       const text = humanizeRussianText(rewriteDirectionToNiche(mentionsProvider(raw) ? ASSISTANT_IDENTITY_RU : raw));
       return { ok: true, intent: "help", answer: { kind: "text", text: await withTask(context.userId, text) } };
     }
@@ -390,10 +410,23 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, timeout]).finally(() => clearTimeout(timer));
 }
 
-/** Помощник всегда ведёт сам: к ответу - следующее задание по состоянию аккаунта (подложки, ролик, соцсети, график…). */
-async function withTask(userId: string, text: string): Promise<string> {
-  const [facts, { nextStep, withNextTask }] = await Promise.all([loadFacts(userId), import("./next-step")]);
-  return withNextTask(stripOkiNextMarkup(text), facts ? nextStep(facts) : null);
+/** Обрыв связи с моделью повторяем один раз. Остальные ошибки сразу отдаём вызывающему. */
+async function classifyHelpWithRetry<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (e) {
+    const { isTransientAiError } = await import("./author-unpack.server");
+    if (!isTransientAiError(e)) throw e;
+    console.error("cabinet help classify retry", e instanceof Error ? e.message : "error");
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    return await run();
+  }
+}
+
+/** Ответ чата без чужого «Следующего задания»: ведёт сама реплика, а не шаг аккаунта. */
+async function withTask(_userId: string, text: string): Promise<string> {
+  const { stripPassiveTail } = await import("./next-step");
+  return stripPassiveTail(stripOkiNextMarkup(text));
 }
 
 
@@ -420,7 +453,7 @@ async function voiceInstructions(userId: string): Promise<string> {
 
 function finalizeVoiceText(question: string, raw: string): string {
   const cleaned = rewriteDirectionToNiche(mentionsProvider(raw) ? ASSISTANT_IDENTITY_RU : raw);
-  const text = humanizeRussianText(stripOkiNextMarkup(cleaned) || fallbackHelpText(question, "ru"));
+  const text = humanizeRussianText(stripOkiNextMarkup(cleaned) || helpRetryAnswer("ru").text);
   return capVoiceReply(text);
 }
 
@@ -440,7 +473,7 @@ async function answerHelpVoice(
   if (noCredits) return noCredits;
   const quota = await consumeOnboardingAiCall(userId, helpLang(data));
   if (!quota.ok && "transient" in quota && quota.transient)
-    return { ok: true, intent: "help", answer: { kind: "text", text: fallbackHelpText(data.question, helpLang(data)) } };
+    return { ok: true, intent: "help", answer: helpRetryAnswer(helpLang(data)) };
   if (!quota.ok) return { ok: false, error: quota.error };
   try {
     const instructions = await voiceInstructions(userId);
@@ -451,7 +484,7 @@ async function answerHelpVoice(
     return { ok: true, intent: "help", answer: { kind: "text", text } };
   } catch (e) {
     console.error("cabinet help voice failed", e instanceof Error ? e.message : "error");
-    return { ok: true, intent: "help", answer: { kind: "text", text: fallbackHelpText(data.question, helpLang(data)) } };
+    return { ok: true, intent: "help", answer: helpRetryAnswer(helpLang(data)) };
   }
 }
 
@@ -558,9 +591,9 @@ async function streamAnswerHelpVoiceInner(
     return;
   }
   if (!quota.ok) {
-    const text = fallbackHelpText(data.question, helpLang(data));
+    const text = helpRetryAnswer(helpLang(data)).text;
     emit({ type: "sentence", text });
-    emit({ type: "done", ok: true, intent: "help", answer: { kind: "text", text } });
+    emit({ type: "done", ok: true, intent: "help", answer: helpRetryAnswer(helpLang(data)) });
     return;
   }
   try {
@@ -580,14 +613,14 @@ async function streamAnswerHelpVoiceInner(
       }
     }, userId);
     console.info("[oki-voice]", JSON.stringify({ stage: "llm", mode: "voice-stream", ms: Date.now() - started, chars: raw.length }));
-    const text = finalizeVoiceText(data.question, raw || fallbackHelpText(data.question, helpLang(data)));
+    const text = finalizeVoiceText(data.question, raw || helpRetryAnswer(helpLang(data)).text);
     if (!sentFirst) emit({ type: "sentence", text });
     emit({ type: "done", ok: true, intent: "help", answer: { kind: "text", text } });
   } catch (e) {
     console.error("cabinet help voice stream failed", e instanceof Error ? e.message : "error");
-    const text = fallbackHelpText(data.question, helpLang(data));
-    emit({ type: "sentence", text });
-    emit({ type: "done", ok: true, intent: "help", answer: { kind: "text", text } });
+    const retry = helpRetryAnswer(helpLang(data));
+    emit({ type: "sentence", text: retry.text });
+    emit({ type: "done", ok: true, intent: "help", answer: retry });
   }
 }
 
