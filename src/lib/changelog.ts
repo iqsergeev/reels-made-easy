@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.588",
+    date: "2026-12-20",
+    bullets: {
+      ru: [
+        "В «Подписке» кнопка «Оформить» появляется сразу, без ожидания загрузки",
+        "Если оплату нельзя создать, ошибка видна прямо под кнопкой выбранной подписки",
+      ],
+      en: [
+        "On Subscription, the Subscribe button appears immediately, without waiting for loading",
+        "If payment cannot start, the error is shown right under the selected subscription button",
+      ],
+    },
+  },
+  {
     version: "1.587",
     date: "2026-12-20",
     bullets: {
