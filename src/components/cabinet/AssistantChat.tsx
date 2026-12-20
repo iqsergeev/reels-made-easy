@@ -155,7 +155,7 @@ const MAX_LEN = OKI_INPUT_MAX;
 const bubble = "max-w-[88%] break-words rounded-[20px] px-4 py-3 text-[16px] leading-[1.6]";
 /** Кнопка-подсказка на стартовом экране: 15 px, высота 40 px, серая обводка, без цветной заливки. */
 const starterChip =
-  "inline-flex h-10 max-w-full min-w-0 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--chat-capsule-border)] px-3 text-[15px] font-medium text-muted-foreground transition-colors hover:bg-[var(--chat-btn)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "chat-glass-chip inline-flex h-10 max-w-full min-w-0 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[15px] font-medium text-muted-foreground transition-colors hover:bg-[var(--glass-fill-strong)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 function BotBubble({
   children,
@@ -1764,7 +1764,7 @@ export function AssistantChat({
                         onChange={(e) => setApiKeyDraft(e.target.value)}
                         placeholder={lang === "en" ? "API key" : "API-ключ"}
                         aria-label={lang === "en" ? "API key" : "API-ключ"}
-                        className="min-h-11 w-full rounded-full border border-border bg-background px-4 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="chat-glass-chip min-h-11 w-full rounded-full px-4 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       />
                       <button type="submit" disabled={apiKeyBusy || !apiKeyDraft.trim()} className={focusedActionClass}>
                         {lang === "en" ? "Save key" : "Сохранить ключ"}
@@ -1870,7 +1870,7 @@ export function AssistantChat({
                             onClick={() => runChatAnalysis(turn)}
                             disabled={analysisBusy}
                             data-testid="oki-analysis-check-status"
-                            className="ml-5 inline-flex min-h-11 cursor-pointer items-center rounded-full border border-border bg-background px-4 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                            className="chat-glass-chip ml-5 inline-flex min-h-11 cursor-pointer items-center rounded-full px-4 text-sm font-medium hover:bg-[var(--glass-fill-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                           >
                             {lang === "en" ? "Check analysis status" : "Проверить статус разбора"}
                           </button>
@@ -1897,7 +1897,7 @@ export function AssistantChat({
                                     : unpack.open}
                             disabled={analysisBusy}
                             data-testid="oki-guidance-action"
-                            className="ml-5 inline-flex min-h-9 cursor-pointer items-center rounded-full border border-border bg-background px-4 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="chat-glass-chip ml-5 inline-flex min-h-9 cursor-pointer items-center rounded-full px-4 text-sm font-medium hover:bg-[var(--glass-fill-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
                             {turn.answer.cta === "product_reel"
                               ? lang === "en" ? "Reel about my product" : "Reels про продукт"
@@ -2003,7 +2003,7 @@ export function AssistantChat({
                           data-testid="oki-act-self"
                           disabled={busy}
                           onClick={() => send(t.okiAct.self)}
-                          className="min-h-10 max-w-full cursor-pointer rounded-full border border-border bg-background px-3.5 py-1.5 text-left text-[15px] font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+                          className="chat-glass-chip min-h-10 max-w-full cursor-pointer rounded-full px-3.5 py-1.5 text-left text-[15px] font-medium text-foreground transition-colors hover:bg-[var(--glass-fill-strong)] disabled:opacity-50"
                         >
                           {t.okiAct.self}
                         </button>
@@ -2029,7 +2029,7 @@ export function AssistantChat({
                       data-testid="oki-guidance-action"
                       disabled={busy}
                       onClick={() => send(turn.user)}
-                      className="ml-5 inline-flex min-h-9 cursor-pointer items-center rounded-full border border-border bg-background px-4 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="chat-glass-chip ml-5 inline-flex min-h-9 cursor-pointer items-center rounded-full px-4 text-sm font-medium hover:bg-[var(--glass-fill-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {lang === "en" ? "Try again" : "Попробовать ещё раз"}
                     </button>
@@ -2148,8 +2148,7 @@ export function AssistantChat({
           data-testid="assistant-composer"
           data-dock="bottom"
           className={cn(
-            "chat-surface relative z-10 shrink-0 overflow-x-visible px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 sm:px-4",
-            "shadow-[0_-14px_28px_-18px_rgba(0,0,0,0.55)]",
+            "relative z-10 shrink-0 overflow-x-visible bg-transparent px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 sm:px-4",
           )}
         >
           {scrolledUp && (
@@ -2228,7 +2227,7 @@ function OkiBlockCard({
               type="button"
               onClick={onMore}
               data-testid="oki-block-more"
-              className="inline-flex min-h-10 max-w-full cursor-pointer items-center rounded-full border border-border px-4 py-1.5 text-left text-[15px] font-medium text-foreground transition-colors hover:bg-muted"
+              className="chat-glass-chip inline-flex min-h-10 max-w-full cursor-pointer items-center rounded-full px-4 py-1.5 text-left text-[15px] font-medium text-foreground transition-colors hover:bg-[var(--glass-fill-strong)]"
             >
               {labels.more}
             </button>

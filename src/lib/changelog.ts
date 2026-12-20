@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.587",
+    date: "2026-12-20",
+    bullets: {
+      ru: [
+        "Верх кабинета прозрачный: кнопка меню круглая, со стеклом и тонкой обводкой",
+        "В чате OKI статус подписки стоит в стеклянной плашке, сообщения и поле ввода тоже со стеклом и обводкой",
+        "На остальных страницах верхнее меню такое же: прозрачная шапка и скруглённые стеклянные кнопки",
+      ],
+      en: [
+        "The top of the cabinet is transparent: the menu button is round, with glass and a thin outline",
+        "In OKI chat the subscription status sits in a glass pill, and messages and the input also use glass with an outline",
+        "Other pages use the same top menu: a transparent header and rounded glass buttons",
+      ],
+    },
+  },
+  {
     version: "1.586",
     date: "2026-12-20",
     bullets: {

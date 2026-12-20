@@ -321,7 +321,7 @@ export function CabinetSidebar({
           compact ? "w-10 justify-center" : "w-full px-3",
         )}
       >
-        <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-[var(--side-accent)] text-white">
+        <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-[var(--side-accent)] text-[var(--side-bg)]">
           <Plus className="size-4" strokeWidth={2.25} aria-hidden="true" />
         </span>
         <span className={compact ? "sr-only" : "min-w-0 truncate"}>{t.assistantChat.newChat}</span>
@@ -338,7 +338,7 @@ export function CabinetSidebar({
         aria-label={t.nav.openChat}
         title={t.nav.openChat}
         data-testid={`brand-${where}`}
-        className="-mx-1 inline-flex cursor-pointer items-center rounded-lg px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-flex cursor-pointer items-center rounded-full px-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Wordmark className="text-[17px]" />
       </button>
@@ -439,8 +439,8 @@ export function CabinetSidebar({
         data-testid="cabinet-mobile-header"
         data-oki-chat={okiChatHeader ? "true" : undefined}
         className={cn(
-          "sticky top-0 z-40 flex shrink-0 items-center gap-2 bg-background/90 px-2 pt-[env(safe-area-inset-top)] backdrop-blur lg:hidden",
-          okiChatHeader ? "relative min-h-[4.25rem] border-b-0" : "min-h-14 border-b border-border",
+          "sticky top-0 z-40 flex shrink-0 items-center gap-2 bg-transparent px-3 pt-[env(safe-area-inset-top)] lg:hidden",
+          okiChatHeader ? "relative min-h-[4.75rem] border-b-0" : "min-h-14 border-b-0",
         )}
       >
         <button
@@ -450,7 +450,7 @@ export function CabinetSidebar({
           aria-label={t.nav.openMenu}
           aria-expanded={drawer}
           data-testid="drawer-open"
-          className="relative z-10 inline-flex size-10 cursor-pointer items-center justify-center rounded-xl text-foreground transition-colors hover:bg-muted"
+          className="cabinet-glass cabinet-glass-circle relative z-10 inline-flex size-10 cursor-pointer items-center justify-center text-foreground transition-colors hover:bg-[var(--glass-fill-strong)]"
         >
           <Menu className="size-5" aria-hidden="true" />
           {items.some((it) => it.busy) ? (
@@ -471,8 +471,10 @@ export function CabinetSidebar({
           </>
         ) : (
           <>
-            {brand("header")}
-            {headerAccount ? <div className="ml-auto flex shrink-0 items-center pr-1" data-testid="header-account">{headerAccount}</div> : null}
+            <div className="cabinet-glass cabinet-glass-pill inline-flex h-10 min-w-0 items-center px-3" data-testid="header-brand-pill">
+              {brand("header")}
+            </div>
+            {headerAccount ? <div className="ml-auto flex shrink-0 items-center" data-testid="header-account">{headerAccount}</div> : null}
           </>
         )}
       </div>

@@ -57,7 +57,7 @@ export function SubscriptionStatus({
         onClick={onClick}
         disabled={!onClick}
         className={cn(
-          "inline-flex h-8 min-w-0 max-w-[46vw] cursor-pointer items-center gap-1.5 rounded-full border border-border px-2.5 text-[12px] font-medium leading-none transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default",
+          "cabinet-glass cabinet-glass-pill inline-flex h-10 min-w-0 max-w-[46vw] cursor-pointer items-center gap-1.5 px-2.5 text-[12px] font-medium leading-none transition-colors hover:bg-[var(--glass-fill-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default",
           active ? "text-foreground" : "text-muted-foreground",
           className,
         )}

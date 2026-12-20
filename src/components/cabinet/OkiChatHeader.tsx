@@ -30,7 +30,7 @@ export function OkiChatHeader({
         <span className="truncate text-[17px] font-semibold leading-none text-foreground">OKI</span>
       </div>
       <p
-        className="mt-1 max-w-full truncate text-[11px] leading-none text-muted-foreground"
+        className="cabinet-glass cabinet-glass-pill mt-1.5 inline-flex max-w-full items-center truncate px-2.5 py-1 text-[11px] leading-none text-muted-foreground"
         data-testid="oki-chat-subscription"
       >
         {subscriptionLabel}

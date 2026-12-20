@@ -294,7 +294,7 @@ export function ProductionFlowHeader({ title, onBack, waiting = 0 }: { title: st
   const c = t.myContent;
   return (
     <div
-      className="sticky top-0 z-20 mb-5 flex min-w-0 items-center gap-2 bg-background/95 py-2 backdrop-blur-sm"
+      className="sticky top-0 z-20 mb-5 flex min-w-0 items-center gap-2 bg-transparent py-2"
       data-testid="production-flow-header"
     >
       <button
@@ -302,7 +302,7 @@ export function ProductionFlowHeader({ title, onBack, waiting = 0 }: { title: st
         onClick={onBack}
         aria-label={c.backToKinds}
         title={c.backToKinds}
-        className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border px-3 text-[13px] font-semibold hover:border-foreground/40"
+        className="cabinet-glass cabinet-glass-pill inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 px-3 text-[13px] font-semibold hover:bg-[var(--glass-fill-strong)]"
         data-testid="production-flow-back"
       >
         <ArrowLeft className="size-4" aria-hidden="true" />
