@@ -4,7 +4,7 @@
 
 This project was built with [Lovable](https://lovable.dev).
 
-**Live app**: https://xreels.fun (запасной адрес: https://reels-made-easy.lovable.app)
+**Live app**: https://xreels.one (запасной адрес: https://reels-made-easy.lovable.app)
 
 ## Build with Lovable
 

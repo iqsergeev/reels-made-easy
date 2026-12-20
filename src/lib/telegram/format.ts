@@ -10,7 +10,7 @@ import { guessDirection, onbVerdict, type OnbState, type OnbStep } from "../onbo
 import { subtypeLabel } from "../niche-label";
 import type { NicheId } from "../cabinet-content";
 
-export const SITE_URL = "https://xreels.fun";
+export const SITE_URL = "https://xreels.one";
 /** Лимит Bot API на текст сообщения - 4096, берём с запасом. */
 export const TG_TEXT_MAX = 4000;
 

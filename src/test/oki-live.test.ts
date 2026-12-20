@@ -28,8 +28,8 @@ describe("oki live token", () => {
     expect(decode(forged).ok).toBe(false);
   });
   it("uses the site host for wss", () => {
-    expect(okiLiveUrl("https://xreels.fun/_serverFn/x", "t")).toBe("wss://xreels.fun/api/oki-live/ws?t=t");
-    expect(okiLiveUrl("http://localhost:3000/x", "t")).toBe("wss://xreels.fun/api/oki-live/ws?t=t");
+    expect(okiLiveUrl("https://xreels.one/_serverFn/x", "t")).toBe("wss://xreels.one/api/oki-live/ws?t=t");
+    expect(okiLiveUrl("http://localhost:3000/x", "t")).toBe("wss://xreels.one/api/oki-live/ws?t=t");
   });
   it("pcm helpers round trip", () => {
     const pcm = new Int16Array([0, 16384, -16384, 32767]);
