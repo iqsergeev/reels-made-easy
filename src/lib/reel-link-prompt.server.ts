@@ -45,9 +45,10 @@ export type ExtractedReelMedia = {
 };
 
 export type ReelLinkDeps = {
-  extractMedia?: (input: { url?: string | undefined; mp4Buffer?: Buffer | undefined }) => Promise<
-    { ok: true; media: ExtractedReelMedia } | { ok: false; error: string }
-  >;
+  extractMedia?: (input: {
+    url?: string | undefined;
+    mp4Buffer?: Buffer | undefined;
+  }) => Promise<{ ok: true; media: ExtractedReelMedia } | { ok: false; error: string }>;
   transcribeAudio?: (audio: Buffer) => Promise<string>;
   visionCall?: (p: {
     model: string;
@@ -74,14 +75,145 @@ export function __setReelLinkTestDeps(deps: ReelLinkDeps | null): void {
 }
 
 function decodeHtmlEntities(text: string): string {
-  const map: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", apos: "'", nbsp: " " };
+  const map: Record<string, string> = {
+    amp: "&",
+    lt: "<",
+    gt: ">",
+    quot: '"',
+    "#39": "'",
+    apos: "'",
+    nbsp: " ",
+  };
   return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+|#39);/gi, (m, code: string) => {
     if (code[0] === "#") {
-      const n = code[1]?.toLowerCase() === "x" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
+      const n =
+        code[1]?.toLowerCase() === "x" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
       return Number.isFinite(n) ? String.fromCodePoint(n) : m;
     }
     return map[code.toLowerCase()] ?? m;
   });
+}
+
+const IG_APP_ID = "936619743392459";
+const SHORTCODE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
+/** Короткий код рилса -> числовой id медиа. Нужен, чтобы отличить недоступный ролик от сбоя скачивания. */
+export function instagramShortcodeToMediaId(code: string): string | null {
+  if (!/^[A-Za-z0-9_-]{5,40}$/.test(code)) return null;
+  let id = 0n;
+  for (const ch of code) {
+    const idx = SHORTCODE_ALPHABET.indexOf(ch);
+    if (idx < 0) return null;
+    id = id * 64n + BigInt(idx);
+  }
+  return id.toString();
+}
+
+function cookieValue(header: string | null, name: string): string {
+  if (!header) return "";
+  const match = new RegExp("(?:^|,\\s*)" + name + "=([^;]+)").exec(header);
+  return match?.[1] ? decodeURIComponent(match[1]) : "";
+}
+
+async function instagramMediaMissing(code: string): Promise<boolean> {
+  const mediaId = instagramShortcodeToMediaId(code);
+  if (!mediaId) return false;
+  try {
+    const home = await fetch("https://www.instagram.com/", {
+      headers: { "User-Agent": EMBED_UA },
+      signal: AbortSignal.timeout(10_000),
+    });
+    const setCookies =
+      typeof home.headers.getSetCookie === "function" ? home.headers.getSetCookie() : [];
+    const csrf =
+      setCookies.map((line) => cookieValue(line, "csrftoken")).find(Boolean) ||
+      cookieValue(home.headers.get("set-cookie"), "csrftoken");
+    const res = await fetch(
+      "https://www.instagram.com/api/v1/web/get_ruling_for_content/?content_type=MEDIA&target_id=" +
+        mediaId,
+      {
+        headers: {
+          "User-Agent": EMBED_UA,
+          "X-IG-App-ID": IG_APP_ID,
+          Accept: "application/json",
+          ...(csrf ? { "X-CSRFToken": csrf, Cookie: "csrftoken=" + csrf } : {}),
+        },
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+    const json = (await res.json().catch(() => null)) as {
+      status?: string;
+      message?: string;
+    } | null;
+    const message = String(json?.message ?? "").toLowerCase();
+    return json?.status === "fail" && /cannot be found|not found|unavailable/.test(message);
+  } catch {
+    return false;
+  }
+}
+
+async function downloadEmbedVideo(
+  code: string,
+  videoPath: string,
+): Promise<{ ok: boolean; caption: string }> {
+  const paths = [
+    "https://www.instagram.com/reel/" + code + "/embed/captioned/",
+    "https://www.instagram.com/p/" + code + "/embed/captioned/",
+  ];
+  let caption = "";
+  for (const embedUrl of paths) {
+    try {
+      const embedRes = await fetch(embedUrl, {
+        headers: { "User-Agent": EMBED_UA, "Accept-Language": "ru-RU,ru;q=0.9" },
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!embedRes.ok) continue;
+      const html = await embedRes.text();
+      caption = caption || embedCaption(html);
+      const mediaUrl = embedVideoUrl(html);
+      if (!mediaUrl) continue;
+      const mp4Res = await fetch(mediaUrl, {
+        headers: { "User-Agent": EMBED_UA, Referer: "https://www.instagram.com/" },
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (!mp4Res.ok) continue;
+      const buf = Buffer.from(await mp4Res.arrayBuffer());
+      if (buf.length > 0 && buf.length <= MAX_MP4_UPLOAD_BYTES * 2) {
+        await writeFile(videoPath, buf);
+        return { ok: true, caption };
+      }
+    } catch {
+      /* следующий адрес встраивания */
+    }
+  }
+  return { ok: false, caption };
+}
+
+async function downloadWithYtDlp(canonicalUrl: string, videoPath: string): Promise<boolean> {
+  const bins = ["yt-dlp", "/usr/local/bin/yt-dlp"];
+  for (const bin of bins) {
+    try {
+      await execute(
+        bin,
+        [
+          "--no-playlist",
+          "--max-filesize",
+          "80M",
+          "-f",
+          "best[ext=mp4]/best",
+          "-o",
+          videoPath,
+          canonicalUrl,
+        ],
+        { timeout: 45_000 },
+      );
+      const st = await stat(videoPath);
+      if (st.size > 0) return true;
+    } catch {
+      /* нет бинарника или ролик не отдался */
+    }
+  }
+  return false;
 }
 
 function embedVideoUrl(html: string): string | null {
@@ -108,7 +240,10 @@ function embedCaption(html: string): string {
     .replace(/<a[^>]*class="CaptionUsername"[^>]*>.*?<\/a>/s, "")
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<[^>]+>/g, "");
-  return decodeHtmlEntities(inner).replace(/[ \t]+/g, " ").trim().slice(0, 1200);
+  return decodeHtmlEntities(inner)
+    .replace(/[ \t]+/g, " ")
+    .trim()
+    .slice(0, 1200);
 }
 
 function computeTimestamps(durationSec: number, cutTimestamps: number[], target = 10): number[] {
@@ -148,50 +283,19 @@ async function extractMediaReal(input: {
       const parsed = parseInstagramReelUrl(input.url);
       if (!parsed.ok) return { ok: false, error: parsed.error };
 
-      let downloaded = false;
-      try {
-        const embedRes = await fetch("https://www.instagram.com/reel/" + parsed.code + "/embed/captioned/", {
-          headers: { "User-Agent": EMBED_UA, "Accept-Language": "ru-RU,ru;q=0.9" },
-          signal: AbortSignal.timeout(15_000),
-        });
-        if (embedRes.ok) {
-          const html = await embedRes.text();
-          caption = embedCaption(html);
-          const mediaUrl = embedVideoUrl(html);
-          if (mediaUrl) {
-            const mp4Res = await fetch(mediaUrl, {
-              headers: { "User-Agent": EMBED_UA },
-              signal: AbortSignal.timeout(30_000),
-            });
-            if (mp4Res.ok) {
-              const buf = Buffer.from(await mp4Res.arrayBuffer());
-              if (buf.length > 0 && buf.length <= MAX_MP4_UPLOAD_BYTES * 2) {
-                await writeFile(videoPath, buf);
-                downloaded = true;
-                source = "embed";
-              }
-            }
-          }
-        }
-      } catch {
-        /* fallback to yt-dlp */
+      const embedded = await downloadEmbedVideo(parsed.code, videoPath);
+      caption = embedded.caption;
+      let downloaded = embedded.ok;
+      if (downloaded) source = "embed";
+
+      if (!downloaded) {
+        downloaded = await downloadWithYtDlp(parsed.canonicalUrl, videoPath);
+        if (downloaded) source = "yt-dlp";
       }
 
       if (!downloaded) {
-        try {
-          await execute(
-            "yt-dlp",
-            ["--no-playlist", "--max-filesize", "80M", "-f", "best[ext=mp4]/best", "-o", videoPath, parsed.canonicalUrl],
-            { timeout: 45_000 },
-          );
-          const st = await stat(videoPath);
-          if (st.size > 0) {
-            downloaded = true;
-            source = "yt-dlp";
-          }
-        } catch {
-          return { ok: false, error: "download_failed" };
-        }
+        const missing = await instagramMediaMissing(parsed.code);
+        return { ok: false, error: missing ? "unavailable" : "download_failed" };
       }
     } else {
       return { ok: false, error: "empty" };
@@ -222,7 +326,18 @@ async function extractMediaReal(input: {
     try {
       const { stderr } = await execute(
         "ffmpeg",
-        ["-hide_banner", "-i", videoPath, "-t", String(MAX_REEL_DURATION_SEC), "-vf", "select='gt(scene,0.32)',showinfo", "-f", "null", "-"],
+        [
+          "-hide_banner",
+          "-i",
+          videoPath,
+          "-t",
+          String(MAX_REEL_DURATION_SEC),
+          "-vf",
+          "select='gt(scene,0.32)',showinfo",
+          "-f",
+          "null",
+          "-",
+        ],
         { timeout: 25_000, maxBuffer: 4 * 1024 * 1024 },
       );
       const re = /pts_time:([0-9.]+)/g;
@@ -276,7 +391,23 @@ async function extractMediaReal(input: {
       try {
         await execute(
           "ffmpeg",
-          ["-y", "-loglevel", "error", "-i", videoPath, "-t", String(MAX_REEL_DURATION_SEC), "-vn", "-ac", "1", "-ar", "16000", "-b:a", "48k", audioPath],
+          [
+            "-y",
+            "-loglevel",
+            "error",
+            "-i",
+            videoPath,
+            "-t",
+            String(MAX_REEL_DURATION_SEC),
+            "-vn",
+            "-ac",
+            "1",
+            "-ar",
+            "16000",
+            "-b:a",
+            "48k",
+            audioPath,
+          ],
           { timeout: 25_000 },
         );
         const raw = await readFile(audioPath);
@@ -310,7 +441,11 @@ async function transcribeAudioReal(audio: Buffer): Promise<string> {
   try {
     const form = new FormData();
     form.append("model_id", OKI_STT_MODEL);
-    form.append("file", new Blob([new Uint8Array(audio)], { type: "audio/mpeg" }), "reel-audio.mp3");
+    form.append(
+      "file",
+      new Blob([new Uint8Array(audio)], { type: "audio/mpeg" }),
+      "reel-audio.mp3",
+    );
     const res = await fetch("https://api.elevenlabs.io/v1/speech-to-text", {
       method: "POST",
       headers: { "xi-api-key": key },
@@ -374,6 +509,7 @@ export type AnalyzeReelLinkOutcome =
         | "invalid_url"
         | "file_too_large"
         | "download_failed"
+        | "unavailable"
         | "no_frames"
         | "vision_failed"
         | "prompt_failed";
@@ -385,7 +521,9 @@ export type AnalyzeReelLinkOutcome =
  * - Делает vision-анализ СТРОГО через OpenAI gpt-6.3-astra (Responses API)
  * - Генерирует продакшн-промпт на текущей модели (grok-4.20)
  */
-export async function analyzeReelLink(input: AnalyzeReelLinkInput): Promise<AnalyzeReelLinkOutcome> {
+export async function analyzeReelLink(
+  input: AnalyzeReelLinkInput,
+): Promise<AnalyzeReelLinkOutcome> {
   const targetModel: CinematicVideoModelId = normalizeCinematicModel(input.targetModel);
   const extractFn = testDeps?.extractMedia ?? extractMediaReal;
   const sttFn = testDeps?.transcribeAudio ?? transcribeAudioReal;
@@ -399,6 +537,7 @@ export async function analyzeReelLink(input: AnalyzeReelLinkInput): Promise<Anal
       code === "invalid_url" ||
       code === "file_too_large" ||
       code === "download_failed" ||
+      code === "unavailable" ||
       code === "no_frames"
     ) {
       return { ok: false, error: code };
@@ -416,7 +555,9 @@ export async function analyzeReelLink(input: AnalyzeReelLinkInput): Promise<Anal
   const visionPrompt = [
     "Длительность ролика: " + media.durationSec + " с.",
     "Тайминги ключевых кадров (с): " + media.timestamps.join(", ") + ".",
-    media.cutTimestamps.length ? "Обнаруженные склейки (с): " + media.cutTimestamps.join(", ") + "." : "",
+    media.cutTimestamps.length
+      ? "Обнаруженные склейки (с): " + media.cutTimestamps.join(", ") + "."
+      : "",
     media.caption ? "Подпись к ролику: " + media.caption : "",
     transcript ? "Фрагмент речи: " + transcript.slice(0, 600) : "",
   ]

@@ -177,9 +177,8 @@ describe("VideoStudio: сохранение, повторное открытие
       ),
     );
 
-    // Кнопка «Новый чат» очищает тред и сбрасывает conversationId
-    fireEvent.click(screen.getByTestId("video-new-chat"));
-    expect(onChange).toHaveBeenCalledWith(null);
-    expect(screen.getByTestId("video-studio-empty")).toBeTruthy();
+    expect(screen.queryByTestId("video-new-chat")).toBeNull();
+    expect(screen.queryByText(/Проверь карточку/)).toBeNull();
+    expect(screen.queryByTestId("video-card")).toBeNull();
   });
 });

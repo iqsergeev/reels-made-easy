@@ -36,7 +36,7 @@ import {
   parseInstagramReelUrl,
   type ReelPromptResult,
 } from "@/lib/reel-link-prompt";
-import { __setReelLinkTestDeps, analyzeReelLink } from "@/lib/reel-link-prompt.server";
+import { __setReelLinkTestDeps, analyzeReelLink, instagramShortcodeToMediaId } from "@/lib/reel-link-prompt.server";
 import { ReelLinkToPrompt } from "@/components/cabinet/ReelLinkToPrompt";
 
 const MOCK_RESULT: ReelPromptResult = {
@@ -103,6 +103,11 @@ describe("parseInstagramReelUrl", () => {
       ok: false,
       error: "invalid_url",
     });
+  });
+
+  it("считает числовой id ролика из короткого кода", () => {
+    expect(instagramShortcodeToMediaId("DYP800dgRj5")).toBe("3895599715231799545");
+    expect(instagramShortcodeToMediaId("DhJAsjBRsY")).toBe("63371500010674968");
   });
 });
 
