@@ -101,7 +101,11 @@ describe("мягкая продажа OKI: тексты", () => {
     expect(text).toContain("4 990 ₽");
     expect(text).toContain(ctx.hook);
     expect(text).toMatch(/Яппинг/);
-    expect(text).toMatch(/Оплата пока не открыта/);
+    expect(text).toMatch(/автоподложки/);
+    expect(text).toMatch(/Полный доступ/);
+    expect(text).toMatch(/нейросети, автопилот и авторазмещение/);
+    expect(text).toMatch(/5 подложек/);
+    expect(text).not.toMatch(/тариф/i);
     expect(salesTextOk(text)).toBe(true);
     expect(text).not.toMatch(/[—–]/);
     expect(text).not.toMatch(/глубже|второй мозг/i);

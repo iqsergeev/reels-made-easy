@@ -274,7 +274,6 @@ const AutopostCalendar = lazyNamed(() => import("@/components/cabinet/AutopostCa
 const ProfileSettings = lazyNamed(() => import("@/components/cabinet/ProfileSettings"), "ProfileSettings");
 const StatsScreen = lazyNamed(() => import("@/components/cabinet/StatsScreen"), "StatsScreen");
 const AccountAnalysis = lazyNamed(() => import("@/components/cabinet/AccountAnalysis"), "AccountAnalysis");
-const OkiWelcomeGate = lazyNamed(() => import("@/components/cabinet/OkiWelcome"), "OkiWelcomeGate");
 const McpConnect = lazyNamed(() => import("@/components/cabinet/McpConnect"), "McpConnect");
 const ZernioSection = lazyNamed(() => import("@/components/cabinet/ModulesList"), "ZernioSection");
 const ModulesSection = lazyNamed(() => import("@/components/cabinet/ModulesList"), "ModulesSection");
@@ -3287,17 +3286,6 @@ function CabinetPage() {
                           </Button>
                         </div>
                       )}
-                      {/* Первое знакомство: OKI пишет первым новому человеку (до первой сборки), один раз (1.238). */}
-                      {effectiveStudioKind === "regular" &&
-                        loaded &&
-                        screen === "start" &&
-                        !batch &&
-                        !latest &&
-                        activeBatches.length === 0 && (
-                          <Suspense fallback={null}>
-                            <OkiWelcomeGate onOpenSection={openChatSection} />
-                          </Suspense>
-                        )}
                       {/* «Мой контент» → «Производство» (1.438, вариант 1): пилюли, «Что создаём?» с выбором инструмента.
                           Открытый вид - шапка «← Видео с подложкой», ниже прежние шаги производства. */}
                       {loaded && !cabinetClosed && isReelsScreen(screen) &&
@@ -3309,7 +3297,6 @@ function CabinetPage() {
                             yapingAccess={yapingAccess}
                             freeRemaining={plan === "active" || shown.admin ? undefined : demoRemaining}
                             basicPlan={plan === "active" && !legacyProductionAccess && !shown.admin}
-                            onOpenPlan={() => openProfile("plan")}
                             onPickKind={(kind: ProductionKind) => {
                               if ((kind === "backing" || isEditorKind(kind)) && isProductionKindOpen(kind, legacyProductionAccess, yapingAccess)) {
                                 setPendingTemplate(null);

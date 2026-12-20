@@ -3,6 +3,7 @@ import type { CabinetDict } from "./ru";
 import type { NicheId } from "../cabinet-content";
 import { DEMO_HOOK_LIMIT_MESSAGE, DEMO_LIMIT_MESSAGE, FREE_EXPRESS_LIMIT_MESSAGE, parseDemoOverflowMessage } from "../demo-limit";
 import { AUTOPILOT_LOCKED_EN, AUTOPILOT_LOCKED_RU } from "../autopilot-gate";
+import { newcomerForkText } from "../oki-dec20-funnel";
 
 const plural = (n: number, one: string, many: string) => (Math.abs(n) === 1 ? one : many);
 const WELCOME_CHAT_EXAMPLES = [
@@ -702,7 +703,7 @@ export const en: CabinetDict = {
     start: {
       title: "OKI",
       focusedGreeting: "Hi, I’m OKI",
-      focusedExamples: WELCOME_CHAT_EXAMPLES,
+      focusedExamples: [newcomerForkText("en")],
       focusedAnalyze: "Analyze an account",
       focusedCapabilities: "What can you do?",
       subtitle: "content assistant",

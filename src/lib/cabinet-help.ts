@@ -5,6 +5,7 @@ import { casualKind, fallbackGreeting, greetingLang, moscowDayPart } from "./cha
 import { salesBriefRu } from "./oki-sales";
 import { okiNextPromptRule } from "./oki-next-steps";
 import { resolveOkiReplyLang, type OkiReplyLang } from "./oki-reply-lang";
+import { newcomerForkText } from "./oki-dec20-funnel";
 
 /** Разделы, из которых можно написать помощнику, и короткое описание кабинета после 1.64. */
 export const HELP_SECTIONS = ["library", "archive", "calendar", "socials", "studio", "stats", "autopilot", "chat"] as const;
@@ -287,9 +288,7 @@ export function startInChatAnswer(
   const instagram = account?.platform === "instagram";
   if (ru.test(clean) || en.test(clean)) {
     const lang = ru.test(clean) ? "ru" : "en";
-    return { kind: "text", text: lang === "en"
-      ? "We can connect an account now and analyze it, or I can ask a few questions before we make five free videos so you can try the system. What do you choose?"
-      : "Можно сейчас подключить аккаунт, и мы сделаем его анализ. Либо я задам несколько вопросов, перед тем как сделать пять бесплатных видео, чтобы ты попробовал систему. Что выберешь?" };
+    return { kind: "text", text: newcomerForkText(lang) };
   }
   return null;
 }

@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.591",
+    date: "2026-12-20",
+    bullets: {
+      ru: [
+        "В «Контент-заводе» больше нет чата OKI: сразу видны заголовок, «Медиаплан» и «Что создаём?»",
+        "На старте OKI остались заголовок, поле ввода и кнопки «Разобрать аккаунт» и «Несколько вопросов»",
+        "Для нового аккаунта OKI просит ссылку или @ник, разбирает открытую страницу и запоминает это в базе знаний о тебе",
+      ],
+      en: [
+        "Content factory no longer shows OKI chat: the title, Mediaplan and What shall we create stay on screen",
+        "The OKI start screen keeps the heading, the message field, and Analyze account plus A few questions",
+        "For a new account, OKI asks for a link or @handle, reads the public page and remembers it in the knowledge base about you",
+      ],
+    },
+  },
+  {
     version: "1.590",
     date: "2026-12-20",
     bullets: {

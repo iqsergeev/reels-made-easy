@@ -141,6 +141,42 @@ export async function loadMemoryPortrait(
   }
 }
 
+/**
+ * Кладёт разбор в «Мою память», только если человек ещё ничего туда не сохранил.
+ * Уже записанный портрет не перетираем.
+ */
+export async function seedMemoryPortraitIfEmpty(userId: string, text: string): Promise<boolean> {
+  const portrait = text.replace(/\s+\n/g, "\n").trim().slice(0, 10000);
+  if (!portrait) return false;
+  try {
+    const current = await loadMemoryPortrait(userId);
+    if (current.text) return false;
+    const existing = await loadAuthorRow(userId);
+    if (!existing) return false;
+    if (!existing.row) {
+      const db = await admin();
+      const { error } = await db.from("author_profiles" as never).upsert(
+        {
+          user_id: userId,
+          memory_portrait: portrait,
+          memory_portrait_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        } as never,
+        { onConflict: "user_id" },
+      );
+      if (error) {
+        console.error("memory portrait seed failed", error.message);
+        return false;
+      }
+      return true;
+    }
+    return saveMemoryPortrait(userId, portrait);
+  } catch (e) {
+    console.error("memory portrait seed failed", e instanceof Error ? e.message : "error");
+    return false;
+  }
+}
+
 /** Сохранить портрет. Строка профиля уже есть, если есть что сохранять; false - не сохранилось. */
 export async function saveMemoryPortrait(userId: string, text: string | null): Promise<boolean> {
   const db = await admin();

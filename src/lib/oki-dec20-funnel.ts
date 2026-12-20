@@ -46,25 +46,25 @@ export const DEC20_DEEP_RU = [
 
 export function newcomerForkText(lang: OkiReplyLang): string {
   return lang === "en"
-    ? "We can connect an account now and analyze it, or I can ask a few questions before we make five free videos so you can try the system. What do you choose? Account analysis takes a little time to connect, and I’ll walk you through it. Or I can ask a few questions and we’ll make strong hook headlines from the answers."
-    : "Можно сейчас подключить аккаунт, и мы сделаем его анализ, либо я задам несколько вопросов, перед тем как сделать пять бесплатных видео, чтобы ты попробовал систему. Что выберешь? Для анализа понадобится немного времени на подключение, я всё расскажу. Ответы на вопросы станут основой для хуков-заголовков.";
+    ? "Let’s look at an account from a link or @handle, without connecting it. Or answer a few questions and I’ll make five free videos. What do you choose?"
+    : "Давай разберём аккаунт по ссылке или @нику, без подключения. Или сначала ответишь на несколько вопросов, и я соберу пять бесплатных видео. Что выберешь?";
 }
 
 export function analysisBranchText(lang: OkiReplyLang, connected: boolean): string {
   if (lang === "en") {
     return connected
-      ? "I’ll analyze the connected account right here. If you would rather not connect yet, answer a few questions."
-      : "Sign up and paste the API key into this field. If anything is unclear, write to me and I’ll help. If you would rather not connect yet, answer a few questions.";
+      ? "I’ll look at the connected account right here. If you’d rather wait, just answer a few questions."
+      : "Send an Instagram profile link or @handle. I’ll look at the public page, no connection needed. If you’d rather not, answer a few questions.";
   }
   return connected
-    ? "Сейчас разберу подключённый аккаунт прямо здесь. Если пока не хочешь подключать, ответь на несколько вопросов."
-    : "Зарегистрируйся и вставь API-ключ в это поле. Если что-то непонятно, пиши - я помогу. Если пока не хочешь подключать, ответь на несколько вопросов.";
+    ? "Сейчас гляну подключённый аккаунт прямо здесь. Если пока не хочешь, просто ответь на несколько вопросов."
+    : "Пришли ссылку на профиль Instagram или @ник. Гляну открытую страницу, подключать аккаунт не нужно. Если пока не хочешь, ответь на несколько вопросов.";
 }
 
 export function questionsBranchText(lang: OkiReplyLang): string {
   return lang === "en"
-    ? "What do you do, and what is your niche? After that I’ll sketch hook headlines, then you can upload your videos."
-    : "Чем ты занимаешься, в какой нише? Какое у тебя направление? Потом набросаю хуки-заголовки, и можно будет загрузить свои видео.";
+    ? "What do you do? After that I’ll sketch hook headlines, and you can upload your videos."
+    : "Чем ты занимаешься? Потом набросаю хуки-заголовки, и можно будет загрузить свои видео.";
 }
 
 export function apiKeySavedText(lang: OkiReplyLang): string {
@@ -93,5 +93,5 @@ export function detectDec20Choice(text: string): "analysis" | "questions" | null
 }
 
 export function dec20FunnelPromptRule(): string {
-  return "Воронка новичка: сначала выбор - анализ аккаунта или несколько вопросов, перед 5 бесплатными видео с хуками. Анализ: провести через подключение аккаунта, без названий сторонних сервисов, и предложить вопросы, если подключать пока не хочет. Вопросы: спросить, чем человек занимается, затем хуки-заголовки и загрузка видео. Онбординг «Быстро» и «Подробно» и дополнительная распаковка идут своими вопросами по одному. Не спрашивай снова, что человек хочет сделать.";
+  return "Воронка новичка: сначала выбор - анализ аккаунта или несколько вопросов, перед 5 бесплатными видео с хуками. Анализ: попросить ссылку на профиль Instagram или @ник и разобрать аккаунт по открытым данным, без подключения и без просьбы вставить ключ. Если подключённый аккаунт уже есть, сначала дать выбрать его или новый. Предложить вопросы, если разбирать аккаунт пока не хочет. Вопросы: спросить, чем человек занимается, затем хуки-заголовки и загрузка видео. Онбординг «Быстро» и «Подробно» и дополнительная распаковка идут своими вопросами по одному. Не спрашивай снова, что человек хочет сделать.";
 }

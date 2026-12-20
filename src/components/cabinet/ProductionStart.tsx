@@ -12,8 +12,7 @@ import { isCarouselBackground } from "@/lib/carousel";
 import { Teleprompter } from "./Teleprompter";
 import { ExpertVideoStudio } from "./ExpertVideoStudio";
 import type { ChatAccount } from "@/lib/chat-account";
-import { BasicUpgradeHint, FreeBackingCounter } from "./FreeBackingCounter";
-import { OkiFreeStart } from "./OkiFreeStart";
+import { BasicUpgradeHint } from "./FreeBackingCounter";
 import {
   ProductionFlowHeader,
   ProductionKindsGrid,
@@ -52,13 +51,11 @@ export function ProductionStart({
   yapingAccess = false,
   freeRemaining,
   basicPlan = false,
-  onOpenPlan,
 }: {
   legacyAccess?: boolean;
   yapingAccess?: boolean;
   freeRemaining?: number | undefined;
   basicPlan?: boolean;
-  onOpenPlan?: (() => void) | undefined;
   /** Сколько подтверждённых роликов в готовом контенте (без генераций). */
   readyItems: number;
   waiting?: number;
@@ -87,12 +84,6 @@ export function ProductionStart({
   return (
     <div className="w-full min-w-0" data-testid="production-tab">
       <MyContentHeader active="production" onPick={onPickTab} readyCount={readyItems + visible.length} onOpenMediaplan={onOpenMediaplan} />
-      {typeof freeRemaining === "number" && onOpenPlan && (
-        <>
-          <OkiFreeStart remaining={freeRemaining} onOpenPlan={onOpenPlan} className="mt-4" />
-          <FreeBackingCounter remaining={freeRemaining} onOpenPlan={onOpenPlan} />
-        </>
-      )}
       {basicPlan && <BasicUpgradeHint />}
       <ProductionKindsGrid
         onPick={onPickKind}

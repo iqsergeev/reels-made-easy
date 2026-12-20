@@ -211,7 +211,7 @@ export async function answerHelp(
       answer: {
         kind: "text",
         text: analysisBranchText(lang, connected),
-        ...(connected ? { cta: "analyze_account" as const } : { cta: "connect_account" as const }),
+        ...(connected ? { cta: "analyze_account" as const } : {}),
       },
     };
   }
@@ -224,10 +224,15 @@ export async function answerHelp(
     data.context.section === "chat" && (/^@/.test(handleRaw) || /instagram\.com\//i.test(handleRaw))
       ? parseInstagramHandle(handleRaw)
       : null;
-  if (handle && data.context.chatAccount?.platform !== "instagram") {
+  if (handle) {
     const { runPublicInstagramAudit } = await import("./oki-public-audit.server");
     const report = await runPublicInstagramAudit(handle, lang);
-    return { ok: true, intent: "help", answer: formatPublicInstagramAudit(handle, lang, report) };
+    const answer = formatPublicInstagramAudit(handle, lang, report);
+    const memory = (await import("./oki-public-audit")).publicAuditMemoryText(handle, lang, report);
+    if (memory) {
+      await (await import("./author-unpack.server")).seedMemoryPortraitIfEmpty(userId, memory).catch(() => false);
+    }
+    return { ok: true, intent: "help", answer };
   }
   // Свободная беседа в текстовом чате: отвечаем на саму реплику, без состояния публикаций,
   // вызова модели, записи в Память и затрат. Явные «что делать» имеют приоритет выше.

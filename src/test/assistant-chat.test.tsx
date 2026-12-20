@@ -144,6 +144,7 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     expect(feed).not.toContain(ru.assistantChat.error);
     expect(feed).not.toContain("Производств");
     expect(feed).toContain("пять бесплатных видео");
+    expect(feed).toContain("@нику");
     expect(requestAnalysis).not.toHaveBeenCalled();
     expect(ask).toHaveBeenCalledOnce();
   });
@@ -264,7 +265,9 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     const panel = screen.getByRole("region", { name: "Помочь выбрать" });
     expect(panel).toHaveTextContent("Базовый");
     expect(panel).toHaveTextContent("1 690 ₽ в месяц");
-    expect(panel).toHaveTextContent("вначале без подписки доступны 5 видео с хуками");
+    expect(panel).toHaveTextContent("Бесплатно можно собрать 5 подложек из своих видео с хуками");
+    expect(panel).toHaveTextContent("автоподложки и Яппинг");
+    expect(panel).toHaveTextContent("нейросети, автопилот и авторазмещение");
     expect(panel).not.toHaveTextContent(/1 ?590|4 ?990|2 ?500/);
     expect(onOpenSection).not.toHaveBeenCalled();
     expect(onPickSubscription).not.toHaveBeenCalled();
@@ -390,6 +393,7 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     const cab = readFileSync("src/routes/_authenticated/cabinet.tsx", "utf8");
     expect(cab).toContain('useState<Screen>("start")');
     expect(cab).toContain("<AssistantChat");
+    expect(cab).not.toContain("<OkiWelcomeGate");
     expect(cab).not.toContain("<OnboardingChat");
     expect(cab).not.toContain("<UnpackGateCard");
     expect(cab).not.toContain("<UnpackBanner");
@@ -500,7 +504,12 @@ describe("стартовый экран чата", () => {
     expect(screen.getByTestId("oki-start-questions")).toHaveTextContent("Несколько вопросов");
     expect(screen.queryByTestId("assistant-start-capabilities")).not.toBeInTheDocument();
     expect(screen.queryByTestId("oki-newcomer-connect")).not.toBeInTheDocument();
-    expect(screen.getByTestId("oki-newcomer-fork")).toHaveTextContent("Что выберешь?");
+    expect(screen.queryByTestId("oki-newcomer-fork")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("oki-free-remaining")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("oki-sales")).not.toBeInTheDocument();
+    expect(screen.queryByText(/осталось 5 из 5/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Могу помочь начать с подложек/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Расскажи подробнее" })).not.toBeInTheDocument();
     expect(screen.queryByTestId("chat-mode-trigger")).not.toBeInTheDocument();
     expect(screen.queryByTestId("chat-account-trigger")).not.toBeInTheDocument();
     expect(screen.queryByTestId("chat-account-bar")).not.toBeInTheDocument();
@@ -525,14 +534,37 @@ describe("стартовый экран чата", () => {
     expect(screen.queryByTestId("assistant-start-capability-reply")).not.toBeInTheDocument();
   });
 
-  it("кнопка анализа без Instagram просит API-ключ в чате и не запускает чужой разбор", async () => {
+  it("кнопка анализа без Instagram просит ссылку или @ник и не показывает API-ключ", async () => {
     const onOpenSection = vi.fn();
     wrap({ initialTurns: [], onOpenSection, socialAccounts: [{ id: "tt-a", platform: "tiktok", username: "qa" }] });
     fireEvent.click(screen.getByRole("button", { name: "Разобрать аккаунт" }));
-    expect(await screen.findByTestId("oki-chat-api-key")).toBeVisible();
-    expect(screen.getByTestId("assistant-focused-reply")).toHaveTextContent("вставь API-ключ");
+    expect(await screen.findByTestId("oki-chat-public-handle")).toBeVisible();
+    expect(screen.getByTestId("assistant-focused-reply")).toHaveTextContent("Пришли ссылку на профиль Instagram или @ник");
+    expect(screen.getByTestId("assistant-focused-reply")).toHaveTextContent("открытую страницу");
+    expect(screen.queryByTestId("oki-chat-api-key")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Зарегистрируйся|API-ключ|Сохранить ключ/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId("oki-next-steps")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Создать видео нейросетями" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Сделать карусель" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Создать картинки" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Сделать подложку + хук" })).not.toBeInTheDocument();
     expect(screen.getByTestId("assistant-focused-reply")).not.toHaveTextContent(/zernio/i);
     expect(ask).not.toHaveBeenCalled();
+    expect(requestAnalysis).not.toHaveBeenCalled();
+  });
+
+  it("ссылка или @ник из шага нового аккаунта уходит в чат на разбор", async () => {
+    ask.mockResolvedValue({
+      ok: true,
+      intent: "help",
+      answer: { kind: "text", text: "Быстрый разбор @demo.brand по открытым данным, без подключения аккаунта." },
+    });
+    wrap({ initialTurns: [] });
+    fireEvent.click(screen.getByRole("button", { name: "Разобрать аккаунт" }));
+    fireEvent.change(await screen.findByTestId("oki-chat-public-handle"), { target: { value: "@demo.brand" } });
+    fireEvent.click(screen.getByRole("button", { name: "Разобрать" }));
+    await waitFor(() => expect(ask).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ question: "@demo.brand" }) })));
+    expect(await screen.findByTestId("assistant-feed")).toHaveTextContent("Быстрый разбор @demo.brand");
     expect(requestAnalysis).not.toHaveBeenCalled();
   });
 
@@ -542,23 +574,19 @@ describe("стартовый экран чата", () => {
       wrap({ initialTurns: [] });
       const input = screen.getByTestId("assistant-input");
       const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms));
-      const examples = [
-        "Сделай Reels из моих видео",
-        "Не знаю, о чём снять Reels",
-        "Придумай заголовок под мою нишу",
-        "Собери ролик без ручного монтажа",
-        "Помоги снять первый Reels",
-];
-      expect(ru.assistantChat.start.focusedExamples).toEqual(examples);
+      const phrase = ru.assistantChat.start.focusedExamples[0]!;
+      expect(ru.assistantChat.start.focusedExamples).toEqual([phrase]);
+      expect(phrase).toContain("Что выберешь?");
+      expect(phrase).toContain("пять бесплатных видео");
+      expect(phrase).toContain("@нику");
       expect(screen.queryByRole("button", { name: "Что ты умеешь?" })).not.toBeInTheDocument();
+      expect(screen.queryByText(phrase)).not.toBeInTheDocument();
       for (let round = 0; round < 2; round++) {
-        for (const phrase of examples) {
-          const typing = (Array.from(phrase).length - 1) * 42;
-          advance(typing + 30);
-          expect(screen.getByTestId("assistant-typing")).toHaveTextContent(phrase);
-          expect(input).toHaveValue("");
-          advance(1450 - 30);
-        }
+        const typing = (Array.from(phrase).length - 1) * 42;
+        advance(typing + 30);
+        expect(screen.getByTestId("assistant-typing")).toHaveTextContent(phrase);
+        expect(input).toHaveValue("");
+        advance(8000 - 30);
       }
       fireEvent.focus(input);
       fireEvent.change(input, { target: { value: "Личный черновик" } });
@@ -758,14 +786,16 @@ describe("кнопки поля ввода", () => {
 });
 
 describe("компактный стартовый экран: шапка и аккаунт", () => {
-  it("в чате нет строки аккаунта, анализ открывает поле API-ключа", async () => {
+  it("в чате нет строки аккаунта, анализ просит ссылку или @ник", async () => {
     const onOpenSection = vi.fn();
     wrap({ initialTurns: [], onOpenSection });
     expect(screen.queryByTestId("chat-account-bar")).not.toBeInTheDocument();
     expect(screen.queryByTestId("chat-account-current")).not.toBeInTheDocument();
     expect(screen.getByTestId("oki-chat-subscription").textContent).toBe("Подписка не оплачена");
     fireEvent.click(screen.getByTestId("assistant-start-unpack"));
-    expect(await screen.findByTestId("oki-chat-api-key")).toBeVisible();
+    expect(await screen.findByTestId("oki-chat-public-handle")).toBeVisible();
+    expect(screen.queryByTestId("oki-chat-api-key")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("oki-next-steps")).not.toBeInTheDocument();
     expect(onOpenSection).not.toHaveBeenCalled();
   });
   it("с подключённым аккаунтом кнопку новичка не показывает", () => {

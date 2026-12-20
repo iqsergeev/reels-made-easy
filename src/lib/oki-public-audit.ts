@@ -64,3 +64,19 @@ export function formatPublicInstagramAudit(
       : `Открытую страницу @${handle} сейчас прочитать не вышло. Так бывает, если профиль закрыт или сеть не отдала публичные данные. Пришли текст шапки, тему и для кого аккаунт или коротко ответь на два вопроса: что предлагаешь и для кого? Подключать аккаунт не обязательно.\n${connectNote(lang)}`;
   return { kind: "text", cta: "connect_account", text };
 }
+
+/** Короткий текст для «Моей памяти»: только то, что реально прочитали с открытой страницы. */
+export function publicAuditMemoryText(
+  handle: string,
+  lang: OkiReplyLang,
+  report: OnbLinkReport | null,
+): string {
+  const answer = formatPublicInstagramAudit(handle, lang, report);
+  const row = report?.results[0];
+  if (!row?.ok) return "";
+  return answer.text
+    .split("\n")
+    .filter((line) => !/Подключать аккаунт не обязательно|Connecting the account is optional/i.test(line))
+    .join("\n")
+    .trim();
+}
