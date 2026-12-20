@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { POSTER_MAX_BYTES } from "./reel-poster";
 import { YAPPING_RECORDING_MAX_BYTES, YAPPING_RECORDING_MIMES } from "./yapping-recording";
 
 export const beginYappingRecordingUpload = createServerFn({ method: "POST" })
@@ -18,3 +19,12 @@ export const finishYappingRecordingUpload = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).strict().parse(input))
   .handler(async ({ context, data }) =>
     (await import("./yapping-recording.server")).finalizeYappingRecording(context.userId, data.id));
+
+export const saveYappingRecordingPoster = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({
+    id: z.string().uuid(),
+    dataUrl: z.string().min(100).max(Math.ceil((POSTER_MAX_BYTES * 4) / 3) + 64),
+  }).strict().parse(input))
+  .handler(async ({ context, data }) =>
+    (await import("./yapping-recording.server")).saveYappingPoster(context.userId, data.id, data.dataUrl));
