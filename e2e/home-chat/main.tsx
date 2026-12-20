@@ -5,6 +5,7 @@ import { AssistantChat, type AssistantTurn } from "@/components/cabinet/Assistan
 import { LangProvider } from "@/lib/i18n";
 import { CabinetSidebar, type SidebarItem } from "@/components/cabinet/CabinetSidebar";
 import { BarChart3, CalendarDays, Library, MessageCircle, Plug, ScanSearch, Settings as SettingsIcon, Sparkles, Wand2 } from "lucide-react";
+import { SubscriptionStatus } from "@/components/cabinet/SubscriptionStatus";
 
 const params = new URLSearchParams(location.search);
 const scene = params.get("scene") ?? "start";
@@ -45,11 +46,43 @@ const Account = () => (
     <span className="grid size-9 place-items-center rounded-full bg-[#2a2a2a]"><SettingsIcon className="size-4" /></span>
   </div>
 );
+const pageTitle = params.get("title") ?? "Статистика";
+const pageItems: SidebarItem[] = sidebarItems.map((item) => ({
+  ...item,
+  active: item.label === pageTitle || (pageTitle === "Медиаплан" && item.id === "calendar") || (pageTitle === "Настройки" && item.id === "settings") || (pageTitle === "Статистика" && item.id === "stats") || (pageTitle === "Цех" && item.id === "start"),
+}));
 const App = () => scene === "sidebar" ? (
   <LangProvider>
     <div style={{ height: "100dvh", display: "flex" }}>
       <CabinetSidebar items={sidebarItems} account={<Account />} onNewChat={() => {}} />
       <div className="flex-1" />
+    </div>
+  </LangProvider>
+) : scene === "page" ? (
+  <LangProvider initialLang={params.get("lang") === "en" ? "en" : "ru"} initialSource="saved">
+    <div style={{ height: "100dvh", display: "flex", flexDirection: "column" }} data-testid="cabinet-shell">
+      <CabinetSidebar
+        items={pageItems}
+        headerAccount={
+          <SubscriptionStatus
+            compact
+            active={params.get("paid") === "1"}
+            expiresAt={params.get("paid") === "1" ? "2027-01-14T00:00:00+03:00" : null}
+            onSubscribe={() => {}}
+            onOpenAutopilot={() => {}}
+          />
+        }
+        onNewChat={() => {}}
+      />
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto px-4 py-4" data-testid="cabinet-main">
+        <h1 className="text-[22px] font-semibold">{pageTitle}</h1>
+        <p className="mt-2 text-[15px] text-muted-foreground">Раздел кабинета для проверки верхней шапки.</p>
+        <div className="mt-4 space-y-3">
+          {["Карточка раздела", "Ещё одна карточка", "Нижняя карточка"].map((label) => (
+            <div key={label} className="rounded-2xl border border-border bg-card px-4 py-5 text-[15px]">{label}</div>
+          ))}
+        </div>
+      </div>
     </div>
   </LangProvider>
 ) : (
