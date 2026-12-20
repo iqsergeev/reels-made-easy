@@ -1,3 +1,6 @@
+import { analysisBranchText, questionsBranchText } from "./oki-dec20-funnel";
+import { helpRetryAnswer, helpSubscriptionRequiredAnswer } from "./oki-reel-ideas";
+import { planLimitReason } from "./plan-limit";
 /**
  * Следующие шаги OKI в чате: чипы под последним ответом, разбор метки модели
  * и запасной набор по состоянию аккаунта. Без React и сети.
@@ -80,15 +83,19 @@ export function okiNextChip(id: OkiNextId, lang: OkiNextLang): OkiNextChip {
 }
 
 export type OkiChatChipContext = {
-  lastAnswer?: string;
-  socials?: number;
-  hasInstagram?: boolean;
-  paid?: boolean;
-  hasKnowledge?: boolean;
+  lastAnswer?: string | undefined;
+  answerKind?: "text" | "cards" | "ask_act" | "hooks" | undefined;
+  answerCta?: string | undefined;
+  socials?: number | undefined;
+  hasInstagram?: boolean | undefined;
+  paid?: boolean | undefined;
+  hasKnowledge?: boolean | undefined;
 };
 
 /** Кнопки под ответом OKI: по теме реплики, без повтора только что запрошенного действия. «Поставить в медиаплан» - только если в сообщении было видео. */
 export function okiChatSuggestionChips(lang: OkiNextLang, lastUser?: string, extra?: OkiChatChipContext): OkiNextChip[] {
+  // Под хуками, выбором действия, ошибкой/повтором, экраном подписки и прямым вопросом к пользователю общие чипы не дублируем.
+  if (shouldSuppressOkiChips(extra)) return [];
   const hasVideo = Boolean(lastUser && chatMessageHasVideo(lastUser));
   const ctx: OkiNextContext = {
     lang,
@@ -96,8 +103,8 @@ export function okiChatSuggestionChips(lang: OkiNextLang, lastUser?: string, ext
     hasInstagram: extra?.hasInstagram ?? false,
     paid: extra?.paid ?? false,
     hasKnowledge: extra?.hasKnowledge ?? false,
-    lastUser,
-    lastAnswer: extra?.lastAnswer,
+    ...(lastUser !== undefined ? { lastUser } : {}),
+    ...(extra?.lastAnswer !== undefined ? { lastAnswer: extra.lastAnswer } : {}),
     hasVideo,
   };
   const asked = lastUser ? detectOkiNextFromUser(lastUser) : null;
@@ -339,4 +346,31 @@ export function okiChipGuideAnswer(
 /** Короткая добавка к системному промпту: проактивность и метка шагов. */
 export function okiNextPromptRule(): string {
   return "Веди сам как напарник: делай работу за человека («Давай я сам соберу...», «Могу прямо сейчас...»), без сухого домашнего задания. В конце ответа добавь строку [[oki-next:id,id]] с 2-4 id: connect, audit, neural, images, carousel, backing, unpack, mediaplan, variant. Не повторяй только что запрошенное действие. Эту строку человеку не объясняй.";
+}
+
+function shouldSuppressOkiChips(extra?: OkiChatChipContext): boolean {
+  if (!extra) return false;
+  if (extra.answerKind === "hooks" || extra.answerKind === "ask_act") return true;
+  if (extra.answerCta === "retry_help" || extra.answerCta === "describe_product") return true;
+  const text = extra.lastAnswer?.trim();
+  if (!text) return false;
+  if (
+    text === questionsBranchText("ru") ||
+    text === questionsBranchText("en") ||
+    text === analysisBranchText("ru", false) ||
+    text === analysisBranchText("ru", true) ||
+    text === analysisBranchText("en", false) ||
+    text === analysisBranchText("en", true) ||
+    text === auditAskHandle("ru") ||
+    text === auditAskHandle("en") ||
+    text === helpRetryAnswer("ru").text ||
+    text === helpRetryAnswer("en").text ||
+    text === helpSubscriptionRequiredAnswer("ru").text ||
+    text === helpSubscriptionRequiredAnswer("en").text
+  ) {
+    return true;
+  }
+  if (/сервер сейчас недоступен|server is unavailable/i.test(text)) return true;
+  if (planLimitReason(text)) return true;
+  return false;
 }

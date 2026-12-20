@@ -267,7 +267,7 @@ export function markClickTracked(storage: KV, code: string): void {
   }
 }
 
-/** Баланс для «Пригласи друга»: «795 ₽», «1 590,50 ₽». */
+/** Баланс для «Пригласи друга»: «795 ₽», «1 690,50 ₽». */
 export function formatRub(amount: number): string {
   const fixed = Number.isInteger(amount) ? String(amount) : amount.toFixed(2).replace(".", ",");
   const [int, frac] = fixed.split(",");

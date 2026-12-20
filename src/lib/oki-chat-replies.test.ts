@@ -84,7 +84,10 @@ vi.mock("./oki-billing.server", () => ({
 
 import { answerHelp } from "./cabinet-help.functions";
 import { fallbackHelpText } from "./cabinet-help";
-import { helpRetryAnswer, isReelIdeasRequest, reelIdeasNeedTopicAnswer } from "./oki-reel-ideas";
+import { helpRetryAnswer, helpSubscriptionRequiredAnswer, isReelIdeasRequest, reelIdeasNeedTopicAnswer } from "./oki-reel-ideas";
+import { OkiNotPaidError } from "./ai-client.server";
+import { planLimitReason } from "./plan-limit";
+import { okiBlockFromText } from "./oki-gate";
 import { okiChatSuggestionChips } from "./oki-next-steps";
 import { questionsBranchText } from "./oki-dec20-funnel";
 
@@ -133,7 +136,8 @@ describe("запрос «Придумать Reels»", () => {
     expect(res.answer.text).not.toContain(GENERIC);
     expect(res.answer.text).not.toMatch(/что хочешь сделать/i);
     expect(res.answer.text).not.toContain(NEXT_TASK);
-    const instructions = String(provider.call.mock.calls[0]?.[0]?.instructions ?? "");
+    const firstCall = provider.call.mock.calls[0] as [{ instructions?: string }] | undefined;
+    const instructions = String(firstCall?.[0]?.instructions ?? "");
     expect(instructions).toMatch(/курс по керамике/);
     expect(instructions).toMatch(/Не спрашивай, что он хочет сделать/);
   });
@@ -167,6 +171,23 @@ describe("обрыв связи с моделью", () => {
     expect(res.answer.text).not.toContain("разобрать аккаунт");
     expect(res.answer.text).not.toContain(NEXT_TASK);
     expect(res.answer.cta).toBe("retry_help");
+  });
+
+  it("нет платной подписки (OkiNotPaidError): сообщение о подписке вместо «Сервер сейчас недоступен» и карточка PlanLimitCard", async () => {
+    provider.call.mockRejectedValue(new OkiNotPaidError());
+    const res = await answerHelp({ question: "Создать картинки", context: ctx }, "u-unpaid");
+    expect(provider.call).toHaveBeenCalledTimes(1);
+    expect(res.ok).toBe(true);
+    if (!res.ok || res.answer.kind !== "text") throw new Error("expected text");
+    expect(res.answer).toEqual(helpSubscriptionRequiredAnswer("ru"));
+    expect(res.answer.text).not.toContain("Сервер сейчас недоступен");
+    expect(res.answer.text).not.toMatch(/тариф|—/i);
+    expect(res.answer.text).toContain("(cabinet:subscription)");
+    expect(res.answer.cta).toBeUndefined();
+    expect(planLimitReason(res.answer.text)).toBe("plan");
+    expect(okiBlockFromText(res.answer.text)).toBeNull();
+    expect(planLimitReason(helpSubscriptionRequiredAnswer("en").text)).toBe("plan");
+    expect(okiBlockFromText(helpSubscriptionRequiredAnswer("en").text)).toBeNull();
   });
 });
 

@@ -3932,7 +3932,8 @@ function CabinetPage() {
                       {/* Подвала с офертой и политикой в кабинете нет: документы только в «Аккаунт» → «Документы». */}
                     </main>
                     {loaded && !cabinetClosed && screen !== "onboard" && <MobileProductionActionDock />}
-                    {billingOverlay && screen === "chat" && (
+                    {/* Окно подписки - поверх любого раздела (чат, статистика, разбор аккаунта), закрывается крестиком или Esc. */}
+                    {billingOverlay && (
                       <div
                         className="fixed inset-0 z-[80] flex flex-col bg-background"
                         role="dialog"

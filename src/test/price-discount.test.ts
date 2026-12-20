@@ -10,9 +10,9 @@ import { PAY_METHODS } from "@/lib/lava-methods";
 
 describe("скидка на подписку (только отображение)", () => {
   it("старая цена вдвое выше текущей", () => {
-    expect(oldPrice("1 590 ₽")).toBe("3 180 ₽");
+    expect(oldPrice("1 690 ₽")).toBe("3 380 ₽");
     expect(oldPrice("$19.40")).toBe("$38.80");
-    expect(oldPrice("1 590 ₽", 3)).toBe("4 770 ₽");
+    expect(oldPrice("1 690 ₽", 3)).toBe("5 070 ₽");
   });
   it("бейдж и процент считаются из множителя", () => {
     expect(discountPercent()).toBe(50);
@@ -26,7 +26,7 @@ describe("скидка на подписку (только отображени�
   });
   it("реальные цены платёжки не изменены", () => {
     const prices = PAY_METHODS.map((m) => m.price);
-    expect(prices).toEqual(["1 590 ₽", "1 590 ₽", "$19.40", "$19.40", "$19.40"]);
+    expect(prices).toEqual(["1 690 ₽", "1 690 ₽", "$19.40", "$19.40", "$19.40"]);
   });
   it("тексты без длинного тире и без чужих названий", () => {
     const all = JSON.stringify(PRICE_DISCOUNT);

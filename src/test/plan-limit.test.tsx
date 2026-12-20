@@ -30,7 +30,7 @@ describe("отказ по тарифу", () => {
     wrap(<PlanLimitCard reason="demo" onOpenPlan={onOpenPlan} />);
     expect(screen.getByTestId("plan-limit-lead").textContent).toContain("Бесплатные подложки закончились");
     expect(screen.getByTestId("plan-limit-card").querySelectorAll("li")).toHaveLength(3);
-    expect(screen.getByTestId("plan-limit-card").textContent).toContain("1\u00a0590\u00a0₽");
+    expect(screen.getByTestId("plan-limit-card").textContent).toContain("1\u00a0690\u00a0₽");
     fireEvent.click(screen.getByTestId("plan-limit-pay"));
     expect(onOpenPlan).toHaveBeenCalled();
     expect(document.body.textContent ?? "").not.toMatch(/—/);

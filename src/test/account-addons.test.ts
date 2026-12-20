@@ -123,14 +123,14 @@ describe("lava webhook: доплата за аккаунт", () => {
     expect(s.onPaid).not.toHaveBeenCalled();
   });
 
-  it("основная подписка 1 590 ₽ идёт как раньше, с рефералкой", async () => {
-    const s = setup({ ...payment, amount: 1590 });
+  it("основная подписка 1 690 ₽ идёт как раньше, с рефералкой", async () => {
+    const s = setup({ ...payment, amount: 1690 });
     expect((await handleLavaWebhook(s.request, s.deps)).status).toBe(200);
     expect(s.applyAddon).toHaveBeenCalledWith(expect.objectContaining({ p_by_offer: false }));
     expect(s.apply).toHaveBeenCalledWith(
       expect.objectContaining({ p_status: "active", p_contract_id: contractId }),
     );
-    expect(s.onPaid).toHaveBeenCalledWith(expect.objectContaining({ amount: 1590 }));
+    expect(s.onPaid).toHaveBeenCalledWith(expect.objectContaining({ amount: 1690 }));
   });
 
   it("оффер доплаты по названию (оплата по прямой ссылке) - p_by_offer, основная подписка не меняется, начисления нет", async () => {

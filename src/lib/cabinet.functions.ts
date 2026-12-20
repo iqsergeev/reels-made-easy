@@ -267,7 +267,7 @@ export async function cabinetStateFor(context: UserScope) {
       throw new Error("Не удалось загрузить профиль.");
     }
     const active = hasActiveSubscription(profile);
-    // Автопубликация входит в ту же подписку 1 590 ₽, что и остальной платный доступ.
+    // Автопубликация входит в ту же подписку 1 690 ₽, что и остальной платный доступ.
     const autopostActive = active;
     // Кодовое слово и бриф: до миграций 0008/0013 колонок нет, и кабинет не должен ломаться.
     const brief = parts.word.data;
@@ -1063,7 +1063,7 @@ export async function batchStatusesFor(context: UserScope): Promise<{ ok: boolea
     return { ok: true, statuses };
 }
 
-/** Публикация через Zernio: сразу или по уже записанным слотам календаря. Только с активной подпиской 1 590 ₽ и своими подключёнными аккаунтами. */
+/** Публикация через Zernio: сразу или по уже записанным слотам календаря. Только с активной подпиской 1 690 ₽ и своими подключёнными аккаунтами. */
 export const publishOutputs = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>

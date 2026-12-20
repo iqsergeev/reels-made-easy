@@ -19,7 +19,7 @@ type AddonRowWithId = AddonRow & { id: string };
 /**
  * «Оплатить автопубликацию - 600 ₽/мес» для одного подключённого аккаунта.
  * Создаёт счёт lava.top на оффер доплаты (своя подписка на каждый аккаунт) и запоминает
- * id контракта: по нему вебхук отличит доплату от основной подписки 1 590 ₽.
+ * id контракта: по нему вебхук отличит доплату от основной подписки 1 690 ₽.
  */
 export const startAddonCheckout = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

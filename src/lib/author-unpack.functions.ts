@@ -271,25 +271,50 @@ export const saveMemoryPortrait = createServerFn({ method: "POST" })
     }
   });
 
-/** Реакция на хук дописывается в слой голоса и учитывается в следующих ответах. */
+/** Реакция на хук дописывается в слой голоса; при «Мимо» или «Слишком официально» сразу возвращает переписанный вариант. */
 export const saveHookReaction = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
-    z.object({ hook: z.string().min(1).max(180), reaction: z.enum(["hit", "miss", "formal"]), lang: langSchema }).parse(d),
+    z
+      .object({
+        hook: z.string().min(1).max(180),
+        reaction: z.enum(["hit", "miss", "formal"]),
+        lang: langSchema,
+        angle: z.enum(["pain", "myth", "story"]).optional(),
+        triedHooks: z.array(z.string().max(180)).max(12).optional(),
+      })
+      .parse(d),
   )
-  .handler(async ({ data, context }): Promise<{ ok: true } | { ok: false }> => {
-    try {
-      const s = await server();
-      const layers = await s.loadMemoryLayers(context.userId);
-      const { hookReactionLine } = await import("./oki-hook-triple");
-      const line = hookReactionLine(data.hook, data.reaction, data.lang);
-      const voice = [layers.voice, line].filter(Boolean).join("\n").slice(0, 4000);
-      const done = await s.saveMemoryLayers(context.userId, { facts: layers.facts, voice, stories: layers.stories });
-      return done ? { ok: true } : { ok: false };
-    } catch {
-      return { ok: false };
-    }
-  });
+  .handler(
+    async ({
+      data,
+      context,
+    }): Promise<{ ok: true; reply: string; rewrittenHook?: string } | { ok: false }> => {
+      try {
+        const s = await server();
+        const layers = await s.loadMemoryLayers(context.userId);
+        const { hookReactionLine, hookReactionReply } = await import("./oki-hook-triple");
+        const line = hookReactionLine(data.hook, data.reaction, data.lang);
+        const voice = [layers.voice, line].filter(Boolean).join("\n").slice(0, 4000);
+        const done = await s.saveMemoryLayers(context.userId, { facts: layers.facts, voice, stories: layers.stories });
+        const reply = hookReactionReply(data.reaction, data.lang);
+        if (data.reaction === "miss" || data.reaction === "formal") {
+          const { rewriteChatHook } = await import("./oki-hook-triple.server");
+          const rewrittenHook = await rewriteChatHook(context.userId, {
+            angle: data.angle ?? "pain",
+            hook: data.hook,
+            reaction: data.reaction,
+            triedHooks: data.triedHooks,
+            lang: data.lang,
+          });
+          return done ? { ok: true, reply, rewrittenHook } : { ok: false };
+        }
+        return done ? { ok: true, reply } : { ok: false };
+      } catch {
+        return { ok: false };
+      }
+    },
+  );
 
 /** Начать быструю распаковку (или вернуть текущий вопрос, если уже идёт). */
 export const startAuthorUnpack = createServerFn({ method: "POST" })

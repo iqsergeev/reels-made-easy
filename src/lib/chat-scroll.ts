@@ -94,3 +94,13 @@ export function restoreTarget(
   if (saved === null || saved <= AT_END_PX) return { top: end, stick: true };
   return { top: Math.max(0, end - saved), stick: false };
 }
+
+/**
+ * Открытие чата OKI с перепиской (2026-12-20): всегда у последних сообщений внизу ленты.
+ * Сохранённую позицию при открытии не используем: если человек раньше ушёл вверх, лента открывалась
+ * в середине или у начала, а поздние карточки только увеличивали расстояние до конца.
+ * stick=true - лента держит низ и после поздней подгрузки содержимого, пока человек сам не прокрутит вверх.
+ */
+export function openTarget(el: { scrollHeight: number; clientHeight: number }): { top: number; stick: boolean } {
+  return { top: Math.max(0, el.scrollHeight - el.clientHeight), stick: true };
+}
