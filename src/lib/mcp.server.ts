@@ -1,5 +1,5 @@
 /**
- * MCP-сервер xReels (Streamable HTTP, без сессий): https://xreels.fun/mcp (MCP_SERVER_URL).
+ * MCP-сервер xReels (Streamable HTTP, без сессий): https://xreels.one/mcp (MCP_SERVER_URL).
  * Обратная модель: пользователь подключает наш сервер в своего ИИ-ассистента по URL и API-ключу.
  * Авторизация - Bearer API-ключ (api-keys.server.ts), лимит запросов на ключ.
  * Инструменты не дублируют логику кабинета: зовут те же функции, что и серверные функции кабинета
