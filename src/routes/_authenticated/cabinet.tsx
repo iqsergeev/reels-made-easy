@@ -41,8 +41,7 @@ import {
   Wand2, Sparkles, Plug, X, Blocks, TrendingUp, Clapperboard
 } from "lucide-react";
 import { CabinetSidebar, type SidebarItem } from "@/components/cabinet/CabinetSidebar";
-import { CabinetMobilePrimaryNav } from "@/components/cabinet/CabinetMobilePrimaryNav";
-import { mobilePrimaryDestination } from "@/components/cabinet/mobile-primary-destination";
+import { MobileProductionActionDock } from "@/components/cabinet/MobileProductionActionDock";
 import { CreditsBalance } from "@/components/cabinet/CreditsBalance";
 import { holdBoot, releaseBoot } from "@/lib/boot-loader";
 import { InviteFriendButton, ReferralScreen } from "@/components/cabinet/ReferralScreen";
@@ -3084,31 +3083,17 @@ function CabinetPage() {
                           },
                         }
                       : {
-                          headerAccount: (
-                            <>
-                              {loaded && screen !== "onboard" ? (
-                                <SubscriptionStatus
-                                  compact
-                                  className="mr-2"
-                                  active={plan === "active"}
-                                  expiresAt={subscriptionExpiresAt}
-                                  autopilotOn={menuAutopilotOn}
-                                  onSubscribe={openSubscription}
-                                  onOpenAutopilot={openMediaplanFromMenu}
-                                />
-                              ) : null}
-                              <ProfileMenu
-                                variant="avatar"
-                                locked={cabinetClosed}
-                                onLocked={openExpressUnpack}
-                                onAccount={openAccountSettings}
-                                onChangelog={openChangelog}
-                                onSupport={openSupportChat}
-                                onBilling={openSubscription}
-                                onPartner={openReferral}
+                          headerAccount:
+                            loaded && screen !== "onboard" ? (
+                              <SubscriptionStatus
+                                compact
+                                active={plan === "active"}
+                                expiresAt={subscriptionExpiresAt}
+                                autopilotOn={menuAutopilotOn}
+                                onSubscribe={openSubscription}
+                                onOpenAutopilot={openMediaplanFromMenu}
                               />
-                            </>
-                          ),
+                            ) : null,
                         })}
                     account={(collapsed) => (
                       <ProfileMenu
@@ -3956,19 +3941,7 @@ function CabinetPage() {
 
                       {/* Подвала с офертой и политикой в кабинете нет: документы только в «Аккаунт» → «Документы». */}
                     </main>
-                    {loaded && !cabinetClosed && screen !== "onboard" && screen !== "chat" && (
-                      <CabinetMobilePrimaryNav
-                        current={mobilePrimaryDestination(screen, libraryTab)}
-                        onOpen={(target) => {
-                          if (target === "content") pickContentTab("all");
-                          else if (target === "production") openProduction();
-                          else {
-                            // Обычное возвращение в текущий диалог, не новый чат.
-                            openChat();
-                          }
-                        }}
-                      />
-                    )}
+                    {loaded && !cabinetClosed && screen !== "onboard" && <MobileProductionActionDock />}
                     {billingOverlay && screen === "chat" && (
                       <div
                         className="fixed inset-0 z-[80] flex flex-col bg-background"

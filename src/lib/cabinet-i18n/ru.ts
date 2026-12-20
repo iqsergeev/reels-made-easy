@@ -136,7 +136,6 @@ export const ru = {
     paywallCta: "Оформить подписку",
   },
   nav: {
-    primaryNavigation: "Основные разделы",
     calendar: "Медиаплан",
     socials: "Социальные сети",
     direction: "Ниша",

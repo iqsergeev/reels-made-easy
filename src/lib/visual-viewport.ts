@@ -1,8 +1,10 @@
 import { useEffect } from "react";
 import { isCabinetPath } from "@/lib/boot-loader";
 
-/** Клавиатура считается открытой, если съела больше стольких пикселей. */
+/** Без фокуса в поле клавиатура считается открытой, только если съела больше стольких пикселей. Так прятанье панелей Safari не двигает оболочку. */
 export const KEYBOARD_MIN_PX = 80;
+/** Пока поле в фокусе, оболочка едет за visualViewport с первых пикселей анимации клавиатуры, без скачка на пороге 80 px. */
+export const KEYBOARD_TRACK_PX = 12;
 
 export type ViewportVars = { vvh: number; vvt: number; kbh: number; open: boolean };
 
@@ -23,7 +25,9 @@ export function viewportVars(
   const vvh = Math.round(vv.height);
   const vvt = Math.max(0, Math.round(vv.offsetTop));
   const kbh = Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop));
-  const open = editing && innerHeight - vv.height > KEYBOARD_MIN_PX;
+  // В фокусе порог маленький: иначе поле стоит внизу полного экрана, пока клавиатура выезжает, и потом резко прыгает вверх.
+  const minPx = editing ? KEYBOARD_TRACK_PX : KEYBOARD_MIN_PX;
+  const open = editing && innerHeight - vv.height > minPx;
   // Клавиатура закрыта - возвращаемся к обычной раскладке, без зазоров и застрявших сдвигов.
   return open ? { vvh, vvt, kbh, open } : { vvh: Math.round(innerHeight), vvt: 0, kbh: 0, open };
 }
