@@ -58,8 +58,8 @@ export function helpRetryAnswer(lang: OkiReplyLang): Extract<HelpAnswer, { kind:
     cta: "retry_help",
     text:
       lang === "en"
-        ? "I could not prepare an answer. Tap Try again and I’ll continue from your request."
-        : "Не получилось подготовить ответ. Нажми «Попробовать ещё раз» - продолжу с твоего запроса.",
+        ? "The server is unavailable right now. Come back a little later and I’ll continue from your request."
+        : "Сервер сейчас недоступен. Вернись чуть позже - продолжу с твоего запроса.",
   };
 }
 

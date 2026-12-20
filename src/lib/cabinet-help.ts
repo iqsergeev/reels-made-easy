@@ -285,12 +285,12 @@ export function startInChatAnswer(
   const ru = /^(?:(?:так|ну|привет|приветствую|здравствуйте|здравствуй|подскажи|расскажи|я\s+тут\s+впервые)\s+)*(?:(?:не\s+понимаю|не\s+знаю)\s+)?(?:что\s+(?:мне\s+)?делать(?:\s+(?:в\s+системе|в\s+этом\s+сервисе|в\s+xreels|здесь|тут|дальше))?|с\s+чего\s+(?:мне\s+)?начать|как\s+начать(?:\s+(?:в\s+xreels|здесь|тут))?)$/u;
   const en = /^(?:(?:hi|hello|hey|please)\s+)*(?:what (?:should i|do i) do(?: here| in xreels)?|how do i (?:start|get started)|where (?:do i|should i) start)$/;
   const instagram = account?.platform === "instagram";
-  if (ru.test(clean)) return instagram
-    ? { kind: "text", cta: "analyze_account", text: "Начнём с разбора выбранного аккаунта прямо здесь. Потом подберём идею Reels про твой продукт." }
-    : { kind: "text", cta: "unpack", text: "Начнём с короткой распаковки: что ты продаёшь и кому? Подключать аккаунт для этого не нужно." };
-  if (en.test(clean)) return instagram
-    ? { kind: "text", cta: "analyze_account", text: "Let’s analyze the selected account right here. Then we can pick a Reel idea for your product." }
-    : { kind: "text", cta: "unpack", text: "Let’s start with a short brief: what do you sell and who is it for? No need to connect an account." };
+  if (ru.test(clean) || en.test(clean)) {
+    const lang = ru.test(clean) ? "ru" : "en";
+    return { kind: "text", text: lang === "en"
+      ? "You can connect an account now and I’ll analyze it, or I can ask a few questions before we make 5 free videos with hooks so you can try the system. Which do you choose: account analysis, or a few questions?"
+      : "Можно сейчас подключить аккаунт, и я сделаю его анализ. Или задам несколько вопросов, а потом сделаем 5 бесплатных видео с хуками, чтобы ты попробовал систему. Что выберешь: анализ аккаунта или несколько вопросов?" };
+  }
   return null;
 }
 
@@ -330,6 +330,6 @@ export function fallbackHelpText(question: string, langHint?: OkiReplyLang): str
       ? "Сейчас придумаю идеи Reels. Напиши, что продаёшь или про какую тему снимать - сразу предложу несколько идей."
       : "I’ll come up with Reel ideas right here. Write what you sell or the topic to shoot - I’ll suggest a few ideas from that.";
   return ru
-    ? "Не получилось подготовить ответ. Напиши ещё раз - продолжу с твоего запроса."
-    : "I could not prepare an answer. Write again and I’ll continue from your request.";
+    ? "Сервер сейчас недоступен. Вернись чуть позже - продолжу с твоего запроса."
+    : "The server is unavailable right now. Come back a little later and I’ll continue from your request.";
 }

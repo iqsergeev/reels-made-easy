@@ -74,7 +74,7 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     await act(async () => restore({ ok: true, conversationId: null, helpTurns: [] }));
     expect(onReady).toHaveBeenCalledOnce();
     expect(screen.getByRole("heading", { name: "Привет, я OKI" })).toBeVisible();
-    expect(screen.getByTestId("assistant-start-chips").querySelectorAll("button")).toHaveLength(2);
+    expect(screen.getByTestId("assistant-start-chips").querySelectorAll("button")).toHaveLength(3);
     expect(screen.queryByTestId("assistant-start-utp")).not.toBeInTheDocument();
     expect(screen.queryByTestId("assistant-start-plan")).not.toBeInTheDocument();
     expect(screen.queryByTestId("oki-first-run")).not.toBeInTheDocument();
@@ -139,11 +139,11 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     wrap({ initialTurns: [] });
     fireEvent.change(screen.getByTestId("assistant-input"), { target: { value: "Не понимаю, что делать" } });
     fireEvent.click(screen.getByTestId("assistant-send"));
-    await waitFor(() => expect(screen.getByTestId("assistant-feed").textContent).toContain("короткой распаковки"));
+    await waitFor(() => expect(screen.getByTestId("assistant-feed").textContent).toContain("анализ аккаунта или несколько вопросов"));
     const feed = screen.getByTestId("assistant-feed").textContent ?? "";
     expect(feed).not.toContain(ru.assistantChat.error);
     expect(feed).not.toContain("Производств");
-    expect(screen.getByTestId("oki-guidance-action").textContent).toBe("Распаковка продукта");
+    expect(feed).toContain("5 бесплатных видео с хуками");
     expect(requestAnalysis).not.toHaveBeenCalled();
     expect(ask).toHaveBeenCalledOnce();
   });
@@ -314,10 +314,10 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
   });
 
   it("распознаёт точную реплику новичка, не перехватывая конкретные вопросы", () => {
-    expect(startInChatAnswer("Привет что делать")?.cta).toBe("unpack");
-    expect(startInChatAnswer("Так, привет. Что делать в системе?", { platform: "instagram" })?.cta).toBe("analyze_account");
-    expect(startInChatAnswer("Я тут впервые. С чего начать?")?.cta).toBe("unpack");
-    expect(startInChatAnswer("How do I start?")?.cta).toBe("unpack");
+    expect(startInChatAnswer("Привет что делать")?.text).toMatch(/анализ аккаунта или несколько вопросов/);
+    expect(startInChatAnswer("Так, привет. Что делать в системе?", { platform: "instagram" })?.text).toMatch(/анализ аккаунта или несколько вопросов/);
+    expect(startInChatAnswer("Я тут впервые. С чего начать?")?.text).toMatch(/5 бесплатных видео с хуками/);
+    expect(startInChatAnswer("How do I start?")?.text).toMatch(/account analysis, or a few questions/);
     expect(startInChatAnswer("Привет")).toBeNull();
     expect(startInChatAnswer("Что делать, если оплата не прошла?")).toBeNull();
   });
@@ -331,7 +331,7 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
       expect(mentionsProvider(t)).toBe(false);
       for (const m of t.matchAll(/\(cabinet:([a-z]+)\)/g)) expect(isChatSectionId(m[1])).toBe(true);
     }
-    expect(fallbackHelpText("Не понимаю, что делать")).toContain("короткой распаковки");
+    expect(fallbackHelpText("Не понимаю, что делать")).toContain("анализ аккаунта или несколько вопросов");
     expect(fallbackHelpText("Не понимаю, что делать")).not.toContain("(cabinet:studio)");
   });
 
@@ -487,9 +487,11 @@ describe("стартовый экран чата", () => {
     expect(input).toHaveValue("");
     fireEvent.blur(input);
     expect(screen.getByTestId("assistant-typing")).toBeVisible();
-    expect(screen.getByTestId("assistant-start-chips").querySelectorAll("button")).toHaveLength(2);
+    expect(screen.getByTestId("assistant-start-chips").querySelectorAll("button")).toHaveLength(3);
+    expect(screen.getByTestId("oki-start-questions")).toHaveTextContent("Несколько вопросов");
     expect(screen.getByTestId("assistant-start-unpack")).toHaveTextContent("Разобрать аккаунт");
     expect(screen.getByTestId("assistant-start-capabilities")).toHaveTextContent("Что ты умеешь?");
+    expect(screen.getByTestId("oki-newcomer-fork")).toHaveTextContent("анализ аккаунта или несколько вопросов");
     expect(screen.getByTestId("oki-newcomer-connect")).toHaveTextContent("Подключить аккаунт");
     expect(screen.queryByTestId("chat-mode-trigger")).not.toBeInTheDocument();
     expect(screen.queryByTestId("chat-account-trigger")).not.toBeInTheDocument();
@@ -546,9 +548,9 @@ describe("стартовый экран чата", () => {
     const onOpenSection = vi.fn();
     wrap({ initialTurns: [], onOpenSection, socialAccounts: [{ id: "tt-a", platform: "tiktok", username: "qa" }] });
     fireEvent.click(screen.getByRole("button", { name: "Разобрать аккаунт" }));
-    await waitFor(() => expect(ask).toHaveBeenCalled());
-    expect(ask.mock.calls[0]?.[0]?.data?.question).toBe("Сделать разбор аккаунта");
-    expect(ask.mock.calls[0]?.[0]?.data?.context?.lang).toBe("ru");
+    expect(await screen.findByTestId("assistant-focused-reply")).toHaveTextContent("Подключить аккаунт");
+    expect(screen.getByTestId("assistant-focused-reply")).toHaveTextContent("несколько вопросов");
+    expect(ask).not.toHaveBeenCalled();
     expect(requestAnalysis).not.toHaveBeenCalled();
   });
 

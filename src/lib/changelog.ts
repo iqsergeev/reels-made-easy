@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.582",
+    date: "2026-12-20",
+    bullets: {
+      ru: [
+        "В новом чате OKI сначала предлагает анализ аккаунта или несколько вопросов, а потом ведёт по онбордингу и распаковке",
+        "Если сервер недоступен, OKI так и пишет и предлагает вернуться чуть позже",
+      ],
+      en: [
+        "In a new chat OKI first offers account analysis or a few questions, then continues through onboarding and unpacking",
+        "If the server is unavailable, OKI says so and asks to come back a little later",
+      ],
+    },
+  },
+  {
     version: "1.581",
     date: "2026-12-20",
     bullets: {

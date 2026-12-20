@@ -86,6 +86,7 @@ import { answerHelp } from "./cabinet-help.functions";
 import { fallbackHelpText } from "./cabinet-help";
 import { helpRetryAnswer, isReelIdeasRequest, reelIdeasNeedTopicAnswer } from "./oki-reel-ideas";
 import { okiChatSuggestionChips } from "./oki-next-steps";
+import { questionsBranchText } from "./oki-dec20-funnel";
 
 const ctx = { section: "chat" } as never;
 const GENERIC = "Скажи, что хочешь сделать";
@@ -184,6 +185,18 @@ describe("следующее задание", () => {
   });
 });
 
+describe("выбор новичка", () => {
+  it("несколько вопросов ведут к онбордингу, анализ без аккаунта - к подключению", async () => {
+    const questions = await answerHelp({ question: "Несколько вопросов", context: ctx }, "u-funnel");
+    expect(questions).toMatchObject({ ok: true, answer: { kind: "text", cta: "unpack", text: questionsBranchText("ru") } });
+    const analysis = await answerHelp({ question: "Анализ аккаунта", context: ctx }, "u-funnel");
+    expect(analysis).toMatchObject({ ok: true, answer: { kind: "text", cta: "connect_account" } });
+    if (!analysis.ok || analysis.answer.kind !== "text") throw new Error("expected text");
+    expect(analysis.answer.text).toContain("Подключить аккаунт");
+    expect(analysis.answer.text).not.toMatch(/zernio|Скажи, что хочешь сделать/i);
+  });
+});
+
 describe("кнопки под ответом", () => {
   it("после «Придумать Reels» не повторяет эту кнопку и не держит одно и то же меню", () => {
     const chips = okiChatSuggestionChips("ru", "Придумать Reels", {
@@ -201,6 +214,6 @@ describe("кнопки под ответом", () => {
   it("запасной текст больше не предлагает общее меню", () => {
     expect(fallbackHelpText("Придумать Reels")).not.toContain(GENERIC);
     expect(fallbackHelpText("абракадабра")).not.toContain(GENERIC);
-    expect(fallbackHelpText("абракадабра")).toMatch(/Не получилось подготовить ответ/);
+    expect(fallbackHelpText("абракадабра")).toMatch(/Сервер сейчас недоступен/);
   });
 });

@@ -39,6 +39,7 @@ import {
   type BackingsNudgeMemory,
 } from "@/lib/backings-nudge";
 import { startInChatAnswer, type HelpAnswer } from "@/lib/cabinet-help";
+import { analysisBranchText, newcomerForkText } from "@/lib/oki-dec20-funnel";
 import { okiNetworkErrorText } from "@/lib/oki-reply-lang";
 import {
   detectOkiNextFromUser,
@@ -1620,8 +1621,8 @@ export function AssistantChat({
               </h1>
               {plan === "demo" && !admin && (
                 <div className="w-full space-y-3 text-left" data-testid="oki-free-chat-start">
-                  <p className="text-center text-[14px] leading-relaxed text-muted-foreground">
-                    Помогу собрать ролики из твоих коротких видео. На бесплатной версии открыты «Подложка + хук» и экспресс-распаковка.
+                  <p className="text-center text-[15px] leading-relaxed text-foreground" data-testid="oki-newcomer-fork">
+                    {newcomerForkText(lang === "en" ? "en" : "ru")}
                   </p>
                   {typeof demoRemaining === "number" && (
                     <p className="mx-auto inline-flex rounded-full bg-[var(--pill)] px-3 py-1 text-[15px] font-medium" data-testid="oki-free-remaining">
@@ -1647,10 +1648,18 @@ export function AssistantChat({
               <div className="flex flex-wrap justify-center gap-2" role="group" aria-label={S.startersLabel} data-testid="assistant-start-chips">
                 <button
                   type="button"
+                  data-testid="oki-start-questions"
+                  className={focusedActionClass}
+                  onClick={() => unpack.open()}
+                >
+                  {lang === "en" ? "A few questions" : "Несколько вопросов"}
+                </button>
+                <button
+                  type="button"
                   data-testid="assistant-start-unpack"
                   className={focusedActionClass}
                   disabled={analysisBusy}
-                  onClick={activeAccount?.platform === "instagram" ? () => runChatAnalysis() : () => send(lang === "en" ? "Analyze the account" : "Сделать разбор аккаунта")}
+                  onClick={activeAccount?.platform === "instagram" ? () => runChatAnalysis() : () => setFocusedReply("account")}
                   aria-expanded={activeAccount?.platform === "instagram" ? undefined : focusedReply === "account"}
                   aria-controls={focusedReply === "account" ? "assistant-focused-reply" : undefined}
                 >
@@ -1715,7 +1724,7 @@ export function AssistantChat({
                   <p>
                     {lang === "en"
                       ? hasInstagram ? "Choose your Instagram account in the menu above to analyze it." : "Send an @handle or Instagram link. A link is enough for a quick public breakdown. Connecting the account is optional."
-                      : hasInstagram ? "Выбери нужный Instagram в меню аккаунтов над чатом, чтобы его разобрать." : "Пришли @ник или ссылку на Instagram. Для быстрого разбора хватит ссылки, подключать аккаунт не нужно."}
+                      : analysisBranchText(lang === "en" ? "en" : "ru", hasInstagram)}
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {!hasInstagram && (
@@ -1724,7 +1733,7 @@ export function AssistantChat({
                       </button>
                     )}
                     <button type="button" className={focusedActionClass} onClick={unpack.open}>
-                      {lang === "en" ? "Tell me about your product" : "Рассказать о продукте"}
+                      {lang === "en" ? "A few questions" : "Несколько вопросов"}
                     </button>
                   </div>
                 </div>

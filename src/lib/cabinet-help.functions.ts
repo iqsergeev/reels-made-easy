@@ -24,6 +24,7 @@ import { buildPublishedAnswer, buildScheduleAnswer, classifyHelp, generateVoiceH
 import { okiChipGuideAnswer, parseInstagramHandle, stripOkiNextMarkup } from "./oki-next-steps";
 import { resolveOkiReplyLang, type OkiReplyLang } from "./oki-reply-lang";
 import { formatPublicInstagramAudit } from "./oki-public-audit";
+import { analysisBranchText, detectDec20Choice, questionsBranchText } from "./oki-dec20-funnel";
 import {
   hasReelIdeaTopic,
   helpRetryAnswer,
@@ -199,6 +200,21 @@ export async function answerHelp(
   const lang = helpLang(data);
   const chipGuide = data.context.section === "chat" ? okiChipGuideAnswer(data.question, data.context.chatAccount, lang) : null;
   if (chipGuide) return { ok: true, intent: "help", answer: chipGuide };
+  const dec20 = data.context.section === "chat" ? detectDec20Choice(data.question) : null;
+  if (dec20 === "questions")
+    return { ok: true, intent: "help", answer: { kind: "text", cta: "unpack", text: questionsBranchText(lang) } };
+  if (dec20 === "analysis") {
+    const connected = data.context.chatAccount?.platform === "instagram";
+    return {
+      ok: true,
+      intent: "help",
+      answer: {
+        kind: "text",
+        text: analysisBranchText(lang, connected),
+        ...(connected ? { cta: "analyze_account" as const } : { cta: "connect_account" as const }),
+      },
+    };
+  }
   if (data.context.section === "chat" && isReelIdeasRequest(data.question)) {
     const facts = await (await import("./oki-reel-ideas.server")).loadReelIdeaFacts(userId);
     if (!hasReelIdeaTopic(facts)) return { ok: true, intent: "help", answer: reelIdeasNeedTopicAnswer(lang) };
