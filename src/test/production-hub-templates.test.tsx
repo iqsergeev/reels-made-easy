@@ -365,4 +365,55 @@ describe("Студия -> Контент-завод: экран «Что соз�
       pauseSpy.mockRestore();
     }
   });
+
+  it("в модальном окне шаблона карусели листаются все слайды кнопками, точками, клавишами и свайпом", () => {
+    for (const tpl of CAROUSEL_STYLE_TEMPLATES) {
+      expect(tpl.previewSlides).toHaveLength(tpl.slidesCount);
+      expect(tpl.previewSlides[0]).toBe(tpl.previewSrc);
+    }
+
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <ProductionHubGalleries lang="ru" onOpenStudio={vi.fn()} onUseTemplate={vi.fn()} />
+      </LangProvider>,
+    );
+
+    const tpl = CAROUSEL_STYLE_TEMPLATES[0]!;
+    fireEvent.click(screen.getByTestId("hub-gallery-carousels-" + tpl.id + "-preview"));
+
+    expect(screen.getByTestId("hub-template-carousel-viewer")).toBeInTheDocument();
+    expect(screen.getByTestId("hub-template-carousel-counter")).toHaveTextContent(`1 / ${tpl.slidesCount}`);
+    expect(screen.getByTestId("hub-template-carousel-img")).toHaveAttribute("src", tpl.previewSlides[0]);
+    expect(screen.getByTestId("hub-template-carousel-prev")).toBeDisabled();
+
+    // Кнопка «Вперёд»
+    fireEvent.click(screen.getByTestId("hub-template-carousel-next"));
+    expect(screen.getByTestId("hub-template-carousel-counter")).toHaveTextContent(`2 / ${tpl.slidesCount}`);
+    expect(screen.getByTestId("hub-template-carousel-img")).toHaveAttribute("src", tpl.previewSlides[1]);
+
+    // Свайп влево (следующий слайд)
+    const stage = screen.getByTestId("hub-template-carousel-stage");
+    fireEvent.touchStart(stage, { touches: [{ clientX: 240, clientY: 100 }] });
+    fireEvent.touchEnd(stage, { changedTouches: [{ clientX: 140, clientY: 105 }] });
+    expect(screen.getByTestId("hub-template-carousel-counter")).toHaveTextContent(`3 / ${tpl.slidesCount}`);
+    expect(screen.getByTestId("hub-template-carousel-img")).toHaveAttribute("src", tpl.previewSlides[2]);
+
+    // Клавиатура ArrowRight -> 4-й слайд, ArrowLeft -> 3-й слайд
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(screen.getByTestId("hub-template-carousel-counter")).toHaveTextContent(`4 / ${tpl.slidesCount}`);
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    expect(screen.getByTestId("hub-template-carousel-counter")).toHaveTextContent(`3 / ${tpl.slidesCount}`);
+
+    // Клик по последней точке
+    const lastIdx = tpl.slidesCount - 1;
+    fireEvent.click(screen.getByTestId("hub-template-carousel-dot-" + lastIdx));
+    expect(screen.getByTestId("hub-template-carousel-counter")).toHaveTextContent(`${tpl.slidesCount} / ${tpl.slidesCount}`);
+    expect(screen.getByTestId("hub-template-carousel-img")).toHaveAttribute("src", tpl.previewSlides[lastIdx]);
+    expect(screen.getByTestId("hub-template-carousel-next")).toBeDisabled();
+
+    // Свайп вправо (предыдущий слайд)
+    fireEvent.touchStart(stage, { touches: [{ clientX: 100, clientY: 120 }] });
+    fireEvent.touchEnd(stage, { changedTouches: [{ clientX: 210, clientY: 125 }] });
+    expect(screen.getByTestId("hub-template-carousel-counter")).toHaveTextContent(`${tpl.slidesCount - 1} / ${tpl.slidesCount}`);
+  });
 });

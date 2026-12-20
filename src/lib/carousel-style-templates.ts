@@ -14,6 +14,8 @@ export type CarouselStyleTemplate = {
   slidesCount: number;
   aspect: "4:5";
   previewSrc: string;
+  /** Все слайды превью карусели (от обложки до финала) для листания в модальном окне. */
+  previewSlides: readonly string[];
   prompt: { ru: string; en: string };
 };
 
@@ -118,6 +120,10 @@ export const CAROUSEL_STYLE_TEMPLATES: readonly CarouselStyleTemplate[] = CAROUS
     slidesCount: copy.slidesCount,
     aspect: "4:5",
     previewSrc: preset.previewSrc,
+    previewSlides: [
+      preset.previewSrc,
+      ...Array.from({ length: Math.max(0, copy.slidesCount - 1) }, (_, idx) => `/templates/carousel/${preset.id}-${idx + 2}.webp`),
+    ],
     prompt: copy.prompt,
   };
 });
