@@ -196,7 +196,7 @@ function okiHistoryFromTurns(turns: readonly AssistantTurn[]): { role: "user" | 
   return out;
 }
 
-const bubble = "max-w-[88%] break-words rounded-[20px] px-4 py-3 text-[16px] leading-[1.6]";
+const bubble = "max-w-[85%] break-words rounded-[20px] px-4 py-3 text-[16px] leading-[1.6]";
 /** Кнопка-подсказка на стартовом экране: 15 px, высота 40 px, серая обводка, без цветной заливки. */
 const starterChip =
   "chat-glass-chip inline-flex h-10 max-w-full min-w-0 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[15px] font-medium text-muted-foreground transition-colors hover:bg-[var(--glass-fill-strong)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
