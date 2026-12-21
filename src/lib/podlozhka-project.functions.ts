@@ -14,6 +14,7 @@ import { cleanDraftPatch, draftFromRow, WORKSHOP_DRAFTS_MAX, type WorkshopDraft,
 
 import { SCENARIO_CAPTION_MAX } from "./scenario-reels";
 import { cleanPodlozhkaCaption, fallbackPodlozhkaCaption } from "./podlozhka-caption";
+import { composeOverlayHookText, OVERLAY_EXTRA_TEXT_MAX } from "./oki-overlay-hooks";
 
 const COLUMNS =
   "id, object_path, file_name, file_size, content_type, hook_text, caption, code_word, code_word_reward, status, batch_id, last_error, built_at, created_at, updated_at, autofill_done, reel_style";
@@ -30,6 +31,7 @@ const startSchema = z.object({
   name: z.string().min(1).max(200),
   contentType: z.string().max(100).default("video/mp4"),
   hookText: z.string().max(600),
+  extraText: z.string().max(OVERLAY_EXTRA_TEXT_MAX).nullable().optional(),
   style: z.enum(["simple", "scenario"]),
 });
 
@@ -65,7 +67,7 @@ export const startPodlozhkaFromChat = createServerFn({ method: "POST" })
         file_size: file.data.size,
         content_type: data.contentType,
         reel_style: data.style,
-        ...cleanDraftPatch({ hookText: data.hookText }, data.style),
+        ...cleanDraftPatch({ hookText: data.style === "simple" && data.extraText ? composeOverlayHookText(data.hookText, data.extraText) : data.hookText }, data.style),
       })
       .select(COLUMNS)
       .single();
@@ -80,6 +82,7 @@ const modeSchema = z.object({
   id: z.string().uuid(),
   style: z.enum(["simple", "scenario"]),
   hookText: z.string().max(600),
+  extraText: z.string().max(OVERLAY_EXTRA_TEXT_MAX).nullable().optional(),
   caption: z.string().max(SCENARIO_CAPTION_MAX).optional(),
 });
 
@@ -94,7 +97,7 @@ export const setPodlozhkaMode = createServerFn({ method: "POST" })
       .update({
         reel_style: data.style,
         ...cleanDraftPatch({
-          hookText: data.hookText,
+          hookText: data.style === "simple" && data.extraText ? composeOverlayHookText(data.hookText, data.extraText) : data.hookText,
           ...(data.caption !== undefined ? { caption: data.caption } : {}),
         }, data.style),
         last_error: null,

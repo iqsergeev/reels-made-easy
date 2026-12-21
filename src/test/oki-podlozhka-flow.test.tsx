@@ -37,6 +37,7 @@ function mockApi(): Mocked {
     setCaption: vi.fn(),
     generateCaption: vi.fn(async () => ({ ok: true, caption: "Авто описание - сохрани себе." })),
     approveOutput: vi.fn(async () => ({ ok: true })),
+    generateHooks: vi.fn(async () => ({ ok: false })),
     build: vi.fn(async () => ({ ok: true })),
     resolveUrl: vi.fn(async () => null),
     saveTurn: vi.fn(async () => ({ ok: true })),

@@ -15,6 +15,8 @@ import {
   type WorkshopDraftFocus,
 } from "@/lib/podlozhka-project";
 import { generatePodlozhkaCaption, setPodlozhkaMode, startPodlozhkaFromChat, type PodlozhkaResult } from "@/lib/podlozhka-project.functions";
+import { generatePodlozhkaHooks } from "@/lib/oki-overlay-hooks.functions";
+import { composeOverlayHookText, OVERLAY_EXTRA_TEXT_MAX, sanitizeOverlayExtraText, sanitizeOverlayHeadline } from "@/lib/oki-overlay-hooks";
 import { fallbackPodlozhkaCaption } from "@/lib/podlozhka-caption";
 import { beginChatTask, finishChatTask } from "@/lib/oki-chat-activity";
 import { approveReel, planReels } from "@/lib/reel-approval.functions";
@@ -31,8 +33,9 @@ export type PodlozhkaVideo = { name: string; url: string | null };
 
 /** Сеть флоу: по умолчанию серверные функции, в тестах и на макете - подмена. */
 export type PodlozhkaApi = {
-  start: (d: { chatPath: string; name: string; hookText: string; style: HookMode }) => Promise<PodlozhkaResult>;
-  setMode: (d: { id: string; style: HookMode; hookText: string; caption?: string }) => Promise<PodlozhkaResult>;
+  start: (d: { chatPath: string; name: string; hookText: string; extraText?: string | null; style: HookMode }) => Promise<PodlozhkaResult>;
+  setMode: (d: { id: string; style: HookMode; hookText: string; extraText?: string | null; caption?: string }) => Promise<PodlozhkaResult>;
+  generateHooks?: (d: { request: string; feedback?: string; exclude?: string[]; lang: "ru" | "en" }) => Promise<{ ok: boolean; hooks?: string[] }>;
   setHook: (d: { id: string; hookText: string }) => Promise<{ ok: boolean }>;
   setCaption?: (d: { id: string; caption: string }) => Promise<PodlozhkaResult>;
   build: (d: {
@@ -57,9 +60,11 @@ function useDefaultApi(): PodlozhkaApi {
   const approve = useServerFn(approveReel);
   const plan = useServerFn(planReels);
   const genCaption = useServerFn(generatePodlozhkaCaption);
+  const genHooks = useServerFn(generatePodlozhkaHooks);
   return {
     start: (d) => start({ data: { ...d, contentType: "video/mp4" } }),
     setMode: (d) => setMode({ data: d }),
+    generateHooks: (d) => genHooks({ data: d }),
     setHook: (d) => update({ data: d }),
     setCaption: (d) => update({ data: d }),
     generateCaption: (d) => genCaption({ data: d }),
@@ -445,6 +450,13 @@ export function OkiPodlozhkaFlow({
   videos,
   request,
   allowBuild,
+  externalHooks,
+  externalHeadline,
+  externalExtraText,
+  buildSignal,
+  onHooksReady,
+  onSelectionChange,
+  onRenderStateChange,
   onOpenWorkshop,
   onOpenDraft,
   onOpenMediaPlan,
@@ -460,6 +472,14 @@ export function OkiPodlozhkaFlow({
   request: string;
   /** Можно ли показывать кнопку «Собрать». По умолчанию скрыта при запросе «только анализ / не собирай». */
   allowBuild?: boolean | undefined;
+  /** Синхронизация из текстового диалога OKI: варианты хуков, выбранный заголовок, короткий доп. текст и команда сборки. */
+  externalHooks?: readonly string[] | null | undefined;
+  externalHeadline?: string | null | undefined;
+  externalExtraText?: string | null | undefined;
+  buildSignal?: number | undefined;
+  onHooksReady?: ((hooks: string[]) => void) | undefined;
+  onSelectionChange?: ((sel: { headline: string; extraText: string | null }) => void) | undefined;
+  onRenderStateChange?: ((status: "idle" | "building" | "queued" | "ready" | "error", resultUrl?: string | null) => void) | undefined;
   conversationId?: string | null | undefined;
   onOpenDraft?: OpenDraft | undefined;
   onOpenWorkshop?: (() => void) | undefined;
@@ -476,8 +496,22 @@ export function OkiPodlozhkaFlow({
   apiRef.current = api;
   const [mode, setMode] = useState<HookMode>(() => detectHookMode(request));
   const topic = hookTopic(request);
-  const examples = stubHookSuggestions(topic, mode);
-  const hooks = mode === "scenario" ? examples.map(cleanScenarioText) : examples;
+  const [aiSimpleHooks, setAiSimpleHooks] = useState<string[] | null>(null);
+  const [customHeadline, setCustomHeadline] = useState<string | null>(() =>
+    externalHeadline ? sanitizeOverlayHeadline(externalHeadline) : null,
+  );
+  const [extraText, setExtraText] = useState<string>(() =>
+    externalExtraText ? sanitizeOverlayExtraText(externalExtraText) : "",
+  );
+  const baseExamples =
+    mode === "simple" && externalHooks && externalHooks.length > 0
+      ? [...externalHooks]
+      : mode === "simple" && aiSimpleHooks && aiSimpleHooks.length > 0
+        ? aiSimpleHooks
+        : stubHookSuggestions(topic, mode);
+  const hooks = mode === "scenario" ? baseExamples.map(cleanScenarioText) : baseExamples;
+  const userTouchedRef = useRef(Boolean(externalHeadline));
+  const hooksRequestedRef = useRef(false);
   const [caption, setCaption] = useState("");
   const [copied, setCopied] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -538,7 +572,74 @@ export function OkiPodlozhkaFlow({
   }, [conversationId]);
   const modeRef = useRef<HookMode>(mode);
   modeRef.current = mode;
-  const text = hooks[picked] ?? hooks[0]!;
+  const activeHeadline = customHeadline ?? hooks[picked] ?? hooks[0]!;
+  const activeExtraText = mode === "simple" ? sanitizeOverlayExtraText(extraText) : "";
+  const text = mode === "simple" && activeExtraText ? composeOverlayHookText(activeHeadline, activeExtraText) : activeHeadline;
+
+  // Загружаем адаптацию из библиотеки успешных хуков через сервер (если пользователь ещё не задал свой текст вручную)
+  useEffect(() => {
+    if (mode !== "simple" || hooksRequestedRef.current || (externalHooks && externalHooks.length > 0)) return;
+    const gen = apiRef.current.generateHooks;
+    if (!gen) return;
+    hooksRequestedRef.current = true;
+    const uiLang: "ru" | "en" = lang === "en" ? "en" : "ru";
+    void gen({ request, lang: uiLang })
+      .then((res) => {
+        if (!alive.current || !res.ok || !res.hooks?.length) return;
+        setAiSimpleHooks(res.hooks);
+        onHooksReady?.(res.hooks);
+        if (!userTouchedRef.current && storedDraft.current) {
+          const first = res.hooks[0]!;
+          enqueueEdit(async () => {
+            await apiRef.current.setHook({ id: storedDraft.current!.id, hookText: first });
+          });
+        }
+      })
+      .catch(() => undefined);
+  }, [mode, request, lang, externalHooks]);
+
+  // Синхронизация выбранного заголовка из текстового чата OKI (например «2» / «Беру второй вариант» / свой текст)
+  useEffect(() => {
+    if (!externalHeadline) return;
+    const clean = sanitizeOverlayHeadline(externalHeadline);
+    if (!clean) return;
+    userTouchedRef.current = true;
+    const idx = hooks.findIndex((h) => sanitizeOverlayHeadline(h) === clean);
+    if (idx !== -1) {
+      setPicked(idx);
+      setCustomHeadline(null);
+    } else {
+      setCustomHeadline(clean);
+    }
+    const currentDraft = storedDraft.current;
+    if (currentDraft) {
+      const nextFull = modeRef.current === "simple" && activeExtraText ? composeOverlayHookText(clean, activeExtraText) : clean;
+      enqueueEdit(async () => {
+        await apiRef.current.setHook({ id: currentDraft.id, hookText: nextFull });
+      });
+    }
+  }, [externalHeadline]);
+
+  // Синхронизация короткого дополнительного текста из текстового чата OKI
+  useEffect(() => {
+    if (externalExtraText === undefined) return;
+    const clean = externalExtraText ? sanitizeOverlayExtraText(externalExtraText) : "";
+    setExtraText(clean);
+    const currentDraft = storedDraft.current;
+    if (currentDraft && modeRef.current === "simple") {
+      const nextFull = clean ? composeOverlayHookText(activeHeadline, clean) : activeHeadline;
+      enqueueEdit(async () => {
+        await apiRef.current.setHook({ id: currentDraft.id, hookText: nextFull });
+      });
+    }
+  }, [externalExtraText]);
+
+  // Уведомляем AssistantChat о статусе рендера, чтобы state machine не сбрасывалась
+  useEffect(() => {
+    const mapped =
+      stage === "building" ? "building" : stage === "queued" ? "queued" : stage === "ready" ? "ready" : stage === "error" ? "error" : "idle";
+    onRenderStateChange?.(mapped, stage === "ready" ? finishedUrl : null);
+  }, [stage, finishedUrl]);
 
   // Инициализация выбранного видео: привязываем к activeVideoKey, НЕ к mode/picked,
   // чтобы переключение «Простой / Сценарный» никогда не меняло выбранный видеоряд.
@@ -619,9 +720,25 @@ export function OkiPodlozhkaFlow({
   };
   const pick = (i: number) => {
     if (submitting.current) return;
+    userTouchedRef.current = true;
+    setCustomHeadline(null);
     setPicked(i);
+    const chosen = hooks[i] ?? "";
+    const composed = mode === "simple" && activeExtraText ? composeOverlayHookText(chosen, activeExtraText) : chosen;
+    onSelectionChange?.({ headline: chosen, extraText: activeExtraText || null });
     if (draft) enqueueEdit(async () => {
-      const result = await apiRef.current.setHook({ id: draft.id, hookText: hooks[i] ?? "" });
+      const result = await apiRef.current.setHook({ id: draft.id, hookText: composed });
+      if (!result.ok) throw new Error(editError);
+    });
+  };
+  const updateExtraText = (val: string) => {
+    if (submitting.current) return;
+    setExtraText(val);
+    const clean = sanitizeOverlayExtraText(val);
+    const composed = clean ? composeOverlayHookText(activeHeadline, clean) : activeHeadline;
+    onSelectionChange?.({ headline: activeHeadline, extraText: clean || null });
+    if (draft && mode === "simple") enqueueEdit(async () => {
+      const result = await apiRef.current.setHook({ id: draft.id, hookText: composed });
       if (!result.ok) throw new Error(editError);
     });
   };
@@ -688,7 +805,7 @@ export function OkiPodlozhkaFlow({
       // Один серверный апдейт подтверждает именно показанные хук, режим и описание до очереди.
       // Важно и для простого режима: выбор мог измениться до ответа о создании заготовки.
       const saved = await apiRef.current.setMode({
-        id: draft.id, style: mode, hookText: text, caption: auto,
+        id: draft.id, style: mode, hookText: activeHeadline, ...(mode === "simple" ? { extraText: activeExtraText || null } : {}), caption: auto,
       });
       if (!saved.ok) {
         setStage("error");
@@ -721,6 +838,14 @@ export function OkiPodlozhkaFlow({
       submitting.current = false;
     }
   };
+  const lastBuildSignalRef = useRef(buildSignal ?? 0);
+  useEffect(() => {
+    const sig = buildSignal ?? 0;
+    if (sig > lastBuildSignalRef.current && draft && (stage === "draft" || stage === "error") && !submitting.current) {
+      lastBuildSignalRef.current = sig;
+      void assemble();
+    }
+  }, [buildSignal, draft, stage]);
   const draftId = draft?.id;
   useEffect(() => {
     if (stage !== "queued" || !draftId) return;
@@ -866,9 +991,28 @@ export function OkiPodlozhkaFlow({
         ))}
       </div>
 
+      {mode === "simple" && (stage === "draft" || stage === "error") && (
+        <div className="min-w-0 space-y-1.5" data-testid="oki-podlozhka-extra-wrap">
+          <label htmlFor={`extra-${draft?.id ?? "draft"}`} className="block text-xs font-medium text-muted-foreground">
+            {lang === "en" ? "Short extra text (optional)" : "Короткий дополнительный текст (опционально)"}
+          </label>
+          <input
+            id={`extra-${draft?.id ?? "draft"}`}
+            type="text"
+            value={extraText}
+            maxLength={OVERLAY_EXTRA_TEXT_MAX}
+            disabled={locked}
+            onChange={(e) => updateExtraText(e.target.value)}
+            placeholder={lang === "en" ? "Optional 2-4 words below the headline" : "Например: 2-4 слова ниже заголовка (можно оставить пустым)"}
+            data-testid="oki-podlozhka-extra-text"
+            className="w-full min-w-0 rounded-xl border border-border bg-muted px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-foreground focus:outline-none disabled:opacity-60"
+          />
+        </div>
+      )}
+
       <OkiLine>Так будет выглядеть:</OkiLine>
       <div className="w-full max-w-[240px] min-w-0 space-y-2">
-        <PodlozhkaPreview videoUrl={videoUrl} text={text} mode={mode} testId="oki-podlozhka-preview" />
+        <PodlozhkaPreview videoUrl={videoUrl} text={activeHeadline} extraText={activeExtraText || null} mode={mode} testId="oki-podlozhka-preview" />
         <HookModeSwitch value={mode} onChange={switchMode} disabled={locked || !draft} testId="oki-podlozhka-mode" />
       </div>
 

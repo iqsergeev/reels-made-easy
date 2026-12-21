@@ -19,6 +19,12 @@ type AskArgs = {
     chatAccount?: { id?: string; platform: string; username: string } | null;
     lang?: "ru" | "en";
     history?: { role: "user" | "assistant"; text: string }[];
+    overlayState?: {
+      stage: "awaiting_video" | "hooks_offered" | "awaiting_extra_text" | "awaiting_confirmation" | "rendering" | "done";
+      videoName?: string | null;
+      selectedHeadline?: string | null;
+      extraText?: string | null;
+    } | null;
   };
   turn?: { id: string; at: number; section?: string; keep?: boolean };
   voice?: boolean;

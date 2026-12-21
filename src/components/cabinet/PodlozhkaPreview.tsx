@@ -21,6 +21,7 @@ export function PodlozhkaPreview({
   videoUrl,
   posterUrl,
   text,
+  extraText,
   mode,
   className,
   emptyLabel = "Здесь будет превью",
@@ -30,6 +31,7 @@ export function PodlozhkaPreview({
   videoUrl?: string | null | undefined;
   posterUrl?: string | null | undefined;
   text: string;
+  extraText?: string | null | undefined;
   mode: HookMode;
   className?: string | undefined;
   emptyLabel?: string;
@@ -39,8 +41,10 @@ export function PodlozhkaPreview({
 }) {
   const style = resolveTextStyle(textStyle, mode);
   const paragraphs = previewParagraphs(text, mode);
-  // Простой хук: тот же текст и те же переносы строк, что получит воркер (hookForVideo + перенос по 22 знака).
+  // Простой хук: основной заголовок + опциональный короткий доп. текст отдельными плашками.
   const hookLines = mode === "simple" && paragraphs[0] ? wrapPlateLines(hookForVideo(paragraphs[0])) : [];
+  const extraClean = extraText?.trim() ?? "";
+  const extraLines = mode === "simple" && extraClean ? wrapPlateLines(hookForVideo(extraClean)) : [];
   const position = style.position ?? "center";
   return (
     <div
@@ -86,10 +90,10 @@ export function PodlozhkaPreview({
       ) : hookLines.length ? (
         <div
           className={cn(
-            "pointer-events-none absolute inset-x-0 flex",
-            style.align === "left" && "justify-start",
-            style.align === "center" && "justify-center",
-            style.align === "right" && "justify-end",
+            "pointer-events-none absolute inset-x-0 flex flex-col gap-2",
+            style.align === "left" && "items-start",
+            style.align === "center" && "items-center",
+            style.align === "right" && "items-end",
           )}
           style={{ ...platePlacementCss(position), paddingInline: `${PLATE_SIDE_PCT}%` }}
           data-testid={`${testId}-plate`}
@@ -117,6 +121,27 @@ export function PodlozhkaPreview({
           >
             {hookLines.join("\n")}
           </p>
+          {extraLines.length > 0 && (
+            <p
+              className={cn(
+                "max-w-full whitespace-pre font-semibold",
+                style.align === "left" && "text-left",
+                style.align === "center" && "text-center",
+                style.align === "right" && "text-right",
+              )}
+              style={{
+                fontSize: `${PLATE_FONT_CQW * 0.78}cqw`,
+                lineHeight: PLATE_LINE_HEIGHT,
+                padding: `${PLATE_PAD_CQW * 0.75}cqw`,
+                color: plateTextColor(style.background),
+                backgroundColor: plateColor(style.background),
+                textShadow: textGlow(style.background, "simple"),
+              }}
+              data-testid={`${testId}-extra`}
+            >
+              {extraLines.join("\n")}
+            </p>
+          )}
         </div>
       ) : null}
     </div>
