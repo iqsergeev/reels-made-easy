@@ -18,17 +18,17 @@ describe("BotBubble - печать ответа OKI", () => {
     );
     const tw = () => container.querySelector(".oki-tw") as HTMLElement;
     const first = tw();
-    expect(first.dataset.typing).toBe("true");
+    expect(first.dataset["typing"]).toBe("true");
     act(() => {
       vi.advanceTimersByTime(5000);
     });
     expect(onDone).toHaveBeenCalledTimes(1);
     expect(tw()).toBe(first);
-    expect(tw().dataset.typing).toBe("false");
+    expect(tw().dataset["typing"]).toBe("false");
     act(() => {
       vi.advanceTimersByTime(5000);
     });
     expect(onDone).toHaveBeenCalledTimes(1);
-    expect(tw().dataset.typing).toBe("false");
+    expect(tw().dataset["typing"]).toBe("false");
   });
 });
