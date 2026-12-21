@@ -244,7 +244,7 @@ export function OkiScenarioFlowCard({
             type="text"
             value={reviewNote}
             onChange={(e) => setReviewNote(e.target.value)}
-            placeholder="Уточнение или ссылка (по желанию)"
+            placeholder="Уточни или вставь ссылку"
             data-testid="oki-scenario-note"
             className="w-full rounded-[8px] border border-input bg-background px-2.5 py-1.5 text-[12.5px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
           />
