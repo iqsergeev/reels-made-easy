@@ -6,6 +6,7 @@ import { useLang } from "@/lib/i18n";
 import { formatSlotStamp, moscowDateKey } from "@/lib/calendar-slots";
 import { STORAGE_REF_PREFIX, resolveAttachmentUrl } from "@/lib/chat-attachments";
 import { buildReadyReelSuggestions, formatReadyReelPlanError } from "@/lib/oki-ready-reel-suggestions";
+import { isVideoAnalysisOnlyRequest } from "@/lib/oki-video-analysis";
 import {
   detectHookMode,
   hookTopic,
@@ -441,7 +442,9 @@ export function OkiRestoredPodlozhka({
  */
 export function OkiPodlozhkaFlow({
   video,
+  videos,
   request,
+  allowBuild,
   onOpenWorkshop,
   onOpenDraft,
   onOpenMediaPlan,
@@ -452,7 +455,11 @@ export function OkiPodlozhkaFlow({
   api: injected,
 }: {
   video: PodlozhkaVideo;
+  /** Все загруженные видео (если их несколько): переключение режима «Простой / Сценарный» сохраняет выбранный ролик. */
+  videos?: readonly PodlozhkaVideo[] | undefined;
   request: string;
+  /** Можно ли показывать кнопку «Собрать». По умолчанию скрыта при запросе «только анализ / не собирай». */
+  allowBuild?: boolean | undefined;
   conversationId?: string | null | undefined;
   onOpenDraft?: OpenDraft | undefined;
   onOpenWorkshop?: (() => void) | undefined;
@@ -482,14 +489,27 @@ export function OkiPodlozhkaFlow({
     alive.current = true;
     return () => { alive.current = false; };
   }, []);
+  const videoList: readonly PodlozhkaVideo[] = videos && videos.length > 0 ? videos : [video];
+  const [selectedVideoIdx, setSelectedVideoIdx] = useState(0);
+  const activeVideo = videoList[selectedVideoIdx] ?? videoList[0] ?? video;
+  const activeVideoKey = activeVideo.url ?? `name:${activeVideo.name}:${selectedVideoIdx}`;
   const [picked, setPicked] = useState(0);
   const [draft, setDraft] = useState<WorkshopDraft | null>(null);
   const storedDraft = useRef<WorkshopDraft | null>(null);
-  const keepDraft = (next: WorkshopDraft) => {
-    storedDraft.current = next;
-    setDraft(next);
+  const draftsByVideo = useRef<Record<string, WorkshopDraft>>({});
+  const startedKeys = useRef<Set<string>>(new Set());
+  const resolvedUrlsByVideo = useRef<Record<string, string | null>>({});
+  const activeVideoKeyRef = useRef(activeVideoKey);
+  activeVideoKeyRef.current = activeVideoKey;
+  const keepDraft = (next: WorkshopDraft, forKey: string = activeVideoKeyRef.current) => {
+    draftsByVideo.current[forKey] = next;
+    if (forKey === activeVideoKeyRef.current) {
+      storedDraft.current = next;
+      setDraft(next);
+    }
   };
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const canBuild = allowBuild ?? !isVideoAnalysisOnlyRequest(request);
   const [finishedUrl, setFinishedUrl] = useState<string | null>(null);
   const [readyOutputId, setReadyOutputId] = useState<string | undefined>(undefined);
   const [readyScheduledFor, setReadyScheduledFor] = useState<string | null>(null);
@@ -516,27 +536,67 @@ export function OkiPodlozhkaFlow({
       }
     };
   }, [conversationId]);
-  const started = useRef(false);
+  const modeRef = useRef<HookMode>(mode);
+  modeRef.current = mode;
   const text = hooks[picked] ?? hooks[0]!;
 
+  // Инициализация выбранного видео: привязываем к activeVideoKey, НЕ к mode/picked,
+  // чтобы переключение «Простой / Сценарный» никогда не меняло выбранный видеоряд.
   useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-    const a = apiRef.current;
-    void a.resolveUrl(video.url).then(setVideoUrl).catch(() => setVideoUrl(null));
-    const chatPath = video.url?.startsWith(STORAGE_REF_PREFIX)
-      ? video.url.slice(STORAGE_REF_PREFIX.length)
+    const key = activeVideoKey;
+    const target = activeVideo;
+    setError("");
+    if (key in resolvedUrlsByVideo.current) {
+      setVideoUrl(resolvedUrlsByVideo.current[key] ?? null);
+    } else {
+      setVideoUrl(null);
+      void apiRef.current
+        .resolveUrl(target.url)
+        .then((resolved) => {
+          resolvedUrlsByVideo.current[key] = resolved;
+          if (activeVideoKeyRef.current === key) setVideoUrl(resolved);
+        })
+        .catch(() => {
+          resolvedUrlsByVideo.current[key] = null;
+          if (activeVideoKeyRef.current === key) setVideoUrl(null);
+        });
+    }
+    const existingDraft = draftsByVideo.current[key];
+    if (existingDraft) {
+      storedDraft.current = existingDraft;
+      setDraft(existingDraft);
+      return;
+    }
+    storedDraft.current = null;
+    setDraft(null);
+    if (startedKeys.current.has(key)) return;
+    const chatPath = target.url?.startsWith(STORAGE_REF_PREFIX)
+      ? target.url.slice(STORAGE_REF_PREFIX.length)
       : "";
     if (!chatPath) {
       setError("Не получилось взять видео. Загрузи его ещё раз через «+».");
       return;
     }
-    const first = stubHookSuggestions(hookTopic(request), detectHookMode(request))[0]!;
-    void a
-      .start({ chatPath, name: video.name, hookText: first, style: detectHookMode(request) })
-      .then((res) => (res.ok ? keepDraft(res.draft) : setError(res.error)))
-      .catch(() => setError("Не удалось создать проект. Попробуй ещё раз."));
-  }, [video.url, video.name, request]);
+    startedKeys.current.add(key);
+    const currentMode = modeRef.current;
+    const first = stubHookSuggestions(hookTopic(request), currentMode)[0]!;
+    void apiRef.current
+      .start({ chatPath, name: target.name, hookText: first, style: currentMode })
+      .then((res) => {
+        if (res.ok) {
+          draftsByVideo.current[key] = res.draft;
+          if (activeVideoKeyRef.current === key) {
+            storedDraft.current = res.draft;
+            setDraft(res.draft);
+          }
+        } else if (activeVideoKeyRef.current === key) {
+          setError(res.error);
+        }
+      })
+      .catch(() => {
+        if (activeVideoKeyRef.current === key) setError("Не удалось создать проект. Попробуй ещё раз.");
+      });
+  }, [activeVideoKey, activeVideo.url, activeVideo.name, request]);
 
   const editError = lang === "en" ? "Couldn’t save the hook. Try again." : "Не удалось сохранить хук. Попробуй ещё раз.";
   const enqueueEdit = (work: () => Promise<void>) => {
@@ -549,10 +609,12 @@ export function OkiPodlozhkaFlow({
     setMode(next);
     setPicked(0);
     const nextText = stubHookSuggestions(topic, next)[0]!;
-    if (draft) enqueueEdit(async () => {
-      const result = await apiRef.current.setMode({ id: draft.id, style: next, hookText: nextText });
+    const currentDraft = storedDraft.current ?? draft;
+    const keyAtCall = activeVideoKeyRef.current;
+    if (currentDraft) enqueueEdit(async () => {
+      const result = await apiRef.current.setMode({ id: currentDraft.id, style: next, hookText: nextText });
       if (!result.ok) throw new Error(editError);
-      keepDraft(result.draft);
+      keepDraft(result.draft, keyAtCall);
     });
   };
   const pick = (i: number) => {
@@ -717,18 +779,51 @@ export function OkiPodlozhkaFlow({
       <div
         className="flex min-w-0 items-center gap-3 rounded-2xl bg-muted p-2.5"
         data-testid="oki-podlozhka-video"
+        data-video-name={activeVideo.name}
       >
         <span className="flex aspect-[9/16] w-10 shrink-0 items-center justify-center overflow-hidden rounded-md bg-[#1f1f1f]">
           <Film className="size-4 text-muted-foreground" aria-hidden="true" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold">{video.name}</span>
+          <span className="block truncate text-sm font-semibold">{activeVideo.name}</span>
           <span className="block text-xs text-muted-foreground">
             {draft ? "Подложка в проекте - он уже есть в «Контент-заводе»" : error ? "Видео не взято" : "Сохраняю подложку…"}
           </span>
         </span>
         {draft && <Check className="size-4 shrink-0" aria-hidden="true" />}
       </div>
+
+      {videoList.length > 1 && (
+        <div
+          className="flex min-w-0 flex-wrap gap-1.5"
+          role="radiogroup"
+          aria-label={lang === "en" ? "Choose video" : "Выбор видео"}
+          data-testid="oki-podlozhka-video-picker"
+        >
+          {videoList.map((item, idx) => {
+            const active = idx === selectedVideoIdx;
+            return (
+              <button
+                key={item.url ?? `${item.name}-${idx}`}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                disabled={locked}
+                onClick={() => setSelectedVideoIdx(idx)}
+                data-testid={`oki-podlozhka-video-pick-${idx}`}
+                className={cn(
+                  "min-h-9 rounded-full border px-3 text-xs font-medium transition-colors disabled:opacity-50",
+                  active
+                    ? "border-foreground bg-foreground text-background"
+                    : "border-border bg-muted text-foreground hover:bg-muted/80",
+                )}
+              >
+                {lang === "en" ? `Video ${idx + 1}` : `Видео ${idx + 1}`}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {mode === "scenario" && onOpenDraft && (stage === "draft" || stage === "error") && (
         <div className="min-w-0 space-y-2 rounded-2xl bg-muted p-3">
@@ -834,7 +929,7 @@ export function OkiPodlozhkaFlow({
             </>
           )}
         </div>
-      ) : (
+      ) : canBuild ? (
         <div className="flex min-w-0 flex-wrap gap-2">
           <button
             type="button"
@@ -847,7 +942,7 @@ export function OkiPodlozhkaFlow({
           </button>
           {/* Pre-build: stay in OKI chat, never jump out to the empty Production screen. */}
         </div>
-      )}
+      ) : null}
       {error && (
         <p role="alert" className="text-sm text-destructive" data-testid="oki-podlozhka-error">
           {error}

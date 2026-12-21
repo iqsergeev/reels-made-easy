@@ -376,45 +376,75 @@ async function answerHelpPaid(
       return { ok: true, intent: "help", answer: { kind: "text", text } };
     }
     try {
-      // Картинки из вложений: читаем свои файлы из приватного бакета и отдаём модели как изображения (только после проверки подписки выше).
-      const chatImages = await import("./chat-image-input.server");
-      const prepared = chatImages.prepareChatQuestion(data.question);
+      // Картинки и видео из вложений: читаем свои файлы из приватного бакета и отдаём модели как изображения/кадры (только после проверки доступа выше).
+      const [chatImages, chatVideos, videoAnalysis] = await Promise.all([
+        import("./chat-image-input.server"),
+        import("./chat-video-input.server"),
+        import("./oki-video-analysis"),
+      ]);
+      const lang = helpLang(data);
+      const preparedVideos = chatVideos.prepareChatVideos(data.question);
+      const prepared = chatImages.prepareChatQuestion(preparedVideos.text);
       const images = prepared.imageCount ? await chatImages.loadChatImages(context.userId, prepared.imagePaths) : [];
+      const loadedVideos = preparedVideos.videoCount
+        ? await chatVideos.loadChatVideoFrames(context.userId, preparedVideos.videos, { imageOffset: images.length })
+        : { frames: [], summaries: [] };
+      const allImages = [...images, ...loadedVideos.frames];
+      const hasVideos = preparedVideos.videoCount > 0;
       const stateText = [facts ? stateLine(facts) : "", sales.salesStateLine(salesCtx)].filter(Boolean).join(". ") || null;
       const ideaFacts =
-        !scenarioCard && isReelIdeasRequest(data.question)
+        !scenarioCard && !hasVideos && isReelIdeasRequest(data.question)
           ? await (await import("./oki-reel-ideas.server")).loadReelIdeaFacts(context.userId)
           : null;
-      const topicRule = activeTopicPromptBlock(data.context.history, helpLang(data));
+      const topicRule = activeTopicPromptBlock(data.context.history, lang);
+      const videoRule = hasVideos
+        ? videoAnalysis.okiVideoAnalysisPromptRule(
+            preparedVideos.videoCount,
+            videoAnalysis.isVideoAnalysisOnlyRequest(preparedVideos.text),
+            lang,
+          )
+        : null;
       const baseRule = scenarioCard
-        ? scenarioBriefPromptRule(scenarioCard, helpLang(data))
+        ? scenarioBriefPromptRule(scenarioCard, lang)
         : ideaFacts
-          ? reelIdeasPromptRule(ideaFacts, helpLang(data))
+          ? reelIdeasPromptRule(ideaFacts, lang)
           : null;
       // Ссылка на Reels: настоящий разбор ролика в контекст модели (сбой - без контекста, чат не падает).
-      const reelRule = await (await import("./oki-reel-link-context")).reelLinkContext(context.userId, data.question, helpLang(data));
-      const accountsRule = await connectedAccountsRule(context.userId, data.question, helpLang(data));
-      const extraRule = [baseRule, reelRule, topicRule, accountsRule].filter(Boolean).join("\n") || null;
+      const reelRule = await (await import("./oki-reel-link-context")).reelLinkContext(context.userId, data.question, lang);
+      const accountsRule = await connectedAccountsRule(context.userId, data.question, lang);
+      const extraRule = [baseRule, videoRule, reelRule, topicRule, accountsRule].filter(Boolean).join("\n") || null;
       const ask = (question: string, imgs: string[]) =>
         classifyHelpWithRetry(
           () =>
             withTimeout(
-              classifyHelp(question, data.context as HelpContext, stateText, data.model, context.userId, memory, imgs, helpLang(data), extraRule),
-              imgs.length ? CLASSIFY_TIMEOUT_MS + 15_000 : CLASSIFY_TIMEOUT_MS,
+              classifyHelp(question, data.context as HelpContext, stateText, data.model, context.userId, memory, imgs, lang, extraRule),
+              hasVideos ? CLASSIFY_TIMEOUT_MS + 25_000 : imgs.length ? CLASSIFY_TIMEOUT_MS + 15_000 : CLASSIFY_TIMEOUT_MS,
             ),
         );
-      if (!prepared.imageCount) {
+      if (!prepared.imageCount && !hasVideos) {
         classified = await ask(data.question, []);
       } else {
+        const textWithImages = prepared.imageCount ? chatImages.questionWithImages(prepared, images.length) : prepared.text;
+        const promptQuestion = hasVideos
+          ? chatVideos.questionWithVideos(textWithImages, preparedVideos, loadedVideos, lang)
+          : textWithImages;
         try {
-          classified = await ask(chatImages.questionWithImages(prepared, images.length), images);
+          classified = await ask(promptQuestion, allImages);
         } catch (e) {
-          // Провайдер не принял картинку (формат, размер): отвечаем по тексту и честно говорим, что картинку прочитать не вышло.
+          // Провайдер не принял картинку/кадр (формат, размер): отвечаем по тексту и честно говорим, что медиа прочитать не вышло.
           const { XaiHttpError } = await import("./ai-client.server");
           const { OpenAiHttpError } = await import("./openai-client.server");
           const isHttp400 = (e instanceof XaiHttpError || e instanceof OpenAiHttpError) && e.status === 400;
-          if (!images.length || !isHttp400) throw e;
-          classified = await ask(chatImages.questionWithImages(prepared, 0), []);
+          if (!allImages.length || !isHttp400) throw e;
+          const fallbackImagesText = prepared.imageCount ? chatImages.questionWithImages(prepared, 0) : prepared.text;
+          const fallbackVideosLoaded = {
+            frames: [],
+            summaries: loadedVideos.summaries.map((s) => ({ ...s, frameStart: null, frameEnd: null, frameCount: 0 })),
+          };
+          const fallbackQuestion = hasVideos
+            ? chatVideos.questionWithVideos(fallbackImagesText, preparedVideos, fallbackVideosLoaded, lang)
+            : fallbackImagesText;
+          classified = await ask(fallbackQuestion, []);
         }
       }
     } catch (e) {
@@ -427,11 +457,12 @@ async function answerHelpPaid(
       return { ok: true, intent: "help", answer: helpRetryAnswer(helpLang(data)) };
     }
     // Хуки и ролики делаются в «Цехе»: чат - помощник, сам ничего не собирает.
-    if (!scenarioCard && classified.intent === "hooks") {
+    const hasVideoAttachment = /\[video\]:\s*storage:\/\/chat-attachments\//i.test(data.question);
+    if (!scenarioCard && !hasVideoAttachment && classified.intent === "hooks") {
       const lang = helpLang(data);
       return { ok: true, intent: "help", answer: await chatHooksAnswer(context.userId, lang) };
     }
-    if (classified.intent === "help" || scenarioCard) {
+    if (classified.intent === "help" || scenarioCard || hasVideoAttachment) {
       const raw =
         classified.answer || "Не до конца понял вопрос - сформулируй чуть конкретнее, например: «как загрузить подложки».";
       if (looksLikeUnpackGate(raw) || looksLikeGenericHelpMenu(raw)) {
