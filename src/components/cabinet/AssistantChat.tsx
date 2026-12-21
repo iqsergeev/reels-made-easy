@@ -57,6 +57,7 @@ import {
   type OkiNextChip,
 } from "@/lib/oki-next-steps";
 import { OkiNextStepChips } from "./OkiNextStepChips";
+import { OkiCopyButton } from "./OkiCopyButton";
 import { okiTextSmallTalk } from "@/lib/oki-text-small-talk";
 import type { ChatSectionId } from "@/lib/cabinet-chat-links";
 import { ChatSectionText } from "./ChatSectionText";
@@ -222,6 +223,8 @@ function BotBubble({
   replyTurnId,
   onTypeProgress,
   onTypeDone,
+  copyText,
+  copyLang,
 }: {
   children: React.ReactNode;
   speech?: string;
@@ -231,14 +234,20 @@ function BotBubble({
   replyTurnId?: string;
   onTypeProgress?: (caret: HTMLElement | null) => void;
   onTypeDone?: () => void;
+  copyText?: string;
+  copyLang?: "ru" | "en";
 }) {
-  return (
+  const [typing, setTyping] = useState(Boolean(typed));
+  const bubble = (
     <div className="flex min-w-0 items-end justify-start gap-1" data-oki-reply-turn={replyTurnId}>
       <div className={BOT_CARD}>
         {typed ? (
           <OkiTypewriter
             {...(onTypeProgress ? { onProgress: onTypeProgress } : {})}
-            {...(onTypeDone ? { onDone: onTypeDone } : {})}
+            onDone={() => {
+              setTyping(false);
+              onTypeDone?.();
+            }}
           >
             {children}
           </OkiTypewriter>
@@ -249,6 +258,15 @@ function BotBubble({
       {OKI_CHAT_VOICE_UI && speech ? (
         <OkiSpeakButton text={speech} {...(autoPlayToken ? { autoPlayToken } : {})} />
       ) : null}
+    </div>
+  );
+  if (!copyText || (typed && typing)) return bubble;
+  return (
+    <div className="min-w-0">
+      {bubble}
+      <div className="-mt-0.5 flex pl-3">
+        <OkiCopyButton text={copyText} lang={copyLang ?? "ru"} />
+      </div>
     </div>
   );
 }
@@ -2539,6 +2557,8 @@ export function AssistantChat({
                           replyTurnId={turn.id}
                           onTypeProgress={(caret) => handleTypewriterProgress(turn.id, caret)}
                           onTypeDone={() => handleTypewriterDone(turn.id)}
+                          copyText={turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text}
+                          copyLang={lang === "en" ? "en" : "ru"}
                         >
                           <ChatSectionText
                             text={
