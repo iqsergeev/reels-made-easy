@@ -9,9 +9,11 @@ vi.mock("@tanstack/react-start", async (importOriginal) => {
 
 const getMemoryPortrait = vi.fn();
 const saveMemoryPortrait = vi.fn();
+const pullBaseExpertiseToAccount = vi.fn();
 vi.mock("@/lib/author-unpack.functions", () => ({
   getMemoryPortrait: (...a: unknown[]) => getMemoryPortrait(...a),
   saveMemoryPortrait: (...a: unknown[]) => saveMemoryPortrait(...a),
+  pullBaseExpertiseToAccount: (...a: unknown[]) => pullBaseExpertiseToAccount(...a),
 }));
 
 afterEach(() => {

@@ -3860,10 +3860,24 @@ function CabinetPage() {
                           plan={plan === "active" ? "active" : "demo"}
                           admin={Boolean(shown.admin)}
                           demoRemaining={plan === "active" || shown.admin ? undefined : demoRemaining}
-                          socialAccounts={socialAccounts}
+                          socialAccounts={[
+                            ...socialAccounts,
+                            ...(facebook
+                              ? [{ id: "facebook-page", platform: "facebook" as const, username: facebook.pageName }]
+                              : []),
+                          ]}
                           facebookPageName={facebook?.pageName ?? null}
                           autopostActive={autopostActive}
                           onConnectSocial={chatConnectSocial}
+                          onConnectPlatform={(platform) => {
+                            const another = platform !== "facebook" && socialAccounts.some((a) => a.platform === platform);
+                            void connectNetwork(
+                              platform,
+                              "profile",
+                              platform === "facebook" ? "facebook" : "instagram",
+                              another,
+                            );
+                          }}
                           subscriptionExpiresAt={subscriptionExpiresAt}
                         /></Suspense>
                       )}
@@ -3952,6 +3966,12 @@ function CabinetPage() {
                         <Suspense fallback={<SectionLoading />}>
                           <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
                             <AuthorUnpack
+                          socialAccounts={[
+                            ...socialAccounts,
+                            ...(facebook
+                              ? [{ id: "facebook-page", platform: "facebook" as const, username: facebook.pageName }]
+                              : []),
+                          ]}
                           onOpenStudio={() => openSection("start")}
                           onOpenSubscription={openSubscription}
                           onBriefSaved={(card) =>

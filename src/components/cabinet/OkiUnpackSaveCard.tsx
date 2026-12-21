@@ -57,10 +57,12 @@ const secondaryBtn =
 export function OkiUnpackSaveCard({
   replyText,
   lang = "ru",
+  accountId = null,
   onOpenKnowledgeBase,
 }: {
   replyText: string;
   lang?: "ru" | "en";
+  accountId?: string | null | undefined;
   onOpenKnowledgeBase?: (() => void) | undefined;
 }) {
   const t = lang === "en" ? EN : RU;
@@ -93,6 +95,7 @@ export function OkiUnpackSaveCard({
       const res = await saveFn({
         data: {
           ...fields,
+          ...(accountId ? { accountId } : {}),
           lang,
         },
       });

@@ -16,7 +16,7 @@ type AskArgs = {
     section: string;
     calendarDay?: string | null;
     /** Активный аккаунт в контексте «Чата» (null - «Без аккаунта»). */
-    chatAccount?: { platform: string; username: string } | null;
+    chatAccount?: { id?: string; platform: string; username: string } | null;
     lang?: "ru" | "en";
     history?: { role: "user" | "assistant"; text: string }[];
   };
