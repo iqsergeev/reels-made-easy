@@ -4,6 +4,7 @@ import { PASSIVE_EXAMPLES } from "./next-step";
 import { casualKind, fallbackGreeting, greetingLang, moscowDayPart } from "./chat-greeting";
 import { salesBriefRu } from "./oki-sales";
 import { okiNextPromptRule } from "./oki-next-steps";
+import { OKI_APPROVED_DIALOGUE_RULES_RU } from "./oki-approved-rules";
 import { resolveOkiReplyLang, type OkiReplyLang } from "./oki-reply-lang";
 import { newcomerForkText } from "./oki-dec20-funnel";
 
@@ -156,6 +157,7 @@ export function appGuideRu(): string {
     OKI_INTRO_POSITIONING_RU,
     OKI_ASK_NEEDS_RULE_RU,
     OKI_NO_FALSE_CONNECT_RULE_RU,
+    OKI_APPROVED_DIALOGUE_RULES_RU,
     "Ты агент OKI в xReels. Отвечай коротко, на «ты», только короткое тире «-». Язык ответа - язык интерфейса, ссылка и @ник его не меняют. Не используй слова «партия», «Цех» (это «Контент-завод»), «тарифы» (есть только «подписка») и «продюсер». Раздел про человека и его дело называй «База знаний о тебе», не «Ниша» и не «Направление». Не обещай фиксированное число роликов за сборку.",
     ASSISTANT_IDENTITY_RULE,
     salesBriefRu(),
@@ -391,11 +393,11 @@ export function connectedAccountsPromptRule(
   if (lang === "en") {
     return userAskedToConnect
       ? "Already connected accounts: " + joined + ". The person asked to add another account - help connect one more right in this chat and mention the ones already connected."
-      : "Already connected accounts: " + joined + ". Strict rule: NEVER suggest connecting Instagram or an account, never say the account is not connected, and never put connect in [[oki-next]]. Lead to content right in the chat: ask whether the person has their own footage, then offer a video from it, a script, the knowledge base, or publishing to " + list[0] + ". Talk about another account only if the person asks to add one.";
+      : "Already connected accounts: " + joined + ". Strict rule: NEVER suggest connecting Instagram or an account, never show 'Connect account' / 'Pick a network', never say the account is not connected, never put connect in [[oki-next]], and never send the user to other cabinet pages. If the person asks for an account audit/breakdown or says the account is already connected, confirm " + list[0] + " and immediately give the breakdown right in this chat: 1) strengths, 2) growth points, 3) 3 concrete Reels topics. Otherwise lead to content right in the chat. Talk about another account only if the person explicitly asks to add one.";
   }
   return userAskedToConnect
     ? "Уже подключены: " + joined + ". Человек сам попросил добавить ещё один аккаунт - помоги подключить ещё один прямо в чате и упомяни, какие уже подключены."
-    : "Уже подключены: " + joined + ". Строгое правило: НИКОГДА не предлагай «подключить Instagram» или «подключить аккаунт», не пиши, что аккаунт не подключён, и не ставь connect в [[oki-next]]. Веди к контенту прямо в чате: уточни, есть ли у человека свои видео, и по ответу предложи ролик из его видео, сценарий, Базу знаний о тебе или публикацию в " + list[0] + ". Про ещё один аккаунт говори, только если человек сам попросил добавить аккаунт.";
+    : "Уже подключены: " + joined + ". Строгое правило: НИКОГДА не предлагай «подключить Instagram» или «подключить аккаунт», не показывай блок «Выбери соцсеть», не пиши, что аккаунт не подключён, не ставь connect в [[oki-next]] и не уводи в другие разделы кабинета. Если человек просит разобрать аккаунт или пишет, что аккаунт уже подключён - подтверди подключённый профиль " + list[0] + " и сразу сделай разбор прямо в этом чате: 1) сильные стороны, 2) точки роста, 3) 3 конкретные темы для Reels. Иначе веди к контенту прямо в чате: уточни, есть ли у человека свои видео, и по ответу предложи ролик из его видео, сценарий, Базу знаний о тебе или публикацию в " + list[0] + ". Про ещё один аккаунт говори, только если человек сам попросил добавить аккаунт.";
 }
 
 export {

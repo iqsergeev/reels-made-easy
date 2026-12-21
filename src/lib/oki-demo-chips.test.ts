@@ -47,7 +47,8 @@ describe("OKI section names", () => {
       expect(okiChipGuideAnswer("Создать видео нейросетями", null, "ru", paid)?.text).toBe(t);
     }
     expect(neuralVideoGuide("ru", false)).toMatch(/подписк/);
-    expect(neuralVideoGuide("ru", true)).toMatch(/Контент-завод/);
+    expect(neuralVideoGuide("ru", true)).toMatch(/прямо здесь в чате/);
+    expect(neuralVideoGuide("ru", true)).not.toMatch(/Контент-завод|cabinet:studio/);
     expect(fallbackHelpText("Создать видео нейросетями", "ru")).not.toMatch(/MCP|Производств/);
   });
 });
