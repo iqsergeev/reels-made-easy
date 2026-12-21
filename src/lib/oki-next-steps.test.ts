@@ -136,8 +136,8 @@ describe("кнопки макета чата OKI", () => {
     expect(start.length).toBeLessThanOrEqual(4);
     expect(start.map((c) => c.id)).toContain("connect");
     expect(okiChatSuggestionChips("ru", "Сделай рилс").map((c) => c.id)).not.toContain("mediaplan");
-    expect(okiChatSuggestionChips("ru", "Придумать Reels").map((c) => c.id)).not.toContain("ideas");
-    expect(okiChatSuggestionChips("ru", "Вложение: clip.mp4 [video]").map((c) => c.id)).toContain("mediaplan");
+    expect(okiChatSuggestionChips("ru", "Придумать Reels")).toEqual([]);
+    expect(okiChatSuggestionChips("ru", "Вложение: clip.mp4 [video]")).toEqual([]);
   });
 });
 

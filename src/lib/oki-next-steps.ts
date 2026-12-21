@@ -91,13 +91,23 @@ export type OkiChatChipContext = {
   hasInstagram?: boolean | undefined;
   paid?: boolean | undefined;
   hasKnowledge?: boolean | undefined;
+  /** Человек уже выбрал действие в одном из недавних сообщений: ведём до конца, без общих чипов. */
+  actionInProgress?: boolean | undefined;
 };
+
+/** Сообщение человека - выбор действия (чип, интент или прикреплённое видео). */
+export function isOkiActionChoice(text: string | undefined): boolean {
+  if (!text) return false;
+  return detectOkiNextFromUser(text) !== null || chatMessageHasVideo(text);
+}
 
 /** Кнопки под ответом OKI: по теме реплики, без повтора только что запрошенного действия. «Поставить в медиаплан» - только если в сообщении было видео. */
 export function okiChatSuggestionChips(lang: OkiNextLang, lastUser?: string, extra?: OkiChatChipContext): OkiNextChip[] {
   // Под хуками, выбором действия, ошибкой/повтором, экраном подписки, прямым вопросом и готовым результатом сценария общие чипы не дублируем.
   if (shouldSuppressOkiChips(extra)) return [];
   if (lastUser && isScenarioAnswersBrief(lastUser)) return [];
+  // Человек выбрал действие - ведём его до конца этого действия, общие подсказки не показываем.
+  if (extra?.actionInProgress || isOkiActionChoice(lastUser)) return [];
   const hasVideo = Boolean(lastUser && chatMessageHasVideo(lastUser));
   const ctx: OkiNextContext = {
     lang,
@@ -385,7 +395,7 @@ export function okiChipGuideAnswer(
 
 /** Короткая добавка к системному промпту: проактивность и метка шагов. */
 export function okiNextPromptRule(): string {
-  return "Веди сам как напарник: делай работу за человека («Давай я сам соберу...», «Могу прямо сейчас...»), без сухого домашнего задания. В конце ответа добавь строку [[oki-next:id,id]] с 2-4 id: connect, audit, neural, images, carousel, backing, unpack, mediaplan, variant. Без подписки - только backing, connect, ideas, variant. Не повторяй только что запрошенное действие. Эту строку человеку не объясняй.";
+  return "Веди сам как напарник: делай работу за человека («Давай я сам соберу...», «Могу прямо сейчас...»), без сухого домашнего задания. В конце ответа добавь строку [[oki-next:id,id]] с 2-4 id: connect, audit, neural, images, carousel, backing, unpack, mediaplan, variant. Без подписки - только backing, connect, ideas, variant. Не повторяй только что запрошенное действие. Если человек уже выбрал действие (чип, сценарий, прикрепил видео, написал «Сделать видео с подложкой», «Подключить аккаунт» и т.п.) - не добавляй строку [[oki-next]] и не предлагай другие действия: веди его по шагам до конца выбранного действия. Эту строку человеку не объясняй.";
 }
 
 function shouldSuppressOkiChips(extra?: OkiChatChipContext): boolean {
