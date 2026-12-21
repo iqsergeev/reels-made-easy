@@ -3016,32 +3016,32 @@ export function AssistantChat({
                             });
                           }
                         }}
-                        onOpenWorkshop={() => onOpenSection?.("studio")}
                         onOpenMediaPlan={onOpenCalendarDay ?? (onOpenSection ? () => onOpenSection("mediaplan") : undefined)}
                         onSuggestPrompt={(prompt) => send(prompt)}
                         chatBusy={busy}
-                        onPersist={podlozhka[turn.id]!.conversationId ? async (draftId) => {
-                          const local = podlozhka[turn.id];
-                          if (!local?.conversationId) return false;
+                        onPersist={podlozhka[turn.id]!.conversationId ? (() => {
+                          const persistedConvId = podlozhka[turn.id]!.conversationId!;
+                          const persistedReq = podlozhka[turn.id]!.request.slice(0, 500) || (lang === "en" ? "Reel video" : "Видео для ролика");
+                          return async (draftId: string) => {
                           const data = {
-                            conversationId: local.conversationId,
+                            conversationId: persistedConvId,
                             draftId,
                             id: turn.id,
                             at: turn.at,
-                            user: local.request.slice(0, 500) || (lang === "en" ? "Reel video" : "Видео для ролика"),
+                            user: persistedReq,
                           };
                           const res = podlozhkaApi?.saveTurn
                             ? await podlozhkaApi.saveTurn(data)
                             : await saveOkiWorkshopTurn({ data });
                           return res.ok;
-                        } : undefined}
+                          };
+                        })() : undefined}
                         api={podlozhkaApi}
                       />
                     ) : turn.workshopDraftId ? (
                       <OkiRestoredPodlozhka
                         draftId={turn.workshopDraftId}
                         topic={hookTopic(turn.user)}
-                        onOpenWorkshop={() => onOpenSection?.("studio")}
                         onOpenMediaPlan={onOpenCalendarDay ?? (onOpenSection ? () => onOpenSection("mediaplan") : undefined)}
                         onSuggestPrompt={(prompt) => send(prompt)}
                         chatBusy={busy}

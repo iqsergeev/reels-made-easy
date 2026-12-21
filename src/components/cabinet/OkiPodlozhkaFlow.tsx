@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { CalendarPlus, Check, Film, LoaderCircle } from "lucide-react";
+import { CalendarPlus, Check, Download, Film, LoaderCircle, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLang } from "@/lib/i18n";
 import { formatSlotStamp, moscowDateKey } from "@/lib/calendar-slots";
@@ -154,6 +154,19 @@ function ReadyPlayback({ url, lang }: { url: string; lang: string }) {
         className="aspect-[9/16] w-full max-w-[240px] rounded-2xl bg-black object-contain"
         data-testid="oki-podlozhka-playback"
       />
+      <div className="flex min-w-0 flex-wrap gap-2">
+        <a
+          href={url}
+          download
+          target="_blank"
+          rel="noopener noreferrer"
+          className={readySecondaryBtn}
+          data-testid="oki-podlozhka-download"
+        >
+          <Download className="size-4 shrink-0" aria-hidden="true" />
+          {lang === "en" ? "Download reel" : "Скачать ролик"}
+        </a>
+      </div>
     </>
   );
 }
@@ -174,7 +187,7 @@ function ReadyReelNextSteps({
   hookText,
   planToMediaPlan,
   onOpenMediaPlan,
-  onOpenWorkshop,
+  onOpenWorkshop: _onOpenWorkshop,
   onSuggestPrompt,
   chatBusy,
 }: {
@@ -289,16 +302,7 @@ function ReadyReelNextSteps({
           </button>
         ) : null}
 
-        {onOpenWorkshop && (
-          <button
-            type="button"
-            onClick={onOpenWorkshop}
-            className={readySecondaryBtn}
-            data-testid="oki-podlozhka-open-workshop"
-          >
-            {uiLang === "en" ? "Open in Production" : "Открыть в «Контент-заводе»"}
-          </button>
-        )}
+
       </div>
 
       {planError && (
@@ -340,15 +344,24 @@ function ReadyReelNextSteps({
   );
 }
 
-/** История читает результат из того же проекта. Нет загрузки подложки, создания проекта или повторной сборки. */
+type RestoredState =
+  | { phase: "checking" }
+  | { phase: "building"; timedOut: boolean }
+  | { phase: "ready"; url: string; outputId?: string; scheduledFor?: string | null }
+  | { phase: "draft" }
+  | { phase: "failed" }
+  | { phase: "unavailable" };
+
+/** История читает результат из того же проекта прямо в чате OKI без увода на другие вкладки. */
 export function OkiRestoredPodlozhka({
   draftId,
   topic,
-  onOpenWorkshop,
-  onOpenDraft,
+  onOpenWorkshop: _onOpenWorkshop,
+  onOpenDraft: _onOpenDraft,
   onOpenMediaPlan,
   onSuggestPrompt,
   chatBusy,
+  pollIntervalMs = 4000,
   api: injected,
 }: {
   draftId: string;
@@ -358,13 +371,27 @@ export function OkiRestoredPodlozhka({
   onOpenMediaPlan?: ((day: string | null) => void) | undefined;
   onSuggestPrompt?: ((prompt: string) => void) | undefined;
   chatBusy?: boolean | undefined;
+  pollIntervalMs?: number | undefined;
   api?: PodlozhkaApi | undefined;
 }) {
   const { lang } = useLang();
+  const uiLang: "ru" | "en" = lang === "en" ? "en" : "ru";
   const fallback = useDefaultApi();
   const apiRef = useRef(injected ?? fallback);
   apiRef.current = injected ?? fallback;
-  const [result, setResult] = useState<WorkshopPlayback>({ state: "pending" });
+  const alive = useRef(false);
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; };
+  }, []);
+
+  const [state, setState] = useState<RestoredState>({ phase: "checking" });
+  const [pollRun, setPollRun] = useState(0);
+  const [progress, setProgress] = useState(25);
+  const [startingBuild, setStartingBuild] = useState(false);
+  const [buildError, setBuildError] = useState("");
+  const buildLockRef = useRef(false);
+
   useEffect(() => {
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
@@ -375,15 +402,36 @@ export function OkiRestoredPodlozhka({
       try {
         next = await playback?.(draftId);
       } catch {
-        // Недоступное соединение не считаем потерей проекта.
+        // Временный сбой сети не считаем потерей проекта.
       }
       if (stopped) return;
-      if (next?.state === "ready" || next?.state === "failed" || next?.state === "draft") {
-        setResult(next);
-      } else if (!playback || ++attempts >= 45 || (next?.state === "unavailable" && attempts >= 2)) {
-        setResult({ state: "unavailable" });
+      if (next?.state === "ready") {
+        setState({
+          phase: "ready",
+          url: next.url,
+          ...(next.outputId ? { outputId: next.outputId } : {}),
+          scheduledFor: next.scheduledFor ?? null,
+        });
+        if (next.outputId) {
+          void apiRef.current.approveOutput?.(next.outputId).then(() => {
+            if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("xreels:content-changed"));
+          }).catch(() => undefined);
+        }
+      } else if (next?.state === "draft") {
+        setState({ phase: "draft" });
+      } else if (next?.state === "failed") {
+        setState({ phase: "failed" });
+      } else if (next?.state === "pending") {
+        if (++attempts >= 45) {
+          setState({ phase: "building", timedOut: true });
+        } else {
+          setState({ phase: "building", timedOut: false });
+          timer = setTimeout(poll, pollIntervalMs);
+        }
+      } else if (!playback || ++attempts >= 2) {
+        setState({ phase: "unavailable" });
       } else {
-        timer = setTimeout(poll, 4000);
+        timer = setTimeout(poll, pollIntervalMs);
       }
     }
     void poll();
@@ -391,49 +439,184 @@ export function OkiRestoredPodlozhka({
       stopped = true;
       clearTimeout(timer);
     };
-  }, [draftId]);
+  }, [draftId, pollRun, pollIntervalMs]);
+
+  useEffect(() => {
+    if (state.phase === "ready") { setProgress(100); return; }
+    if (state.phase !== "building" || state.timedOut) return;
+    const id = setInterval(() => {
+      setProgress((p) => (p >= 92 ? 92 : Math.min(92, p + Math.max(0.5, (92 - p) / 28))));
+    }, 700);
+    return () => clearInterval(id);
+  }, [state]);
+
+  const refreshStatus = () => {
+    setBuildError("");
+    setState({ phase: "checking" });
+    setPollRun((n) => n + 1);
+  };
+
+  const startOrRetryBuild = async () => {
+    if (buildLockRef.current) return;
+    buildLockRef.current = true;
+    setStartingBuild(true);
+    setBuildError("");
+    try {
+      const res = await apiRef.current.build({ id: draftId, lang: uiLang });
+      if (!alive.current) return;
+      if (res.ok) {
+        setProgress(25);
+        setState({ phase: "building", timedOut: false });
+        setPollRun((n) => n + 1);
+      } else {
+        setBuildError(
+          res.error ||
+            (uiLang === "en" ? "Couldn't start rendering. Try again." : "Не удалось запустить сборку. Попробуй ещё раз."),
+        );
+      }
+    } catch {
+      if (alive.current) {
+        setBuildError(
+          uiLang === "en" ? "Couldn't start rendering. Try again." : "Не удалось запустить сборку. Попробуй ещё раз.",
+        );
+      }
+    } finally {
+      buildLockRef.current = false;
+      if (alive.current) setStartingBuild(false);
+    }
+  };
+
   return (
-    <div className="min-w-0 space-y-3 pl-10" data-testid="oki-podlozhka-restored" data-project={draftId}>
-      <div className="min-w-0 space-y-2" data-testid="oki-podlozhka-done" aria-live="polite">
-        {result.state === "ready" ? (
+    <div
+      className="min-w-0 space-y-3 pl-10"
+      data-testid="oki-podlozhka-restored"
+      data-project={draftId}
+      data-phase={state.phase}
+    >
+      <div className="min-w-0 space-y-2.5" data-testid="oki-podlozhka-done" aria-live="polite">
+        {state.phase === "ready" ? (
           <>
-            <ReadyPlayback url={result.url} lang={lang} />
+            <ReadyPlayback url={state.url} lang={lang} />
             <ReadyReelNextSteps
               lang={lang}
-              outputId={result.outputId}
-              initialScheduledFor={result.scheduledFor}
+              outputId={state.outputId}
+              initialScheduledFor={state.scheduledFor}
               hookText={topic}
               planToMediaPlan={apiRef.current.planToMediaPlan}
               onOpenMediaPlan={onOpenMediaPlan}
-              onOpenWorkshop={onOpenWorkshop}
               onSuggestPrompt={onSuggestPrompt}
               chatBusy={chatBusy}
             />
           </>
-        ) : (
+        ) : state.phase === "checking" ? (
+          <div className="flex items-center gap-2 text-[15px] text-foreground" data-testid="oki-podlozhka-checking">
+            <LoaderCircle className="size-4 shrink-0 animate-spin" aria-hidden="true" />
+            <span>{uiLang === "en" ? "Checking your reel..." : "Проверяю ролик..."}</span>
+          </div>
+        ) : state.phase === "building" ? (
           <>
-            <OkiLine>
-              {result.state === "pending"
-                ? lang === "en" ? "Checking your reel…" : "Проверяю ролик…"
-                : result.state === "draft"
-                  ? lang === "en" ? "The draft is saved in Production. It hasn’t been rendered yet." : "Черновик сохранён в «Контент-заводе». Ролик ещё не собран."
-                  : lang === "en" ? "I couldn’t open the reel here. Check it in Production." : "Не удалось открыть ролик в чате. Проверь его в «Контент-заводе»."}
+            {!state.timedOut && <PodlozhkaProgress lang={lang} progress={progress} />}
+            <OkiLine testId="oki-podlozhka-restored-status">
+              {state.timedOut
+                ? uiLang === "en"
+                  ? "Rendering is taking longer than usual. Tap Refresh status to check again right here."
+                  : "Сборка занимает больше обычного. Нажми «Обновить статус», чтобы проверить готовность прямо здесь."
+                : uiLang === "en"
+                  ? "Rendering your reel - it will appear right here as soon as it's ready."
+                  : "Собираю ролик - как только он будет готов, сразу появится прямо здесь."}
             </OkiLine>
-            {((result.state === "draft" || result.state === "failed") ? onOpenDraft : onOpenWorkshop) && (
+            <div className="flex min-w-0 flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => {
-                  if ((result.state === "draft" || result.state === "failed") && onOpenDraft) {
-                    onOpenDraft({ id: draftId, topic: "" });
-                  } else onOpenWorkshop?.();
-                }}
-                className="min-h-11 rounded-full border border-border px-4 text-sm font-medium"
-                data-testid="oki-podlozhka-open-workshop"
+                onClick={refreshStatus}
+                className={readySecondaryBtn}
+                data-testid="oki-podlozhka-refresh"
               >
-                {lang === "en" ? "Open in Production" : "Открыть в «Контент-заводе»"}
+                <RefreshCw className="size-4 shrink-0" aria-hidden="true" />
+                {uiLang === "en" ? "Refresh status" : "Обновить статус"}
               </button>
-            )}
+            </div>
           </>
+        ) : state.phase === "draft" ? (
+          <>
+            <OkiLine testId="oki-podlozhka-restored-status">
+              {uiLang === "en"
+                ? "The draft is saved, but rendering hasn't started yet."
+                : "Черновик сохранён, но сборка ролика ещё не запущена."}
+            </OkiLine>
+            <div className="flex min-w-0 flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={startingBuild}
+                aria-busy={startingBuild}
+                onClick={() => void startOrRetryBuild()}
+                className={readyPrimaryBtn}
+                data-testid="oki-podlozhka-build-restored"
+              >
+                {startingBuild && <LoaderCircle className="size-4 shrink-0 animate-spin" aria-hidden="true" />}
+                {startingBuild
+                  ? uiLang === "en" ? "Starting..." : "Запускаю..."
+                  : uiLang === "en" ? "Build reel" : "Собрать ролик"}
+              </button>
+            </div>
+          </>
+        ) : state.phase === "failed" ? (
+          <>
+            <OkiLine testId="oki-podlozhka-restored-status">
+              {uiLang === "en"
+                ? "The reel didn't finish rendering. You can try again right here."
+                : "Ролик не собрался. Можно запустить сборку снова прямо здесь."}
+            </OkiLine>
+            <div className="flex min-w-0 flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={startingBuild}
+                aria-busy={startingBuild}
+                onClick={() => void startOrRetryBuild()}
+                className={readyPrimaryBtn}
+                data-testid="oki-podlozhka-retry"
+              >
+                {startingBuild && <LoaderCircle className="size-4 shrink-0 animate-spin" aria-hidden="true" />}
+                {startingBuild
+                  ? uiLang === "en" ? "Starting..." : "Запускаю..."
+                  : uiLang === "en" ? "Try again" : "Попробовать снова"}
+              </button>
+              <button
+                type="button"
+                disabled={startingBuild}
+                onClick={refreshStatus}
+                className={readySecondaryBtn}
+                data-testid="oki-podlozhka-refresh"
+              >
+                <RefreshCw className="size-4 shrink-0" aria-hidden="true" />
+                {uiLang === "en" ? "Refresh status" : "Обновить статус"}
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <OkiLine testId="oki-podlozhka-restored-status">
+              {uiLang === "en"
+                ? "Couldn't load the reel status right now. Try refreshing right here."
+                : "Не удалось загрузить статус ролика. Попробуй обновить прямо здесь."}
+            </OkiLine>
+            <div className="flex min-w-0 flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={refreshStatus}
+                className={readySecondaryBtn}
+                data-testid="oki-podlozhka-refresh"
+              >
+                <RefreshCw className="size-4 shrink-0" aria-hidden="true" />
+                {uiLang === "en" ? "Refresh status" : "Обновить статус"}
+              </button>
+            </div>
+          </>
+        )}
+        {buildError && (
+          <p role="alert" className="text-sm text-destructive" data-testid="oki-podlozhka-error">
+            {buildError}
+          </p>
         )}
       </div>
     </div>
@@ -457,7 +640,7 @@ export function OkiPodlozhkaFlow({
   onHooksReady,
   onSelectionChange,
   onRenderStateChange,
-  onOpenWorkshop,
+  onOpenWorkshop: _onOpenWorkshop,
   onOpenDraft,
   onOpenMediaPlan,
   onSuggestPrompt,
@@ -782,6 +965,17 @@ export function OkiPodlozhkaFlow({
     if (!draft || submitting.current || (stage !== "draft" && stage !== "error")) return;
     // This is the exact manual text displayed at the moment of confirmation, not
     // a new AI completion or a caption regenerated after the user clicked Build.
+    // Захватываем параметры до async-шагов: если пользователь переключится в другой чат
+    // (unmount компонента), серверная постановка в сборку всё равно дойдёт до конца.
+    const targetDraftId = draft.id;
+    const targetMode = mode;
+    const targetText = text;
+    const targetHeadline = activeHeadline;
+    const targetExtraText = activeExtraText;
+    const targetTopic = topic;
+    const targetPersist = onPersist;
+    const uiLang: "ru" | "en" = lang === "en" ? "en" : "ru";
+
     submitting.current = true;
     setStage("building");
     setProgress(4);
@@ -789,51 +983,71 @@ export function OkiPodlozhkaFlow({
     try {
       await editTail.current;
       // Описание к ролику генерируется само - человеку ничего писать не нужно.
-      const uiLang: "ru" | "en" = lang === "en" ? "en" : "ru";
       let auto = "";
       try {
-        const gen = await apiRef.current.generateCaption?.({ id: draft.id, hookText: text, style: mode, lang: uiLang, topic });
+        const gen = await apiRef.current.generateCaption?.({
+          id: targetDraftId,
+          hookText: targetText,
+          style: targetMode,
+          lang: uiLang,
+          topic: targetTopic,
+        });
         auto = gen?.ok ? (gen.caption ?? "").trim() : "";
       } catch {
         auto = "";
       }
-      if (!auto) auto = fallbackPodlozhkaCaption(text, topic, uiLang);
-      if (!alive.current) return;
-      setCaption(auto);
-      setProgress((p) => Math.max(p, 50));
-      const approvedScenario = mode === "scenario" ? { hookText: text, caption: auto } : undefined;
+      if (!auto) auto = fallbackPodlozhkaCaption(targetText, targetTopic, uiLang);
+      if (alive.current) {
+        setCaption(auto);
+        setProgress((p) => Math.max(p, 50));
+      }
+      const approvedScenario = targetMode === "scenario" ? { hookText: targetText, caption: auto } : undefined;
       // Один серверный апдейт подтверждает именно показанные хук, режим и описание до очереди.
       // Важно и для простого режима: выбор мог измениться до ответа о создании заготовки.
       const saved = await apiRef.current.setMode({
-        id: draft.id, style: mode, hookText: activeHeadline, ...(mode === "simple" ? { extraText: activeExtraText || null } : {}), caption: auto,
+        id: targetDraftId,
+        style: targetMode,
+        hookText: targetHeadline,
+        ...(targetMode === "simple" ? { extraText: targetExtraText || null } : {}),
+        caption: auto,
       });
       if (!saved.ok) {
-        setStage("error");
-        setError(saved.error || editError);
+        if (alive.current) {
+          setStage("error");
+          setError(saved.error || editError);
+        }
         return;
       }
-      keepDraft(saved.draft);
-      setError("");
-      if (onPersist && !(await onPersist(draft.id))) {
-        setStage("error");
-        setError(lang === "en" ? "I couldn’t save the project in this chat. Try again." : "Не получилось сохранить проект в этом чате. Попробуй ещё раз.");
+      if (alive.current) {
+        keepDraft(saved.draft);
+        setError("");
+      }
+      if (targetPersist && !(await targetPersist(targetDraftId))) {
+        if (alive.current) {
+          setStage("error");
+          setError(uiLang === "en" ? "I couldn't save the project in this chat. Try again." : "Не получилось сохранить проект в этом чате. Попробуй ещё раз.");
+        }
         return;
       }
       const res = await apiRef.current.build({
-        id: draft.id, lang: lang === "en" ? "en" : "ru",
+        id: targetDraftId,
+        lang: uiLang,
         ...(approvedScenario ? { approvedScenario } : {}),
       });
-      if (res.ok) {
-        setProgress((p) => Math.max(p, 60));
-        setStage("queued");
-      }
-      else {
-        setStage("error");
-        setError(res.error || (lang === "en" ? "Couldn’t start the render. Try again." : "Не удалось собрать. Попробуй ещё раз."));
+      if (alive.current) {
+        if (res.ok) {
+          setProgress((p) => Math.max(p, 60));
+          setStage("queued");
+        } else {
+          setStage("error");
+          setError(res.error || (uiLang === "en" ? "Couldn't start the render. Try again." : "Не удалось собрать. Попробуй ещё раз."));
+        }
       }
     } catch {
-      setStage("error");
-      setError(lang === "en" ? "Couldn’t start the render. Try again." : "Не удалось собрать. Попробуй ещё раз.");
+      if (alive.current) {
+        setStage("error");
+        setError(uiLang === "en" ? "Couldn't start the render. Try again." : "Не удалось собрать. Попробуй ещё раз.");
+      }
     } finally {
       submitting.current = false;
     }
@@ -912,7 +1126,7 @@ export function OkiPodlozhkaFlow({
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{activeVideo.name}</span>
           <span className="block text-xs text-muted-foreground">
-            {draft ? "Подложка в проекте - он уже есть в «Контент-заводе»" : error ? "Видео не взято" : "Сохраняю подложку…"}
+            {draft ? "Подложка готова - можно собирать ролик" : error ? "Видео не взято" : "Сохраняю подложку..."}
           </span>
         </span>
         {draft && <Check className="size-4 shrink-0" aria-hidden="true" />}
@@ -1046,7 +1260,6 @@ export function OkiPodlozhkaFlow({
                 hookText={text}
                 planToMediaPlan={apiRef.current.planToMediaPlan}
                 onOpenMediaPlan={onOpenMediaPlan}
-                onOpenWorkshop={onOpenWorkshop}
                 onSuggestPrompt={onSuggestPrompt}
                 chatBusy={chatBusy}
               />
@@ -1056,19 +1269,24 @@ export function OkiPodlozhkaFlow({
               {stage === "queued" ? (
                 <PodlozhkaProgress lang={lang} progress={progress} />
               ) : (
-                <OkiLine>
-                  {lang === "en" ? "I couldn’t confirm the result here. Check your reel in Content Factory." : "Не удалось подтвердить результат в чате. Проверь ролик в «Контент-заводе»."}
-                </OkiLine>
-              )}
-              {stage !== "queued" && onOpenWorkshop && (
-                <button
-                  type="button"
-                  onClick={onOpenWorkshop}
-                  className="min-h-11 rounded-full border border-border px-4 text-sm font-medium"
-                  data-testid="oki-podlozhka-open-workshop"
-                >
-                  {lang === "en" ? "Open in Production" : "Открыть в «Контент-заводе»"}
-                </button>
+                <>
+                  <OkiLine>
+                    {lang === "en"
+                      ? "Rendering is taking longer than usual. Tap Refresh status to check again right here."
+                      : "Сборка занимает больше обычного. Нажми «Обновить статус», чтобы проверить готовность прямо здесь."}
+                  </OkiLine>
+                  <div className="flex min-w-0 flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setStage("queued")}
+                      className={readySecondaryBtn}
+                      data-testid="oki-podlozhka-refresh"
+                    >
+                      <RefreshCw className="size-4 shrink-0" aria-hidden="true" />
+                      {lang === "en" ? "Refresh status" : "Обновить статус"}
+                    </button>
+                  </div>
+                </>
               )}
             </>
           )}

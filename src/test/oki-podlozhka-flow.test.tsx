@@ -126,17 +126,95 @@ describe("ready reel retained in the same chat", () => {
     expect(api.saveTurn).not.toHaveBeenCalled();
   });
 
-  it("stays in chat (no Production jump) and no build button if the old result cannot be opened", async () => {
+  it("stays in chat (no Production jump) and offers in-chat retry when render failed", async () => {
     const api = mockApi();
     const open = vi.fn();
-    api.playback.mockResolvedValueOnce({ state: "failed" });
-    render(<OkiRestoredPodlozhka draftId={id} api={api as unknown as PodlozhkaApi} onOpenWorkshop={open} />);
-    expect(await screen.findByText(/Не удалось открыть ролик/)).toBeTruthy();
+    api.playback
+      .mockResolvedValueOnce({ state: "failed" })
+      .mockResolvedValueOnce({ state: "ready", url: "https://media.example.test/retried.mp4" });
+    render(<OkiRestoredPodlozhka draftId={id} pollIntervalMs={10} api={api as unknown as PodlozhkaApi} onOpenWorkshop={open} />);
+    expect(await screen.findByText(/Ролик не собрался/)).toBeTruthy();
     expect(screen.queryByTestId("oki-podlozhka-open-workshop")).toBeNull();
     expect(open).not.toHaveBeenCalled();
-    expect(screen.queryByTestId("oki-podlozhka-build")).toBeNull();
     expect(api.start).not.toHaveBeenCalled();
     expect(api.build).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId("oki-podlozhka-retry"));
+    await waitFor(() => expect(api.build).toHaveBeenCalledWith({ id, lang: "ru" }));
+    expect(await screen.findByTestId("oki-podlozhka-playback")).toHaveAttribute("src", "https://media.example.test/retried.mp4");
+    expect(screen.getByTestId("oki-podlozhka-download")).toHaveAttribute("href", "https://media.example.test/retried.mp4");
+    expect(screen.queryByTestId("oki-podlozhka-open-workshop")).toBeNull();
+  });
+
+  it("shows progress while pending and auto-renders video when ready on a later poll", async () => {
+    const api = mockApi();
+    api.playback
+      .mockResolvedValueOnce({ state: "pending" })
+      .mockResolvedValueOnce({ state: "pending" })
+      .mockResolvedValueOnce({ state: "ready", url: "https://media.example.test/finished.mp4", outputId: "33333333-3333-4333-8333-333333333333" });
+    render(<OkiRestoredPodlozhka draftId={id} pollIntervalMs={15} api={api as unknown as PodlozhkaApi} onOpenWorkshop={vi.fn()} />);
+
+    expect(await screen.findByTestId("oki-podlozhka-progress")).toBeTruthy();
+    expect(screen.queryByTestId("oki-podlozhka-checking")).toBeNull();
+    expect(screen.queryByTestId("oki-podlozhka-open-workshop")).toBeNull();
+
+    const videoEl = await screen.findByTestId("oki-podlozhka-playback");
+    expect(videoEl).toHaveAttribute("src", "https://media.example.test/finished.mp4");
+    expect(screen.getByTestId("oki-podlozhka-download")).toHaveAttribute("href", "https://media.example.test/finished.mp4");
+    expect(screen.queryByTestId("oki-podlozhka-open-workshop")).toBeNull();
+    expect(api.playback).toHaveBeenCalledTimes(3);
+  });
+
+  it("shows in-chat Build reel button for unstarted draft and builds without leaving OKI chat", async () => {
+    const api = mockApi();
+    api.playback
+      .mockResolvedValueOnce({ state: "draft" })
+      .mockResolvedValueOnce({ state: "ready", url: "https://media.example.test/from-draft.mp4" });
+    render(<OkiRestoredPodlozhka draftId={id} pollIntervalMs={10} api={api as unknown as PodlozhkaApi} onOpenWorkshop={vi.fn()} />);
+
+    const buildBtn = await screen.findByTestId("oki-podlozhka-build-restored");
+    expect(buildBtn).toHaveTextContent("Собрать ролик");
+    expect(screen.queryByTestId("oki-podlozhka-open-workshop")).toBeNull();
+    expect(api.build).not.toHaveBeenCalled();
+
+    fireEvent.click(buildBtn);
+    await waitFor(() => expect(api.build).toHaveBeenCalledWith({ id, lang: "ru" }));
+    expect(await screen.findByTestId("oki-podlozhka-playback")).toHaveAttribute("src", "https://media.example.test/from-draft.mp4");
+    expect(screen.queryByTestId("oki-podlozhka-open-workshop")).toBeNull();
+  });
+
+  it("keeps server build pipeline running even if user switches chats during caption generation", async () => {
+    const api = mockApi();
+    let resolveCaption!: (v: { ok: boolean; caption: string }) => void;
+    api.generateCaption.mockImplementationOnce(
+      () => new Promise((resolve) => { resolveCaption = resolve; }),
+    );
+    const onPersist = vi.fn(async () => true);
+
+    const { unmount } = render(
+      <OkiPodlozhkaFlow
+        video={{ name: "test.mp4", url: "storage://chat-attachments/u1/chat/a.mp4" }}
+        request="ролик про привычки"
+        api={api as unknown as PodlozhkaApi}
+        onPersist={onPersist}
+      />,
+    );
+
+    const buildBtn = await screen.findByTestId("oki-podlozhka-build");
+    await waitFor(() => expect(buildBtn).toBeEnabled());
+    fireEvent.click(buildBtn);
+    await waitFor(() => expect(api.generateCaption).toHaveBeenCalledTimes(1));
+
+    // Пользователь переключился в другой чат до завершения генерации описания
+    unmount();
+
+    await act(async () => {
+      resolveCaption({ ok: true, caption: "Готовое описание." });
+    });
+
+    await waitFor(() => expect(api.setMode).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onPersist).toHaveBeenCalledExactlyOnceWith(id));
+    await waitFor(() => expect(api.build).toHaveBeenCalledTimes(1));
   });
 
   it("does not render a new video unless the pointer was saved in the selected chat", async () => {

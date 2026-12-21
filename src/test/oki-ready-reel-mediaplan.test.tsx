@@ -118,7 +118,7 @@ describe("OKI ready reel media plan action and suggestions", () => {
 
     expect(await screen.findByTestId("oki-podlozhka-mediaplan-offer")).toBeTruthy();
     expect(screen.getByTestId("oki-podlozhka-add-mediaplan").textContent).toContain("Разместить в медиаплане");
-    expect(screen.getByTestId("oki-podlozhka-open-workshop").textContent).toContain("Открыть в «Производстве»");
+    expect(screen.queryByTestId("oki-podlozhka-open-workshop")).toBeNull();
     expect(screen.getByTestId("oki-podlozhka-suggestion-caption")).toBeTruthy();
     expect(screen.getByTestId("oki-podlozhka-suggestion-alt-hooks")).toBeTruthy();
     expect(screen.getByTestId("oki-podlozhka-suggestion-next-reel")).toBeTruthy();

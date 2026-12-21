@@ -196,13 +196,14 @@ describe("переход из OKI к точному черновику", () => {
     expect(calls.write).not.toHaveBeenCalled();
   });
 
-  it("возвращает пользователя к сохранённому черновику без фальшивого ожидания сборки", async () => {
+  it("возвращает пользователя к сохранённому черновику с кнопкой сборки прямо в чате OKI", async () => {
     const open = vi.fn();
     const api = chatApi({ playback: vi.fn(async () => ({ state: "draft" as const })) });
     render(<OkiRestoredPodlozhka api={api} draftId={id} onOpenDraft={open} />);
-    expect(await screen.findByText("Черновик сохранён в «Производстве». Ролик ещё не собран.")).toBeVisible();
-    fireEvent.click(screen.getByTestId("oki-podlozhka-open-workshop"));
-    expect(open).toHaveBeenCalledExactlyOnceWith({ id, topic: "" });
+    expect(await screen.findByText("Черновик сохранён, но сборка ролика ещё не запущена.")).toBeVisible();
+    expect(screen.queryByTestId("oki-podlozhka-open-workshop")).toBeNull();
+    expect(screen.getByTestId("oki-podlozhka-build-restored")).toHaveTextContent("Собрать ролик");
+    expect(open).not.toHaveBeenCalled();
     expect(api.start).not.toHaveBeenCalled();
     expect(renderApi).not.toHaveBeenCalled();
   });
