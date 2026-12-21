@@ -397,3 +397,32 @@ export function connectedAccountsPromptRule(
     ? "Уже подключены: " + joined + ". Человек сам попросил добавить ещё один аккаунт - помоги подключить ещё один прямо в чате и упомяни, какие уже подключены."
     : "Уже подключены: " + joined + ". Строгое правило: НИКОГДА не предлагай «подключить Instagram» или «подключить аккаунт», не пиши, что аккаунт не подключён, и не ставь connect в [[oki-next]]. Веди к контенту прямо в чате: уточни, есть ли у человека свои видео, и по ответу предложи ролик из его видео, сценарий, Базу знаний о тебе или публикацию в " + list[0] + ". Про ещё один аккаунт говори, только если человек сам попросил добавить аккаунт.";
 }
+
+/** Правило вёрстки текстового ответа OKI: короткие абзацы, без одиночного маркера списка. */
+export const OKI_PARAGRAPHS_RULE =
+  "Вёрстка answer: если в ответе 2+ мысли, разбей его на короткие абзацы по 1-2 предложения и раздели их пустой строкой (\\n\\n), чтобы легко читалось с телефона. Обычный абзац не начинай с маркера «•» или «- »: список делай только для 2+ действительно параллельных пунктов.";
+
+const SINGLE_BULLET_RE = /^\s*[-*•]\s+/;
+
+/**
+ * Приводит текстовый ответ OKI к читаемому виду: убирает одиночный маркер списка
+ * на обычном абзаце и разбивает сплошную стену текста на абзацы по 2 предложения.
+ * Переносы строк и настоящие списки (2+ пункта) не трогает.
+ */
+export function formatOkiParagraphs(raw: string): string {
+  let text = raw.replace(/\r\n?/g, "\n").trim();
+  if (!text) return text;
+  const lines = text.split("\n");
+  const bulletLines = lines.filter((l) => SINGLE_BULLET_RE.test(l));
+  if (bulletLines.length === 1 && SINGLE_BULLET_RE.test(lines.find((l) => l.trim()) ?? "")) {
+    const idx = lines.findIndex((l) => l.trim());
+    lines[idx] = lines[idx]!.replace(SINGLE_BULLET_RE, "");
+    text = lines.join("\n").trim();
+  }
+  if (text.includes("\n") || /\`\`\`/.test(text)) return text;
+  const sentences = text.split(/(?<=[.!?…])\s+(?=[«"(]?[А-ЯЁA-Z])/);
+  if (sentences.length < 3) return text;
+  const paras: string[] = [];
+  for (let i = 0; i < sentences.length; i += 2) paras.push(sentences.slice(i, i + 2).join(" "));
+  return paras.join("\n\n");
+}
