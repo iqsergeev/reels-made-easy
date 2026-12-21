@@ -43,6 +43,8 @@ export type OkiScenarioCard = {
   subtitle: string;
   starterPrompt: string;
   introReply: string;
+  /** Приветствие для демо-доступа (tier free), если отличается от обычного. */
+  demoIntroReply?: string;
   steps: readonly OkiScenarioStep[];
   resultSummary: string;
 };
@@ -62,6 +64,8 @@ export const OKI_SCENARIO_CARDS: readonly OkiScenarioCard[] = [
     subtitle: "Готовый Reels: фоновое видео, хук и субтитры",
     starterPrompt: "Собери видео с подложкой и хуком для Reels",
     introReply: "Отлично, соберём Reels с подложкой. Ответь на 4 коротких вопроса, и я подготовлю хук, текст на экран и запуск сборки.",
+    demoIntroReply:
+      "Сейчас у тебя демо-доступ: можно бесплатно сделать 5 видео с подложкой, чтобы почувствовать, насколько просто это работает. Ответь на 4 коротких вопроса, и я подготовлю хук, текст на экран и запуск сборки.",
     steps: [
       {
         id: "topic",

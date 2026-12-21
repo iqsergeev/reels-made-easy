@@ -425,7 +425,7 @@ export function AssistantChat({
         at: Date.now(),
         user: card.starterPrompt,
         scenarioTitle: card.title,
-        answer: { kind: "text", text: card.introReply },
+        answer: { kind: "text", text: okiTier === "free" && card.demoIntroReply ? card.demoIntroReply : card.introReply },
       },
     ]);
   };
