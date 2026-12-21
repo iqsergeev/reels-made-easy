@@ -128,17 +128,31 @@ export function nextPackDate(periodEnd: string | null | undefined): string | nul
 }
 
 /**
- * Строка под ответом OKI (1.483): «Ответ: 1 кредит · Подписка xReels · Осталось 2 499 из 2 500».
+ * Строка под ответом OKI: «Списано 1 кредит · Демо-доступ · Осталось 39 из 100 кредитов», «Бесплатный ответ · Демо-доступ · Осталось 5 из 100 кредитов».
  * Только короткое тире, слово «подписка», без названий сервисов.
  */
 export function okiBillingLine(b: OkiBillingView, lang: "ru" | "en" = "ru"): string {
   const admin = b.admin || b.plan === "admin";
-  const price = admin
-    ? lang === "en" ? "Reply: free" : "Ответ: бесплатно"
-    : lang === "en"
-      ? `Reply: ${b.credits} ${b.credits === 1 ? "credit" : "credits"}`
-      : `Ответ: ${b.credits} ${creditWord(b.credits)}`;
-  return [price, planLabel(admin ? "admin" : b.plan, lang), creditsLeftLabel(b, lang)].filter(Boolean).join(" · ");
+  if (admin) {
+    const price = lang === "en" ? "Reply: free" : "Ответ: бесплатно";
+    return [price, planLabel("admin", lang), creditsLeftLabel(b, lang)].filter(Boolean).join(" · ");
+  }
+  // Стоимость именно этого ответа, не баланс: «Бесплатный ответ» / «Списано 1 кредит».
+  const price =
+    b.credits <= 0
+      ? lang === "en" ? "Free reply" : "Бесплатный ответ"
+      : lang === "en"
+        ? "Spent " + b.credits + " " + (b.credits === 1 ? "credit" : "credits")
+        : "Списано " + b.credits + " " + creditWord(b.credits);
+  const plan = b.plan === "free" ? (lang === "en" ? "Demo access" : "Демо-доступ") : planLabel(b.plan, lang);
+  let left: string | null = null;
+  if (b.balance !== null && b.balance !== undefined) {
+    const bal = formatCredits(b.balance);
+    const hasOf = typeof b.allowance === "number" && b.allowance > 0;
+    if (lang === "en") left = hasOf ? bal + " of " + formatCredits(b.allowance as number) + " credits left" : bal + " credits left";
+    else left = "Осталось " + bal + (hasOf ? " из " + formatCredits(b.allowance as number) : "") + " кредитов";
+  }
+  return [price, plan, left].filter(Boolean).join(" · ");
 }
 
 /** Подробности в карточке «Кредиты закончились»: подписка и остаток, когда придёт новый пакет. */

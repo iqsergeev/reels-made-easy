@@ -162,7 +162,7 @@ describe("oki-chat-activity", () => {
     // Пока живого баланса нет - остаётся значение из сообщения.
     expect(
       okiBillingLine(resolveTurnBilling(staleChatABilling, getOkiChatActivitySnapshot().liveCredits, true)),
-    ).toBe("Ответ: 10 кредитов · Подписка не оплачена · Осталось 89 из 100");
+    ).toBe("Списано 10 кредитов · Демо-доступ · Осталось 89 из 100 кредитов");
 
     // В chat-b потратили токены - сервер вернул новый остаток 78 из 100.
     updateLiveCreditsFromBilling({
@@ -177,12 +177,12 @@ describe("oki-chat-activity", () => {
 
     // В chat-a последний ответ теперь показывает живой остаток 78 из 100.
     expect(okiBillingLine(resolveTurnBilling(staleChatABilling, live, true))).toBe(
-      "Ответ: 10 кредитов · Подписка не оплачена · Осталось 78 из 100",
+      "Списано 10 кредитов · Демо-доступ · Осталось 78 из 100 кредитов",
     );
 
     // Более ранние ответы в ленте сохраняют исторический остаток.
     expect(okiBillingLine(resolveTurnBilling(staleChatABilling, live, false))).toBe(
-      "Ответ: 10 кредитов · Подписка не оплачена · Осталось 89 из 100",
+      "Списано 10 кредитов · Демо-доступ · Осталось 89 из 100 кредитов",
     );
 
     // Админская строка не перезаписывается.
@@ -201,6 +201,6 @@ describe("oki-chat-activity", () => {
     updateLiveCredits({ balance: 64, allowance: 100 });
     expect(
       okiBillingLine(resolveTurnBilling(staleChatABilling, getOkiChatActivitySnapshot().liveCredits, true)),
-    ).toBe("Ответ: 10 кредитов · Подписка не оплачена · Осталось 64 из 100");
+    ).toBe("Списано 10 кредитов · Демо-доступ · Осталось 64 из 100 кредитов");
   });
 });
