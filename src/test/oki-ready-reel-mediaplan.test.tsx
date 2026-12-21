@@ -199,4 +199,34 @@ describe("OKI ready reel media plan action and suggestions", () => {
     fireEvent.click(screen.getByTestId("oki-podlozhka-open-mediaplan"));
     expect(onOpenMediaPlan).toHaveBeenCalledWith("2026-12-21");
   });
+
+  it("passes hookText from restored playback into caption suggestion prompt when topic is empty", async () => {
+    const onSuggestPrompt = vi.fn();
+    const api = makeApi({
+      playback: vi.fn(async (): Promise<WorkshopPlayback> => ({
+        state: "ready",
+        url: "https://media.example.test/rendered.mp4",
+        outputId: "55555555-5555-4555-8555-555555555555",
+        scheduledFor: null,
+        hookText: "Три ошибки, из-за которых Reels не досматривают",
+      })),
+    });
+
+    render(
+      <OkiRestoredPodlozhka
+        draftId="11111111-1111-4111-8111-111111111111"
+        topic=""
+        api={api as unknown as PodlozhkaApi}
+        onOpenWorkshop={vi.fn()}
+        onOpenMediaPlan={vi.fn()}
+        onSuggestPrompt={onSuggestPrompt}
+      />,
+    );
+
+    const captionBtn = await screen.findByTestId("oki-podlozhka-suggestion-caption");
+    fireEvent.click(captionBtn);
+    expect(onSuggestPrompt).toHaveBeenCalledWith(
+      "Напиши описание и призыв к действию для готового ролика с хуком: «Три ошибки, из-за которых Reels не досматривают»",
+    );
+  });
 });

@@ -11,7 +11,7 @@ import { loadPublications } from "./publish-status.server";
 import { loadSocialAccounts } from "./social-accounts.server";
 import { formatSlotTime } from "./calendar-slots";
 import { ASSISTANT_IDENTITY_EN, ASSISTANT_IDENTITY_RU, startInChatAnswer, connectedAccountsPromptRule, unknownAccountsPromptRule, verifiedConnectedAccounts, isAck, isGreeting, isHelpSection, looksLikeUnpackGate, rewriteDirectionToNiche, isIdentityQuestion, mentionsProvider, type HelpAnswer, type HelpBilling, type HelpCardItem, type HelpContext } from "./cabinet-help";
-import { detectOkiAction, hasNoContentCreationDirective, okiActPerformText, okiActQuestion, okiActSelfText, parseOkiActChoice, questionLang, shouldBypassOkiHookWidget } from "./oki-act";
+import { detectOkiAction, hasNoContentCreationDirective, okiActPerformText, okiActQuestion, okiActSelfText, parseOkiActChoice, questionLang, shouldBypassOkiHookWidget, shouldSkipOkiActOnboardingStub } from "./oki-act";
 import { loadLastAskAct, loadOkiActWithoutAsking } from "./oki-act.server";
 import type { AccountFacts } from "./next-step";
 import { describeStateRu } from "./chat-proactive";
@@ -150,12 +150,25 @@ const HOOKS_IN_STUDIO =
 async function resolveOkiAction(
   userId: string,
   question: string,
+  ctx?: Pick<z.infer<typeof contextSchema>, "history" | "overlayState">,
 ): Promise<{ ok: true; intent: "help"; answer: HelpAnswer } | null> {
   const lang = questionLang(question);
   const choice = parseOkiActChoice(question);
   if (choice) {
     const pending = await loadLastAskAct(userId);
     if (pending) {
+      if (
+        choice === "oki" &&
+        shouldSkipOkiActOnboardingStub({
+          pendingAction: pending.action,
+          pendingUserText: pending.userText,
+          hasWorkshopReel: pending.hasWorkshopReel,
+          history: ctx?.history,
+          overlayState: ctx?.overlayState,
+        })
+      ) {
+        return null;
+      }
       if (choice !== "self" && pending.action === "hooks") {
         return { ok: true, intent: "help", answer: await chatHooksAnswer(userId, lang) };
       }
@@ -366,7 +379,7 @@ async function answerHelpPaid(
     }
     const scenarioCard = parseScenarioBriefCard(data.question);
     if (!scenarioCard) {
-      const acted = await resolveOkiAction(context.userId, data.question);
+      const acted = await resolveOkiAction(context.userId, data.question, data.context);
       if (acted) return acted;
     }
     // Дальше будет вызов модели: чат работает строго по балансу кредитов (без дневного лимита вопросов).

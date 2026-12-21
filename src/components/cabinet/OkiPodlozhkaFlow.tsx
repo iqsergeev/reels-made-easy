@@ -347,7 +347,7 @@ function ReadyReelNextSteps({
 type RestoredState =
   | { phase: "checking" }
   | { phase: "building"; timedOut: boolean }
-  | { phase: "ready"; url: string; outputId?: string; scheduledFor?: string | null }
+  | { phase: "ready"; url: string; outputId?: string; scheduledFor?: string | null; hookText?: string | null }
   | { phase: "draft" }
   | { phase: "failed" }
   | { phase: "unavailable" };
@@ -411,6 +411,7 @@ export function OkiRestoredPodlozhka({
           url: next.url,
           ...(next.outputId ? { outputId: next.outputId } : {}),
           scheduledFor: next.scheduledFor ?? null,
+          ...(next.hookText ? { hookText: next.hookText } : {}),
         });
         if (next.outputId) {
           void apiRef.current.approveOutput?.(next.outputId).then(() => {
@@ -501,7 +502,7 @@ export function OkiRestoredPodlozhka({
               lang={lang}
               outputId={state.outputId}
               initialScheduledFor={state.scheduledFor}
-              hookText={topic}
+              hookText={state.hookText || topic}
               planToMediaPlan={apiRef.current.planToMediaPlan}
               onOpenMediaPlan={onOpenMediaPlan}
               onSuggestPrompt={onSuggestPrompt}

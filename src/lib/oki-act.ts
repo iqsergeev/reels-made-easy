@@ -87,7 +87,23 @@ const FULL_TEXT_CONTENT_RE = new RegExp(
     "(?:^|\\s)текст(?:а|ов|ы|ом)?(?=\\s|$)",
     "(?:^|\\s)разбор(?:а|ов|ы)?(?=\\s|$)",
     "подводк[иау]",
-    "\\b(?:publications?|posts?|articles?|scripts?|carousels?|captions?|breakdown)\\b",
+    "описани[еяюийямиях]+",
+    "(?:^|[\\s«\"'(])подпис(?:ь|и|ей|ью|ях)(?=$|[\\s»\"')?!.,:;])",
+    "призыв\\S*\\s+к\\s+действи[юяе]",
+    "контент[\\s-]план",
+    "(?:для|к)\\s+(?:этого\\s+)?готового\\s+ролика",
+    "друг(?:ой|ого|их|ие)\\s+хук",
+    "вариант\\S*\\s+с\\s+другим\\s+хуком",
+    "иде[юяий]\\s+(?:и\\s+хук\\s+)?для\\s+(?:следующего\\s+)?ролика",
+    "ещ[её]\\s+ролик\\s+на\\s+эт[уо]",
+    "\\b(?:publications?|posts?|articles?|scripts?|carousels?|captions?|descriptions?|breakdown|cta)\\b",
+    "call\\s+to\\s+action",
+    "\\bcontent\\s+plan\\b",
+    "for\\s+this\\s+finished\\s+reel",
+    "alternative\\s+hooks?",
+    "another\\s+hook",
+    "follow-up\\s+reel",
+    "another\\s+reel\\s+on\\s+this\\s+topic",
   ].join("|"),
   "i",
 );
@@ -203,4 +219,77 @@ export function okiActPerformText(kind: OkiActKind, lang: "ru" | "en"): string {
 
 export function questionLang(text: string, uiLang?: "ru" | "en" | null): "ru" | "en" {
   return resolveOkiReplyLang({ question: text, uiLang: uiLang ?? null });
+}
+
+export type OkiActChoiceContext = {
+  pendingAction: OkiActKind;
+  pendingUserText?: string | null | undefined;
+  hasWorkshopReel?: boolean | undefined;
+  history?: ReadonlyArray<{ role: "user" | "assistant"; text: string }> | undefined;
+  overlayState?: {
+    stage?: string | null | undefined;
+    videoName?: string | null | undefined;
+    selectedHeadline?: string | null | undefined;
+  } | null | undefined;
+};
+
+const EXISTING_REEL_HISTORY_RE =
+  /\[video\]:\s*storage:\/\/|готового\s+ролика|finished\s+reel|ролик\s+готов|reel\s+is\s+ready/i;
+
+/**
+ * Когда пользователь отвечает «Сделай ты», нельзя отдавать стартовую онбординг-заглушку
+ * («Прикрепи через «+» видео, где ты в кадре, и я сделаю из него первый ролик»),
+ * если в чате уже есть ролик/заготовка, предыдущий запрос просил текст/описание/хук,
+ * или последний вопрос в текущем диалоге был не «Хочешь сделать сам, или сделать мне?».
+ */
+export function shouldSkipOkiActOnboardingStub(ctx: OkiActChoiceContext): boolean {
+  const history = ctx.history ?? [];
+  let prevUserFromHistory: string | null = null;
+  if (history.length > 0) {
+    let lastAssistantIdx = -1;
+    for (let i = history.length - 1; i >= 0; i--) {
+      if (history[i]?.role === "assistant") {
+        lastAssistantIdx = i;
+        break;
+      }
+    }
+    if (lastAssistantIdx >= 0) {
+      const lastAssistantText = normalize(history[lastAssistantIdx]!.text);
+      const isAskActQuestion =
+        lastAssistantText === normalize(OKI_ACT_QUESTION_RU) ||
+        lastAssistantText === normalize(OKI_ACT_QUESTION_EN);
+      if (!isAskActQuestion) return true;
+      for (let i = lastAssistantIdx - 1; i >= 0; i--) {
+        if (history[i]?.role === "user") {
+          prevUserFromHistory = history[i]!.text;
+          break;
+        }
+      }
+    }
+  }
+
+  const prevUser = prevUserFromHistory ?? ctx.pendingUserText ?? null;
+  if (prevUser && (shouldBypassOkiHookWidget(prevUser) || detectOkiAction(prevUser) === null)) {
+    return true;
+  }
+
+  const isOnboardingStubAction =
+    ctx.pendingAction === "collect" || ctx.pendingAction === "generic" || ctx.pendingAction === "hooks";
+  if (isOnboardingStubAction) {
+    if (ctx.hasWorkshopReel) return true;
+    const ov = ctx.overlayState;
+    if (
+      ov &&
+      (Boolean(ov.videoName) ||
+        Boolean(ov.selectedHeadline) ||
+        (typeof ov.stage === "string" && ov.stage !== "awaiting_video"))
+    ) {
+      return true;
+    }
+    if (history.some((m) => EXISTING_REEL_HISTORY_RE.test(m.text))) {
+      return true;
+    }
+  }
+
+  return false;
 }

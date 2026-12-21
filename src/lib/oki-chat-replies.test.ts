@@ -52,9 +52,13 @@ vi.mock("./oki-sales.server", () => ({
   salesStateLine: vi.fn(() => ""),
   answerPlanQuestion: vi.fn(async () => "x"),
 }));
+const actMock = vi.hoisted(() => ({
+  lastAskAct: null as { action: "hooks" | "collect" | "publish" | "unpack" | "generic"; userText?: string; hasWorkshopReel?: boolean } | null,
+  withoutAsking: false,
+}));
 vi.mock("./oki-act.server", () => ({
-  loadLastAskAct: vi.fn(async () => null),
-  loadOkiActWithoutAsking: vi.fn(async () => true),
+  loadLastAskAct: vi.fn(async () => actMock.lastAskAct),
+  loadOkiActWithoutAsking: vi.fn(async () => actMock.withoutAsking),
 }));
 vi.mock("./oki-text-mode.server", () => ({ okiTextMode: () => "openai-smart" }));
 vi.mock("./oki-gate.server", async () => {
@@ -235,5 +239,67 @@ describe("кнопки под ответом", () => {
     expect(fallbackHelpText("Придумать Reels")).not.toContain(GENERIC);
     expect(fallbackHelpText("абракадабра")).not.toContain(GENERIC);
     expect(fallbackHelpText("абракадабра")).toMatch(/Сервер сейчас недоступен/);
+  });
+});
+
+describe("описание к готовому ролику и «Сделай ты» в answerHelp", () => {
+  it("«Напиши описание и призыв к действию для этого готового ролика» идёт в генерацию описания, а не в ask_act", async () => {
+    actMock.lastAskAct = null;
+    actMock.withoutAsking = false;
+    provider.call.mockResolvedValue(
+      JSON.stringify({
+        intent: "help",
+        day: null,
+        period: null,
+        answer: "Вот описание и CTA для твоего готового ролика: сохрани и напиши в комментариях слово «ПЛАН».",
+      }),
+    );
+    const res = await answerHelp(
+      { question: "Напиши описание и призыв к действию для этого готового ролика", context: ctx },
+      "u-caption",
+    );
+    expect(provider.call).toHaveBeenCalledTimes(1);
+    expect(res.ok).toBe(true);
+    if (!res.ok) throw new Error("expected ok");
+    expect(res.answer.kind).toBe("text");
+    if (res.answer.kind !== "text") throw new Error("expected text");
+    expect(res.answer.text).toContain("Вот описание и CTA");
+    expect(res.answer.text).not.toContain("Хочешь сделать сам");
+  });
+
+  it("«Сделай ты» после запроса описания или при готовом ролике в чате НЕ отдаёт стартовую заглушку «Прикрепи через «+» видео...»", async () => {
+    actMock.lastAskAct = {
+      action: "collect",
+      userText: "Напиши описание и призыв к действию для этого готового ролика",
+      hasWorkshopReel: true,
+    };
+    actMock.withoutAsking = false;
+    provider.call.mockResolvedValue(
+      JSON.stringify({
+        intent: "help",
+        day: null,
+        period: null,
+        answer: "Готово: вот сильное описание к ролику и призыв к действию.",
+      }),
+    );
+    const res = await answerHelp(
+      {
+        question: "Сделай ты",
+        context: {
+          section: "chat" as const,
+          history: [
+            { role: "user", text: "Напиши описание и призыв к действию для этого готового ролика" },
+            { role: "assistant", text: "Хочешь сделать сам, или сделать мне?" },
+          ],
+        },
+      },
+      "u-do-it",
+    );
+    actMock.lastAskAct = null;
+    expect(provider.call).toHaveBeenCalledTimes(1);
+    expect(res.ok).toBe(true);
+    if (!res.ok || res.answer.kind !== "text") throw new Error("expected text");
+    expect(res.answer.text).toContain("Готово: вот сильное описание");
+    expect(res.answer.text).not.toContain("Прикрепи через «+» видео");
   });
 });
