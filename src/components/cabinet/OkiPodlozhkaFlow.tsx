@@ -14,6 +14,7 @@ import {
   type WorkshopDraftFocus,
 } from "@/lib/podlozhka-project";
 import { setPodlozhkaMode, startPodlozhkaFromChat, type PodlozhkaResult } from "@/lib/podlozhka-project.functions";
+import { beginChatTask, finishChatTask } from "@/lib/oki-chat-activity";
 import { approveReel, planReels } from "@/lib/reel-approval.functions";
 import { buildWorkshopDrafts, getWorkshopPlayback, updateWorkshopDraft, type WorkshopPlayback } from "@/lib/workshop-drafts.functions";
 import type { WorkshopDraft } from "@/lib/workshop-drafts";
@@ -400,10 +401,12 @@ export function OkiPodlozhkaFlow({
   onSuggestPrompt,
   chatBusy,
   onPersist,
+  conversationId,
   api: injected,
 }: {
   video: PodlozhkaVideo;
   request: string;
+  conversationId?: string | null | undefined;
   onOpenDraft?: OpenDraft | undefined;
   onOpenWorkshop?: (() => void) | undefined;
   onOpenMediaPlan?: ((day: string | null) => void) | undefined;
@@ -446,6 +449,27 @@ export function OkiPodlozhkaFlow({
   const [readyScheduledFor, setReadyScheduledFor] = useState<string | null>(null);
   const [stage, setStage] = useState<Stage>("draft");
   const [error, setError] = useState("");
+  const assemblyTaskIdRef = useRef(`assembly-${Math.random().toString(36).slice(2, 8)}`);
+  const assemblyActiveRef = useRef(false);
+  useEffect(() => {
+    if (!conversationId) return;
+    const taskId = assemblyTaskIdRef.current;
+    if (stage === "building" || stage === "queued") {
+      assemblyActiveRef.current = true;
+      beginChatTask(conversationId, taskId, "assembly");
+    } else if (assemblyActiveRef.current) {
+      assemblyActiveRef.current = false;
+      finishChatTask(conversationId, taskId, { markUnreadIfInactive: stage === "ready" });
+    }
+  }, [conversationId, stage]);
+  useEffect(() => {
+    return () => {
+      if (conversationId && assemblyActiveRef.current) {
+        assemblyActiveRef.current = false;
+        finishChatTask(conversationId, assemblyTaskIdRef.current, { markUnreadIfInactive: false });
+      }
+    };
+  }, [conversationId]);
   const started = useRef(false);
   const text = hooks[picked] ?? hooks[0]!;
 

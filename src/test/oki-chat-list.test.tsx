@@ -13,6 +13,12 @@ vi.mock("@/lib/oki-conversations.functions", () => ({
 }));
 
 import { OkiChatList } from "@/components/cabinet/OkiChatList";
+import {
+  beginChatTask,
+  finishChatTask,
+  resetOkiChatActivityForTests,
+  setActiveOkiChat,
+} from "@/lib/oki-chat-activity";
 import { LangProvider } from "@/lib/i18n";
 
 const items = [
@@ -201,5 +207,38 @@ describe("список «Мои чаты» (несколько диалогов 
     const btn = (await screen.findAllByTestId("oki-chat-actions"))[0]!;
     expect(btn.className).not.toContain(" opacity-0 ");
     expect(btn.className).toContain("lg:opacity-0");
+  });
+
+  it("показывает индикатор работы, затем синюю точку «готово» в фоне, и снимает её при входе в чат", async () => {
+    resetOkiChatActivityForTests();
+    list.mockResolvedValue({ available: true, activeId: items[0]!.id, items });
+    open.mockResolvedValue({
+      available: true,
+      activeId: items[1]!.id,
+      items: [
+        { ...items[0]!, active: false },
+        { ...items[1]!, active: true },
+      ],
+    });
+    setActiveOkiChat(items[0]!.id);
+    view();
+    await screen.findAllByTestId("oki-chat-list-item");
+
+    // В неактивном чате items[1] запускается фоновое действие -> виден индикатор работы.
+    beginChatTask(items[1]!.id, "bg-upload-1", "upload");
+    expect(await screen.findByTestId("oki-chat-activity-indicator")).toBeTruthy();
+    expect(screen.queryByTestId("oki-chat-unread-dot")).toBeNull();
+
+    // Действие завершилось, пока открыт items[0] -> появляется синяя точка у items[1].
+    finishChatTask(items[1]!.id, "bg-upload-1");
+    const dot = await screen.findByTestId("oki-chat-unread-dot");
+    expect(dot.getAttribute("aria-label")).toBe("Готово");
+    expect(dot.className).toContain("bg-blue-500");
+    expect(screen.queryByTestId("oki-chat-activity-indicator")).toBeNull();
+
+    // Открываем items[1] -> синяя точка сразу пропадает.
+    fireEvent.click(screen.getAllByTestId("oki-chat-list-item")[1]!);
+    await waitFor(() => expect(screen.queryByTestId("oki-chat-unread-dot")).toBeNull());
+    resetOkiChatActivityForTests();
   });
 });

@@ -111,6 +111,20 @@ import { startOkiConversation } from "@/lib/oki-new-chat";
 import { ChatUnpackFeed, useChatUnpack } from "./ChatUnpack";
 import { okiBlockFromText, okiBlockText, type OkiBlock } from "@/lib/oki-gate";
 import { okiBillingLine, okiNoCreditsDetails } from "@/lib/credits";
+import { getMyCredits } from "@/lib/credits.functions";
+import {
+  beginChatTask,
+  clearChatAttachments,
+  finishChatTask,
+  getChatAttachments,
+  getChatPendingUploads,
+  removeChatAttachment,
+  resolveTurnBilling,
+  setActiveOkiChat,
+  updateLiveCredits,
+  updateLiveCreditsFromBilling,
+  useOkiChatActivity,
+} from "@/lib/oki-chat-activity";
 import { BOT_CARD, USER_BUBBLE } from "./chat-bubbles";
 import { OkiSalesCard } from "./OkiSalesCard";
 import { parseWelcome, shouldWelcome, welcomeStorageKey } from "@/lib/oki-welcome";
@@ -469,6 +483,34 @@ export function AssistantChat({
   const chatKeyRef = useRef<string>("default");
   // Не берём id из localStorage: это позиция прокрутки, а не подтверждённая цель записи.
   const historyConversationIdRef = useRef<string | null>(null);
+  const setConversationId = useCallback((id: string | null) => {
+    historyConversationIdRef.current = id;
+    setCurrentChatId(id);
+    setActiveOkiChat(id);
+  }, []);
+  useEffect(() => {
+    return () => {
+      setActiveOkiChat(null);
+    };
+  }, []);
+  const refreshLiveCredits = useCallback(() => {
+    if (initialTurns) return;
+    void Promise.resolve()
+      .then(() => getMyCredits())
+      .then((res) => {
+        if (res?.ok && res.credits) updateLiveCredits(res.credits);
+      })
+      .catch(() => {});
+  }, [initialTurns]);
+  useEffect(() => {
+    if (initialTurns) return;
+    refreshLiveCredits();
+    const onFocus = () => refreshLiveCredits();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [initialTurns, refreshLiveCredits]);
   /** Счётчик «встать на сохранённую позицию»: растёт при смене диалога. */
   const [restoreTick, setRestoreTick] = useState(0);
   /** Первый запуск OKI: userId, шаг и есть ли у человека прошлые диалоги. null - ещё не решили или не показываем. */
@@ -501,9 +543,17 @@ export function AssistantChat({
   const [focused, setFocused] = useState(false);
   const [composing, setComposing] = useState(false);
   const [text, setText] = useState("");
-  /** Загруженные через «+» вложения: карточки над полем, в сообщение уходят строкой со ссылкой. */
-  const [attachments, setAttachments] = useState<ChatAttachmentItem[]>([]);
-  const [uploadingAttachment, setUploadingAttachment] = useState(false);
+  const activity = useOkiChatActivity();
+  const [currentChatId, setCurrentChatId] = useState<string | null>(null);
+  /** Загруженные через «+» вложения для текущего чата (живут в модульном сторе и переживают смену чата). */
+  const attachments = getChatAttachments(activity, currentChatId);
+  const uploadingAttachment = getChatPendingUploads(activity, currentChatId).length > 0;
+  const latestBilledTurnId = useMemo(() => {
+    for (let i = turns.length - 1; i >= 0; i -= 1) {
+      if (turns[i]?.answer?.billing) return turns[i]!.id;
+    }
+    return null;
+  }, [turns]);
   /** «Подложка» (этап 1): ходы с видео из «+» - OKI ведёт проект сам, без запроса к модели. */
   const [podlozhka, setPodlozhka] = useState<Record<string, { video: PodlozhkaVideo; request: string; conversationId: string | null }>>({});
   const [busy, setBusy] = useState(false);
@@ -851,7 +901,7 @@ export function AssistantChat({
           setHistoryLoaded(true);
           return;
         }
-        historyConversationIdRef.current = res?.conversationId ?? null;
+        setConversationId(res?.conversationId ?? null);
         // A server-confirmed conversation is never filtered by legacy local "new chat" markers.
         if (historyConversationIdRef.current) {
           setMultiChat(true);
@@ -1069,7 +1119,7 @@ export function AssistantChat({
     cancelChatMic();
     if (value === undefined) {
       setText("");
-      setAttachments([]);
+      clearChatAttachments(currentChatId);
     }
     // Идёт распаковка в чате: сообщение - ответ на вопрос OKI, а не вопрос помощнику.
     if (!replaceTurnId && unpack.canAnswer && own.length === 0 && !smallTalk && !startInChatAnswer(v) && !readProductHookDraft(v)) {
@@ -1087,7 +1137,7 @@ export function AssistantChat({
     if (!replaceTurnId && typedHandle && activeAccountRef.current?.platform === "instagram" && own.length === 0) {
       if (value === undefined) {
         setText("");
-        setAttachments([]);
+        clearChatAttachments(currentChatId);
       }
       runChatAnalysisRef.current();
       return;
@@ -1118,8 +1168,19 @@ export function AssistantChat({
     );
     setWaitingTurnId(id);
     setBusy(true);
-    const finish = (answer: HelpAnswer) =>
-      setTurns((cur) => cur.map((x) => (x.id === id ? { id, at, user: v, answer } : x)));
+    const requestChatId = historyConversationIdRef.current;
+    const requestGen = convGenRef.current;
+    const isStillSameChat = () =>
+      convGenRef.current === requestGen ||
+      (requestChatId !== null && historyConversationIdRef.current === requestChatId);
+    beginChatTask(requestChatId, id, "reply");
+    let markUnreadOnFinish = true;
+    const finish = (answer: HelpAnswer) => {
+      if (answer.billing) updateLiveCreditsFromBilling(answer.billing);
+      if (isStillSameChat()) {
+        setTurns((cur) => cur.map((x) => (x.id === id ? { id, at, user: v, answer } : x)));
+      }
+    };
     void (async () => {
       try {
         const res = await askCabinetHelpMaybeVoice({
@@ -1145,12 +1206,18 @@ export function AssistantChat({
           const text = okiBlockText(blockedKind, lang === "en" ? "en" : "ru");
           // «Кредиты закончились»: сервер прислал подписку, остаток и дату нового пакета.
           const account = !res.ok ? res.account : undefined;
-          setTurns((cur) => cur.map((x) => (x.id === id ? { id, at, user: v, answer: { kind: "text", text, ...(account ? { billing: account } : {}) }, blocked: blockedKind } : x)));
+          if (account) updateLiveCreditsFromBilling(account);
+          if (isStillSameChat()) {
+            setTurns((cur) => cur.map((x) => (x.id === id ? { id, at, user: v, answer: { kind: "text", text, ...(account ? { billing: account } : {}) }, blocked: blockedKind } : x)));
+          }
           return;
         }
         if (!res.ok && (res.error === "cancelled" || res.error === "empty")) {
           // Голосовой вопрос оборван отбоем или оказался обрывком: служебный код в ленту не пишем, вопрос остаётся без ответа.
-          setTurns((cur) => cur.map((x) => (x.id === id ? { ...x, pending: false } : x)));
+          markUnreadOnFinish = false;
+          if (isStillSameChat()) {
+            setTurns((cur) => cur.map((x) => (x.id === id ? { ...x, pending: false } : x)));
+          }
           return;
         }
         finish(res.ok ? res.answer : { kind: "text", text: res.error || A.error });
@@ -1163,11 +1230,14 @@ export function AssistantChat({
               : { kind: "text", text: okiNetworkErrorText(lang === "en" ? "en" : "ru"), cta: "retry_help" }),
         );
       } finally {
-        sendLockRef.current = false;
-        setWaitingTurnId((current) => (current === id ? null : current));
-        setBusy(false);
-        // На телефоне не возвращаем фокус сами: иначе после ответа снова выезжает клавиатура и экран дёргается.
-        if (!isTouchOnly()) requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
+        finishChatTask(requestChatId, id, { markUnreadIfInactive: markUnreadOnFinish });
+        if (convGenRef.current === requestGen) {
+          sendLockRef.current = false;
+          setWaitingTurnId((current) => (current === id ? null : current));
+          setBusy(false);
+          // На телефоне не возвращаем фокус сами: иначе после ответа снова выезжает клавиатура и экран дёргается.
+          if (!isTouchOnly()) requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
+        }
       }
     })();
   };
@@ -1498,6 +1568,7 @@ export function AssistantChat({
           setMultiChat(true);
           saveActiveChatKey(res.activeId);
           chatKeyRef.current = chatKey(res.activeId);
+          if (!historyConversationIdRef.current && res.activeId) setConversationId(res.activeId);
         }
       })
       .catch(() => {});
@@ -1529,7 +1600,11 @@ export function AssistantChat({
       setText("");
       setTurns([]);
       setPodlozhka({});
-      historyConversationIdRef.current = detail.id ?? null;
+      sendLockRef.current = false;
+      setWaitingTurnId(null);
+      setBusy(false);
+      setConversationId(detail.id ?? null);
+      refreshLiveCredits();
       liveTurnsRef.current = new Set();
       animTurnsRef.current = new Set();
       // Свежий «Новый чат» пустой: сразу стартовый экран. Другой диалог - прячем ленту до прихода его истории,
@@ -1567,7 +1642,7 @@ export function AssistantChat({
         })
         .then(({ res, list }) => {
           if (!alive || gen !== convGenRef.current) return;
-          historyConversationIdRef.current = detail.id ?? res?.conversationId ?? list?.activeId ?? null;
+          setConversationId(detail.id ?? res?.conversationId ?? list?.activeId ?? null);
           if (list?.available) {
             chatKeyRef.current = chatKey(list.activeId);
             saveActiveChatKey(list.activeId);
@@ -1598,7 +1673,7 @@ export function AssistantChat({
       alive = false;
       window.removeEventListener(OKI_CONVERSATION_EVENT, onConversation);
     };
-  }, [closeUnpack, initialTurns]);
+  }, [closeUnpack, initialTurns, refreshLiveCredits, setConversationId]);
 
   const insertLine = (line: string) => {
     setText((cur) => {
@@ -1644,7 +1719,7 @@ export function AssistantChat({
             key={a.id}
             item={a}
             removeLabel={A.attach.remove}
-            onRemove={() => setAttachments((cur) => cur.filter((x) => x.id !== a.id))}
+            onRemove={() => removeChatAttachment(currentChatId, a.id)}
           />
         ))}
       </div>
@@ -1726,9 +1801,8 @@ export function AssistantChat({
       ) : null}
       <ChatAttachMenu
         labels={A.attach}
+        chatId={currentChatId}
         onInsert={insertLine}
-        onAttach={(item) => setAttachments((cur) => [...cur, item])}
-        onUploadingChange={setUploadingAttachment}
         buttonClassName="chat-round-btn !size-9"
         testId={start ? "assistant-start-plus" : "assistant-plus"}
       />
@@ -2458,7 +2532,14 @@ export function AssistantChat({
                             data-testid="oki-billing"
                             className="min-w-0 break-words pl-5 text-[12px] leading-4 text-muted-foreground"
                           >
-                            {okiBillingLine(turn.answer.billing, lang === "en" ? "en" : "ru")
+                            {okiBillingLine(
+                              resolveTurnBilling(
+                                turn.answer.billing,
+                                activity.liveCredits,
+                                turn.id === latestBilledTurnId,
+                              ),
+                              lang === "en" ? "en" : "ru",
+                            )
                               .split(" · ")
                               .map((part, k) => (
                                 <span key={k}>
@@ -2474,6 +2555,7 @@ export function AssistantChat({
                       <OkiPodlozhkaFlow
                         video={podlozhka[turn.id]!.video}
                         request={podlozhka[turn.id]!.request}
+                        conversationId={podlozhka[turn.id]!.conversationId}
                         onOpenWorkshop={() => onOpenSection?.("studio")}
                         onOpenDraft={onOpenWorkshopDraft ? (draft) => onOpenWorkshopDraft({
                           ...draft, accountId: activeAccount?.platform === "instagram" ? activeAccount.id : null,

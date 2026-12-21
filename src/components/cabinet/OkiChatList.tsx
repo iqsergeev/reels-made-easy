@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, Film, MessageCircle, MoreHorizontal, Pencil, Trash2, X } from "lucide-react";
+import { Check, ChevronDown, Film, LoaderCircle, MessageCircle, MoreHorizontal, Pencil, Trash2, X } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -21,6 +21,12 @@ import {
 import { forgetChatScroll } from "@/lib/chat-scroll";
 import type { OkiConversationItem } from "@/lib/oki-conversations.functions";
 import { notifyOkiConversationChanged, OKI_CONVERSATION_EVENT } from "@/lib/chat-session";
+import {
+  clearChatUnreadReady,
+  hasChatUnreadReady,
+  isChatBusy,
+  useOkiChatActivity,
+} from "@/lib/oki-chat-activity";
 
 const OPEN_KEY = "xreels-oki-chats-open";
 const CHAT_TITLE_MAX = 80;
@@ -72,6 +78,7 @@ export function OkiChatList({
   onPicked?: (() => void) | undefined;
 }) {
   const A = useT().assistantChat;
+  const activity = useOkiChatActivity();
   const [items, setItems] = useState<OkiConversationItem[]>([]);
   const [available, setAvailable] = useState(false);
   const [open, setOpen] = useState(true);
@@ -245,6 +252,7 @@ export function OkiChatList({
   const pick = (item: OkiConversationItem) => {
     if (busyId || editingId === item.id) return;
     setMenuState(null);
+    clearChatUnreadReady(item.id);
     if (item.kind === "video") {
       onOpenVideoChat?.(item.id);
       onPicked?.();
@@ -366,6 +374,8 @@ export function OkiChatList({
             const current = isVideo ? Boolean(activeVideoChatId && activeVideoChatId === it.id) : chatOpen && it.active;
             const isEditing = editingId === it.id;
             const isMenuOpen = menuState?.item.id === it.id;
+            const isActivityBusy = !isVideo && isChatBusy(activity, it.id);
+            const isUnreadReady = !isVideo && !current && hasChatUnreadReady(activity, it.id);
 
             if (isEditing) {
               return (
@@ -455,6 +465,19 @@ export function OkiChatList({
                     <MessageCircle className="size-4 shrink-0 text-[var(--side-muted)]" aria-hidden="true" />
                   )}
                   <span className="min-w-0 flex-1 truncate">{it.title || A.untitledChat}</span>
+                  {isActivityBusy ? (
+                    <LoaderCircle
+                      className="size-3.5 shrink-0 animate-spin text-[var(--side-muted)]"
+                      aria-label="Выполняется"
+                      data-testid="oki-chat-activity-indicator"
+                    />
+                  ) : isUnreadReady ? (
+                    <span
+                      className="w-2 h-2 shrink-0 rounded-full bg-blue-500"
+                      aria-label="Готово"
+                      data-testid="oki-chat-unread-dot"
+                    />
+                  ) : null}
                 </button>
                 {/* Действия с чатом: на телефоне видно всегда, на компьютере - при наведении, фокусе или открытом меню. */}
                 <button
