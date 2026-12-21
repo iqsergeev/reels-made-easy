@@ -61,7 +61,7 @@ export function OkiScenarioFlowCard({
     >
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <span className="truncate text-[11px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+          <span className="truncate text-[13px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
             {scenario.title}
           </span>
           <div className="flex items-center gap-1">
@@ -77,7 +77,7 @@ export function OkiScenarioFlowCard({
                     setStepIndex(idx);
                   }}
                   className={cn(
-                    "inline-flex h-5 min-w-5 cursor-pointer items-center justify-center rounded-full px-1.5 text-[11px] font-medium transition-colors",
+                    "inline-flex h-6 min-w-6 cursor-pointer items-center justify-center rounded-full px-1.5 text-xs font-medium transition-colors",
                     active
                       ? "bg-primary text-primary-foreground"
                       : done
@@ -93,7 +93,7 @@ export function OkiScenarioFlowCard({
               type="button"
               onClick={() => setStepIndex(totalSteps)}
               className={cn(
-                "inline-flex h-5 cursor-pointer items-center justify-center rounded-full px-2 text-[11px] font-medium transition-colors",
+                "inline-flex h-6 cursor-pointer items-center justify-center rounded-full px-2 text-xs font-medium transition-colors",
                 isReview ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground",
               )}
             >
@@ -102,7 +102,7 @@ export function OkiScenarioFlowCard({
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          <span className="text-[11px] text-muted-foreground" data-testid="oki-scenario-progress">
+          <span className="text-[13px] text-muted-foreground" data-testid="oki-scenario-progress">
             {isReview ? "Проверка ответов" : `Вопрос ${stepIndex + 1} из ${totalSteps}`}
           </span>
           <button
@@ -119,7 +119,7 @@ export function OkiScenarioFlowCard({
 
       {currentStep ? (
         <div className="space-y-2">
-          <p className="text-[13.5px] font-medium leading-snug text-foreground" data-testid="oki-scenario-question">
+          <p className="text-[17px] font-medium leading-snug text-foreground" data-testid="oki-scenario-question">
             {currentStep.question}
           </p>
           <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
@@ -138,20 +138,20 @@ export function OkiScenarioFlowCard({
                       : "border-border bg-secondary/50 hover:border-foreground/30 hover:bg-accent/70",
                   )}
                 >
-                  <span className="mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-[5px] bg-[var(--pill)] text-[10px] font-semibold text-foreground">
+                  <span className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-[5px] bg-[var(--pill)] text-[13px] font-semibold text-foreground">
                     {idx + 1}
                   </span>
                   <span className="min-w-0">
                     <span className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[12.5px] font-medium leading-tight text-foreground">{opt.label}</span>
+                      <span className="text-[15px] font-medium leading-snug text-foreground">{opt.label}</span>
                       {opt.recommended ? (
-                        <span className="rounded-full bg-[var(--pill)] px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+                        <span className="rounded-full bg-[var(--pill)] px-2 py-0.5 text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
                           Рекомендую
                         </span>
                       ) : null}
                     </span>
                     {opt.hint ? (
-                      <span className="mt-0.5 block line-clamp-1 text-[11px] leading-tight text-muted-foreground">{opt.hint}</span>
+                      <span className="mt-0.5 block line-clamp-1 text-[13.5px] leading-snug text-muted-foreground">{opt.hint}</span>
                     ) : null}
                   </span>
                 </button>
@@ -165,9 +165,9 @@ export function OkiScenarioFlowCard({
                     type="button"
                     data-testid="oki-scenario-custom-toggle"
                     onClick={() => setCustomOpen(true)}
-                    className="flex h-full w-full cursor-pointer items-center gap-2 text-left text-[12.5px] text-muted-foreground hover:text-foreground"
+                    className="flex h-full w-full cursor-pointer items-center gap-2 text-left text-[15px] text-muted-foreground hover:text-foreground"
                   >
-                    <span className="inline-flex size-4 shrink-0 items-center justify-center rounded-[5px] bg-[var(--pill)] text-[10px] font-semibold text-foreground">
+                    <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-[5px] bg-[var(--pill)] text-[13px] font-semibold text-foreground">
                       {currentStep.options.length + 1}
                     </span>
                     <span>Свой вариант</span>
@@ -180,7 +180,7 @@ export function OkiScenarioFlowCard({
                       onChange={(e) => setCustomDraft(e.target.value)}
                       placeholder={currentStep.customPlaceholder ?? "Напиши свой ответ..."}
                       data-testid="oki-scenario-custom-input"
-                      className="min-w-0 flex-1 rounded-[8px] border border-input bg-background px-2.5 py-1 text-[12.5px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                      className="min-w-0 flex-1 rounded-[8px] border border-input bg-background px-2.5 py-1.5 text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
                       onKeyDown={(e) => {
                         if (e.key === "Enter" && customDraft.trim()) {
                           e.preventDefault();
@@ -193,7 +193,7 @@ export function OkiScenarioFlowCard({
                       disabled={!customDraft.trim()}
                       data-testid="oki-scenario-custom-save"
                       onClick={() => selectAnswer(customDraft.trim())}
-                      className="shrink-0 cursor-pointer rounded-[8px] bg-primary px-2.5 py-1 text-[12px] font-semibold text-primary-foreground disabled:opacity-40"
+                      className="shrink-0 cursor-pointer rounded-[8px] bg-primary px-2.5 py-1.5 text-[14px] font-semibold text-primary-foreground disabled:opacity-40"
                     >
                       Далее
                     </button>
@@ -209,7 +209,7 @@ export function OkiScenarioFlowCard({
               onClick={goBack}
               disabled={stepIndex === 0}
               data-testid="oki-scenario-back"
-              className="cursor-pointer rounded-full px-2.5 py-1 text-[12px] text-muted-foreground hover:text-foreground disabled:opacity-30"
+              className="cursor-pointer rounded-full px-2.5 py-1.5 text-[14px] text-muted-foreground hover:text-foreground disabled:opacity-30"
             >
               Назад
             </button>
@@ -217,7 +217,7 @@ export function OkiScenarioFlowCard({
               type="button"
               onClick={skipStep}
               data-testid="oki-scenario-skip"
-              className="cursor-pointer rounded-full border border-border bg-secondary px-3 py-1 text-[12px] font-medium text-foreground/80 hover:border-foreground/30 hover:text-foreground"
+              className="cursor-pointer rounded-full border border-border bg-secondary px-3 py-1.5 text-[14px] font-medium text-foreground/80 hover:border-foreground/30 hover:text-foreground"
             >
               Пропустить
             </button>
@@ -225,12 +225,12 @@ export function OkiScenarioFlowCard({
         </div>
       ) : (
         <div className="space-y-2" data-testid="oki-scenario-review">
-          <p className="text-[13px] font-medium text-foreground">
+          <p className="text-[15px] font-medium text-foreground">
             Проверь ответы и отправь - дальше OKI соберёт результат:
           </p>
           <div className="space-y-1 rounded-[10px] border border-border bg-background/60 p-2.5">
             {scenario.steps.map((st, idx) => (
-              <div key={st.id} className="flex items-baseline justify-between gap-2 text-[12px]">
+              <div key={st.id} className="flex items-baseline justify-between gap-2 text-[14px]">
                 <span className="text-muted-foreground">
                   {idx + 1}. {st.question}
                 </span>
@@ -246,13 +246,13 @@ export function OkiScenarioFlowCard({
             onChange={(e) => setReviewNote(e.target.value)}
             placeholder="Уточни или вставь ссылку"
             data-testid="oki-scenario-note"
-            className="w-full rounded-[8px] border border-input bg-background px-2.5 py-1.5 text-[12.5px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+            className="w-full rounded-[8px] border border-input bg-background px-2.5 py-1.5 text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
           />
           <div className="flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={goBack}
-              className="cursor-pointer rounded-full px-2.5 py-1 text-[12px] text-muted-foreground hover:text-foreground"
+              className="cursor-pointer rounded-full px-2.5 py-1.5 text-[14px] text-muted-foreground hover:text-foreground"
             >
               Назад
             </button>
@@ -260,7 +260,7 @@ export function OkiScenarioFlowCard({
               type="button"
               data-testid="oki-scenario-submit"
               onClick={handleConfirm}
-              className="cursor-pointer rounded-full bg-primary px-3.5 py-1.5 text-[13px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+              className="cursor-pointer rounded-full bg-primary px-3.5 py-1.5 text-[15px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
             >
               Отправить в OKI
             </button>
