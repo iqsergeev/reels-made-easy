@@ -754,10 +754,10 @@ describe("лимит длины запроса к OKI", () => {
   it("счётчик появляется ближе к лимиту, отправить больше нельзя", () => {
     wrap({ initialTurns: [] });
     const input = screen.getByTestId("assistant-input") as HTMLTextAreaElement;
-    expect(input.maxLength).toBe(2000);
+    expect(input.maxLength).toBe(20000);
     expect(screen.queryByTestId("char-counter")).toBeNull();
-    fireEvent.change(input, { target: { value: "а".repeat(1700) } });
-    expect(screen.getByTestId("char-counter").textContent).toBe("1700 / 2000");
+    fireEvent.change(input, { target: { value: "а".repeat(18500) } });
+    expect(screen.getByTestId("char-counter").textContent).toBe("18500 / 20000");
     expect((screen.getByTestId("assistant-send") as HTMLButtonElement).disabled).toBe(false);
   });
 });

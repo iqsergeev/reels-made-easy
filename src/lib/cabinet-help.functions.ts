@@ -70,7 +70,7 @@ const contextSchema = z.object({
   lang: z.enum(["ru", "en"]).optional(),
   /** Последние ходы этого чата: короткое продолжение держит начатую тему. */
   history: z
-    .array(z.object({ role: z.enum(["user", "assistant"]), text: z.string().max(4000) }))
+    .array(z.object({ role: z.enum(["user", "assistant"]), text: z.string().max(OKI_INPUT_MAX) }))
     .max(12)
     .optional(),
 });
