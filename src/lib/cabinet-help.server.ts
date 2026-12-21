@@ -1,4 +1,4 @@
-import { OKI_INTRO_POSITIONING_RU, OKI_ASK_NEEDS_RULE_RU, OKI_NO_FALSE_CONNECT_RULE_RU } from "./cabinet-help";
+import { OKI_INTRO_POSITIONING_RU, OKI_ASK_NEEDS_RULE_RU, OKI_NO_FALSE_CONNECT_RULE_RU, OKI_PARAGRAPHS_RULE, formatOkiParagraphs } from "./cabinet-help";
 import { moscowDateKey, shiftMoscowDateKey } from "./calendar-slots";
 import { HUMANIZER_SYSTEM_PROMPT_RU, humanizeRussianText } from "./text-humanizer.server";
 import {
@@ -81,7 +81,7 @@ async function askJson(
         : null,
     answer:
       typeof parsed.answer === "string" && parsed.answer.trim()
-        ? humanizeRussianText(parseOkiNextMarkup(parsed.answer.trim()).text)
+        ? humanizeRussianText(formatOkiParagraphs(parseOkiNextMarkup(parsed.answer.trim()).text))
         : null,
   };
 }
@@ -120,6 +120,7 @@ export async function classifyHelp(
       : []),
     "Классифицируй вопрос. intent=schedule - какие ролики запланированы на день или период; published - что уже вышло; library - сколько роликов в библиотеке или архиве; hooks - просит новые хуки; help - как пользоваться кабинетом или другой вопрос без запроса списка роликов.",
     "Если intent=help, напиши короткий ответ в поле answer (на «ты», короткое тире). Предложи сделать работу сам: идеи, разбор, шаги подключения. Названную задачу выполни сразу, не спрашивай снова что сделать и не добавляй чужое «Следующее задание». Бесплатно только текст, голос в платной подписке; без подписки доступны 5 видео с хуками. Сначала дай пользу сейчас. Новичку сначала выбор: анализ аккаунта или несколько вопросов. Никуда не уводи из чата: ссылки на разделы кабинета не ставь. Если нужны данные из базы (список роликов), answer оставь null - список подставит сервер, не выдумывай ролики. В конце answer добавь [[oki-next:id,id]] с 2-4 следующими шагами.",
+    OKI_PARAGRAPHS_RULE,
     OKI_INTRO_POSITIONING_RU,
     OKI_ASK_NEEDS_RULE_RU,
     OKI_NO_FALSE_CONNECT_RULE_RU,

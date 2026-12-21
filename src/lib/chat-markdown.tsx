@@ -65,7 +65,8 @@ export function parseChatBlocks(text: string): Block[] {
     i++;
   }
   flush();
-  return blocks;
+  // Одиночный «пункт списка» - это обычный абзац с лишним маркером, а не список.
+  return blocks.map((b) => (b.type === "ul" && b.items.length === 1 ? { type: "p", lines: [b.items[0] ?? ""] } : b));
 }
 
 const INLINE_RE = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(__[^_\n]+__)/g;
