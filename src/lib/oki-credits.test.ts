@@ -23,7 +23,7 @@ vi.mock("@tanstack/react-start", () => {
 });
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("./keep-alive.server", () => ({ keepAlive: <T,>(p: T) => p }));
-const quota = vi.hoisted(() => ({ consume: vi.fn(async () => ({ ok: true })) }));
+const quota = vi.hoisted(() => ({ consume: vi.fn(async (): Promise<{ ok: boolean; error?: string }> => ({ ok: true })) }));
 vi.mock("./onboarding-chat.functions", () => ({
   consumeOnboardingAiCall: quota.consume,
   saveHelpTurnFor: vi.fn(async () => {}),
@@ -66,7 +66,6 @@ import { okiBillingLine, okiNoCreditsDetails, planLabel } from "./credits";
 const PERIOD_END = "2027-01-15T09:00:00.000Z";
 import { parseHelpTurns } from "./chat-help-turns";
 import { appGuideRu } from "./cabinet-help";
-import { ONB_AI_CALLS_PER_DAY } from "./onboarding-chat";
 import { MCP_HOOKS_NO_CREDITS_TEXT, MCP_HOOKS_NO_SUBSCRIPTION_TEXT, mcpHooksAccess, handleMcpRequest, __setMcpHooksAccessDeps } from "./mcp.server";
 
 const bank = vi.hoisted(() => ({ balance: 10, admin: false, plan: "paid" as "paid" | "free", allowance: 2500, debits: [] as Array<{ amount: number; reason: string }>, rows: [] as UsageLedgerRow[] }));
@@ -189,12 +188,13 @@ describe("проверка кредитов до модели и списани�
     expect(bank.debits).toEqual([]);
   });
 
-  it("ответ с моделью: списан 1 кредит, строка журнала, цена и остаток в ответе", async () => {
+  it("ответ с моделью: списан 1 кредит, строка журнала, цена и остаток в ответе (без дневного лимита 15/день)", async () => {
+    quota.consume.mockResolvedValue({ ok: false, error: "daily limit" });
     const res = await answerHelp({ question: "как загрузить подложки?", context: ctx }, "u1", "turn-1");
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(provider.calls).toBe(1);
-    expect(quota.consume).toHaveBeenCalledTimes(1);
+    expect(quota.consume).not.toHaveBeenCalled();
     expect(bank.debits).toEqual([{ amount: 1, reason: "oki_chat" }]);
     expect(res.answer.billing).toEqual({ credits: 1, balance: 9, plan: "paid", allowance: 2500, periodEnd: PERIOD_END });
     expect(bank.rows).toHaveLength(1);
@@ -250,8 +250,12 @@ describe("проверка кредитов до модели и списани�
     expect(bank.rows[0]).toMatchObject({ kind: "oki_greeting", credits_charged: 0, note: "free" });
   });
 
-  it("дневной лимит 15 вопросов не изменился", () => {
-    expect(ONB_AI_CALLS_PER_DAY).toBe(15);
+  it("чат OKI не ограничен 15 вопросами в день и работает пока есть кредиты", async () => {
+    bank.balance = 100;
+    quota.consume.mockResolvedValue({ ok: false, error: "daily limit" });
+    const res = await answerHelp({ question: "как загрузить подложки?", context: ctx }, "u1", "turn-16");
+    expect(res.ok).toBe(true);
+    expect(quota.consume).not.toHaveBeenCalled();
   });
 });
 

@@ -681,7 +681,18 @@ export const ru = {
     chatDeleteYes: "Удалить",
     chatDeleteNo: "Отмена",
     chatDeleteError: "Не получилось удалить чат. Попробуй ещё раз.",
-    block: { pick: "Оформить подписку", more: "Подробнее о подписке", setup: "Открыть подключение MCP", credits: "Открыть «Подписку»" },
+    block: {
+      pick: "Оформить подписку",
+      more: "Подробнее о подписке",
+      setup: "Открыть подключение MCP",
+      mcp: "Подключить MCP",
+      credits: "Открыть «Подписку»",
+      noCreditsFreeTitle: "Стартовые 100 кредитов закончились.",
+      noCreditsFreeBody:
+        "Оформи подписку xReels - получишь 2 500 кредитов в месяц и полный доступ к чату OKI. Или подключи MCP и работай через свой ChatGPT, Grok или Claude без лимитов xReels.",
+      noCreditsPaidTitle: "Кредиты по подписке на этот месяц закончились.",
+      noCreditsPaidBody: "Подключи MCP и работай через свой ChatGPT, Grok или Claude без лимитов xReels.",
+    },
     scrollDown: "Вниз",
     start: {
       title: "OKI",

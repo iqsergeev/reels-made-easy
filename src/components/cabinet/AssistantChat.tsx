@@ -2514,6 +2514,7 @@ export function AssistantChat({
                     {turn.answer.kind === "text" && (turn.blocked ?? okiBlockFromText(turn.answer.text)) ? (
                       <OkiBlockCard
                         kind={(turn.blocked ?? okiBlockFromText(turn.answer.text))!}
+                        isPaid={turn.answer.billing?.plan === "paid" || (turn.answer.billing?.plan === undefined && plan === "active")}
                         details={okiNoCreditsDetails(turn.answer.billing, lang === "en" ? "en" : "ru")}
                         text={turn.answer.text}
                         labels={A.block}
@@ -2784,14 +2785,30 @@ export function AssistantChat({
                     {turn.answer.kind === "text" && isDailyLimitMessage(turn.answer.text) && (
                       <div className="min-w-0 space-y-2 pl-10" data-testid="chat-limit-mcp">
                         <p className="text-[14px] text-muted-foreground">{A.mcpLimitLine}</p>
-                        <button
-                          type="button"
-                          data-testid="chat-limit-mcp-button"
-                          onClick={() => onOpenSection?.("mcp")}
-                          className="min-h-10 max-w-full cursor-pointer rounded-full bg-foreground px-3.5 py-1.5 text-left text-[15px] font-medium text-background transition-colors hover:opacity-90"
-                        >
-                          {A.mcpButton}
-                        </button>
+                        <div className="flex min-w-0 flex-wrap gap-2">
+                          {plan !== "active" && (
+                            <button
+                              type="button"
+                              data-testid="chat-limit-subscribe-button"
+                              onClick={openSubscription}
+                              className="inline-flex min-h-10 max-w-full cursor-pointer items-center rounded-full bg-foreground px-4 py-1.5 text-left text-[15px] font-medium text-background transition-opacity hover:opacity-90"
+                            >
+                              {A.block.pick}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            data-testid="chat-limit-mcp-button"
+                            onClick={() => onOpenSection?.("mcp")}
+                            className={
+                              plan !== "active"
+                                ? "inline-flex min-h-10 max-w-full cursor-pointer items-center rounded-full border border-border bg-transparent px-4 py-1.5 text-left text-[15px] font-medium text-foreground transition-colors hover:bg-[var(--glass-fill-strong)]"
+                                : "inline-flex min-h-10 max-w-full cursor-pointer items-center rounded-full bg-foreground px-4 py-1.5 text-left text-[15px] font-medium text-background transition-opacity hover:opacity-90"
+                            }
+                          >
+                            {A.mcpButton}
+                          </button>
+                        </div>
                       </div>
                     )}
                     {turn.answer.kind === "cards" && (
@@ -2996,9 +3013,10 @@ export function AssistantChat({
   );
 }
 
-/** Заглушка OKI: нет подписки (кнопки подписки), кончились кредиты (кнопка в «Подписку») или не настроен ИИ (кнопка в подключение MCP). Модель не вызывалась. */
+/** Заглушка OKI: нет подписки (кнопки подписки), кончились кредиты (подписка + MCP) или не настроен ИИ (кнопка в подключение MCP). Модель не вызывалась. */
 function OkiBlockCard({
   kind,
+  isPaid = false,
   details = [],
   text,
   labels,
@@ -3007,10 +3025,21 @@ function OkiBlockCard({
   onSetup,
 }: {
   kind: OkiBlock;
+  isPaid?: boolean;
   /** Для «Кредиты закончились»: подписка, остаток 0 из N и дата нового пакета. */
   details?: string[];
   text: string;
-  labels: { pick: string; more: string; setup: string; credits: string };
+  labels: {
+    pick: string;
+    more: string;
+    setup: string;
+    mcp: string;
+    credits: string;
+    noCreditsFreeTitle: string;
+    noCreditsFreeBody: string;
+    noCreditsPaidTitle: string;
+    noCreditsPaidBody: string;
+  };
   onPick: () => void;
   onMore: () => void;
   onSetup: () => void;
@@ -3019,7 +3048,18 @@ function OkiBlockCard({
     <div className="space-y-2" data-testid="oki-block" data-block={kind}>
       <div className="flex min-w-0 items-end justify-start">
         <div className={BOT_CARD}>
-          {text}
+          {kind === "no_credits" ? (
+            <div className="space-y-1.5">
+              <div className="font-medium text-foreground">
+                {isPaid ? labels.noCreditsPaidTitle : labels.noCreditsFreeTitle}
+              </div>
+              <p className="text-[14px] leading-5 text-muted-foreground">
+                {isPaid ? labels.noCreditsPaidBody : labels.noCreditsFreeBody}
+              </p>
+            </div>
+          ) : (
+            text
+          )}
           {kind === "no_credits" && details.length ? (
             <span className="mt-2 block space-y-0.5 text-[12px] leading-4 text-muted-foreground" data-testid="oki-block-credits-details">
               {details.map((d) => (
@@ -3057,14 +3097,45 @@ function OkiBlockCard({
             </button>
           </>
         ) : kind === "no_credits" ? (
-          <button
-            type="button"
-            onClick={onMore}
-            data-testid="oki-block-credits"
-            className="inline-flex min-h-10 max-w-full cursor-pointer items-center rounded-full bg-foreground px-4 py-1.5 text-left text-[15px] font-medium text-background transition-opacity hover:opacity-90"
-          >
-            {labels.credits}
-          </button>
+          isPaid ? (
+            <>
+              <button
+                type="button"
+                onClick={onSetup}
+                data-testid="oki-block-mcp"
+                className="inline-flex min-h-10 max-w-full cursor-pointer items-center rounded-full bg-foreground px-4 py-1.5 text-left text-[15px] font-medium text-background transition-opacity hover:opacity-90"
+              >
+                {labels.mcp}
+              </button>
+              <button
+                type="button"
+                onClick={onMore}
+                data-testid="oki-block-credits"
+                className="inline-flex min-h-10 max-w-full cursor-pointer items-center rounded-full border border-border bg-transparent px-4 py-1.5 text-left text-[15px] font-medium text-foreground transition-colors hover:bg-[var(--glass-fill-strong)]"
+              >
+                {labels.credits}
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={onPick}
+                data-testid="oki-block-pick"
+                className="inline-flex min-h-10 max-w-full cursor-pointer items-center rounded-full bg-foreground px-4 py-1.5 text-left text-[15px] font-medium text-background transition-opacity hover:opacity-90"
+              >
+                {labels.pick}
+              </button>
+              <button
+                type="button"
+                onClick={onSetup}
+                data-testid="oki-block-mcp"
+                className="inline-flex min-h-10 max-w-full cursor-pointer items-center rounded-full border border-border bg-transparent px-4 py-1.5 text-left text-[15px] font-medium text-foreground transition-colors hover:bg-[var(--glass-fill-strong)]"
+              >
+                {labels.mcp}
+              </button>
+            </>
+          )
         ) : (
           <button
             type="button"

@@ -23,8 +23,8 @@ export const OKI_BLOCK_TEXT: Record<OkiBlock, { ru: string; en: string }> = {
     en: "OKI setup is not finished yet. As soon as it is, I'll answer.",
   },
   no_credits: {
-    ru: "Кредиты закончились - я снова отвечу, когда придёт новый пакет кредитов. Подписка и остаток - в разделе «Подписка».",
-    en: "You're out of credits - I'll answer again when a new credit pack arrives. Your subscription and balance are in «Subscription».",
+    ru: "Кредиты на этот месяц закончились.",
+    en: "Your credits for this month are used up.",
   },
 };
 
@@ -34,12 +34,18 @@ const OKI_BLOCK_LEGACY_TEXT = [
   "I'd love to, but this is part of the subscription. Get the subscription and I'll jump right in.",
 ];
 
+const OKI_BLOCK_LEGACY_NO_CREDITS_TEXT = [
+  "Кредиты закончились - я снова отвечу, когда придёт новый пакет кредитов. Подписка и остаток - в разделе «Подписка».",
+  "You're out of credits - I'll answer again when a new credit pack arrives. Your subscription and balance are in «Subscription».",
+];
+
 /** Тексты карточки совпадают с тем, что сервер кладёт в историю: после перезагрузки карточка снова с кнопками. */
 export function okiBlockFromText(text: string): OkiBlock | null {
   for (const kind of ["subscription", "not_configured", "no_credits"] as const) {
     const t = OKI_BLOCK_TEXT[kind];
     if (text === t.ru || text === t.en) return kind;
     if (kind === "subscription" && OKI_BLOCK_LEGACY_TEXT.includes(text)) return kind;
+    if (kind === "no_credits" && OKI_BLOCK_LEGACY_NO_CREDITS_TEXT.includes(text)) return kind;
   }
   return null;
 }

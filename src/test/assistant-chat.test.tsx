@@ -728,20 +728,23 @@ describe("стартовый экран чата", () => {
   });
 });
 
-describe("лимит вопросов к OKI", () => {
-  it("срок вместо «попробуй завтра» и строка про MCP с кнопкой", async () => {
+describe("лимит в чате OKI", () => {
+  it("показывает кнопки «Оформить подписку» и «Подключить MCP» без «попробуй завтра»", async () => {
     ask.mockResolvedValue({
       ok: false,
-      error: "На сегодня лимит вопросов исчерпан - 15 в день. Новые вопросы откроются через 3 ч 20 мин.",
+      error: "На сегодня лимит генераций исчерпан. Новые генерации откроются через 3 ч 20 мин.",
     });
     const onOpenSection = vi.fn();
-    wrap({ initialTurns: [], onOpenSection });
+    const onPickSubscription = vi.fn();
+    wrap({ initialTurns: [], onOpenSection, onPickSubscription });
     fireEvent.change(screen.getByTestId("assistant-input"), { target: { value: "привет, помоги" } });
     fireEvent.click(screen.getByTestId("assistant-send"));
     const block = await screen.findByTestId("chat-limit-mcp");
     expect(block.textContent).toContain("Подключи MCP - это твоя подписка ChatGPT, Grok или Claude");
     expect(screen.getByText(/откроются через 3 ч 20 мин/)).toBeTruthy();
-    expect(document.body.textContent).not.toMatch(/завтра|—/);
+    expect(document.body.textContent).not.toMatch(/завтра|—|15 в день|15 вопросов/);
+    fireEvent.click(screen.getByTestId("chat-limit-subscribe-button"));
+    expect(onPickSubscription).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByTestId("chat-limit-mcp-button"));
     expect(onOpenSection).toHaveBeenCalledWith("mcp");
   });

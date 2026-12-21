@@ -5,7 +5,7 @@ import { OKI_INPUT_MAX } from "@/lib/oki-input";
 import { keepAlive } from "./keep-alive.server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { consumeOnboardingAiCall, saveHelpTurnFor } from "./onboarding-chat.functions";
+import { saveHelpTurnFor } from "./onboarding-chat.functions";
 import { moscowDateKey } from "./calendar-slots";
 import { loadPublications } from "./publish-status.server";
 import { loadSocialAccounts } from "./social-accounts.server";
@@ -358,14 +358,9 @@ async function answerHelpPaid(
       const acted = await resolveOkiAction(context.userId, data.question);
       if (acted) return acted;
     }
-    // Дальше будет вызов модели: сначала остаток кредитов (до дневного счётчика - без кредитов вопрос не тратится).
+    // Дальше будет вызов модели: чат работает строго по балансу кредитов (без дневного лимита вопросов).
     const noCredits = await creditsBlock(context.userId, data.question, ref, helpLang(data));
     if (noCredits) return noCredits;
-    const quota = await consumeOnboardingAiCall(context.userId, helpLang(data));
-    // Сбой проверки лимита (не сам лимит) не должен оставлять человека без ответа.
-    if (!quota.ok && "transient" in quota && quota.transient)
-      return { ok: true, intent: "help", answer: helpRetryAnswer(helpLang(data)) };
-    if (!quota.ok) return { ok: false, error: quota.error };
     let classified: Awaited<ReturnType<typeof classifyHelp>>;
     // Тариф и профиль человека: OKI честно и лично отвечает про платную версию, платным ничего не продаёт (oki-sales.ts).
     const sales = await import("./oki-sales.server");
@@ -569,10 +564,6 @@ async function answerHelpVoice(
   }
   const noCredits = await creditsBlock(userId, data.question, ref, helpLang(data));
   if (noCredits) return noCredits;
-  const quota = await consumeOnboardingAiCall(userId, helpLang(data));
-  if (!quota.ok && "transient" in quota && quota.transient)
-    return { ok: true, intent: "help", answer: helpRetryAnswer(helpLang(data)) };
-  if (!quota.ok) return { ok: false, error: quota.error };
   try {
     const instructions = await voiceInstructions(userId, data.context.chatAccount?.id ?? null);
     const started = Date.now();
@@ -684,18 +675,6 @@ async function streamAnswerHelpVoiceInner(
   const noCredits = await creditsBlock(userId, data.question, ref, helpLang(data));
   if (noCredits) {
     emit({ type: "done", ok: false, error: noCredits.error, blocked: noCredits.blocked, account: noCredits.account });
-    return;
-  }
-  const quota = await consumeOnboardingAiCall(userId, helpLang(data));
-  timer.mark("quota");
-  if (!quota.ok && !("transient" in quota && quota.transient)) {
-    emit({ type: "done", ok: false, error: quota.error });
-    return;
-  }
-  if (!quota.ok) {
-    const text = helpRetryAnswer(helpLang(data)).text;
-    emit({ type: "sentence", text });
-    emit({ type: "done", ok: true, intent: "help", answer: helpRetryAnswer(helpLang(data)) });
     return;
   }
   try {
