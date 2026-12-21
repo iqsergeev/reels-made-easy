@@ -192,7 +192,7 @@ export const listWorkshopDrafts = createServerFn({ method: "POST" })
 
 export type WorkshopPlayback =
   | { state: "draft" | "pending" | "failed" | "unavailable" }
-  | { state: "ready"; url: string; outputId?: string; scheduledFor?: string | null };
+  | { state: "ready"; url: string; outputId?: string; scheduledFor?: string | null; hookText?: string | null };
 
 /** Read the result of one authenticated chat build, without changing its state. */
 export const getWorkshopPlayback = createServerFn({ method: "POST" })
@@ -202,7 +202,7 @@ export const getWorkshopPlayback = createServerFn({ method: "POST" })
     const db = await admin();
     const { data: draft, error: draftError } = await db
       .from("workshop_drafts")
-      .select("status,batch_id,last_error")
+      .select("status,batch_id,last_error,hook_text")
       .eq("id", data.id)
       .eq("user_id", context.userId)
       .maybeSingle();
@@ -236,6 +236,7 @@ export const getWorkshopPlayback = createServerFn({ method: "POST" })
           url: signed.signedUrl,
           ...(typeof rows[0].id === "string" ? { outputId: rows[0].id } : {}),
           scheduledFor: (rows[0].scheduled_for as string | null | undefined) ?? null,
+          ...(typeof draft.hook_text === "string" && draft.hook_text.trim() ? { hookText: draft.hook_text.trim() } : {}),
         }
       : { state: "unavailable" };
   });

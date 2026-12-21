@@ -1,6 +1,15 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { detectOkiAction, parseOkiActChoice, okiActSelfText, okiActPerformText, OKI_ACT_QUESTION_RU } from "@/lib/oki-act";
+import {
+  detectOkiAction,
+  parseOkiActChoice,
+  okiActSelfText,
+  okiActPerformText,
+  OKI_ACT_QUESTION_RU,
+  shouldBypassOkiHookWidget,
+  shouldSkipOkiActOnboardingStub,
+} from "@/lib/oki-act";
+import { buildReadyReelSuggestions } from "@/lib/oki-ready-reel-suggestions";
 import { ru } from "@/lib/cabinet-i18n/ru";
 import { en } from "@/lib/cabinet-i18n/en";
 import { CHANGELOG } from "@/lib/changelog";
@@ -68,5 +77,102 @@ describe("история и миграция", () => {
     expect(sql).toContain("NOT NULL DEFAULT false");
     expect(sql).toContain("set_profile_oki_act_without_asking");
     expect(sql).toContain("GRANT EXECUTE");
+  });
+});
+
+describe("готовый ролик, описание, CTA и «Сделай ты»", () => {
+  it("ни один чип ReadyReelNextSteps не триггерит «Хочешь сделать сам, или сделать мне?»", () => {
+    for (const lang of ["ru", "en"] as const) {
+      for (const planned of [false, true]) {
+        for (const hookText of [undefined, "Почему 90% Reels не досматривают до 3-й секунды"]) {
+          const suggestions = buildReadyReelSuggestions({ lang, planned, hookText, canOpenMediaPlan: true });
+          for (const s of suggestions) {
+            if (s.kind !== "prompt") continue;
+            expect(detectOkiAction(s.prompt), s.prompt).toBeNull();
+            expect(shouldBypassOkiHookWidget(s.prompt), s.prompt).toBe(true);
+          }
+        }
+      }
+    }
+  });
+
+  it("запросы на описание, подпись, CTA, другой хук и продолжение темы не триггерят ask_act", () => {
+    const cases = [
+      "Напиши описание и призыв к действию для этого готового ролика",
+      "Напиши описание и призыв к действию для готового ролика с хуком: «Утро без кофе»",
+      "Напиши описание к ролику",
+      "Напиши подпись и CTA для видео",
+      "Сделай вариант с другим хуком",
+      "Предложи 3 других хука для нового варианта этого ролика",
+      "Предложи идею и хук для следующего ролика на эту же тему",
+      "Ещё ролик на эту тему",
+      "Собери контент-план на неделю с учётом этого ролика в медиаплане",
+      "Write a caption and call to action for this finished reel",
+    ];
+    for (const q of cases) {
+      expect(detectOkiAction(q), q).toBeNull();
+      expect(shouldBypassOkiHookWidget(q), q).toBe(true);
+    }
+  });
+
+  it("shouldSkipOkiActOnboardingStub пропускает заглушку «Сделай ты» после запроса описания или когда ролик уже создан", () => {
+    // 1. После запроса на описание к готовому ролику
+    expect(
+      shouldSkipOkiActOnboardingStub({
+        pendingAction: "collect",
+        pendingUserText: "Напиши описание и призыв к действию для этого готового ролика",
+        history: [
+          { role: "user", text: "Напиши описание и призыв к действию для этого готового ролика" },
+          { role: "assistant", text: OKI_ACT_QUESTION_RU },
+        ],
+      }),
+    ).toBe(true);
+
+    // 2. В чате уже есть созданный ролик (workshopDraftId)
+    expect(
+      shouldSkipOkiActOnboardingStub({
+        pendingAction: "collect",
+        pendingUserText: "Собери ролик",
+        hasWorkshopReel: true,
+        history: [
+          { role: "user", text: "Собери ролик" },
+          { role: "assistant", text: OKI_ACT_QUESTION_RU },
+        ],
+      }),
+    ).toBe(true);
+
+    // 3. В чате активный overlayState с готовым роликом
+    expect(
+      shouldSkipOkiActOnboardingStub({
+        pendingAction: "collect",
+        pendingUserText: "Собери ролик",
+        overlayState: { stage: "done", videoName: "IMG_4886.mov", selectedHeadline: "Хук" },
+      }),
+    ).toBe(true);
+
+    // 4. Устаревший ask_act из другого чата (последний ответ ассистента в этом чате другой)
+    expect(
+      shouldSkipOkiActOnboardingStub({
+        pendingAction: "collect",
+        pendingUserText: "Собери ролики из подложек",
+        history: [
+          { role: "user", text: "Напиши описание" },
+          { role: "assistant", text: "Вот черновик описания. Доработать под Instagram?" },
+        ],
+      }),
+    ).toBe(true);
+
+    // 5. Чистый стартовый онбординг без роликов - заглушка по-прежнему работает
+    expect(
+      shouldSkipOkiActOnboardingStub({
+        pendingAction: "collect",
+        pendingUserText: "Собери ролики из подложек",
+        hasWorkshopReel: false,
+        history: [
+          { role: "user", text: "Собери ролики из подложек" },
+          { role: "assistant", text: OKI_ACT_QUESTION_RU },
+        ],
+      }),
+    ).toBe(false);
   });
 });
