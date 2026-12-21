@@ -154,6 +154,8 @@ import { OkiScenarioCards } from "./OkiScenarioCards";
 import { OkiScenarioFlowCard } from "./OkiScenarioFlowCard";
 import { OkiChatTemplates } from "./OkiChatTemplates";
 import { OkiChatSubscriptionCard, buildLockedSubscriptionReplyText } from "./OkiChatSubscriptionCard";
+import { OkiAccountConnectCard, type OkiSocialConnectResult } from "./OkiAccountConnectCard";
+import type { ConnectPlatform } from "@/lib/instagram-connect";
 import type { HubTemplateKind, ProductionTemplatePick } from "./ProductionTemplateHub";
 import {
   OKI_TEMPLATE_SCENARIO_ID,
@@ -405,6 +407,9 @@ export function AssistantChat({
   admin = false,
   demoRemaining,
   socialAccounts,
+  facebookPageName,
+  autopostActive,
+  onConnectSocial,
   subscriptionExpiresAt,
   podlozhkaApi,
 }: {
@@ -428,6 +433,9 @@ export function AssistantChat({
   demoRemaining?: number | undefined;
   /** Подключённые аккаунты соцсетей - для разбора и подсказок в чате. */
   socialAccounts?: ChatAccount[] | undefined;
+  facebookPageName?: string | null | undefined;
+  autopostActive?: boolean | undefined;
+  onConnectSocial?: ((platform: ConnectPlatform, another: boolean) => Promise<OkiSocialConnectResult>) | undefined;
   /** Срок подписки для строки статуса в шапке чата. */
   subscriptionExpiresAt?: string | null | undefined;
   /** Тесты и макет: подмена сети флоу «Подложки». */
@@ -2485,7 +2493,7 @@ export function AssistantChat({
                         onMore={() => onOpenSection?.("subscription")}
                         onSetup={() => onOpenSection?.("mcp")}
                       />
-                    ) : turn.answer.kind !== "cards" && !(turn.answer.kind === "text" && (turn.answer.cta === "describe_product" || turn.answer.cta === "subscription_basic" || turn.answer.cta === "subscription_full")) && planLimitReason(turn.answer.text) ? (
+                    ) : turn.answer.kind !== "cards" && !(turn.answer.kind === "text" && (turn.answer.cta === "describe_product" || turn.answer.cta === "connect_account" || turn.answer.cta === "subscription_basic" || turn.answer.cta === "subscription_full")) && planLimitReason(turn.answer.text) ? (
                       <PlanLimitCard
                         reason={planLimitReason(turn.answer.text) ?? "plan"}
                         onOpenPlan={() => onOpenSection?.("subscription")}
@@ -2640,16 +2648,24 @@ export function AssistantChat({
                             lang={lang === "en" ? "en" : "ru"}
                           />
                         )}
-                        {turn.answer.kind === "text" && turn.answer.cta && turn.answer.cta !== "describe_product" && turn.answer.cta !== "subscription_basic" && turn.answer.cta !== "subscription_full" && (
+                        {turn.answer.kind === "text" && turn.answer.cta === "connect_account" && (
+                          <OkiAccountConnectCard
+                            lang={lang === "en" ? "en" : "ru"}
+                            socialAccounts={accounts}
+                            facebookPageName={facebookPageName ?? null}
+                            autopostActive={autopostActive ?? plan === "active"}
+                            onConnect={onConnectSocial}
+                            onPickSubscription={onPickSubscription}
+                          />
+                        )}
+                        {turn.answer.kind === "text" && turn.answer.cta && turn.answer.cta !== "describe_product" && turn.answer.cta !== "connect_account" && turn.answer.cta !== "subscription_basic" && turn.answer.cta !== "subscription_full" && (
                           <button
                             type="button"
                             onClick={turn.answer.cta === "product_reel"
                               ? () => applyStarter(lang === "en" ? "Make a Reel about my product: " : "Сделай мне Reels про мой продукт: ")
                               : turn.answer.cta === "analyze_account" && activeAccount?.platform === "instagram"
                                 ? () => runChatAnalysis()
-                                : turn.answer.cta === "connect_account"
-                                  ? () => onOpenSection?.("socials")
-                                  : turn.answer.cta === "retry_help"
+                                : turn.answer.cta === "retry_help"
                                     ? () => send(turn.user, turn.id)
                                     : unpack.open}
                             disabled={turn.answer.cta === "retry_help" ? busy : analysisBusy}
@@ -2660,9 +2676,7 @@ export function AssistantChat({
                               ? lang === "en" ? "Reel about my product" : "Reels про продукт"
                               : turn.answer.cta === "analyze_account" && activeAccount?.platform === "instagram"
                                 ? S.chipUnpack
-                                : turn.answer.cta === "connect_account"
-                                  ? lang === "en" ? "Connect account" : "Подключить аккаунт"
-                                  : turn.answer.cta === "retry_help"
+                                : turn.answer.cta === "retry_help"
                                     ? lang === "en" ? "Try again" : "Попробовать ещё раз"
                                     : lang === "en" ? "Tell us about your product" : "Распаковка продукта"}
                           </button>
@@ -2792,7 +2806,7 @@ export function AssistantChat({
                     </button>
                   </>
                 )}
-                {turn.answer && lastTurn?.id === turn.id && !nextBusy && recoverySubOpenTurnId !== turn.id && !activeScenario && !isScenarioTurn(turn) && !podlozhka[turn.id] && (
+                {turn.answer && lastTurn?.id === turn.id && !nextBusy && recoverySubOpenTurnId !== turn.id && !activeScenario && !isScenarioTurn(turn) && !podlozhka[turn.id] && !(turn.answer.kind === "text" && turn.answer.cta === "connect_account") && (
                   <OkiNextStepChips
                     chips={chipsFor(turn.user, lastAnswerText, false, {
                       kind: turn.answer.kind,

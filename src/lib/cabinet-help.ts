@@ -305,8 +305,8 @@ export function fallbackHelpText(question: string, langHint?: OkiReplyLang): str
   const hit = (re: RegExp) => re.test(q);
   if (hit(/instagram|инстаграм|tiktok|тикток|соцсет|подключ|аккаунт/))
     return ru
-      ? "Давай подключим: зайди в [Аккаунты](cabinet:socials) и нажми «Подключить аккаунт» - выбери Instagram или TikTok и войди. Потом ролики можно ставить в план в [Медиаплане](cabinet:mediaplan)."
-      : "Let’s connect together: open [Connect account](cabinet:socials), pick Instagram or TikTok, and log in. YouTube is coming soon. Then you can put reels into the plan in [Media plan](cabinet:mediaplan).";
+      ? "Выбери соцсеть прямо здесь - откроется окно входа, и после авторизации аккаунт сразу подключится."
+      : "Pick a network right here - the login window will open, and once you sign in the account will connect right away.";
   if (hit(/нейросет|ai video|картинк|карусел/))
     return ru
       ? "Могу прямо сейчас предложить 2-3 идеи под твою нишу и помочь собрать видео, картинки или карусель. Напиши, с чего начнём, или нажми чип ниже."

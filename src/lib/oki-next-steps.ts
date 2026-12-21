@@ -328,12 +328,12 @@ export function resolveOkiNextChips(rawAnswer: string, ctx: OkiNextContext): { t
 export function connectAccountGuide(lang: OkiNextLang, alreadyConnected: boolean): string {
   if (lang === "en") {
     return alreadyConnected
-      ? "Your account is already connected. To add another one, go to [Accounts](cabinet:socials) and tap Connect account - pick the network and log in. Next I can help you make content."
-      : "Let’s connect it. Go to [Accounts](cabinet:socials) and tap Connect account - pick Instagram, TikTok or Facebook and log in in the window that opens. The account shows up in the list right away. YouTube is coming later.";
+      ? "You already have a connected account. Pick a network right here to add another one - the login window will open, and once you sign in the account will connect right away."
+      : "Pick a network right here - the login window will open, and once you sign in the account will connect right away.";
   }
   return alreadyConnected
-    ? "Аккаунт уже подключён. Чтобы добавить ещё один, зайди в [Аккаунты](cabinet:socials) и нажми «Подключить аккаунт» - выбери сеть и войди. Дальше могу помочь сделать контент."
-    : "Давай подключим. Зайди в [Аккаунты](cabinet:socials) и нажми «Подключить аккаунт» - выбери Instagram, TikTok или Facebook и войди в открывшемся окне. Как только войдёшь, аккаунт появится в списке. YouTube добавим позже.";
+    ? "Аккаунт уже подключён. Выбери соцсеть прямо здесь, чтобы добавить ещё один - откроется окно входа, и после авторизации аккаунт сразу подключится."
+    : "Выбери соцсеть прямо здесь - откроется окно входа, и после авторизации аккаунт сразу подключится.";
 }
 
 export function auditAskHandle(lang: OkiNextLang): string {
@@ -369,13 +369,13 @@ export function okiChipGuideAnswer(
   account?: { platform: string } | null,
   langHint?: OkiNextLang,
   paid?: boolean,
-): { kind: "text"; text: string; cta?: "analyze_account" } | null {
+): { kind: "text"; text: string; cta?: "analyze_account" | "connect_account" } | null {
   const lang: OkiNextLang = langHint ?? resolveOkiReplyLang({ question });
   if (paid !== undefined && isNeuralVideoQuestion(question)) {
     return { kind: "text", text: neuralVideoGuide(lang, paid) };
   }
   if (isConnectAccountQuestion(question)) {
-    return { kind: "text", text: connectAccountGuide(lang, Boolean(account)) };
+    return { kind: "text", cta: "connect_account", text: connectAccountGuide(lang, Boolean(account)) };
   }
   if (isAuditAccountQuestion(question)) {
     if (account?.platform === "instagram") {
@@ -401,7 +401,7 @@ export function okiNextPromptRule(): string {
 function shouldSuppressOkiChips(extra?: OkiChatChipContext): boolean {
   if (!extra) return false;
   if (extra.answerKind === "hooks" || extra.answerKind === "ask_act") return true;
-  if (extra.answerCta === "retry_help" || extra.answerCta === "describe_product" || extra.answerCta === "subscription_basic" || extra.answerCta === "subscription_full") return true;
+  if (extra.answerCta === "retry_help" || extra.answerCta === "describe_product" || extra.answerCta === "connect_account" || extra.answerCta === "subscription_basic" || extra.answerCta === "subscription_full") return true;
   const text = extra.lastAnswer?.trim();
   if (!text) return false;
   if (
