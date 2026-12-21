@@ -1964,6 +1964,12 @@ function CabinetPage() {
 
   /** На экране очереди обновление само переключает на готовые ролики. */
   const refreshAuto = useCallback(() => void refresh(false), [refresh]);
+  /** Ролик из чата OKI собран и подтверждён - сразу обновляем «Мой контент». */
+  useEffect(() => {
+    const onContent = () => void refresh(false);
+    window.addEventListener("xreels:content-changed", onContent);
+    return () => window.removeEventListener("xreels:content-changed", onContent);
+  }, [refresh]);
 
   /**
    * Пока есть партии в работе, раз в 15 секунд спрашиваем только их статусы (запасной путь к realtime).
