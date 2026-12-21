@@ -78,7 +78,8 @@ describe("chat in the menu", () => {
         <CabinetSidebar items={items(onChat)} onBrand={onBrand} />
       </LangProvider>,
     );
-    fireEvent.click(screen.getByTestId("brand-header"));
+    expect(screen.queryByTestId("brand-header")).toBeNull();
+    fireEvent.click(screen.getByTestId("brand-sidebar"));
     expect(onBrand).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByTestId("drawer-open"));
     const drawer = screen.getByTestId("cabinet-drawer");

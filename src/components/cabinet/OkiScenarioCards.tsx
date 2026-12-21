@@ -70,6 +70,7 @@ export function OkiScenarioCards({
         {visibleCards.map((card) => {
           const lockedTier = getOkiScenarioLockedTier(card.id, tier);
           const locked = lockedTier !== null;
+          const featured = !locked && tier === "free" && card.id === "backing-video";
           return (
             <button
               key={card.id}
@@ -77,6 +78,7 @@ export function OkiScenarioCards({
               disabled={!locked && disabled}
               data-testid={`oki-scenario-card-${card.id}`}
               data-locked={locked ? "true" : "false"}
+              data-featured={featured ? "true" : undefined}
               data-required-tier={lockedTier ?? undefined}
               aria-label={locked ? okiLockedAriaHint(card.title, lockedTier, lang) : undefined}
               onClick={() => {
@@ -88,7 +90,9 @@ export function OkiScenarioCards({
               }}
               className={cn(
                 "group flex min-w-0 cursor-pointer flex-col gap-1 rounded-[12px] border px-3 py-2 text-left shadow-sm transition-[border-color,box-shadow,transform,background-color,opacity] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
-                locked
+                featured
+                  ? "border-2 border-foreground/80 bg-muted/60 shadow-md hover:-translate-y-0.5 hover:border-foreground active:translate-y-0 active:scale-[0.99]"
+                  : locked
                   ? "border-border/70 bg-card/65 opacity-65 hover:border-foreground/30 hover:bg-card/85 hover:opacity-85 active:scale-[0.99]"
                   : "border-border bg-card hover:-translate-y-0.5 hover:border-foreground/40 hover:bg-muted/40 hover:shadow-md active:translate-y-0 active:scale-[0.99]",
               )}
@@ -110,6 +114,13 @@ export function OkiScenarioCards({
                     aria-hidden="true"
                   >
                     <Lock className="size-3" />
+                  </span>
+                ) : featured ? (
+                  <span
+                    className="shrink-0 rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary-foreground"
+                    data-testid="oki-scenario-card-featured"
+                  >
+                    Начни с этого
                   </span>
                 ) : (
                   <span
@@ -134,6 +145,14 @@ export function OkiScenarioCards({
                   >
                     <Lock className="size-2.5 shrink-0" aria-hidden="true" />
                     <span>{okiRequiredTierBadge(lockedTier, lang)}</span>
+                  </span>
+                ) : featured ? (
+                  <span
+                    className="inline-flex w-fit items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-[11.5px] font-semibold text-primary-foreground"
+                    data-testid="oki-scenario-card-cta"
+                  >
+                    <span>Начать бесплатно</span>
+                    <ArrowRight className="size-3 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
                   </span>
                 ) : (
                   <span

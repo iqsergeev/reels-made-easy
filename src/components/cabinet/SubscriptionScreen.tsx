@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { CreditCard, LoaderCircle, Lock } from "lucide-react";
 import { SubscriptionUntil } from "./SubscriptionUntil";
+import { OldPriceInline } from "./PriceTag";
 import { useT } from "@/lib/cabinet-i18n";
 import { SUBSCRIPTION_ANCHOR } from "@/lib/profile-sections";
 import type { Plan } from "@/lib/plan";
@@ -176,6 +177,7 @@ function LaunchSubscriptions({ active, email }: { active: boolean; email: string
             </div>
             {lang === "ru" ? (
               <p className="mt-3 flex flex-wrap items-baseline gap-x-2">
+                <OldPriceInline price={LAUNCH_SUBSCRIPTION_RUB[id]} className="whitespace-nowrap text-[18px]" />
                 <span className="whitespace-nowrap font-display text-[30px] font-bold leading-tight">
                   {LAUNCH_SUBSCRIPTION_RUB[id]}
                 </span>
