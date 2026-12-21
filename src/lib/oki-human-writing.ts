@@ -12,6 +12,28 @@
  * 6. 7-пунктовый чеклист самопроверки перед выдачей ответа, хука или сценария.
  */
 
+import {
+  buildOkiStorytellingPrompt,
+  type OkiStoryFormat,
+} from "./oki-storytelling";
+
+export {
+  OKI_STORYTELLING_CORE_RU,
+  OKI_STORYTELLING_CORE_EN,
+  OKI_STORY_FORMATS_RU,
+  OKI_STORY_FORMATS_EN,
+  OKI_EDITOR_SELF_CHECK_RU,
+  OKI_EDITOR_SELF_CHECK_EN,
+  OKI_NO_CLICKBAIT_RULE_RU,
+  OKI_NO_CLICKBAIT_RULE_EN,
+  OKI_STORYTELLING_COMPACT_RU,
+  OKI_STORYTELLING_COMPACT_EN,
+  detectOkiStoryFormat,
+  okiStoryFormatGuidance,
+  buildOkiStorytellingPrompt,
+  type OkiStoryFormat,
+} from "./oki-storytelling";
+
 export type OkiContentType = "meme" | "personal" | "useful";
 
 export type ReelCoverHookPillars = {
@@ -215,6 +237,8 @@ export function buildOkiHumanWritingPrompt(opts?: {
   lang?: "ru" | "en";
   includeHooksModule?: boolean;
   includeContentTypes?: boolean;
+  includeStorytelling?: boolean;
+  storyFormat?: OkiStoryFormat | null;
   contentType?: OkiContentType | null;
   pillars?: ReelCoverHookPillars;
 }): string {
@@ -226,6 +250,9 @@ export function buildOkiHumanWritingPrompt(opts?: {
   if (opts?.includeContentTypes !== false) {
     const type = opts?.contentType ?? opts?.pillars?.contentType ?? null;
     parts.push(okiContentTypeGuidance(type, lang));
+  }
+  if (opts?.includeStorytelling !== false) {
+    parts.push(buildOkiStorytellingPrompt({ lang, format: opts?.storyFormat ?? null }));
   }
   parts.push(lang === "en" ? OKI_FULL_TASK_EXECUTION_RULE_EN : OKI_FULL_TASK_EXECUTION_RULE_RU);
   parts.push(lang === "en" ? OKI_SELF_CHECK_CHECKLIST_EN : OKI_SELF_CHECK_CHECKLIST_RU);
