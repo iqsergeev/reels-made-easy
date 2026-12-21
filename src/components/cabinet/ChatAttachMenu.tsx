@@ -16,6 +16,14 @@ import {
   uploadChatAttachment,
   type ChatAttachKind,
 } from "@/lib/chat-attachments";
+import {
+  clearChatUploadError,
+  getChatPendingUploads,
+  getChatUploadError,
+  setChatUploadError,
+  startChatAttachmentUpload,
+  useOkiChatActivity,
+} from "@/lib/oki-chat-activity";
 
 export type ChatAttachLabels = {
   plus: string;
@@ -57,6 +65,7 @@ type Pending = {
 /** Кнопка «+» в поле ввода чата: меню вложений (картинка, файл, видео, ссылка на контент). */
 export function ChatAttachMenu({
   labels,
+  chatId,
   onInsert,
   onAttach,
   onUploadingChange,
@@ -64,6 +73,8 @@ export function ChatAttachMenu({
   testId = "assistant-start-plus",
 }: {
   labels: ChatAttachLabels;
+  /** ID чата OKI для фоновых загрузок, переживающих переключение чатов. */
+  chatId?: string | null | undefined;
   /** Дописать строку в поле сообщения (ссылка на контент). */
   onInsert: (line: string) => void;
   /** Файл загружен: родитель показывает его карточкой над полем, а не длинной ссылкой в тексте. */
@@ -73,16 +84,32 @@ export function ChatAttachMenu({
   buttonClassName?: string;
   testId?: string;
 }) {
+  const storeBacked = chatId !== undefined;
+  const activity = useOkiChatActivity();
   const [open, setOpen] = useState(false);
   const [linkMode, setLinkMode] = useState(false);
   const [link, setLink] = useState("");
   const [linkError, setLinkError] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState<Pending[]>([]);
+  const [localError, setLocalError] = useState<string | null>(null);
+  const [localPending, setLocalPending] = useState<Pending[]>([]);
   const inputs = {
     image: useRef<HTMLInputElement>(null),
     file: useRef<HTMLInputElement>(null),
     video: useRef<HTMLInputElement>(null),
+  };
+
+  const pending: readonly Pending[] = storeBacked
+    ? getChatPendingUploads(activity, chatId)
+    : localPending;
+  const error = storeBacked ? getChatUploadError(activity, chatId) : localError;
+
+  const setErrorMessage = (msg: string | null) => {
+    if (storeBacked) {
+      if (msg) setChatUploadError(chatId, msg);
+      else clearChatUploadError(chatId);
+    } else {
+      setLocalError(msg);
+    }
   };
 
   const uploading = pending.length > 0;
@@ -91,7 +118,7 @@ export function ChatAttachMenu({
   }, [uploading, onUploadingChange]);
 
   const pick = (kind: ChatAttachKind) => {
-    setError(null);
+    setErrorMessage(null);
     inputs[kind].current?.click();
   };
 
@@ -99,24 +126,34 @@ export function ChatAttachMenu({
     if (!file) return;
     const bad = checkChatAttachment(kind, file);
     if (bad === "type") {
-      setError(labels.errType);
+      setErrorMessage(labels.errType);
       return;
     }
     if (bad === "size") {
-      setError(labels.errSize(formatSize(CHAT_ATTACH[kind].maxBytes)));
+      setErrorMessage(labels.errSize(formatSize(CHAT_ATTACH[kind].maxBytes)));
+      return;
+    }
+    if (storeBacked) {
+      void startChatAttachmentUpload({
+        chatId,
+        file,
+        kind,
+        errorMessage: labels.errUpload,
+        ...(onAttach ? { onComplete: onAttach } : {}),
+      });
       return;
     }
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const preview =
       kind === "image" && typeof URL !== "undefined" ? URL.createObjectURL(file) : undefined;
-    setPending((p) => [
+    setLocalPending((p) => [
       ...p,
       { id, name: file.name, kind, progress: 0, ...(preview ? { preview } : {}) },
     ]);
     try {
       const res = await uploadChatAttachment(file, (loaded, total) => {
         const pct = total > 0 ? Math.round((loaded / total) * 100) : 0;
-        setPending((p) => p.map((x) => (x.id === id ? { ...x, progress: pct } : x)));
+        setLocalPending((p) => p.map((x) => (x.id === id ? { ...x, progress: pct } : x)));
       });
       if (onAttach)
         onAttach({ id, name: file.name, kind, url: res.path ? storageRef(res.path) : res.url });
@@ -125,9 +162,9 @@ export function ChatAttachMenu({
           res.url ? `${labels.attached(file.name)}: ${res.url}` : labels.attached(file.name),
         );
     } catch {
-      setError(labels.errUpload);
+      setLocalError(labels.errUpload);
     } finally {
-      setPending((p) => p.filter((x) => x.id !== id));
+      setLocalPending((p) => p.filter((x) => x.id !== id));
       if (preview) URL.revokeObjectURL(preview);
     }
   };
@@ -313,7 +350,7 @@ export function ChatAttachMenu({
               <span className="min-w-0">{error}</span>
               <button
                 type="button"
-                onClick={() => setError(null)}
+                onClick={() => setErrorMessage(null)}
                 aria-label={labels.remove}
                 className="shrink-0 cursor-pointer"
               >

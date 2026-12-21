@@ -15,6 +15,7 @@ import {
   type CreditsSummary,
 } from "@/lib/credits";
 import { getMyCredits } from "@/lib/credits.functions";
+import { updateLiveCredits } from "@/lib/oki-chat-activity";
 
 /** Тонкая полоска остатка. */
 function CreditsBar({ ratio, className }: { ratio: number; className?: string }) {
@@ -149,6 +150,7 @@ export function CreditsBalance({ onOpenSubscription, className }: { onOpenSubscr
       .then((res) => {
         if (res.ok) {
           setCredits(res.credits);
+          updateLiveCredits(res.credits);
           setError(false);
         } else setError(true);
       })
