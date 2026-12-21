@@ -215,7 +215,7 @@ const bubble = "max-w-[85%] break-words rounded-[20px] px-4 py-3 text-[16px] lea
 const starterChip =
   "chat-glass-chip inline-flex h-10 max-w-full min-w-0 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[15px] font-medium text-muted-foreground transition-colors hover:bg-[var(--glass-fill-strong)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-function BotBubble({
+export function BotBubble({
   children,
   speech,
   autoPlayToken,
@@ -260,13 +260,15 @@ function BotBubble({
       ) : null}
     </div>
   );
-  if (!copyText || (typed && typing)) return bubble;
+  // Структура дерева не меняется по окончании печати: иначе OkiTypewriter перемонтируется и печатает ответ второй раз.
   return (
     <div className="min-w-0">
       {bubble}
-      <div className="-mt-0.5 flex pl-3">
-        <OkiCopyButton text={copyText} lang={copyLang ?? "ru"} />
-      </div>
+      {copyText && !(typed && typing) ? (
+        <div className="-mt-0.5 flex pl-3">
+          <OkiCopyButton text={copyText} lang={copyLang ?? "ru"} />
+        </div>
+      ) : null}
     </div>
   );
 }
