@@ -95,7 +95,18 @@ export type WorkshopDraftPatch = {
 
 /** Текст на видео: короткие тире, без лишних пробелов, не длиннее лимита хука. */
 export function cleanHookText(raw: string | null | undefined): string {
-  return humanizeHook(sanitizeDashes((raw ?? "").replace(/\s+/g, " ").trim())).slice(0, HOOK_TEXT_MAX);
+  const normalized = (raw ?? "").replace(/\r\n?/g, "\n").trim();
+  if (/\n\s*\n/.test(normalized)) {
+    const parts = normalized
+      .split(/\n\s*\n/)
+      .map((p) => humanizeHook(sanitizeDashes(p.replace(/\s+/g, " ").trim())))
+      .filter(Boolean)
+      .slice(0, 2);
+    if (parts.length >= 2) {
+      return parts.join("\n\n").slice(0, HOOK_TEXT_MAX);
+    }
+  }
+  return humanizeHook(sanitizeDashes(normalized.replace(/\s+/g, " ").trim())).slice(0, HOOK_TEXT_MAX);
 }
 
 /** Описание (подпись к посту): короткие тире, переносы строк сохраняем. */

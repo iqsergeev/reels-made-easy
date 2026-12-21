@@ -150,6 +150,17 @@ import { useLang } from "@/lib/i18n";
 import type { CapabilityRoute } from "@/lib/capabilities";
 import { OkiPodlozhkaFlow, OkiRestoredPodlozhka, type PodlozhkaApi, type PodlozhkaVideo } from "./OkiPodlozhkaFlow";
 import { hookTopic, type WorkshopDraftFocus } from "@/lib/podlozhka-project";
+import { generatePodlozhkaHooks } from "@/lib/oki-overlay-hooks.functions";
+import { adaptLibraryHooksFallback } from "@/lib/oki-overlay-hooks";
+import {
+  attachVideoToOverlaySession,
+  createOverlaySession,
+  formatHooksOfferReply,
+  isOverlayVideoRequest,
+  reduceOverlayUserMessage,
+  shouldInterceptOverlayTurn,
+  type OkiOverlaySessionState,
+} from "@/lib/oki-overlay-flow";
 import { shouldRouteVideosToOkiAnalysis } from "@/lib/oki-video-analysis";
 import { OKI_SCENARIO_CARDS, parseScenarioBriefCard, type OkiScenarioCard } from "@/lib/oki-scenario-cards";
 import { resolveOkiSubscriptionTier, shouldShowTemplatesScrollHint } from "@/lib/oki-plan-access";
@@ -614,8 +625,27 @@ export function AssistantChat({
     }
     return null;
   }, [turns]);
-  /** «Подложка» (этап 1): ходы с видео из «+» - OKI ведёт проект сам, без запроса к модели. */
-  const [podlozhka, setPodlozhka] = useState<Record<string, { video: PodlozhkaVideo; request: string; conversationId: string | null }>>({});
+  /** «Подложка»: ходы с видео из «+» + устойчивая state machine диалога подложки в чате OKI. */
+  const [podlozhka, setPodlozhka] = useState<
+    Record<
+      string,
+      {
+        video: PodlozhkaVideo;
+        request: string;
+        conversationId: string | null;
+        externalHooks?: string[] | null;
+        externalHeadline?: string | null;
+        externalExtraText?: string | null;
+        buildSignal?: number;
+      }
+    >
+  >({});
+  const [overlaySession, setOverlaySession] = useState<OkiOverlaySessionState | null>(null);
+  const overlaySessionRef = useRef<OkiOverlaySessionState | null>(null);
+  const syncOverlaySession = (next: OkiOverlaySessionState | null) => {
+    overlaySessionRef.current = next;
+    setOverlaySession(next);
+  };
   const [busy, setBusy] = useState(false);
   /** Синхронный замок: два быстрых нажатия до перерисовки не должны создать два одинаковых хода. */
   const sendLockRef = useRef(false);
@@ -1286,21 +1316,187 @@ export function AssistantChat({
     const at = replacing?.at ?? Date.now();
     sendLockRef.current = true;
     const videos = own.filter((a) => a.kind === "video");
+    const uiLang: "ru" | "en" = lang === "en" ? "en" : "ru";
     // Если приложено 2+ видео или пользователь просит анализ / «не собирай» - отправляем ВСЕ видео на ИИ-разбор в OKI,
     // а не открываем сразу карточку сборки с кнопкой «Собрать» на первом случайном ролике.
     if (videos.length > 0 && !shouldRouteVideosToOkiAnalysis(typed, videos.length)) {
       const video = videos[0]!;
       const conversationId = historyConversationIdRef.current;
+      const active = overlaySessionRef.current;
+
+      // Защита от сброса: если видео уже в работе и текст выбран/сборка идёт - повторное вложение не откатывает этап!
+      if (active && active.stage !== "done") {
+        const attached = attachVideoToOverlaySession(active, { name: video.name, url: video.url });
+        if (attached.wasDuplicateOrProtected) {
+          if (typed) {
+            const step = reduceOverlayUserMessage(attached.nextState, typed, uiLang);
+            syncOverlaySession(step.nextState);
+            if (step.nextState) {
+              setPodlozhka((cur) => {
+                const entry = cur[active.turnId];
+                if (!entry) return cur;
+                return {
+                  ...cur,
+                  [active.turnId]: {
+                    ...entry,
+                    externalHeadline: step.nextState!.selectedHeadline,
+                    externalExtraText: step.nextState!.extraText,
+                    ...(step.action === "start_render" ? { buildSignal: (entry.buildSignal ?? 0) + 1 } : {}),
+                  },
+                };
+              });
+            }
+            setTurns((cur) => [...cur, { id, at, user: v, answer: { kind: "text", text: step.replyText } }]);
+          } else {
+            const keepText = uiLang === "en"
+              ? `Video is already attached and your selection is saved (${active.selectedHeadline ?? ""}). Reply "Build" or tap Build when ready.`
+              : `Видео уже прикреплено, выбор сохранён${active.selectedHeadline ? ` («${active.selectedHeadline}»)` : ""}. Напиши «Сделай» или нажми «Собрать».`;
+            setTurns((cur) => [...cur, { id, at, user: v, answer: { kind: "text", text: keepText } }]);
+          }
+          sendLockRef.current = false;
+          return;
+        }
+        // Был этап awaiting_video: привязываем видео и сохраняем исходный запрос/текст
+        const resumed: OkiOverlaySessionState = { ...attached.nextState, turnId: id };
+        syncOverlaySession(resumed);
+        setPodlozhka((cur) => ({
+          ...cur,
+          [id]: {
+            video: { name: video.name, url: video.url },
+            request: typed || resumed.originalRequest,
+            conversationId,
+            externalHooks: resumed.hookOptions,
+            externalHeadline: resumed.selectedHeadline,
+            externalExtraText: resumed.extraText,
+          },
+        }));
+        const resumeReply = resumed.selectedHeadline
+          ? uiLang === "en"
+            ? `Video is attached. Kept your headline: "${resumed.selectedHeadline}". Reply "Build" or add a short extra line.`
+            : `Видео на месте. Сохранил твой заголовок: «${resumed.selectedHeadline}». Добавим короткий доп. текст или напиши «Сделай»?`
+          : formatHooksOfferReply(resumed.hookOptions, uiLang);
+        setTurns((cur) => [...cur, { id, at, user: v, answer: { kind: "text", text: resumeReply } }]);
+        sendLockRef.current = false;
+        return;
+      }
+
+      const initialHooks = adaptLibraryHooksFallback(typed, uiLang);
+      const nextSession = createOverlaySession({
+        turnId: id,
+        video: { name: video.name, url: video.url },
+        request: typed,
+        hookOptions: initialHooks,
+        lang: uiLang,
+      });
+      syncOverlaySession(nextSession);
       setPodlozhka((cur) => ({
         ...cur,
-        [id]: { video: { name: video.name, url: video.url }, request: typed, conversationId },
+        [id]: {
+          video: { name: video.name, url: video.url },
+          request: typed,
+          conversationId,
+          externalHeadline: nextSession.selectedHeadline,
+          externalExtraText: nextSession.extraText,
+        },
       }));
-      setTurns((cur) => [
-        ...cur,
-        { id, at, user: v, answer: { kind: "text", text: "Принял, видео на месте 👌" } },
-      ]);
+      const introReply = nextSession.selectedHeadline
+        ? uiLang === "en"
+          ? `Video is attached. Locked your headline: "${nextSession.selectedHeadline}". Want a short extra text below, or reply "Build"?`
+          : `Видео на месте. Зафиксировал твой заголовок: «${nextSession.selectedHeadline}». Нужен короткий доп. текст ниже или сразу «Сделай»?`
+        : formatHooksOfferReply(nextSession.hookOptions, uiLang);
+      setTurns((cur) => [...cur, { id, at, user: v, answer: { kind: "text", text: introReply } }]);
       sendLockRef.current = false;
       return;
+    }
+
+    // Активный сценарий «Видео с текстовой подложкой»: обрабатываем выбор, доп. текст, правки и «Сделай» без потери контекста
+    if (videos.length === 0 && !replaceTurnId) {
+      const active = overlaySessionRef.current;
+      if (active && shouldInterceptOverlayTurn(active, typed, false)) {
+        const step = reduceOverlayUserMessage(active, typed, uiLang);
+        syncOverlaySession(step.nextState);
+        if (step.action === "refresh_hooks" && step.nextState) {
+          setTurns((cur) => [...cur, { id, at, user: v, pending: true }]);
+          setBusy(true);
+          const turnOwnerId = active.turnId;
+          const prevHooks = active.hookOptions;
+          const req = active.originalRequest;
+          const fb = step.feedback ?? typed;
+          void (async () => {
+            try {
+              const res = podlozhkaApi?.generateHooks
+                ? await podlozhkaApi.generateHooks({ request: req, feedback: fb, exclude: prevHooks, lang: uiLang })
+                : await generatePodlozhkaHooks({ data: { request: req, feedback: fb, exclude: prevHooks, lang: uiLang } });
+              const fresh = res.ok && res.hooks?.length ? res.hooks : adaptLibraryHooksFallback(req, uiLang, fb, prevHooks);
+              const updated: OkiOverlaySessionState = {
+                ...step.nextState!,
+                hookOptions: fresh,
+                stage: "hooks_offered",
+              };
+              syncOverlaySession(updated);
+              setPodlozhka((cur) => {
+                const entry = cur[turnOwnerId];
+                if (!entry) return cur;
+                return { ...cur, [turnOwnerId]: { ...entry, externalHooks: fresh } };
+              });
+              setTurns((cur) =>
+                cur.map((x) => (x.id === id ? { id, at, user: v, answer: { kind: "text", text: formatHooksOfferReply(fresh, uiLang) } } : x)),
+              );
+            } catch {
+              const fresh = adaptLibraryHooksFallback(req, uiLang, fb, prevHooks);
+              const updated: OkiOverlaySessionState = { ...step.nextState!, hookOptions: fresh, stage: "hooks_offered" };
+              syncOverlaySession(updated);
+              setPodlozhka((cur) => {
+                const entry = cur[turnOwnerId];
+                if (!entry) return cur;
+                return { ...cur, [turnOwnerId]: { ...entry, externalHooks: fresh } };
+              });
+              setTurns((cur) =>
+                cur.map((x) => (x.id === id ? { id, at, user: v, answer: { kind: "text", text: formatHooksOfferReply(fresh, uiLang) } } : x)),
+              );
+            } finally {
+              setBusy(false);
+              sendLockRef.current = false;
+            }
+          })();
+          return;
+        }
+        if (step.nextState && active.video) {
+          const turnOwnerId = active.turnId;
+          setPodlozhka((cur) => {
+            const entry = cur[turnOwnerId];
+            if (!entry) return cur;
+            return {
+              ...cur,
+              [turnOwnerId]: {
+                ...entry,
+                externalHeadline: step.nextState!.selectedHeadline,
+                externalExtraText: step.nextState!.extraText,
+                ...(step.action === "start_render" ? { buildSignal: (entry.buildSignal ?? 0) + 1 } : {}),
+              },
+            };
+          });
+        }
+        setTurns((cur) => [...cur, { id, at, user: v, answer: { kind: "text", text: step.replyText } }]);
+        sendLockRef.current = false;
+        return;
+      }
+
+      // Новый запрос на «видео с подложкой» без прикреплённого видео: фиксируем задачу и задаём один конкретный вопрос
+      if (!active && isOverlayVideoRequest(typed, false)) {
+        const nextSession = createOverlaySession({
+          turnId: id,
+          video: null,
+          request: typed,
+          lang: uiLang,
+        });
+        syncOverlaySession(nextSession);
+        const step = reduceOverlayUserMessage(nextSession, typed, uiLang);
+        syncOverlaySession(step.nextState);
+        setTurns((cur) => [...cur, { id, at, user: v, answer: { kind: "text", text: step.replyText } }]);
+        sendLockRef.current = false;
+        return;
+      }
     }
     stickToEndRef.current = true;
     setTurns((cur) =>
@@ -1336,6 +1532,14 @@ export function AssistantChat({
                   id: activeAccountRef.current.id,
                   platform: activeAccountRef.current.platform,
                   username: activeAccountRef.current.username,
+                }
+              : null,
+            overlayState: overlaySessionRef.current
+              ? {
+                  stage: overlaySessionRef.current.stage,
+                  videoName: overlaySessionRef.current.video?.name ?? null,
+                  selectedHeadline: overlaySessionRef.current.selectedHeadline,
+                  extraText: overlaySessionRef.current.extraText,
                 }
               : null,
           },
@@ -1782,6 +1986,7 @@ export function AssistantChat({
       setText("");
       setTurns([]);
       setPodlozhka({});
+      syncOverlaySession(null);
       sendLockRef.current = false;
       setWaitingTurnId(null);
       setBusy(false);
@@ -2777,6 +2982,40 @@ export function AssistantChat({
                         video={podlozhka[turn.id]!.video}
                         request={podlozhka[turn.id]!.request}
                         conversationId={podlozhka[turn.id]!.conversationId}
+                        externalHooks={podlozhka[turn.id]!.externalHooks}
+                        externalHeadline={podlozhka[turn.id]!.externalHeadline}
+                        externalExtraText={podlozhka[turn.id]!.externalExtraText}
+                        buildSignal={podlozhka[turn.id]!.buildSignal}
+                        onHooksReady={(freshHooks) => {
+                          const cur = overlaySessionRef.current;
+                          if (cur && cur.turnId === turn.id && cur.stage === "hooks_offered") {
+                            syncOverlaySession({ ...cur, hookOptions: freshHooks });
+                          }
+                        }}
+                        onSelectionChange={({ headline, extraText: nextExtra }) => {
+                          const cur = overlaySessionRef.current;
+                          if (cur && cur.turnId === turn.id && cur.stage !== "rendering" && cur.stage !== "done") {
+                            syncOverlaySession({
+                              ...cur,
+                              selectedHeadline: headline,
+                              extraText: nextExtra,
+                              extraTextDecided: Boolean(nextExtra) || cur.extraTextDecided,
+                              stage: cur.stage === "hooks_offered" ? "awaiting_extra_text" : cur.stage,
+                            });
+                          }
+                        }}
+                        onRenderStateChange={(status, resultUrl) => {
+                          const cur = overlaySessionRef.current;
+                          if (cur && cur.turnId === turn.id) {
+                            syncOverlaySession({
+                              ...cur,
+                              renderStatus: status,
+                              ...(status === "ready" ? { stage: "done", resultVideoUrl: resultUrl ?? null } : {}),
+                              ...(status === "building" || status === "queued" ? { stage: "rendering" } : {}),
+                              ...(status === "error" ? { stage: "awaiting_confirmation" } : {}),
+                            });
+                          }
+                        }}
                         onOpenWorkshop={() => onOpenSection?.("studio")}
                         onOpenMediaPlan={onOpenCalendarDay ?? (onOpenSection ? () => onOpenSection("mediaplan") : undefined)}
                         onSuggestPrompt={(prompt) => send(prompt)}

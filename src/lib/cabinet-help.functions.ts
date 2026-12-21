@@ -23,6 +23,7 @@ import { humanizeRussianText } from "./text-humanizer.server";
 import { okiBlockText, type OkiBlock } from "./oki-gate";
 import { buildPublishedAnswer, buildScheduleAnswer, classifyHelp, generateVoiceHelpText, resolveDay, streamVoiceHelpText, voiceGuideRu } from "./cabinet-help.server";
 import { activeTopicPromptBlock, isActiveTopicFollowUp } from "./oki-active-topic";
+import { formatOverlayStateForPrompt } from "./oki-overlay-flow";
 import { isConnectAccountQuestion, isNeuralVideoQuestion, okiChipGuideAnswer, parseInstagramHandle, stripOkiNextMarkup } from "./oki-next-steps";
 
 /** Есть ли подписка (или владелец) - для ответа про видео нейросетями без вызова модели. */
@@ -72,6 +73,16 @@ const contextSchema = z.object({
   history: z
     .array(z.object({ role: z.enum(["user", "assistant"]), text: z.string().max(OKI_INPUT_MAX) }))
     .max(12)
+    .optional(),
+  /** Активное состояние задачи «Видео с текстовой подложкой» в чате OKI (защита от потери контекста). */
+  overlayState: z
+    .object({
+      stage: z.enum(["awaiting_video", "hooks_offered", "awaiting_extra_text", "awaiting_confirmation", "rendering", "done"]),
+      videoName: z.string().max(200).nullable().optional(),
+      selectedHeadline: z.string().max(200).nullable().optional(),
+      extraText: z.string().max(100).nullable().optional(),
+    })
+    .nullable()
     .optional(),
 });
 
@@ -420,8 +431,19 @@ async function answerHelpPaid(
           ? "STRICT PROHIBITION: the user explicitly forbade launching content creation/assembly. Do NOT launch creation, do NOT return intent=hooks, do NOT add [[oki-next:...]] tags, and do NOT offer production widgets/buttons - just complete the entire text task directly in answer."
           : "ЖЁСТКИЙ ЗАПРЕТ: пользователь прямо запретил запускать создание/сборку контента. НЕ запускай сборку, НЕ возвращай intent=hooks, НЕ добавляй метку [[oki-next:...]] и НЕ предлагай кнопки/виджеты запуска - просто выполни всю текстовую задачу целиком в поле answer."
         : null;
+      const overlayRule = data.context.overlayState
+        ? formatOverlayStateForPrompt(
+            {
+              stage: data.context.overlayState.stage,
+              video: data.context.overlayState.videoName ? { name: data.context.overlayState.videoName, url: null } : null,
+              selectedHeadline: data.context.overlayState.selectedHeadline ?? null,
+              extraText: data.context.overlayState.extraText ?? null,
+            },
+            lang,
+          )
+        : null;
       const extraRule =
-        [baseRule, videoRule, contentTypeRule, noCreateRule, reelRule, topicRule, accountsRule].filter(Boolean).join("\n") || null;
+        [overlayRule, baseRule, videoRule, contentTypeRule, noCreateRule, reelRule, topicRule, accountsRule].filter(Boolean).join("\n") || null;
       const ask = (question: string, imgs: string[]) =>
         classifyHelpWithRetry(
           () =>

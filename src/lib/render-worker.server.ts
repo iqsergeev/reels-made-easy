@@ -265,27 +265,31 @@ export async function handleRenderWorker(
         const scenario = info?.reel_style === "scenario" && info?.kind !== "reach";
         const hookFor = (index: number) =>
           hookForVideo(approved[index] || hooks[index]!, scenario ? HOOK_SCENARIO_MAX : undefined);
-        // Сценарный ролик по образцам (1.168): 3 абзаца через пустую строку - отдельными блоками на видео.
+        // Сценарный ролик (до 3 абзацев) или подложка с основным заголовком + коротким доп. текстом (2 абзаца через \n\n).
         const paragraphsFor = (index: number) => {
-          if (!scenario) return null;
-          const list = splitScenarioText(humanizeText(approved[index]));
-          return list.length >= 2 ? list.slice(0, 3) : null;
+          const raw = approved[index] ?? "";
+          if (!scenario && !/\n\s*\n/.test(raw)) return null;
+          const list = splitScenarioText(humanizeText(raw));
+          return list.length >= 2 ? list.slice(0, scenario ? 3 : 2) : null;
         };
         const signed = await Promise.all(
-          assets.map(async (asset, index) => ({
-            sequence: index + 1,
-            file_name: asset.file_name,
-            download_url: await store.download(asset.object_path, 3600),
-            hook_text: paragraphsFor(index)?.join(" ") || hookFor(index) || hooks[index]!,
-            ...(paragraphsFor(index) ? { hook_paragraphs: paragraphsFor(index) } : {}),
-            // Фото воркер превращает в ролик из одного кадра; старые воркеры поле игнорируют.
-            kind: sourceKind(asset.content_type),
-            ...(asset.backing_kind ? { backing_kind: asset.backing_kind } : {}),
-            // Сценарный ролик: белая плашка, чёрный текст, мельче кегль. Старые воркеры поле игнорируют.
-            ...(scenario ? { hook_style: "scenario" } : {}),
-            // Вид и позиция плашки из превью (0083/0091): воркер ставит текст туда же. Старые воркеры поле игнорируют.
-            ...(parseTextStyle(asset.text_style) ? { text_style: parseTextStyle(asset.text_style) } : {}),
-          })),
+          assets.map(async (asset, index) => {
+            const blocks = paragraphsFor(index);
+            return {
+              sequence: index + 1,
+              file_name: asset.file_name,
+              download_url: await store.download(asset.object_path, 3600),
+              hook_text: blocks?.join(" ") || hookFor(index) || hooks[index]!,
+              ...(blocks ? { hook_paragraphs: blocks } : {}),
+              // Фото воркер превращает в ролик из одного кадра; старые воркеры поле игнорируют.
+              kind: sourceKind(asset.content_type),
+              ...(asset.backing_kind ? { backing_kind: asset.backing_kind } : {}),
+              // Сценарный ролик или 2-блочная подложка (заголовок + доп. текст): отдельные плашки. Старые воркеры поле игнорируют.
+              ...(scenario || blocks ? { hook_style: "scenario" } : {}),
+              // Вид и позиция плашки из превью (0083/0091): воркер ставит текст туда же. Старые воркеры поле игнорируют.
+              ...(parseTextStyle(asset.text_style) ? { text_style: parseTextStyle(asset.text_style) } : {}),
+            };
+          }),
         );
         // Водяного знака нет ни у кого (v1.63): watermark_text воркеру больше не отправляем.
         // Демо ограничено только числом роликов (DEMO_VIDEOS, сервер и триггеры БД).
