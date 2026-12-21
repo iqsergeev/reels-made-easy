@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { connectErrorKind, connectUrlErrorCode, openConnectTab } from "@/lib/social-connect";
+import {
+  connectErrorKind,
+  connectUrlErrorCode,
+  isMobileConnectBrowser,
+  openConnectTab,
+} from "@/lib/social-connect";
 import { parseConnectReturn } from "@/lib/instagram-connect";
 import {
   disconnectProfileAccount,
@@ -102,6 +107,59 @@ describe("openConnectTab", () => {
       }, win),
     ).rejects.toThrow("limit");
     expect(tab.close).toHaveBeenCalled();
+    expect(win.location.assign).not.toHaveBeenCalled();
+  });
+});
+
+describe("openConnectTab on mobile", () => {
+  const IPHONE =
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+  function mobileWindow(ua = IPHONE, touch = 5) {
+    const w = fakeWindow({});
+    (w as unknown as { navigator: unknown }).navigator = { userAgent: ua, maxTouchPoints: touch };
+    return w;
+  }
+
+  it("detects phones and iPadOS desktop UA", () => {
+    expect(isMobileConnectBrowser({ navigator: { userAgent: IPHONE, maxTouchPoints: 5 } })).toBe(
+      true,
+    );
+    expect(
+      isMobileConnectBrowser({
+        navigator: {
+          userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
+          maxTouchPoints: 5,
+        },
+      }),
+    ).toBe(true);
+    expect(
+      isMobileConnectBrowser({
+        navigator: {
+          userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
+          maxTouchPoints: 0,
+        },
+      }),
+    ).toBe(false);
+  });
+
+  it("stays in the same tab on iPhone without window.open", async () => {
+    const win = mobileWindow();
+    await expect(openConnectTab(async () => "https://zernio.com/oauth/m", win)).resolves.toBe(
+      "same",
+    );
+    expect(win.open).not.toHaveBeenCalled();
+    expect(win.location.assign).toHaveBeenCalledWith("https://zernio.com/oauth/m");
+  });
+
+  it("rejects cleanly on mobile errors without window.open", async () => {
+    const win = mobileWindow();
+    await expect(
+      openConnectTab(async () => {
+        throw new Error("limit");
+      }, win),
+    ).rejects.toThrow("limit");
+    await expect(openConnectTab(async () => "http://bad", win)).rejects.toThrow("bad url");
+    expect(win.open).not.toHaveBeenCalled();
     expect(win.location.assign).not.toHaveBeenCalled();
   });
 });
@@ -261,12 +319,23 @@ describe("Zernio headless page selection", () => {
       status: 200,
       body: {
         pages: [
-          { id: "111", name: "Кофейня", username: "cafe", access_token: "secret-page-token", category: "Brand" },
+          {
+            id: "111",
+            name: "Кофейня",
+            username: "cafe",
+            access_token: "secret-page-token",
+            category: "Brand",
+          },
           { id: "222", name: "Филиал", access_token: "other-secret" },
         ],
       },
     }));
-    const res = await listConnectChoices("k", { platform: "facebook", profileId: "p1", tempToken: "tmp", connectToken: "ctok" });
+    const res = await listConnectChoices("k", {
+      platform: "facebook",
+      profileId: "p1",
+      tempToken: "tmp",
+      connectToken: "ctok",
+    });
     expect(res).toEqual({
       ok: true,
       pages: [
@@ -302,7 +371,10 @@ describe("Zernio headless page selection", () => {
   });
 
   it("treats an expired headless token as expired", async () => {
-    mockZernio(() => ({ status: 400, body: { code: "invalid_token", error: "tempToken expired" } }));
+    mockZernio(() => ({
+      status: 400,
+      body: { code: "invalid_token", error: "tempToken expired" },
+    }));
     await expect(
       listConnectChoices("k", { platform: "facebook", profileId: "p1", tempToken: "old" }),
     ).resolves.toEqual({ ok: false, error: "expired" });
@@ -312,7 +384,12 @@ describe("Zernio headless page selection", () => {
     const calls = mockZernio(() => ({
       status: 200,
       body: {
-        account: { accountId: "acc_fb", platform: "facebook", username: "cafe", selectedPageName: "Кофейня" },
+        account: {
+          accountId: "acc_fb",
+          platform: "facebook",
+          username: "cafe",
+          selectedPageName: "Кофейня",
+        },
       },
     }));
     await expect(
