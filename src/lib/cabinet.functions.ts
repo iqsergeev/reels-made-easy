@@ -5,7 +5,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { pickPublishAccounts, splitIntoPosts, type SocialAccountItem } from "./social-accounts";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { hasActiveSubscription } from "./subscription";
+import { hasActiveSubscription, isSubscriptionAutoRenewCancelled } from "./subscription";
 import { parsePostingSlots } from "./calendar-slots";
 import { COUNTED_BATCH_STATUSES, DEMO_VIDEOS, needsPayment, remainingDemoVideos, usedVideosFromBatches } from "./demo-limit";
 import { parseCodeWordMode } from "./code-words";
@@ -794,8 +794,9 @@ export async function cabinetStateFor(context: UserScope) {
       autopostActive,
       /** Доплата за аккаунт автопубликации: включена ли и что оплачено по сетям. */
       addons,
-      /** Конец оплаченного периода (profiles.subscription_expires_at) — только при активной подписке. */
+      /** Конец оплаченного периода (profiles.subscription_expires_at) - только при активной подписке. */
       subscriptionExpiresAt: active ? (profile?.subscription_expires_at ?? null) : null,
+      subscriptionAutoRenewCancelled: isSubscriptionAutoRenewCancelled(profile),
       calendar,
       /** Три времени публикации по Москве (свои или по умолчанию). */
       postingSlots,
@@ -933,6 +934,7 @@ export async function workshopStateFor(context: UserScope) {
       codeWordReward: rewardError ? "" : (rewardRow?.code_word_reward ?? ""),
       autopostActive: active,
       subscriptionExpiresAt: active ? (profile?.subscription_expires_at ?? null) : null,
+      subscriptionAutoRenewCancelled: isSubscriptionAutoRenewCancelled(profile),
       postingSlots: parsePostingSlots(slotError ? null : slotRow?.posting_slots),
       postingSlotsEditable: !slotError,
       approvalPersistable: !approveError,

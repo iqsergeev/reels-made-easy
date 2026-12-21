@@ -141,3 +141,78 @@ describe("manual plan invoice checkout", () => {
     expect(createInvoice).not.toHaveBeenCalled();
   });
 });
+
+describe("optional one-time offers (no auto-renew)", () => {
+  const oneTimeBasic = crypto.randomUUID();
+  const oneTimeOffer = {
+    productId: crypto.randomUUID(),
+    offerId: oneTimeBasic,
+    offerName: "xReels - Базовый (30 дней)",
+    productTitle: "xReels",
+    productType: "DIGITAL_PRODUCT",
+    recurrent: null,
+    prices: [{ amount: 1690, currency: "RUB", periodicity: "ONE_TIME" }],
+  };
+
+  it("exposes oneTime availability only when ONE_TIME offer env is configured and verified", () => {
+    expect(
+      manualPlanAvailability([...items, oneTimeOffer], {
+        ...env,
+        LAVA_OFFER_BACKINGS_ONETIME: oneTimeBasic,
+      }),
+    ).toEqual({
+      backings: true,
+      full: true,
+      oneTime: { backings: true, full: false },
+    });
+  });
+
+  it("creates a ONE_TIME invoice when autoRenew is false and one-time offer exists", async () => {
+    const createInvoice = vi.fn().mockResolvedValue({
+      ok: true,
+      paymentUrl: "https://pay.example.test/onetime",
+      id: "inv-ot-1",
+      attempt: 1,
+    });
+    const result = await startManualPlanCheckout(
+      {
+        plan: "backings",
+        origin: "https://xreels.one",
+        email: "buyer@example.test",
+        expiresAt: null,
+        autoRenew: false,
+      },
+      {
+        env: { ...env, LAVA_OFFER_BACKINGS_ONETIME: oneTimeBasic },
+        loadOffers: async () => [oneTimeOffer],
+        createInvoice,
+      },
+    );
+    expect(result).toEqual({ ok: true, paymentUrl: "https://pay.example.test/onetime" });
+    expect(createInvoice.mock.calls[0]![1]).toMatchObject({
+      offerId: oneTimeBasic,
+      currency: "RUB",
+      periodicity: "ONE_TIME",
+    });
+  });
+
+  it("refuses autoRenew: false if no ONE_TIME offer is configured (never silently falls back to MONTHLY)", async () => {
+    const createInvoice = vi.fn();
+    const result = await startManualPlanCheckout(
+      {
+        plan: "backings",
+        origin: "https://xreels.one",
+        email: "buyer@example.test",
+        expiresAt: null,
+        autoRenew: false,
+      },
+      {
+        env,
+        loadOffers: async () => items,
+        createInvoice,
+      },
+    );
+    expect(result.ok).toBe(false);
+    expect(createInvoice).not.toHaveBeenCalled();
+  });
+});
