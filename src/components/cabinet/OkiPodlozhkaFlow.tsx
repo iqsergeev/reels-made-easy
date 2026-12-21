@@ -242,7 +242,7 @@ function ReadyReelNextSteps({
             className={readySecondaryBtn}
             data-testid="oki-podlozhka-open-workshop"
           >
-            {uiLang === "en" ? "Open in Production" : "Открыть в «Производстве»"}
+            {uiLang === "en" ? "Open in Production" : "Открыть в «Контент-заводе»"}
           </button>
         )}
       </div>
@@ -362,8 +362,8 @@ export function OkiRestoredPodlozhka({
               {result.state === "pending"
                 ? lang === "en" ? "Checking your reel…" : "Проверяю ролик…"
                 : result.state === "draft"
-                  ? lang === "en" ? "The draft is saved in Production. It hasn’t been rendered yet." : "Черновик сохранён в «Производстве». Ролик ещё не собран."
-                  : lang === "en" ? "I couldn’t open the reel here. Check it in Production." : "Не удалось открыть ролик в чате. Проверь его в «Производстве»."}
+                  ? lang === "en" ? "The draft is saved in Production. It hasn’t been rendered yet." : "Черновик сохранён в «Контент-заводе». Ролик ещё не собран."
+                  : lang === "en" ? "I couldn’t open the reel here. Check it in Production." : "Не удалось открыть ролик в чате. Проверь его в «Контент-заводе»."}
             </OkiLine>
             {((result.state === "draft" || result.state === "failed") ? onOpenDraft ?? onOpenWorkshop : onOpenWorkshop) && (
               <button
@@ -376,7 +376,7 @@ export function OkiRestoredPodlozhka({
                 className="min-h-11 rounded-full border border-border px-4 text-sm font-medium"
                 data-testid="oki-podlozhka-open-workshop"
               >
-                {lang === "en" ? "Open in Production" : "Открыть в «Производстве»"}
+                {lang === "en" ? "Open in Production" : "Открыть в «Контент-заводе»"}
               </button>
             )}
           </>
@@ -630,7 +630,7 @@ export function OkiPodlozhkaFlow({
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{video.name}</span>
           <span className="block text-xs text-muted-foreground">
-            {draft ? "Подложка в проекте - он уже есть в «Производстве»" : error ? "Видео не взято" : "Сохраняю подложку…"}
+            {draft ? "Подложка в проекте - он уже есть в «Контент-заводе»" : error ? "Видео не взято" : "Сохраняю подложку…"}
           </span>
         </span>
         {draft && <Check className="size-4 shrink-0" aria-hidden="true" />}
@@ -641,13 +641,13 @@ export function OkiPodlozhkaFlow({
           <OkiLine>
             {lang === "en"
               ? "Write a scenario and caption in Production. You can review or edit both before building the Reel."
-              : "В «Производстве» можно написать сценарий и описание. Перед сборкой проверь и поправь оба текста."}
+              : "В «Контент-заводе» можно написать сценарий и описание. Перед сборкой проверь и поправь оба текста."}
           </OkiLine>
           <button type="button" onClick={() => void openDraft()} disabled={!draft || locked}
             className="min-h-11 rounded-full bg-foreground px-4 text-sm font-semibold text-background disabled:opacity-50"
             data-testid="oki-podlozhka-prepare" aria-busy={openingDraft}>
             {openingDraft
-              ? lang === "en" ? "Opening Production…" : "Открываю «Производство»…"
+              ? lang === "en" ? "Opening Production…" : "Открываю «Контент-завод»…"
               : lang === "en" ? "Prepare a scenario and caption" : "Подготовить сценарий и описание"}
           </button>
         </div>
@@ -743,7 +743,7 @@ export function OkiPodlozhkaFlow({
               <OkiLine>
                 {stage === "queued"
                   ? lang === "en" ? "Rendering your reel. I’ll show it here once it’s ready." : "Собираю ролик. Покажу здесь, когда он будет готов."
-                  : lang === "en" ? "I couldn’t confirm the result here. Check your reel in Production." : "Не удалось подтвердить результат в чате. Проверь ролик в «Производстве»."}
+                  : lang === "en" ? "I couldn’t confirm the result here. Check your reel in Production." : "Не удалось подтвердить результат в чате. Проверь ролик в «Контент-заводе»."}
               </OkiLine>
               {onOpenWorkshop && (
                 <button
@@ -752,7 +752,7 @@ export function OkiPodlozhkaFlow({
                   className="min-h-11 rounded-full border border-border px-4 text-sm font-medium"
                   data-testid="oki-podlozhka-open-workshop"
                 >
-                  {lang === "en" ? "Open in Production" : "Открыть в «Производстве»"}
+                  {lang === "en" ? "Open in Production" : "Открыть в «Контент-заводе»"}
                 </button>
               )}
             </>
@@ -778,7 +778,7 @@ export function OkiPodlozhkaFlow({
               className="min-h-11 rounded-full border border-border px-4 text-sm font-medium"
               data-testid="oki-podlozhka-open-workshop"
             >
-              Открыть в «Производстве»
+              Открыть в «Контент-заводе»
             </button>
           )}
         </div>

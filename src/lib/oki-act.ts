@@ -106,14 +106,14 @@ export function okiActSelfText(kind: OkiActKind, lang: "ru" | "en"): string {
     return "Go to the section you need in the cabinet - [Workshop](cabinet:studio), [Knowledge base about you](cabinet:unpack) or [Media plan](cabinet:mediaplan) - and do the steps there. If you get stuck, ask me.";
   }
   if (kind === "hooks")
-    return "Тогда так: открой [Производство](cabinet:studio), выбери подложки и нажми «Собрать» - к каждой подложке подберутся хуки. Чтобы они были точнее, сначала пройди [База знаний о тебе](cabinet:unpack).";
+    return "Тогда так: открой [Контент-завод](cabinet:studio), выбери подложки и нажми «Собрать» - к каждой подложке подберутся хуки. Чтобы они были точнее, сначала пройди [База знаний о тебе](cabinet:unpack).";
   if (kind === "collect")
-    return "Открой [Производство](cabinet:studio): загрузи или отметь подложки и нажми «Собрать». Если застрянешь - спроси меня.";
+    return "Открой [Контент-завод](cabinet:studio): загрузи или отметь подложки и нажми «Собрать». Если застрянешь - спроси меня.";
   if (kind === "publish")
     return "Публиковать можно в [Медиаплане](cabinet:mediaplan) или через автопилот публикации в профиле. Там ты выбираешь, что выходит и когда.";
   if (kind === "unpack")
     return "Открой [База знаний о тебе](cabinet:unpack) и выбери «Быстро, ~5 мин» (несколько коротких вопросов, и сразу хуки-заголовки, текст на подложку и призыв к действию) или «Подробно» для точного профиля. Отвечать можно текстом или голосом.";
-  return "Зайди в нужный раздел кабинета - [Производство](cabinet:studio), [База знаний о тебе](cabinet:unpack) или [Медиаплан](cabinet:mediaplan) - и сделай шаги там. Если застрянешь, спроси меня.";
+  return "Зайди в нужный раздел кабинета - [Контент-завод](cabinet:studio), [База знаний о тебе](cabinet:unpack) или [Медиаплан](cabinet:mediaplan) - и сделай шаги там. Если застрянешь, спроси меня.";
 }
 
 export function okiActPerformText(kind: OkiActKind, lang: "ru" | "en"): string {
@@ -129,14 +129,14 @@ export function okiActPerformText(kind: OkiActKind, lang: "ru" | "en"): string {
     return "Deal, I'll lead. Tell me what to start with, or open the [Workshop](cabinet:studio) - I'll guide the next step.";
   }
   if (kind === "hooks")
-    return "Договорились, веду я. Открой [Производство](cabinet:studio), отметь подложки - я подберу хук к каждой. Если ещё не проходил [База знаний о тебе](cabinet:unpack), лучше начать с неё: хуки будут точнее.";
+    return "Договорились, веду я. Открой [Контент-завод](cabinet:studio), отметь подложки - я подберу хук к каждой. Если ещё не проходил [База знаний о тебе](cabinet:unpack), лучше начать с неё: хуки будут точнее.";
   if (kind === "collect")
-    return "Договорились, веду я. Открой [Производство](cabinet:studio): отметь подложки, и я проведу тебя через «Собрать», чтобы ролики собрались.";
+    return "Договорились, веду я. Открой [Контент-завод](cabinet:studio): отметь подложки, и я проведу тебя через «Собрать», чтобы ролики собрались.";
   if (kind === "publish")
     return "Договорились, веду я. Открой [Медиаплан](cabinet:mediaplan) - покажу, что поставить в слоты. Можно также включить автопилот публикации в профиле, и я буду поддерживать очередь.";
   if (kind === "unpack")
     return "Договорились, веду я. Открой [База знаний о тебе](cabinet:unpack) - выбери «Быстро, ~5 мин»: я задам несколько коротких вопросов и сразу напишу хуки-заголовки, текст на подложку и призыв к действию. Нужно точно - выбери «Подробно».";
-  return "Договорились, веду я. Напиши, с чего начать, или открой [Производство](cabinet:studio) - я подскажу следующий шаг.";
+  return "Договорились, веду я. Напиши, с чего начать, или открой [Контент-завод](cabinet:studio) - я подскажу следующий шаг.";
 }
 
 export function questionLang(text: string, uiLang?: "ru" | "en" | null): "ru" | "en" {

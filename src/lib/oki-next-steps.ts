@@ -59,7 +59,7 @@ const COPY: Record<OkiNextLang, Record<OkiNextId, { label: string; prompt: strin
     neural: { label: "Создать видео нейросетями", prompt: "Создать видео нейросетями" },
     images: { label: "Создать картинки", prompt: "Создать картинки" },
     carousel: { label: "Сделать карусель", prompt: "Сделать карусель" },
-    backing: { label: "Сделать подложку + хук", prompt: "Сделать подложку + хук" },
+    backing: { label: "Сделать видео с подложкой", prompt: "Сделать видео с подложкой" },
     unpack: { label: "Экспресс-распаковка", prompt: "Экспресс-распаковка" },
     mediaplan: { label: "Поставить в медиаплан", prompt: "Поставить в медиаплан" },
     variant: { label: "Сделать ещё вариант", prompt: "Сделать ещё вариант" },
@@ -71,7 +71,7 @@ const COPY: Record<OkiNextLang, Record<OkiNextId, { label: string; prompt: strin
     neural: { label: "Create AI videos", prompt: "Create AI videos" },
     images: { label: "Create images", prompt: "Create images" },
     carousel: { label: "Make a carousel", prompt: "Make a carousel" },
-    backing: { label: "Make a backdrop + hook", prompt: "Make a backdrop + hook" },
+    backing: { label: "Make a backing video", prompt: "Make a backing video" },
     unpack: { label: "Express knowledge base", prompt: "Express knowledge base" },
     mediaplan: { label: "Add to media plan", prompt: "Add to media plan" },
     variant: { label: "Make another version", prompt: "Make another version" },
@@ -125,13 +125,31 @@ export function okiChatSuggestionChips(lang: OkiNextLang, lastUser?: string, ext
     }
   }
   if (hasVideo && asked !== "mediaplan" && !ids.includes("mediaplan")) ids.unshift("mediaplan");
-  return okiNextChips(ids.slice(0, 4), lang);
+  const paid = extra?.paid ?? false;
+  const planIds = filterOkiNextIdsForPlan(ids, paid).filter((id) => id !== asked || ids.length < 2);
+  return okiNextChips(planIds.slice(0, 4), lang, paid);
 }
 
-export function okiNextChips(ids: readonly OkiNextId[], lang: OkiNextLang): OkiNextChip[] {
+/** В демо-доступе (без подписки) эти шаги закрыты: чипы на них не показываем. */
+export const OKI_DEMO_LOCKED_IDS: readonly OkiNextId[] = ["audit", "neural", "images", "carousel", "unpack"];
+
+/** Шаги, которые реально доступны в демо-доступе, по порядку приоритета. */
+export const OKI_DEMO_FALLBACK_IDS: readonly OkiNextId[] = ["backing", "connect", "ideas", "variant"];
+
+export function filterOkiNextIdsForPlan(ids: readonly OkiNextId[], paid: boolean): OkiNextId[] {
+  if (paid) return [...ids];
+  const out = ids.filter((id) => !OKI_DEMO_LOCKED_IDS.includes(id));
+  for (const id of OKI_DEMO_FALLBACK_IDS) {
+    if (out.length >= 2) break;
+    if (!out.includes(id)) out.push(id);
+  }
+  return out;
+}
+
+export function okiNextChips(ids: readonly OkiNextId[], lang: OkiNextLang, paid = true): OkiNextChip[] {
   const seen = new Set<OkiNextId>();
   const out: OkiNextChip[] = [];
-  for (const id of ids) {
+  for (const id of filterOkiNextIdsForPlan(ids, paid)) {
     if (seen.has(id)) continue;
     seen.add(id);
     out.push(okiNextChip(id, lang));
@@ -188,7 +206,7 @@ export function detectOkiNextFromUser(text: string): OkiNextId | null {
   if (/видео нейросет|ai video|create ai video/i.test(t)) return "neural";
   if (/создать картинк|create images|сделай картинк/i.test(t)) return "images";
   if (/карусел|carousel/i.test(t)) return "carousel";
-  if (/подложк|backdrop \+ hook|подложка \+ хук/i.test(t)) return "backing";
+  if (/подложк|backdrop \+ hook|backing video/i.test(t)) return "backing";
   if (/экспресс-распаков|express knowledge|база знаний о тебе/i.test(t) && t.length < 80) return "unpack";
   if (/медиаплан|media plan/i.test(t)) return "mediaplan";
   if (/еще вариант|another version|ещё вариант/i.test(t)) return "variant";
@@ -293,19 +311,19 @@ export function resolveOkiNextChips(rawAnswer: string, ctx: OkiNextContext): { t
   const parsed = parseOkiNextMarkup(rawAnswer);
   const fallback = fallbackOkiNextIds(ctx);
   const ids = chipsForVideo(parsed.ids.length >= 2 ? parsed.ids.slice(0, 4) : fallback, ctx);
-  const chips = okiNextChips(ids.length >= 2 ? ids : chipsForVideo(fallback, ctx), ctx.lang);
-  return { text: parsed.text, chips: chips.length >= 2 ? chips : okiNextChips(chipsForVideo(fallback, ctx), ctx.lang) };
+  const chips = okiNextChips(ids.length >= 2 ? ids : chipsForVideo(fallback, ctx), ctx.lang, ctx.paid);
+  return { text: parsed.text, chips: chips.length >= 2 ? chips : okiNextChips(chipsForVideo(fallback, ctx), ctx.lang, ctx.paid) };
 }
 
 export function connectAccountGuide(lang: OkiNextLang, alreadyConnected: boolean): string {
   if (lang === "en") {
     return alreadyConnected
-      ? "Your account is already connected. You can add Instagram or TikTok on [Connect account](cabinet:socials): tap Connect account, pick the network, and log in. YouTube is coming soon. Next I can analyze the account or make content with you."
-      : "Let’s connect the account together. Open [Connect account](cabinet:socials), tap Connect account, pick Instagram or TikTok, and log in in the new window. After that the account shows up in the list. YouTube is coming soon. Facebook is there too if you need it.";
+      ? "Your account is already connected. To add another one, go to [Accounts](cabinet:socials) and tap Connect account - pick the network and log in. Next I can help you make content."
+      : "Let’s connect it. Go to [Accounts](cabinet:socials) and tap Connect account - pick Instagram, TikTok or Facebook and log in in the window that opens. The account shows up in the list right away. YouTube is coming later.";
   }
   return alreadyConnected
-    ? "Аккаунт уже подключён. Ещё один можно добавить на экране [Подключить аккаунт](cabinet:socials): нажми «Подключить аккаунт», выбери сеть и войди. YouTube пока «Скоро». Дальше могу разобрать аккаунт или сразу сделать контент."
-    : "Давай подключим аккаунт вместе. Открой [Подключить аккаунт](cabinet:socials), нажми «Подключить аккаунт», выбери Instagram или TikTok и войди в новом окне. После входа аккаунт появится в списке. YouTube пока «Скоро». Facebook тоже можно подключить, если он нужен.";
+    ? "Аккаунт уже подключён. Чтобы добавить ещё один, зайди в [Аккаунты](cabinet:socials) и нажми «Подключить аккаунт» - выбери сеть и войди. Дальше могу помочь сделать контент."
+    : "Давай подключим. Зайди в [Аккаунты](cabinet:socials) и нажми «Подключить аккаунт» - выбери Instagram, TikTok или Facebook и войди в открывшемся окне. Как только войдёшь, аккаунт появится в списке. YouTube добавим позже.";
 }
 
 export function auditAskHandle(lang: OkiNextLang): string {
@@ -320,12 +338,32 @@ export function auditNeedConnect(lang: OkiNextLang, handle: string): string {
     : `Вижу @${handle}. Сейчас сделаю быстрый разбор по открытым данным, без подключения аккаунта. Подключение понадобится только если захочешь глубокую аналитику.`;
 }
 
+/** «Создать видео нейросетями»: в демо - честно про подписку, с подпиской - в «Контент-завод» или сценарий в чате. */
+export function neuralVideoGuide(lang: OkiNextLang, paid: boolean): string {
+  if (lang === "en") {
+    return paid
+      ? "AI videos are made in [Content factory](cabinet:studio) - pick «AI video» and follow the steps. Or tell me the topic right here and I’ll start the scenario in the chat."
+      : "AI videos open with a subscription - see [Subscription](cabinet:subscription). In the demo you can already make a video with a backing clip: 5 are free."
+  }
+  return paid
+    ? "Видео нейросетями делается в [Контент-заводе](cabinet:studio) - выбери «Видео нейросетями» и пройди шаги. Или напиши тему прямо здесь, и я запущу сценарий в чате."
+    : "Видео нейросетями открывается с подпиской - подробности в разделе [Подписка](cabinet:subscription). В демо-доступе уже можно сделать видео с подложкой: 5 штук бесплатно.";
+}
+
+export function isNeuralVideoQuestion(text: string): boolean {
+  return detectOkiNextFromUser(text) === "neural" && text.trim().length < 80;
+}
+
 export function okiChipGuideAnswer(
   question: string,
   account?: { platform: string } | null,
   langHint?: OkiNextLang,
+  paid?: boolean,
 ): { kind: "text"; text: string; cta?: "analyze_account" } | null {
   const lang: OkiNextLang = langHint ?? resolveOkiReplyLang({ question });
+  if (paid !== undefined && isNeuralVideoQuestion(question)) {
+    return { kind: "text", text: neuralVideoGuide(lang, paid) };
+  }
   if (isConnectAccountQuestion(question)) {
     return { kind: "text", text: connectAccountGuide(lang, Boolean(account)) };
   }
@@ -347,7 +385,7 @@ export function okiChipGuideAnswer(
 
 /** Короткая добавка к системному промпту: проактивность и метка шагов. */
 export function okiNextPromptRule(): string {
-  return "Веди сам как напарник: делай работу за человека («Давай я сам соберу...», «Могу прямо сейчас...»), без сухого домашнего задания. В конце ответа добавь строку [[oki-next:id,id]] с 2-4 id: connect, audit, neural, images, carousel, backing, unpack, mediaplan, variant. Не повторяй только что запрошенное действие. Эту строку человеку не объясняй.";
+  return "Веди сам как напарник: делай работу за человека («Давай я сам соберу...», «Могу прямо сейчас...»), без сухого домашнего задания. В конце ответа добавь строку [[oki-next:id,id]] с 2-4 id: connect, audit, neural, images, carousel, backing, unpack, mediaplan, variant. Без подписки - только backing, connect, ideas, variant. Не повторяй только что запрошенное действие. Эту строку человеку не объясняй.";
 }
 
 function shouldSuppressOkiChips(extra?: OkiChatChipContext): boolean {

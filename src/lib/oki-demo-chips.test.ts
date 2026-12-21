@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { connectAccountGuide, neuralVideoGuide, okiChatSuggestionChips, okiChipGuideAnswer, resolveOkiNextChips } from "./oki-next-steps";
+import { fallbackHelpText, HELP_SECTION_LABEL } from "./cabinet-help";
+
+const PAID_ONLY = ["Экспресс-распаковка", "Создать видео нейросетями", "Сделать карусель", "Разобрать аккаунт", "Создать картинки"];
+const asks = ["Да, я здесь!", "Подключить аккаунт", "Создать видео нейросетями", "Сделать карусель", "Придумать Reels", "Сделать видео с подложкой", undefined];
+
+describe("OKI demo chips", () => {
+  it("never offers paid-only chips without subscription", () => {
+    for (const q of asks) {
+      for (const socials of [0, 1]) {
+        const labels = okiChatSuggestionChips("ru", q, { paid: false, socials, lastAnswer: "Ок [[oki-next:neural,carousel,unpack,audit]]" }).map((c) => c.label);
+        for (const bad of PAID_ONLY) expect(labels).not.toContain(bad);
+        expect(labels.length).toBeGreaterThanOrEqual(2);
+      }
+    }
+    const llm = resolveOkiNextChips("Текст [[oki-next:neural,carousel,images,audit]]", { lang: "ru", socials: 0, hasInstagram: false, paid: false, hasKnowledge: false });
+    for (const bad of PAID_ONLY) expect(llm.chips.map((c) => c.label)).not.toContain(bad);
+  });
+  it("uses «Сделать видео с подложкой»", () => {
+    const labels = okiChatSuggestionChips("ru", "Да, я здесь!", { paid: false }).map((c) => c.label);
+    expect(labels).toContain("Сделать видео с подложкой");
+    expect(readFileSync("src/lib/oki-next-steps.ts", "utf8")).not.toContain("подложку + хук");
+  });
+  it("paid users still get neural chips", () => {
+    const labels = okiChatSuggestionChips("ru", "Подключить аккаунт", { paid: true, socials: 1 }).map((c) => c.label);
+    expect(labels).toContain("Создать видео нейросетями");
+  });
+});
+
+describe("OKI section names", () => {
+  it("no «Производство» in OKI copy", () => {
+    for (const f of ["cabinet-help.ts", "cabinet-help.server.ts", "oki-act.ts", "chat-greeting.ts", "next-step.ts", "chat-proactive.ts", "oki-feedback.ts"])
+      expect(readFileSync("src/lib/" + f, "utf8").replace(/\/\/.*|\/\*[\s\S]*?\*\//g, "")).not.toMatch(/Производств/);
+    expect(HELP_SECTION_LABEL.studio.ru).toBe("Контент-завод");
+  });
+  it("neural video never points to MCP or «Производство»", () => {
+    for (const paid of [true, false]) {
+      const t = neuralVideoGuide("ru", paid);
+      expect(t).not.toMatch(/MCP|Производств|—/);
+      expect(okiChipGuideAnswer("Создать видео нейросетями", null, "ru", paid)?.text).toBe(t);
+    }
+    expect(neuralVideoGuide("ru", false)).toMatch(/подписк/);
+    expect(neuralVideoGuide("ru", true)).toMatch(/Контент-завод/);
+    expect(fallbackHelpText("Создать видео нейросетями", "ru")).not.toMatch(/MCP|Производств/);
+  });
+});
+
+describe("connect account reply", () => {
+  it("has no tautology", () => {
+    for (const c of [true, false]) {
+      const t = connectAccountGuide("ru", c);
+      expect(t).not.toMatch(/Открой \[Подключить аккаунт\]|—|вы /);
+      expect(t).toContain("[Аккаунты](cabinet:socials)");
+      expect(t.match(/Подключить аккаунт/g)?.length).toBe(1);
+    }
+  });
+});
