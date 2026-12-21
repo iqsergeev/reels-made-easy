@@ -1,4 +1,5 @@
 import { hasNoContentCreationDirective } from "./oki-act";
+import { isShortApprovalFollowUp } from "./oki-approved-rules";
 import { isScenarioAnswersBrief } from "./oki-scenario-cards";
 import { analysisBranchText, questionsBranchText } from "./oki-dec20-funnel";
 import { helpRetryAnswer, helpSubscriptionRequiredAnswer } from "./oki-reel-ideas";
@@ -160,6 +161,8 @@ export function okiChatSuggestionChips(lang: OkiNextLang, lastUser?: string, ext
   if (lastUser && isScenarioAnswersBrief(lastUser)) return [];
   // Пользователь прямо запретил запускать создание/сборку контента или попросил ответ без кнопок/виджетов.
   if (lastUser && hasNoContentCreationDirective(lastUser)) return [];
+  // После короткого одобрения («Супер»/«Отлично»/«Давай») не накидываем лишние чипы-допродажи.
+  if (lastUser && isShortApprovalFollowUp(lastUser)) return [];
   // Человек выбрал действие - ведём его до конца этого действия, общие подсказки не показываем.
   if (extra?.actionInProgress || isOkiActionChoice(lastUser)) return [];
   // Этап стратегии или контента: контекстные шаги внутри чата, без преждевременного «Сделать видео» / «Придумать Reels».
@@ -431,15 +434,15 @@ export function auditNeedConnect(lang: OkiNextLang, handle: string): string {
     : `Вижу @${handle}. Сейчас сделаю быстрый разбор по открытым данным, без подключения аккаунта. Подключение понадобится только если захочешь глубокую аналитику.`;
 }
 
-/** «Создать видео нейросетями»: в демо - честно про подписку, с подпиской - в «Контент-завод» или сценарий в чате. */
+/** «Создать видео нейросетями»: в демо - честно про подписку, с подпиской - работаем прямо в чате без увода в разделы. */
 export function neuralVideoGuide(lang: OkiNextLang, paid: boolean): string {
   if (lang === "en") {
     return paid
-      ? "AI videos are made in [Content factory](cabinet:studio) - pick «AI video» and follow the steps. Or tell me the topic right here and I’ll start the scenario in the chat."
-      : "AI videos open with a subscription - see [Subscription](cabinet:subscription). In the demo you can already make a video with a backing clip: 5 are free."
+      ? "Tell me the topic right here in the chat - I’ll help write the scenario and start the AI video without leaving this chat."
+      : "AI videos open with a subscription - see [Subscription](cabinet:subscription). In the demo you can already make a video with a backing clip: 5 are free.";
   }
   return paid
-    ? "Видео нейросетями делается в [Контент-заводе](cabinet:studio) - выбери «Видео нейросетями» и пройди шаги. Или напиши тему прямо здесь, и я запущу сценарий в чате."
+    ? "Напиши тему ролика прямо здесь в чате - помогу собрать сценарий и запустить видео нейросетями без перехода в другие разделы."
     : "Видео нейросетями открывается с подпиской - подробности в разделе [Подписка](cabinet:subscription). В демо-доступе уже можно сделать видео с подложкой: 5 штук бесплатно.";
 }
 

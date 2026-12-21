@@ -23,6 +23,15 @@ import { humanizeRussianText } from "./text-humanizer.server";
 import { okiBlockText, type OkiBlock } from "./oki-gate";
 import { buildPublishedAnswer, buildScheduleAnswer, classifyHelp, generateVoiceHelpText, resolveDay, streamVoiceHelpText, voiceGuideRu } from "./cabinet-help.server";
 import { activeTopicPromptBlock, isActiveTopicFollowUp } from "./oki-active-topic";
+import {
+  attachedVideoContextPromptRule,
+  hasVideoInChatContext,
+  isExistingPhoneVideosRequest,
+  isShortApprovalFollowUp,
+  phoneVideosPromptRule,
+  reelLinkFallbackPromptRule,
+  shortApprovalPromptRule,
+} from "./oki-approved-rules";
 import { formatOverlayStateForPrompt } from "./oki-overlay-flow";
 import { isConnectAccountQuestion, isNeuralVideoQuestion, okiChipGuideAnswer, parseInstagramHandle, stripOkiNextMarkup } from "./oki-next-steps";
 
@@ -433,8 +442,14 @@ async function answerHelpPaid(
         : ideaFacts
           ? reelIdeasPromptRule(ideaFacts, lang)
           : null;
-      // Ссылка на Reels: настоящий разбор ролика в контекст модели (сбой - без контекста, чат не падает).
+      // Ссылка на Reels: настоящий разбор ролика в контекст модели (при сбое - мягкий фолбэк с 2 путями в чате).
       const reelRule = await (await import("./oki-reel-link-context")).reelLinkContext(context.userId, data.question, lang);
+      const reelFallbackRule = !reelRule ? reelLinkFallbackPromptRule(data.question, lang) : null;
+      const hasVideoInContext = hasVideoInChatContext(data.question, data.context.history, data.context.overlayState?.videoName);
+      const attachedVideoRule = hasVideoInContext ? attachedVideoContextPromptRule(lang) : null;
+      const isPhoneVideos = isExistingPhoneVideosRequest(data.question);
+      const phoneVideosRule = isPhoneVideos ? phoneVideosPromptRule(lang) : null;
+      const shortApprovalRule = isShortApprovalFollowUp(data.question) ? shortApprovalPromptRule(lang) : null;
       const accountsRule = await connectedAccountsRule(context.userId, data.question, lang);
       const { detectOkiContentType, okiContentTypeGuidance } = await import("./oki-human-writing");
       const detectedContentType = detectOkiContentType(preparedVideos.text || data.question);
@@ -456,7 +471,21 @@ async function answerHelpPaid(
           )
         : null;
       const extraRule =
-        [overlayRule, baseRule, videoRule, contentTypeRule, noCreateRule, reelRule, topicRule, accountsRule].filter(Boolean).join("\n") || null;
+        [
+          overlayRule,
+          baseRule,
+          videoRule,
+          attachedVideoRule,
+          phoneVideosRule,
+          shortApprovalRule,
+          contentTypeRule,
+          noCreateRule,
+          reelRule ?? reelFallbackRule,
+          topicRule,
+          accountsRule,
+        ]
+          .filter(Boolean)
+          .join("\n") || null;
       const ask = (question: string, imgs: string[]) =>
         classifyHelpWithRetry(
           () =>
@@ -501,8 +530,8 @@ async function answerHelpPaid(
       return { ok: true, intent: "help", answer: helpRetryAnswer(helpLang(data)) };
     }
     // Хуки и ролики делаются в «Цехе»: чат - помощник, сам ничего не собирает.
-    const hasVideoAttachment = /\[video\]:\s*storage:\/\/chat-attachments\//i.test(data.question);
-    const bypassHookWidget = shouldBypassOkiHookWidget(data.question);
+    const hasVideoAttachment = hasVideoInChatContext(data.question, data.context.history, data.context.overlayState?.videoName);
+    const bypassHookWidget = shouldBypassOkiHookWidget(data.question) || isExistingPhoneVideosRequest(data.question);
     if (!scenarioCard && !hasVideoAttachment && !bypassHookWidget && classified.intent === "hooks") {
       const lang = helpLang(data);
       return { ok: true, intent: "help", answer: await chatHooksAnswer(context.userId, lang) };
@@ -533,7 +562,7 @@ async function answerHelpPaid(
         const unplanned = lib.length - published - planned;
         const text =
           `В библиотеке ${lib.length} ${reelWord(lib.length)}: в плане - ${planned}, ещё не в плане - ${unplanned}, вышли - ${published}.` +
-          (unplanned > 0 ? " Поставить в план можно в [Медиаплане](cabinet:mediaplan) - кнопка «В план»." : "");
+          (unplanned > 0 ? " Могу помочь выбрать слоты и подготовить описание для них прямо здесь в чате." : "");
         return { ok: true, intent: "help", answer: { kind: "text", text: await withTask(context.userId, text) } };
       }
       if (classified.intent === "published") {

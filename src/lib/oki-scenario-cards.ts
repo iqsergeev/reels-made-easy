@@ -655,9 +655,9 @@ export const OKI_SCENARIO_CARDS: readonly OkiScenarioCard[] = [
         id: "source",
         question: "Как передашь ролик для разбора?",
         options: [
-          { id: "link", label: "Вставлю ссылку на Instagram / TikTok", hint: "Отправь ссылку в поле ниже или в следующем шаге", recommended: true },
-          { id: "file", label: "Загружу файл видео через «+»", hint: "Подойдёт MP4, MOV или WEBM" },
-          { id: "text", label: "Опишу ролик словами", hint: "Расскажи сюжет, хук и концовку" },
+          { id: "file", label: "Загружу файл видео через «+»", hint: "Подойдёт MP4, MOV или WEBM - самый надёжный способ", recommended: true },
+          { id: "text", label: "Опишу ролик в 2 строчках", hint: "Расскажи сюжет, хук и концовку - разберём сразу" },
+          { id: "link", label: "Вставлю ссылку на Instagram / TikTok", hint: "Если ссылка не откроется - разберём по файлу или описанию" },
         ],
         allowCustom: true,
         customPlaceholder: "Вставь ссылку на ролик или опиши его...",
