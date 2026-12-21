@@ -412,7 +412,11 @@ async function answerHelpPaid(
       // Ссылка на Reels: настоящий разбор ролика в контекст модели (сбой - без контекста, чат не падает).
       const reelRule = await (await import("./oki-reel-link-context")).reelLinkContext(context.userId, data.question, lang);
       const accountsRule = await connectedAccountsRule(context.userId, data.question, lang);
-      const extraRule = [baseRule, videoRule, reelRule, topicRule, accountsRule].filter(Boolean).join("\n") || null;
+      const { detectOkiContentType, okiContentTypeGuidance } = await import("./oki-human-writing");
+      const detectedContentType = detectOkiContentType(preparedVideos.text || data.question);
+      const contentTypeRule = detectedContentType ? okiContentTypeGuidance(detectedContentType, lang) : null;
+      const extraRule =
+        [baseRule, videoRule, contentTypeRule, reelRule, topicRule, accountsRule].filter(Boolean).join("\n") || null;
       const ask = (question: string, imgs: string[]) =>
         classifyHelpWithRetry(
           () =>

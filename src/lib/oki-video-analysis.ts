@@ -3,6 +3,15 @@
  * Чистые функции без сетевых и Node-зависимостей - можно использовать и в клиенте, и на сервере.
  */
 
+import {
+  OKI_CONTENT_TYPE_RULES_EN,
+  OKI_CONTENT_TYPE_RULES_RU,
+  OKI_REEL_HOOKS_MODULE_EN,
+  OKI_REEL_HOOKS_MODULE_RU,
+  OKI_SELF_CHECK_CHECKLIST_EN,
+  OKI_SELF_CHECK_CHECKLIST_RU,
+} from "./oki-human-writing";
+
 const ANALYSIS_ONLY_RE =
   /не\s+собира|пока\s+не\s+собира|без\s+сборк|до\s+согласован|не\s+делай\s+сборк|не\s+рендер|только\s+анализ|проанализир|разбери\s+(?:все|эти|мои|ролик|видео)|сравни(?:ть)?\s+(?:все|эти|мои|ролик|видео)?|выбер[иь]\s+лучш|какое\s+(?:видео|из\s+них)\s+лучш|оцени\s+(?:все|эти|мои|ролик|видео)|don't\s+build|do\s+not\s+build|don't\s+render|analy[sz]e\s+only|before\s+building|without\s+building|compare\s+(?:all|these|the)\s+videos|pick\s+the\s+best/i;
 
@@ -46,6 +55,9 @@ export function okiVideoAnalysisPromptRule(videoCount: number, analysisOnly: boo
         : "Briefly describe what is actually visible in the video frames and suggest a concrete Reels angle.",
       "Ground all hooks, scripts, and Reels ideas strictly in what is actually happening in the chosen video and the user's confirmed niche/context. Never use empty generic templates or clichés.",
       OKI_NO_INVENTED_FACTS_RULE_EN,
+      OKI_REEL_HOOKS_MODULE_EN,
+      OKI_CONTENT_TYPE_RULES_EN,
+      OKI_SELF_CHECK_CHECKLIST_EN,
       analysisOnly
         ? "STAGING RULE: the user asked for analysis/ideas only or asked not to assemble before approval. Stay strictly in the analysis and idea stage - do NOT claim you started building or rendering the video; ask for confirmation before moving to assembly."
         : "Keep everything inside this OKI chat - never send the user to other cabinet pages.",
@@ -61,6 +73,9 @@ export function okiVideoAnalysisPromptRule(videoCount: number, analysisOnly: boo
       : "Кратко опиши, что реально видно в кадре, и предложи конкретную идею для Reels.",
     "Хуки, идею и сценарий строй строго по реальному содержанию выбранного видео и подтверждённому контексту/нише пользователя. Запрещены пустые шаблоны и клише вроде «то, что я делаю каждый день».",
     OKI_NO_INVENTED_FACTS_RULE_RU,
+    OKI_REEL_HOOKS_MODULE_RU,
+    OKI_CONTENT_TYPE_RULES_RU,
+    OKI_SELF_CHECK_CHECKLIST_RU,
     analysisOnly
       ? "ЭТАПНОСТЬ: пользователь попросил только анализ/идею или прямо запретил сборку до согласования («не собирай»). Оставайся строго на этапе анализа и идеи - НЕ пиши, что сборка запущена, и НЕ переходи к сборке видео, пока пользователь сам не подтвердит."
       : "Всё делай прямо в чате OKI - не отправляй пользователя в другие разделы кабинета.",

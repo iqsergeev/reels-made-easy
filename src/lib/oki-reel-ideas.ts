@@ -79,14 +79,25 @@ export function looksLikeGenericHelpMenu(text: string): boolean {
   return /скажи,\s*что хочешь сделать|tell me what you want to do/i.test(text);
 }
 
+import {
+  OKI_CONTENT_TYPE_RULES_EN,
+  OKI_CONTENT_TYPE_RULES_RU,
+  OKI_REEL_HOOKS_MODULE_EN,
+  OKI_REEL_HOOKS_MODULE_RU,
+  OKI_SELF_CHECK_CHECKLIST_EN,
+  OKI_SELF_CHECK_CHECKLIST_RU,
+} from "./oki-human-writing";
+
 export function reelIdeasPromptRule(facts: ReelIdeaFacts, lang: OkiReplyLang): string {
   const topic = reelIdeaTopicLine(facts);
   if (lang === "en") {
-    return topic
-      ? `The user asked to come up with Reels. Give 3 concrete Reel ideas from what is already known: ${topic}. Do not ask what they want to do.`
+    const base = topic
+      ? `The user asked to come up with Reels. Give 3 concrete Reel ideas from what is already known: ${topic} (for example, one meme, one personal, one useful - never mix types inside one Reel). Do not ask what they want to do.`
       : "The user asked to come up with Reels. Ask one specific question about the product or topic. Do not ask what they want to do.";
+    return [base, OKI_REEL_HOOKS_MODULE_EN, OKI_CONTENT_TYPE_RULES_EN, OKI_SELF_CHECK_CHECKLIST_EN].join("\n");
   }
-  return topic
-    ? `Человек попросил придумать Reels. Дай 3 конкретные идеи роликов по уже известному: ${topic}. Не спрашивай, что он хочет сделать.`
+  const base = topic
+    ? `Человек попросил придумать Reels. Дай 3 конкретные идеи роликов по уже известному: ${topic} (чётко раздели типы: мемный на охваты, личный на узнаваемость, полезный на доверие - не смешивай их в одном ролике). Не спрашивай, что он хочет сделать.`
     : "Человек попросил придумать Reels. Задай один конкретный вопрос про продукт или тему. Не спрашивай, что он хочет сделать.";
+  return [base, OKI_REEL_HOOKS_MODULE_RU, OKI_CONTENT_TYPE_RULES_RU, OKI_SELF_CHECK_CHECKLIST_RU].join("\n");
 }
