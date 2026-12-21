@@ -152,4 +152,34 @@ describe("прямой маршрут OpenAI для текстового чат�
     ).rejects.toMatchObject({ name: "OpenAiHttpError", status: 400 });
     expect(new OpenAiHttpError(429).status).toBe(429);
   });
+
+  it("переключается на xAI при HTTP 429 (исчерпан баланс/лимит OpenAI) и 5xx", async () => {
+    __setOpenAiTestDeps({
+      transport: async () => ({ status: 429, json: { error: { code: "credit_balance_exhausted" } } }),
+    });
+    const text429 = await callAiModelText({
+      call: SMART_FAST,
+      instructions: "ты OKI",
+      input: "Зачем подключать соцсети?",
+      userId: "paid-user",
+      kind: "chat-help",
+      preferOpenAi: true,
+    });
+    expect(text429).toBe("grok-reply");
+    expect(xaiCalls).toHaveLength(1);
+
+    __setOpenAiTestDeps({
+      transport: async () => ({ status: 503, json: { error: { message: "overloaded" } } }),
+    });
+    const text503 = await callAiModelText({
+      call: SMART_FAST,
+      instructions: "ты OKI",
+      input: "Зачем подключать соцсети?",
+      userId: "paid-user",
+      kind: "chat-help",
+      preferOpenAi: true,
+    });
+    expect(text503).toBe("grok-reply");
+    expect(xaiCalls).toHaveLength(2);
+  });
 });

@@ -73,25 +73,41 @@ export async function callAiModelText(p: {
   /** false - вызывающий уже пропустил человека через свой гейт (текстовый чат OKI открыт демо-доступу). */
   requirePaid?: boolean | undefined;
 }): Promise<string> {
+  const ai = await import("./ai-client.server");
   if (p.preferOpenAi) {
     const openai = await import("./openai-client.server");
     if (openai.openaiConfigured()) {
-      const text = await openai.openaiResponsesText({
-        model: p.call.model,
-        instructions: p.instructions,
-        input: p.input,
-        images: p.images,
-        json: p.json,
-        maxOutputTokens: p.maxOutputTokens,
-        signal: p.signal,
-        userId: p.userId,
-        kind: p.kind ?? "chat",
-        ...(p.requirePaid === false ? { requirePaid: false } : {}),
-      });
-      return p.json ? stripJsonFence(text) : text;
+      try {
+        const text = await openai.openaiResponsesText({
+          model: p.call.model,
+          instructions: p.instructions,
+          input: p.input,
+          images: p.images,
+          json: p.json,
+          maxOutputTokens: p.maxOutputTokens,
+          signal: p.signal,
+          userId: p.userId,
+          kind: p.kind ?? "chat",
+          ...(p.requirePaid === false ? { requirePaid: false } : {}),
+        });
+        return p.json ? stripJsonFence(text) : text;
+      } catch (err) {
+        const isNotPaid = err instanceof ai.OkiNotPaidError;
+        const isAbort = err instanceof Error && err.name === "AbortError";
+        const isClient4xx =
+          err instanceof openai.OpenAiHttpError &&
+          err.status >= 400 &&
+          err.status < 500 &&
+          err.status !== 401 &&
+          err.status !== 403 &&
+          err.status !== 429;
+        if (isNotPaid || isAbort || isClient4xx || !ai.useXai()) {
+          throw err;
+        }
+        console.warn("[oki-ai] openai fallback to xai", err instanceof Error ? err.message : "error");
+      }
     }
   }
-  const ai = await import("./ai-client.server");
   if (ai.useXai()) {
     const text = await ai.xaiChatText({
       userId: p.userId,

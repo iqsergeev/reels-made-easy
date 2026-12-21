@@ -680,25 +680,56 @@ export async function generateSupportClassification(params: {
 
   try {
     const openai = await import("./openai-client.server");
+    const ai = await import("./ai-client.server");
     if (openai.openaiConfigured()) {
-      const raw = await openai.openaiResponsesText({
-        model: SUPPORT_MODEL,
-        instructions: SUPPORT_SYSTEM_PROMPT,
-        input,
-        json: jsonSpec,
-        maxOutputTokens: 700,
-        timeoutMs: AI_TIMEOUT_MS,
-        userId: params.userId ?? null,
-        kind: "support",
-        requirePaid: false,
-      });
-      return humanizeSupportClassification(
-        parseSupportClassification(raw, {
-          fallbackKind: params.hintKind,
-          lang: params.lang,
-        }),
-        params.lang,
-      );
+      try {
+        const raw = await openai.openaiResponsesText({
+          model: SUPPORT_MODEL,
+          instructions: SUPPORT_SYSTEM_PROMPT,
+          input,
+          json: jsonSpec,
+          maxOutputTokens: 700,
+          timeoutMs: AI_TIMEOUT_MS,
+          userId: params.userId ?? null,
+          kind: "support",
+          requirePaid: false,
+        });
+        return humanizeSupportClassification(
+          parseSupportClassification(raw, {
+            fallbackKind: params.hintKind,
+            lang: params.lang,
+          }),
+          params.lang,
+        );
+      } catch (err) {
+        const isClient4xx =
+          err instanceof openai.OpenAiHttpError &&
+          err.status >= 400 &&
+          err.status < 500 &&
+          err.status !== 401 &&
+          err.status !== 403 &&
+          err.status !== 429;
+        if (isClient4xx || !ai.useXai()) throw err;
+        console.warn("[support] openai fallback to xai", err instanceof Error ? err.message : "error");
+        const raw = await ai.xaiChatText({
+          userId: params.userId ?? null,
+          kind: "support",
+          messages: [
+            { role: "system", content: SUPPORT_SYSTEM_PROMPT },
+            { role: "user", content: input },
+          ],
+          json: jsonSpec,
+          maxTokens: 700,
+          requirePaid: false,
+        });
+        return humanizeSupportClassification(
+          parseSupportClassification(raw, {
+            fallbackKind: params.hintKind,
+            lang: params.lang,
+          }),
+          params.lang,
+        );
+      }
     }
 
     const { generateResponse } = await import("./ai-gateway.server");
