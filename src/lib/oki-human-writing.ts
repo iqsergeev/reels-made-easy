@@ -193,6 +193,23 @@ export const OKI_SELF_CHECK_CHECKLIST_EN = [
   "7) Could a real human plausibly write this in chat.",
 ].join("\n");
 
+/** 6. Жёсткое правило выполнения многосоставной задачи целиком. */
+export const OKI_FULL_TASK_EXECUTION_RULE_RU = [
+  "ВЫПОЛНЕНИЕ ЗАДАЧИ ЦЕЛИКОМ (ОБЯЗАТЕЛЬНЫЙ ПОРЯДОК):",
+  "1) Сначала мысленно разбери запрос пользователя на ВСЕ части: сколько публикаций/элементов нужно, какие точные темы заданы, какие типы контента указаны (мемный / личный / полезный), какие заголовки или хуки для обложки Reels нужны к каждой части, и есть ли запреты.",
+  "2) Выполни ВСЕ части задачи целиком в одном ответе строго по заданным темам и типам контента пользователя. Не пропускай ни одну часть, не обрывай список и НЕ подменяй запрос готовыми шаблонами «Боль / Миф / История».",
+  "3) Уважай запреты («не запускай создание контента», «без сборки», «просто напиши текстом», «без кнопок/виджетов»): не запускай производство и не навязывай сборку.",
+  "4) Только после полного выполнения всех частей задачи - и только если это уместно и нет запрета - можешь в конце коротко предложить следующий шаг прямо здесь, в чате OKI (никогда не уводи на другие страницы кабинета).",
+].join("\n");
+
+export const OKI_FULL_TASK_EXECUTION_RULE_EN = [
+  "COMPLETE TASK EXECUTION (MANDATORY ORDER):",
+  "1) First break down the user's request into ALL parts: how many publications/items, exact topics, exact content types (meme / personal / useful), what cover headlines/hooks are requested for each part, and any explicit prohibitions.",
+  "2) Complete ALL parts in one response strictly matching the user's topics and content types. Never drop parts, never truncate, and NEVER substitute generic 'Pain / Myth / Story' templates.",
+  "3) Respect explicit prohibitions ('do not start content creation', 'text only', 'no buttons/widgets'): do not trigger assembly or push creation buttons.",
+  "4) Only after finishing every part - and only if appropriate and not prohibited - briefly suggest a next step right inside the OKI chat (never redirect to other cabinet pages).",
+].join("\n");
+
 /** Собирает полный или модульный блок стандарта естественного письма для промптов OKI. */
 export function buildOkiHumanWritingPrompt(opts?: {
   lang?: "ru" | "en";
@@ -210,6 +227,7 @@ export function buildOkiHumanWritingPrompt(opts?: {
     const type = opts?.contentType ?? opts?.pillars?.contentType ?? null;
     parts.push(okiContentTypeGuidance(type, lang));
   }
+  parts.push(lang === "en" ? OKI_FULL_TASK_EXECUTION_RULE_EN : OKI_FULL_TASK_EXECUTION_RULE_RU);
   parts.push(lang === "en" ? OKI_SELF_CHECK_CHECKLIST_EN : OKI_SELF_CHECK_CHECKLIST_RU);
   return parts.join("\n\n");
 }

@@ -59,6 +59,83 @@ export function parseOkiActChoice(text: string): OkiActChoice | null {
   return null;
 }
 
+const NO_CONTENT_CREATION_RE = new RegExp(
+  [
+    "не\\s+запускай\\s+(?:создание|сборку|генерацию|производство|контент)",
+    "не\\s+запускать\\s+(?:создание|сборку|генерацию|производство|контент)",
+    "без\\s+(?:запуска\\s+)?(?:создания|сборки|генерации|производства)(?:\\s+контента)?",
+    "не\\s+(?:собирай|создавай|генерируй)(?:\\s+(?:контент|видео|ролик|reels|рилс))?",
+    "(?:просто|только)\\s+(?:напиши\\s+)?текстом",
+    "ответь\\s+текстом",
+    "без\\s+(?:кнопок|виджетов|карточек)",
+    "do\\s+not\\s+(?:start|launch|run)\\s+content\\s+creation",
+    "don't\\s+(?:start|launch|run)\\s+content\\s+creation",
+    "without\\s+content\\s+creation",
+    "\\btext\\s+only\\b",
+    "\\bno\\s+(?:buttons|widgets|cards)\\b",
+  ].join("|"),
+  "i",
+);
+
+const FULL_TEXT_CONTENT_RE = new RegExp(
+  [
+    "публикаци[ияюейях]",
+    "(?:^|\\s)пост(?:а|ов|ы|ах|е|ом)?(?=\\s|$)",
+    "(?:^|\\s)стать[ияюей](?=\\s|$)",
+    "сценари[ийяюев]",
+    "карусел[иьяю]",
+    "(?:^|\\s)текст(?:а|ов|ы|ом)?(?=\\s|$)",
+    "(?:^|\\s)разбор(?:а|ов|ы)?(?=\\s|$)",
+    "подводк[иау]",
+    "\\b(?:publications?|posts?|articles?|scripts?|carousels?|captions?|breakdown)\\b",
+  ].join("|"),
+  "i",
+);
+
+const MULTI_PART_TASK_RE = new RegExp(
+  [
+    "\\b[2-9]\\s+(?:полноценн\\S*\\s+)?(?:публикац|пост|текст|стат|сценари|карусел|вариант|формат|тем)",
+    "по\\s+\\d+\\s+(?:заголовк|хук|вариант|иде)",
+    "к\\s+кажд(?:ой|ому)",
+    "\\b(?:2|3|4|5)\\s+(?:full\\s+)?(?:posts?|publications?|scripts?|articles?)",
+    "\\bfor\\s+each\\b",
+  ].join("|"),
+  "i",
+);
+
+/** Пользователь явно запретил запускать создание/сборку контента или просит ответить только текстом без виджетов. */
+export function hasNoContentCreationDirective(text: string): boolean {
+  const clean = text.trim().toLowerCase().replace(/ё/g, "е");
+  if (!clean) return false;
+  return NO_CONTENT_CREATION_RE.test(clean);
+}
+
+/**
+ * Запрос просит полноценный текстовый контент (публикации, посты, статьи, сценарии, карусели, разбор)
+ * или многосоставную задачу (несколько типов контента / несколько частей в одном запросе).
+ */
+export function isFullTextContentRequest(text: string): boolean {
+  const clean = text.trim().toLowerCase().replace(/ё/g, "е");
+  if (!clean) return false;
+  if (FULL_TEXT_CONTENT_RE.test(clean)) return true;
+  if (MULTI_PART_TASK_RE.test(clean)) return true;
+  const contentTypeMentions = [
+    /мемн|иронич|абсурд|meme/.test(clean),
+    /личн|истори[ияю]|personal/.test(clean),
+    /полезн|экспертн|практич|useful/.test(clean),
+  ].filter(Boolean).length;
+  if (contentTypeMentions >= 2) return true;
+  return false;
+}
+
+/**
+ * Такие запросы нельзя перехватывать виджетом 3 хуков («Боль / Миф / История») или кнопками запуска сборки:
+ * они должны уходить в полноценный текстовый ответ OKI.
+ */
+export function shouldBypassOkiHookWidget(text: string): boolean {
+  return hasNoContentCreationDirective(text) || isFullTextContentRequest(text);
+}
+
 /**
  * Это просьба что-то сделать, а не вопрос «как / что первым».
  * «Что мне сделать первым?» сюда не попадает.
@@ -66,6 +143,7 @@ export function parseOkiActChoice(text: string): OkiActChoice | null {
 export function detectOkiAction(text: string): OkiActKind | null {
   const raw = text.trim();
   if (!raw || parseOkiActChoice(raw)) return null;
+  if (shouldBypassOkiHookWidget(raw)) return null;
   const t = normalize(raw);
   if (!t) return null;
   const asksHow = /^(как |что |чем |где |куда |когда |сколько |какие |какой |какая |зачем |почему |можно ли |подскажи |объясни |how |what |where |when |why |can )/.test(
