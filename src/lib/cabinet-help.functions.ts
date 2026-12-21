@@ -10,7 +10,7 @@ import { moscowDateKey } from "./calendar-slots";
 import { loadPublications } from "./publish-status.server";
 import { loadSocialAccounts } from "./social-accounts.server";
 import { formatSlotTime } from "./calendar-slots";
-import { ASSISTANT_IDENTITY_EN, ASSISTANT_IDENTITY_RU, startInChatAnswer, connectedAccountsPromptRule, isAck, isGreeting, isHelpSection, looksLikeUnpackGate, rewriteDirectionToNiche, isIdentityQuestion, mentionsProvider, type HelpAnswer, type HelpBilling, type HelpCardItem, type HelpContext } from "./cabinet-help";
+import { ASSISTANT_IDENTITY_EN, ASSISTANT_IDENTITY_RU, startInChatAnswer, connectedAccountsPromptRule, unknownAccountsPromptRule, verifiedConnectedAccounts, isAck, isGreeting, isHelpSection, looksLikeUnpackGate, rewriteDirectionToNiche, isIdentityQuestion, mentionsProvider, type HelpAnswer, type HelpBilling, type HelpCardItem, type HelpContext } from "./cabinet-help";
 import { detectOkiAction, okiActPerformText, okiActQuestion, okiActSelfText, parseOkiActChoice, questionLang } from "./oki-act";
 import { loadLastAskAct, loadOkiActWithoutAsking } from "./oki-act.server";
 import type { AccountFacts } from "./next-step";
@@ -527,7 +527,7 @@ async function withTask(_userId: string, text: string): Promise<string> {
 type HelpResult = { ok: true; intent: "hooks" | "help"; answer: HelpAnswer } | { ok: false; error: string; blocked?: OkiBlock; account?: HelpBilling };
 
 /** Подключённые соцсети из базы (social_accounts + основной Instagram/TikTok в profiles + страница Facebook) - не из состояния браузера. */
-async function loadConnectedAccounts(userId: string): Promise<{ platform: string; username: string }[]> {
+async function loadConnectedAccounts(userId: string): Promise<{ platform: string; username: string }[] | null> {
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { loadSocialAccounts } = await import("./social-accounts.server");
@@ -536,12 +536,12 @@ async function loadConnectedAccounts(userId: string): Promise<{ platform: string
       loadSocialAccounts(db, userId),
       db.from("profiles").select("zernio_facebook_account_id, facebook_page_name").eq("user_id", userId).maybeSingle(),
     ]);
-    const out: { platform: string; username: string }[] = loaded.items.map((a) => ({ platform: a.platform, username: a.username }));
+    const out = verifiedConnectedAccounts(loaded.items);
     const row = (fb as { data?: Record<string, unknown> | null }).data;
     if (row && row["zernio_facebook_account_id"]) out.push({ platform: "facebook", username: String(row["facebook_page_name"] ?? "") });
     return out;
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -550,7 +550,7 @@ async function connectedAccountsRule(userId: string, question: string, lang: "ru
     loadConnectedAccounts(userId),
     new Promise<null>((r) => setTimeout(() => r(null), 1500)),
   ]);
-  if (accounts === null) return null;
+  if (accounts === null) return unknownAccountsPromptRule(lang);
   return connectedAccountsPromptRule(accounts, lang, isConnectAccountQuestion(question));
 }
 
