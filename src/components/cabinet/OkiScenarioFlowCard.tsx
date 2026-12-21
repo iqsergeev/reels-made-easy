@@ -134,8 +134,8 @@ export function OkiScenarioFlowCard({
                   className={cn(
                     "flex w-full cursor-pointer items-start gap-2 rounded-[10px] border px-2.5 py-1.5 text-left transition-colors",
                     selected
-                      ? "border-foreground bg-accent"
-                      : "border-border bg-secondary/50 hover:border-foreground/30 hover:bg-accent/70",
+                      ? "border-foreground bg-foreground/[0.04]"
+                      : "border-border bg-transparent hover:border-foreground/35 hover:bg-foreground/[0.03]",
                   )}
                 >
                   <span className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-[5px] bg-[var(--pill)] text-[13px] font-semibold text-foreground">
@@ -159,7 +159,7 @@ export function OkiScenarioFlowCard({
             })}
 
             {currentStep.allowCustom ? (
-              <div className="rounded-[10px] border border-border bg-secondary/50 px-2.5 py-1.5">
+              <div className="rounded-[10px] border border-border bg-transparent px-2.5 py-1.5 transition-colors hover:border-foreground/35 hover:bg-foreground/[0.03]">
                 {!customOpen ? (
                   <button
                     type="button"
