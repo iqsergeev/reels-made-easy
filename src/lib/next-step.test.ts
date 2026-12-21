@@ -25,7 +25,7 @@ const base: AccountFacts = {
 describe("следующее задание по состоянию аккаунта", () => {
   it("идёт по порядку: направление, подложки, ролик, соцсети, график, автопилот, неделя, охваты", () => {
     expect(nextStep({ ...base, direction: false }).id).toBe("direction");
-    expect(nextStep({ ...base, direction: false }).text).toMatch(/\(cabinet:unpack\)/);
+    expect(nextStep({ ...base, direction: false }).text).not.toMatch(/cabinet:/);
     expect(nextStep({ ...base, backings: 0 }).id).toBe("backings");
     expect(nextStep({ ...base, reels: 0 }).id).toBe("first_reel");
     expect(nextStep({ ...base, socials: 0 }).id).toBe("socials");
@@ -42,8 +42,8 @@ describe("следующее задание по состоянию аккаун
     expect(nextStep({ ...base, direction: false, backings: 0 }).id).toBe("direction");
     expect(nextStep({ ...base, direction: false }).text).toMatch(/по желанию/);
     expect(nextStep({ ...base, direction: false }).text).not.toMatch(/Сначала|пока не/i);
-    expect(nextStep({ ...base, backings: 0 }).text).toMatch(/cabinet:studio/);
-    expect(nextStep({ ...base, reels: 0 }).text).toMatch(/cabinet:studio/);
+    expect(nextStep({ ...base, backings: 0 }).text).not.toMatch(/cabinet:/);
+    expect(nextStep({ ...base, reels: 0 }).text).not.toMatch(/cabinet:/);
   });
 
   it("к ответу добавляется задание, пассивный хвост убирается", () => {
@@ -105,6 +105,6 @@ describe("подсказки без несуществующего раздел�
     const base = { direction: true, free: false, backings: 3, reels: 2, socials: 0, autopilot: false, autopilotUnlocked: false, planned: 0, published: 0 };
     const text = nextStep(base).text;
     expect(text).not.toMatch(/Соцсет/i);
-    expect(text).toContain("[Подключи аккаунт](cabinet:socials)");
+    expect(text).not.toContain("cabinet:");
   });
 });

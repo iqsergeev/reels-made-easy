@@ -111,134 +111,104 @@ type Vars = { hello: string; name: string; when: string; unpack: string };
 type Pool = Record<GreetingStep, string[]>;
 
 /**
- * Запасные ответы. {hello} - приветствие по времени суток: стоит только в одном варианте на шаг,
- * остальные зачины разные и без времени суток. В каждом варианте есть ссылка [Раздел](cabinet:id).
+ * Запасные ответы. {hello} - приветствие по времени суток. Из чата никуда не уводим:
+ * ни ссылок на разделы, ни «открой раздел» - следующий шаг делаем прямо здесь.
  */
 const POOL_RU: Pool = {
   backings: [
-    "Я тут{name}! Для первого ролика нужна подложка - видео, где ты в кадре. Загрузи его в [Контент-завод](cabinet:studio), и начнём.",
-    "На связи{name}! Давай сразу к делу: открой [Контент-завод](cabinet:studio) и добавь пару своих видео из галереи.",
-    "А вот и я{name}. С чего начнём? Предлагаю [Контент-завод](cabinet:studio) - туда загружаются видео, из которых собираются ролики.",
-    "Тут-тут{name}! {unpack}Можно стартовать с [Контент-завода](cabinet:studio): выбери видео, где ты в кадре, и нажми «Собрать».",
-    "Слушаю{name}! Хочешь первый ролик уже сегодня? Всё начинается в [Контент-заводе](cabinet:studio) - загрузи туда видео с собой.",
-    "Привет{name}! У меня есть план: загляни в [Контент-завод](cabinet:studio), загрузи видео, где ты в кадре, и собери ролик в пару кликов.",
-    "{hello}{name}! Я на месте. Загляни в [Контент-завод](cabinet:studio) - там загружают видео для роликов.",
+    "Я тут{name}! Для первого ролика нужно видео, где ты в кадре. Прикрепи его прямо здесь через «+», и начнём.",
+    "На связи{name}! Давай сразу к делу: прикрепи через «+» пару своих видео из галереи - сделаю из них ролик прямо в чате.",
+    "А вот и я{name}. С чего начнём? Расскажи в одной фразе, чем занимаешься, - напишу первый сценарий прямо здесь.",
+    "Тут-тут{name}! {unpack}Прикрепи через «+» видео, где ты в кадре, - подберу хук и соберу ролик здесь же.",
+    "Слушаю{name}! Хочешь первый ролик уже сегодня? Прикрепи видео с собой через «+» прямо в этот чат.",
+    "{hello}{name}! Я на месте. Прикрепи через «+» видео, где ты в кадре, или напиши тему - начнём прямо здесь.",
   ],
   build: [
-    "Я тут{name}! Подложки уже лежат в [Контент-заводе](cabinet:studio) - выбери их и нажми «Собрать».",
-    "На связи{name}! Твои видео ждут своего часа. Соберём первый ролик в [Контент-заводе](cabinet:studio)?",
-    "Ага, здесь{name}. Подложки на месте, осталось одно нажатие - «Собрать» в [Контент-заводе](cabinet:studio).",
-    "Слушаю{name}! Видео загружены, так что пора превращать их в ролики: [Контент-завод](cabinet:studio), кнопка «Собрать».",
-    "Привет{name}! Давай сделаем из твоих подложек первый ролик - это в [Контент-заводе](cabinet:studio).",
-    "{hello}{name}! Я на месте. Собери первый ролик в [Контент-заводе](cabinet:studio) - выбери подложки и нажми «Собрать».",
+    "Я тут{name}! Видео уже есть - прикрепи одно через «+», и я соберу из него ролик прямо здесь.",
+    "На связи{name}! Твои видео ждут своего часа. Соберём первый ролик прямо в чате - прикрепи видео через «+».",
+    "Ага, здесь{name}. Подложки на месте - выбери одну через «+», а хук я подберу сам.",
+    "Слушаю{name}! Пора превращать видео в ролики: прикрепи одно через «+», и начнём прямо здесь.",
+    "{hello}{name}! Я на месте. Прикрепи видео через «+» - соберу первый ролик прямо в чате.",
   ],
   approve: [
-    "Я тут{name}! В [Контент-заводе](cabinet:studio) тебя ждут готовые ролики - посмотри и нажми «Подтвердить».",
-    "На связи{name}! Свежие ролики собраны и ждут твоей проверки в [Контент-заводе](cabinet:studio).",
-    "А вот и я{name}. Самое время глянуть новые ролики в [Контент-заводе](cabinet:studio) и подтвердить понравившиеся.",
-    "Слушаю{name}! Подтверждённые ролики уходят в [Мой контент](cabinet:content) - проверь их в [Контент-заводе](cabinet:studio).",
-    "Привет{name}! У тебя есть ролики на проверке. Открой [Контент-завод](cabinet:studio) и выбери, какие оставить.",
-    "{hello}{name}! Я на месте. Загляни в [Контент-завод](cabinet:studio) - там готовые ролики ждут «Подтвердить».",
+    "Я тут{name}! Готовые ролики ждут проверки - напиши «покажи ролики», и разберём их прямо здесь.",
+    "На связи{name}! Свежие ролики собраны. Хочешь, покажу их прямо в чате?",
+    "А вот и я{name}. Самое время глянуть новые ролики - напиши, и я покажу их здесь.",
+    "{hello}{name}! Я на месте. Есть ролики на проверке - разберём их прямо в этом чате?",
   ],
   socials: [
-    "Я тут{name}! Ролики уже есть - подключи Instagram или TikTok кнопкой [Подключи аккаунт](cabinet:socials), и они будут выходить сами.",
-    "На связи{name}! Осталось подключить свой аккаунт: [Подключи аккаунт](cabinet:socials).",
-    "Ага, здесь{name}. Чтобы не выкладывать ролики вручную, нажми [Подключи аккаунт](cabinet:socials).",
-    "Слушаю{name}! Следующий шаг - аккаунт: нажми [Подключи аккаунт](cabinet:socials), и ролики можно ставить в график.",
-    "Привет{name}! Ролики готовы, но аккаунт ещё не подключён. Подключим - [Подключи аккаунт](cabinet:socials)?",
-    "{hello}{name}! Я на месте. Подключи Instagram или TikTok: [Подключи аккаунт](cabinet:socials) - дальше ролики будут выходить по графику.",
+    "Я тут{name}! Ролики уже есть - подключи Instagram или TikTok прямо здесь, и они будут выходить сами.",
+    "На связи{name}! Осталось подключить свой аккаунт - напиши «подключить», сделаем прямо в чате.",
+    "Ага, здесь{name}. Чтобы не выкладывать ролики вручную, подключим аккаунт прямо здесь?",
+    "{hello}{name}! Я на месте. Подключим Instagram или TikTok прямо в чате - дальше ролики пойдут по графику.",
   ],
   schedule: [
-    "Я тут{name}! Поставь подтверждённые ролики в план: [Медиаплан](cabinet:mediaplan), кнопка «В план».",
-    "На связи{name}! В графике пока пусто. Открой [Медиаплан](cabinet:mediaplan) и выбери время для роликов.",
-    "А вот и я{name}. Давай расставим ролики по дням в [Медиаплане](cabinet:mediaplan) - регулярные выходы дают больше охватов.",
-    "Слушаю{name}! Следующий шаг - график: в [Медиаплане](cabinet:mediaplan) выбери ролик и нажми «В план».",
-    "Привет{name}! Аккаунт подключён, ролики есть - осталось разложить их по календарю в [Медиаплане](cabinet:mediaplan).",
-    "{hello}{name}! Я на месте. Загляни в [Медиаплан](cabinet:mediaplan) и поставь ролики на удобное время.",
+    "Я тут{name}! Давай поставим подтверждённые ролики в план - напиши, как часто хочешь выкладывать.",
+    "На связи{name}! В графике пока пусто. Скажи, в какие дни выкладывать, - расставлю ролики прямо отсюда.",
+    "А вот и я{name}. Давай расставим ролики по дням - регулярные выходы дают больше охватов. Напиши удобное время.",
+    "{hello}{name}! Я на месте. Напиши, когда удобно выкладывать, - поставлю ролики в план прямо из чата.",
   ],
   next_post: [
-    "Я тут{name}! Ближайшая публикация - {when}, всё видно в [Медиаплане](cabinet:mediaplan).",
-    "На связи{name}! По графику следующий ролик выйдет {when}. Если хочешь что-то поменять - это в [Медиаплане](cabinet:mediaplan).",
-    "Ага, здесь{name}. Ближайший выход по плану - {when}. Пока ждём, можно добавить свежие подложки в [Контент-заводе](cabinet:studio).",
-    "Слушаю{name}! Следующая публикация стоит на {when} - проверь её в [Медиаплане](cabinet:mediaplan).",
-    "Привет{name}! Твой следующий ролик выйдет {when}. Загляни в [Медиаплан](cabinet:mediaplan), там весь график.",
-    "{hello}{name}! Я на месте. Ближайшая публикация - {when}, она в [Медиаплане](cabinet:mediaplan).",
+    "Я тут{name}! Ближайшая публикация - {when}.",
+    "На связи{name}! По графику следующий ролик выйдет {when}. Хочешь что-то поменять - напиши здесь.",
+    "Ага, здесь{name}. Ближайший выход по плану - {when}. Пока ждём, можем написать новый сценарий прямо здесь.",
+    "{hello}{name}! Я на месте. Ближайшая публикация - {when}.",
   ],
   keywords: [
-    "Я тут{name}! Можно настроить [Кодовые слова](cabinet:keywords), чтобы зрители получали ответ в комментариях.",
-    "На связи{name}! Хочешь больше заявок с роликов? Попробуй [Кодовые слова](cabinet:keywords) - зритель пишет слово, бот отвечает.",
-    "А вот и я{name}. Следующая идея - [Кодовые слова](cabinet:keywords): одно слово в ролике, и зритель получает твой ответ.",
-    "Слушаю{name}! Загляни в [Кодовые слова](cabinet:keywords) - так комментарии под роликами превращаются в диалог.",
-    "Привет{name}! Ролики уже в графике. Добавим к ним [Кодовые слова](cabinet:keywords)?",
-    "{hello}{name}! Я на месте. Посмотри [Кодовые слова](cabinet:keywords) - зритель пишет слово и сразу получает ответ.",
+    "Я тут{name}! Можно настроить кодовые слова, чтобы зрители получали ответ в директ. Напиши «кодовое слово» - настроим здесь.",
+    "На связи{name}! Хочешь больше заявок с роликов? Придумаем кодовое слово прямо в чате.",
+    "А вот и я{name}. Следующая идея - кодовое слово: зритель пишет его в комментарии и получает твой ответ. Настроим здесь?",
+    "{hello}{name}! Я на месте. Добавим к роликам кодовое слово - расскажи, что хочешь давать зрителям.",
   ],
   stats: [
-    "Я тут{name}! Загляни в [Статистику](cabinet:stats) - там видно, какие ролики зашли лучше.",
-    "На связи{name}! Всё уже крутится. Посмотри [Статистику](cabinet:stats) и напиши, какие ролики понравились - разберём вместе.",
-    "Ага, здесь{name}. Самое время свериться с [Статистикой](cabinet:stats): какие ролики набрали больше охватов?",
-    "Слушаю{name}! Хочешь свежих кадров? Добавь 2-3 новые подложки в [Контент-заводе](cabinet:studio) - ролики станут разнообразнее.",
-    "Привет{name}! Давай посмотрим, что работает лучше: [Статистика](cabinet:stats) покажет охваты вышедших роликов.",
-    "{hello}{name}! Я на месте. Открой [Статистику](cabinet:stats) - там охваты вышедших роликов.",
+    "Я тут{name}! Хочешь, разберу охваты вышедших роликов прямо здесь и подскажу, что снять дальше?",
+    "На связи{name}! Давай напишу сценарий следующего ролика - расскажи тему или прикрепи видео через «+».",
+    "А вот и я{name}. Прикрепи через «+» свежее видео - соберу новый ролик прямо в чате.",
+    "{hello}{name}! Я на месте. Напиши тему - сделаю сценарий нового ролика прямо здесь.",
   ],
 };
 
 const POOL_EN: Pool = {
   backings: [
-    "I'm here{name}! For your first reel you need a clip where you are on camera. Upload it in the [Workshop](cabinet:studio).",
-    "Right here{name}! Let's get going: open the [Workshop](cabinet:studio) and add a couple of your videos.",
-    "Here I am{name}. Where do we start? I suggest the [Workshop](cabinet:studio) - that's where clips go.",
-    "Yep, here{name}! Start in the [Workshop](cabinet:studio): pick a video where you are on camera and press Build.",
-    "Listening{name}! Want your first reel today? It all starts in the [Workshop](cabinet:studio).",
-    "{hello}{name}! I'm around. Take a look at the [Workshop](cabinet:studio) - that's where clips are uploaded.",
+    "I'm here{name}! For the first reel you need a clip with you on camera. Attach it right here with «+» and we'll start.",
+    "Right here{name}! Let's go: attach a couple of your clips with «+» - I'll make a reel right in the chat.",
+    "Here I am{name}. Tell me in one line what you do - I'll write the first script right here.",
+    "{hello}{name}! I'm around. Attach a clip with «+» or name a topic - we'll start right here.",
   ],
   build: [
-    "I'm here{name}! Your clips are in the [Workshop](cabinet:studio) - pick them and press Build.",
-    "Right here{name}! Your videos are waiting. Shall we build your first reel in the [Workshop](cabinet:studio)?",
-    "Here I am{name}. Clips are ready, one click left - Build in the [Workshop](cabinet:studio).",
-    "Listening{name}! Time to turn your clips into reels: [Workshop](cabinet:studio), Build button.",
-    "{hello}{name}! I'm around. Build your first reel in the [Workshop](cabinet:studio).",
+    "I'm here{name}! You have clips - attach one with «+» and I'll build a reel right here.",
+    "Right here{name}! Let's make your first reel in the chat - attach a clip with «+».",
+    "{hello}{name}! I'm around. Attach a clip with «+» - I'll build the first reel right here.",
   ],
   approve: [
-    "I'm here{name}! Ready reels are waiting for your Confirm in the [Workshop](cabinet:studio).",
-    "Right here{name}! Fresh reels are built and waiting for review in the [Workshop](cabinet:studio).",
-    "Here I am{name}. Time to check new reels in the [Workshop](cabinet:studio).",
-    "Listening{name}! Confirmed reels go to the [My content](cabinet:content) - review them in the [Workshop](cabinet:studio).",
-    "{hello}{name}! I'm around. Open the [Workshop](cabinet:studio) to confirm ready reels.",
+    "I'm here{name}! Ready reels are waiting - say «show reels» and we'll review them right here.",
+    "Right here{name}! Fresh reels are ready. Want me to show them in the chat?",
+    "{hello}{name}! I'm around. You have reels to review - let's go through them right here.",
   ],
   socials: [
-    "I'm here{name}! You have reels - connect Instagram or TikTok via [Connect account](cabinet:socials).",
-    "Right here{name}! Next: connect your account via [Connect account](cabinet:socials).",
-    "Here I am{name}. Connect a social account via [Connect account](cabinet:socials) to skip manual posting.",
-    "Listening{name}! Reels are ready, but no account is connected. Let's do it via [Connect account](cabinet:socials).",
-    "{hello}{name}! I'm around. Connect Instagram or TikTok via [Connect account](cabinet:socials).",
+    "I'm here{name}! Reels are ready - connect Instagram or TikTok right here and they'll go out on their own.",
+    "Right here{name}! Just connect your account - say «connect» and we'll do it in the chat.",
+    "{hello}{name}! I'm around. Let's connect Instagram or TikTok right in the chat.",
   ],
   schedule: [
-    "I'm here{name}! Put confirmed reels into the plan: [Media plan](cabinet:mediaplan).",
-    "Right here{name}! The schedule is empty. Open [Media plan](cabinet:mediaplan) and pick a time.",
-    "Here I am{name}. Let's spread reels across days in [Media plan](cabinet:mediaplan).",
-    "Listening{name}! Next step: the schedule in [Media plan](cabinet:mediaplan).",
-    "{hello}{name}! I'm around. Check [Media plan](cabinet:mediaplan) and plan your reels.",
+    "I'm here{name}! Let's schedule your approved reels - tell me how often you want to post.",
+    "Right here{name}! The schedule is empty. Tell me which days to post - I'll plan it from here.",
+    "{hello}{name}! I'm around. Tell me when you like to post - I'll plan reels right from the chat.",
   ],
   next_post: [
-    "I'm here{name}! Next publication: {when}, see [Media plan](cabinet:mediaplan).",
-    "Right here{name}! The next reel goes out {when}. Change anything in [Media plan](cabinet:mediaplan).",
-    "Here I am{name}. Next planned post: {when}.",
-    "Listening{name}! The next publication is set for {when} - see [Media plan](cabinet:mediaplan).",
-    "{hello}{name}! I'm around. Next publication: {when}, in [Media plan](cabinet:mediaplan).",
+    "I'm here{name}! Next publication: {when}.",
+    "Right here{name}! The next reel goes out {when}. Want to change something - tell me here.",
+    "{hello}{name}! I'm around. Next publication: {when}.",
   ],
   keywords: [
-    "I'm here{name}! Set up [Code words](cabinet:keywords) so viewers get a reply in comments.",
-    "Right here{name}! Want more leads from reels? Try [Code words](cabinet:keywords).",
-    "Here I am{name}. Next idea: [Code words](cabinet:keywords).",
-    "Listening{name}! Take a look at [Code words](cabinet:keywords).",
-    "{hello}{name}! I'm around. Check [Code words](cabinet:keywords).",
+    "I'm here{name}! Let's set up a code word so viewers get your reply. We can do it right here.",
+    "Right here{name}! Want more leads from reels? Let's come up with a code word in the chat.",
+    "{hello}{name}! I'm around. Let's add a code word to your reels - tell me what to send viewers.",
   ],
   stats: [
-    "I'm here{name}! Check [Stats](cabinet:stats) to see which reels did best.",
-    "Right here{name}! Everything is running. Look at [Stats](cabinet:stats).",
-    "Here I am{name}. Time to check [Stats](cabinet:stats).",
-    "Listening{name}! Add 2-3 fresh clips in the [Workshop](cabinet:studio) for more variety.",
-    "{hello}{name}! I'm around. Open [Stats](cabinet:stats) to see reach.",
+    "I'm here{name}! Want me to review your reach right here and suggest what to film next?",
+    "Right here{name}! Let me write your next reel script - tell me the topic or attach a clip with «+».",
+    "{hello}{name}! I'm around. Name a topic - I'll write a new reel script right here.",
   ],
 };
 
@@ -256,24 +226,24 @@ const ACK_EN = [
 ];
 
 const NEXT_HINT_RU: Record<GreetingStep, string> = {
-  backings: "Дальше - подложки в [Контент-заводе](cabinet:studio).",
-  build: "Дальше - собрать ролик в [Контент-заводе](cabinet:studio).",
-  approve: "Дальше - проверить готовые ролики в [Контент-заводе](cabinet:studio).",
-  socials: "Дальше - подключить аккаунт: [Подключи аккаунт](cabinet:socials).",
-  schedule: "Дальше - поставить ролики в план в [Медиаплане](cabinet:mediaplan).",
-  next_post: "Ближайшая публикация - {when}, она в [Медиаплане](cabinet:mediaplan).",
-  keywords: "Дальше можно настроить [Кодовые слова](cabinet:keywords).",
-  stats: "Загляни в [Статистику](cabinet:stats) - посмотрим, что зашло лучше.",
+  backings: "Дальше - прикрепи через «+» видео, где ты в кадре.",
+  build: "Дальше - соберём ролик прямо здесь, прикрепи видео через «+».",
+  approve: "Дальше - разберём готовые ролики прямо в чате.",
+  socials: "Дальше - подключим аккаунт прямо здесь.",
+  schedule: "Дальше - поставим ролики в план, напиши удобные дни.",
+  next_post: "Ближайшая публикация - {when}.",
+  keywords: "Дальше можно придумать кодовое слово прямо здесь.",
+  stats: "Хочешь, разберу охваты прямо здесь и подскажу, что снять дальше?",
 };
 const NEXT_HINT_EN: Record<GreetingStep, string> = {
-  backings: "Next: clips in the [Workshop](cabinet:studio).",
-  build: "Next: build a reel in the [Workshop](cabinet:studio).",
-  approve: "Next: review ready reels in the [Workshop](cabinet:studio).",
-  socials: "Next: connect your account via [Connect account](cabinet:socials).",
-  schedule: "Next: plan reels in [Media plan](cabinet:mediaplan).",
-  next_post: "Next publication: {when}, in [Media plan](cabinet:mediaplan).",
-  keywords: "Next you can set up [Code words](cabinet:keywords).",
-  stats: "Check [Stats](cabinet:stats) to see what did best.",
+  backings: "Next: attach a clip with you on camera via «+».",
+  build: "Next: we'll build a reel right here - attach a clip via «+».",
+  approve: "Next: review ready reels right in the chat.",
+  socials: "Next: connect your account right here.",
+  schedule: "Next: plan your reels - tell me your posting days.",
+  next_post: "Next publication: {when}.",
+  keywords: "Next we can set up a code word right here.",
+  stats: "Want me to review reach right here and suggest what to film next?",
 };
 
 function fill(t: string, v: Vars): string {
@@ -297,7 +267,7 @@ function vars(ctx: GreetingContext): Vars {
         ? "Базу знаний о тебе можно продолжить в любой момент."
         : ""
       : ru
-        ? "Если захочешь хуки точнее, пройди [База знаний о тебе](cabinet:unpack) - это по желанию."
+        ? "Если захочешь хуки точнее, расскажи о себе пару слов - это по желанию."
         : "";
   }
   return {
@@ -436,7 +406,8 @@ export function linkBareSections(text: string, lang: GreetingLang): string {
 
 /** Готовый текст ответа: нормализуем ссылки, при необходимости делаем раздел кликабельным. */
 export function polishGreetingLinks(text: string, lang: GreetingLang): string {
-  return linkBareSections(normalizeSectionLinks(text), lang);
+  void lang;
+  return normalizeSectionLinks(text);
 }
 
 function timeTemplate(t: string): boolean {
@@ -481,20 +452,20 @@ const DAYPART_RU: Record<DayPart, string> = {
   night: "ночь",
 };
 
-const STEP_LINK_RU: Record<GreetingStep, string> = {
-  backings: "[Контент-завод](cabinet:studio)",
-  build: "[Контент-завод](cabinet:studio)",
-  approve: "[Контент-завод](cabinet:studio)",
-  socials: "[Подключи аккаунт](cabinet:socials)",
-  schedule: "[Медиаплан](cabinet:mediaplan)",
-  next_post: "[Медиаплан](cabinet:mediaplan)",
-  keywords: "[Кодовые слова](cabinet:keywords)",
-  stats: "[Статистика](cabinet:stats)",
+const STEP_ACTION_RU: Record<GreetingStep, string> = {
+  backings: "предложи прикрепить через «+» видео, где ты в кадре",
+  build: "предложи собрать ролик прямо в чате из прикреплённого видео",
+  approve: "предложи разобрать готовые ролики прямо в чате",
+  socials: "предложи подключить аккаунт прямо в чате",
+  schedule: "предложи расставить ролики по дням прямо из чата",
+  next_post: "упомяни ближайшую публикацию",
+  keywords: "предложи придумать кодовое слово прямо в чате",
+  stats: "предложи разобрать охваты или написать сценарий прямо в чате",
 };
 
 const STEP_HINT_RU: Record<GreetingStep, string> = {
   backings:
-    "подложек ещё нет - предложи начать с подложек: видео, где человек в кадре. Сформулируй шаг по-своему, не повторяй фразу «загрузи видео в Контент-завод» дословно",
+    "подложек ещё нет - предложи прикрепить прямо в чат через «+» видео, где человек в кадре",
   build: "подложки есть, роликов ещё нет - предложи собрать первый ролик",
   approve: "есть собранные ролики, которые ждут «Подтвердить»",
   socials: "ролики есть, соцсеть не подключена - предложи подключить аккаунт",
@@ -533,7 +504,7 @@ export function greetingPrompt(
   const instructions = [
     "Ты OKI, помощник кабинета xReels - сервиса, который собирает Reels из видео человека. Человек написал короткую реплику вроде «Тут?», «Привет» или «Ау». Ответь живо и по-человечески, как знакомый помощник, а не заготовкой.",
     "Правила: 1-2 коротких предложения, максимум 3. На «ты». Только короткое тире «-». Без канцелярита и без вопросов о том, какая помощь нужна. Не пересказывай инструкцию «спрашивай что угодно про платформу».",
-    `Ответь на саму реплику, затем одной фразой предложи следующий конкретный шаг. Название раздела в ответе обязательно оформи кликабельной ссылкой строго в формате [Название](cabinet:id), без жирного внутри, без кавычек и без полной ссылки на сайт. Например: ${STEP_LINK_RU[step]}. Допустимые id: studio (Контент-завод), unpack (База знаний о тебе), library (Мой контент), mediaplan (Медиаплан), stats (Статистика), socials (Подключи аккаунт: экран подключения Instagram и TikTok), keywords (Кодовые слова).`,
+    `Ответь на саму реплику, затем одной фразой предложи следующий конкретный шаг, который делаем прямо в этом чате (например: ${STEP_ACTION_RU[step]}). НИКОГДА не отправляй на другие страницы и разделы кабинета, не пиши «открой» или «зайди в раздел» и не ставь ссылки вида [Название](cabinet:id).`,
     "Учитывай контекст: что человек уже сделал, имя (если есть). Не перечисляй цифры списком. База знаний о тебе - по желанию, никогда не ставь её условием.",
     dayRule,
     "Каждый раз отвечай по-новому: другой зачин (не начинай с тех же слов, что прошлые ответы), другая структура, другие слова для шага. Не повторяй прошлые ответы.",
@@ -547,7 +518,7 @@ export function greetingPrompt(
     `Имя: ${ctx.name ?? "неизвестно"}.`,
     `Состояние аккаунта: ${state}.`,
     `Ближайшая публикация: ${ctx.nextPost ?? "нет"}.`,
-    `Следующий шаг: ${STEP_HINT_RU[step]}. Ссылка на раздел для шага: ${STEP_LINK_RU[step]}.`,
+    `Следующий шаг: ${STEP_HINT_RU[step]}. Как сделать в чате: ${STEP_ACTION_RU[step]}.`,
     ctx.previous.length
       ? `Прошлые ответы помощника на такие реплики (не повторяй их):\n- ${ctx.previous.slice(-5).join("\n- ")}`
       : "",
