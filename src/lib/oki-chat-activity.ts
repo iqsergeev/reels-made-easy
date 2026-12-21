@@ -467,6 +467,16 @@ export function hasChatUnreadReady(
   return snapshot.unreadReadyChats.has(key);
 }
 
+/** Есть ли хотя бы один готовый непрочитанный чат, кроме открытого сейчас (точка на кнопке меню). */
+export function hasAnyUnreadReady(snapshot: OkiChatActivitySnapshot): boolean {
+  const active = snapshot.activeChatId == null ? null : normalizeOkiChatKey(snapshot.activeChatId);
+  for (const key of snapshot.unreadReadyChats) {
+    if (key === active) continue;
+    if (hasChatUnreadReady(snapshot, key)) return true;
+  }
+  return false;
+}
+
 /** Сброс состояния стора для юнит-тестов. */
 export function resetOkiChatActivityForTests(): void {
   writeUnreadToStorage(new Set());

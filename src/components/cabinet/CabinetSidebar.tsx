@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { hasAnyUnreadReady, useOkiChatActivity } from "@/lib/oki-chat-activity";
 import { LoaderCircle, Lock, Menu, PanelLeftClose, PanelLeftOpen, Plus, X, type LucideIcon } from "lucide-react";
 import { Wordmark } from "@/components/Wordmark";
 import { cn } from "@/lib/utils";
@@ -296,6 +297,8 @@ export function CabinetSidebar({
   chatList?: ((after?: () => void) => ReactNode) | undefined;
 }) {
   const t = useT();
+  const okiActivity = useOkiChatActivity();
+  const menuReadyDot = hasAnyUnreadReady(okiActivity);
   const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -459,6 +462,12 @@ export function CabinetSidebar({
               data-testid="drawer-busy"
               aria-hidden="true"
               className="pointer-events-none absolute right-0.5 top-0.5 size-3.5 animate-spin text-muted-foreground"
+            />
+          ) : menuReadyDot ? (
+            <span
+              data-testid="drawer-ready-dot"
+              aria-hidden="true"
+              className="pointer-events-none absolute right-0 top-0 h-2.5 w-2.5 rounded-full bg-blue-500 ring-2 ring-background"
             />
           ) : null}
         </button>
