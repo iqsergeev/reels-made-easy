@@ -107,7 +107,7 @@ export async function classifyHelp(
   const instructions = [
     appGuideRu(),
     `Сегодня по Москве: ${today}. Завтра: ${shiftMoscowDateKey(today, 1)}.`,
-    `Человек пишет из раздела «${ctx.section}». Контекст раздела: ${JSON.stringify(ctx)}.`,
+    `Человек пишет из раздела «${ctx.section}». Контекст раздела: ${JSON.stringify({ ...ctx, history: undefined })}.`,
     ...(accountState
       ? [
           `Состояние аккаунта сейчас: ${accountState}. Опирайся на него, когда советуешь, что делать дальше, но не перечисляй эти цифры без запроса.`,

@@ -28,6 +28,7 @@ export const HELP_SECTION_LABEL: Record<HelpSection, { ru: string; en: string }>
 
 export type HelpContext = {
   section: HelpSection;
+  history?: { role: "user" | "assistant"; text: string }[];
   calendarDay?: string | null;
   scheduledCount?: number;
   libraryReady?: number;

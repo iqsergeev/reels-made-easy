@@ -170,6 +170,18 @@ export type AssistantTurn = {
 
 const MAX_LEN = OKI_INPUT_MAX;
 
+/** Последние 4 хода (вопрос и текст ответа) для OKI. */
+function okiHistoryFromTurns(turns: readonly AssistantTurn[]): { role: "user" | "assistant"; text: string }[] {
+  const out: { role: "user" | "assistant"; text: string }[] = [];
+  for (const t of turns.filter((x) => !x.pending && !x.blocked).slice(-4)) {
+    const user = (t.scenarioTitle ? t.scenarioTitle + ": " : "") + t.user;
+    if (user.trim()) out.push({ role: "user", text: user.slice(0, 1200) });
+    const ans = t.answer && "text" in t.answer && typeof t.answer.text === "string" ? t.answer.text : "";
+    if (ans.trim()) out.push({ role: "assistant", text: ans.slice(0, 1200) });
+  }
+  return out;
+}
+
 const bubble = "max-w-[88%] break-words rounded-[20px] px-4 py-3 text-[16px] leading-[1.6]";
 /** Кнопка-подсказка на стартовом экране: 15 px, высота 40 px, серая обводка, без цветной заливки. */
 const starterChip =
@@ -908,6 +920,7 @@ export function AssistantChat({
     const prev = prevTurnsLenRef.current;
     prevTurnsLenRef.current = turns.length;
     turnsRef.current = turns.length;
+    historyTurnsRef.current = turns;
     // Новое сообщение в уже открытой ленте - снова держим низ. Первая загрузка ленты (было 0) -
     // позицию ставит восстановление выше, не перетираем её (1.479).
     if (turns.length > prev && prev > 0) stickToEndRef.current = true;
@@ -1008,6 +1021,8 @@ export function AssistantChat({
     };
   }, []);
   const turnsRef = useRef(0);
+  /** Последние ходы для OKI: короткое продолжение держит начатую тему. */
+  const historyTurnsRef = useRef<AssistantTurn[]>([]);
 
   // Первый запуск: шаг 3 показан, человек сам написал в чат - дальше шаг 4.
   useEffect(() => {
@@ -1112,6 +1127,7 @@ export function AssistantChat({
           context: {
             section: "chat",
             lang: lang === "en" ? "en" : "ru",
+            history: okiHistoryFromTurns(historyTurnsRef.current.filter((x) => x.id !== id)),
             chatAccount: activeAccountRef.current
               ? {
                   platform: activeAccountRef.current.platform,
