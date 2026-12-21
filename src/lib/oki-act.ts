@@ -95,48 +95,32 @@ export function okiActQuestion(lang: "ru" | "en"): string {
 
 export function okiActSelfText(kind: OkiActKind, lang: "ru" | "en"): string {
   if (lang === "en") {
-    if (kind === "hooks")
-      return "Then do this: open the [Workshop](cabinet:studio), pick your clips and tap Collect - each one gets a hook. For sharper hooks, go through [Knowledge base about you](cabinet:unpack) first.";
-    if (kind === "collect")
-      return "Open the [Workshop](cabinet:studio): upload or pick clips, then tap Collect. I'll stay nearby if you get stuck.";
-    if (kind === "publish")
-      return "You can publish from the [Media plan](cabinet:mediaplan) or turn on publishing autopilot in your profile. There you pick what goes out and when.";
-    if (kind === "unpack")
-      return "Open [Knowledge base about you](cabinet:unpack) and pick «Quick, ~5 min» (a few short questions, then hook titles, clip text and a call to action) or «Detailed» for a precise profile. You can type or speak.";
-    return "Go to the section you need in the cabinet - [Workshop](cabinet:studio), [Knowledge base about you](cabinet:unpack) or [Media plan](cabinet:mediaplan) - and do the steps there. If you get stuck, ask me.";
+    if (kind === "hooks") return "Sure. Attach a clip from your gallery right here with «+», and I'll suggest hooks for it in this chat - you pick the one you like.";
+    if (kind === "collect") return "Sure. Attach a clip where you're on camera with «+» right here, pick a simple title or a script hook, and the reel gets assembled in this chat.";
+    if (kind === "publish") return "Sure. Tell me which reel and when you want it out - we'll set it up right here in the chat.";
+    if (kind === "unpack") return "Sure. Answer a few short questions right here - who you are, what you do and who it's for. Type or speak - I'll write hooks from it.";
+    return "Sure. Tell me what you want to do - we'll go through it step by step right here in the chat.";
   }
-  if (kind === "hooks")
-    return "Тогда так: открой [Контент-завод](cabinet:studio), выбери подложки и нажми «Собрать» - к каждой подложке подберутся хуки. Чтобы они были точнее, сначала пройди [База знаний о тебе](cabinet:unpack).";
-  if (kind === "collect")
-    return "Открой [Контент-завод](cabinet:studio): загрузи или отметь подложки и нажми «Собрать». Если застрянешь - спроси меня.";
-  if (kind === "publish")
-    return "Публиковать можно в [Медиаплане](cabinet:mediaplan) или через автопилот публикации в профиле. Там ты выбираешь, что выходит и когда.";
-  if (kind === "unpack")
-    return "Открой [База знаний о тебе](cabinet:unpack) и выбери «Быстро, ~5 мин» (несколько коротких вопросов, и сразу хуки-заголовки, текст на подложку и призыв к действию) или «Подробно» для точного профиля. Отвечать можно текстом или голосом.";
-  return "Зайди в нужный раздел кабинета - [Контент-завод](cabinet:studio), [База знаний о тебе](cabinet:unpack) или [Медиаплан](cabinet:mediaplan) - и сделай шаги там. Если застрянешь, спроси меня.";
+  if (kind === "hooks") return "Хорошо. Прикрепи видео из галереи прямо здесь через «+», и я предложу к нему хуки в этом чате - выберешь понравившийся.";
+  if (kind === "collect") return "Хорошо. Прикрепи через «+» видео, где ты в кадре, выбери простой заголовок или сценарный хук - ролик соберётся прямо здесь, в чате.";
+  if (kind === "publish") return "Хорошо. Напиши, какой ролик и когда хочешь выпустить - настроим прямо здесь, в чате.";
+  if (kind === "unpack") return "Хорошо. Ответь прямо здесь на пару коротких вопросов - кто ты, чем занимаешься и для кого. Можно текстом или голосом, а я сразу напишу хуки.";
+  return "Хорошо. Напиши, что хочешь сделать, - пройдём это по шагам прямо здесь, в чате.";
 }
 
 export function okiActPerformText(kind: OkiActKind, lang: "ru" | "en"): string {
   if (lang === "en") {
-    if (kind === "hooks")
-      return "Deal, I'll lead. Open the [Workshop](cabinet:studio), mark your clips, and I'll pick a hook for each. If you haven't done [Knowledge base about you](cabinet:unpack) yet, start there - the hooks will be sharper.";
-    if (kind === "collect")
-      return "Deal, I'll lead. Open the [Workshop](cabinet:studio): mark the clips, I'll walk you through Collect so the reels get assembled.";
-    if (kind === "publish")
-      return "Deal, I'll lead. Open the [Media plan](cabinet:mediaplan) - I'll show you what to put in the slots. You can also turn on publishing autopilot in your profile, and I'll keep the queue filled.";
-    if (kind === "unpack")
-      return "Deal, I'll lead. Open [Knowledge base about you](cabinet:unpack) - pick «Quick, ~5 min» and I'll ask a few short questions, then write hook titles, clip text and a call to action right away. Want it precise - pick «Detailed».";
-    return "Deal, I'll lead. Tell me what to start with, or open the [Workshop](cabinet:studio) - I'll guide the next step.";
+    if (kind === "hooks") return "Deal, I'll lead - right here in the chat. Attach a clip where you're on camera with «+», and I'll write hooks for it. Or tell me in one line what you do - I'll start with that.";
+    if (kind === "collect") return "Deal, I'll lead - right here in the chat. Attach a clip where you're on camera with «+», and I'll make the first reel from it. No clip yet - tell me what you do, and I'll write the first script.";
+    if (kind === "publish") return "Deal, I'll lead - right here in the chat. Tell me what you want to post and how often - I'll make the plan and keep the queue filled.";
+    if (kind === "unpack") return "Deal, I'll lead - right here in the chat. First question: what do you do and who is it for? Type or speak.";
+    return "Deal, I'll lead - right here in the chat. First question: what do you do and who is it for? Then I'll write your first reel script.";
   }
-  if (kind === "hooks")
-    return "Договорились, веду я. Открой [Контент-завод](cabinet:studio), отметь подложки - я подберу хук к каждой. Если ещё не проходил [База знаний о тебе](cabinet:unpack), лучше начать с неё: хуки будут точнее.";
-  if (kind === "collect")
-    return "Договорились, веду я. Открой [Контент-завод](cabinet:studio): отметь подложки, и я проведу тебя через «Собрать», чтобы ролики собрались.";
-  if (kind === "publish")
-    return "Договорились, веду я. Открой [Медиаплан](cabinet:mediaplan) - покажу, что поставить в слоты. Можно также включить автопилот публикации в профиле, и я буду поддерживать очередь.";
-  if (kind === "unpack")
-    return "Договорились, веду я. Открой [База знаний о тебе](cabinet:unpack) - выбери «Быстро, ~5 мин»: я задам несколько коротких вопросов и сразу напишу хуки-заголовки, текст на подложку и призыв к действию. Нужно точно - выбери «Подробно».";
-  return "Договорились, веду я. Напиши, с чего начать, или открой [Контент-завод](cabinet:studio) - я подскажу следующий шаг.";
+  if (kind === "hooks") return "Договорились, веду я - прямо здесь, в чате. Прикрепи через «+» видео, где ты в кадре, и я напишу к нему хуки. Или в одной фразе расскажи, чем занимаешься, - начну с этого.";
+  if (kind === "collect") return "Договорились, веду я - прямо здесь, в чате. Прикрепи через «+» видео, где ты в кадре, и я сделаю из него первый ролик. Видео пока нет - расскажи, чем занимаешься, и я напишу первый сценарий.";
+  if (kind === "publish") return "Договорились, веду я - прямо здесь, в чате. Напиши, о чём хочешь выкладывать и как часто, - составлю план и буду держать очередь заполненной.";
+  if (kind === "unpack") return "Договорились, веду я - прямо здесь, в чате. Первый вопрос: чем ты занимаешься и для кого? Можно текстом или голосом.";
+  return "Договорились, веду я - прямо здесь, в чате. Первый вопрос: чем ты занимаешься и для кого? Дальше напишу сценарий первого ролика.";
 }
 
 export function questionLang(text: string, uiLang?: "ru" | "en" | null): "ru" | "en" {

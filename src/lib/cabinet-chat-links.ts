@@ -60,6 +60,12 @@ export function resolveChatSectionId(raw: string): ChatSectionId | null {
   return SECTION_ALIASES[key] ?? null;
 }
 
+/**
+ * Из чата OKI никуда не уводим (правило владельца, 21.12.2026): ссылки на разделы кабинета
+ * показываются обычным текстом. Кликабельной остаётся только «Подписка» (оплата при исчерпанных кредитах).
+ */
+export const CHAT_NAV_ALLOWED_IDS: ReadonlySet<ChatSectionId> = new Set<ChatSectionId>(["subscription"]);
+
 export type ChatTextPart =
   | { type: "text"; value: string }
   | { type: "link"; id: ChatSectionId; label: string };
@@ -80,9 +86,11 @@ export function splitChatSectionLinks(text: string): ChatTextPart[] {
     const id = resolveChatSectionId(match[2] ?? "");
     const start = match.index;
     if (start > last) parts.push({ type: "text", value: text.slice(last, start) });
-    if (id) {
+    if (id && CHAT_NAV_ALLOWED_IDS.has(id)) {
       const label = (match[1] ?? "").trim() || id;
       parts.push({ type: "link", id, label });
+    } else if (id) {
+      parts.push({ type: "text", value: (match[1] ?? "").trim() });
     } else {
       parts.push({ type: "text", value: match[0] ?? "" });
     }
@@ -101,4 +109,11 @@ export function splitChatSectionLinks(text: string): ChatTextPart[] {
 
 export function hasChatSectionLink(text: string): boolean {
   return splitChatSectionLinks(text).some((part) => part.type === "link");
+}
+
+/** Убирает из текста ответа OKI ссылки на другие разделы кабинета, оставляя подпись. */
+export function stripCabinetNavLinks(text: string): string {
+  return splitChatSectionLinks(text)
+    .map((p) => (p.type === "link" ? "[" + p.label + "](cabinet:" + p.id + ")" : p.value))
+    .join("");
 }
