@@ -53,6 +53,10 @@ async function askJson(
     userId,
     kind: "chat-help",
     preferOpenAi: true,
+    // Текстовый чат OKI открыт демо-доступу (oki-gate.ts: decideOkiBlock). Доступ уже проверили
+    // checkOkiAccess, кредиты и лимит демо-вопросов в cabinet-help.functions.ts - второй гейт
+    // по платной подписке здесь отказывал любому демо-сообщению (в т.ч. «Видео с подложкой»).
+    requirePaid: false,
   });
   const parsed = JSON.parse(text) as {
     intent?: HelpIntent;
