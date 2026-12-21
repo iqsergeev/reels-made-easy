@@ -50,6 +50,7 @@ import { analysisBranchText, questionsBranchText } from "@/lib/oki-dec20-funnel"
 import { okiNetworkErrorText } from "@/lib/oki-reply-lang";
 import {
   detectOkiNextFromUser,
+  isOkiActionChoice,
   okiChatSuggestionChips,
   parseInstagramHandle,
   stripOkiNextMarkup,
@@ -2003,6 +2004,7 @@ export function AssistantChat({
       lastAnswer,
       answerKind: answerMeta?.kind,
       answerCta: answerMeta?.cta,
+      actionInProgress: turns.slice(-3).some((t) => isOkiActionChoice(t.user)),
       socials: accounts.length,
       hasInstagram,
       paid: plan === "active" || admin,
