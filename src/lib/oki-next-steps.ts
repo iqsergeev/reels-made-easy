@@ -91,13 +91,23 @@ export type OkiChatChipContext = {
   hasInstagram?: boolean | undefined;
   paid?: boolean | undefined;
   hasKnowledge?: boolean | undefined;
+  /** Человек уже выбрал действие в одном из недавних сообщений: ведём до конца, без общих чипов. */
+  actionInProgress?: boolean | undefined;
 };
+
+/** Сообщение человека - выбор действия (чип, интент или прикреплённое видео). */
+export function isOkiActionChoice(text: string | undefined): boolean {
+  if (!text) return false;
+  return detectOkiNextFromUser(text) !== null || chatMessageHasVideo(text);
+}
 
 /** Кнопки под ответом OKI: по теме реплики, без повтора только что запрошенного действия. «Поставить в медиаплан» - только если в сообщении было видео. */
 export function okiChatSuggestionChips(lang: OkiNextLang, lastUser?: string, extra?: OkiChatChipContext): OkiNextChip[] {
   // Под хуками, выбором действия, ошибкой/повтором, экраном подписки, прямым вопросом и готовым результатом сценария общие чипы не дублируем.
   if (shouldSuppressOkiChips(extra)) return [];
   if (lastUser && isScenarioAnswersBrief(lastUser)) return [];
+  // Человек выбрал действие - ведём его до конца этого действия, общие подсказки не показываем.
+  if (extra?.actionInProgress || isOkiActionChoice(lastUser)) return [];
   const hasVideo = Boolean(lastUser && chatMessageHasVideo(lastUser));
   const ctx: OkiNextContext = {
     lang,
@@ -318,12 +328,12 @@ export function resolveOkiNextChips(rawAnswer: string, ctx: OkiNextContext): { t
 export function connectAccountGuide(lang: OkiNextLang, alreadyConnected: boolean): string {
   if (lang === "en") {
     return alreadyConnected
-      ? "Your account is already connected. To add another one, go to [Accounts](cabinet:socials) and tap Connect account - pick the network and log in. Next I can help you make content."
-      : "Let’s connect it. Go to [Accounts](cabinet:socials) and tap Connect account - pick Instagram, TikTok or Facebook and log in in the window that opens. The account shows up in the list right away. YouTube is coming later.";
+      ? "You already have a connected account. Pick a network right here to add another one - the login window will open, and once you sign in the account will connect right away."
+      : "Pick a network right here - the login window will open, and once you sign in the account will connect right away.";
   }
   return alreadyConnected
-    ? "Аккаунт уже подключён. Чтобы добавить ещё один, зайди в [Аккаунты](cabinet:socials) и нажми «Подключить аккаунт» - выбери сеть и войди. Дальше могу помочь сделать контент."
-    : "Давай подключим. Зайди в [Аккаунты](cabinet:socials) и нажми «Подключить аккаунт» - выбери Instagram, TikTok или Facebook и войди в открывшемся окне. Как только войдёшь, аккаунт появится в списке. YouTube добавим позже.";
+    ? "Аккаунт уже подключён. Выбери соцсеть прямо здесь, чтобы добавить ещё один - откроется окно входа, и после авторизации аккаунт сразу подключится."
+    : "Выбери соцсеть прямо здесь - откроется окно входа, и после авторизации аккаунт сразу подключится.";
 }
 
 export function auditAskHandle(lang: OkiNextLang): string {
@@ -359,13 +369,13 @@ export function okiChipGuideAnswer(
   account?: { platform: string } | null,
   langHint?: OkiNextLang,
   paid?: boolean,
-): { kind: "text"; text: string; cta?: "analyze_account" } | null {
+): { kind: "text"; text: string; cta?: "analyze_account" | "connect_account" } | null {
   const lang: OkiNextLang = langHint ?? resolveOkiReplyLang({ question });
   if (paid !== undefined && isNeuralVideoQuestion(question)) {
     return { kind: "text", text: neuralVideoGuide(lang, paid) };
   }
   if (isConnectAccountQuestion(question)) {
-    return { kind: "text", text: connectAccountGuide(lang, Boolean(account)) };
+    return { kind: "text", cta: "connect_account", text: connectAccountGuide(lang, Boolean(account)) };
   }
   if (isAuditAccountQuestion(question)) {
     if (account?.platform === "instagram") {
@@ -385,13 +395,13 @@ export function okiChipGuideAnswer(
 
 /** Короткая добавка к системному промпту: проактивность и метка шагов. */
 export function okiNextPromptRule(): string {
-  return "Веди сам как напарник: делай работу за человека («Давай я сам соберу...», «Могу прямо сейчас...»), без сухого домашнего задания. В конце ответа добавь строку [[oki-next:id,id]] с 2-4 id: connect, audit, neural, images, carousel, backing, unpack, mediaplan, variant. Без подписки - только backing, connect, ideas, variant. Не повторяй только что запрошенное действие. Эту строку человеку не объясняй.";
+  return "Веди сам как напарник: делай работу за человека («Давай я сам соберу...», «Могу прямо сейчас...»), без сухого домашнего задания. В конце ответа добавь строку [[oki-next:id,id]] с 2-4 id: connect, audit, neural, images, carousel, backing, unpack, mediaplan, variant. Без подписки - только backing, connect, ideas, variant. Не повторяй только что запрошенное действие. Если человек уже выбрал действие (чип, сценарий, прикрепил видео, написал «Сделать видео с подложкой», «Подключить аккаунт» и т.п.) - не добавляй строку [[oki-next]] и не предлагай другие действия: веди его по шагам до конца выбранного действия. Эту строку человеку не объясняй.";
 }
 
 function shouldSuppressOkiChips(extra?: OkiChatChipContext): boolean {
   if (!extra) return false;
   if (extra.answerKind === "hooks" || extra.answerKind === "ask_act") return true;
-  if (extra.answerCta === "retry_help" || extra.answerCta === "describe_product" || extra.answerCta === "subscription_basic" || extra.answerCta === "subscription_full") return true;
+  if (extra.answerCta === "retry_help" || extra.answerCta === "describe_product" || extra.answerCta === "connect_account" || extra.answerCta === "subscription_basic" || extra.answerCta === "subscription_full") return true;
   const text = extra.lastAnswer?.trim();
   if (!text) return false;
   if (

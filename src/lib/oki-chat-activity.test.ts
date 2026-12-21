@@ -8,6 +8,7 @@ import {
   getChatPendingUploads,
   getChatUploadError,
   getOkiChatActivitySnapshot,
+  hasAnyUnreadReady,
   hasChatUnreadReady,
   isChatBusy,
   removeChatAttachment,
@@ -68,11 +69,14 @@ describe("oki-chat-activity", () => {
     expect(isChatBusy(snap, "chat-a")).toBe(false);
     expect(hasChatUnreadReady(snap, "chat-a")).toBe(true);
     expect(hasChatUnreadReady(snap, "chat-b")).toBe(false);
+    // Точка на кнопке меню видна, пока есть готовый чат кроме открытого.
+    expect(hasAnyUnreadReady(snap)).toBe(true);
 
     // Возвращаемся в chat-a: синяя точка пропадает, а готовый файл ждёт в черновике.
     setActiveOkiChat("chat-a");
     snap = getOkiChatActivitySnapshot();
     expect(hasChatUnreadReady(snap, "chat-a")).toBe(false);
+    expect(hasAnyUnreadReady(snap)).toBe(false);
     expect(getChatAttachments(snap, "chat-a")).toHaveLength(1);
     expect(getChatAttachments(snap, "chat-a")[0]?.name).toBe("IMG_4833.mov");
     expect(getChatAttachments(snap, "chat-b")).toHaveLength(0);

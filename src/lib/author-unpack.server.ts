@@ -258,6 +258,159 @@ export async function seedMemoryPortraitIfEmpty(userId: string, text: string): P
 }
 
 /** Сохранить портрет. Строка профиля уже есть, если есть что сохранять; false - не сохранилось. */
+/** Карта памяти по аккаунтам (миграция 0104). Нет колонки - пустая карта, базовый профиль работает как раньше. */
+export async function loadAccountMemories(
+  userId: string,
+  db?: Db,
+): Promise<import("./account-memory").AccountMemoriesMap> {
+  try {
+    const client = db ?? (await admin());
+    const { data, error } = await client
+      .from("author_profiles" as never)
+      .select("account_memories")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error || !data) return {};
+    const { parseAccountMemories } = await import("./account-memory");
+    return parseAccountMemories((data as { account_memories?: unknown }).account_memories);
+  } catch {
+    return {};
+  }
+}
+
+export async function saveAccountMemories(
+  userId: string,
+  map: import("./account-memory").AccountMemoriesMap,
+  db?: Db,
+): Promise<boolean> {
+  try {
+    const client = db ?? (await admin());
+    const now = new Date().toISOString();
+    const { data, error } = await client
+      .from("author_profiles" as never)
+      .update({ account_memories: map, updated_at: now } as never)
+      .eq("user_id", userId)
+      .select("user_id");
+    if (!error && Array.isArray(data) && data.length > 0) return true;
+    const existing = await loadAuthorRow(userId);
+    if (!existing?.row) {
+      const ins = await client.from("author_profiles" as never).upsert(
+        { user_id: userId, account_memories: map, updated_at: now } as never,
+        { onConflict: "user_id" },
+      );
+      if (!ins.error) return true;
+    }
+    if (error) console.error("account memories save skipped", error.message);
+    return false;
+  } catch (e) {
+    console.error("account memories save skipped", e instanceof Error ? e.message : "error");
+    return false;
+  }
+}
+
+/** Первый подключённый аккаунт человека (самый ранний в social_accounts). */
+export async function resolveFirstAccountId(userId: string): Promise<string | null> {
+  try {
+    const db = await admin();
+    const { loadSocialAccounts } = await import("./social-accounts.server");
+    const { items } = await loadSocialAccounts(db as never, userId);
+    return items[0]?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Загружает память для выбранного аккаунта (или общую базу экспертности при accountId = null).
+ * Если это первый подключённый аккаунт и у него ещё нет своей записи - автоматически
+ * подхватывает общую базу экспертности и сохраняет копию под его id, не трогая базу.
+ */
+export async function loadMemoryForAccount(
+  userId: string,
+  accountId: string | null | undefined,
+  lang: "ru" | "en" = "ru",
+): Promise<import("./account-memory").ResolvedAccountMemory & { baseLayers: import("./memory-portrait").MemoryLayers }> {
+  const { normalizeAccountId, resolveAccountMemory, writeAccountMemoryEntry } = await import("./account-memory");
+  const normId = normalizeAccountId(accountId);
+  const [portrait, baseLayersRaw, accountMemories, firstAccountId] = await Promise.all([
+    loadMemoryPortrait(userId),
+    loadMemoryLayers(userId),
+    normId ? loadAccountMemories(userId) : Promise.resolve({}),
+    normId ? resolveFirstAccountId(userId) : Promise.resolve(null),
+  ]);
+  const baseLayers = {
+    facts: baseLayersRaw.facts,
+    voice: baseLayersRaw.voice,
+    stories: baseLayersRaw.stories,
+  };
+  const resolved = resolveAccountMemory({
+    base: baseLayers,
+    basePortrait: portrait.text,
+    baseSavedAt: portrait.savedAt,
+    accountMemories,
+    accountId: normId,
+    firstAccountId,
+    lang,
+  });
+  if (resolved.shouldPersistInheritance && resolved.accountId) {
+    const nextMap = writeAccountMemoryEntry(accountMemories, resolved.accountId, resolved.layers, {
+      inheritedFromBase: true,
+      savedAt: resolved.savedAt ?? new Date().toISOString(),
+      lang,
+    });
+    void saveAccountMemories(userId, nextMap);
+  }
+  return { ...resolved, baseLayers };
+}
+
+/**
+ * Сохранить три слоя памяти: при accountId = null в общую базу экспертности,
+ * при заданном accountId - строго в память этого аккаунта, не затирая общую базу и другие аккаунты.
+ */
+export async function saveMemoryLayersForAccount(
+  userId: string,
+  accountId: string | null | undefined,
+  layers: { facts: string; voice: string; stories: string },
+  lang: "ru" | "en" = "ru",
+): Promise<{ ok: boolean; saved: string | null; savedAt: string | null }> {
+  const { normalizeAccountId, writeAccountMemoryEntry } = await import("./account-memory");
+  const normId = normalizeAccountId(accountId);
+  if (!normId) {
+    const done = await saveMemoryLayers(userId, layers);
+    if (!done) return { ok: false, saved: null, savedAt: null };
+    const saved = await loadMemoryPortrait(userId);
+    return { ok: true, saved: saved.text, savedAt: saved.savedAt };
+  }
+  const map = await loadAccountMemories(userId);
+  const now = new Date().toISOString();
+  const nextMap = writeAccountMemoryEntry(map, normId, layers, { savedAt: now, lang });
+  const done = await saveAccountMemories(userId, nextMap);
+  if (!done) return { ok: false, saved: null, savedAt: null };
+  const entry = nextMap[normId];
+  return { ok: true, saved: entry?.portrait ?? null, savedAt: entry?.savedAt ?? now };
+}
+
+/** Подтянуть общую базу экспертности в выбранный аккаунт (2-й и следующие) одной кнопкой. */
+export async function pullBaseExpertiseForAccount(
+  userId: string,
+  accountId: string,
+  lang: "ru" | "en" = "ru",
+): Promise<{ ok: boolean; layers: { facts: string; voice: string; stories: string }; saved: string | null; savedAt: string | null }> {
+  const { normalizeAccountId, mergeBaseExpertise, writeAccountMemoryEntry } = await import("./account-memory");
+  const normId = normalizeAccountId(accountId);
+  if (!normId) return { ok: false, layers: { facts: "", voice: "", stories: "" }, saved: null, savedAt: null };
+  const [baseRaw, map] = await Promise.all([loadMemoryLayers(userId), loadAccountMemories(userId)]);
+  const baseLayers = { facts: baseRaw.facts, voice: baseRaw.voice, stories: baseRaw.stories };
+  const current = map[normId] ?? { facts: "", voice: "", stories: "" };
+  const merged = mergeBaseExpertise(current, baseLayers);
+  const now = new Date().toISOString();
+  const nextMap = writeAccountMemoryEntry(map, normId, merged, { inheritedFromBase: true, savedAt: now, lang });
+  const done = await saveAccountMemories(userId, nextMap);
+  if (!done) return { ok: false, layers: merged, saved: null, savedAt: null };
+  const entry = nextMap[normId];
+  return { ok: true, layers: merged, saved: entry?.portrait ?? null, savedAt: entry?.savedAt ?? now };
+}
+
 export async function saveMemoryPortrait(userId: string, text: string | null): Promise<boolean> {
   const db = await admin();
   const { data, error } = await db

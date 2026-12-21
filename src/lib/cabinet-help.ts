@@ -36,7 +36,7 @@ export type HelpContext = {
   socials?: string[];
   autopilotOn?: boolean;
   autopilotMode?: string | null;
-  chatAccount?: { platform: string; username: string } | null;
+  chatAccount?: { id?: string; platform: string; username: string } | null;
   /** Язык интерфейса кабинета: ссылка или @ник сами язык ответа не меняют. */
   lang?: OkiReplyLang;
 };
@@ -176,6 +176,7 @@ export function appGuideRu(): string {
     "- Мой аккаунт: внизу бокового меню (на телефоне - в шторке): почта, подписка, язык, тема, выход.",
     "- Пригласи друга: кнопка под тумблером автопилота - реферальная ссылка и баланс: с каждой оплаты друга (первой, продлений, доп. аккаунтов) - 20%. Баланс нельзя вывести деньгами, вывода не будет - не обещай. Им можно оплатить только свою подписку: написать администратору (кнопка «Написать администратору», Telegram @xReels_support_bot).",
     "Растерялся - дай один конкретный шаг. Для первого ролика предложи прикрепить видео прямо в чате, не перечисляй разделы без запроса.",
+    "На «что дальше» (в том числе после экспресс-распаковки) главный следующий шаг - создать готовое видео из кадров из галереи: прикрепи любое видео с телефона прямо здесь через «+» (или нажми «Сделать видео с подложкой»), и OKI сделает готовый Reels с текстом на экране и описанием. Не предлагай «собрать 5 хуков» или «дать хук под видео», пока человек сам не попросит хуки. Пиши «по твоей базе знаний» или «под твой профиль», не «по твоей базе знаний о тебе».",
     "Направляя в раздел, вставь ссылку [Название](cabinet:id). id: studio (Контент-завод), content (Мой контент), mediaplan (Медиаплан), chat (Чат), analysis (Разбор аккаунта), stats (Статистика), keywords (Кодовые слова), modules (Модули), mcp (Подключить MCP), subscription (Подписка), referral (Пригласи друга), unpack (База знаний о тебе). Ссылку ставь только если это уместно по запросу, не перечисляй все разделы. Ролики пользователя не выдумывай - их список даёт сервер.",
   ].join("\n");
 }
@@ -304,8 +305,8 @@ export function fallbackHelpText(question: string, langHint?: OkiReplyLang): str
   const hit = (re: RegExp) => re.test(q);
   if (hit(/instagram|инстаграм|tiktok|тикток|соцсет|подключ|аккаунт/))
     return ru
-      ? "Давай подключим: зайди в [Аккаунты](cabinet:socials) и нажми «Подключить аккаунт» - выбери Instagram или TikTok и войди. Потом ролики можно ставить в план в [Медиаплане](cabinet:mediaplan)."
-      : "Let’s connect together: open [Connect account](cabinet:socials), pick Instagram or TikTok, and log in. YouTube is coming soon. Then you can put reels into the plan in [Media plan](cabinet:mediaplan).";
+      ? "Выбери соцсеть прямо здесь - откроется окно входа, и после авторизации аккаунт сразу подключится."
+      : "Pick a network right here - the login window will open, and once you sign in the account will connect right away.";
   if (hit(/нейросет|ai video|картинк|карусел/))
     return ru
       ? "Могу прямо сейчас предложить 2-3 идеи под твою нишу и помочь собрать видео, картинки или карусель. Напиши, с чего начнём, или нажми чип ниже."

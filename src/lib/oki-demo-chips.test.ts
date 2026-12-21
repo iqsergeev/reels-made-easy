@@ -4,11 +4,11 @@ import { connectAccountGuide, neuralVideoGuide, okiChatSuggestionChips, okiChipG
 import { fallbackHelpText, HELP_SECTION_LABEL } from "./cabinet-help";
 
 const PAID_ONLY = ["Экспресс-распаковка", "Создать видео нейросетями", "Сделать карусель", "Разобрать аккаунт", "Создать картинки"];
-const asks = ["Да, я здесь!", "Подключить аккаунт", "Создать видео нейросетями", "Сделать карусель", "Придумать Reels", "Сделать видео с подложкой", undefined];
+
 
 describe("OKI demo chips", () => {
   it("never offers paid-only chips without subscription", () => {
-    for (const q of asks) {
+    for (const q of ["Да, я здесь!", undefined]) { // после выбора действия чипов нет вовсе
       for (const socials of [0, 1]) {
         const labels = okiChatSuggestionChips("ru", q, { paid: false, socials, lastAnswer: "Ок [[oki-next:neural,carousel,unpack,audit]]" }).map((c) => c.label);
         for (const bad of PAID_ONLY) expect(labels).not.toContain(bad);
@@ -23,8 +23,13 @@ describe("OKI demo chips", () => {
     expect(labels).toContain("Сделать видео с подложкой");
     expect(readFileSync("src/lib/oki-next-steps.ts", "utf8")).not.toContain("подложку + хук");
   });
+  it("after an action is chosen no generic chips", () => {
+    for (const q of ["Сделать видео с подложкой", "Подключить аккаунт", "Придумать Reels", "Вложение: clip.mp4 [video]"])
+      expect(okiChatSuggestionChips("ru", q, { paid: true, socials: 1 })).toEqual([]);
+    expect(okiChatSuggestionChips("ru", "Да", { paid: true, actionInProgress: true })).toEqual([]);
+  });
   it("paid users still get neural chips", () => {
-    const labels = okiChatSuggestionChips("ru", "Подключить аккаунт", { paid: true, socials: 1 }).map((c) => c.label);
+    const labels = okiChatSuggestionChips("ru", "Да, я здесь!", { paid: true, socials: 1 }).map((c) => c.label);
     expect(labels).toContain("Создать видео нейросетями");
   });
 });
@@ -48,12 +53,11 @@ describe("OKI section names", () => {
 });
 
 describe("connect account reply", () => {
-  it("has no tautology", () => {
+  it("stays inside chat without sending user to another tab", () => {
     for (const c of [true, false]) {
       const t = connectAccountGuide("ru", c);
-      expect(t).not.toMatch(/Открой \[Подключить аккаунт\]|—|вы /);
-      expect(t).toContain("[Аккаунты](cabinet:socials)");
-      expect(t.match(/Подключить аккаунт/g)?.length).toBe(1);
+      expect(t).not.toMatch(/cabinet:socials|Зайди в|Открой \[Подключить аккаунт\]|—|\bвы\b|zernio/i);
+      expect(t).toMatch(/прямо здесь/);
     }
   });
 });

@@ -50,6 +50,7 @@ import { analysisBranchText, questionsBranchText } from "@/lib/oki-dec20-funnel"
 import { okiNetworkErrorText } from "@/lib/oki-reply-lang";
 import {
   detectOkiNextFromUser,
+  isOkiActionChoice,
   okiChatSuggestionChips,
   parseInstagramHandle,
   stripOkiNextMarkup,
@@ -71,8 +72,12 @@ import {
   accountHandle,
   readChatAccountChoice,
   resolveChatAccount,
+  saveChatAccountChoice,
+  subscribeChatAccountChoice,
   type ChatAccount,
+  type ChatAccountPlatform,
 } from "@/lib/chat-account";
+import { OkiAccountSwitcher } from "./OkiAccountSwitcher";
 import {
   OkiSpeakButton,
   useOkiVoiceCallState,
@@ -99,11 +104,15 @@ import {
 } from "@/lib/chat-session";
 import { collectTypedIds } from "@/lib/chat-typed";
 import {
+  TYPEWRITER_BOTTOM_MARGIN_PX,
   distanceFromEnd,
   readActiveChatKey,
+  readFeedTopInset,
+  replyStartTarget,
   openTarget,
   saveActiveChatKey,
   saveChatScroll,
+  typewriterFollowTarget,
   chatKey,
 } from "@/lib/chat-scroll";
 import { listOkiConversations, saveOkiWorkshopTurn } from "@/lib/oki-conversations.functions";
@@ -147,8 +156,12 @@ import { parseYappingTeleprompterReply } from "@/lib/teleprompter";
 import { ScenarioReaderButton } from "./ScenarioReaderButton";
 import { OkiScenarioCards } from "./OkiScenarioCards";
 import { OkiScenarioFlowCard } from "./OkiScenarioFlowCard";
+import { OkiUnpackSaveCard } from "./OkiUnpackSaveCard";
+import { isExpressUnpackReply } from "@/lib/oki-unpack-kb";
 import { OkiChatTemplates } from "./OkiChatTemplates";
 import { OkiChatSubscriptionCard, buildLockedSubscriptionReplyText } from "./OkiChatSubscriptionCard";
+import { OkiAccountConnectCard, type OkiSocialConnectResult } from "./OkiAccountConnectCard";
+import type { ConnectPlatform } from "@/lib/instagram-connect";
 import type { HubTemplateKind, ProductionTemplatePick } from "./ProductionTemplateHub";
 import {
   OKI_TEMPLATE_SCENARIO_ID,
@@ -196,7 +209,7 @@ function okiHistoryFromTurns(turns: readonly AssistantTurn[]): { role: "user" | 
   return out;
 }
 
-const bubble = "max-w-[88%] break-words rounded-[20px] px-4 py-3 text-[16px] leading-[1.6]";
+const bubble = "max-w-[85%] break-words rounded-[20px] px-4 py-3 text-[16px] leading-[1.6]";
 /** Кнопка-подсказка на стартовом экране: 15 px, высота 40 px, серая обводка, без цветной заливки. */
 const starterChip =
   "chat-glass-chip inline-flex h-10 max-w-full min-w-0 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[15px] font-medium text-muted-foreground transition-colors hover:bg-[var(--glass-fill-strong)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -206,16 +219,33 @@ function BotBubble({
   speech,
   autoPlayToken,
   typed,
+  replyTurnId,
+  onTypeProgress,
+  onTypeDone,
 }: {
   children: React.ReactNode;
   speech?: string;
   autoPlayToken?: string;
   /** Макет: новый ответ OKI печатается машинкой. */
   typed?: boolean;
+  replyTurnId?: string;
+  onTypeProgress?: (caret: HTMLElement | null) => void;
+  onTypeDone?: () => void;
 }) {
   return (
-    <div className="flex min-w-0 items-end justify-start gap-1">
-      <div className={BOT_CARD}>{typed ? <OkiTypewriter>{children}</OkiTypewriter> : children}</div>
+    <div className="flex min-w-0 items-end justify-start gap-1" data-oki-reply-turn={replyTurnId}>
+      <div className={BOT_CARD}>
+        {typed ? (
+          <OkiTypewriter
+            {...(onTypeProgress ? { onProgress: onTypeProgress } : {})}
+            {...(onTypeDone ? { onDone: onTypeDone } : {})}
+          >
+            {children}
+          </OkiTypewriter>
+        ) : (
+          children
+        )}
+      </div>
       {OKI_CHAT_VOICE_UI && speech ? (
         <OkiSpeakButton text={speech} {...(autoPlayToken ? { autoPlayToken } : {})} />
       ) : null}
@@ -383,6 +413,10 @@ export function AssistantChat({
   admin = false,
   demoRemaining,
   socialAccounts,
+  facebookPageName,
+  autopostActive,
+  onConnectSocial,
+  onConnectPlatform,
   subscriptionExpiresAt,
   podlozhkaApi,
 }: {
@@ -404,8 +438,13 @@ export function AssistantChat({
   /** Владелец: голос как у платной подписки. */
   admin?: boolean | undefined;
   demoRemaining?: number | undefined;
-  /** Подключённые аккаунты соцсетей - для разбора и подсказок в чате. */
+  /** Подключённые аккаунты соцсетей - для разбора, переключения памяти и подсказок в чате. */
   socialAccounts?: ChatAccount[] | undefined;
+  facebookPageName?: string | null | undefined;
+  autopostActive?: boolean | undefined;
+  onConnectSocial?: ((platform: ConnectPlatform, another: boolean) => Promise<OkiSocialConnectResult>) | undefined;
+  /** Подключить площадку прямо из переключателя аккаунта в шапке OKI без ухода из чата. */
+  onConnectPlatform?: ((platform: ChatAccountPlatform) => void) | undefined;
   /** Срок подписки для строки статуса в шапке чата. */
   subscriptionExpiresAt?: string | null | undefined;
   /** Тесты и макет: подмена сети флоу «Подложки». */
@@ -717,6 +756,8 @@ export function AssistantChat({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const scrollToEnd = () => {
+    cancelTypewriterFollow();
+    stickToEndRef.current = true;
     const el = feedRef.current;
     if (!el) return;
     if (typeof el.scrollTo === "function") el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
@@ -965,6 +1006,69 @@ export function AssistantChat({
     return () => window.clearInterval(id);
   }, [hasPending]);
 
+  // Следование экрана за печатной машинкой нового ответа OKI: ставим на начало ответа,
+  // двигаем вниз за кареткой и мгновенно отпускаем, как только человек сам трогает прокрутку.
+  const typewriterFollowRef = useRef<{ turnId: string; active: boolean } | null>(null);
+  const anchoredTypewriterIdsRef = useRef<Set<string>>(new Set());
+  const typewriterFollowRafRef = useRef(0);
+  const lastTypewriterTargetRef = useRef(-1);
+  const cancelTypewriterFollow = useCallback(() => {
+    if (typewriterFollowRafRef.current) {
+      cancelAnimationFrame(typewriterFollowRafRef.current);
+      typewriterFollowRafRef.current = 0;
+    }
+    typewriterFollowRef.current = null;
+    lastTypewriterTargetRef.current = -1;
+  }, []);
+  const handleTypewriterProgress = useCallback((turnId: string, caret: HTMLElement | null) => {
+    const state = typewriterFollowRef.current;
+    if (!state?.active || state.turnId !== turnId || !caret) return;
+    if (typewriterFollowRafRef.current) cancelAnimationFrame(typewriterFollowRafRef.current);
+    typewriterFollowRafRef.current = requestAnimationFrame(() => {
+      typewriterFollowRafRef.current = 0;
+      const cur = typewriterFollowRef.current;
+      const el = feedRef.current;
+      if (!cur?.active || cur.turnId !== turnId || !el || !caret.isConnected) return;
+      const feedRect = el.getBoundingClientRect();
+      const caretRect = caret.getBoundingClientRect();
+      const nextTop = typewriterFollowTarget({
+        feedBottom: feedRect.bottom,
+        feedScrollTop: el.scrollTop,
+        feedScrollHeight: el.scrollHeight,
+        feedClientHeight: el.clientHeight,
+        caretBottom: caretRect.bottom,
+        bottomMargin: TYPEWRITER_BOTTOM_MARGIN_PX,
+      });
+      if (nextTop === null) return;
+      if (lastTypewriterTargetRef.current >= 0 && Math.abs(nextTop - lastTypewriterTargetRef.current) < 2) return;
+      lastTypewriterTargetRef.current = nextTop;
+      const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (typeof el.scrollTo === "function" && !reduce) {
+        el.scrollTo({ top: nextTop, behavior: "smooth" });
+      } else {
+        el.scrollTop = nextTop;
+        lastScrollTopRef.current = el.scrollTop;
+      }
+    });
+  }, []);
+  const handleTypewriterDone = useCallback((turnId: string) => {
+    const cur = typewriterFollowRef.current;
+    if (!cur || cur.turnId !== turnId) return;
+    const wasActive = cur.active;
+    cancelTypewriterFollow();
+    const el = feedRef.current;
+    if (!wasActive || !el) return;
+    const dist = distanceFromEnd(el);
+    if (dist <= 24) {
+      stickToEndRef.current = true;
+    } else if (dist <= 180) {
+      stickToEndRef.current = true;
+      const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (typeof el.scrollTo === "function" && !reduce) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+      else el.scrollTop = el.scrollHeight;
+    }
+  }, [cancelTypewriterFollow]);
+
   const prevTurnsLenRef = useRef(0);
   useEffect(() => {
     const prev = prevTurnsLenRef.current;
@@ -973,8 +1077,11 @@ export function AssistantChat({
     historyTurnsRef.current = turns;
     // Новое сообщение в уже открытой ленте - снова держим низ. Первая загрузка ленты (было 0) -
     // позицию ставит восстановление выше, не перетираем её (1.479).
-    if (turns.length > prev && prev > 0) stickToEndRef.current = true;
-  }, [turns]);
+    if (turns.length > prev && prev > 0) {
+      cancelTypewriterFollow();
+      stickToEndRef.current = true;
+    }
+  }, [turns, cancelTypewriterFollow]);
 
   // Первый показ ленты: сразу внизу, до отрисовки кадра и без плавной прокрутки - лента не едет сверху вниз.
   const initialScrollDoneRef = useRef(false);
@@ -1017,6 +1124,8 @@ export function AssistantChat({
       el.scrollTop = 0;
       return;
     }
+    const activeTw = typewriterFollowRef.current;
+    if (activeTw?.active && activeTw.turnId === turns.at(-1)?.id) return;
     if (typeof el.scrollTo === "function")
       el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
     else el.scrollTop = el.scrollHeight;
@@ -1030,14 +1139,20 @@ export function AssistantChat({
     const el = feedRef.current;
     if (!el) return;
     const distance = () => el.scrollHeight - el.scrollTop - el.clientHeight;
+    const onManualScrollIntent = () => {
+      if (typewriterFollowRef.current?.active) cancelTypewriterFollow();
+    };
     const onScroll = () => {
       const top = el.scrollTop;
-      // Ушли вверх сами - не тянем вниз; вернулись к низу - снова держим.
+      // Ушли вверх сами - не тянем вниз и сразу отпускаем следование за печатной машинкой; вернулись к низу - снова держим.
+      if (top < lastScrollTopRef.current - 3 && typewriterFollowRef.current?.active) cancelTypewriterFollow();
       if (top < lastScrollTopRef.current - 2 && distance() > 24) stickToEndRef.current = false;
       if (distance() <= 24) stickToEndRef.current = true;
       lastScrollTopRef.current = top;
     };
     el.addEventListener("scroll", onScroll, { passive: true });
+    el.addEventListener("touchmove", onManualScrollIntent, { passive: true });
+    el.addEventListener("wheel", onManualScrollIntent, { passive: true });
     let raf = 0;
     const pin = () => {
       cancelAnimationFrame(raf);
@@ -1063,7 +1178,10 @@ export function AssistantChat({
     window.addEventListener("resize", pin);
     return () => {
       cancelAnimationFrame(raf);
+      cancelTypewriterFollow();
       el.removeEventListener("scroll", onScroll);
+      el.removeEventListener("touchmove", onManualScrollIntent);
+      el.removeEventListener("wheel", onManualScrollIntent);
       ro?.disconnect();
       mo?.disconnect();
       vv?.removeEventListener("resize", pin);
@@ -1191,6 +1309,7 @@ export function AssistantChat({
             history: okiHistoryFromTurns(historyTurnsRef.current.filter((x) => x.id !== id)),
             chatAccount: activeAccountRef.current
               ? {
+                  id: activeAccountRef.current.id,
                   platform: activeAccountRef.current.platform,
                   username: activeAccountRef.current.username,
                 }
@@ -1253,16 +1372,21 @@ export function AssistantChat({
     resizeComposerInput(inputRef.current);
   }, [text]);
 
-  // Активный аккаунт в контексте чата: выбор на клиенте (localStorage), уходит в запрос помощника.
+  // Активный аккаунт в контексте чата: выбор на клиенте (localStorage), уходит в запрос помощника и синхронизируется с «Моей памятью».
   const accounts = useMemo(() => socialAccounts ?? [], [socialAccounts]);
   const [accountChoice, setAccountChoice] = useState<string | null | undefined>(undefined);
   useEffect(() => {
     setAccountChoice(readChatAccountChoice());
+    return subscribeChatAccountChoice((nextId) => setAccountChoice(nextId));
   }, []);
   const activeAccount = useMemo(
     () => resolveChatAccount(accounts, accountChoice),
     [accounts, accountChoice],
   );
+  const handleSelectAccount = useCallback((id: string | null) => {
+    setAccountChoice(id);
+    saveChatAccountChoice(id);
+  }, []);
   const activeAccountRef = useRef<ChatAccount | null>(null);
   activeAccountRef.current = activeAccount;
   const runChatAnalysisRef = useRef<(resume?: AssistantTurn) => void>(() => {});
@@ -1446,6 +1570,40 @@ export function AssistantChat({
     () => new Set(collectTypedIds(turns, liveTurnsRef.current, animTurnsRef.current)),
     [turns],
   );
+  // Новый ответ OKI, который печатается машинкой: до отрисовки кадра встаём на начало ответа,
+  // а дальше двигаем ленту вниз за кареткой (см. handleTypewriterProgress).
+  useLayoutEffect(() => {
+    if (!historyLoaded || switching || !initialScrollDoneRef.current) return;
+    const el = feedRef.current;
+    const latestTurn = turns.at(-1);
+    if (!el || !latestTurn || !latestTurn.answer || !typedIds.has(latestTurn.id)) return;
+    if (anchoredTypewriterIdsRef.current.has(latestTurn.id)) return;
+    const replyEl = Array.from(el.querySelectorAll<HTMLElement>("[data-oki-reply-turn]")).find(
+      (node) => node.dataset["okiReplyTurn"] === latestTurn.id,
+    );
+    if (!replyEl) return;
+    anchoredTypewriterIdsRef.current.add(latestTurn.id);
+    const feedRect = el.getBoundingClientRect();
+    const bubbleRect = replyEl.getBoundingClientRect();
+    const target = replyStartTarget({
+      feedTop: feedRect.top,
+      feedClientHeight: el.clientHeight,
+      feedScrollTop: el.scrollTop,
+      feedScrollHeight: el.scrollHeight,
+      bubbleTop: bubbleRect.top,
+      bubbleHeight: bubbleRect.height,
+      topInset: readFeedTopInset(el),
+      bottomMargin: TYPEWRITER_BOTTOM_MARGIN_PX,
+    });
+    const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    stickToEndRef.current = false;
+    typewriterFollowRef.current = reduce ? null : { turnId: latestTurn.id, active: true };
+    lastTypewriterTargetRef.current = target.top;
+    el.scrollTop = target.top;
+    lastScrollTopRef.current = el.scrollTop;
+    skipSmoothRef.current = true;
+    setScrolledUp(el.scrollHeight - el.scrollTop - el.clientHeight > 160);
+  }, [turns, typedIds, historyLoaded, switching]);
   /** Лента ещё грузится (или идёт смена диалога): пустая поверхность без стартового экрана и поля, без промежуточных кадров. */
   const booting = (!historyLoaded || switching || historyFailed) && !unpack.active;
   const okiVoiceOpen = useOkiVoiceSessionOpen();
@@ -1607,6 +1765,8 @@ export function AssistantChat({
       refreshLiveCredits();
       liveTurnsRef.current = new Set();
       animTurnsRef.current = new Set();
+      anchoredTypewriterIdsRef.current.clear();
+      cancelTypewriterFollow();
       // Свежий «Новый чат» пустой: сразу стартовый экран. Другой диалог - прячем ленту до прихода его истории,
       // чтобы не мелькал стартовый экран и лента не ехала сверху вниз.
       if (!detail.fresh) setSwitching(true);
@@ -1867,6 +2027,7 @@ export function AssistantChat({
       lastAnswer,
       answerKind: answerMeta?.kind,
       answerCta: answerMeta?.cta,
+      actionInProgress: turns.slice(-3).some((t) => isOkiActionChoice(t.user)),
       socials: accounts.length,
       hasInstagram,
       paid: plan === "active" || admin,
@@ -1904,6 +2065,7 @@ export function AssistantChat({
         lang: nextLang,
         angle,
         triedHooks: tried,
+        ...(activeAccountRef.current?.id ? { accountId: activeAccountRef.current.id } : {}),
       },
     })
       .then((res) => {
@@ -2050,6 +2212,18 @@ export function AssistantChat({
               OKI
             </span>
           </button>
+        </div>
+      )}
+      {!booting && (
+        <div className="pointer-events-none absolute right-3 top-0 z-30 flex items-center pt-[calc(env(safe-area-inset-top,0px)+0.5rem)]">
+          <OkiAccountSwitcher
+            accounts={accounts}
+            active={activeAccount}
+            lang={lang === "en" ? "en" : "ru"}
+            onSelect={handleSelectAccount}
+            onConnectPlatform={onConnectPlatform ?? (onOpenSection ? () => onOpenSection("socials") : undefined)}
+            onOpenMemory={onOpenSection ? () => onOpenSection("unpack") : undefined}
+          />
         </div>
       )}
       {historyFailed && !unpack.active && (
@@ -2347,7 +2521,7 @@ export function AssistantChat({
                         onMore={() => onOpenSection?.("subscription")}
                         onSetup={() => onOpenSection?.("mcp")}
                       />
-                    ) : turn.answer.kind !== "cards" && !(turn.answer.kind === "text" && (turn.answer.cta === "describe_product" || turn.answer.cta === "subscription_basic" || turn.answer.cta === "subscription_full")) && planLimitReason(turn.answer.text) ? (
+                    ) : turn.answer.kind !== "cards" && !(turn.answer.kind === "text" && (turn.answer.cta === "describe_product" || turn.answer.cta === "connect_account" || turn.answer.cta === "subscription_basic" || turn.answer.cta === "subscription_full")) && planLimitReason(turn.answer.text) ? (
                       <PlanLimitCard
                         reason={planLimitReason(turn.answer.text) ?? "plan"}
                         onOpenPlan={() => onOpenSection?.("subscription")}
@@ -2360,6 +2534,9 @@ export function AssistantChat({
                           }
                           autoPlayToken={turn.id}
                           typed={typedIds.has(turn.id)}
+                          replyTurnId={turn.id}
+                          onTypeProgress={(caret) => handleTypewriterProgress(turn.id, caret)}
+                          onTypeDone={() => handleTypewriterDone(turn.id)}
                         >
                           <ChatSectionText
                             text={
@@ -2383,6 +2560,16 @@ export function AssistantChat({
                               </div>
                             );
                           })()}
+                        {turn.answer.kind === "text" &&
+                          !isDailyLimitMessage(turn.answer.text) &&
+                          isExpressUnpackReply(turn.user, stripOkiNextMarkup(turn.answer.text)) && (
+                            <OkiUnpackSaveCard
+                              replyText={stripOkiNextMarkup(turn.answer.text)}
+                              lang={lang === "en" ? "en" : "ru"}
+                              accountId={activeAccount?.id ?? null}
+                              onOpenKnowledgeBase={onOpenSection ? () => onOpenSection("unpack") : undefined}
+                            />
+                          )}
                         {turn.analysisCheckAccountId && activeAccount?.platform === "instagram" && turn.analysisCheckAccountId === activeAccount.id && (
                           <button
                             type="button"
@@ -2499,16 +2686,24 @@ export function AssistantChat({
                             lang={lang === "en" ? "en" : "ru"}
                           />
                         )}
-                        {turn.answer.kind === "text" && turn.answer.cta && turn.answer.cta !== "describe_product" && turn.answer.cta !== "subscription_basic" && turn.answer.cta !== "subscription_full" && (
+                        {turn.answer.kind === "text" && turn.answer.cta === "connect_account" && (
+                          <OkiAccountConnectCard
+                            lang={lang === "en" ? "en" : "ru"}
+                            socialAccounts={accounts}
+                            facebookPageName={facebookPageName ?? null}
+                            autopostActive={autopostActive ?? plan === "active"}
+                            onConnect={onConnectSocial}
+                            onPickSubscription={onPickSubscription}
+                          />
+                        )}
+                        {turn.answer.kind === "text" && turn.answer.cta && turn.answer.cta !== "describe_product" && turn.answer.cta !== "connect_account" && turn.answer.cta !== "subscription_basic" && turn.answer.cta !== "subscription_full" && (
                           <button
                             type="button"
                             onClick={turn.answer.cta === "product_reel"
                               ? () => applyStarter(lang === "en" ? "Make a Reel about my product: " : "Сделай мне Reels про мой продукт: ")
                               : turn.answer.cta === "analyze_account" && activeAccount?.platform === "instagram"
                                 ? () => runChatAnalysis()
-                                : turn.answer.cta === "connect_account"
-                                  ? () => onOpenSection?.("socials")
-                                  : turn.answer.cta === "retry_help"
+                                : turn.answer.cta === "retry_help"
                                     ? () => send(turn.user, turn.id)
                                     : unpack.open}
                             disabled={turn.answer.cta === "retry_help" ? busy : analysisBusy}
@@ -2519,9 +2714,7 @@ export function AssistantChat({
                               ? lang === "en" ? "Reel about my product" : "Reels про продукт"
                               : turn.answer.cta === "analyze_account" && activeAccount?.platform === "instagram"
                                 ? S.chipUnpack
-                                : turn.answer.cta === "connect_account"
-                                  ? lang === "en" ? "Connect account" : "Подключить аккаунт"
-                                  : turn.answer.cta === "retry_help"
+                                : turn.answer.cta === "retry_help"
                                     ? lang === "en" ? "Try again" : "Попробовать ещё раз"
                                     : lang === "en" ? "Tell us about your product" : "Распаковка продукта"}
                           </button>
@@ -2651,7 +2844,7 @@ export function AssistantChat({
                     </button>
                   </>
                 )}
-                {turn.answer && lastTurn?.id === turn.id && !nextBusy && recoverySubOpenTurnId !== turn.id && !activeScenario && !isScenarioTurn(turn) && !podlozhka[turn.id] && (
+                {turn.answer && lastTurn?.id === turn.id && !nextBusy && recoverySubOpenTurnId !== turn.id && !activeScenario && !isScenarioTurn(turn) && !podlozhka[turn.id] && !(turn.answer.kind === "text" && turn.answer.cta === "connect_account") && (
                   <OkiNextStepChips
                     chips={chipsFor(turn.user, lastAnswerText, false, {
                       kind: turn.answer.kind,

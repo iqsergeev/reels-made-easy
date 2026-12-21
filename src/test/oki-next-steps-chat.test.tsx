@@ -112,8 +112,20 @@ describe("чипы следующих шагов OKI", () => {
       initialTurns: [{ id: "a", at: 1, user: "Придумать Reels", answer: { kind: "text", text: answer } }],
       socialAccounts: [{ id: "ig-1", platform: "instagram", username: "demo" }],
     });
-    const chips = await screen.findByTestId("oki-next-steps");
-    expect(chips).not.toHaveTextContent("Поставить в медиаплан");
+    expect(await screen.findByText(answer)).toBeVisible();
+    expect(screen.queryByText("Поставить в медиаплан")).toBeNull();
+  });
+
+  it("после выбора «Сделать видео с подложкой» не показывает общие чипы, даже на следующем шаге", async () => {
+    wrap({
+      initialTurns: [
+        { id: "a", at: 1, user: "Сделать видео с подложкой", answer: { kind: "text", text: "Прикрепи видео из галереи в чат." } },
+        { id: "b", at: 2, user: "Сейчас найду", answer: { kind: "text", text: "Жду видео." } },
+      ],
+    });
+    expect(await screen.findByText("Жду видео.")).toBeVisible();
+    expect(screen.queryByTestId("oki-next-steps")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Подключить аккаунт" })).toBeNull();
   });
 
   it("не рисует повтор того же ответа после «Поставить в медиаплан»", async () => {

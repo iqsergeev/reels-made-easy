@@ -227,11 +227,8 @@ describe("кнопки под ответом", () => {
       socials: 0,
       paid: false,
     });
-    expect(chips.map((c) => c.id)).not.toContain("ideas");
-    expect(chips.map((c) => c.label)).not.toContain("Придумать Reels");
-    expect(chips.length).toBeGreaterThanOrEqual(2);
-    expect(chips.length).toBeLessThanOrEqual(4);
-    expect(chips.map((c) => c.id)).not.toEqual(["connect", "audit", "ideas"]);
+    // Действие выбрано - ведём до конца, без общих чипов.
+    expect(chips).toEqual([]);
   });
 
   it("запасной текст больше не предлагает общее меню", () => {

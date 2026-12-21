@@ -22,7 +22,7 @@ export const startInstagramConnect = createServerFn({ method: "POST" })
     z
       .object({
         origin: z.string().max(200),
-        from: z.enum(["onboard", "profile", "calendar", "studio", "modules"]).default("onboard"),
+        from: z.enum(["onboard", "profile", "calendar", "studio", "modules", "chat"]).default("onboard"),
         /** facebook - вход через Facebook (нужен для музыки из каталога Instagram). */
         loginMethod: z.enum(["instagram", "facebook"]).default("instagram"),
         /** facebook - страница Facebook (выбор страницы показываем сами), tiktok - аккаунт TikTok. */

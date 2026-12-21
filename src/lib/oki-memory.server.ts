@@ -32,9 +32,54 @@ async function admin(): Promise<Db> {
   return supabaseAdmin as unknown as Db;
 }
 
-export async function loadMemoryFacts(userId: string, db?: Db): Promise<OkiMemoryFact[]> {
+function mapMemoryRows(data: unknown): OkiMemoryFact[] {
+  return ((data ?? []) as { id: string; kind: string; text: string; updated_at: string }[])
+    .filter((r) => isOkiMemoryKind(r.kind) && r.text)
+    .map((r) => ({ id: r.id, kind: r.kind as OkiMemoryFact["kind"], text: r.text, updatedAt: r.updated_at }));
+}
+
+export async function loadMemoryFacts(
+  userId: string,
+  db?: Db,
+  accountId?: string | null,
+): Promise<OkiMemoryFact[]> {
   try {
     const client = db ?? (await admin());
+    const normAccount = typeof accountId === "string" && accountId.trim() ? accountId.trim() : null;
+    if (normAccount) {
+      const scoped = (await client
+        .from("oki_memory")
+        .select("id, kind, text, updated_at")
+        .eq("user_id", userId)
+        .eq("account_id", normAccount)
+        .order("updated_at", { ascending: false })
+        .limit(100)) as Q;
+      if (!scoped.error) {
+        const items = mapMemoryRows(scoped.data);
+        if (items.length > 0) return items;
+        // Если это первый подключённый аккаунт и своих фактов ещё нет - подхватываем общую базу экспертности.
+        const { resolveFirstAccountId } = await import("./author-unpack.server");
+        const firstId = await resolveFirstAccountId(userId);
+        if (firstId && firstId !== normAccount) return [];
+        const baseRes = (await client
+          .from("oki_memory")
+          .select("id, kind, text, updated_at")
+          .eq("user_id", userId)
+          .is("account_id", null)
+          .order("updated_at", { ascending: false })
+          .limit(100)) as Q;
+        return baseRes.error ? [] : mapMemoryRows(baseRes.data);
+      }
+    } else if (accountId === null) {
+      const baseRes = (await client
+        .from("oki_memory")
+        .select("id, kind, text, updated_at")
+        .eq("user_id", userId)
+        .is("account_id", null)
+        .order("updated_at", { ascending: false })
+        .limit(100)) as Q;
+      if (!baseRes.error) return mapMemoryRows(baseRes.data);
+    }
     const res = (await client
       .from("oki_memory")
       .select("id, kind, text, updated_at")
@@ -42,9 +87,7 @@ export async function loadMemoryFacts(userId: string, db?: Db): Promise<OkiMemor
       .order("updated_at", { ascending: false })
       .limit(100)) as Q;
     if (res.error) return [];
-    return ((res.data ?? []) as { id: string; kind: string; text: string; updated_at: string }[])
-      .filter((r) => isOkiMemoryKind(r.kind) && r.text)
-      .map((r) => ({ id: r.id, kind: r.kind as OkiMemoryFact["kind"], text: r.text, updatedAt: r.updated_at }));
+    return mapMemoryRows(res.data);
   } catch {
     return [];
   }
@@ -166,29 +209,33 @@ const cache = new Map<string, { at: number; block: Promise<string | null> }>();
 const CACHE_MS = 30_000;
 
 export function forgetMemoryCache(userId: string): void {
-  cache.delete(userId);
+  for (const key of cache.keys()) {
+    if (key === userId || key.startsWith(`${userId}::`)) cache.delete(key);
+  }
 }
 
 /** Сжатая память для системного контекста OKI (кэш на 30 с). Сбой - null. */
-export function loadMemoryBlock(userId: string): Promise<string | null> {
-  const hit = cache.get(userId);
+export function loadMemoryBlock(userId: string, accountId?: string | null): Promise<string | null> {
+  const normAccount = typeof accountId === "string" && accountId.trim() ? accountId.trim() : null;
+  const cacheKey = `${userId}::${normAccount ?? "base"}`;
+  const hit = cache.get(cacheKey);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.block;
-  const block = Promise.all([loadMemoryFacts(userId), loadDerivedMemory(userId)])
+  const block = Promise.all([loadMemoryFacts(userId, undefined, normAccount), loadDerivedMemory(userId)])
     .then(([facts, derived]) => memoryPromptBlock(facts, derived))
     .catch(() => null);
-  cache.set(userId, { at: Date.now(), block });
+  cache.set(cacheKey, { at: Date.now(), block });
   if (cache.size > 500) cache.delete(cache.keys().next().value as string);
   return block;
 }
 
 /** Память, но не дольше ms: ответ OKI не ждёт медленную базу. */
-export async function memoryBlockWithin(userId: string, ms: number): Promise<string | null> {
+export async function memoryBlockWithin(userId: string, ms: number, accountId?: string | null): Promise<string | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<null>((r) => {
     timer = setTimeout(() => r(null), ms);
   });
   try {
-    return await Promise.race([loadMemoryBlock(userId), timeout]);
+    return await Promise.race([loadMemoryBlock(userId, accountId), timeout]);
   } finally {
     if (timer) clearTimeout(timer);
   }
@@ -228,12 +275,14 @@ export async function rememberFromMessage(
   message: string,
   source: "chat" | "voice" = "chat",
   deps: MemoryDeps = realDeps,
+  accountId?: string | null,
 ): Promise<{ added: number; removed: number; touched: number } | null> {
   try {
     if (!mayContainSelfFacts(message)) return null;
     if (!(await deps.allowed(userId))) return null;
     const db = await deps.db();
-    const existing = await loadMemoryFacts(userId, db);
+    const normAccount = typeof accountId === "string" && accountId.trim() ? accountId.trim() : null;
+    const existing = await loadMemoryFacts(userId, db, normAccount);
     const raw = await deps.callModel({
       instructions: extractionInstructions(existing),
       input: message.slice(0, OKI_MEMORY_INPUT_MAX),
@@ -244,8 +293,27 @@ export async function rememberFromMessage(
     if (plan.remove.length) await db.from("oki_memory").delete().eq("user_id", userId).in("id", plan.remove);
     if (plan.touch.length) await db.from("oki_memory").update({ updated_at: now }).eq("user_id", userId).in("id", plan.touch);
     if (plan.insert.length) {
-      const rows = plan.insert.map((f) => ({ user_id: userId, kind: f.kind, text: f.text, norm: normFact(f.text), source, updated_at: now }));
-      const res = (await db.from("oki_memory").upsert(rows, { onConflict: "user_id,norm" })) as Q;
+      const rows = plan.insert.map((f) => ({
+        user_id: userId,
+        kind: f.kind,
+        text: f.text,
+        norm: normFact(f.text),
+        source,
+        updated_at: now,
+        ...(normAccount ? { account_id: normAccount } : {}),
+      }));
+      let res = (await db.from("oki_memory").upsert(rows, { onConflict: "user_id,norm" })) as Q;
+      if (res.error && normAccount) {
+        const fallbackRows = plan.insert.map((f) => ({
+          user_id: userId,
+          kind: f.kind,
+          text: f.text,
+          norm: normFact(f.text),
+          source,
+          updated_at: now,
+        }));
+        res = (await db.from("oki_memory").upsert(fallbackRows, { onConflict: "user_id,norm" })) as Q;
+      }
       if (res.error) console.error("oki memory save failed", res.error.message ?? "error");
     }
     if (plan.insert.length || plan.remove.length) forgetMemoryCache(userId);

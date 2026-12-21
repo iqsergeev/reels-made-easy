@@ -933,12 +933,13 @@ function CabinetPage() {
     const ret = parseConnectReturn(search);
     if (!pick && !ret) return;
     const cleaned = stripConnectParams(search);
-    // Вход начат во вкладке Zernio (?ig=modules): возвращаем в неё. Раздела «Социальные сети» больше нет.
+    // Вход начат во вкладке Zernio (?ig=modules) или прямо в чате OKI (?ig=chat): возвращаем туда же.
     const fromModules = (pick?.from ?? ret?.from) === "modules";
+    const fromChat = (pick?.from ?? ret?.from) === "chat";
     window.history.replaceState(
       window.history.state,
       "",
-      window.location.pathname + cabinetSectionSearch(cleaned, "zernio"),
+      window.location.pathname + cabinetSectionSearch(cleaned, fromChat && !pick ? "chat" : "zernio"),
     );
     if (ret && fromModules) {
       setModulesReturn({
@@ -1430,7 +1431,54 @@ function CabinetPage() {
     }
   };
 
-  const zernioModuleDisconnect = async (account: ZernioLiveAccount): Promise<ZernioLiveResult> => {
+  /** Подключение Instagram, TikTok и Facebook прямо из карточки в чате OKI (без перехода в другой раздел). */
+  const chatConnectSocial = async (
+    platform: "instagram" | "facebook" | "tiktok",
+    another: boolean,
+  ): Promise<{ ok: boolean; error?: string | null; requiresSubscription?: boolean }> => {
+    if (platform !== "instagram" && !autopostActive) {
+      openSubscriptionOverlay();
+      return { ok: false, requiresSubscription: true };
+    }
+    try {
+      const mode = await openConnectTab(async () => {
+        const res = await startConnect({
+          data: {
+            origin: window.location.origin,
+            from: "chat",
+            loginMethod: "instagram",
+            platform,
+            another,
+          },
+        });
+        if (!res.ok) throw new Error(res.error);
+        return res.url;
+      }, window);
+      if (mode === "tab") connectPendingRef.current = true;
+      return { ok: true };
+    } catch (e) {
+      const code = e instanceof Error ? e.message : "";
+      if (code === "multi_paid") return { ok: false, error: t.socials.multiPaid };
+      if (code === "no_key")
+        return {
+          ok: false,
+          error:
+            lang === "en"
+              ? "Connection setup is not finished yet - try again later or contact support."
+              : "Настройка подключения ещё не завершена - попробуй чуть позже или напиши в поддержку.",
+        };
+      if (code === "limit") return { ok: false, error: t.socials.connectErrors.limit };
+      return {
+        ok: false,
+        error:
+          lang === "en"
+            ? "Could not open the login window. Try again."
+            : "Не удалось открыть окно входа. Попробуй ещё раз.",
+      };
+    }
+  };
+
+    const zernioModuleDisconnect = async (account: ZernioLiveAccount): Promise<ZernioLiveResult> => {
     const legacy = account.id.startsWith("legacy:");
     try {
       const res = await stopSocial({
@@ -3812,7 +3860,24 @@ function CabinetPage() {
                           plan={plan === "active" ? "active" : "demo"}
                           admin={Boolean(shown.admin)}
                           demoRemaining={plan === "active" || shown.admin ? undefined : demoRemaining}
-                          socialAccounts={socialAccounts}
+                          socialAccounts={[
+                            ...socialAccounts,
+                            ...(facebook
+                              ? [{ id: "facebook-page", platform: "facebook" as const, username: facebook.pageName }]
+                              : []),
+                          ]}
+                          facebookPageName={facebook?.pageName ?? null}
+                          autopostActive={autopostActive}
+                          onConnectSocial={chatConnectSocial}
+                          onConnectPlatform={(platform) => {
+                            const another = platform !== "facebook" && socialAccounts.some((a) => a.platform === platform);
+                            void connectNetwork(
+                              platform,
+                              "profile",
+                              platform === "facebook" ? "facebook" : "instagram",
+                              another,
+                            );
+                          }}
                           subscriptionExpiresAt={subscriptionExpiresAt}
                         /></Suspense>
                       )}
@@ -3901,6 +3966,12 @@ function CabinetPage() {
                         <Suspense fallback={<SectionLoading />}>
                           <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
                             <AuthorUnpack
+                          socialAccounts={[
+                            ...socialAccounts,
+                            ...(facebook
+                              ? [{ id: "facebook-page", platform: "facebook" as const, username: facebook.pageName }]
+                              : []),
+                          ]}
                           onOpenStudio={() => openSection("start")}
                           onOpenSubscription={openSubscription}
                           onBriefSaved={(card) =>

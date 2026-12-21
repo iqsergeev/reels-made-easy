@@ -8,6 +8,7 @@
  */
 import { OkiFace } from "./OkiFace";
 import { MemoryPortrait } from "@/components/cabinet/MemoryPortrait";
+import type { ChatAccount } from "@/lib/chat-account";
 import { useStickToBottom } from "@/lib/feed-scroll";
 import { OKI_INPUT_MAX } from "@/lib/oki-input";
 import { CharCounter } from "./CharCounter";
@@ -315,10 +316,12 @@ export function AuthorUnpack({
   onOpenStudio,
   onOpenSubscription,
   onBriefSaved,
+  socialAccounts,
 }: {
   onOpenStudio?: () => void;
   onOpenSubscription?: () => void;
   onBriefSaved?: (card: DirectionCard) => void;
+  socialAccounts?: ChatAccount[];
 }) {
   const { lang } = useLang();
   const t = lang === "en" ? EN : RU;
@@ -615,6 +618,7 @@ export function AuthorUnpack({
           <MemoryPortrait
             key={`${state.status}-${state.profile.generatedAt}-${state.confirmed ? 1 : 0}`}
             lang={lang}
+            accounts={socialAccounts}
           />
         )}
 

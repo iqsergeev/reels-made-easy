@@ -100,14 +100,15 @@ describe("fallbackOkiNextIds", () => {
 });
 
 describe("chip guides", () => {
-  it("explains how to connect and includes the cabinet link", () => {
+  it("connects inline in chat without sending user to another section", () => {
     const ru = connectAccountGuide("ru", false);
-    expect(ru).toMatch(/\[Аккаунты\]\(cabinet:socials\)/);
-    expect(ru).toMatch(/Instagram, TikTok/);
-    expect(ru).toMatch(/YouTube/);
-    expect(ru).not.toMatch(/[—–]|тариф|Цех|\bвы\b/);
+    expect(ru).not.toMatch(/cabinet:socials|Зайди в/);
+    expect(ru).toMatch(/прямо здесь/);
+    expect(ru).not.toMatch(/[—–]|тариф|Цех|\bвы\b|zernio/i);
     const answer = okiChipGuideAnswer("Подключить аккаунт", null);
-    expect(answer?.text).toContain("cabinet:socials");
+    expect(answer?.cta).toBe("connect_account");
+    expect(answer?.text).not.toContain("cabinet:socials");
+    expect(okiChatSuggestionChips("ru", "Подключить аккаунт", { answerCta: "connect_account", lastAnswer: answer?.text })).toEqual([]);
   });
 
   it("asks only for a handle when no Instagram is connected", () => {
@@ -136,8 +137,8 @@ describe("кнопки макета чата OKI", () => {
     expect(start.length).toBeLessThanOrEqual(4);
     expect(start.map((c) => c.id)).toContain("connect");
     expect(okiChatSuggestionChips("ru", "Сделай рилс").map((c) => c.id)).not.toContain("mediaplan");
-    expect(okiChatSuggestionChips("ru", "Придумать Reels").map((c) => c.id)).not.toContain("ideas");
-    expect(okiChatSuggestionChips("ru", "Вложение: clip.mp4 [video]").map((c) => c.id)).toContain("mediaplan");
+    expect(okiChatSuggestionChips("ru", "Придумать Reels")).toEqual([]);
+    expect(okiChatSuggestionChips("ru", "Вложение: clip.mp4 [video]")).toEqual([]);
   });
 });
 

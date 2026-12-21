@@ -24,8 +24,8 @@ export function isUserProfile(profile: { name?: unknown; externalId?: unknown } 
  * calendar и studio — старые адреса возврата (до вкладки профиля): их тоже принимаем
  * и открываем раздел Instagram в «Настройках профиля».
  */
-export type ConnectFrom = "onboard" | "profile" | "calendar" | "studio" | "modules";
-export const CONNECT_FROM: readonly ConnectFrom[] = ["onboard", "profile", "calendar", "studio", "modules"];
+export type ConnectFrom = "onboard" | "profile" | "calendar" | "studio" | "modules" | "chat";
+export const CONNECT_FROM: readonly ConnectFrom[] = ["onboard", "profile", "calendar", "studio", "modules", "chat"];
 export const IG_PARAM = "ig";
 
 /**
