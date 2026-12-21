@@ -48,12 +48,11 @@ describe("OKI section names", () => {
 });
 
 describe("connect account reply", () => {
-  it("has no tautology", () => {
+  it("stays inside chat without sending user to another tab", () => {
     for (const c of [true, false]) {
       const t = connectAccountGuide("ru", c);
-      expect(t).not.toMatch(/Открой \[Подключить аккаунт\]|—|вы /);
-      expect(t).toContain("[Аккаунты](cabinet:socials)");
-      expect(t.match(/Подключить аккаунт/g)?.length).toBe(1);
+      expect(t).not.toMatch(/cabinet:socials|Зайди в|Открой \[Подключить аккаунт\]|—|\bвы\b|zernio/i);
+      expect(t).toMatch(/прямо здесь/);
     }
   });
 });

@@ -100,14 +100,15 @@ describe("fallbackOkiNextIds", () => {
 });
 
 describe("chip guides", () => {
-  it("explains how to connect and includes the cabinet link", () => {
+  it("connects inline in chat without sending user to another section", () => {
     const ru = connectAccountGuide("ru", false);
-    expect(ru).toMatch(/\[Аккаунты\]\(cabinet:socials\)/);
-    expect(ru).toMatch(/Instagram, TikTok/);
-    expect(ru).toMatch(/YouTube/);
-    expect(ru).not.toMatch(/[—–]|тариф|Цех|\bвы\b/);
+    expect(ru).not.toMatch(/cabinet:socials|Зайди в/);
+    expect(ru).toMatch(/прямо здесь/);
+    expect(ru).not.toMatch(/[—–]|тариф|Цех|\bвы\b|zernio/i);
     const answer = okiChipGuideAnswer("Подключить аккаунт", null);
-    expect(answer?.text).toContain("cabinet:socials");
+    expect(answer?.cta).toBe("connect_account");
+    expect(answer?.text).not.toContain("cabinet:socials");
+    expect(okiChatSuggestionChips("ru", "Подключить аккаунт", { answerCta: "connect_account", lastAnswer: answer?.text })).toEqual([]);
   });
 
   it("asks only for a handle when no Instagram is connected", () => {
