@@ -102,8 +102,8 @@ describe("fallbackOkiNextIds", () => {
 describe("chip guides", () => {
   it("explains how to connect and includes the cabinet link", () => {
     const ru = connectAccountGuide("ru", false);
-    expect(ru).toMatch(/\[Подключить аккаунт\]\(cabinet:socials\)/);
-    expect(ru).toMatch(/Instagram или TikTok/);
+    expect(ru).toMatch(/\[Аккаунты\]\(cabinet:socials\)/);
+    expect(ru).toMatch(/Instagram, TikTok/);
     expect(ru).toMatch(/YouTube/);
     expect(ru).not.toMatch(/[—–]|тариф|Цех|\bвы\b/);
     const answer = okiChipGuideAnswer("Подключить аккаунт", null);

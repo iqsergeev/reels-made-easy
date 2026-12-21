@@ -319,7 +319,7 @@ describe("сокращённый системный промпт OKI", () => {
   it("ключевые правила на месте", () => {
     const g = appGuideRu();
     for (const s of ["на «ты»", "короткое тире", "«Цех»", "«тарифы»", "«продюсер»", "Никогда не называй OpenAI", "[Название](cabinet:id)"]) expect(g).toContain(s);
-    for (const s of ["Производство", "Мой контент", "Медиаплан", "Разбор аккаунта", "Модули", "Подписка", "База знаний о тебе", "Кредиты"]) expect(g).toContain(s);
+    for (const s of ["Контент-завод", "Мой контент", "Медиаплан", "Разбор аккаунта", "Модули", "Подписка", "База знаний о тебе", "Кредиты"]) expect(g).toContain(s);
     expect(g).not.toMatch(/[—–]/);
     expect(g).not.toMatch(/zernio|elevenlabs|heygen|lovable/i);
   });

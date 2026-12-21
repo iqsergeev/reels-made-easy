@@ -22,7 +22,21 @@ import { sanitizeDashes } from "./hook-text";
 import { humanizeRussianText } from "./text-humanizer.server";
 import { okiBlockText, type OkiBlock } from "./oki-gate";
 import { buildPublishedAnswer, buildScheduleAnswer, classifyHelp, generateVoiceHelpText, resolveDay, streamVoiceHelpText, voiceGuideRu } from "./cabinet-help.server";
-import { okiChipGuideAnswer, parseInstagramHandle, stripOkiNextMarkup } from "./oki-next-steps";
+import { activeTopicPromptBlock, isActiveTopicFollowUp } from "./oki-active-topic";
+import { isNeuralVideoQuestion, okiChipGuideAnswer, parseInstagramHandle, stripOkiNextMarkup } from "./oki-next-steps";
+
+/** Есть ли подписка (или владелец) - для ответа про видео нейросетями без вызова модели. */
+async function loadNeuralPaid(userId: string): Promise<boolean> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { loadUserFeatures } = await import("./user-features");
+    if ((await loadUserFeatures(supabaseAdmin, userId)).admin) return true;
+    const { loadUnpackPaid } = await import("./unpack.server");
+    return await loadUnpackPaid(userId);
+  } catch {
+    return false;
+  }
+}
 import { resolveOkiReplyLang, type OkiReplyLang } from "./oki-reply-lang";
 import { formatPublicInstagramAudit } from "./oki-public-audit";
 import { analysisBranchText, detectDec20Choice, questionsBranchText } from "./oki-dec20-funnel";
@@ -54,6 +68,11 @@ const contextSchema = z.object({
     .nullable()
     .optional(),
   lang: z.enum(["ru", "en"]).optional(),
+  /** Последние ходы этого чата: короткое продолжение держит начатую тему. */
+  history: z
+    .array(z.object({ role: z.enum(["user", "assistant"]), text: z.string().max(4000) }))
+    .max(12)
+    .optional(),
 });
 
 function helpLang(
@@ -114,7 +133,7 @@ export const askCabinetHelp = createServerFn({ method: "POST" })
   });
 
 const HOOKS_IN_STUDIO =
-  "Хуки и заголовки подбираются в [Производстве](cabinet:studio): выбери подложки, и к каждой будет свой хук. Чтобы хуки были точнее, пройди [База знаний о тебе](cabinet:unpack): OKI задаст несколько вопросов о тебе и твоих клиентах.";
+  "Хуки и заголовки подбираются в [Контент-заводе](cabinet:studio): выбери подложки, и к каждой будет свой хук. Чтобы хуки были точнее, пройди [База знаний о тебе](cabinet:unpack): OKI задаст несколько вопросов о тебе и твоих клиентах.";
 
 
 async function resolveOkiAction(
@@ -211,9 +230,13 @@ export async function answerHelp(
   const scenarioCard = parseScenarioBriefCard(data.question);
   if (!scenarioCard) {
     // Справочный шаг не вызывает модель и доступен без подписки и подключённой соцсети.
-    const start = data.context.section === "chat" ? startInChatAnswer(data.question, data.context.chatAccount) : null;
+    // Уже идёт конкретная тема или сценарий: короткое продолжение («И что делать?») отвечает модель по истории, без общих заготовок.
+    const followUp = data.context.section === "chat" && isActiveTopicFollowUp(data.question, data.context.history);
+    const start = data.context.section === "chat" && !followUp ? startInChatAnswer(data.question, data.context.chatAccount) : null;
     if (start) return { ok: true, intent: "help", answer: start };
-    const chipGuide = data.context.section === "chat" ? okiChipGuideAnswer(data.question, data.context.chatAccount, lang) : null;
+    const neuralPaid =
+      data.context.section === "chat" && isNeuralVideoQuestion(data.question) ? await loadNeuralPaid(userId) : undefined;
+    const chipGuide = data.context.section === "chat" ? okiChipGuideAnswer(data.question, data.context.chatAccount, lang, neuralPaid) : null;
     if (chipGuide) return { ok: true, intent: "help", answer: chipGuide };
     const dec20 = data.context.section === "chat" ? detectDec20Choice(data.question) : null;
     if (dec20 === "questions")
@@ -256,7 +279,7 @@ export async function answerHelp(
     }
     // Свободная беседа в текстовом чате: отвечаем на саму реплику, без состояния публикаций,
     // вызова модели, записи в Память и затрат. Явные «что делать» имеют приоритет выше.
-    const smallTalk = !data.voice && data.context.section === "chat" ? okiTextSmallTalk(data.question) : null;
+    const smallTalk = !data.voice && data.context.section === "chat" && !followUp ? okiTextSmallTalk(data.question) : null;
     if (smallTalk) return { ok: true, intent: "help", answer: { kind: "text", text: smallTalk } };
     // Пользователь сам отправил оба поля аварийной формы. Только текстовые заготовки:
     // без вызова провайдера, квоты, кредитов, публикации или записи в «База знаний о тебе».
@@ -316,7 +339,7 @@ async function answerHelpPaid(
     if (isIdentityQuestion(data.question))
       return { ok: true, intent: "help", answer: { kind: "text", text: helpLang(data) === "en" ? ASSISTANT_IDENTITY_EN : ASSISTANT_IDENTITY_RU } };
     // Приветствие и короткое «ок/спасибо» - живой ответ по контексту (модель, при сбое - пул вариантов), без гейта по распаковке.
-    if (isGreeting(data.question) || isAck(data.question)) {
+    if ((isGreeting(data.question) || isAck(data.question)) && !isActiveTopicFollowUp(data.question, data.context.history)) {
       const { answerCasual } = await import("./chat-greeting.server");
       const kind = isGreeting(data.question) ? "greeting" : "ack";
       const res = await answerCasual(data.question, kind, loadFacts(context.userId), context.userId, new Date(), data.model, helpLang(data));
@@ -358,11 +381,15 @@ async function answerHelpPaid(
         !scenarioCard && isReelIdeasRequest(data.question)
           ? await (await import("./oki-reel-ideas.server")).loadReelIdeaFacts(context.userId)
           : null;
-      const extraRule = scenarioCard
+      const topicRule = activeTopicPromptBlock(data.context.history, helpLang(data));
+      const baseRule = scenarioCard
         ? scenarioBriefPromptRule(scenarioCard, helpLang(data))
         : ideaFacts
           ? reelIdeasPromptRule(ideaFacts, helpLang(data))
           : null;
+      // Ссылка на Reels: настоящий разбор ролика в контекст модели (сбой - без контекста, чат не падает).
+      const reelRule = await (await import("./oki-reel-link-context")).reelLinkContext(context.userId, data.question, helpLang(data));
+      const extraRule = [baseRule, reelRule, topicRule].filter(Boolean).join("\n") || null;
       const ask = (question: string, imgs: string[]) =>
         classifyHelpWithRetry(
           () =>

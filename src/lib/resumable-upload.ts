@@ -14,6 +14,24 @@ function loadTus(): Promise<typeof Tus> {
   return tusModule;
 }
 import { supabase } from "@/integrations/supabase/client";
+import { resolveBrowserSupabaseUrl } from "@/integrations/supabase/browser-url";
+
+/** Сколько раз повторяем запрос без ответа сервера (статус 0: блок CSP или сети) - потом сразу ошибка, без зависания на 0%. */
+export const MAX_NETWORK_RETRIES = 2;
+
+/** Адрес загрузки на том же origin, что и base: внешний Location от хранилища переписываем, иначе Safari CSP connect-src 'self' режет чанки. */
+export function sameOriginUploadUrl(target: string, base: string): string {
+  try {
+    const b = new URL(base);
+    const t = new URL(target, b);
+    if (t.origin === b.origin) return t.toString();
+    const prefix = b.pathname.replace(/\/+$/, "");
+    const path = prefix && !t.pathname.startsWith(prefix + "/") ? prefix + t.pathname : t.pathname;
+    return b.origin + path + t.search;
+  } catch {
+    return target;
+  }
+}
 
 /** Supabase требует для TUS чанки ровно 6 МБ. */
 export const TUS_CHUNK_SIZE = 6 * 1024 * 1024;
@@ -46,7 +64,9 @@ export function isAbortedUpload(error: unknown) {
 }
 
 function storageConfig() {
-  const url = (import.meta.env["VITE_SUPABASE_URL"] as string | undefined)?.replace(/\/+$/, "");
+  const raw = (import.meta.env["VITE_SUPABASE_URL"] as string | undefined)?.replace(/\/+$/, "");
+  // На xreels.one ходим через тот же origin: CSP connect-src 'self' не пускает прямой API-домен.
+  const url = raw ? resolveBrowserSupabaseUrl(raw) : raw;
   const key = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string | undefined;
   if (!url || !key) throw new Error("Supabase is not configured");
   return { url, key };
@@ -79,7 +99,7 @@ function xhrUpload(
   signal: { xhr?: XMLHttpRequest; aborted: boolean },
 ) {
   return (async () => {
-    const { key } = storageConfig();
+    const { key, url } = storageConfig();
     const { data, error } = await supabase.storage
       .from(options.bucket)
       .createSignedUploadUrl(options.path);
@@ -88,7 +108,7 @@ function xhrUpload(
     await new Promise<void>((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       signal.xhr = xhr;
-      xhr.open("PUT", data.signedUrl);
+      xhr.open("PUT", sameOriginUploadUrl(data.signedUrl, url));
       xhr.setRequestHeader("apikey", key);
       xhr.setRequestHeader("content-type", options.contentType);
       xhr.setRequestHeader("cache-control", "max-age=3600");
@@ -116,12 +136,19 @@ export function createVideoUpload(options: VideoUploadOptions): VideoUpload {
 
   function tusUpload(tus: typeof Tus) {
     const { url, key } = storageConfig();
+    let networkRetries = 0;
+    const base = new tus.DefaultHttpStack({});
+    const httpStack: Tus.HttpStack = {
+      createRequest: (method, target) => base.createRequest(method, sameOriginUploadUrl(target, url)),
+      getName: () => "SameOriginHttpStack",
+    };
     return new Promise<void>((resolve, reject) => {
       rejectCurrent = reject;
       if (!upload) {
         upload = new tus.Upload(file, {
           endpoint: `${url}/storage/v1/upload/resumable`,
           chunkSize: TUS_CHUNK_SIZE,
+          httpStack,
           retryDelays: RETRY_DELAYS,
           uploadDataDuringCreation: true,
           removeFingerprintOnSuccess: true,
@@ -141,7 +168,11 @@ export function createVideoUpload(options: VideoUploadOptions): VideoUpload {
           },
           onShouldRetry: (error) => {
             const status = responseStatus(error);
-            return status === undefined || status >= 500 || [401, 423, 429].includes(status);
+            if (status === undefined || status === 0) {
+              networkRetries += 1;
+              return networkRetries <= MAX_NETWORK_RETRIES;
+            }
+            return status >= 500 || [401, 423, 429].includes(status);
           },
           onProgress: (loaded, total) => onProgress(loaded, total),
         });
