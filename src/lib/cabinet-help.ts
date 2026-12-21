@@ -335,3 +335,34 @@ export function fallbackHelpText(question: string, langHint?: OkiReplyLang): str
     ? "Сервер сейчас недоступен. Вернись чуть позже - продолжу с твоего запроса."
     : "The server is unavailable right now. Come back a little later and I’ll continue from your request.";
 }
+
+
+const PLATFORM_TITLE: Record<string, string> = { instagram: "Instagram", tiktok: "TikTok", facebook: "Facebook", youtube: "YouTube" };
+
+/**
+ * Правило промпта OKI о подключённых соцсетях. Аккаунт уже подключён - никогда не предлагаем «Подключить Instagram/аккаунт»,
+ * а ведём к контенту и публикации в этот @ник. Про ещё один аккаунт - только если человек сам попросил.
+ */
+export function connectedAccountsPromptRule(
+  accounts: readonly { platform: string; username?: string | null }[],
+  lang: "ru" | "en" = "ru",
+  userAskedToConnect = false,
+): string {
+  const list = accounts
+    .filter((a) => a && a.platform)
+    .map((a) => (PLATFORM_TITLE[a.platform] ?? a.platform) + (a.username ? " @" + a.username.replace(/^@/, "") : ""));
+  if (!list.length) {
+    return lang === "en"
+      ? "Connected social accounts: none yet. You may offer to connect Instagram, TikTok or Facebook right in this chat when it helps."
+      : "Подключённые соцсети: пока нет. Предложить подключить Instagram, TikTok или Facebook прямо в чате можно, когда это к месту.";
+  }
+  const joined = list.join(", ");
+  if (lang === "en") {
+    return userAskedToConnect
+      ? "Already connected accounts: " + joined + ". The person asked to add another account - help connect one more right in this chat and mention the ones already connected."
+      : "Already connected accounts: " + joined + ". Strict rule: NEVER suggest connecting Instagram or an account, never say the account is not connected, and never put connect in [[oki-next]]. Lead straight to content: a video with backing from the gallery, the knowledge base, a script, or publishing to " + list[0] + ". Talk about another account only if the person asks to add one.";
+  }
+  return userAskedToConnect
+    ? "Уже подключены: " + joined + ". Человек сам попросил добавить ещё один аккаунт - помоги подключить ещё один прямо в чате и упомяни, какие уже подключены."
+    : "Уже подключены: " + joined + ". Строгое правило: НИКОГДА не предлагай «подключить Instagram» или «подключить аккаунт», не пиши, что аккаунт не подключён, и не ставь connect в [[oki-next]]. Сразу веди к контенту: видео с подложкой из галереи, База знаний о тебе, сценарий или публикация в " + list[0] + ". Про ещё один аккаунт говори, только если человек сам попросил добавить аккаунт.";
+}

@@ -129,15 +129,15 @@ export function okiChatSuggestionChips(lang: OkiNextLang, lastUser?: string, ext
   }
   if (ids.length < 2) {
     for (const id of ["backing", "unpack", "audit", "connect", "neural"] as const) {
-      if (id === asked || ids.includes(id)) continue;
+      if (id === asked || ids.includes(id) || (id === "connect" && okiHasConnectedAccount(ctx))) continue;
       ids.push(id);
       if (ids.length >= 2) break;
     }
   }
   if (hasVideo && asked !== "mediaplan" && !ids.includes("mediaplan")) ids.unshift("mediaplan");
   const paid = extra?.paid ?? false;
-  const planIds = filterOkiNextIdsForPlan(ids, paid).filter((id) => id !== asked || ids.length < 2);
-  return okiNextChips(planIds.slice(0, 4), lang, paid);
+  const planIds = filterOkiNextIdsForPlan(dropConnectIfConnected(ids, ctx), paid).filter((id) => id !== asked || ids.length < 2);
+  return withoutConnectChip(okiNextChips(planIds.slice(0, 4), lang, paid), ctx, paid);
 }
 
 /** В демо-доступе (без подписки) эти шаги закрыты: чипы на них не показываем. */
@@ -249,7 +249,7 @@ function topicOf(ctx: OkiNextContext): OkiNextId | "capabilities" | "content" | 
   const fromUser = ctx.lastUser ? detectOkiNextFromUser(ctx.lastUser) : null;
   if (fromUser) return fromUser;
   const a = (ctx.lastAnswer ?? "").toLowerCase();
-  if (/подключ/.test(a) && /instagram|tiktok|аккаунт/.test(a)) return "connect";
+  if (/подключ/.test(a) && /instagram|tiktok|аккаунт/.test(a) && !okiHasConnectedAccount(ctx)) return "connect";
   if (/разбор/.test(a) && /аккаунт|instagram/.test(a)) return "audit";
   if (/карусел/.test(a)) return "carousel";
   if (/картинк/.test(a)) return "images";
@@ -270,7 +270,7 @@ function take(ids: OkiNextId[], n = 4): OkiNextId[] {
 export function fallbackOkiNextIds(ctx: OkiNextContext): OkiNextId[] {
   const topic = topicOf(ctx);
   const free = !ctx.paid;
-  const noSocial = ctx.socials <= 0;
+  const noSocial = !okiHasConnectedAccount(ctx);
 
   if (topic === "ideas") {
     return take([free ? "backing" : "neural", "variant", noSocial ? "connect" : "audit", free ? "unpack" : "carousel"]);
@@ -317,12 +317,38 @@ function chipsForVideo(ids: readonly OkiNextId[], ctx: OkiNextContext): OkiNextI
   return next.slice(0, 4);
 }
 
+/** Соцсеть уже подключена: чип «Подключить аккаунт» не предлагаем (добавить ещё - только по явной просьбе человека). */
+export function okiHasConnectedAccount(ctx: { socials?: number | undefined; hasInstagram?: boolean | undefined }): boolean {
+  return (ctx.socials ?? 0) > 0 || ctx.hasInstagram === true;
+}
+
+/** Последний фильтр: демо-добивка тоже не возвращает «Подключить аккаунт», если соцсеть уже подключена. */
+function withoutConnectChip(chips: OkiNextChip[], ctx: OkiNextContext, paid: boolean): OkiNextChip[] {
+  if (!okiHasConnectedAccount(ctx)) return chips;
+  const out = chips.filter((c) => c.id !== "connect");
+  if (out.length >= 2 || chips.length === 0) return out;
+  const pad: OkiNextId[] = paid ? ["neural", "carousel", "variant"] : ["backing", "ideas", "variant"];
+  for (const id of pad) {
+    if (out.length >= 2) break;
+    if (!out.some((c) => c.id === id)) out.push(okiNextChip(id, ctx.lang));
+  }
+  return out;
+}
+
+function dropConnectIfConnected(ids: readonly OkiNextId[], ctx: OkiNextContext): OkiNextId[] {
+  return okiHasConnectedAccount(ctx) ? ids.filter((id) => id !== "connect") : [...ids];
+}
+
 export function resolveOkiNextChips(rawAnswer: string, ctx: OkiNextContext): { text: string; chips: OkiNextChip[] } {
   const parsed = parseOkiNextMarkup(rawAnswer);
-  const fallback = fallbackOkiNextIds(ctx);
-  const ids = chipsForVideo(parsed.ids.length >= 2 ? parsed.ids.slice(0, 4) : fallback, ctx);
+  const fallback = dropConnectIfConnected(fallbackOkiNextIds(ctx), ctx);
+  const modelIds = dropConnectIfConnected(parsed.ids, ctx);
+  const ids = chipsForVideo(modelIds.length >= 2 ? modelIds.slice(0, 4) : fallback, ctx);
   const chips = okiNextChips(ids.length >= 2 ? ids : chipsForVideo(fallback, ctx), ctx.lang, ctx.paid);
-  return { text: parsed.text, chips: chips.length >= 2 ? chips : okiNextChips(chipsForVideo(fallback, ctx), ctx.lang, ctx.paid) };
+  return {
+    text: parsed.text,
+    chips: withoutConnectChip(chips.length >= 2 ? chips : okiNextChips(chipsForVideo(fallback, ctx), ctx.lang, ctx.paid), ctx, ctx.paid),
+  };
 }
 
 export function connectAccountGuide(lang: OkiNextLang, alreadyConnected: boolean): string {
@@ -395,7 +421,7 @@ export function okiChipGuideAnswer(
 
 /** Короткая добавка к системному промпту: проактивность и метка шагов. */
 export function okiNextPromptRule(): string {
-  return "Веди сам как напарник: делай работу за человека («Давай я сам соберу...», «Могу прямо сейчас...»), без сухого домашнего задания. В конце ответа добавь строку [[oki-next:id,id]] с 2-4 id: connect, audit, neural, images, carousel, backing, unpack, mediaplan, variant. Без подписки - только backing, connect, ideas, variant. Не повторяй только что запрошенное действие. Если человек уже выбрал действие (чип, сценарий, прикрепил видео, написал «Сделать видео с подложкой», «Подключить аккаунт» и т.п.) - не добавляй строку [[oki-next]] и не предлагай другие действия: веди его по шагам до конца выбранного действия. Эту строку человеку не объясняй.";
+  return "Веди сам как напарник: делай работу за человека («Давай я сам соберу...», «Могу прямо сейчас...»), без сухого домашнего задания. В конце ответа добавь строку [[oki-next:id,id]] с 2-4 id: connect, audit, neural, images, carousel, backing, unpack, mediaplan, variant. Без подписки - только backing, connect, ideas, variant. connect ставь, только если соцсеть ещё не подключена. Не повторяй только что запрошенное действие. Если человек уже выбрал действие (чип, сценарий, прикрепил видео, написал «Сделать видео с подложкой», «Подключить аккаунт» и т.п.) - не добавляй строку [[oki-next]] и не предлагай другие действия: веди его по шагам до конца выбранного действия. Эту строку человеку не объясняй.";
 }
 
 function shouldSuppressOkiChips(extra?: OkiChatChipContext): boolean {

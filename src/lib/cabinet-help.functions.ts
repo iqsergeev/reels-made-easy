@@ -10,7 +10,7 @@ import { moscowDateKey } from "./calendar-slots";
 import { loadPublications } from "./publish-status.server";
 import { loadSocialAccounts } from "./social-accounts.server";
 import { formatSlotTime } from "./calendar-slots";
-import { ASSISTANT_IDENTITY_EN, ASSISTANT_IDENTITY_RU, startInChatAnswer, isAck, isGreeting, isHelpSection, looksLikeUnpackGate, rewriteDirectionToNiche, isIdentityQuestion, mentionsProvider, type HelpAnswer, type HelpBilling, type HelpCardItem, type HelpContext } from "./cabinet-help";
+import { ASSISTANT_IDENTITY_EN, ASSISTANT_IDENTITY_RU, startInChatAnswer, connectedAccountsPromptRule, isAck, isGreeting, isHelpSection, looksLikeUnpackGate, rewriteDirectionToNiche, isIdentityQuestion, mentionsProvider, type HelpAnswer, type HelpBilling, type HelpCardItem, type HelpContext } from "./cabinet-help";
 import { detectOkiAction, okiActPerformText, okiActQuestion, okiActSelfText, parseOkiActChoice, questionLang } from "./oki-act";
 import { loadLastAskAct, loadOkiActWithoutAsking } from "./oki-act.server";
 import type { AccountFacts } from "./next-step";
@@ -23,7 +23,7 @@ import { humanizeRussianText } from "./text-humanizer.server";
 import { okiBlockText, type OkiBlock } from "./oki-gate";
 import { buildPublishedAnswer, buildScheduleAnswer, classifyHelp, generateVoiceHelpText, resolveDay, streamVoiceHelpText, voiceGuideRu } from "./cabinet-help.server";
 import { activeTopicPromptBlock, isActiveTopicFollowUp } from "./oki-active-topic";
-import { isNeuralVideoQuestion, okiChipGuideAnswer, parseInstagramHandle, stripOkiNextMarkup } from "./oki-next-steps";
+import { isConnectAccountQuestion, isNeuralVideoQuestion, okiChipGuideAnswer, parseInstagramHandle, stripOkiNextMarkup } from "./oki-next-steps";
 
 /** Есть ли подписка (или владелец) - для ответа про видео нейросетями без вызова модели. */
 async function loadNeuralPaid(userId: string): Promise<boolean> {
@@ -393,7 +393,8 @@ async function answerHelpPaid(
           : null;
       // Ссылка на Reels: настоящий разбор ролика в контекст модели (сбой - без контекста, чат не падает).
       const reelRule = await (await import("./oki-reel-link-context")).reelLinkContext(context.userId, data.question, helpLang(data));
-      const extraRule = [baseRule, reelRule, topicRule].filter(Boolean).join("\n") || null;
+      const accountsRule = await connectedAccountsRule(context.userId, data.question, helpLang(data));
+      const extraRule = [baseRule, reelRule, topicRule, accountsRule].filter(Boolean).join("\n") || null;
       const ask = (question: string, imgs: string[]) =>
         classifyHelpWithRetry(
           () =>
@@ -525,6 +526,34 @@ async function withTask(_userId: string, text: string): Promise<string> {
 
 type HelpResult = { ok: true; intent: "hooks" | "help"; answer: HelpAnswer } | { ok: false; error: string; blocked?: OkiBlock; account?: HelpBilling };
 
+/** Подключённые соцсети из базы (social_accounts + основной Instagram/TikTok в profiles + страница Facebook) - не из состояния браузера. */
+async function loadConnectedAccounts(userId: string): Promise<{ platform: string; username: string }[]> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { loadSocialAccounts } = await import("./social-accounts.server");
+    const db = supabaseAdmin as unknown as import("@supabase/supabase-js").SupabaseClient;
+    const [loaded, fb] = await Promise.all([
+      loadSocialAccounts(db, userId),
+      db.from("profiles").select("zernio_facebook_account_id, facebook_page_name").eq("user_id", userId).maybeSingle(),
+    ]);
+    const out: { platform: string; username: string }[] = loaded.items.map((a) => ({ platform: a.platform, username: a.username }));
+    const row = (fb as { data?: Record<string, unknown> | null }).data;
+    if (row && row["zernio_facebook_account_id"]) out.push({ platform: "facebook", username: String(row["facebook_page_name"] ?? "") });
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+async function connectedAccountsRule(userId: string, question: string, lang: "ru" | "en"): Promise<string | null> {
+  const accounts = await Promise.race([
+    loadConnectedAccounts(userId),
+    new Promise<null>((r) => setTimeout(() => r(null), 1500)),
+  ]);
+  if (accounts === null) return null;
+  return connectedAccountsPromptRule(accounts, lang, isConnectAccountQuestion(question));
+}
+
 async function voiceInstructions(userId: string, accountId?: string | null): Promise<string> {
   // Память берём из кэша или ждём совсем недолго: голос должен начать отвечать сразу.
   const memoryP = okiMemory(userId, 600, accountId);
@@ -541,7 +570,10 @@ async function voiceInstructions(userId: string, accountId?: string | null): Pro
     const { nextStep } = await import("./next-step");
     next = nextStep(facts)?.text ?? null;
   }
-  return voiceGuideRu(state, next, await memoryP);
+  const accountsRule = await connectedAccountsRule(userId, "", "ru");
+  const connected = Boolean(accountsRule && accountsRule.startsWith("Уже подключены"));
+  const nextText = connected && /подключи (аккаунт|instagram)/i.test(next ?? "") ? null : next;
+  return [voiceGuideRu(state, nextText, await memoryP), accountsRule].filter(Boolean).join("\n");
 }
 
 function finalizeVoiceText(question: string, raw: string): string {
