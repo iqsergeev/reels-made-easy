@@ -64,7 +64,7 @@ describe("живое приветствие", () => {
     for (const t of seen) {
       expect(t).not.toContain("Спрашивай что угодно про платформу");
       expect(t).not.toMatch(/[—–]/);
-      expect(t).toMatch(/\(cabinet:[a-z]+\)/);
+      expect(t).not.toMatch(/cabinet:/);
       expect(mentionsProvider(t)).toBe(false);
       for (const m of t.matchAll(/\(cabinet:([a-z]+)\)/g)) expect(isChatSectionId(m[1])).toBe(true);
       expect(t).not.toMatch(/\{[a-z]+\}/);

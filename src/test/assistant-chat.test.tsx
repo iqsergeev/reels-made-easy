@@ -377,7 +377,7 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     const hi = casualHelpText("Хай", { nicheEmpty: true });
     expect(hi).toMatch(/Добр|На связи|Тут|Я тут|А вот и я|Ага, здесь|Слушаю|Привет|О, привет/);
     expect(hi).not.toContain("Спрашивай что угодно про платформу");
-    expect(hi).toContain("(cabinet:studio)");
+    expect(hi).not.toContain("cabinet:");
     // Распаковка в приветствии - только в части вариантов и всегда по желанию, без гейта.
     if (hi.includes("аспаковк")) expect(hi).toMatch(/по желанию|в любой момент/);
     expect(hi).not.toMatch(/сначала заполни базу знаний о тебе|потом отвечу|направление/i);
@@ -386,7 +386,7 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     const rewritten = rewriteDirectionToNiche("Какое у тебя направление? Открой раздел «Направление».");
     expect(rewritten).toContain("ниша");
     expect(rewritten).toContain("«База знаний о тебе»");
-    expect(fallbackHelpText("Хай")).toMatch(/\(cabinet:(studio|unpack)\)/);
+    expect(fallbackHelpText("Хай")).not.toMatch(/cabinet:/);
   });
 
   it("кабинет: главный экран - «Цех», чат - отдельный раздел, онбординг-чата нет", () => {
