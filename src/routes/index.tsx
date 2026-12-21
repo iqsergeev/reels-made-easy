@@ -1,9 +1,10 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { hasSession } from "@/lib/auth";
 import { LINK_EXPIRED_HREF, parseAuthReturn } from "@/lib/auth-return";
 import { leaveToCabinet } from "@/lib/credentials";
+import { OKI_CHAT_PATH, hasStoredSessionHint, shouldRedirectHomeToOkiChat } from "@/lib/home-redirect";
 import { HOME_OG_IMAGE, homeJsonLdScript, langFromHeadMatches, pageHead } from "@/lib/page-meta";
 import { useLang } from "@/lib/i18n";
 import { useContent } from "@/lib/landing-content";
@@ -23,6 +24,23 @@ function Landing() {
     en = lang === "en";
   const c = useContent();
   const { faq } = siteCopy[lang];
+  // Вошедший пользователь сразу попадает в чат OKI (кроме ?landing=1, входа и возвратов оплаты).
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    const { search, hash } = window.location;
+    if (!shouldRedirectHomeToOkiChat(search, hash, true)) return;
+    if (!hasStoredSessionHint(window.localStorage)) return;
+    setLeaving(true);
+    let alive = true;
+    void hasSession().then((signedIn) => {
+      if (!alive) return;
+      if (signedIn) window.location.replace(OKI_CHAT_PATH);
+      else setLeaving(false);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
   // Preserve magic links that land on / with auth tokens rather than the callback route.
   useEffect(() => {
     const back = parseAuthReturn(window.location.hash);
@@ -41,6 +59,8 @@ function Landing() {
       alive = false;
     };
   }, []);
+
+  if (leaving) return <div style={{ minHeight: "100vh", background: "#0b0b0b" }} aria-busy="true" />;
 
   return (
     <>
