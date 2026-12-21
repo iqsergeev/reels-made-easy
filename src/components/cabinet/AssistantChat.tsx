@@ -99,11 +99,15 @@ import {
 } from "@/lib/chat-session";
 import { collectTypedIds } from "@/lib/chat-typed";
 import {
+  TYPEWRITER_BOTTOM_MARGIN_PX,
   distanceFromEnd,
   readActiveChatKey,
+  readFeedTopInset,
+  replyStartTarget,
   openTarget,
   saveActiveChatKey,
   saveChatScroll,
+  typewriterFollowTarget,
   chatKey,
 } from "@/lib/chat-scroll";
 import { listOkiConversations, saveOkiWorkshopTurn } from "@/lib/oki-conversations.functions";
@@ -206,16 +210,33 @@ function BotBubble({
   speech,
   autoPlayToken,
   typed,
+  replyTurnId,
+  onTypeProgress,
+  onTypeDone,
 }: {
   children: React.ReactNode;
   speech?: string;
   autoPlayToken?: string;
   /** Макет: новый ответ OKI печатается машинкой. */
   typed?: boolean;
+  replyTurnId?: string;
+  onTypeProgress?: (caret: HTMLElement | null) => void;
+  onTypeDone?: () => void;
 }) {
   return (
-    <div className="flex min-w-0 items-end justify-start gap-1">
-      <div className={BOT_CARD}>{typed ? <OkiTypewriter>{children}</OkiTypewriter> : children}</div>
+    <div className="flex min-w-0 items-end justify-start gap-1" data-oki-reply-turn={replyTurnId}>
+      <div className={BOT_CARD}>
+        {typed ? (
+          <OkiTypewriter
+            {...(onTypeProgress ? { onProgress: onTypeProgress } : {})}
+            {...(onTypeDone ? { onDone: onTypeDone } : {})}
+          >
+            {children}
+          </OkiTypewriter>
+        ) : (
+          children
+        )}
+      </div>
       {OKI_CHAT_VOICE_UI && speech ? (
         <OkiSpeakButton text={speech} {...(autoPlayToken ? { autoPlayToken } : {})} />
       ) : null}
@@ -717,6 +738,8 @@ export function AssistantChat({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const scrollToEnd = () => {
+    cancelTypewriterFollow();
+    stickToEndRef.current = true;
     const el = feedRef.current;
     if (!el) return;
     if (typeof el.scrollTo === "function") el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
@@ -965,6 +988,69 @@ export function AssistantChat({
     return () => window.clearInterval(id);
   }, [hasPending]);
 
+  // Следование экрана за печатной машинкой нового ответа OKI: ставим на начало ответа,
+  // двигаем вниз за кареткой и мгновенно отпускаем, как только человек сам трогает прокрутку.
+  const typewriterFollowRef = useRef<{ turnId: string; active: boolean } | null>(null);
+  const anchoredTypewriterIdsRef = useRef<Set<string>>(new Set());
+  const typewriterFollowRafRef = useRef(0);
+  const lastTypewriterTargetRef = useRef(-1);
+  const cancelTypewriterFollow = useCallback(() => {
+    if (typewriterFollowRafRef.current) {
+      cancelAnimationFrame(typewriterFollowRafRef.current);
+      typewriterFollowRafRef.current = 0;
+    }
+    typewriterFollowRef.current = null;
+    lastTypewriterTargetRef.current = -1;
+  }, []);
+  const handleTypewriterProgress = useCallback((turnId: string, caret: HTMLElement | null) => {
+    const state = typewriterFollowRef.current;
+    if (!state?.active || state.turnId !== turnId || !caret) return;
+    if (typewriterFollowRafRef.current) cancelAnimationFrame(typewriterFollowRafRef.current);
+    typewriterFollowRafRef.current = requestAnimationFrame(() => {
+      typewriterFollowRafRef.current = 0;
+      const cur = typewriterFollowRef.current;
+      const el = feedRef.current;
+      if (!cur?.active || cur.turnId !== turnId || !el || !caret.isConnected) return;
+      const feedRect = el.getBoundingClientRect();
+      const caretRect = caret.getBoundingClientRect();
+      const nextTop = typewriterFollowTarget({
+        feedBottom: feedRect.bottom,
+        feedScrollTop: el.scrollTop,
+        feedScrollHeight: el.scrollHeight,
+        feedClientHeight: el.clientHeight,
+        caretBottom: caretRect.bottom,
+        bottomMargin: TYPEWRITER_BOTTOM_MARGIN_PX,
+      });
+      if (nextTop === null) return;
+      if (lastTypewriterTargetRef.current >= 0 && Math.abs(nextTop - lastTypewriterTargetRef.current) < 2) return;
+      lastTypewriterTargetRef.current = nextTop;
+      const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (typeof el.scrollTo === "function" && !reduce) {
+        el.scrollTo({ top: nextTop, behavior: "smooth" });
+      } else {
+        el.scrollTop = nextTop;
+        lastScrollTopRef.current = el.scrollTop;
+      }
+    });
+  }, []);
+  const handleTypewriterDone = useCallback((turnId: string) => {
+    const cur = typewriterFollowRef.current;
+    if (!cur || cur.turnId !== turnId) return;
+    const wasActive = cur.active;
+    cancelTypewriterFollow();
+    const el = feedRef.current;
+    if (!wasActive || !el) return;
+    const dist = distanceFromEnd(el);
+    if (dist <= 24) {
+      stickToEndRef.current = true;
+    } else if (dist <= 180) {
+      stickToEndRef.current = true;
+      const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (typeof el.scrollTo === "function" && !reduce) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+      else el.scrollTop = el.scrollHeight;
+    }
+  }, [cancelTypewriterFollow]);
+
   const prevTurnsLenRef = useRef(0);
   useEffect(() => {
     const prev = prevTurnsLenRef.current;
@@ -973,8 +1059,11 @@ export function AssistantChat({
     historyTurnsRef.current = turns;
     // Новое сообщение в уже открытой ленте - снова держим низ. Первая загрузка ленты (было 0) -
     // позицию ставит восстановление выше, не перетираем её (1.479).
-    if (turns.length > prev && prev > 0) stickToEndRef.current = true;
-  }, [turns]);
+    if (turns.length > prev && prev > 0) {
+      cancelTypewriterFollow();
+      stickToEndRef.current = true;
+    }
+  }, [turns, cancelTypewriterFollow]);
 
   // Первый показ ленты: сразу внизу, до отрисовки кадра и без плавной прокрутки - лента не едет сверху вниз.
   const initialScrollDoneRef = useRef(false);
@@ -1017,6 +1106,8 @@ export function AssistantChat({
       el.scrollTop = 0;
       return;
     }
+    const activeTw = typewriterFollowRef.current;
+    if (activeTw?.active && activeTw.turnId === turns.at(-1)?.id) return;
     if (typeof el.scrollTo === "function")
       el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
     else el.scrollTop = el.scrollHeight;
@@ -1030,14 +1121,20 @@ export function AssistantChat({
     const el = feedRef.current;
     if (!el) return;
     const distance = () => el.scrollHeight - el.scrollTop - el.clientHeight;
+    const onManualScrollIntent = () => {
+      if (typewriterFollowRef.current?.active) cancelTypewriterFollow();
+    };
     const onScroll = () => {
       const top = el.scrollTop;
-      // Ушли вверх сами - не тянем вниз; вернулись к низу - снова держим.
+      // Ушли вверх сами - не тянем вниз и сразу отпускаем следование за печатной машинкой; вернулись к низу - снова держим.
+      if (top < lastScrollTopRef.current - 3 && typewriterFollowRef.current?.active) cancelTypewriterFollow();
       if (top < lastScrollTopRef.current - 2 && distance() > 24) stickToEndRef.current = false;
       if (distance() <= 24) stickToEndRef.current = true;
       lastScrollTopRef.current = top;
     };
     el.addEventListener("scroll", onScroll, { passive: true });
+    el.addEventListener("touchmove", onManualScrollIntent, { passive: true });
+    el.addEventListener("wheel", onManualScrollIntent, { passive: true });
     let raf = 0;
     const pin = () => {
       cancelAnimationFrame(raf);
@@ -1063,7 +1160,10 @@ export function AssistantChat({
     window.addEventListener("resize", pin);
     return () => {
       cancelAnimationFrame(raf);
+      cancelTypewriterFollow();
       el.removeEventListener("scroll", onScroll);
+      el.removeEventListener("touchmove", onManualScrollIntent);
+      el.removeEventListener("wheel", onManualScrollIntent);
       ro?.disconnect();
       mo?.disconnect();
       vv?.removeEventListener("resize", pin);
@@ -1446,6 +1546,40 @@ export function AssistantChat({
     () => new Set(collectTypedIds(turns, liveTurnsRef.current, animTurnsRef.current)),
     [turns],
   );
+  // Новый ответ OKI, который печатается машинкой: до отрисовки кадра встаём на начало ответа,
+  // а дальше двигаем ленту вниз за кареткой (см. handleTypewriterProgress).
+  useLayoutEffect(() => {
+    if (!historyLoaded || switching || !initialScrollDoneRef.current) return;
+    const el = feedRef.current;
+    const latestTurn = turns.at(-1);
+    if (!el || !latestTurn || !latestTurn.answer || !typedIds.has(latestTurn.id)) return;
+    if (anchoredTypewriterIdsRef.current.has(latestTurn.id)) return;
+    const replyEl = Array.from(el.querySelectorAll<HTMLElement>("[data-oki-reply-turn]")).find(
+      (node) => node.dataset["okiReplyTurn"] === latestTurn.id,
+    );
+    if (!replyEl) return;
+    anchoredTypewriterIdsRef.current.add(latestTurn.id);
+    const feedRect = el.getBoundingClientRect();
+    const bubbleRect = replyEl.getBoundingClientRect();
+    const target = replyStartTarget({
+      feedTop: feedRect.top,
+      feedClientHeight: el.clientHeight,
+      feedScrollTop: el.scrollTop,
+      feedScrollHeight: el.scrollHeight,
+      bubbleTop: bubbleRect.top,
+      bubbleHeight: bubbleRect.height,
+      topInset: readFeedTopInset(el),
+      bottomMargin: TYPEWRITER_BOTTOM_MARGIN_PX,
+    });
+    const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    stickToEndRef.current = false;
+    typewriterFollowRef.current = reduce ? null : { turnId: latestTurn.id, active: true };
+    lastTypewriterTargetRef.current = target.top;
+    el.scrollTop = target.top;
+    lastScrollTopRef.current = el.scrollTop;
+    skipSmoothRef.current = true;
+    setScrolledUp(el.scrollHeight - el.scrollTop - el.clientHeight > 160);
+  }, [turns, typedIds, historyLoaded, switching]);
   /** Лента ещё грузится (или идёт смена диалога): пустая поверхность без стартового экрана и поля, без промежуточных кадров. */
   const booting = (!historyLoaded || switching || historyFailed) && !unpack.active;
   const okiVoiceOpen = useOkiVoiceSessionOpen();
@@ -1607,6 +1741,8 @@ export function AssistantChat({
       refreshLiveCredits();
       liveTurnsRef.current = new Set();
       animTurnsRef.current = new Set();
+      anchoredTypewriterIdsRef.current.clear();
+      cancelTypewriterFollow();
       // Свежий «Новый чат» пустой: сразу стартовый экран. Другой диалог - прячем ленту до прихода его истории,
       // чтобы не мелькал стартовый экран и лента не ехала сверху вниз.
       if (!detail.fresh) setSwitching(true);
@@ -2360,6 +2496,9 @@ export function AssistantChat({
                           }
                           autoPlayToken={turn.id}
                           typed={typedIds.has(turn.id)}
+                          replyTurnId={turn.id}
+                          onTypeProgress={(caret) => handleTypewriterProgress(turn.id, caret)}
+                          onTypeDone={() => handleTypewriterDone(turn.id)}
                         >
                           <ChatSectionText
                             text={

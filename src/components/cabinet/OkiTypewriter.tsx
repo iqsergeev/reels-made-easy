@@ -23,6 +23,7 @@ export function OkiTypewriter({
   delay = 0,
   className,
   testId,
+  onProgress,
   onDone,
 }: {
   children: ReactNode;
@@ -31,12 +32,15 @@ export function OkiTypewriter({
   delay?: number;
   className?: string;
   testId?: string;
+  onProgress?: (caret: HTMLElement | null) => void;
   onDone?: () => void;
 }) {
   const src = useRef<HTMLSpanElement>(null);
   const view = useRef<HTMLSpanElement>(null);
   const [run, setRun] = useState(false);
   const [done, setDone] = useState(!enabled);
+  const progressCb = useRef(onProgress);
+  progressCb.current = onProgress;
   const doneCb = useRef(onDone);
   doneCb.current = onDone;
 
@@ -96,6 +100,7 @@ export function OkiTypewriter({
         if (last) last.node.parentNode?.insertBefore(caret, last.node.nextSibling);
         else to.appendChild(caret);
       }
+      progressCb.current?.(caret);
     };
     paint();
     const start = window.setTimeout(() => {

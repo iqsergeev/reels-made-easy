@@ -104,3 +104,65 @@ export function restoreTarget(
 export function openTarget(el: { scrollHeight: number; clientHeight: number }): { top: number; stick: boolean } {
   return { top: Math.max(0, el.scrollHeight - el.clientHeight), stick: true };
 }
+
+/** Запас сверху под плавающую плашку OKI, чтобы первая строка нового ответа не пряталась под ней. */
+export const TYPEWRITER_TOP_INSET_FALLBACK_PX = 60;
+/** Запас снизу над полем ввода, чтобы печатаемая строка не прижималась к самому краю экрана. */
+export const TYPEWRITER_BOTTOM_MARGIN_PX = 36;
+
+export function readFeedTopInset(el: HTMLElement): number {
+  if (typeof window === "undefined" || typeof window.getComputedStyle !== "function") {
+    return TYPEWRITER_TOP_INSET_FALLBACK_PX;
+  }
+  const pad = Number.parseFloat(window.getComputedStyle(el).paddingTop);
+  if (Number.isFinite(pad) && pad >= 32) return Math.round(pad);
+  return TYPEWRITER_TOP_INSET_FALLBACK_PX;
+}
+
+/**
+ * Позиция экрана в момент прихода нового ответа OKI:
+ * если ответ (с учётом нижней подписи/кнопок) не помещается в экран - встаём точно на начало ответа
+ * под плавающей шапкой OKI; короткий ответ остаётся естественно у низа ленты без лишнего прыжка.
+ */
+export function replyStartTarget(input: {
+  feedTop: number;
+  feedClientHeight: number;
+  feedScrollTop: number;
+  feedScrollHeight: number;
+  bubbleTop: number;
+  bubbleHeight: number;
+  topInset?: number;
+  bottomMargin?: number;
+}): { top: number; overflows: boolean } {
+  const topInset = input.topInset ?? TYPEWRITER_TOP_INSET_FALLBACK_PX;
+  const bottomMargin = input.bottomMargin ?? TYPEWRITER_BOTTOM_MARGIN_PX;
+  const maxScroll = Math.max(0, input.feedScrollHeight - input.feedClientHeight);
+  const bubbleOffsetTop = input.feedScrollTop + (input.bubbleTop - input.feedTop);
+  const startTop = Math.max(0, Math.min(maxScroll, Math.round(bubbleOffsetTop - topInset)));
+  const available = Math.max(1, input.feedClientHeight - topInset - bottomMargin);
+  const overflows = input.bubbleHeight > available || startTop < maxScroll;
+  return { top: startTop, overflows };
+}
+
+/**
+ * Следующая позиция прокрутки за кареткой печатной машинки:
+ * пока каретка выше нижнего порога видимой области - экран не двигается;
+ * как только печатная машинка доходит до низа экрана - плавно сдвигаем ленту вниз вслед за строкой.
+ */
+export function typewriterFollowTarget(input: {
+  feedBottom: number;
+  feedScrollTop: number;
+  feedScrollHeight: number;
+  feedClientHeight: number;
+  caretBottom: number;
+  bottomMargin?: number;
+}): number | null {
+  const bottomMargin = input.bottomMargin ?? TYPEWRITER_BOTTOM_MARGIN_PX;
+  const threshold = input.feedBottom - bottomMargin;
+  const overflow = input.caretBottom - threshold;
+  if (overflow <= 1) return null;
+  const maxScroll = Math.max(0, input.feedScrollHeight - input.feedClientHeight);
+  const nextTop = Math.min(maxScroll, Math.round(input.feedScrollTop + overflow));
+  if (nextTop <= input.feedScrollTop + 0.5) return null;
+  return nextTop;
+}
