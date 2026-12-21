@@ -1,3 +1,4 @@
+import { hasNoContentCreationDirective } from "./oki-act";
 import { isScenarioAnswersBrief } from "./oki-scenario-cards";
 import { analysisBranchText, questionsBranchText } from "./oki-dec20-funnel";
 import { helpRetryAnswer, helpSubscriptionRequiredAnswer } from "./oki-reel-ideas";
@@ -157,6 +158,8 @@ export function okiChatSuggestionChips(lang: OkiNextLang, lastUser?: string, ext
   // Под хуками, выбором действия, ошибкой/повтором, экраном подписки, прямым вопросом и готовым результатом сценария общие чипы не дублируем.
   if (shouldSuppressOkiChips(extra)) return [];
   if (lastUser && isScenarioAnswersBrief(lastUser)) return [];
+  // Пользователь прямо запретил запускать создание/сборку контента или попросил ответ без кнопок/виджетов.
+  if (lastUser && hasNoContentCreationDirective(lastUser)) return [];
   // Человек выбрал действие - ведём его до конца этого действия, общие подсказки не показываем.
   if (extra?.actionInProgress || isOkiActionChoice(lastUser)) return [];
   // Этап стратегии или контента: контекстные шаги внутри чата, без преждевременного «Сделать видео» / «Придумать Reels».

@@ -11,7 +11,7 @@ import { loadPublications } from "./publish-status.server";
 import { loadSocialAccounts } from "./social-accounts.server";
 import { formatSlotTime } from "./calendar-slots";
 import { ASSISTANT_IDENTITY_EN, ASSISTANT_IDENTITY_RU, startInChatAnswer, connectedAccountsPromptRule, unknownAccountsPromptRule, verifiedConnectedAccounts, isAck, isGreeting, isHelpSection, looksLikeUnpackGate, rewriteDirectionToNiche, isIdentityQuestion, mentionsProvider, type HelpAnswer, type HelpBilling, type HelpCardItem, type HelpContext } from "./cabinet-help";
-import { detectOkiAction, okiActPerformText, okiActQuestion, okiActSelfText, parseOkiActChoice, questionLang } from "./oki-act";
+import { detectOkiAction, hasNoContentCreationDirective, okiActPerformText, okiActQuestion, okiActSelfText, parseOkiActChoice, questionLang, shouldBypassOkiHookWidget } from "./oki-act";
 import { loadLastAskAct, loadOkiActWithoutAsking } from "./oki-act.server";
 import type { AccountFacts } from "./next-step";
 import { describeStateRu } from "./chat-proactive";
@@ -415,8 +415,13 @@ async function answerHelpPaid(
       const { detectOkiContentType, okiContentTypeGuidance } = await import("./oki-human-writing");
       const detectedContentType = detectOkiContentType(preparedVideos.text || data.question);
       const contentTypeRule = detectedContentType ? okiContentTypeGuidance(detectedContentType, lang) : null;
+      const noCreateRule = hasNoContentCreationDirective(data.question)
+        ? lang === "en"
+          ? "STRICT PROHIBITION: the user explicitly forbade launching content creation/assembly. Do NOT launch creation, do NOT return intent=hooks, do NOT add [[oki-next:...]] tags, and do NOT offer production widgets/buttons - just complete the entire text task directly in answer."
+          : "ЖЁСТКИЙ ЗАПРЕТ: пользователь прямо запретил запускать создание/сборку контента. НЕ запускай сборку, НЕ возвращай intent=hooks, НЕ добавляй метку [[oki-next:...]] и НЕ предлагай кнопки/виджеты запуска - просто выполни всю текстовую задачу целиком в поле answer."
+        : null;
       const extraRule =
-        [baseRule, videoRule, contentTypeRule, reelRule, topicRule, accountsRule].filter(Boolean).join("\n") || null;
+        [baseRule, videoRule, contentTypeRule, noCreateRule, reelRule, topicRule, accountsRule].filter(Boolean).join("\n") || null;
       const ask = (question: string, imgs: string[]) =>
         classifyHelpWithRetry(
           () =>
@@ -462,11 +467,12 @@ async function answerHelpPaid(
     }
     // Хуки и ролики делаются в «Цехе»: чат - помощник, сам ничего не собирает.
     const hasVideoAttachment = /\[video\]:\s*storage:\/\/chat-attachments\//i.test(data.question);
-    if (!scenarioCard && !hasVideoAttachment && classified.intent === "hooks") {
+    const bypassHookWidget = shouldBypassOkiHookWidget(data.question);
+    if (!scenarioCard && !hasVideoAttachment && !bypassHookWidget && classified.intent === "hooks") {
       const lang = helpLang(data);
       return { ok: true, intent: "help", answer: await chatHooksAnswer(context.userId, lang) };
     }
-    if (classified.intent === "help" || scenarioCard || hasVideoAttachment) {
+    if (classified.intent === "help" || scenarioCard || hasVideoAttachment || (bypassHookWidget && classified.intent === "hooks")) {
       const raw =
         classified.answer || "Не до конца понял вопрос - сформулируй чуть конкретнее, например: «как загрузить подложки».";
       if (looksLikeUnpackGate(raw) || looksLikeGenericHelpMenu(raw)) {
