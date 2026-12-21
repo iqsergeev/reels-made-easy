@@ -150,6 +150,7 @@ import { useLang } from "@/lib/i18n";
 import type { CapabilityRoute } from "@/lib/capabilities";
 import { OkiPodlozhkaFlow, OkiRestoredPodlozhka, type PodlozhkaApi, type PodlozhkaVideo } from "./OkiPodlozhkaFlow";
 import { hookTopic, type WorkshopDraftFocus } from "@/lib/podlozhka-project";
+import { shouldRouteVideosToOkiAnalysis } from "@/lib/oki-video-analysis";
 import { OKI_SCENARIO_CARDS, parseScenarioBriefCard, type OkiScenarioCard } from "@/lib/oki-scenario-cards";
 import { resolveOkiSubscriptionTier, shouldShowTemplatesScrollHint } from "@/lib/oki-plan-access";
 import { shouldShowCompactOkiHeader } from "@/lib/oki-compact-header";
@@ -1284,8 +1285,11 @@ export function AssistantChat({
     const id = replacing ? replacing.id : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const at = replacing?.at ?? Date.now();
     sendLockRef.current = true;
-    const video = own.find((a) => a.kind === "video");
-    if (video) {
+    const videos = own.filter((a) => a.kind === "video");
+    // Если приложено 2+ видео или пользователь просит анализ / «не собирай» - отправляем ВСЕ видео на ИИ-разбор в OKI,
+    // а не открываем сразу карточку сборки с кнопкой «Собрать» на первом случайном ролике.
+    if (videos.length > 0 && !shouldRouteVideosToOkiAnalysis(typed, videos.length)) {
+      const video = videos[0]!;
       const conversationId = historyConversationIdRef.current;
       setPodlozhka((cur) => ({
         ...cur,

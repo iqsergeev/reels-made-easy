@@ -132,7 +132,7 @@ export const generatePodlozhkaCaption = createServerFn({ method: "POST" })
       const { SMART_FAST } = await import("./ai-models");
       const ru = data.lang === "ru";
       const instructions = ru
-        ? "Ты пишешь описание к короткому вертикальному ролику для Instagram Reels. 2-4 коротких абзаца на русском: зацепка, суть, призыв к действию (сохранить, написать в комментариях). Обращайся на «ты». Только короткое тире -, никогда длинное. Без хэштегов, без кавычек, без эмодзи в начале. До 600 символов. Верни только текст описания."
+        ? "Ты пишешь описание к короткому вертикальному ролику для Instagram Reels. 2-4 коротких абзаца на русском: зацепка, суть, призыв к действию (сохранить, написать в комментариях). Обращайся на «ты». Только короткое тире -, никогда длинное. Никогда не выдумывай биографию, сроки, эксперименты или чужие слова, которых нет в тексте на кадре или теме. Без хэштегов, без кавычек, без эмодзи в начале. До 600 символов. Верни только текст описания."
         : "Write a caption for a short vertical Instagram Reel: 2-4 short paragraphs - hook, point, call to action. No hashtags, no quotes. Up to 600 characters. Return only the caption.";
       const input = (ru ? "Текст на кадре: " : "On-screen text: ") + data.hookText + "\n" + (ru ? "Тема: " : "Topic: ") + (data.topic || "-") + "\n" + (ru ? "Тип: " : "Type: ") + data.style;
       const ctrl = new AbortController();
