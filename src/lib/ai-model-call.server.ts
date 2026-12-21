@@ -70,6 +70,8 @@ export async function callAiModelText(p: {
   kind?: string;
   /** Текстовый чат OKI: при наличии OPENAI_API_KEY идёт напрямую в OpenAI Responses API вместо xAI. */
   preferOpenAi?: boolean;
+  /** false - вызывающий уже пропустил человека через свой гейт (текстовый чат OKI открыт демо-доступу). */
+  requirePaid?: boolean | undefined;
 }): Promise<string> {
   if (p.preferOpenAi) {
     const openai = await import("./openai-client.server");
@@ -84,6 +86,7 @@ export async function callAiModelText(p: {
         signal: p.signal,
         userId: p.userId,
         kind: p.kind ?? "chat",
+        ...(p.requirePaid === false ? { requirePaid: false } : {}),
       });
       return p.json ? stripJsonFence(text) : text;
     }
@@ -100,6 +103,7 @@ export async function callAiModelText(p: {
       json: p.json,
       maxTokens: p.maxOutputTokens,
       signal: p.signal,
+      ...(p.requirePaid === false ? { requirePaid: false } : {}),
     });
     return p.json ? stripJsonFence(text) : text;
   }
