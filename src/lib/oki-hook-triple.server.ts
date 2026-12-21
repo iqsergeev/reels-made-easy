@@ -1,3 +1,4 @@
+import { OKI_NO_CLICKBAIT_RULE_EN, OKI_NO_CLICKBAIT_RULE_RU } from "./oki-storytelling";
 import {
   cleanChatHook,
   ensureHookTriple,
@@ -32,8 +33,9 @@ export async function buildChatHookTriple(userId: string, lang: "ru" | "en"): Pr
           memory.voice,
           memory.stories,
           lang === "en"
-            ? "Keep each cover hook grounded in 4 pillars (topic, audience, goal, specific video context), no clichés, no 'not X, but Y', no invented facts."
-            : "Строй каждый хук для обложки Reels на 4 опорах (тема, аудитория, цель ролика, содержание видео), живым языком без клише, без «не X, а Y» и без выдуманных фактов.",
+            ? "Keep each cover hook grounded in 4 pillars (topic, audience, goal, specific video context), spark curiosity/emotion/recognition from the first line, no clichés, no 'not X, but Y', no invented facts."
+            : "Строй каждый хук для обложки Reels на 4 опорах (тема, аудитория, цель ролика, содержание видео), вызывай любопытство, эмоцию или узнавание с первой фразы, без клише, без «не X, а Y» и без выдуманных фактов.",
+          lang === "en" ? OKI_NO_CLICKBAIT_RULE_EN : OKI_NO_CLICKBAIT_RULE_RU,
         ]
           .filter(Boolean)
           .join("\n"),
@@ -87,7 +89,7 @@ export async function rewriteChatHook(
         about: memory.voice.slice(0, 200),
         lang: opts.lang,
         unpack,
-        promptContext: [guidance, memory.facts, memory.voice, memory.stories].filter(Boolean).join("\n"),
+        promptContext: [guidance, opts.lang === "en" ? OKI_NO_CLICKBAIT_RULE_EN : OKI_NO_CLICKBAIT_RULE_RU, memory.facts, memory.voice, memory.stories].filter(Boolean).join("\n"),
       },
       2,
     );

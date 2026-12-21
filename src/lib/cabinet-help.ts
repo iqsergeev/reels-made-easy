@@ -411,7 +411,13 @@ export {
   okiContentTypeGuidance,
   buildReelCoverHookPromptBlock,
   buildOkiHumanWritingPrompt,
+  OKI_STORYTELLING_COMPACT_RU,
+  OKI_STORYTELLING_COMPACT_EN,
+  detectOkiStoryFormat,
+  okiStoryFormatGuidance,
+  buildOkiStorytellingPrompt,
   type OkiContentType,
+  type OkiStoryFormat,
   type ReelCoverHookPillars,
 } from "./oki-human-writing";
 

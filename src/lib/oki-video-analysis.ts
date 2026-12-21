@@ -10,6 +10,7 @@ import {
   OKI_REEL_HOOKS_MODULE_RU,
   OKI_SELF_CHECK_CHECKLIST_EN,
   OKI_SELF_CHECK_CHECKLIST_RU,
+  buildOkiStorytellingPrompt,
 } from "./oki-human-writing";
 
 const ANALYSIS_ONLY_RE =
@@ -57,6 +58,7 @@ export function okiVideoAnalysisPromptRule(videoCount: number, analysisOnly: boo
       OKI_NO_INVENTED_FACTS_RULE_EN,
       OKI_REEL_HOOKS_MODULE_EN,
       OKI_CONTENT_TYPE_RULES_EN,
+      buildOkiStorytellingPrompt({ lang: "en", format: "reel_script", compact: true }),
       OKI_SELF_CHECK_CHECKLIST_EN,
       analysisOnly
         ? "STAGING RULE: the user asked for analysis/ideas only or asked not to assemble before approval. Stay strictly in the analysis and idea stage - do NOT claim you started building or rendering the video; ask for confirmation before moving to assembly."
@@ -75,6 +77,7 @@ export function okiVideoAnalysisPromptRule(videoCount: number, analysisOnly: boo
     OKI_NO_INVENTED_FACTS_RULE_RU,
     OKI_REEL_HOOKS_MODULE_RU,
     OKI_CONTENT_TYPE_RULES_RU,
+    buildOkiStorytellingPrompt({ lang: "ru", format: "reel_script", compact: true }),
     OKI_SELF_CHECK_CHECKLIST_RU,
     analysisOnly
       ? "ЭТАПНОСТЬ: пользователь попросил только анализ/идею или прямо запретил сборку до согласования («не собирай»). Оставайся строго на этапе анализа и идеи - НЕ пиши, что сборка запущена, и НЕ переходи к сборке видео, пока пользователь сам не подтвердит."
