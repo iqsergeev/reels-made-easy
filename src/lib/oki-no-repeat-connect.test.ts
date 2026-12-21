@@ -10,7 +10,7 @@ describe("OKI не предлагает подключить уже подклю
     expect(rule).toContain("Instagram @kosmos_f");
     expect(rule).toMatch(/НИКОГДА не предлагай «подключить Instagram»/);
     expect(rule).toContain("не ставь connect");
-    expect(rule).toContain("публикация в Instagram @kosmos_f");
+    expect(rule).toContain("публикацию в Instagram @kosmos_f");
   });
   it("просьба добавить ещё аккаунт - помогает подключить ещё один", () => {
     const rule = connectedAccountsPromptRule([{ platform: "instagram", username: "@a" }], "ru", true);
