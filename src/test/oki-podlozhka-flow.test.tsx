@@ -124,14 +124,14 @@ describe("ready reel retained in the same chat", () => {
     expect(api.saveTurn).not.toHaveBeenCalled();
   });
 
-  it("leaves a Production fallback and no build button if the old result cannot be opened", async () => {
+  it("stays in chat (no Production jump) and no build button if the old result cannot be opened", async () => {
     const api = mockApi();
     const open = vi.fn();
     api.playback.mockResolvedValueOnce({ state: "failed" });
     render(<OkiRestoredPodlozhka draftId={id} api={api as unknown as PodlozhkaApi} onOpenWorkshop={open} />);
     expect(await screen.findByText(/Не удалось открыть ролик/)).toBeTruthy();
-    fireEvent.click(screen.getByTestId("oki-podlozhka-open-workshop"));
-    expect(open).toHaveBeenCalledOnce();
+    expect(screen.queryByTestId("oki-podlozhka-open-workshop")).toBeNull();
+    expect(open).not.toHaveBeenCalled();
     expect(screen.queryByTestId("oki-podlozhka-build")).toBeNull();
     expect(api.start).not.toHaveBeenCalled();
     expect(api.build).not.toHaveBeenCalled();
