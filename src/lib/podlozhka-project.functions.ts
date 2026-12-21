@@ -13,6 +13,7 @@ import { chatBackingPath } from "./podlozhka-project";
 import { cleanDraftPatch, draftFromRow, WORKSHOP_DRAFTS_MAX, type WorkshopDraft, type WorkshopDraftRow } from "./workshop-drafts";
 
 import { SCENARIO_CAPTION_MAX } from "./scenario-reels";
+import { cleanPodlozhkaCaption, fallbackPodlozhkaCaption } from "./podlozhka-caption";
 
 const COLUMNS =
   "id, object_path, file_name, file_size, content_type, hook_text, caption, code_word, code_word_reward, status, batch_id, last_error, built_at, created_at, updated_at, autofill_done, reel_style";
@@ -106,4 +107,49 @@ export const setPodlozhkaMode = createServerFn({ method: "POST" })
       .maybeSingle();
     if (error || !row) return { ok: false, error: "Не удалось сохранить. Ролик уже собирается или проекта нет." };
     return { ok: true, draft: draftFromRow(row as WorkshopDraftRow) };
+  });
+
+const captionSchema = z.object({
+  id: z.string().uuid(),
+  hookText: z.string().max(600),
+  style: z.enum(["simple", "scenario"]),
+  lang: z.enum(["ru", "en"]),
+  topic: z.string().max(300).default(""),
+});
+
+/**
+ * Автоописание к ролику из чата: модель пишет подпись по хуку и теме, сохраняем её в заготовку.
+ * Работает и в демо-доступе (requirePaid: false); при сбое модели - аккуратный шаблон.
+ */
+export const generatePodlozhkaCaption = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => captionSchema.parse(d))
+  .handler(async ({ data, context }): Promise<{ ok: boolean; caption: string }> => {
+    const userId = (context as { userId: string }).userId;
+    let caption = "";
+    try {
+      const { callAiModelText } = await import("./ai-model-call.server");
+      const { SMART_FAST } = await import("./ai-models");
+      const ru = data.lang === "ru";
+      const instructions = ru
+        ? "Ты пишешь описание к короткому вертикальному ролику для Instagram Reels. 2-4 коротких абзаца на русском: зацепка, суть, призыв к действию (сохранить, написать в комментариях). Обращайся на «ты». Только короткое тире -, никогда длинное. Без хэштегов, без кавычек, без эмодзи в начале. До 600 символов. Верни только текст описания."
+        : "Write a caption for a short vertical Instagram Reel: 2-4 short paragraphs - hook, point, call to action. No hashtags, no quotes. Up to 600 characters. Return only the caption.";
+      const input = (ru ? "Текст на кадре: " : "On-screen text: ") + data.hookText + "\n" + (ru ? "Тема: " : "Topic: ") + (data.topic || "-") + "\n" + (ru ? "Тип: " : "Type: ") + data.style;
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 15000);
+      try {
+        caption = cleanPodlozhkaCaption(
+          await callAiModelText({ call: SMART_FAST, instructions, input, maxOutputTokens: 400, signal: ctrl.signal, userId, kind: "podlozhka-caption", preferOpenAi: true, requirePaid: false }),
+          SCENARIO_CAPTION_MAX,
+        );
+      } finally {
+        clearTimeout(timer);
+      }
+    } catch {
+      console.warn("Podlozhka caption generation unavailable");
+    }
+    if (!caption) caption = fallbackPodlozhkaCaption(data.hookText, data.topic, data.lang).slice(0, SCENARIO_CAPTION_MAX);
+    const db = await admin();
+    await db.from("workshop_drafts").update({ caption }).eq("id", data.id).eq("user_id", userId);
+    return { ok: true, caption };
   });

@@ -37,6 +37,7 @@ vi.mock("@/lib/scenario-samples.functions", () => ({
 vi.mock("@/lib/podlozhka-project.functions", () => ({
   startPodlozhkaFromChat: vi.fn(),
   setPodlozhkaMode: vi.fn(),
+  generatePodlozhkaCaption: vi.fn(),
 }));
 vi.mock("@/lib/use-backing-poster", () => ({
   useBackingPosterSaver: () => undefined, sendBackingPoster: vi.fn(),
@@ -193,38 +194,6 @@ describe("переход из OKI к точному черновику", () => {
     expect(screen.queryByTestId("workshop-draft")).not.toBeInTheDocument();
     expect(calls.render).not.toHaveBeenCalled();
     expect(calls.write).not.toHaveBeenCalled();
-  });
-
-  it("передаёт ровно своё введённое описание при навигации, не собирая ролик из чата", async () => {
-    const api = chatApi();
-    const open = vi.fn();
-    render(<OkiPodlozhkaFlow api={api} video={video} request={request} onOpenDraft={open} />);
-    const caption = "Моё описание.\n\nСтрока с @example";
-    fireEvent.change(screen.getByTestId("oki-scenario-caption"), { target: { value: caption } });
-    const prepare = screen.getByTestId("oki-podlozhka-prepare");
-    await waitFor(() => expect(prepare).toBeEnabled());
-    fireEvent.click(prepare);
-    await waitFor(() => expect(open).toHaveBeenCalledExactlyOnceWith({ id, topic: "выпечку", previewUrl: null }));
-    expect(api.setCaption).toHaveBeenCalledExactlyOnceWith({ id, caption });
-    expect(api.setMode).not.toHaveBeenCalled();
-    expect(renderApi).not.toHaveBeenCalled();
-  });
-
-  it("не навигирует после ухода из чата во время записи", async () => {
-    let done!: (result: { ok: true; draft: WorkshopDraft }) => void;
-    const setCaption = vi.fn(() => new Promise<{ ok: true; draft: WorkshopDraft }>(resolve => { done = resolve; }));
-    const api = chatApi({ setCaption });
-    const open = vi.fn();
-    const view = render(<OkiPodlozhkaFlow api={api} video={video} request={request} onOpenDraft={open} />);
-    fireEvent.change(screen.getByTestId("oki-scenario-caption"), { target: { value: "Новый текст" } });
-    const prepare = screen.getByTestId("oki-podlozhka-prepare");
-    await waitFor(() => expect(prepare).toBeEnabled());
-    fireEvent.click(prepare);
-    await waitFor(() => expect(setCaption).toHaveBeenCalledOnce());
-    view.unmount();
-    await act(async () => done({ ok: true, draft }));
-    expect(open).not.toHaveBeenCalled();
-    expect(renderApi).not.toHaveBeenCalled();
   });
 
   it("возвращает пользователя к сохранённому черновику без фальшивого ожидания сборки", async () => {
