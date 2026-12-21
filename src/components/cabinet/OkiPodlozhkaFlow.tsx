@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { CalendarPlus, Check, Download, Film, LoaderCircle, RefreshCw } from "lucide-react";
+import { CalendarPlus, Check, Download, Film, Link2, LoaderCircle, RefreshCw } from "lucide-react";
+import { resolveBrowserStorageUrl } from "@/integrations/supabase/browser-url";
+import { readableReelName } from "@/lib/saved-video";
+import { absoluteUrl, copyTextToClipboard } from "@/lib/copy-link";
+import { SaveVideoLink } from "./SaveVideoLink";
 import { cn } from "@/lib/utils";
 import { useLang } from "@/lib/i18n";
 import { formatSlotStamp, moscowDateKey } from "@/lib/calendar-slots";
@@ -141,7 +145,17 @@ export function PodlozhkaProgress({ lang, progress }: { lang: string; progress: 
   );
 }
 
-function ReadyPlayback({ url, lang }: { url: string; lang: string }) {
+function ReadyPlayback({ url, lang, hookText }: { url: string; lang: string; hookText?: string | null }) {
+  const [linkCopied, setLinkCopied] = useState(false);
+  useEffect(() => {
+    if (!linkCopied) return;
+    const t = setTimeout(() => setLinkCopied(false), 2000);
+    return () => clearTimeout(t);
+  }, [linkCopied]);
+  const copyLink = async () => {
+    const ok = await copyTextToClipboard(absoluteUrl(resolveBrowserStorageUrl(url)));
+    if (ok) setLinkCopied(true);
+  };
   return (
     <>
       <OkiLine>{lang === "en" ? "Your reel is ready." : "Ролик готов. Посмотри, как читается хук."}</OkiLine>
@@ -154,18 +168,26 @@ function ReadyPlayback({ url, lang }: { url: string; lang: string }) {
         className="aspect-[9/16] w-full max-w-[240px] rounded-2xl bg-black object-contain"
         data-testid="oki-podlozhka-playback"
       />
-      <div className="flex min-w-0 flex-wrap gap-2">
-        <a
-          href={url}
-          download
-          target="_blank"
-          rel="noopener noreferrer"
-          className={readySecondaryBtn}
+      <div className="flex min-w-0 max-w-full flex-wrap gap-2">
+        <SaveVideoLink
+          url={url}
+          name={readableReelName(hookText)}
+          className={readySecondaryBtn + " gap-1.5"}
           data-testid="oki-podlozhka-download"
         >
           <Download className="size-4 shrink-0" aria-hidden="true" />
-          {lang === "en" ? "Download reel" : "Скачать ролик"}
-        </a>
+          {lang === "en" ? "Download" : "Скачать"}
+        </SaveVideoLink>
+        <button
+          type="button"
+          onClick={() => void copyLink()}
+          className={readySecondaryBtn + " gap-1.5"}
+          data-testid="oki-podlozhka-copy-link"
+          data-copied={linkCopied ? "true" : "false"}
+        >
+          {linkCopied ? <Check className="size-4 shrink-0" aria-hidden="true" /> : <Link2 className="size-4 shrink-0" aria-hidden="true" />}
+          {linkCopied ? (lang === "en" ? "Copied" : "Скопировано") : (lang === "en" ? "Copy link" : "Копировать ссылку")}
+        </button>
       </div>
     </>
   );
@@ -497,7 +519,7 @@ export function OkiRestoredPodlozhka({
       <div className="min-w-0 space-y-2.5" data-testid="oki-podlozhka-done" aria-live="polite">
         {state.phase === "ready" ? (
           <>
-            <ReadyPlayback url={state.url} lang={lang} />
+            <ReadyPlayback url={state.url} lang={lang} hookText={state.hookText || topic} />
             <ReadyReelNextSteps
               lang={lang}
               outputId={state.outputId}
@@ -1237,7 +1259,7 @@ export function OkiPodlozhkaFlow({
         <div className="min-w-0 space-y-2" data-testid="oki-podlozhka-done" aria-live="polite">
           {stage === "ready" && finishedUrl ? (
             <>
-              <ReadyPlayback url={finishedUrl} lang={lang} />
+              <ReadyPlayback url={finishedUrl} lang={lang} hookText={text} />
               {caption && (
                 <div className="min-w-0 max-w-md space-y-2 rounded-2xl bg-muted p-3" data-testid="oki-podlozhka-caption">
                   <p className="text-xs font-medium text-muted-foreground">{lang === "en" ? "Caption" : "Описание к ролику"}</p>
