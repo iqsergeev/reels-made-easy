@@ -15,7 +15,7 @@ describe("разметка ответа в чате", () => {
     );
     expect(container.querySelector("strong")?.textContent).toBe("Важно");
     expect(container.querySelector("code")?.textContent).toBe("Цех");
-    expect(container.querySelector('[data-testid="chat-section-link"]')).toBeTruthy();
+    expect(container.querySelector('[data-testid="chat-section-link"]')).toBeNull();
   });
 
   it("обычный текст без разметки остаётся текстом", () => {

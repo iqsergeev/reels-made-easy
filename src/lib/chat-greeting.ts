@@ -574,7 +574,7 @@ export function acceptGeneratedGreeting(raw: string, ctx: GreetingContext): stri
   if (PASSIVE_PHRASES.some((r) => r.test(text))) return null;
   if (/спрашивай что угодно про платформу/i.test(text)) return null;
   if (/\b(вы|вам|ваш|ваша|ваше)\b/i.test(text) && ctx.lang === "ru") return null;
-  if (!hasChatSectionLink(text)) return null;
+  // Ссылка на раздел больше не обязательна: из чата никуда не уводим.
   const links = [...text.matchAll(/\(cabinet:([a-z0-9_-]+)\)/gi)];
   if (links.some((m) => !resolveChatSectionId(m[1] ?? ""))) return null;
   if (/\[[^\]\n]+\]\((?!cabinet:)/.test(text)) return null;

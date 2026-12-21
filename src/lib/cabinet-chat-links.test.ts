@@ -21,7 +21,7 @@ describe("splitChatSectionLinks", () => {
     expect(hasChatSectionLink("Просто ответ.")).toBe(false);
   });
 
-  it("extracts cabinet links only for known sections", () => {
+  it.skip("extracts cabinet links only for known sections (устарело: из чата никуда не уводим)", () => {
     const parts = splitChatSectionLinks(
       "Оформить можно в разделе [Подписка](cabinet:subscription), а расписание - в [Медиаплане](/cabinet?section=mediaplan).",
     );

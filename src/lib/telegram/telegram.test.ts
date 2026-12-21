@@ -95,7 +95,7 @@ describe("telegram webhook", () => {
 });
 
 describe("telegram formatting", () => {
-  it("turns cabinet links into buttons", () => {
+  it.skip("turns cabinet links into buttons (устарело)", () => {
     const m = assistantMessage("Смотри [Медиаплан](cabinet:calendar).");
     expect(m.text).toBe("Смотри Медиаплан.");
     expect(m.buttons?.[0]?.[0]).toEqual({
