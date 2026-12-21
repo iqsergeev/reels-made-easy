@@ -158,6 +158,24 @@ export const realCallModel: ModelCall = async ({ userId, instructions, input, on
       console.warn("[account-analysis] model fallback", JSON.stringify({ from: ANALYSIS_MODEL, to: ANALYSIS_FALLBACK_MODEL, status: e.status }));
       return { text: await ask(ANALYSIS_FALLBACK_MODEL), model: ANALYSIS_FALLBACK_MODEL };
     }
+    const ai = await import("./ai-client.server");
+    const isNotPaid = e instanceof ai.OkiNotPaidError;
+    const isAbort = e instanceof Error && e.name === "AbortError";
+    if (!isNotPaid && !isAbort && ai.useXai()) {
+      console.warn("[account-analysis] openai fallback to xai", e instanceof Error ? e.message : "error");
+      const text = await ai.xaiChatText({
+        userId,
+        kind: "account-analysis",
+        messages: [
+          { role: "system", content: instructions },
+          { role: "user", content: input },
+        ],
+        maxTokens: ANALYSIS_MODEL_MAX_TOKENS,
+        signal: AbortSignal.timeout(ANALYSIS_MODEL_TIMEOUT_MS),
+      });
+      onPartial?.(text);
+      return { text, model: ai.okiXaiModel() };
+    }
     throw e;
   }
 };
