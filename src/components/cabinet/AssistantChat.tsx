@@ -2028,7 +2028,8 @@ export function AssistantChat({
       answerKind: answerMeta?.kind,
       answerCta: answerMeta?.cta,
       actionInProgress: turns.slice(-3).some((t) => isOkiActionChoice(t.user)),
-      socials: accounts.length,
+      // Список из кабинета мог ещё не подгрузиться: берём максимум со счётчиком соцсетей из серверных фактов.
+      socials: Math.max(accounts.length, accountFacts?.socials ?? 0),
       hasInstagram,
       paid: plan === "active" || admin,
     });
