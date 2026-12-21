@@ -398,6 +398,23 @@ export function connectedAccountsPromptRule(
     : "Уже подключены: " + joined + ". Строгое правило: НИКОГДА не предлагай «подключить Instagram» или «подключить аккаунт», не пиши, что аккаунт не подключён, и не ставь connect в [[oki-next]]. Веди к контенту прямо в чате: уточни, есть ли у человека свои видео, и по ответу предложи ролик из его видео, сценарий, Базу знаний о тебе или публикацию в " + list[0] + ". Про ещё один аккаунт говори, только если человек сам попросил добавить аккаунт.";
 }
 
+export {
+  OKI_HUMAN_WRITING_STANDARD_RU,
+  OKI_HUMAN_WRITING_STANDARD_EN,
+  OKI_CONTENT_TYPE_RULES_RU,
+  OKI_CONTENT_TYPE_RULES_EN,
+  OKI_REEL_HOOKS_MODULE_RU,
+  OKI_REEL_HOOKS_MODULE_EN,
+  OKI_SELF_CHECK_CHECKLIST_RU,
+  OKI_SELF_CHECK_CHECKLIST_EN,
+  detectOkiContentType,
+  okiContentTypeGuidance,
+  buildReelCoverHookPromptBlock,
+  buildOkiHumanWritingPrompt,
+  type OkiContentType,
+  type ReelCoverHookPillars,
+} from "./oki-human-writing";
+
 /** Правило вёрстки текстового ответа OKI: короткие абзацы, без одиночного маркера списка. */
 export const OKI_PARAGRAPHS_RULE =
   "Вёрстка answer: если в ответе 2+ мысли, разбей его на короткие абзацы по 1-2 предложения и раздели их пустой строкой (\\n\\n), чтобы легко читалось с телефона. Обычный абзац не начинай с маркера «•» или «- »: список делай только для 2+ действительно параллельных пунктов.";

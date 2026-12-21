@@ -21,6 +21,8 @@ export const STOCK_PHRASES_RU: readonly RegExp[] = [
   /в\s+заключение/iu,
   /как\s+показывает\s+практика/iu,
   /является\s+ключевым/iu,
+  /меняет\s+правила\s+игры/iu,
+  /ключевой\s+фактор/iu,
 ];
 
 export const STOCK_PHRASES_EN: readonly RegExp[] = [
@@ -48,16 +50,18 @@ export function findStockPhrases(text: string): string[] {
 export function liveStyleRules(lang: HookLang | "ru" | "en" = "ru"): string {
   if (lang === "en") {
     return [
-      "Write like a real person, not a press release: sentences of uneven length, from 2-3 words to 25, a few conversational turns.",
-      "No stock phrases: 'in a world where', 'let's dive in', 'it's not just X, it's Y', 'game-changer', 'it's important to note'.",
+      "Follow Wikipedia 'Signs of AI writing': remove structural AI patterns instead of swapping single words.",
+      "Write like a real person, not a press release or lecture: sentences of uneven length, from 2-3 words to 25, conversational turns, light grounded wit without fake typos.",
+      "No significance inflation, no repeating the same thought in different words, no stock phrases: 'in a world where', 'let's dive in', 'it's not just X, it's Y', 'game-changer', 'key factor', 'it's important to note'.",
       "Do not default to lists of three and do not end every paragraph with the same construction; use two or four items, or no list.",
       "Never start two sentences in a row the same way; vary openings and endings.",
       "Use emoji only where the template asks for them, and not the same set in every text.",
     ].join(" ");
   }
   return [
-    "Пиши как живой человек, а не как пресс-релиз: фразы разной длины, от 2-3 слов до 25, местами неровно и по-разговорному («вообще», «ну», «кстати», «как-то»).",
-    "Без штампов: «в мире, где…», «давай разберёмся», «не просто X, а Y», «важно помнить», «ключ к успеху», «в наше время», «ни для кого не секрет».",
+    "Ориентир - Wikipedia «Signs of AI writing»: убирай сами структурные шаблоны ИИ-текста, а не механически подменяй слова.",
+    "Пиши как живой человек, а не как пресс-релиз или учебник: простые слова, фразы разной длины, от 2-3 слов до 25, местами неровно и по-разговорному («вообще», «ну», «кстати», «как-то»), уместная лёгкая ирония без искусственных опечаток.",
+    "Без раздувания значимости, повторов одной мысли разными словами и штампов: «в мире, где…», «давай разберёмся», «не просто X, а Y», «не X, а Y», «меняет правила игры», «ключевой фактор», «важно помнить», «ключ к успеху», «в наше время», «ни для кого не секрет».",
     "Не строй всё списками из трёх пунктов и не заканчивай каждый абзац одной и той же конструкцией: бери два или четыре пункта, а можно без перечисления.",
     "Не начинай два предложения подряд одинаково, зачины и концовки каждый раз разные.",
     "Эмодзи только там, где их требует шаблон, и не один и тот же набор в каждом тексте.",

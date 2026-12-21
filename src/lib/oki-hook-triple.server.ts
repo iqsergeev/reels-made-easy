@@ -27,7 +27,16 @@ export async function buildChatHookTriple(userId: string, lang: "ru" | "en"): Pr
         about: memory.voice.slice(0, 200),
         lang,
         unpack,
-        promptContext: [memory.facts, memory.voice, memory.stories].filter(Boolean).join("\n"),
+        promptContext: [
+          memory.facts,
+          memory.voice,
+          memory.stories,
+          lang === "en"
+            ? "Keep each cover hook grounded in 4 pillars (topic, audience, goal, specific video context), no clichés, no 'not X, but Y', no invented facts."
+            : "Строй каждый хук для обложки Reels на 4 опорах (тема, аудитория, цель ролика, содержание видео), живым языком без клише, без «не X, а Y» и без выдуманных фактов.",
+        ]
+          .filter(Boolean)
+          .join("\n"),
       },
       3,
     );

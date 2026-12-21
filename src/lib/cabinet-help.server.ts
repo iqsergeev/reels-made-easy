@@ -2,6 +2,7 @@ import { OKI_INTRO_POSITIONING_RU, OKI_ASK_NEEDS_RULE_RU, OKI_NO_FALSE_CONNECT_R
 import { OKI_NO_INVENTED_FACTS_RULE_EN, OKI_NO_INVENTED_FACTS_RULE_RU } from "./oki-video-analysis";
 import { moscowDateKey, shiftMoscowDateKey } from "./calendar-slots";
 import { HUMANIZER_SYSTEM_PROMPT_RU, humanizeRussianText } from "./text-humanizer.server";
+import { buildOkiHumanWritingPrompt } from "./oki-human-writing";
 import {
   appGuideRu,
   type HelpAnswer,
@@ -132,6 +133,7 @@ export async function classifyHelp(
       ? "Always reply in English. A link, @handle, email, numbers or a short Latin message is not a reason to switch language. Switch only if the user explicitly asks."
       : "Всегда отвечай по-русски. Ссылка, @ник, почта, числа или короткое латинское сообщение - не повод переходить на английский. Меняй язык только если человек явно попросил.",
     HUMANIZER_SYSTEM_PROMPT_RU,
+    buildOkiHumanWritingPrompt({ lang }),
   ].join("\n");
   return askJson(instructions, question, resolveGatewayCall(modelChoice, question), userId, images);
 }
