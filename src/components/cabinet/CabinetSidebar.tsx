@@ -464,9 +464,6 @@ export function CabinetSidebar({
         </button>
         {okiChatHeader ? null : (
           <>
-            <div className="cabinet-glass cabinet-glass-pill inline-flex h-10 min-w-0 items-center px-3" data-testid="header-brand-pill">
-              {brand("header")}
-            </div>
             {headerAccount ? <div className="ml-auto flex shrink-0 items-center" data-testid="header-account">{headerAccount}</div> : null}
           </>
         )}
