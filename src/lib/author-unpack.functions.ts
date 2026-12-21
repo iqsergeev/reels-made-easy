@@ -271,6 +271,73 @@ export const saveMemoryPortrait = createServerFn({ method: "POST" })
     }
   });
 
+/**
+ * Сохраняет отредактированные пункты «Экспресс-распаковки» из чата OKI прямо в «Базу знаний о тебе»
+ * (три слоя author_profiles.memory_facts / memory_voice / memory_stories + memory_portrait)
+ * с аккуратным слиянием без дублей и сбросом кеша памяти OKI.
+ */
+export const saveExpressUnpackToKnowledgeBase = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        occupation: z.string().max(1500).default(""),
+        audience: z.string().max(1500).default(""),
+        strength: z.string().max(1500).default(""),
+        voice: z.string().max(1500).default(""),
+        pains: z.string().max(1500).default(""),
+        stories: z.string().max(1500).default(""),
+        extra: z.string().max(2000).default(""),
+        lang: langSchema,
+      })
+      .parse(d),
+  )
+  .handler(
+    async ({
+      data,
+      context,
+    }): Promise<
+      | { ok: true; savedAt: string | null; layers: { facts: string; voice: string; stories: string } }
+      | { ok: false; error: string }
+    > => {
+      try {
+        const s = await server();
+        const existing = await s.loadMemoryLayers(context.userId);
+        const { mergeExpressUnpackIntoLayers } = await import("./oki-unpack-kb");
+        const next = mergeExpressUnpackIntoLayers(
+          { facts: existing.facts, voice: existing.voice, stories: existing.stories },
+          {
+            occupation: data.occupation,
+            audience: data.audience,
+            strength: data.strength,
+            voice: data.voice,
+            pains: data.pains,
+            stories: data.stories,
+            extra: data.extra,
+          },
+          data.lang,
+        );
+        if (!next.facts && !next.voice && !next.stories) {
+          return {
+            ok: false,
+            error:
+              data.lang === "en"
+                ? "Fill in at least one field to save."
+                : "Заполни хотя бы одно поле, чтобы сохранить.",
+          };
+        }
+        const done = await s.saveMemoryLayers(context.userId, next);
+        if (!done) return { ok: false, error: FAIL };
+        (await import("./oki-memory.server")).forgetMemoryCache(context.userId);
+        const saved = await s.loadMemoryPortrait(context.userId);
+        return { ok: true, savedAt: saved.savedAt, layers: next };
+      } catch (e) {
+        console.error("express unpack kb save failed", e instanceof Error ? e.message : "error");
+        return { ok: false, error: FAIL };
+      }
+    },
+  );
+
 /** Реакция на хук дописывается в слой голоса; при «Мимо» или «Слишком официально» сразу возвращает переписанный вариант. */
 export const saveHookReaction = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

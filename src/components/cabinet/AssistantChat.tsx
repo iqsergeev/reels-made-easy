@@ -152,6 +152,8 @@ import { parseYappingTeleprompterReply } from "@/lib/teleprompter";
 import { ScenarioReaderButton } from "./ScenarioReaderButton";
 import { OkiScenarioCards } from "./OkiScenarioCards";
 import { OkiScenarioFlowCard } from "./OkiScenarioFlowCard";
+import { OkiUnpackSaveCard } from "./OkiUnpackSaveCard";
+import { isExpressUnpackReply } from "@/lib/oki-unpack-kb";
 import { OkiChatTemplates } from "./OkiChatTemplates";
 import { OkiChatSubscriptionCard, buildLockedSubscriptionReplyText } from "./OkiChatSubscriptionCard";
 import { OkiAccountConnectCard, type OkiSocialConnectResult } from "./OkiAccountConnectCard";
@@ -2532,6 +2534,15 @@ export function AssistantChat({
                               </div>
                             );
                           })()}
+                        {turn.answer.kind === "text" &&
+                          !isDailyLimitMessage(turn.answer.text) &&
+                          isExpressUnpackReply(turn.user, stripOkiNextMarkup(turn.answer.text)) && (
+                            <OkiUnpackSaveCard
+                              replyText={stripOkiNextMarkup(turn.answer.text)}
+                              lang={lang === "en" ? "en" : "ru"}
+                              onOpenKnowledgeBase={onOpenSection ? () => onOpenSection("unpack") : undefined}
+                            />
+                          )}
                         {turn.analysisCheckAccountId && activeAccount?.platform === "instagram" && turn.analysisCheckAccountId === activeAccount.id && (
                           <button
                             type="button"
