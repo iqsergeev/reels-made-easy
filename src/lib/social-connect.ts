@@ -66,11 +66,21 @@ export function connectUrlErrorCode(
   return "unavailable";
 }
 
-type TabWindow = Pick<Window, "open" | "location">;
+type TabWindow = Pick<Window, "open" | "location"> & { navigator?: Navigator };
+
+/** Телефон/планшет: новую вкладку не открываем (iOS усыпляет исходную, остаётся about:blank). */
+export function isMobileConnectBrowser(win: {
+  navigator?: Pick<Navigator, "userAgent" | "maxTouchPoints">;
+}): boolean {
+  const nav = win.navigator;
+  const ua = nav?.userAgent ?? "";
+  if (/iPhone|iPad|iPod|Android|Mobile/i.test(ua)) return true;
+  return (nav?.maxTouchPoints ?? 0) > 1 && /Macintosh/i.test(ua);
+}
 
 /**
- * Открывает подключение в новой вкладке. Вкладку открываем сразу по клику (иначе Safari
- * на телефоне её заблокирует), ссылку подставляем, когда сервер её вернёт.
+ * На телефоне - переход в этой же вкладке (кнопка уже показывает загрузку).
+ * На компьютере - новая вкладка сразу по клику, ссылка подставляется, когда сервер её вернёт.
  * Если вкладку не дали открыть - переходим в этой же вкладке. Ошибка - вкладку закрываем.
  */
 export async function openConnectTab(
@@ -78,6 +88,12 @@ export async function openConnectTab(
   win: TabWindow,
   placeholder = "Открываем подключение…",
 ): Promise<"tab" | "same"> {
+  if (isMobileConnectBrowser(win)) {
+    const url = await getUrl();
+    if (!/^https:\/\//.test(url)) throw new Error("bad url");
+    win.location.assign(url);
+    return "same";
+  }
   let tab: Window | null = null;
   try {
     tab = win.open("", "_blank");
@@ -85,9 +101,15 @@ export async function openConnectTab(
     tab = null;
   }
   try {
-    if (tab?.document?.body) {
-      tab.document.title = placeholder;
-      tab.document.body.textContent = placeholder;
+    const d = tab?.document;
+    if (d?.body) {
+      d.title = placeholder;
+      d.body.textContent = placeholder;
+      d.body.setAttribute(
+        "style",
+        "margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;" +
+          "background:#0f0f0f;color:#d4d4d4;font:15px -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;",
+      );
     }
   } catch {
     // Пустая вкладка не нашего источника - не страшно.
@@ -96,12 +118,12 @@ export async function openConnectTab(
     const url = await getUrl();
     if (!/^https:\/\//.test(url)) throw new Error("bad url");
     if (tab && !tab.closed) {
+      tab.location.href = url;
       try {
         tab.opener = null;
       } catch {
         // ignore
       }
-      tab.location.href = url;
       return "tab";
     }
     win.location.assign(url);
