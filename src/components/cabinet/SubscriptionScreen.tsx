@@ -14,11 +14,15 @@ import {
 
 export type SubscriptionScreenProps = {
   plan: Plan;
-  /** Конец оплаченного тарифа (только у платных). */
+  /** Конец оплаченной подписки (только у платных). */
   subscriptionExpiresAt?: string | null;
+  /** Автопродление уже отключено, но оплаченный период ещё действует. */
+  autoRenewCancelled?: boolean;
+  /** Сообщить кабинету, что автопродление отключено. */
+  onAutoRenewCancelled?: () => void;
   /** «Продлить»: показать карточку оплаты здесь же. */
   onRenew: () => void;
-  /** Платный нажал «Продлить» — показываем карточку оплаты. */
+  /** Платный нажал «Продлить» - показываем карточку оплаты. */
   renewing?: boolean;
   email: string | null;
   /** Сколько роликов в партии по подписке (для карточки оплаты). */
@@ -41,7 +45,7 @@ export function checkoutPaymentUrl(url: string | null | undefined): string | nul
 }
 
 /**
- * Блок тарифа и оплаты. Живёт в «Социальных сетях» под подключением сетей.
+ * Блок подписки и оплаты. Живёт в «Социальных сетях» под подключением сетей.
  * Старый адрес ?section=subscription открывает этот же блок.
  * Дату окончания показывает отдельно от каталога; новый счёт не создаётся.
  */
@@ -50,6 +54,34 @@ export function SubscriptionScreen(p: SubscriptionScreenProps) {
   const active = p.plan === "active";
   const c = t.subscriptionPage.launch;
   const Title = p.embedded ? "h2" : "h1";
+  const [cancelled, setCancelled] = useState(Boolean(p.autoRenewCancelled));
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState("");
+
+  useEffect(() => {
+    setCancelled(Boolean(p.autoRenewCancelled));
+  }, [p.autoRenewCancelled]);
+
+  async function handleCancelAutoRenew() {
+    if (cancelling) return;
+    setCancelError("");
+    setCancelling(true);
+    try {
+      const api = await import("@/lib/manual-plans.functions");
+      const result = await api.cancelSubscriptionAutoRenew();
+      if (result.ok) {
+        setCancelled(true);
+        setConfirmOpen(false);
+        p.onAutoRenewCancelled?.();
+      } else {
+        setCancelError(result.error || c.cancelFailed);
+      }
+    } catch {
+      setCancelError(c.cancelFailed);
+    }
+    setCancelling(false);
+  }
 
   return (
     <div data-testid="subscription-screen">
@@ -61,7 +93,7 @@ export function SubscriptionScreen(p: SubscriptionScreenProps) {
         className="mb-8 mt-5 max-w-[720px] scroll-mt-20"
       >
         {active && (
-          <div className="rounded-lg border border-border bg-card p-4 sm:p-5">
+          <div className="mb-6 rounded-lg border border-border bg-card p-4 sm:p-5">
             <div className="flex items-center gap-2 text-[15px] font-semibold">
               <CreditCard className="size-4 shrink-0 text-brand" aria-hidden="true" />
               {c.active}
@@ -70,6 +102,71 @@ export function SubscriptionScreen(p: SubscriptionScreenProps) {
               <SubscriptionUntil expiresAt={p.subscriptionExpiresAt} now={p.now} className="mt-3" />
             )}
             <p className="mt-3 text-sm text-muted-foreground">{c.existingBilling}</p>
+
+            {cancelled ? (
+              <div
+                data-testid="autorenew-cancelled-note"
+                className="mt-4 rounded-lg border border-border bg-muted px-3.5 py-2.5 text-sm text-foreground"
+              >
+                {c.autoRenewCancelledNote}
+              </div>
+            ) : confirmOpen ? (
+              <div
+                data-testid="cancel-autorenew-confirm"
+                className="mt-4 rounded-lg border border-border bg-muted/60 p-3.5"
+              >
+                <p className="text-sm font-semibold text-foreground">{c.cancelConfirmTitle}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{c.cancelConfirmText}</p>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    data-testid="cancel-autorenew-confirm-yes"
+                    disabled={cancelling}
+                    onClick={() => void handleCancelAutoRenew()}
+                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-foreground px-3.5 py-2 text-sm font-medium text-background disabled:opacity-60"
+                  >
+                    {cancelling && <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />}
+                    {cancelling ? c.cancelling : c.cancelConfirmYes}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="cancel-autorenew-confirm-no"
+                    disabled={cancelling}
+                    onClick={() => {
+                      setConfirmOpen(false);
+                      setCancelError("");
+                    }}
+                    className="inline-flex items-center justify-center rounded-lg border border-border bg-card px-3.5 py-2 text-sm font-medium text-foreground hover:bg-muted disabled:opacity-60"
+                  >
+                    {c.cancelConfirmNo}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-4">
+                <button
+                  type="button"
+                  data-testid="cancel-autorenew-btn"
+                  onClick={() => {
+                    setCancelError("");
+                    setConfirmOpen(true);
+                  }}
+                  className="inline-flex items-center justify-center rounded-lg border border-border bg-muted/50 px-3.5 py-2 text-sm font-medium text-foreground hover:bg-muted"
+                >
+                  {c.cancelAutoRenew}
+                </button>
+              </div>
+            )}
+
+            {cancelError && (
+              <div
+                role="alert"
+                data-testid="cancel-autorenew-error"
+                className="mt-3 rounded-lg border border-border bg-muted px-3.5 py-2.5 text-sm text-foreground"
+              >
+                <p>{cancelError}</p>
+              </div>
+            )}
           </div>
         )}
         <LaunchSubscriptions active={active} email={p.email} />
@@ -78,15 +175,26 @@ export function SubscriptionScreen(p: SubscriptionScreenProps) {
   );
 }
 
+type OffersCatalog = {
+  backings: boolean;
+  full: boolean;
+  oneTime?: { backings: boolean; full: boolean };
+};
+
 function LaunchSubscriptions({ active, email }: { active: boolean; email: string | null }) {
   const t = useT();
   const { lang } = useLang();
   const c = t.subscriptionPage.launch;
-  const [offers, setOffers] = useState<{ backings: boolean; full: boolean } | null>(null);
+  const [offers, setOffers] = useState<OffersCatalog | null>(null);
   const [catalogReady, setCatalogReady] = useState(false);
   const [busy, setBusy] = useState<"backings" | "full" | null>(null);
   const [error, setError] = useState("");
   const [errorPlan, setErrorPlan] = useState<"backings" | "full" | null>(null);
+  const [autoRenewByPlan, setAutoRenewByPlan] = useState<{ backings: boolean; full: boolean }>({
+    backings: true,
+    full: true,
+  });
+
   useEffect(() => {
     let current = true;
     if (!active && lang === "ru")
@@ -104,6 +212,7 @@ function LaunchSubscriptions({ active, email }: { active: boolean; email: string
       current = false;
     };
   }, [active, lang]);
+
   const sellingNow = !active && lang === "ru";
   const selling = sellingNow && (catalogReady ? Boolean(offers?.backings || offers?.full) : true);
   const canBuy = (id: "backings" | "full") => {
@@ -112,6 +221,7 @@ function LaunchSubscriptions({ active, email }: { active: boolean; email: string
     if (!catalogReady) return id === "backings";
     return Boolean(offers?.[id]);
   };
+  const canChooseOneTime = (id: "backings" | "full") => Boolean(offers?.oneTime?.[id]);
 
   async function checkout(plan: "backings" | "full") {
     if (busy) return;
@@ -123,10 +233,15 @@ function LaunchSubscriptions({ active, email }: { active: boolean; email: string
     setError("");
     setErrorPlan(plan);
     setBusy(plan);
+    const useOneTime = canChooseOneTime(plan) && !autoRenewByPlan[plan];
     try {
       const api = await import("@/lib/manual-plans.functions");
       const result = await api.createManualPlanInvoice({
-        data: { plan, origin: window.location.origin },
+        data: {
+          plan,
+          origin: window.location.origin,
+          ...(useOneTime ? { autoRenew: false } : {}),
+        },
       });
       const paymentUrl = result.ok ? checkoutPaymentUrl(result.paymentUrl) : null;
       if (paymentUrl) {
@@ -147,83 +262,126 @@ function LaunchSubscriptions({ active, email }: { active: boolean; email: string
         {selling ? c.selling : active ? null : c.pending}
       </p>
       <div className="mt-4 grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2">
-        {(["backings", "full"] as const).map((id) => (
-          <article
-            key={id}
-            data-testid={"launch-plan-" + id}
-            className={
-              "min-w-0 rounded-xl border bg-card p-4 sm:p-5 " +
-              (id === "backings" ? "border-foreground" : "border-border")
-            }
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <h4 className="text-[16px] font-semibold">{c[id]}</h4>
-                {id === "backings" && (
-                  <span
-                    data-testid="best-seller-badge"
-                    className="inline-flex items-center rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-foreground"
-                  >
-                    {c.bestSeller}
+        {(["backings", "full"] as const).map((id) => {
+          const oneTimeReady = canChooseOneTime(id);
+          const autoRenewOn = !oneTimeReady || autoRenewByPlan[id];
+          return (
+            <article
+              key={id}
+              data-testid={"launch-plan-" + id}
+              className={
+                "min-w-0 rounded-xl border bg-card p-4 sm:p-5 " +
+                (id === "backings" ? "border-foreground" : "border-border")
+              }
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h4 className="text-[16px] font-semibold">{c[id]}</h4>
+                  {id === "backings" && (
+                    <span
+                      data-testid="best-seller-badge"
+                      className="inline-flex items-center rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-foreground"
+                    >
+                      {c.bestSeller}
+                    </span>
+                  )}
+                </div>
+                {!active && !canBuy(id) && (id === "full" || selling) && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2 py-1 text-xs font-medium">
+                    <Lock className="size-3" aria-hidden="true" />
+                    {c.later}
                   </span>
                 )}
               </div>
-              {!active && !canBuy(id) && (id === "full" || selling) && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2 py-1 text-xs font-medium">
-                  <Lock className="size-3" aria-hidden="true" />
-                  {c.later}
-                </span>
+              {lang === "ru" ? (
+                <p className="mt-3 flex flex-wrap items-baseline gap-x-2">
+                  <OldPriceInline price={LAUNCH_SUBSCRIPTION_RUB[id]} className="whitespace-nowrap text-[18px]" />
+                  <span className="whitespace-nowrap font-display text-[30px] font-bold leading-tight">
+                    {LAUNCH_SUBSCRIPTION_RUB[id]}
+                  </span>
+                  <span className="text-sm font-medium text-muted-foreground">
+                    {t.paywall.perMonth}
+                  </span>
+                </p>
+              ) : (
+                <p className="mt-3 text-sm font-semibold">
+                  {INTERNATIONAL_SUBSCRIPTION_PRICE_NOTICE}
+                </p>
               )}
-            </div>
-            {lang === "ru" ? (
-              <p className="mt-3 flex flex-wrap items-baseline gap-x-2">
-                <OldPriceInline price={LAUNCH_SUBSCRIPTION_RUB[id]} className="whitespace-nowrap text-[18px]" />
-                <span className="whitespace-nowrap font-display text-[30px] font-bold leading-tight">
-                  {LAUNCH_SUBSCRIPTION_RUB[id]}
-                </span>
-                <span className="text-sm font-medium text-muted-foreground">
-                  {t.paywall.perMonth}
-                </span>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {id === "backings" ? c.backingsTagline : c.fullTagline}
               </p>
-            ) : (
-              <p className="mt-3 text-sm font-semibold">
-                {INTERNATIONAL_SUBSCRIPTION_PRICE_NOTICE}
-              </p>
-            )}
-            <p className="mt-2 text-sm text-muted-foreground">
-              {id === "backings" ? c.backingsTagline : c.fullTagline}
-            </p>
-            <ul className="mt-4 list-disc space-y-1.5 pl-4 text-sm">
-              {(id === "backings"
-                ? c.backingsIncludes
-                : [...c.fullIncludes, c.credits(FULL_MONTHLY_CREDITS)]
-              ).map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-            {canBuy(id) && (
-              <button
-                type="button"
-                data-testid={"launch-checkout-" + id}
-                disabled={busy !== null}
-                onClick={() => void checkout(id)}
-                className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-foreground px-4 py-3 text-center text-background disabled:opacity-60"
-              >
-                {busy === id && <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />}
-                {busy === id ? t.paywall.opening : c.checkout(LAUNCH_SUBSCRIPTION_RUB[id])}
-              </button>
-            )}
-            {error && errorPlan === id && (
-              <p
-                role="alert"
-                data-testid="launch-checkout-error"
-                className="mt-3 text-sm text-destructive"
-              >
-                {error}
-              </p>
-            )}
-          </article>
-        ))}
+              <ul className="mt-4 list-disc space-y-1.5 pl-4 text-sm">
+                {(id === "backings"
+                  ? c.backingsIncludes
+                  : [...c.fullIncludes, c.credits(FULL_MONTHLY_CREDITS)]
+                ).map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+              {canBuy(id) && (
+                <>
+                  {oneTimeReady ? (
+                    <div className="mt-4 rounded-lg border border-border bg-muted/50 p-3">
+                      <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-foreground">
+                        <input
+                          type="checkbox"
+                          data-testid={"launch-autorenew-toggle-" + id}
+                          checked={autoRenewByPlan[id]}
+                          disabled={busy !== null}
+                          onChange={(e) =>
+                            setAutoRenewByPlan((prev) => ({
+                              ...prev,
+                              [id]: e.target.checked,
+                            }))
+                          }
+                          className="size-4 shrink-0 accent-foreground"
+                        />
+                        <span>{c.autoRenewCheckbox}</span>
+                      </label>
+                      <p
+                        data-testid={"launch-autorenew-hint-" + id}
+                        className="mt-1.5 text-xs leading-relaxed text-muted-foreground"
+                      >
+                        {autoRenewByPlan[id] ? c.autoRenewOnHint : c.autoRenewOffHint}
+                      </p>
+                    </div>
+                  ) : (
+                    <p
+                      data-testid={"launch-autorenew-notice-" + id}
+                      className="mt-4 rounded-lg border border-border bg-muted/50 px-3 py-2 text-xs leading-relaxed text-muted-foreground"
+                    >
+                      {c.autoRenewNotice}
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    data-testid={"launch-checkout-" + id}
+                    disabled={busy !== null}
+                    onClick={() => void checkout(id)}
+                    className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-foreground px-4 py-3 text-center text-background disabled:opacity-60"
+                  >
+                    {busy === id && <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />}
+                    {busy === id
+                      ? t.paywall.opening
+                      : autoRenewOn
+                        ? c.checkout(LAUNCH_SUBSCRIPTION_RUB[id])
+                        : c.checkoutOnce(LAUNCH_SUBSCRIPTION_RUB[id])}
+                  </button>
+                </>
+              )}
+              {error && errorPlan === id && (
+                <p
+                  role="alert"
+                  data-testid="launch-checkout-error"
+                  className="mt-3 text-sm text-destructive"
+                >
+                  {error}
+                </p>
+              )}
+            </article>
+          );
+        })}
       </div>
     </section>
   );

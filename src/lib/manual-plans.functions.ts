@@ -6,6 +6,7 @@ const checkoutSchema = z.object({
   plan: z.enum(["backings", "full"]),
   origin: z.string().url().max(500),
   returnTo: z.enum(["billing", "chat"]).optional(),
+  autoRenew: z.boolean().optional(),
 });
 
 export const getManualPlans = createServerFn({ method: "POST" })
@@ -15,7 +16,7 @@ export const getManualPlans = createServerFn({ method: "POST" })
       product = process.env["LAVA_MANUAL_PRODUCT_ID"];
     if (!key || !product || process.env["LAVA_MANUAL_SALES"] !== "1") return null;
     const { loadLavaOffers } = await import("./lava-offer-info.server");
-    const { manualPlanAvailability } = await import("./manual-plans.server");
+    const { manualPlanAvailability, manualPlanOneTimeOfferId } = await import("./manual-plans.server");
     const { data, error } = await context.supabase
       .from("profiles")
       .select("subscription_expires_at")
@@ -27,7 +28,21 @@ export const getManualPlans = createServerFn({ method: "POST" })
       (data.subscription_expires_at && Date.parse(data.subscription_expires_at) > Date.now())
     )
       return null;
-    return manualPlanAvailability(await loadLavaOffers(key, product), process.env);
+    const productOffers = await loadLavaOffers(key, product);
+    const oneTimeIds = [
+      manualPlanOneTimeOfferId("backings", process.env),
+      manualPlanOneTimeOfferId("full", process.env),
+    ].filter((id): id is string => Boolean(id));
+    const extraOffers = oneTimeIds.length
+      ? (
+          await Promise.all(
+            oneTimeIds.map((id) => loadLavaOffers(key, id).catch(() => [])),
+          )
+        ).flat()
+      : [];
+    const seen = new Set(productOffers.map((o) => o.offerId));
+    const merged = [...productOffers, ...extraOffers.filter((o) => !seen.has(o.offerId))];
+    return manualPlanAvailability(merged, process.env);
   });
 
 export const createManualPlanInvoice = createServerFn({ method: "POST" })
@@ -50,5 +65,49 @@ export const createManualPlanInvoice = createServerFn({ method: "POST" })
       email,
       expiresAt: profile.subscription_expires_at,
       returnTo: data.returnTo,
+      autoRenew: data.autoRenew,
     });
+  });
+
+export const cancelSubscriptionAutoRenew = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin: admin } = await import("@/integrations/supabase/client.server");
+    const { cancelUserSubscriptionAutoRenew } = await import("./lava-subscription-cancel.server");
+    const [{ data: userData }, { data: profile, error }] = await Promise.all([
+      admin.auth.admin.getUserById(context.userId),
+      admin
+        .from("profiles")
+        .select("subscription_status, subscription_expires_at, lava_contract_id")
+        .eq("user_id", context.userId)
+        .maybeSingle(),
+    ]);
+    if (error || !profile) {
+      return {
+        ok: false as const,
+        fallback: "manual" as const,
+        error:
+          "Не получилось загрузить данные подписки. Попробуй обновить страницу или отмени автопродление по ссылке в письме с чеком.",
+      };
+    }
+    return cancelUserSubscriptionAutoRenew(
+      {
+        userId: context.userId,
+        email: userData.user?.email?.trim() ?? null,
+        profile,
+      },
+      {
+        apiKey: process.env["LAVA_API_KEY"],
+        markCancelled: async (userId, eventAtIso) => {
+          const { error: updErr } = await admin
+            .from("profiles")
+            .update({
+              subscription_status: "cancelled",
+              lava_event_at: eventAtIso,
+            })
+            .eq("user_id", userId);
+          return !updErr;
+        },
+      },
+    );
   });

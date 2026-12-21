@@ -4,7 +4,12 @@ import { LangProvider } from "@/lib/i18n";
 
 const getManualPlans = vi.hoisted(() => vi.fn());
 const createManualPlanInvoice = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/manual-plans.functions", () => ({ getManualPlans, createManualPlanInvoice }));
+const cancelSubscriptionAutoRenew = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/manual-plans.functions", () => ({
+  getManualPlans,
+  createManualPlanInvoice,
+  cancelSubscriptionAutoRenew,
+}));
 
 import { SubscriptionScreen } from "@/components/cabinet/SubscriptionScreen";
 
@@ -12,6 +17,7 @@ afterEach(() => {
   cleanup();
   getManualPlans.mockReset();
   createManualPlanInvoice.mockReset();
+  cancelSubscriptionAutoRenew.mockReset();
 });
 
 function renderCatalog(email: string | null = "buyer@example.test") {
@@ -120,5 +126,91 @@ describe("launch plan checkout buttons", () => {
     );
     expect(window.location.assign).not.toHaveBeenCalled();
     expect(window.location.href).toBe("https://xreels.one/cabinet");
+  });
+});
+
+describe("auto-renew notice, optional checkbox and cancellation in cabinet", () => {
+  it("shows auto-renew warning and no fake checkbox when oneTime offers are unavailable", async () => {
+    getManualPlans.mockResolvedValue({ backings: true, full: true });
+    renderCatalog();
+    const notice = await screen.findByTestId("launch-autorenew-notice-backings");
+    expect(notice.textContent).toContain("Подписка продлевается автоматически раз в месяц");
+    expect(notice.textContent).not.toMatch(/тариф/i);
+    expect(screen.queryByTestId("launch-autorenew-toggle-backings")).toBeNull();
+  });
+
+  it("shows honest auto-renew checkbox when oneTime offer is available and passes autoRenew: false", async () => {
+    getManualPlans.mockResolvedValue({
+      backings: true,
+      full: true,
+      oneTime: { backings: true, full: false },
+    });
+    createManualPlanInvoice.mockResolvedValue({ ok: true, paymentUrl: "https://pay.example.test/onetime" });
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { origin: "https://xreels.one", href: "https://xreels.one/cabinet", assign: vi.fn() },
+    });
+    renderCatalog();
+    const toggle = await screen.findByTestId("launch-autorenew-toggle-backings");
+    expect((toggle as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(toggle);
+    expect((toggle as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByTestId("launch-autorenew-hint-backings").textContent).toContain("Разовая оплата");
+    fireEvent.click(screen.getByTestId("launch-checkout-backings"));
+    await waitFor(() => expect(createManualPlanInvoice).toHaveBeenCalledOnce());
+    expect(createManualPlanInvoice).toHaveBeenCalledWith({
+      data: { plan: "backings", origin: "https://xreels.one", autoRenew: false },
+    });
+  });
+
+  it("allows an active subscriber to cancel auto-renew with confirmation", async () => {
+    cancelSubscriptionAutoRenew.mockResolvedValue({
+      ok: true,
+      alreadyCancelled: false,
+      expiresAt: "2027-01-20T12:00:00Z",
+    });
+    const onCancelled = vi.fn();
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <SubscriptionScreen
+          plan="active"
+          subscriptionExpiresAt="2027-01-20T12:00:00Z"
+          onAutoRenewCancelled={onCancelled}
+          onRenew={vi.fn()}
+          email="buyer@example.test"
+          total={5}
+        />
+      </LangProvider>,
+    );
+    fireEvent.click(screen.getByTestId("cancel-autorenew-btn"));
+    expect(screen.getByTestId("cancel-autorenew-confirm")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("cancel-autorenew-confirm-yes"));
+    await waitFor(() => expect(cancelSubscriptionAutoRenew).toHaveBeenCalledOnce());
+    expect(await screen.findByTestId("autorenew-cancelled-note")).toHaveTextContent(
+      "Автопродление отключено - оплаченный доступ сохранится до конца текущего периода.",
+    );
+    expect(onCancelled).toHaveBeenCalledOnce();
+  });
+
+  it("shows a clear fallback message when auto-renew cancellation fails", async () => {
+    cancelSubscriptionAutoRenew.mockResolvedValue({
+      ok: false,
+      fallback: "manual",
+      error: "Не получилось отключить автопродление автоматически. Отмени по ссылке в письме с чеком.",
+    });
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <SubscriptionScreen
+          plan="active"
+          subscriptionExpiresAt="2027-01-20T12:00:00Z"
+          onRenew={vi.fn()}
+          email="buyer@example.test"
+          total={5}
+        />
+      </LangProvider>,
+    );
+    fireEvent.click(screen.getByTestId("cancel-autorenew-btn"));
+    fireEvent.click(screen.getByTestId("cancel-autorenew-confirm-yes"));
+    expect(await screen.findByTestId("cancel-autorenew-error")).toHaveTextContent("письме с чеком");
   });
 });

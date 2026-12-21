@@ -11,7 +11,11 @@ const FAILED = "Не удалось создать оплату, попробу�
 const NO_EMAIL = "Не видим почту аккаунта. Обнови страницу и попробуй ещё раз.";
 const ALREADY_ACTIVE = "Подписка уже активна";
 
-export type ManualPlanAvailability = { backings: boolean; full: boolean };
+export type ManualPlanAvailability = {
+  backings: boolean;
+  full: boolean;
+  oneTime?: { backings: boolean; full: boolean };
+};
 
 export function paymentReturnOrigin(origin: string): string | null {
   let url: URL;
@@ -39,6 +43,25 @@ export function manualPlanOfferId(
   return z.string().uuid().safeParse(id).success ? id! : null;
 }
 
+/**
+ * Опциональные офферы разовой оплаты (ONE_TIME) на 30 дней без автопродления.
+ * Как только разовые офферы будут созданы в Lava.top и прописаны в env,
+ * чекбокс «Автопродление каждый месяц» на экране подписки включится автоматически.
+ */
+export function manualPlanOneTimeOfferId(
+  plan: ManualPlan,
+  env: Record<string, string | undefined>,
+): string | null {
+  const basic = env["LAVA_OFFER_BACKINGS_ONETIME"];
+  const full = env["LAVA_OFFER_FULL_ONETIME"];
+  if (basic && full && basic === full) return null;
+  const recurringBasic = env["LAVA_BACKINGS_OFFER_ID"];
+  const recurringFull = env["LAVA_FULL_OFFER_ID"];
+  const id = plan === "backings" ? basic : full;
+  if (!id || id === recurringBasic || id === recurringFull) return null;
+  return z.string().uuid().safeParse(id).success ? id : null;
+}
+
 function offerReady(
   items: LavaOfferInfo[],
   product: string,
@@ -62,7 +85,23 @@ function offerReady(
   );
 }
 
-/** Какие тарифы можно продавать: оффер, цена и месячная подписка совпали с каталогом. */
+function oneTimeOfferReady(
+  items: LavaOfferInfo[],
+  id: string | null,
+  amount: number,
+): boolean {
+  if (!id) return false;
+  const matches = items.filter((o) => o.offerId === id);
+  const prices = matches[0]?.prices.filter((p) => p.currency === "RUB");
+  return (
+    matches.length === 1 &&
+    prices?.length === 1 &&
+    prices[0]?.periodicity === "ONE_TIME" &&
+    prices[0].amount === amount
+  );
+}
+
+/** Какие планы можно продавать: оффер, цена и месячная подписка совпали с каталогом. */
 export function manualPlanAvailability(
   items: LavaOfferInfo[],
   env: Record<string, string | undefined>,
@@ -77,9 +116,20 @@ export function manualPlanAvailability(
     ![product, basic, full].every((id) => z.string().uuid().safeParse(id).success)
   )
     return null;
+  const oneTimeBasic = manualPlanOneTimeOfferId("backings", env);
+  const oneTimeFull = manualPlanOneTimeOfferId("full", env);
+  const hasOneTimeEnv = Boolean(oneTimeBasic || oneTimeFull);
   return {
     backings: offerReady(items, product!, "backings", basic, MANUAL_PLAN_PRICE_RUB.backings),
     full: offerReady(items, product!, "full", full, MANUAL_PLAN_PRICE_RUB.full),
+    ...(hasOneTimeEnv
+      ? {
+          oneTime: {
+            backings: oneTimeOfferReady(items, oneTimeBasic, MANUAL_PLAN_PRICE_RUB.backings),
+            full: oneTimeOfferReady(items, oneTimeFull, MANUAL_PLAN_PRICE_RUB.full),
+          },
+        }
+      : {}),
   };
 }
 
@@ -104,7 +154,7 @@ export function invoiceReturnUrls(origin: string, returnTo: ManualPlanReturnTo =
 
 type CheckoutDeps = {
   env?: Record<string, string | undefined>;
-  loadOffers?: (apiKey: string, product: string) => Promise<LavaOfferInfo[]>;
+  loadOffers?: (apiKey: string, productOrOfferId: string) => Promise<LavaOfferInfo[]>;
   createInvoice?: typeof createLavaInvoiceRequest;
 };
 
@@ -115,6 +165,8 @@ export async function startManualPlanCheckout(
     email: string | null | undefined;
     expiresAt: string | null | undefined;
     returnTo?: ManualPlanReturnTo | undefined;
+    /** true (по умолчанию) - ежемесячное автопродление; false - разовая оплата (только при наличии ONE_TIME оффера). */
+    autoRenew?: boolean | undefined;
   },
   deps: CheckoutDeps = {},
 ): Promise<{ ok: true; paymentUrl: string } | { ok: false; error: string }> {
@@ -127,9 +179,36 @@ export async function startManualPlanCheckout(
   if (input.expiresAt && Date.parse(input.expiresAt) > Date.now()) {
     return { ok: false, error: ALREADY_ACTIVE };
   }
+  const loadOffers = deps.loadOffers ?? (await import("./lava-offer-info.server")).loadLavaOffers;
+  const createInvoice = deps.createInvoice ?? createLavaInvoiceRequest;
+
+  if (input.autoRenew === false) {
+    const oneTimeOfferId = manualPlanOneTimeOfferId(input.plan, env);
+    if (!oneTimeOfferId) return { ok: false, error: UNAVAILABLE };
+    let oneTimeItems: LavaOfferInfo[] = [];
+    try {
+      oneTimeItems = await loadOffers(apiKey, oneTimeOfferId);
+    } catch {
+      return { ok: false, error: FAILED };
+    }
+    if (!oneTimeOfferReady(oneTimeItems, oneTimeOfferId, MANUAL_PLAN_PRICE_RUB[input.plan])) {
+      return { ok: false, error: UNAVAILABLE };
+    }
+    const result = await createInvoice(apiKey, {
+      email,
+      offerId: oneTimeOfferId,
+      currency: "RUB",
+      periodicity: "ONE_TIME",
+      buyerLanguage: "RU",
+      fullName: email.split("@")[0] || "Клиент",
+      ...invoiceReturnUrls(input.origin, input.returnTo),
+    });
+    if (!result.ok || !result.paymentUrl) return { ok: false, error: result.ok ? FAILED : result.error };
+    return { ok: true, paymentUrl: result.paymentUrl };
+  }
+
   const offerId = manualPlanOfferId(input.plan, env);
   if (!offerId) return { ok: false, error: UNAVAILABLE };
-  const loadOffers = deps.loadOffers ?? (await import("./lava-offer-info.server")).loadLavaOffers;
   let available: ManualPlanAvailability | null = null;
   try {
     available = manualPlanAvailability(await loadOffers(apiKey, product), env);
@@ -137,7 +216,6 @@ export async function startManualPlanCheckout(
     return { ok: false, error: FAILED };
   }
   if (!available?.[input.plan]) return { ok: false, error: UNAVAILABLE };
-  const createInvoice = deps.createInvoice ?? createLavaInvoiceRequest;
   const result = await createInvoice(apiKey, {
     email,
     offerId,

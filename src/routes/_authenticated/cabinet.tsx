@@ -415,6 +415,7 @@ function CabinetPage() {
   const [accountBusy, setAccountBusy] = useState<string | null>(null);
   /** Конец оплаченного тарифа (только у платных) — «Тариф действует до …». */
   const [subscriptionExpiresAt, setSubscriptionExpiresAt] = useState<string | null>(null);
+  const [subscriptionAutoRenewCancelled, setSubscriptionAutoRenewCancelled] = useState(false);
   /** «Продлить»: платный открыл оплату в блоке тарифа - показываем карточку оплаты. */
   const [renewing, setRenewing] = useState(false);
   /** Прокрутить к блоку тарифа в «Социальных сетях» (старый ?section=subscription или кнопка оплаты). */
@@ -1700,6 +1701,7 @@ function CabinetPage() {
               setBatchStatuses(ws.batchStatuses ?? {});
               setAutopostActive(ws.autopostActive);
               setSubscriptionExpiresAt(ws.subscriptionExpiresAt);
+              setSubscriptionAutoRenewCancelled(Boolean(ws.subscriptionAutoRenewCancelled));
               setPostingSlots(ws.postingSlots);
               setPostingSlotsEditable(ws.postingSlotsEditable);
               setApprovalPersistable(Boolean(ws.approvalPersistable));
@@ -1757,6 +1759,7 @@ function CabinetPage() {
         setSocialAccounts(st.socialAccounts ?? []);
         setSocialAccountsPersistable(Boolean(st.socialAccountsPersistable));
         setSubscriptionExpiresAt(st.subscriptionExpiresAt);
+        setSubscriptionAutoRenewCancelled(Boolean(st.subscriptionAutoRenewCancelled));
         setCalendarItems(st.calendar);
         setPostingSlots(st.postingSlots);
         setPostingSlotsEditable(st.postingSlotsEditable);
@@ -2449,6 +2452,8 @@ function CabinetPage() {
                           subscription={{
                             plan: plan === "active" ? "active" : "demo",
                             subscriptionExpiresAt,
+                            autoRenewCancelled: subscriptionAutoRenewCancelled,
+                            onAutoRenewCancelled: () => setSubscriptionAutoRenewCancelled(true),
                             onRenew: () => setRenewing(true),
                             renewing,
                             email,
