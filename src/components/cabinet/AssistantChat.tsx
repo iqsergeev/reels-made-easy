@@ -71,8 +71,12 @@ import {
   accountHandle,
   readChatAccountChoice,
   resolveChatAccount,
+  saveChatAccountChoice,
+  subscribeChatAccountChoice,
   type ChatAccount,
+  type ChatAccountPlatform,
 } from "@/lib/chat-account";
+import { OkiAccountSwitcher } from "./OkiAccountSwitcher";
 import {
   OkiSpeakButton,
   useOkiVoiceCallState,
@@ -383,6 +387,7 @@ export function AssistantChat({
   admin = false,
   demoRemaining,
   socialAccounts,
+  onConnectPlatform,
   subscriptionExpiresAt,
   podlozhkaApi,
 }: {
@@ -404,8 +409,10 @@ export function AssistantChat({
   /** Владелец: голос как у платной подписки. */
   admin?: boolean | undefined;
   demoRemaining?: number | undefined;
-  /** Подключённые аккаунты соцсетей - для разбора и подсказок в чате. */
+  /** Подключённые аккаунты соцсетей - для разбора, переключения памяти и подсказок в чате. */
   socialAccounts?: ChatAccount[] | undefined;
+  /** Подключить площадку прямо из переключателя аккаунта в шапке OKI без ухода из чата. */
+  onConnectPlatform?: ((platform: ChatAccountPlatform) => void) | undefined;
   /** Срок подписки для строки статуса в шапке чата. */
   subscriptionExpiresAt?: string | null | undefined;
   /** Тесты и макет: подмена сети флоу «Подложки». */
@@ -1191,6 +1198,7 @@ export function AssistantChat({
             history: okiHistoryFromTurns(historyTurnsRef.current.filter((x) => x.id !== id)),
             chatAccount: activeAccountRef.current
               ? {
+                  id: activeAccountRef.current.id,
                   platform: activeAccountRef.current.platform,
                   username: activeAccountRef.current.username,
                 }
@@ -1253,16 +1261,21 @@ export function AssistantChat({
     resizeComposerInput(inputRef.current);
   }, [text]);
 
-  // Активный аккаунт в контексте чата: выбор на клиенте (localStorage), уходит в запрос помощника.
+  // Активный аккаунт в контексте чата: выбор на клиенте (localStorage), уходит в запрос помощника и синхронизируется с «Моей памятью».
   const accounts = useMemo(() => socialAccounts ?? [], [socialAccounts]);
   const [accountChoice, setAccountChoice] = useState<string | null | undefined>(undefined);
   useEffect(() => {
     setAccountChoice(readChatAccountChoice());
+    return subscribeChatAccountChoice((nextId) => setAccountChoice(nextId));
   }, []);
   const activeAccount = useMemo(
     () => resolveChatAccount(accounts, accountChoice),
     [accounts, accountChoice],
   );
+  const handleSelectAccount = useCallback((id: string | null) => {
+    setAccountChoice(id);
+    saveChatAccountChoice(id);
+  }, []);
   const activeAccountRef = useRef<ChatAccount | null>(null);
   activeAccountRef.current = activeAccount;
   const runChatAnalysisRef = useRef<(resume?: AssistantTurn) => void>(() => {});
@@ -1904,6 +1917,7 @@ export function AssistantChat({
         lang: nextLang,
         angle,
         triedHooks: tried,
+        ...(activeAccountRef.current?.id ? { accountId: activeAccountRef.current.id } : {}),
       },
     })
       .then((res) => {
@@ -2050,6 +2064,18 @@ export function AssistantChat({
               OKI
             </span>
           </button>
+        </div>
+      )}
+      {!booting && (
+        <div className="pointer-events-none absolute right-3 top-0 z-30 flex items-center pt-[calc(env(safe-area-inset-top,0px)+0.5rem)]">
+          <OkiAccountSwitcher
+            accounts={accounts}
+            active={activeAccount}
+            lang={lang === "en" ? "en" : "ru"}
+            onSelect={handleSelectAccount}
+            onConnectPlatform={onConnectPlatform ?? (onOpenSection ? () => onOpenSection("socials") : undefined)}
+            onOpenMemory={onOpenSection ? () => onOpenSection("unpack") : undefined}
+          />
         </div>
       )}
       {historyFailed && !unpack.active && (

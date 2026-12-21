@@ -64,7 +64,7 @@ const contextSchema = z.object({
   autopilotMode: z.string().nullable().optional(),
   /** Активный аккаунт, выбранный в шапке «Чата» (null - «Без аккаунта»). */
   chatAccount: z
-    .object({ platform: z.string().max(20), username: z.string().max(80) })
+    .object({ id: z.string().max(120).optional(), platform: z.string().max(20), username: z.string().max(80) })
     .nullable()
     .optional(),
   lang: z.enum(["ru", "en"]).optional(),
@@ -161,15 +161,22 @@ async function resolveOkiAction(
   return { ok: true, intent: "help", answer: { kind: "ask_act", text: okiActQuestion(lang), action } };
 }
 
-/** «База знаний о тебе» человека (портрет, сохранённый или собранный из профиля) для промпта OKI. Сбой - пусто. */
-async function loadPortraitLine(userId: string): Promise<string> {
+/** «База знаний о тебе» человека (с учётом выбранного аккаунта) для промпта OKI. Сбой - пусто. */
+async function loadPortraitLine(userId: string, accountId?: string | null): Promise<string> {
   try {
     const server = await import("./author-unpack.server");
-    const { memoryPortraitPromptLine, buildMemoryPortrait } = await import("./memory-portrait");
+    const { memoryPortraitPromptLine, memoryLayersPromptLine, buildMemoryPortrait } = await import("./memory-portrait");
+    if (accountId) {
+      const resolved = await server.loadMemoryForAccount(userId, accountId, "ru");
+      if (resolved.layers.facts || resolved.layers.voice || resolved.layers.stories) {
+        return memoryLayersPromptLine(resolved.layers);
+      }
+      if (resolved.portrait) return memoryPortraitPromptLine(resolved.portrait);
+      return "";
+    }
     const saved = await server.loadMemoryPortrait(userId);
     const layers = await server.loadMemoryLayers(userId);
     if (layers.facts || layers.voice || layers.stories) {
-      const { memoryLayersPromptLine } = await import("./memory-portrait");
       return memoryLayersPromptLine(layers);
     }
     if (saved.text) return memoryPortraitPromptLine(saved.text);
@@ -303,24 +310,25 @@ export async function answerHelp(
     const res = data.voice ? await answerHelpVoice(data, userId, ref) : await answerHelpPaid(data, userId, ref);
     // Память: после ответа - фоном достать факты о человеке из его сообщения (только платным, проверка внутри).
     // Вызов внутри сбора: если модель памяти ответит позже, он попадёт в журнал с 0 кредитов.
-    if (res.ok) rememberLater(userId, data.question, data.voice ? "voice" : "chat");
+    const accountId = data.context.chatAccount?.id ?? null;
+    if (res.ok) rememberLater(userId, data.question, data.voice ? "voice" : "chat", accountId);
     return res;
   });
 }
 
-function rememberLater(userId: string, message: string, source: "chat" | "voice"): void {
+function rememberLater(userId: string, message: string, source: "chat" | "voice", accountId?: string | null): void {
   void import("./oki-memory.server")
-    .then((m) => m.rememberFromMessage(userId, message, source))
+    .then((m) => m.rememberFromMessage(userId, message, source, undefined, accountId))
     .catch(() => {});
 }
 
 /** Сжатая память OKI для промпта; не дольше ms, чтобы ответ не ждал базу. */
-async function okiMemory(userId: string, ms: number): Promise<string | null> {
+async function okiMemory(userId: string, ms: number, accountId?: string | null): Promise<string | null> {
   try {
     const [block, portrait] = await Promise.all([
-      (await import("./oki-memory.server")).memoryBlockWithin(userId, ms).catch(() => null),
-      // Портрет из раздела «База знаний о тебе» (сохранённый или собранный из профиля) - в каждом ответе, текст и голос.
-      Promise.race([loadPortraitLine(userId), new Promise<string>((r) => setTimeout(() => r(""), ms))]),
+      (await import("./oki-memory.server")).memoryBlockWithin(userId, ms, accountId).catch(() => null),
+      // Портрет из раздела «База знаний о тебе» (с учётом активного аккаунта) - в каждом ответе, текст и голос.
+      Promise.race([loadPortraitLine(userId, accountId), new Promise<string>((r) => setTimeout(() => r(""), ms))]),
     ]);
     return [block, portrait].filter(Boolean).join("\n\n") || null;
   } catch {
@@ -361,10 +369,11 @@ async function answerHelpPaid(
     let classified: Awaited<ReturnType<typeof classifyHelp>>;
     // Тариф и профиль человека: OKI честно и лично отвечает про платную версию, платным ничего не продаёт (oki-sales.ts).
     const sales = await import("./oki-sales.server");
+    const activeAccountId = data.context.chatAccount?.id ?? null;
     const [facts, salesCtx, memory] = await Promise.all([
       loadFacts(context.userId),
       sales.loadSalesContext(context.userId),
-      okiMemory(context.userId, 1500),
+      okiMemory(context.userId, 1500, activeAccountId),
     ]);
     if (!scenarioCard && isPlanQuestion(data.question)) {
       const lang = helpLang(data);
@@ -521,9 +530,9 @@ async function withTask(_userId: string, text: string): Promise<string> {
 
 type HelpResult = { ok: true; intent: "hooks" | "help"; answer: HelpAnswer } | { ok: false; error: string; blocked?: OkiBlock; account?: HelpBilling };
 
-async function voiceInstructions(userId: string): Promise<string> {
+async function voiceInstructions(userId: string, accountId?: string | null): Promise<string> {
   // Память берём из кэша или ждём совсем недолго: голос должен начать отвечать сразу.
-  const memoryP = okiMemory(userId, 600);
+  const memoryP = okiMemory(userId, 600, accountId);
   const cached = peekCachedFacts(userId);
   const facts = cached ? await cached : null;
   if (!facts) {
@@ -565,7 +574,7 @@ async function answerHelpVoice(
     return { ok: true, intent: "help", answer: helpRetryAnswer(helpLang(data)) };
   if (!quota.ok) return { ok: false, error: quota.error };
   try {
-    const instructions = await voiceInstructions(userId);
+    const instructions = await voiceInstructions(userId, data.context.chatAccount?.id ?? null);
     const started = Date.now();
     const raw = await generateVoiceHelpText(data.question, instructions, userId);
     console.info("[oki-voice]", JSON.stringify({ stage: "llm", mode: "voice", ms: Date.now() - started, chars: raw.length }));
@@ -638,7 +647,7 @@ async function streamAnswerHelpVoiceInner(
     const outer = emit;
     emit = (ev) => {
       outer(ev);
-      if (ev.type === "done" && ev.ok) rememberLater(userId, data.question, "voice");
+      if (ev.type === "done" && ev.ok) rememberLater(userId, data.question, "voice", data.context.chatAccount?.id ?? null);
     };
   }
   const { firstReadySentence } = await import("./oki-voice");
@@ -690,7 +699,7 @@ async function streamAnswerHelpVoiceInner(
     return;
   }
   try {
-    const instructions = await voiceInstructions(userId);
+    const instructions = await voiceInstructions(userId, data.context.chatAccount?.id ?? null);
     timer.mark("instructions");
     const started = Date.now();
     let sentFirst = false;

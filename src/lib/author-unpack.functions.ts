@@ -198,13 +198,19 @@ export type MemoryPortraitResult =
       savedAt: string | null;
       builtLayers: { facts: string; voice: string; stories: string };
       savedLayers: { facts: string; voice: string; stories: string } | null;
+      scope?: "base" | "account";
+      accountId?: string | null;
+      inheritedFromBase?: boolean;
+      canPullBase?: boolean;
     }
   | { ok: false; error: string };
 
 /** «База знаний о тебе»: портрет автора - сохранённый или собранный из профиля. */
 export const getMemoryPortrait = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ lang: langSchema }).parse(d))
+  .inputValidator((d: unknown) =>
+    z.object({ lang: langSchema, accountId: z.string().max(120).nullable().optional() }).parse(d),
+  )
   .handler(async ({ data, context }): Promise<MemoryPortraitResult> => {
     try {
       const s = await server();
@@ -212,9 +218,26 @@ export const getMemoryPortrait = createServerFn({ method: "GET" })
       if (!res) return { ok: false, error: FAIL };
       const profile = res.row ? parseAuthorProfile(res.row.profile) : null;
       const { buildMemoryPortrait, buildMemoryLayers, splitMemoryPortrait, joinMemoryLayers } = await import("./memory-portrait");
+      const builtLayers = buildMemoryLayers(profile, data.lang);
+      if (data.accountId) {
+        const resolved = await s.loadMemoryForAccount(context.userId, data.accountId, data.lang);
+        const hasAccountData = Boolean(resolved.layers.facts || resolved.layers.voice || resolved.layers.stories || resolved.portrait);
+        return {
+          ok: true,
+          hasProfile: Boolean(profile) || hasAccountData || resolved.canPullBase,
+          built: buildMemoryPortrait(profile, data.lang) || joinMemoryLayers(builtLayers, data.lang),
+          saved: resolved.portrait,
+          savedAt: resolved.savedAt,
+          builtLayers,
+          savedLayers: resolved.layers,
+          scope: resolved.scope,
+          accountId: resolved.accountId,
+          inheritedFromBase: resolved.inheritedFromBase,
+          canPullBase: resolved.canPullBase,
+        };
+      }
       const saved = await s.loadMemoryPortrait(context.userId);
       const layers = await s.loadMemoryLayers(context.userId);
-      const builtLayers = buildMemoryLayers(profile, data.lang);
       const savedLayers = layers.layered
         ? { facts: layers.facts, voice: layers.voice, stories: layers.stories }
         : saved.text
@@ -228,6 +251,10 @@ export const getMemoryPortrait = createServerFn({ method: "GET" })
         savedAt: saved.savedAt,
         builtLayers,
         savedLayers,
+        scope: "base",
+        accountId: null,
+        inheritedFromBase: false,
+        canPullBase: false,
       };
     } catch (e) {
       console.error("memory portrait get failed", e instanceof Error ? e.message : "error");
@@ -245,6 +272,7 @@ export const saveMemoryPortrait = createServerFn({ method: "POST" })
         facts: z.string().max(4000).optional(),
         voice: z.string().max(4000).optional(),
         stories: z.string().max(4000).optional(),
+        accountId: z.string().max(120).nullable().optional(),
       })
       .parse(d),
   )
@@ -258,6 +286,14 @@ export const saveMemoryPortrait = createServerFn({ method: "POST" })
       if (text.length > MEMORY_PORTRAIT_MAX)
         return { ok: false, error: "Слишком длинно: в базе знаний о тебе до 10 000 символов." };
       const s = await server();
+      if (data.accountId) {
+        const layers = layered
+          ? { facts: data.facts ?? "", voice: data.voice ?? "", stories: data.stories ?? "" }
+          : (await import("./memory-portrait")).splitMemoryPortrait(text);
+        const saved = await s.saveMemoryLayersForAccount(context.userId, data.accountId, layers);
+        if (!saved.ok) return { ok: false, error: FAIL };
+        return { ok: true, saved: saved.saved, savedAt: saved.savedAt };
+      }
       // Пустые поля - сброс: память снова собирается из профиля.
       const done = layered
         ? await s.saveMemoryLayers(context.userId, { facts: data.facts ?? "", voice: data.voice ?? "", stories: data.stories ?? "" })
@@ -271,6 +307,32 @@ export const saveMemoryPortrait = createServerFn({ method: "POST" })
     }
   });
 
+/** Подтянуть базовую экспертность в выбранный аккаунт одной кнопкой. */
+export const pullBaseExpertiseToAccount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ accountId: z.string().min(1).max(120), lang: langSchema }).parse(d),
+  )
+  .handler(
+    async ({
+      data,
+      context,
+    }): Promise<
+      | { ok: true; layers: { facts: string; voice: string; stories: string }; saved: string | null; savedAt: string | null }
+      | { ok: false; error: string }
+    > => {
+      try {
+        const s = await server();
+        const res = await s.pullBaseExpertiseForAccount(context.userId, data.accountId, data.lang);
+        if (!res.ok) return { ok: false, error: FAIL };
+        return { ok: true, layers: res.layers, saved: res.saved, savedAt: res.savedAt };
+      } catch (e) {
+        console.error("pull base expertise failed", e instanceof Error ? e.message : "error");
+        return { ok: false, error: FAIL };
+      }
+    },
+  );
+
 /** Реакция на хук дописывается в слой голоса; при «Мимо» или «Слишком официально» сразу возвращает переписанный вариант. */
 export const saveHookReaction = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -282,6 +344,7 @@ export const saveHookReaction = createServerFn({ method: "POST" })
         lang: langSchema,
         angle: z.enum(["pain", "myth", "story"]).optional(),
         triedHooks: z.array(z.string().max(180)).max(12).optional(),
+        accountId: z.string().max(120).nullable().optional(),
       })
       .parse(d),
   )
@@ -292,11 +355,16 @@ export const saveHookReaction = createServerFn({ method: "POST" })
     }): Promise<{ ok: true; reply: string; rewrittenHook?: string } | { ok: false }> => {
       try {
         const s = await server();
-        const layers = await s.loadMemoryLayers(context.userId);
+        const current = data.accountId
+          ? (await s.loadMemoryForAccount(context.userId, data.accountId, data.lang)).layers
+          : await s.loadMemoryLayers(context.userId);
         const { hookReactionLine, hookReactionReply } = await import("./oki-hook-triple");
         const line = hookReactionLine(data.hook, data.reaction, data.lang);
-        const voice = [layers.voice, line].filter(Boolean).join("\n").slice(0, 4000);
-        const done = await s.saveMemoryLayers(context.userId, { facts: layers.facts, voice, stories: layers.stories });
+        const voice = [current.voice, line].filter(Boolean).join("\n").slice(0, 4000);
+        const nextLayers = { facts: current.facts, voice, stories: current.stories };
+        const done = data.accountId
+          ? (await s.saveMemoryLayersForAccount(context.userId, data.accountId, nextLayers, data.lang)).ok
+          : await s.saveMemoryLayers(context.userId, nextLayers);
         const reply = hookReactionReply(data.reaction, data.lang);
         if (data.reaction === "miss" || data.reaction === "formal") {
           const { rewriteChatHook } = await import("./oki-hook-triple.server");

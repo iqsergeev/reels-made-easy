@@ -36,7 +36,7 @@ export type HelpContext = {
   socials?: string[];
   autopilotOn?: boolean;
   autopilotMode?: string | null;
-  chatAccount?: { platform: string; username: string } | null;
+  chatAccount?: { id?: string; platform: string; username: string } | null;
   /** Язык интерфейса кабинета: ссылка или @ник сами язык ответа не меняют. */
   lang?: OkiReplyLang;
 };
