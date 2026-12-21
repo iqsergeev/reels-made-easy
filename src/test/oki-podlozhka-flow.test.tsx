@@ -142,7 +142,7 @@ describe("ready reel retained in the same chat", () => {
     fireEvent.click(screen.getByTestId("oki-podlozhka-retry"));
     await waitFor(() => expect(api.build).toHaveBeenCalledWith({ id, lang: "ru" }));
     expect(await screen.findByTestId("oki-podlozhka-playback")).toHaveAttribute("src", "https://media.example.test/retried.mp4");
-    expect(screen.getByTestId("oki-podlozhka-download")).toHaveAttribute("href", "https://media.example.test/retried.mp4");
+    expect(screen.getByTestId("oki-podlozhka-download")).toHaveAttribute("href", expect.stringContaining("https://media.example.test/retried.mp4"));
     expect(screen.queryByTestId("oki-podlozhka-open-workshop")).toBeNull();
   });
 
@@ -160,9 +160,18 @@ describe("ready reel retained in the same chat", () => {
 
     const videoEl = await screen.findByTestId("oki-podlozhka-playback");
     expect(videoEl).toHaveAttribute("src", "https://media.example.test/finished.mp4");
-    expect(screen.getByTestId("oki-podlozhka-download")).toHaveAttribute("href", "https://media.example.test/finished.mp4");
+    expect(screen.getByTestId("oki-podlozhka-download")).toHaveAttribute("href", expect.stringContaining("https://media.example.test/finished.mp4"));
     expect(screen.queryByTestId("oki-podlozhka-open-workshop")).toBeNull();
     expect(api.playback).toHaveBeenCalledTimes(3);
+    expect(screen.getByTestId("oki-podlozhka-download")).toHaveAttribute("download", expect.stringMatching(/\.mp4$/));
+    expect(screen.getByTestId("oki-podlozhka-download").textContent).toContain("Скачать");
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const copyBtn = screen.getByTestId("oki-podlozhka-copy-link");
+    expect(copyBtn.textContent).toContain("Копировать ссылку");
+    fireEvent.click(copyBtn);
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("https://media.example.test/finished.mp4"));
+    await waitFor(() => expect(screen.getByTestId("oki-podlozhka-copy-link").textContent).toContain("Скопировано"));
   });
 
   it("shows in-chat Build reel button for unstarted draft and builds without leaving OKI chat", async () => {
