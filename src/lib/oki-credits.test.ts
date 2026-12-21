@@ -261,13 +261,17 @@ describe("проверка кредитов до модели и списани�
 
 describe("строка цены под ответом", () => {
   it("на «ты», только короткое тире, без названий сервисов", () => {
-    expect(okiBillingLine({ credits: 1, balance: 2499, plan: "paid", allowance: 2500 })).toBe("Ответ: 1 кредит · Подписка xReels · Осталось 2 499 из 2 500");
-    expect(okiBillingLine({ credits: 3, balance: 12, plan: "paid", allowance: 2500 })).toBe("Ответ: 3 кредита · Подписка xReels · Осталось 12 из 2 500");
-    expect(okiBillingLine({ credits: 1, balance: 99, plan: "free", allowance: 100 })).toBe("Ответ: 1 кредит · Подписка не оплачена · Осталось 99 из 100");
-    expect(okiBillingLine({ credits: 5, balance: null })).toBe("Ответ: 5 кредитов");
-    expect(okiBillingLine({ credits: 1, balance: 9 })).toBe("Ответ: 1 кредит · Осталось 9");
+    expect(okiBillingLine({ credits: 1, balance: 2499, plan: "paid", allowance: 2500 })).toBe("Списано 1 кредит · Подписка xReels · Осталось 2 499 из 2 500 кредитов");
+    expect(okiBillingLine({ credits: 3, balance: 12, plan: "paid", allowance: 2500 })).toBe("Списано 3 кредита · Подписка xReels · Осталось 12 из 2 500 кредитов");
+    expect(okiBillingLine({ credits: 1, balance: 99, plan: "free", allowance: 100 })).toBe("Списано 1 кредит · Демо-доступ · Осталось 99 из 100 кредитов");
+    expect(okiBillingLine({ credits: 5, balance: null })).toBe("Списано 5 кредитов");
+    expect(okiBillingLine({ credits: 1, balance: 9 })).toBe("Списано 1 кредит · Осталось 9 кредитов");
     expect(okiBillingLine({ credits: 0, balance: 100, admin: true, plan: "admin", allowance: 100 })).toBe("Ответ: бесплатно · Админ · Осталось 100 из 100");
-    expect(okiBillingLine({ credits: 1, balance: 9, plan: "paid", allowance: 2500 }, "en")).toBe("Reply: 1 credit · xReels subscription · Left 9 of 2 500");
+    expect(okiBillingLine({ credits: 1, balance: 9, plan: "paid", allowance: 2500 }, "en")).toBe("Spent 1 credit · xReels subscription · 9 of 2 500 credits left");
+    expect(okiBillingLine({ credits: 0, balance: 5, plan: "free", allowance: 100 })).toBe("Бесплатный ответ · Демо-доступ · Осталось 5 из 100 кредитов");
+    expect(okiBillingLine({ credits: 1, balance: 39, plan: "free", allowance: 100 })).toBe("Списано 1 кредит · Демо-доступ · Осталось 39 из 100 кредитов");
+    expect(okiBillingLine({ credits: 0, balance: 5, plan: "free", allowance: 100 }, "en")).toBe("Free reply · Demo access · 5 of 100 credits left");
+    expect(okiBillingLine({ credits: 0, balance: 5, plan: "free", allowance: 100 })).not.toMatch(/^0 кредитов|Ответ: 0|Подписка не оплачена/);
     for (const b of [{ credits: 1, balance: 2499, plan: "paid" as const, allowance: 2500 }, { credits: 0, balance: 0, plan: "free" as const, allowance: 100 }]) {
       expect(okiBillingLine(b)).not.toMatch(/[—–]|тариф/i);
     }
