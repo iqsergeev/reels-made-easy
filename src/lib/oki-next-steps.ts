@@ -20,6 +20,12 @@ export const OKI_NEXT_IDS = [
   "unpack",
   "mediaplan",
   "variant",
+  "deepen",
+  "positioning",
+  "directions",
+  "script",
+  "hooks",
+  "plan",
 ] as const;
 
 export type OkiNextId = (typeof OKI_NEXT_IDS)[number];
@@ -63,6 +69,12 @@ const COPY: Record<OkiNextLang, Record<OkiNextId, { label: string; prompt: strin
     unpack: { label: "Экспресс-распаковка", prompt: "Экспресс-распаковка" },
     mediaplan: { label: "Поставить в медиаплан", prompt: "Поставить в медиаплан" },
     variant: { label: "Сделать ещё вариант", prompt: "Сделать ещё вариант" },
+    deepen: { label: "Продолжить распаковку", prompt: "Продолжить распаковку" },
+    positioning: { label: "Уточнить позиционирование", prompt: "Уточнить позиционирование" },
+    directions: { label: "Перейти к направлениям контента", prompt: "Перейти к направлениям контента" },
+    script: { label: "Написать сценарий", prompt: "Написать сценарий" },
+    hooks: { label: "Придумать хуки", prompt: "Придумать хуки" },
+    plan: { label: "Собрать контент-план", prompt: "Собрать контент-план" },
   },
   en: {
     connect: { label: "Connect account", prompt: "Connect account" },
@@ -75,6 +87,12 @@ const COPY: Record<OkiNextLang, Record<OkiNextId, { label: string; prompt: strin
     unpack: { label: "Express knowledge base", prompt: "Express knowledge base" },
     mediaplan: { label: "Add to media plan", prompt: "Add to media plan" },
     variant: { label: "Make another version", prompt: "Make another version" },
+    deepen: { label: "Keep unpacking", prompt: "Keep unpacking" },
+    positioning: { label: "Refine positioning", prompt: "Refine positioning" },
+    directions: { label: "Move to content directions", prompt: "Move to content directions" },
+    script: { label: "Write a script", prompt: "Write a script" },
+    hooks: { label: "Come up with hooks", prompt: "Come up with hooks" },
+    plan: { label: "Build a content plan", prompt: "Build a content plan" },
   },
 };
 
@@ -101,6 +119,39 @@ export function isOkiActionChoice(text: string | undefined): boolean {
   return detectOkiNextFromUser(text) !== null || chatMessageHasVideo(text);
 }
 
+export type OkiDialogueStage = "strategy" | "content" | "production" | "other";
+
+const STRATEGY_RE = /позиционир|распаков|ниш[аеиуы]|целев[а-я]* аудитор|аудитори|стратеги|границ|ценност|концепц|гипотез|экспертн|миссия|уникальн|боли (клиент|аудитор)|кто (ты|я) |о себе|интерес[аы]|позиция|бренд|positioning|strategy|audience|niche|unpack/;
+const CONTENT_RE = /рубрик|хук|сценари|контент-план|контент план|идеи (для|постов|роликов)|тем[ыа] (для|роликов|постов)|направлени[яй] контент|script|hooks?\b|content plan|rubric/;
+const PRODUCTION_RE = /сделать видео|сделай видео|сними|снять|смонтир|собери (видео|ролик|reels|рилс)|собрать (видео|ролик|reels|рилс)|подложк|нейросет|прикреп|из галере|готов[а-я]* (видео|ролик)|make (a )?video|backing video|edit (a )?video/;
+
+/**
+ * Этап диалога для подсказок следующего шага. Стратегия (распаковка, позиционирование, ниша, аудитория, границы)
+ * - не толкаем к производству видео. Контент (рубрики, хуки, сценарии, план) - контентные шаги.
+ * Производство - только если человек сам просит видео/Reels.
+ */
+export function detectOkiDialogueStage(lastUser?: string, lastAnswer?: string): OkiDialogueStage {
+  const u = (lastUser ?? "").toLowerCase().replace(/ё/g, "е");
+  const a = (lastAnswer ?? "").toLowerCase().replace(/ё/g, "е").replace(TAG_RE_STAGE, "");
+  if (PRODUCTION_RE.test(u) || chatMessageHasVideo(lastUser ?? "")) return "production";
+  if (/^(продолжить распаковку|уточнить позиционирование|keep unpacking|refine positioning)$/.test(u.trim())) return "strategy";
+  if (CONTENT_RE.test(u) || /^(перейти к направлениям контента|move to content directions)$/.test(u.trim())) return "content";
+  if (STRATEGY_RE.test(u)) return "strategy";
+  if (CONTENT_RE.test(a)) return "content";
+  if (STRATEGY_RE.test(a)) return "strategy";
+  return "other";
+}
+
+const TAG_RE_STAGE = /\[\[oki-next:[^\]]*\]\]/gi;
+
+/** Шаги производства видео: на этапе стратегии и контента их не показываем. */
+export const OKI_PRODUCTION_IDS: readonly OkiNextId[] = ["backing", "ideas", "neural", "images", "carousel", "mediaplan", "variant"];
+
+export function okiStageChips(stage: "strategy" | "content", lang: OkiNextLang): OkiNextChip[] {
+  const ids: OkiNextId[] = stage === "strategy" ? ["deepen", "positioning", "directions"] : ["hooks", "script", "plan"];
+  return ids.map((id) => okiNextChip(id, lang));
+}
+
 /** Кнопки под ответом OKI: по теме реплики, без повтора только что запрошенного действия. «Поставить в медиаплан» - только если в сообщении было видео. */
 export function okiChatSuggestionChips(lang: OkiNextLang, lastUser?: string, extra?: OkiChatChipContext): OkiNextChip[] {
   // Под хуками, выбором действия, ошибкой/повтором, экраном подписки, прямым вопросом и готовым результатом сценария общие чипы не дублируем.
@@ -108,6 +159,9 @@ export function okiChatSuggestionChips(lang: OkiNextLang, lastUser?: string, ext
   if (lastUser && isScenarioAnswersBrief(lastUser)) return [];
   // Человек выбрал действие - ведём его до конца этого действия, общие подсказки не показываем.
   if (extra?.actionInProgress || isOkiActionChoice(lastUser)) return [];
+  // Этап стратегии или контента: контекстные шаги внутри чата, без преждевременного «Сделать видео» / «Придумать Reels».
+  const stage = detectOkiDialogueStage(lastUser, extra?.lastAnswer);
+  if (stage === "strategy" || stage === "content") return okiStageChips(stage, lang);
   const hasVideo = Boolean(lastUser && chatMessageHasVideo(lastUser));
   const ctx: OkiNextContext = {
     lang,
@@ -421,7 +475,7 @@ export function okiChipGuideAnswer(
 
 /** Короткая добавка к системному промпту: проактивность и метка шагов. */
 export function okiNextPromptRule(): string {
-  return "Веди сам как напарник: делай работу за человека («Давай я сам соберу...», «Могу прямо сейчас...»), без сухого домашнего задания. В конце ответа добавь строку [[oki-next:id,id]] с 2-4 id: connect, audit, neural, images, carousel, backing, unpack, mediaplan, variant. Без подписки - только backing, connect, ideas, variant. connect ставь, только если соцсеть ещё не подключена. Не повторяй только что запрошенное действие. Если человек уже выбрал действие (чип, сценарий, прикрепил видео, написал «Сделать видео с подложкой», «Подключить аккаунт» и т.п.) - не добавляй строку [[oki-next]] и не предлагай другие действия: веди его по шагам до конца выбранного действия. Эту строку человеку не объясняй.";
+  return "Веди сам как напарник: делай работу за человека («Давай я сам соберу...», «Могу прямо сейчас...»), без сухого домашнего задания. В конце ответа добавь строку [[oki-next:id,id]] с 2-4 id: connect, audit, neural, images, carousel, backing, unpack, mediaplan, variant. Без подписки - только backing, connect, ideas, variant. connect ставь, только если соцсеть ещё не подключена. Не повторяй только что запрошенное действие. Если человек уже выбрал действие (чип, сценарий, прикрепил видео, написал «Сделать видео с подложкой», «Подключить аккаунт» и т.п.) - не добавляй строку [[oki-next]] и не предлагай другие действия: веди его по шагам до конца выбранного действия. Эту строку человеку не объясняй. Подсказки подбирай по этапу диалога: пока идёт стратегия, распаковка, позиционирование, ниша, аудитория или границы - только deepen, positioning, directions, без backing, ideas, neural и других шагов производства. На этапе контента (рубрики, хуки, сценарии, план) - hooks, script, plan. Шаги производства видео (backing, neural и т.п.) - только когда позиционирование уже собрано или человек сам просит видео/Reels, и перед этим уточни, есть ли у него свои видео. Все шаги - прямо в этом чате, без переходов в другие разделы.";
 }
 
 function shouldSuppressOkiChips(extra?: OkiChatChipContext): boolean {
