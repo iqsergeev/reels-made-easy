@@ -2557,9 +2557,6 @@ export function AssistantChat({
                         request={podlozhka[turn.id]!.request}
                         conversationId={podlozhka[turn.id]!.conversationId}
                         onOpenWorkshop={() => onOpenSection?.("studio")}
-                        onOpenDraft={onOpenWorkshopDraft ? (draft) => onOpenWorkshopDraft({
-                          ...draft, accountId: activeAccount?.platform === "instagram" ? activeAccount.id : null,
-                        }) : undefined}
                         onOpenMediaPlan={onOpenCalendarDay ?? (onOpenSection ? () => onOpenSection("mediaplan") : undefined)}
                         onSuggestPrompt={(prompt) => send(prompt)}
                         chatBusy={busy}
@@ -2585,11 +2582,6 @@ export function AssistantChat({
                         draftId={turn.workshopDraftId}
                         topic={hookTopic(turn.user)}
                         onOpenWorkshop={() => onOpenSection?.("studio")}
-                        onOpenDraft={onOpenWorkshopDraft ? (draft) => onOpenWorkshopDraft({
-                          ...draft,
-                          topic: draft.topic || hookTopic(turn.user),
-                          accountId: activeAccount?.platform === "instagram" ? activeAccount.id : null,
-                        }) : undefined}
                         onOpenMediaPlan={onOpenCalendarDay ?? (onOpenSection ? () => onOpenSection("mediaplan") : undefined)}
                         onSuggestPrompt={(prompt) => send(prompt)}
                         chatBusy={busy}

@@ -366,7 +366,7 @@ export function OkiRestoredPodlozhka({
                   ? lang === "en" ? "The draft is saved in Production. It hasn’t been rendered yet." : "Черновик сохранён в «Контент-заводе». Ролик ещё не собран."
                   : lang === "en" ? "I couldn’t open the reel here. Check it in Production." : "Не удалось открыть ролик в чате. Проверь его в «Контент-заводе»."}
             </OkiLine>
-            {((result.state === "draft" || result.state === "failed") ? onOpenDraft ?? onOpenWorkshop : onOpenWorkshop) && (
+            {((result.state === "draft" || result.state === "failed") ? onOpenDraft : onOpenWorkshop) && (
               <button
                 type="button"
                 onClick={() => {
@@ -795,16 +795,7 @@ export function OkiPodlozhkaFlow({
               ? lang === "en" ? "Build with my caption" : "Собрать со своим описанием"
               : lang === "en" ? "Build" : "Собрать"}
           </button>
-          {onOpenWorkshop && draft && (mode !== "scenario" || !onOpenDraft) && (
-            <button
-              type="button"
-              onClick={onOpenWorkshop}
-              className="min-h-11 rounded-full border border-border px-4 text-sm font-medium"
-              data-testid="oki-podlozhka-open-workshop"
-            >
-              Открыть в «Контент-заводе»
-            </button>
-          )}
+          {/* Pre-build: stay in OKI chat, never jump out to the empty Production screen. */}
         </div>
       )}
       {error && (
