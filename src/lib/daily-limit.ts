@@ -56,7 +56,7 @@ export function dailyLimitMessage(
   const opens = limitOpensIn(kind, lang, opts.ms);
   if (lang === "en") {
     const what: Record<LimitKind, string> = {
-      questions: "Daily question limit reached (15 a day).",
+      questions: "Daily question limit reached.",
       generations: "Daily generation limit reached.",
       breakdowns: "Daily breakdown limit reached.",
       clarifications: "Daily clarification limit reached.",
@@ -65,7 +65,7 @@ export function dailyLimitMessage(
     return `${what[kind]} ${opens}${opts.skip ? ", or skip this step" : ""}.`;
   }
   const what: Record<LimitKind, string> = {
-    questions: "На сегодня лимит вопросов исчерпан - 15 в день.",
+    questions: "На сегодня лимит вопросов исчерпан.",
     generations: "На сегодня лимит генераций исчерпан.",
     breakdowns: "На сегодня лимит разборов исчерпан.",
     clarifications: "На сегодня лимит уточнений исчерпан.",

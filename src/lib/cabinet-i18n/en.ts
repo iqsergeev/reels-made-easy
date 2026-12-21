@@ -705,7 +705,18 @@ export const en: CabinetDict = {
     chatDeleteYes: "Delete",
     chatDeleteNo: "Cancel",
     chatDeleteError: "Could not delete the chat. Try again.",
-    block: { pick: "Get a subscription", more: "About the subscription", setup: "Open MCP setup", credits: "Open «Subscription»" },
+    block: {
+      pick: "Get a subscription",
+      more: "About the subscription",
+      setup: "Open MCP setup",
+      mcp: "Connect MCP",
+      credits: "Open «Subscription»",
+      noCreditsFreeTitle: "Your 100 starter credits are used up.",
+      noCreditsFreeBody:
+        "Get an xReels subscription - you will receive 2,500 credits a month and full access to OKI chat. Or connect MCP and work through your own ChatGPT, Grok or Claude with no xReels limits.",
+      noCreditsPaidTitle: "Your monthly subscription credits are used up.",
+      noCreditsPaidBody: "Connect MCP and work through your own ChatGPT, Grok or Claude with no xReels limits.",
+    },
     scrollDown: "Scroll to latest",
     start: {
       title: "OKI",

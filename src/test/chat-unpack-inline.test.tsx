@@ -139,7 +139,7 @@ describe("заглушка OKI без подписки", () => {
 });
 
 describe("подписка и кредиты в чате OKI (1.483)", () => {
-  it("кредиты закончились: карточка с подпиской, 0 из N, датой нового пакета и кнопкой «Открыть «Подписку»»", async () => {
+  it("кредиты закончились на подписке: кредитная карточка с 0 из 2 500, датой нового пакета, «Подключить MCP» и «Открыть «Подписку»» (без «Оформить подписку»)", async () => {
     const onOpenSection = vi.fn();
     ask.mockResolvedValue({
       ok: false,
@@ -151,22 +151,37 @@ describe("подписка и кредиты в чате OKI (1.483)", () => {
     fireEvent.change(screen.getByTestId("assistant-input"), { target: { value: "Как загрузить подложки?" } });
     fireEvent.submit(screen.getByTestId("assistant-start-form"));
     const card = await screen.findByTestId("oki-block");
-    expect(card.textContent).toContain("Кредиты закончились");
+    expect(card.textContent).toContain("Кредиты по подписке на этот месяц закончились.");
+    expect(card.textContent).not.toMatch(/15 в день|15 вопросов|тариф|—/i);
     const details = screen.getByTestId("oki-block-credits-details").textContent ?? "";
     expect(details).toContain("Подписка xReels · Осталось 0 из 2 500");
     expect(details).toContain("Новый пакет придёт 15.01");
+    expect(screen.queryByTestId("oki-block-pick")).toBeNull();
+    expect(screen.getByTestId("oki-block-mcp").textContent).toBe("Подключить MCP");
     expect(screen.getByTestId("oki-block-credits").textContent).toBe("Открыть «Подписку»");
-    expect(card.textContent).not.toMatch(/тариф|—/i);
+    fireEvent.click(screen.getByTestId("oki-block-mcp"));
+    expect(onOpenSection).toHaveBeenLastCalledWith("mcp");
     fireEvent.click(screen.getByTestId("oki-block-credits"));
     expect(onOpenSection).toHaveBeenLastCalledWith("subscription");
   });
-  it("без подписки: «Подписка не оплачена · Осталось 0 из 100»", async () => {
+  it("без подписки (демо): «Стартовые 100 кредитов закончились», кнопки «Оформить подписку» и «Подключить MCP»", async () => {
+    const onOpenSection = vi.fn();
+    const onPickSubscription = vi.fn();
     ask.mockResolvedValue({ ok: false, error: "x", blocked: "no_credits", account: { credits: 0, balance: 0, plan: "free", allowance: 100, periodEnd: null } });
-    wrap({ initialTurns: [] });
+    wrap({ initialTurns: [], onOpenSection, onPickSubscription });
     fireEvent.change(screen.getByTestId("assistant-input"), { target: { value: "Привет, помоги" } });
     fireEvent.submit(screen.getByTestId("assistant-start-form"));
-    await screen.findByTestId("oki-block");
+    const card = await screen.findByTestId("oki-block");
+    expect(card.textContent).toContain("Стартовые 100 кредитов закончились.");
+    expect(card.textContent).toContain("2 500 кредитов");
+    expect(card.textContent).not.toMatch(/15 в день|15 вопросов|тариф|—/i);
     expect(screen.getByTestId("oki-block-credits-details").textContent).toBe("Подписка не оплачена · Осталось 0 из 100");
+    expect(screen.getByTestId("oki-block-pick").textContent).toBe("Оформить подписку");
+    expect(screen.getByTestId("oki-block-mcp").textContent).toBe("Подключить MCP");
+    fireEvent.click(screen.getByTestId("oki-block-pick"));
+    expect(onPickSubscription).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId("oki-block-mcp"));
+    expect(onOpenSection).toHaveBeenLastCalledWith("mcp");
   });
   it("строка под ответом: цена, подписка и остаток из пакета; у админа - бесплатно", () => {
     wrap({
