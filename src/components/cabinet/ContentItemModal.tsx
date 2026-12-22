@@ -229,11 +229,11 @@ export function ContentItemModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/80 p-3 backdrop-blur-md sm:p-6"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/80 p-3 backdrop-blur-md overflow-x-hidden sm:p-6"
     >
       <div
         data-testid="content-detail"
-        className="relative flex min-h-0 w-full max-w-[1160px] flex-1 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#141414] text-white shadow-2xl max-h-[calc(100dvh-7.5rem)] md:flex-row"
+        className="relative flex min-h-0 w-full max-w-[1160px] flex-1 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#141414] text-white shadow-2xl max-h-[calc(100dvh-7.5rem)] max-md:overflow-y-auto max-md:overflow-x-hidden max-md:overscroll-contain md:flex-row"
       >
         <button
           type="button"
@@ -249,7 +249,7 @@ export function ContentItemModal({
         <aside
           data-testid="content-modal-info"
           className={cn(
-            "flex w-full shrink-0 flex-col gap-3.5 overflow-y-auto border-b border-white/10 p-4 max-md:max-h-[42dvh] md:border-b-0 md:border-r md:p-5",
+            "flex w-full shrink-0 flex-col gap-3.5 overflow-y-auto border-white/10 p-4 max-md:order-2 max-md:overflow-visible md:border-b-0 md:border-r md:p-5",
             reelItem ? "md:w-[320px]" : "md:w-[252px]",
           )}
         >
@@ -327,14 +327,14 @@ export function ContentItemModal({
                 </div>
               ) : null}
 
-              <div data-testid="library-panel" className="border-t border-white/10 pt-3">
+              <div data-testid="library-panel" className="border-t border-white/10 pt-3 max-md:order-[-2] max-md:border-t-0 max-md:pt-0">
                 <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-white/45">
                   {l.actionsLabel}
                 </div>
                 {reelCard(reelItem)}
               </div>
               {onDeleteReel && !calendarDeleteBlock(reelItem.publishStatus) ? (
-                <div className="border-t border-white/10 pt-3">
+                <div className="border-t border-white/10 pt-3 max-md:order-[-1] max-md:border-b max-md:pb-3.5">
                   {confirmDelete ? (
                     <div
                       data-testid="content-modal-delete-confirm-box"
@@ -462,7 +462,7 @@ export function ContentItemModal({
                 ) : null}
               </dl>
 
-              <div data-testid="content-modal-actions" className="mt-auto flex flex-col gap-2 pt-2">
+              <div data-testid="content-modal-actions" className="mt-auto flex flex-col gap-2 pt-2 max-md:order-first max-md:mt-0 max-md:border-b max-md:border-white/10 max-md:pb-3.5 max-md:pt-0">
                 {cdoc ? (
                   <>
                     {genItem.url ? (
@@ -681,7 +681,7 @@ export function ContentItemModal({
 
         <div
           data-testid="content-modal-media"
-          className="relative flex min-h-[240px] flex-1 items-center justify-center overflow-hidden bg-black/55 p-3 sm:p-5"
+          className="relative flex min-h-[240px] flex-1 items-center max-md:order-1 max-md:h-[min(58dvh,520px)] max-md:flex-none max-md:shrink-0 justify-center overflow-hidden bg-black/55 p-3 sm:p-5"
         >
           {reelItem ? (
             reelItem.url ? (
@@ -782,7 +782,7 @@ export function ContentItemModal({
       {entries.length > 0 ? (
         <div
           data-testid="content-modal-strip"
-          className="mt-3 flex max-w-full shrink-0 items-center gap-2 overflow-x-auto px-2 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="mt-3 flex max-w-full shrink-0 items-center gap-2 overflow-x-auto px-2 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {entries.map((ent) => {
             const active = ent.kind === entry.kind && ent.id === entry.id;
