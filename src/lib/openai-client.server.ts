@@ -176,7 +176,7 @@ const nodeTransport: OpenAiTransport = async ({ path, body, signal, timeoutMs })
       if (signal.aborted) onAbort();
       else signal.addEventListener("abort", onAbort, { once: true });
     }
-    req.setTimeout(timeoutMs ?? 45_000, () => req.destroy(new Error("openai timeout")));
+    req.setTimeout(timeoutMs ?? 80_000, () => req.destroy(new Error("openai timeout")));
     req.on("error", reject);
     req.end(payload);
   });

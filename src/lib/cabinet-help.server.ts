@@ -21,7 +21,7 @@ const MODEL = "openai/gpt-6-astra";
 export const OKI_VOICE_HELP_MODEL = "openai/gpt-5.4-mini" as const;
 export const OKI_VOICE_MAX_OUTPUT_TOKENS = 160;
 /** Потолок длины ответа текстового чата: короткий ответ - 100-300 токенов, 2400 хватает и для многосоставных задач (например, 3 публикации + заголовки). */
-export const OKI_CHAT_MAX_OUTPUT_TOKENS = 2400;
+export const OKI_CHAT_MAX_OUTPUT_TOKENS = 3600;
 
 const HELP_JSON_SCHEMA = {
   type: "object",
@@ -41,6 +41,7 @@ async function askJson(
   call: GatewayCall = { surface: "responses", model: MODEL },
   userId?: string | null,
   images?: string[],
+  signal?: AbortSignal,
 ): Promise<{
   intent: HelpIntent;
   day: string | null;
@@ -52,6 +53,7 @@ async function askJson(
     instructions,
     input,
     ...(images?.length ? { images } : {}),
+    ...(signal ? { signal } : {}),
     json: { name: "cabinet_help", schema: HELP_JSON_SCHEMA },
     maxOutputTokens: OKI_CHAT_MAX_OUTPUT_TOKENS,
     userId,
@@ -101,6 +103,7 @@ export async function classifyHelp(
   images?: string[],
   lang: "ru" | "en" = "ru",
   extraRule?: string | null,
+  signal?: AbortSignal,
 ): Promise<{
   intent: HelpIntent;
   day: string | null;
@@ -137,7 +140,7 @@ export async function classifyHelp(
     HUMANIZER_SYSTEM_PROMPT_RU,
     buildOkiHumanWritingPrompt({ lang }),
   ].join("\n");
-  return askJson(instructions, question, resolveGatewayCall(modelChoice, question), userId, images);
+  return askJson(instructions, question, resolveGatewayCall(modelChoice, question), userId, images, signal);
 }
 
 export function resolveDay(

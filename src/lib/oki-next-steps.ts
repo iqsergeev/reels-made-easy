@@ -1,5 +1,5 @@
 import { hasNoContentCreationDirective } from "./oki-act";
-import { isShortApprovalFollowUp } from "./oki-approved-rules";
+import { isShortApprovalFollowUp, isWhyConnectSocialsQuestion } from "./oki-approved-rules";
 import { isScenarioAnswersBrief } from "./oki-scenario-cards";
 import { analysisBranchText, questionsBranchText } from "./oki-dec20-funnel";
 import { helpRetryAnswer, helpSubscriptionRequiredAnswer } from "./oki-reel-ideas";
@@ -350,6 +350,7 @@ export function detectOkiNextFromUser(text: string): OkiNextId | null {
 }
 
 export function isConnectAccountQuestion(text: string): boolean {
+  if (isWhyConnectSocialsQuestion(text)) return false;
   return detectOkiNextFromUser(text) === "connect" || /как подключить/i.test(text);
 }
 

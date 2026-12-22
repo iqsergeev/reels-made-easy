@@ -87,7 +87,7 @@ export async function askCabinetHelpMaybeVoice(args: AskArgs): Promise<HelpRes> 
   return sayBlocked(res);
 }
 
-const TEXT_HELP_TIMEOUT_MS = 40_000;
+const TEXT_HELP_TIMEOUT_MS = 95_000;
 const VOICE_HELP_TIMEOUT_MS = 50_000;
 
 function withClientTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
