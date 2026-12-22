@@ -125,8 +125,20 @@ export function PlanLimitCard({
   return (
     <div className={cn("min-w-0 space-y-2", className)} data-testid="plan-limit" data-reason={reason}>
       <p className="text-[15px] font-medium leading-snug text-foreground" data-testid="plan-limit-lead">
-        {reason === "demo" ? p.leadDemo : reason === "hook" ? p.leadHook : reason === "express" ? p.leadExpress : p.leadPlan}{" "}
-        <span className="text-muted-foreground">{reason === "demo" || reason === "hook" || reason === "express" ? p.leadSub : p.leadPlanSub}</span>
+        {reason === "demo"
+          ? p.leadDemo
+          : reason === "hook"
+            ? p.leadHook
+            : reason === "express"
+              ? p.leadExpress
+              : reason === "yapping"
+                ? p.leadYapping
+                : p.leadPlan}{" "}
+        <span className="text-muted-foreground">
+          {reason === "demo" || reason === "hook" || reason === "express" || reason === "yapping"
+            ? p.leadSub
+            : p.leadPlanSub}
+        </span>
       </p>
       <section
         aria-label={p.aria}

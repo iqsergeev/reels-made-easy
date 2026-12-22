@@ -64,8 +64,8 @@ export const SALES_SNOOZE_MS = SALES_SNOOZE_DAYS * 24 * 60 * 60 * 1000;
  * social-accounts: без подписки один аккаунт на сеть). Цену здесь не меняем: источник - SUBSCRIPTION_PRICE в plan.ts.
  */
 export const SALES_FACTS_RU: readonly string[] = [
-  "Бесплатно: до 5 подложек из своих видео с хуками. Ещё бесплатны «База знаний о тебе», профиль автора и 5 сценариев; можно подключить по одному аккаунту Instagram и TikTok.",
-  `Платный уровень «Базовый» за ${OKI_PRICE} в месяц: автоподложки и Яппинг.`,
+  "В демо-доступе бесплатно: до 5 подложек из своих видео с хуками и до 5 сценариев Яппинга. Ещё бесплатны «База знаний о тебе», профиль автора и 5 сценариев; можно подключить по одному аккаунту Instagram и TikTok.",
+  `Подписка «Базовый» за ${OKI_PRICE} в месяц: автоподложки и безлимитный Яппинг.`,
   `Максимальный уровень «Полный доступ» за ${LAUNCH_SUBSCRIPTION_RUB.full} в месяц: нейросети, автопилот и авторазмещение.`,
   "От подписки НЕ зависит: база знаний о тебе, профиль и сценарии. База знаний о тебе, профиль и 5 сценариев бесплатны. Не обещай, что в платной OKI общается больше или глубже, и не обещай просмотры, клиентов или доход.",
 ];
@@ -94,7 +94,7 @@ export function salesFactsRu(): string {
 export function salesBriefRu(): string {
   return [
     "Правила мягкой продажи: цель - чтобы человек сам спросил про подписку. Про платное сам не заговаривай (мягкое предложение кабинет показывает сам, не чаще раза в сутки) и предлагай его только после того, как ты уже что-то реально сделал для человека бесплатно. Никаких «купи», срочности, скидок и давления; отказался - согласись, всё собранное остаётся с ним. На прямой вопрос отвечай честно и только по фактам, ссылку [Подписка](cabinet:subscription) давай только тогда. Подписчику ничего не продавай.",
-    `Факты: бесплатно - 5 подложек из своих видео с хуками. «Базовый» за ${OKI_PRICE} в месяц - автоподложки и Яппинг. «Полный доступ» за ${LAUNCH_SUBSCRIPTION_RUB.full} в месяц - нейросети, автопилот и авторазмещение. Не обещай просмотры, клиентов или доход.`,
+    `Факты: в демо-доступе - 5 подложек из своих видео с хуками и 5 сценариев Яппинга. Подписка «Базовый» за ${OKI_PRICE} в месяц - автоподложки и безлимитный Яппинг. Подписка «Полный доступ» за ${LAUNCH_SUBSCRIPTION_RUB.full} в месяц - нейросети, автопилот и авторазмещение. Не обещай просмотры, клиентов или доход.`,
   ].join("\n");
 }
 
@@ -216,9 +216,9 @@ export function salesTeaser(point: SalesPoint, c: SalesContext, lang: Lang = "ru
 
 export function salesDetails(c: SalesContext, lang: Lang = "ru"): string {
   if (lang === "en")
-    return `Free: 5 backing clips, profile & scripts. Basic (${OKI_PRICE}/mo): auto backings & Yapping. Full access (${LAUNCH_SUBSCRIPTION_RUB.full}/mo): neural tools, autopilot & auto placement.`;
+    return `Demo access: 5 backing clips, 5 Yapping scenarios, profile & scripts. Basic (${OKI_PRICE}/mo): auto backings & unlimited Yapping. Full access (${LAUNCH_SUBSCRIPTION_RUB.full}/mo): neural tools, autopilot & auto placement.`;
   const example = c.hook ? ` Хук «${c.hook}» можно взять в ролик.` : "";
-  return `Бесплатно: 5 подложек, база знаний и сценарии. «Базовый» (${OKI_PRICE}/мес): автоподложки и Яппинг. «Полный доступ» (${LAUNCH_SUBSCRIPTION_RUB.full}/мес): нейросети, автопилот и авторазмещение.${example}`;
+  return `Бесплатно: 5 подложек, 5 Яппингов и база знаний. «Базовый» (${OKI_PRICE}/мес): автоподложки и безлимитный Яппинг. «Полный доступ» (${LAUNCH_SUBSCRIPTION_RUB.full}/мес): нейросети, автопилот и авторазмещение.${example}`;
 }
 
 export function salesLater(lang: Lang = "ru"): string {

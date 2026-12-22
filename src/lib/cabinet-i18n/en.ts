@@ -2224,9 +2224,9 @@ export const en: CabinetDict = {
       "Autoposting to a connected account is extra - $7.32/mo per account",
     ],
     includesNote:
-      "Without a subscription you get up to 5 backing clips in total, one headline or scenario per clip. Publishing, publishing autopilot, reach reels, YouTube cuts and connecting socials stay locked.",
+      "In demo access you get up to 5 backing clips in total (one headline or scenario per clip) and 5 Yapping scenarios. Publishing, publishing autopilot, reach reels, YouTube cuts and connecting socials stay locked.",
     includesNoteNoCuts:
-      "Without a subscription you get up to 5 backing clips in total, one headline or scenario per clip. Publishing, publishing autopilot, reach reels and connecting socials stay locked.",
+      "In demo access you get up to 5 backing clips in total (one headline or scenario per clip) and 5 Yapping scenarios. Publishing, publishing autopilot, reach reels and connecting socials stay locked.",
     perMonth: "a month",
     agree: (price) => `I agree to a monthly charge of ${price}. Cancel any time.`,
     errAgree: "Please agree to the monthly charge",
@@ -2257,6 +2257,7 @@ export const en: CabinetDict = {
     leadDemo: "Your free clips are used up.",
     leadHook: "Without a subscription each clip gets one headline or one scenario reel.",
     leadExpress: "Without a subscription the quick knowledge base about you is up to five questions.",
+    leadYapping: "Your 5 free Yapping scenarios in demo access are used up.",
     leadSub: "A subscription unlocks all of this:",
     dialogTitle: "To build the reel, subscribe first",
     title: "xReels subscription",

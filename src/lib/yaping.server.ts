@@ -12,7 +12,7 @@ type Niche = {
   brief_tone: string | null;
   about: string | null;
 };
-type Code = "locked" | "missing-niche" | "busy" | "failed";
+type Code = "locked" | "demo-limit" | "missing-niche" | "busy" | "failed";
 export type YapingResult = { ok: true; script: string } | { ok: false; code: Code };
 
 /**
@@ -41,6 +41,8 @@ export const takeGenerationSlot = createYapingLimiter();
 type Dependencies = {
   enabled: boolean;
   canUse: () => Promise<boolean>;
+  checkDemoLimit?: () => Promise<boolean>;
+  onSuccess?: () => Promise<void>;
   readProfile: () => Promise<Niche | null>;
   takeSlot: () => boolean;
   releaseSlot?: () => void;
@@ -53,6 +55,7 @@ export async function prepareYaping(lang: Lang, deps: Dependencies): Promise<Yap
   if (!deps.enabled) return { ok: false, code: "locked" };
   try {
     if (!(await deps.canUse())) return { ok: false, code: "locked" };
+    if (deps.checkDemoLimit && !(await deps.checkDemoLimit())) return { ok: false, code: "demo-limit" };
     const row = await deps.readProfile();
     if (!row) return { ok: false, code: "missing-niche" };
     const fields = {
@@ -63,7 +66,9 @@ export async function prepareYaping(lang: Lang, deps: Dependencies): Promise<Yap
     if (!hasNicheContent(fields) && !normalizeNicheId(row.niche)) return { ok: false, code: "missing-niche" };
     if (!deps.takeSlot()) return { ok: false, code: "busy" };
     try {
-      return await writeChecked(lang, row, fields, deps);
+      const result = await writeChecked(lang, row, fields, deps);
+      if (result.ok) await deps.onSuccess?.().catch(() => {});
+      return result;
     } finally {
       deps.releaseSlot?.();
     }

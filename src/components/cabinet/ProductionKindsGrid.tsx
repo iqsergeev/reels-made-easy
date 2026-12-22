@@ -51,8 +51,8 @@ export function isEditorKind(kind: string): kind is EditorKind {
   return EDITOR_KINDS.some((editor) => editor === kind);
 }
 
-export function isProductionKindOpen(kind: ProductionKind, legacyAccess = false, yapingAccess = false): boolean {
-  if (kind === "teleprompter") return legacyAccess || yapingAccess;
+export function isProductionKindOpen(kind: ProductionKind, legacyAccess = false, _yapingAccess = false): boolean {
+  if (kind === "teleprompter") return true;
   if (kind === "expert") return legacyAccess;
   if (kind !== "backing" && !legacyAccess) return false;
   if (kind === "neural") return NEURAL_EDITOR_ENABLED;

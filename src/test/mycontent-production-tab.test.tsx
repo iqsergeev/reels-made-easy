@@ -84,13 +84,14 @@ describe("«Цех» → вкладка «Производство» в «Моё
       .map((el) => el.getAttribute("data-testid"))
       .filter((id) => id !== "production-kind-waiting");
     expect(ids).toEqual(PRODUCTION_KINDS.map((k) => "production-kind-" + k));
-    for (const kind of PRODUCTION_KINDS.filter((kind) => kind !== "backing")) {
+    for (const kind of PRODUCTION_KINDS.filter((kind) => kind !== "backing" && kind !== "teleprompter")) {
       const button = screen.getByTestId("production-kind-" + kind);
       expect(button).toHaveAttribute("data-locked", "true");
       expect(button).toHaveTextContent("Скоро");
       expect(button).not.toHaveTextContent("Создать");
       fireEvent.click(button);
     }
+    expect(screen.getByTestId("production-kind-teleprompter")).not.toHaveAttribute("data-locked");
     expect(onPick).not.toHaveBeenCalled();
     expect(screen.getByTestId("production-kind-backing")).toHaveTextContent("Создать");
     expect(screen.getByTestId("production-kind-backing")).not.toHaveAttribute("data-locked");

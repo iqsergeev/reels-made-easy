@@ -54,10 +54,9 @@ describe("oki-plan-access: уровни подписки и замки ново�
   it("распределяет все 12 карточек и 3 витрины шаблонов по трём состояниям без выдумок", () => {
     expect(Object.keys(OKI_SCENARIO_CARD_ACCESS)).toHaveLength(12);
 
-    // Бесплатная: открыты backing-video, unpack и 4 неопределённые; закрыты 2 базовых и 4 полного доступа
+    // Бесплатная: открыты backing-video, yapping (5 сценариев в демо), unpack и 4 неопределённые; закрыты account-audit и 4 полного доступа
     const freeLocked = OKI_SCENARIO_CARDS.filter((c) => isOkiScenarioCardLocked(c.id, "free")).map((c) => c.id);
     expect(freeLocked).toEqual([
-      "yapping",
       "montage-footage",
       "neural-video",
       "script-video",
@@ -142,9 +141,13 @@ describe("OkiScenarioCards и OkiChatTemplates: отображение и кли
     render(<OkiScenarioCards tier="free" onSelect={onSelect} onLockedSelect={onLockedSelect} />);
 
     const yapping = screen.getByTestId("oki-scenario-card-yapping");
-    expect(yapping).toHaveAttribute("data-locked", "true");
-    expect(yapping).toHaveAttribute("data-required-tier", "basic");
-    expect(yapping).toHaveTextContent("В «Базовом»");
+    expect(yapping).toHaveAttribute("data-locked", "false");
+    expect(yapping).toHaveTextContent("Начать");
+
+    const audit = screen.getByTestId("oki-scenario-card-account-audit");
+    expect(audit).toHaveAttribute("data-locked", "true");
+    expect(audit).toHaveAttribute("data-required-tier", "basic");
+    expect(audit).toHaveTextContent("В «Базовом»");
 
     const neural = screen.getByTestId("oki-scenario-card-neural-video");
     expect(neural).toHaveAttribute("data-locked", "true");
@@ -158,7 +161,7 @@ describe("OkiScenarioCards и OkiChatTemplates: отображение и кли
     // Без запрещённых слов и длинного тире
     expect(screen.getByTestId("oki-scenario-cards").textContent).not.toMatch(/тариф|Цех|—/i);
 
-    fireEvent.click(yapping);
+    fireEvent.click(audit);
     expect(onLockedSelect).toHaveBeenCalledTimes(1);
     expect(onSelect).not.toHaveBeenCalled();
 
@@ -243,9 +246,9 @@ describe("AssistantChat: оплата подписки в чате по закр
       />,
     );
 
-    const yapping = await screen.findByTestId("oki-scenario-card-yapping");
-    expect(yapping).toHaveAttribute("data-locked", "true");
-    fireEvent.click(yapping);
+    const audit = await screen.findByTestId("oki-scenario-card-account-audit");
+    expect(audit).toHaveAttribute("data-locked", "true");
+    fireEvent.click(audit);
 
     // Остаёмся в чате - отдельный раздел подписки не открывается
     expect(onPickSubscription).not.toHaveBeenCalled();

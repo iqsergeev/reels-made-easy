@@ -25,9 +25,9 @@ const TIER_RANK: Record<OkiSubscriptionTier, number> = {
 /**
  * Распределение 12 карточек сценариев нового чата строго по существующему коду:
  * - free: backing-video (demo-limit.ts: 5 подложек, isProductionKindOpen("backing")),
+ *   yapping (demo-limit.ts: 5 сценариев Яппинга в демо-доступе, безлимит на «Базовом» и «Полном доступе»),
  *   unpack (demo-limit.ts: 5 бесплатных вопросов, oki-sales.ts: база знаний).
- * - basic: yapping (ProductionKindsGrid: teleprompter = legacyAccess || yapingAccess; oki-sales.ts),
- *   account-audit (account-analysis.ts: analysisEntry открыт при plan === "active" || admin).
+ * - basic: account-audit (account-analysis.ts: analysisEntry открыт при plan === "active" || admin).
  * - full: montage-footage (ProductionKindsGrid: expert = legacyAccess),
  *   neural-video (ProductionKindsGrid: neural = legacyAccess; oki-sales.ts),
  *   script-video (avatar-video.server.ts: onlyBackings -> "subscription"; support.server.ts),
@@ -37,7 +37,7 @@ const TIER_RANK: Record<OkiSubscriptionTier, number> = {
  */
 export const OKI_SCENARIO_CARD_ACCESS: Record<OkiScenarioPreviewId, OkiRequiredTier> = {
   "backing-video": "free",
-  yapping: "basic",
+  yapping: "free",
   "montage-footage": "full",
   "neural-video": "full",
   "script-video": "full",

@@ -3,10 +3,14 @@ import {
   DEMO_HOOK_LIMIT_MESSAGE,
   DEMO_LIMIT_MESSAGE,
   DEMO_VIDEOS,
+  DEMO_YAPPING_LIMIT_MESSAGE,
   FREE_EXPRESS_LIMIT_MESSAGE,
   FREE_LIMITS,
+  FREE_YAPPING_SCENARIOS,
   checkFreeBatch,
   checkFreeExpressQuestion,
+  checkFreeYappingScenario,
+  remainingDemoYapping,
   reusedBackingPaths,
   canAcceptDemoAssets,
   canCreateBatch,
@@ -80,7 +84,7 @@ describe("demo video limit", () => {
 
 describe("бесплатный тариф: пять подложек и один заголовок на подложку", () => {
   it("числа лимитов в одном месте", () => {
-    expect(FREE_LIMITS).toEqual({ backings: 5, hooksPerBacking: 1, expressQuestions: 5 });
+    expect(FREE_LIMITS).toEqual({ backings: 5, hooksPerBacking: 1, expressQuestions: 5, yappingScenarios: 5 });
   });
 
   it("шестая подложка - карточка тарифа, пятая ещё можно", () => {
@@ -105,5 +109,22 @@ describe("бесплатный тариф: пять подложек и один
   it("быстрая база знаний о тебе: шестой вопрос бесплатно нельзя", () => {
     expect(checkFreeExpressQuestion({ active: false, answered: 4 }).ok).toBe(true);
     expect(checkFreeExpressQuestion({ active: false, answered: 5 })).toMatchObject({ ok: false, code: "express", error: FREE_EXPRESS_LIMIT_MESSAGE });
+  });
+
+  it("Яппинг в демо-доступе: 1-5 сценариев разрешены, 6-й блокируется, на подписке без лимита", () => {
+    expect(FREE_YAPPING_SCENARIOS).toBe(5);
+    expect(remainingDemoYapping(0)).toBe(5);
+    expect(remainingDemoYapping(3)).toBe(2);
+    expect(remainingDemoYapping(5)).toBe(0);
+    for (let used = 0; used < 5; used++) {
+      expect(checkFreeYappingScenario({ active: false, usedScenarios: used }).ok).toBe(true);
+    }
+    expect(checkFreeYappingScenario({ active: false, usedScenarios: 5 })).toMatchObject({
+      ok: false,
+      paymentRequired: true,
+      code: "yapping",
+      error: DEMO_YAPPING_LIMIT_MESSAGE,
+    });
+    expect(checkFreeYappingScenario({ active: true, usedScenarios: 50 }).ok).toBe(true);
   });
 });

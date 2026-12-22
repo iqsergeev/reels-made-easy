@@ -15,6 +15,7 @@ import { detectOkiAction, hasNoContentCreationDirective, okiActPerformText, okiA
 import { loadLastAskAct, loadOkiActWithoutAsking } from "./oki-act.server";
 import type { AccountFacts } from "./next-step";
 import { describeStateRu } from "./chat-proactive";
+import { DEMO_YAPPING_LIMIT_MESSAGE, DEMO_YAPPING_LIMIT_MESSAGE_EN } from "./demo-limit";
 import { isPlanQuestion } from "./oki-sales";
 import { parseScenarioBriefCard, scenarioBriefPromptRule } from "./oki-scenario-cards";
 import { capVoiceReply } from "./oki-voice";
@@ -387,6 +388,23 @@ async function answerHelpPaid(
       return { ok: true, intent: "help", answer: { kind: "text", text: res.text } };
     }
     const scenarioCard = parseScenarioBriefCard(data.question);
+    let yappingDemoLimited = false;
+    if (scenarioCard?.id === "yapping") {
+      const { readYapingDemoQuota } = await import("./yaping-demo-limit.server");
+      const quota = await readYapingDemoQuota(context.userId);
+      if (!quota.unlimited && !quota.allowed) {
+        const lang = helpLang(data);
+        return {
+          ok: true,
+          intent: "help",
+          answer: {
+            kind: "text",
+            text: lang === "en" ? DEMO_YAPPING_LIMIT_MESSAGE_EN : DEMO_YAPPING_LIMIT_MESSAGE,
+          },
+        };
+      }
+      yappingDemoLimited = !quota.unlimited;
+    }
     if (!scenarioCard) {
       const acted = await resolveOkiAction(context.userId, data.question, data.context);
       if (acted) return acted;
@@ -547,6 +565,14 @@ async function answerHelpPaid(
         return { ok: true, intent: "help", answer: helpRetryAnswer(helpLang(data)) };
       }
       const text = humanizeRussianText(rewriteDirectionToNiche(mentionsProvider(raw) ? ASSISTANT_IDENTITY_RU : raw));
+      if (scenarioCard?.id === "yapping" && yappingDemoLimited) {
+        const { recordDemoYappingScenario } = await import("./yaping-demo-limit.server");
+        keepAlive(
+          recordDemoYappingScenario(context.userId, "oki-yapping").catch((e) =>
+            console.error("yaping demo usage record failed", e instanceof Error ? e.message : "error"),
+          ),
+        );
+      }
       return { ok: true, intent: "help", answer: { kind: "text", text: await withTask(context.userId, text) } };
     }
     try {

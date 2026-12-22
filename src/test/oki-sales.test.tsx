@@ -96,7 +96,7 @@ describe("мягкая продажа OKI: тексты", () => {
 
   it("разбор после интереса: честно про бесплатное и платное, с ценой и хуком, без выдуманного", () => {
     const text = salesDetails(ctx);
-    expect(text).toContain("Бесплатно: 5 подложек, база знаний и сценарии");
+    expect(text).toContain("Бесплатно: 5 подложек, 5 Яппингов и база знаний");
     expect(text.length).toBeLessThan(240);
     expect(text).toContain(OKI_PRICE);
     expect(text).toContain("4 990 ₽");
