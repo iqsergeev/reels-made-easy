@@ -1671,6 +1671,7 @@ export const ru = {
       "google-omni-flash": "Скорость и стиль",
       "happywan": "Длинные ролики до 45 с со звуком",
       "happywan-prime": "Быстрее, до 45 с и 4K",
+      "muse-video-2": "До 30 с со звуком и референсами",
       "kling-avatar": "Портрет спикера говорит под твоё аудио",
       "heygen-avatar": "Портрет спикера говорит твой текст",
     } as Record<string, string>,

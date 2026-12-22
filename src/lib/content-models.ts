@@ -56,6 +56,7 @@ export const CONTENT_MODELS: readonly ContentModel[] = [
   { id: "google-omni-flash", name: "Google Omni Flash", group: "video", slots: ["firstFrame", "imageRefs"], duration: { min: 4, max: 10, def: 6 }, aspects: ["9:16", "16:9"], videoQualities: ["720p"] },
   { id: "happywan", name: "HappyWan", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 2, max: 45, def: 6 }, videoQualities: ["480p", "720p", "1080p"] },
   { id: "happywan-prime", name: "HappyWan Prime", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 2, max: 45, def: 6 }, videoQualities: ["480p", "720p", "1080p", "4K"] },
+  { id: "muse-video-2", name: "Muse Video 2.0", group: "video", slots: ["firstFrame", "imageRefs", "videoRefs", "audioRefs"], duration: { min: 4, max: 30, def: 6 }, aspects: ["9:16", "16:9", "1:1", "4:3", "3:4", "21:9"], videoQualities: ["720p"] },
   { id: "kling-avatar", name: "Kling Avatar", group: "avatar", slots: ["speaker", "speech"] },
   { id: "heygen-avatar", name: "HeyGen Avatar", group: "avatar", slots: ["speaker", "speech"], later: true },
 ];
@@ -143,6 +144,7 @@ const VIDEO_PER_SEC: Record<string, number> = {
   "google-omni-flash": 12.8,
   "happywan": 16,
   "happywan-prime": 22.4,
+  "muse-video-2": 4.8,
 };
 const AVATAR_COST: Record<string, number> = { "kling-avatar": 32, "heygen-avatar": 32 };
 const VIDEO_QUALITY_MULT: Record<string, number> = { "480p": 0.5, "720p": 1, "1080p": 1.5, "4K": 3 };
@@ -158,7 +160,7 @@ export function estimateCost(model: ContentModel, s: GenerationSettings): number
   const perSec = VIDEO_PER_SEC[model.id] ?? 12;
   const isHappyWan = model.id === "happywan" || model.id === "happywan-prime";
   const qualityMult = isHappyWan ? (HAPPYWAN_QUALITY_MULT[s.videoQuality] ?? 1) : (VIDEO_QUALITY_MULT[s.videoQuality] ?? 1);
-  const sound = s.sound || model.id === "google-omni-flash" || isHappyWan ? 1 : 0.8;
+  const sound = s.sound || model.id === "google-omni-flash" || model.id === "muse-video-2" || isHappyWan ? 1 : 0.8;
   return Math.max(1, Math.round(perSec * s.duration * qualityMult * sound));
 }
 

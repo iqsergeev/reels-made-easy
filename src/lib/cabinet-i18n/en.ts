@@ -1677,6 +1677,7 @@ export const en: CabinetDict = {
       "google-omni-flash": "Speed and style",
       "happywan": "Long clips up to 45 s with audio",
       "happywan-prime": "Faster, up to 45 s and 4K",
+      "muse-video-2": "Up to 30 s with audio and references",
       "kling-avatar": "The speaker portrait talks to your audio",
       "heygen-avatar": "A speaker portrait speaks your script",
     } as Record<string, string>,
