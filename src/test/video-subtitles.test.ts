@@ -6,6 +6,7 @@ import { join } from "node:path";
 import {
   buildAssSubtitles,
   escapeAssText,
+  findActiveSubtitleCue,
   formatAssTime,
   formatTimecode,
   groupWordsIntoChunks,
@@ -106,6 +107,23 @@ describe("video-subtitles ASS generator", () => {
   });
 });
 
+describe("findActiveSubtitleCue", () => {
+  const segs: SubtitleSegment[] = [{ id: "s1", startSec: 1, endSec: 3, text: "Раз два три" }];
+  it("returns static first phrase before first segment", () => {
+    const cue = findActiveSubtitleCue(segs, 0);
+    expect(cue?.isStaticPreview).toBe(true);
+    expect(cue?.words.map((w) => w.word)).toEqual(["Раз", "два", "три"]);
+  });
+  it("tracks active word and reacts to edited text like the ASS generator", () => {
+    expect(findActiveSubtitleCue(segs, 1.05)?.activeWordIndex).toBe(0);
+    expect(findActiveSubtitleCue(segs, 2.9)?.activeWordIndex).toBe(2);
+    const edited = findActiveSubtitleCue([{ ...segs[0]!, text: "Раз два" }], 2.9);
+    expect(edited?.words).toHaveLength(2);
+    expect(edited?.activeWordIndex).toBe(1);
+    expect(findActiveSubtitleCue(segs, 5)).toBeNull();
+  });
+});
+
 describe("VideoStitchSubtitlesModal UI", () => {
   const sampleVideos: GeneratedItem[] = [
     {
@@ -180,10 +198,14 @@ describe("VideoStitchSubtitlesModal UI", () => {
     });
     expect(stitchMock).toHaveBeenCalledWith({ data: { contentIds: ["vid-2", "vid-1"] } });
 
+    expect(screen.getByTestId("video-stitch-live-subtitles")).toHaveTextContent("Привт");
+    expect(screen.getByTestId("video-stitch-style-preview-pill")).toHaveTextContent("ролик");
     fireEvent.change(screen.getByTestId("video-stitch-segment-0"), {
       target: { value: "Привет мир" },
     });
+    expect(screen.getByTestId("video-stitch-live-subtitles")).toHaveTextContent("Привет");
     fireEvent.click(screen.getByTestId("video-stitch-style-bold"));
+    expect(screen.getByTestId("video-stitch-live-subtitles")).toHaveAttribute("data-style", "bold");
     fireEvent.click(screen.getByTestId("video-stitch-render"));
 
     await waitFor(() => {

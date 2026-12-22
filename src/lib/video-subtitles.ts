@@ -324,3 +324,41 @@ export function buildAssSubtitles(
 
   return lines.join("\n") + "\n";
 }
+
+export type ActiveSubtitleCue = {
+  segmentId: string;
+  words: SubtitleWord[];
+  activeWordIndex: number;
+  /** true - видео ещё до первой фразы: показываем первую фразу как статичное превью стиля. */
+  isStaticPreview: boolean;
+};
+
+/**
+ * Активная фраза субтитров на момент currentTimeSec - с той же разбивкой на короткие куски
+ * и тем же перераспределением таймкодов, что и генератор .ass, чтобы превью совпадало с вшитым видео.
+ */
+export function findActiveSubtitleCue(
+  segments: readonly SubtitleSegment[],
+  currentTimeSec: number,
+  styleId: SubtitleStyleId = DEFAULT_SUBTITLE_STYLE,
+): ActiveSubtitleCue | null {
+  const cfg = styleConfigFor(styleId, 1920);
+  const t = Number.isFinite(currentTimeSec) && currentTimeSec > 0 ? currentTimeSec : 0;
+  const sorted = [...segments].filter((s) => s.text.trim().length > 0).sort((a, b) => a.startSec - b.startSec);
+  let first: ActiveSubtitleCue | null = null;
+  for (const seg of sorted) {
+    const chunks = groupWordsIntoChunks(redistributeSegmentWords(seg), cfg.maxWords, cfg.maxChars);
+    for (const chunk of chunks) {
+      if (!first && chunk.length) first = { segmentId: seg.id, words: chunk, activeWordIndex: 0, isStaticPreview: true };
+      const start = chunk[0]!.startSec;
+      const end = Math.max(start + 0.08, chunk[chunk.length - 1]!.endSec);
+      if (t >= start && t < end) {
+        let idx = 0;
+        for (let i = 0; i < chunk.length; i++) if (t >= chunk[i]!.startSec) idx = i;
+        return { segmentId: seg.id, words: chunk, activeWordIndex: idx, isStaticPreview: false };
+      }
+    }
+  }
+  if (first && sorted.length && t < sorted[0]!.startSec + 0.001) return first;
+  return null;
+}
