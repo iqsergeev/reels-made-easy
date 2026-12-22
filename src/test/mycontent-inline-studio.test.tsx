@@ -34,27 +34,25 @@ const mockItems: GeneratedItem[] = [
   },
 ];
 
-const listGeneratedContent = vi.fn(async () => ({ ok: true as const, items: mockItems, live: true }));
-const createGeneration = vi.fn(async (arg: { data: { model: string; prompt: string; aspect: string; params: Record<string, unknown> } }) => ({
+const listGeneratedContent = vi.fn(async () => ({
   ok: true as const,
-  stub: false,
-  item: {
-    id: "gen-new-1",
-    kind: arg.data.model === "kling-avatar" ? ("avatar" as const) : arg.data.model.startsWith("nano") || arg.data.model.startsWith("gpt") ? ("image" as const) : ("video" as const),
-    model: arg.data.model,
-    prompt: arg.data.prompt,
-    params: arg.data.params,
-    status: "processing" as const,
-    url: null,
-    live: true,
-    aspect: arg.data.aspect,
-    hidden: false,
-    createdAt: "2026-12-22T10:00:00Z",
-  },
-  items: [
-    {
+  items: mockItems,
+  live: true,
+}));
+const createGeneration = vi.fn(
+  async (arg: {
+    data: { model: string; prompt: string; aspect: string; params: Record<string, unknown> };
+  }) => ({
+    ok: true as const,
+    stub: false,
+    item: {
       id: "gen-new-1",
-      kind: arg.data.model === "kling-avatar" ? ("avatar" as const) : arg.data.model.startsWith("nano") || arg.data.model.startsWith("gpt") ? ("image" as const) : ("video" as const),
+      kind:
+        arg.data.model === "kling-avatar"
+          ? ("avatar" as const)
+          : arg.data.model.startsWith("nano") || arg.data.model.startsWith("gpt")
+            ? ("image" as const)
+            : ("video" as const),
       model: arg.data.model,
       prompt: arg.data.prompt,
       params: arg.data.params,
@@ -65,15 +63,37 @@ const createGeneration = vi.fn(async (arg: { data: { model: string; prompt: stri
       hidden: false,
       createdAt: "2026-12-22T10:00:00Z",
     },
-  ],
-}));
+    items: [
+      {
+        id: "gen-new-1",
+        kind:
+          arg.data.model === "kling-avatar"
+            ? ("avatar" as const)
+            : arg.data.model.startsWith("nano") || arg.data.model.startsWith("gpt")
+              ? ("image" as const)
+              : ("video" as const),
+        model: arg.data.model,
+        prompt: arg.data.prompt,
+        params: arg.data.params,
+        status: "processing" as const,
+        url: null,
+        live: true,
+        aspect: arg.data.aspect,
+        hidden: false,
+        createdAt: "2026-12-22T10:00:00Z",
+      },
+    ],
+  }),
+);
 const setGeneratedHidden = vi.fn(async () => ({ ok: true as const }));
 const scheduleGeneratedContent = vi.fn(async () => ({ ok: true as const, scheduledFor: null }));
 const uploadChatAttachment = vi.fn(async (file: File) => ({ path: `u1/${file.name}` }));
 
 vi.mock("@/lib/content.functions", () => ({
   listGeneratedContent: () => listGeneratedContent(),
-  createGeneration: (arg: { data: { model: string; prompt: string; aspect: string; params: Record<string, unknown> } }) => createGeneration(arg),
+  createGeneration: (arg: {
+    data: { model: string; prompt: string; aspect: string; params: Record<string, unknown> };
+  }) => createGeneration(arg),
   setGeneratedHidden: () => setGeneratedHidden(),
   scheduleGeneratedContent: () => scheduleGeneratedContent(),
   updateCarousel: vi.fn(),
@@ -81,8 +101,13 @@ vi.mock("@/lib/content.functions", () => ({
   carouselBackgroundStatus: vi.fn(),
 }));
 
-const writeContentPrompt = vi.fn(async (_a: unknown) => ({ ok: true as const, prompt: "Готовый промпт от OKI" }));
-vi.mock("@/lib/content-prompt.functions", () => ({ writeContentPrompt: (a: unknown) => writeContentPrompt(a) }));
+const writeContentPrompt = vi.fn(async (_a: unknown) => ({
+  ok: true as const,
+  prompt: "Готовый промпт от OKI",
+}));
+vi.mock("@/lib/content-prompt.functions", () => ({
+  writeContentPrompt: (a: unknown) => writeContentPrompt(a),
+}));
 
 vi.mock("@/lib/chat-attachments", () => ({
   uploadChatAttachment: (file: File) => uploadChatAttachment(file),
@@ -101,7 +126,14 @@ vi.mock("@/lib/generated-cache", () => ({
 const wrap = () =>
   render(
     <LangProvider initialLang="ru" initialSource="saved">
-      <MyContent onOpenMediaplan={() => undefined} items={[]} nowMs={Date.parse("2026-12-22T11:00:00Z")} views={new Map()} reelCard={() => null} onOpenDay={() => undefined} />
+      <MyContent
+        onOpenMediaplan={() => undefined}
+        items={[]}
+        nowMs={Date.parse("2026-12-22T11:00:00Z")}
+        views={new Map()}
+        reelCard={() => null}
+        onOpenDay={() => undefined}
+      />
     </LangProvider>,
   );
 
@@ -123,8 +155,14 @@ describe("«Мой контент»: встроенная нижняя плаш�
     // Живая кнопка OKI: подставляет промпт в поле ввода
     fireEvent.change(screen.getByTestId("content-prompt"), { target: { value: "кофе" } });
     fireEvent.click(screen.getByTestId("content-oki-write"));
-    await waitFor(() => expect((screen.getByTestId("content-prompt") as HTMLTextAreaElement).value).toBe("Готовый промпт от OKI"));
-    expect(writeContentPrompt).toHaveBeenCalledWith({ data: { model: "muse-video-2", draft: "кофе", aspect: "9:16" } });
+    await waitFor(() =>
+      expect((screen.getByTestId("content-prompt") as HTMLTextAreaElement).value).toBe(
+        "Готовый промпт от OKI",
+      ),
+    );
+    expect(writeContentPrompt).toHaveBeenCalledWith({
+      data: { model: "muse-video-2", draft: "кофе", aspect: "9:16" },
+    });
     fireEvent.change(screen.getByTestId("content-prompt"), { target: { value: "" } });
     // Стекло на плашке, без второй строки фильтров, без «Готово к выходу» и «Медиаплан»
     expect(screen.getByTestId("content-panel-glass").className).toMatch(/backdrop-blur-xl/);
@@ -141,7 +179,9 @@ describe("«Мой контент»: встроенная нижняя плаш�
     const modelTabs = screen.getByTestId("content-model-tabs");
     expect(modelTabs.className).toContain("grid-cols-2");
     expect(modelTabs.className).not.toContain("grid-cols-3");
-    const tabNames = Array.from(modelTabs.querySelectorAll('[role="tab"]')).map((el) => el.textContent);
+    const tabNames = Array.from(modelTabs.querySelectorAll('[role="tab"]')).map(
+      (el) => el.textContent,
+    );
     expect(tabNames).toEqual(["Видео", "Картинка"]);
     expect(screen.queryByRole("tab", { name: "Аватар" })).toBeNull();
     const modelTabVideo = screen.getByRole("tab", { name: "Видео" });
@@ -166,7 +206,6 @@ describe("«Мой контент»: встроенная нижняя плаш�
     expect(screen.queryByTestId("content-slot-lastFrame")).toBeNull();
     expect(screen.queryByTestId("content-slot-audioRefs")).toBeNull();
     expect(screen.getByTestId("content-cost").textContent).toContain("77");
-
   });
 
   it("подставляет референс с карточки («Использовать как референс») и из галереи, и запускает генерацию прямо в сетку", async () => {
@@ -176,21 +215,29 @@ describe("«Мой контент»: встроенная нижняя плаш�
 
     // На карточках есть компактный бейдж модели и качества внизу слева
     const badges = screen.getAllByTestId("content-card-model-badge").map((el) => el.textContent);
-    expect(badges).toEqual(expect.arrayContaining(["Nano Banana Pro 2K", "Seedance 2.0 Fast 720p"]));
+    expect(badges).toEqual(
+      expect.arrayContaining(["Nano Banana Pro 2K", "Seedance 2.0 Fast 720p"]),
+    );
 
     // Вверху слева на карточке 3 hover-кнопки в порядке: Скрыть, Скачать, Взять как референс
     const firstActions = screen.getAllByTestId("content-card-actions")[0]!;
-    const actionLabels = Array.from(firstActions.children).map((el) => el.getAttribute("aria-label"));
+    const actionLabels = Array.from(firstActions.children).map((el) =>
+      el.getAttribute("aria-label"),
+    );
     expect(actionLabels).toEqual(["Скрыть", "Скачать", "Взять как референс", "Удалить"]);
 
     // «Использовать как референс» на видео-карточке заполняет videoRefs в активной видео-модели Muse Video 2.0
     const useRefButtons = screen.getAllByTestId("content-card-use-ref");
     fireEvent.click(useRefButtons[1]!);
-    await waitFor(() => expect(screen.getByTestId("content-model").textContent).toContain("Muse Video 2.0"));
+    await waitFor(() =>
+      expect(screen.getByTestId("content-model").textContent).toContain("Muse Video 2.0"),
+    );
     expect(screen.queryByTestId("content-slot-videoRefs")).toBeNull(); // слот заполнен чипом референса
 
     // Вводим промпт и запускаем генерацию
-    fireEvent.change(screen.getByTestId("content-prompt"), { target: { value: "Ночной проспект под дождём" } });
+    fireEvent.change(screen.getByTestId("content-prompt"), {
+      target: { value: "Ночной проспект под дождём" },
+    });
     fireEvent.click(screen.getByTestId("content-generate"));
 
     await waitFor(() => expect(createGeneration).toHaveBeenCalledTimes(1));
@@ -233,7 +280,9 @@ describe("«Мой контент»: встроенная нижняя плаш�
 
     // Слот refs теперь заполнен
     expect(screen.queryByTestId("content-slot-refs")).toBeNull();
-    fireEvent.change(screen.getByTestId("content-prompt"), { target: { value: "Обложка для Reels" } });
+    fireEvent.change(screen.getByTestId("content-prompt"), {
+      target: { value: "Обложка для Reels" },
+    });
     fireEvent.click(screen.getByTestId("content-generate"));
 
     await waitFor(() => expect(createGeneration).toHaveBeenCalledTimes(1));
@@ -255,8 +304,45 @@ describe("«Мой контент»: встроенная нижняя плаш�
       "src/components/cabinet/MyContent.tsx",
     ]) {
       const src = readFileSync(file, "utf8");
-      expect(src, file).not.toMatch(/\b(?:bg|text|border|ring|from|to|via)-(?:emerald|green|lime|teal|sky|blue|indigo|violet|purple|fuchsia|yellow|amber|peach)\b/);
+      expect(src, file).not.toMatch(
+        /\b(?:bg|text|border|ring|from|to|via)-(?:emerald|green|lime|teal|sky|blue|indigo|violet|purple|fuchsia|yellow|amber|peach)\b/,
+      );
       expect(src, file).not.toMatch(/Virale|ChatPlace|Kie\.ai|Zernio/i);
+    }
+  });
+});
+
+describe("«Мой контент»: очевидная кнопка раскрытия панели", () => {
+  it("подписывает кнопку «Референсы и настройки» / «Свернуть» и переключает её", async () => {
+    const orig = window.matchMedia;
+    window.matchMedia = ((q: string) => ({
+      matches: true,
+      media: q,
+      onchange: null,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      wrap();
+      await screen.findAllByTestId("content-card");
+      const toggle = screen.getByTestId("content-panel-toggle");
+      const label = () => screen.getByTestId("content-panel-toggle-label").textContent;
+      const expectFor = (expanded: boolean) =>
+        expect(label()).toBe(expanded ? "Свернуть" : "Референсы и настройки");
+      expect(toggle.className).not.toMatch(/2E2E2E|green|emerald|purple|violet|yellow|blue/i);
+      const first = toggle.getAttribute("aria-expanded") === "true";
+      expectFor(first);
+      fireEvent.click(toggle);
+      expect(toggle.getAttribute("aria-expanded")).toBe(String(!first));
+      expectFor(!first);
+      fireEvent.click(toggle);
+      expectFor(first);
+      expect(first).toBe(false);
+    } finally {
+      window.matchMedia = orig;
     }
   });
 });

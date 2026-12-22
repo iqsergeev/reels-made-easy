@@ -931,18 +931,21 @@ export function ContentGenerationPanel({
             {c.dropFilesHint}
           </div>
         )}
-        <button
-          type="button"
-          onClick={toggleCollapsed}
-          aria-expanded={!collapsed}
-          aria-label={collapsed ? c.panelExpand : c.panelCollapse}
-          className="mx-auto hidden h-6 w-full cursor-pointer items-center justify-center gap-1.5 text-white/50 max-lg:flex"
-          data-testid="content-panel-toggle"
-        >
-          <span className="h-1 w-9 rounded-full bg-white/25" aria-hidden="true" />
-          {collapsed ? <ChevronUp className="size-4" aria-hidden="true" /> : <ChevronDown className="size-4" aria-hidden="true" />}
-          {collapsed && refCount > 0 ? <span className="text-[11px] font-semibold text-white/70">{refCount}</span> : null}
-        </button>
+        <div className="hidden justify-center pb-1.5 max-lg:flex">
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? c.panelExpand : c.panelCollapse}
+            className="inline-flex min-h-9 max-w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border border-white/15 bg-white/[0.08] px-4 py-1.5 text-[13px] font-semibold text-white/90 transition-colors hover:bg-white/[0.14] active:bg-white/[0.18]"
+            data-testid="content-panel-toggle"
+          >
+            {collapsed ? <ChevronUp className="size-4 shrink-0" aria-hidden="true" /> : <ChevronDown className="size-4 shrink-0" aria-hidden="true" />}
+            <span className="truncate" data-testid="content-panel-toggle-label">
+              {collapsed ? (refCount > 0 ? c.panelToggleWithRefs.replace("{count}", String(refCount)) : c.panelToggleExpand) : c.panelToggleCollapse}
+            </span>
+          </button>
+        </div>
 
         {/* Телефон: эта часть сворачивается (0fr) и прячется от касаний и фокуса; на компьютере всегда на виду. */}
         <div

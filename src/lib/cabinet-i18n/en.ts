@@ -1798,6 +1798,9 @@ export const en: CabinetDict = {
     panelAria: "Generation",
     panelExpand: "Expand the generation panel",
     panelCollapse: "Collapse the generation panel",
+    panelToggleExpand: "References & settings",
+    panelToggleWithRefs: "References ({count}) & settings",
+    panelToggleCollapse: "Collapse",
     studio: {
       emptyTitle: "What shall we draw?",
       emptyLead: "Describe the idea - I'll send a card with the model, format and price, and you tap «Create».",
