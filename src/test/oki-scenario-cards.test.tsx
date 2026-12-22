@@ -116,42 +116,19 @@ describe("Карточки-сценарии нового чата OKI", () => {
     fireEvent.click(screen.getByTestId("oki-scenario-tab-video"));
     expect(screen.getByTestId("oki-scenario-grid").querySelectorAll("button")).toHaveLength(5);
 
-    // Клик по карточке «Видео с подложкой» сразу отправляет стартовый запрос и открывает вопрос 1 из 4
+    // Клик по карточке «Видео с подложкой» сразу открывает Шаг 1 (загрузка подложек) БЕЗ 4-вопросного брифа
     fireEvent.click(screen.getByTestId("oki-scenario-card-backing-video"));
     expect(screen.getByTestId("oki-turn-scenario-badge")).toHaveTextContent("Сценарий · Видео с подложкой");
-    expect(screen.getByText("Собери видео с подложкой и хуком для Reels")).toBeVisible();
-    expect(screen.getByTestId("oki-scenario-flow")).toBeVisible();
-    expect(screen.getByTestId("oki-scenario-progress")).toHaveTextContent("Вопрос 1 из 4");
+    expect(screen.getByTestId("oki-overlay-funnel-step-1")).toBeVisible();
+    expect(screen.getByTestId("overlay-funnel-dropzone")).toBeVisible();
+    expect(screen.queryByTestId("oki-scenario-flow")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Вопрос 1 из 4/i)).not.toBeInTheDocument();
     expect(screen.queryByTestId("oki-next-steps")).not.toBeInTheDocument();
-
-    // Проходим 4 шага: вариант -> свой вариант -> пропуск -> вариант
-    fireEvent.click(screen.getByTestId("oki-scenario-option-pain"));
-    expect(screen.getByTestId("oki-scenario-progress")).toHaveTextContent("Вопрос 2 из 4");
-
-    fireEvent.click(screen.getByTestId("oki-scenario-custom-toggle"));
-    fireEvent.change(screen.getByTestId("oki-scenario-custom-input"), { target: { value: "Ночная улица в дождь" } });
-    fireEvent.click(screen.getByTestId("oki-scenario-custom-save"));
-    expect(screen.getByTestId("oki-scenario-progress")).toHaveTextContent("Вопрос 3 из 4");
-
-    fireEvent.click(screen.getByTestId("oki-scenario-skip"));
-    expect(screen.getByTestId("oki-scenario-progress")).toHaveTextContent("Вопрос 4 из 4");
-
-    fireEvent.click(screen.getByTestId("oki-scenario-option-keyword"));
-    expect(screen.getByTestId("oki-scenario-review")).toBeVisible();
-    expect(screen.getByText("Ночная улица в дождь")).toBeVisible();
 
     // Поле ввода в активном чате компактнее (max-w-[600px], не 760px)
     const composerInner = screen.getByTestId("assistant-composer-inner");
     expect(composerInner.className).toContain("max-w-[600px]");
     expect(composerInner.className).not.toContain("max-w-[760px]");
-
-    // Отправляем собранные ответы в OKI
-    fireEvent.click(screen.getByTestId("oki-scenario-submit"));
-    expect(screen.queryByTestId("oki-scenario-flow")).not.toBeInTheDocument();
-
-    // После ответа OKI на завершённый сценарий лишние кнопки-подсказки не появляются
-    await waitFor(() => expect(screen.getByText("Принял, готовлю результат.")).toBeVisible());
-    expect(screen.queryByTestId("oki-next-steps")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Сделать ещё вариант" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Сделать карусель" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Подключить аккаунт" })).not.toBeInTheDocument();

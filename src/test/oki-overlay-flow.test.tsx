@@ -31,7 +31,7 @@ vi.mock("@/lib/overlays.functions", () => ({
   setOverlayAutopilot: vi.fn(),
 }));
 vi.mock("@/lib/podlozhka-project.functions", () => ({
-  startPodlozhkaFromChat: vi.fn(),
+  startPodlozhkaFromChat: vi.fn(), startPodlozhkaFromOverlay: vi.fn(),
   setPodlozhkaMode: vi.fn(),
   generatePodlozhkaCaption: vi.fn(),
 }));

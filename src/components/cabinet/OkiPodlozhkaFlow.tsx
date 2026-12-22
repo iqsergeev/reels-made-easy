@@ -18,7 +18,7 @@ import {
   type HookMode,
   type WorkshopDraftFocus,
 } from "@/lib/podlozhka-project";
-import { generatePodlozhkaCaption, setPodlozhkaMode, startPodlozhkaFromChat, type PodlozhkaResult } from "@/lib/podlozhka-project.functions";
+import { generatePodlozhkaCaption, setPodlozhkaMode, startPodlozhkaFromChat, startPodlozhkaFromOverlay, type PodlozhkaResult } from "@/lib/podlozhka-project.functions";
 import { generatePodlozhkaHooks } from "@/lib/oki-overlay-hooks.functions";
 import { composeOverlayHookText, OVERLAY_EXTRA_TEXT_MAX, sanitizeOverlayExtraText, sanitizeOverlayHeadline } from "@/lib/oki-overlay-hooks";
 import { fallbackPodlozhkaCaption } from "@/lib/podlozhka-caption";
@@ -41,7 +41,7 @@ import type { OverlayUpsellStatus } from "@/lib/overlays.server";
 
 type OpenDraft = (draft: Omit<WorkshopDraftFocus, "accountId">) => void;
 
-export type PodlozhkaVideo = { name: string; url: string | null };
+export type PodlozhkaVideo = { name: string; url: string | null; directVideoUrl?: string | null | undefined };
 
 /** Сеть флоу: по умолчанию серверные функции, в тестах и на макете - подмена. */
 export type PodlozhkaApi = {
@@ -72,6 +72,7 @@ export type PodlozhkaApi = {
 
 function useDefaultApi(): PodlozhkaApi {
   const start = useServerFn(startPodlozhkaFromChat);
+  const startFromOverlay = useServerFn(startPodlozhkaFromOverlay);
   const setMode = useServerFn(setPodlozhkaMode);
   const update = useServerFn(updateWorkshopDraft);
   const build = useServerFn(buildWorkshopDrafts);
@@ -891,8 +892,10 @@ export function OkiPodlozhkaFlow({
       setVideoUrl(resolvedUrlsByVideo.current[key] ?? null);
     } else {
       setVideoUrl(null);
-      void apiRef.current
-        .resolveUrl(target.url)
+      const resolvePromise = target.directVideoUrl
+        ? Promise.resolve(target.directVideoUrl)
+        : apiRef.current.resolveUrl(target.url);
+      void resolvePromise
         .then((resolved) => {
           resolvedUrlsByVideo.current[key] = resolved;
           if (activeVideoKeyRef.current === key) setVideoUrl(resolved);
@@ -913,7 +916,9 @@ export function OkiPodlozhkaFlow({
     if (startedKeys.current.has(key)) return;
     const chatPath = target.url?.startsWith(STORAGE_REF_PREFIX)
       ? target.url.slice(STORAGE_REF_PREFIX.length)
-      : "";
+      : target.url?.startsWith("overlay://")
+        ? target.url
+        : "";
     if (!chatPath) {
       setError("Не получилось взять видео. Загрузи его ещё раз через «+».");
       return;
