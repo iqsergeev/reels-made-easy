@@ -16,8 +16,6 @@ import {
   Pause,
   Play,
   RotateCcw,
-  Video,
-  VideoOff,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -41,12 +39,7 @@ const copy = {
     reset: "С начала",
     speed: "Темп, слов в минуту",
     size: "Размер текста",
-    cameraOn: "Показать себя",
-    cameraOff: "Выключить камеру",
-    cameraPending: "Жду разрешения камеры…",
-    cameraNotAvailable: "Камера недоступна. Продолжай читать без неё.",
     cameraPreview: "Предпросмотр с фронтальной камеры",
-    privacy: "Камера только для предпросмотра. Видео и звук не записываются и не отправляются.",
     mirror: "Зеркало",
   },
   en: {
@@ -60,12 +53,7 @@ const copy = {
     reset: "Restart",
     speed: "Speed, words per minute",
     size: "Text size",
-    cameraOn: "Show camera preview",
-    cameraOff: "Turn off camera",
-    cameraPending: "Waiting for camera permission…",
-    cameraNotAvailable: "Camera unavailable. You can still read the script.",
     cameraPreview: "Front camera preview",
-    privacy: "Preview only. Video and audio are not recorded or sent anywhere.",
     mirror: "Mirror",
   },
 } as const;
@@ -73,7 +61,6 @@ const copy = {
 export default function SpeechReader({
   script,
   lang,
-  cameraEnabled = true,
   recording,
 }: {
   script: string;
@@ -89,11 +76,8 @@ export default function SpeechReader({
   const [playing, setPlaying] = useState(false);
   const [wpm, setWpm] = useState(DEFAULT_READING_SPEED);
   const [size, setSize] = useState(28);
-  const [camera, setCamera] = useState<"off" | "waiting" | "on" | "error">("off");
 
   const videoRef = useRef<HTMLVideoElement>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const requestRef = useRef(0);
   const current = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const progressBarRef = useRef<HTMLDivElement>(null);
@@ -111,8 +95,8 @@ export default function SpeechReader({
   sizeRef.current = size;
 
   const isRecording = recording?.active;
-  const recordingStream = recording?.stream;
-  const cameraVisible = camera === "on" || Boolean(recordingStream);
+  const recordingStream = recording?.stream ?? null;
+  const cameraVisible = Boolean(recordingStream);
 
   const measureCues = useCallback(() => {
     const offsets: number[] = [];
@@ -260,19 +244,10 @@ export default function SpeechReader({
     };
   }, [playing, wpm, cues, length, measureCues, applyVisualPosition, flushProgress, setProgressImmediate]);
 
-  const stopCamera = useCallback(() => {
-    requestRef.current += 1;
-    streamRef.current?.getTracks().forEach((track) => track.stop());
-    streamRef.current = null;
-    if (videoRef.current) videoRef.current.srcObject = null;
-  }, []);
-
   useEffect(() => {
     function hide() {
       flushProgress();
       setPlaying(false);
-      stopCamera();
-      setCamera("off");
     }
     function onVisibilityChange() {
       if (document.hidden) hide();
@@ -282,33 +257,17 @@ export default function SpeechReader({
     return () => {
       window.removeEventListener("pagehide", hide);
       document.removeEventListener("visibilitychange", onVisibilityChange);
-      stopCamera();
     };
-  }, [flushProgress, stopCamera]);
+  }, [flushProgress]);
 
   useEffect(() => {
-    if (videoRef.current) videoRef.current.srcObject = recordingStream ?? streamRef.current;
-  }, [camera, recordingStream]);
-
-  async function startCamera() {
-    const request = ++requestRef.current;
-    setCamera("waiting");
-    try {
-      if (!navigator.mediaDevices?.getUserMedia) throw new Error("camera unavailable");
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "user" },
-        audio: false,
-      });
-      if (request !== requestRef.current) {
-        stream.getTracks().forEach((track) => track.stop());
-        return;
-      }
-      streamRef.current = stream;
-      setCamera("on");
-    } catch {
-      if (request === requestRef.current) setCamera("error");
+    const el = videoRef.current;
+    if (!el) return;
+    el.srcObject = recordingStream;
+    if (recordingStream) {
+      void el.play?.()?.catch?.(() => {});
     }
-  }
+  }, [recordingStream]);
 
   const jump = (to: number) => {
     lastFrameRef.current = null;
@@ -424,7 +383,6 @@ export default function SpeechReader({
             ref={trackRef}
             data-testid="speech-track"
             className="mx-auto flex w-full max-w-[52ch] flex-col gap-5 px-6 pt-[76px] pb-[260px] text-center will-change-transform [-webkit-text-size-adjust:100%] [text-size-adjust:100%] sm:px-8 sm:pt-[96px] sm:pb-[320px]"
-            
           >
             {cues.map((item, i) => (
               <p
@@ -450,7 +408,7 @@ export default function SpeechReader({
         </div>
 
         <div className="absolute inset-x-0 bottom-0 z-20 h-1 bg-white/10">
-          <div ref={progressBarRef} className="h-full bg-peach"  />
+          <div ref={progressBarRef} className="h-full bg-peach" />
         </div>
       </div>
 
@@ -545,42 +503,17 @@ export default function SpeechReader({
         </label>
       </div>
 
-      {cameraEnabled && (
-        <>
-          <div className="flex flex-wrap justify-center gap-2">
-            <Button
-              type="button"
-              variant={mirrored ? "secondary" : "outline"}
-              className="h-11 flex-1 rounded-full px-3"
-              aria-pressed={mirrored}
-              onClick={() => setMirrored(!mirrored)}
-            >
-              <FlipHorizontal aria-hidden /> {t.mirror}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className="h-11 flex-1 rounded-full px-3"
-              disabled={camera === "waiting"}
-              onClick={() => {
-                if (camera === "on") {
-                  stopCamera();
-                  setCamera("off");
-                } else void startCamera();
-              }}
-            >
-              {camera === "on" ? <VideoOff aria-hidden /> : <Video aria-hidden />}
-              {camera === "on" ? t.cameraOff : camera === "waiting" ? t.cameraPending : t.cameraOn}
-            </Button>
-          </div>
-          {camera === "error" && (
-            <p role="status" className="text-sm">
-              {t.cameraNotAvailable}
-            </p>
-          )}
-          <p className="text-xs leading-relaxed text-muted-foreground">{t.privacy}</p>
-        </>
-      )}
+      <div className="flex justify-center">
+        <Button
+          type="button"
+          variant={mirrored ? "secondary" : "outline"}
+          className="h-11 rounded-full px-5"
+          aria-pressed={mirrored}
+          onClick={() => setMirrored(!mirrored)}
+        >
+          <FlipHorizontal aria-hidden /> {t.mirror}
+        </Button>
+      </div>
     </section>
   );
 }

@@ -4,7 +4,7 @@ import { YAPPING_RECORDING_MAX_BYTES } from "@/lib/yapping-recording-client";
 export const YAPPING_RECORDING_MAX_SECONDS = 180;
 
 type Phase = "idle" | "permission" | "starting" | "recording" | "finishing" | "error";
-type ErrorCode = "unsupported" | "permission" | "failed" | "empty" | "front";
+type ErrorCode = "unsupported" | "permission" | "notfound" | "failed" | "empty" | "front";
 type Session = {
   stream: MediaStream;
   recorder: MediaRecorder;
@@ -17,18 +17,73 @@ type Session = {
 };
 
 const MIME_TYPES = [
+  "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
   "video/mp4;codecs=avc1.42E01F,mp4a.40.2",
-  "video/webm;codecs=vp8,opus",
-  "video/webm;codecs=vp9,opus",
   "video/mp4",
+  "video/webm;codecs=vp9,opus",
+  "video/webm;codecs=vp8,opus",
   "video/webm",
 ];
 const MIME = /^video\/(mp4|webm)(?:;.*)?$/i;
+const PERMISSION_ERRORS = new Set(["NotAllowedError", "SecurityError", "PermissionDeniedError"]);
+const NOT_FOUND_ERRORS = new Set(["NotFoundError", "DevicesNotFoundError"]);
+
 const stopTracks = (stream: MediaStream) => stream.getTracks().forEach((track) => track.stop());
 function stopSessionTracks(session: Session) {
   if (session.tracksStopped) return;
   session.tracksStopped = true;
   stopTracks(session.stream);
+}
+
+function getErrorName(err: unknown): string {
+  return err && typeof err === "object" && "name" in err ? String((err as { name: unknown }).name) : "";
+}
+
+async function requestCameraAndMic(): Promise<MediaStream> {
+  try {
+    return await navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode: { ideal: "user" },
+        width: { ideal: 1080 },
+        height: { ideal: 1920 },
+        frameRate: { ideal: 30, max: 30 },
+      },
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      },
+    });
+  } catch (err) {
+    const name = getErrorName(err);
+    if (PERMISSION_ERRORS.has(name) || NOT_FOUND_ERRORS.has(name)) {
+      throw err;
+    }
+    return await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+  }
+}
+
+function createMediaRecorder(stream: MediaStream): MediaRecorder {
+  const supported = MIME_TYPES.filter((mime) => MediaRecorder.isTypeSupported?.(mime));
+  for (const mime of [...supported, undefined]) {
+    try {
+      return new MediaRecorder(stream, {
+        ...(mime ? { mimeType: mime } : {}),
+        videoBitsPerSecond: 1_800_000,
+        audioBitsPerSecond: 80_000,
+      });
+    } catch {
+      /* A browser may advertise a format unavailable for this stream. */
+    }
+  }
+  for (const mime of supported) {
+    try {
+      return new MediaRecorder(stream, { mimeType: mime });
+    } catch {
+      /* Try without explicit bitrates. */
+    }
+  }
+  return new MediaRecorder(stream);
 }
 
 export function useYappingRecorder(onComplete: (blob: Blob, autoSave: boolean) => void) {
@@ -84,10 +139,7 @@ export function useYappingRecorder(onComplete: (blob: Blob, autoSave: boolean) =
     setPhase("permission");
     let captured: MediaStream | undefined;
     try {
-      captured = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: "user" }, width: { ideal: 720 }, height: { ideal: 1280 }, frameRate: { ideal: 30, max: 30 } },
-        audio: true,
-      });
+      captured = await requestCameraAndMic();
       if (requestRef.current !== request) {
         stopTracks(captured);
         return;
@@ -103,20 +155,7 @@ export function useYappingRecorder(onComplete: (blob: Blob, autoSave: boolean) =
         setPhase("error");
         return;
       }
-      const supported = MIME_TYPES.filter((mime) => MediaRecorder.isTypeSupported?.(mime));
-      let recorder: MediaRecorder | undefined;
-      for (const mime of [...supported, undefined]) {
-        try {
-          recorder = new MediaRecorder(captured, {
-            ...(mime ? { mimeType: mime } : {}),
-            videoBitsPerSecond: 1_800_000,
-            audioBitsPerSecond: 80_000,
-          });
-          break;
-        } catch { /* A browser may advertise a format unavailable for this stream. */ }
-      }
-      if (!recorder) throw new Error("recorder-unavailable");
-      const selectedRecorder = recorder;
+      const selectedRecorder = createMediaRecorder(captured);
       const session: Session = { stream: captured, recorder: selectedRecorder, chunks: [], bytes: 0, startedAt: 0, autoSave: false, tracksStopped: false };
       sessionRef.current = session;
       requestRef.current = null;
@@ -143,20 +182,21 @@ export function useYappingRecorder(onComplete: (blob: Blob, autoSave: boolean) =
         if (sessionRef.current !== session || !event.data.size) return;
         session.bytes += event.data.size;
         session.chunks.push(event.data);
-        // Leave a margin for the final emitted chunk. Oversized video stays locally downloadable.
-        if (session.bytes >= YAPPING_RECORDING_MAX_BYTES * 0.9) stop(false);
+        if (session.bytes > YAPPING_RECORDING_MAX_BYTES) stop(false);
       });
       selectedRecorder.addEventListener("error", fail);
       selectedRecorder.addEventListener("stop", () => {
         if (sessionRef.current !== session) return;
         release(session);
         setStream(null);
-        const mime = [selectedRecorder.mimeType, ...session.chunks.map((chunk) => chunk.type)].find((type) => MIME.test(type));
-        if (!mime || !session.bytes) {
+        if (!session.bytes) {
           setError("empty");
           setPhase("error");
           return;
         }
+        const mime =
+          [selectedRecorder.mimeType, ...session.chunks.map((chunk) => chunk.type)].find((type) => MIME.test(type)) ??
+          "video/mp4";
         setPhase("idle");
         const blob = new Blob(session.chunks, { type: mime.toLowerCase().startsWith("video/mp4") ? "video/mp4" : "video/webm" });
         onCompleteRef.current(blob, session.autoSave && blob.size <= YAPPING_RECORDING_MAX_BYTES);
@@ -171,8 +211,10 @@ export function useYappingRecorder(onComplete: (blob: Blob, autoSave: boolean) =
       if (captured) stopTracks(captured);
       if (requestRef.current !== request) return;
       requestRef.current = null;
-      const name = err && typeof err === "object" && "name" in err ? String(err.name) : "";
-      setError(["NotAllowedError", "SecurityError", "PermissionDeniedError"].includes(name) ? "permission" : "failed");
+      const name = getErrorName(err);
+      if (PERMISSION_ERRORS.has(name)) setError("permission");
+      else if (NOT_FOUND_ERRORS.has(name)) setError("notfound");
+      else setError("failed");
       setPhase("error");
     }
   }, [release, stop]);

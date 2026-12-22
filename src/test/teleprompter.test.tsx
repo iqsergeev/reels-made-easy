@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Teleprompter } from "@/components/cabinet/Teleprompter";
 import { LangProvider } from "@/lib/i18n";
@@ -10,9 +10,57 @@ import {
   speechSeconds,
 } from "@/lib/teleprompter";
 import { ScenarioReaderButton } from "@/components/cabinet/ScenarioReaderButton";
+
+vi.mock("@/lib/yapping-recording-client", () => ({
+  YAPPING_RECORDING_MAX_BYTES: 40 * 1024 * 1024,
+  saveYappingRecording: vi.fn(async () => ({ id: "saved-from-teleprompter" })),
+}));
+
 const example = "Чашки из глины часто трескаются.\nДай глине высохнуть постепенно.";
 
 const originalDevices = Object.getOwnPropertyDescriptor(navigator, "mediaDevices");
+
+function makeStream() {
+  const camera = Object.assign(new EventTarget(), { stop: vi.fn() });
+  const mic = Object.assign(new EventTarget(), { stop: vi.fn() });
+  return {
+    camera,
+    mic,
+    stream: {
+      getVideoTracks: () => [camera],
+      getAudioTracks: () => [mic],
+      getTracks: () => [camera, mic],
+    },
+  };
+}
+
+class FakeRecorder extends EventTarget {
+  static latest: FakeRecorder;
+  static isTypeSupported(type: string) {
+    return type === "video/webm;codecs=vp8,opus";
+  }
+  state = "inactive";
+  mimeType: string;
+  constructor(_stream: MediaStream, opts?: MediaRecorderOptions) {
+    super();
+    this.mimeType = opts?.mimeType ?? "video/webm";
+    FakeRecorder.latest = this;
+  }
+  start() {
+    this.state = "recording";
+  }
+  confirmStart() {
+    this.dispatchEvent(new Event("start"));
+  }
+  stop() {
+    this.state = "inactive";
+    const event = Object.assign(new Event("dataavailable"), {
+      data: new Blob(["teleprompter-video"], { type: "video/webm" }),
+    });
+    this.dispatchEvent(event);
+    this.dispatchEvent(new Event("stop"));
+  }
+}
 
 function setup() {
   render(
@@ -33,11 +81,21 @@ async function startReading() {
 }
 function stubCamera(getUserMedia: ReturnType<typeof vi.fn>) {
   Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia } });
+  vi.stubGlobal("MediaRecorder", FakeRecorder);
+  const original = URL;
+  vi.stubGlobal(
+    "URL",
+    Object.assign(class extends original {}, {
+      createObjectURL: vi.fn(() => "blob:teleprompter-recording"),
+      revokeObjectURL: vi.fn(),
+    }),
+  );
 }
 afterEach(() => {
   cleanup();
   if (originalDevices) Object.defineProperty(navigator, "mediaDevices", originalDevices);
   else Reflect.deleteProperty(navigator, "mediaDevices");
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -66,17 +124,19 @@ describe("duration and draft", () => {
   });
 
   it("reopens from a changed card without stale text or camera", async () => {
-    const stop = vi.fn();
-    const request = vi.fn(async () => ({ getTracks: () => [{ stop }] }));
+    const media = makeStream();
+    const request = vi.fn(async () => media.stream);
     stubCamera(request);
     const { rerender } = render(<ScenarioReaderButton script={example} />);
     press("Открыть телесуфлёр");
     await screen.findByTestId("speech-current");
-    press("Показать себя");
+    expect(screen.queryByText(/Камера только для предпросмотра/)).toBeNull();
+    press("Начать запись");
     await screen.findByLabelText("Предпросмотр с фронтальной камеры");
     rerender(<ScenarioReaderButton script="Новая история." />);
     expect(screen.queryByTestId("speech-reader")).toBeNull();
-    expect(stop).toHaveBeenCalledOnce();
+    expect(media.camera.stop).toHaveBeenCalledOnce();
+    expect(media.mic.stop).toHaveBeenCalledOnce();
     press("Открыть телесуфлёр");
     expect(await screen.findByTestId("speech-current")).toHaveTextContent("Новая история.");
     expect(request).toHaveBeenCalledOnce();
@@ -149,40 +209,44 @@ describe("reader", () => {
     expect(screen.getByTestId("speech-current")).toHaveTextContent("Дай глине");
   });
 
-  it("requests preview without a mic only after explicit action and stops it on leaving", async () => {
-    const stop = vi.fn();
-    const requestCamera = vi.fn(async () => ({ getTracks: () => [{ stop }] }));
+  it("requests camera and microphone on start recording, records video with audio and stops tracks on close", async () => {
+    const media = makeStream();
+    const requestCamera = vi.fn(async () => media.stream);
     stubCamera(requestCamera);
     setup();
     await startReading();
     expect(requestCamera).not.toHaveBeenCalled();
-    press("Показать себя");
-    expect(requestCamera).toHaveBeenCalledExactlyOnceWith({
-      video: { facingMode: "user" },
-      audio: false,
-    });
+    expect(screen.queryByText(/Камера только для предпросмотра/)).toBeNull();
+    press("Начать запись");
+    expect(requestCamera).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        video: expect.objectContaining({ facingMode: { ideal: "user" } }),
+        audio: expect.objectContaining({ echoCancellation: true, noiseSuppression: true, autoGainControl: true }),
+      }),
+    );
     await screen.findByLabelText("Предпросмотр с фронтальной камеры");
     press("Закрыть");
-    expect(stop).toHaveBeenCalledOnce();
+    expect(media.camera.stop).toHaveBeenCalledOnce();
+    expect(media.mic.stop).toHaveBeenCalledOnce();
   });
 
-  it("stops preview and playback when the page is hidden", async () => {
-    const stop = vi.fn();
-    stubCamera(vi.fn(async () => ({ getTracks: () => [{ stop }] })));
+  it("stops recording and releases tracks when the page is hidden", async () => {
+    const media = makeStream();
+    stubCamera(vi.fn(async () => media.stream));
     setup();
     await startReading();
-    press("Показать себя");
+    press("Начать запись");
     await screen.findByLabelText("Предпросмотр с фронтальной камеры");
-    press("Начать чтение");
-    fireEvent(window, new Event("pagehide"));
-    expect(stop).toHaveBeenCalledOnce();
-    expect(screen.getByRole("button", { name: "Начать чтение" })).toBeEnabled();
-    expect(screen.queryByLabelText("Предпросмотр с фронтальной камеры")).toBeNull();
+    await act(async () => FakeRecorder.latest.confirmStart());
+    await act(async () => window.dispatchEvent(new Event("pagehide")));
+    expect(media.camera.stop).toHaveBeenCalledOnce();
+    expect(media.mic.stop).toHaveBeenCalledOnce();
+    expect(await screen.findByRole("button", { name: "Сохранить видео" })).toBeInTheDocument();
   });
 
   it("closes a pending stream if the browser grants permission after leaving the reader", async () => {
-    const stop = vi.fn();
-    let complete: (v: { getTracks: () => { stop: typeof stop }[] }) => void = () => {};
+    const media = makeStream();
+    let complete: (v: typeof media.stream) => void = () => {};
     stubCamera(
       vi.fn(
         () =>
@@ -193,21 +257,22 @@ describe("reader", () => {
     );
     setup();
     await startReading();
-    press("Показать себя");
+    press("Начать запись");
     press("Закрыть");
     await act(async () => {
-      complete({ getTracks: () => [{ stop }] });
+      complete(media.stream);
     });
-    expect(stop).toHaveBeenCalledOnce();
+    expect(media.camera.stop).toHaveBeenCalledOnce();
+    expect(media.mic.stop).toHaveBeenCalledOnce();
     expect(screen.queryByLabelText("Предпросмотр с фронтальной камеры")).toBeNull();
   });
 
-  it("leaves reading usable when the browser denies camera permission", async () => {
+  it("leaves reading usable when the browser denies camera and microphone permission", async () => {
     stubCamera(vi.fn().mockRejectedValue(new DOMException("denied", "NotAllowedError")));
     setup();
     await startReading();
-    press("Показать себя");
-    await screen.findByText("Камера недоступна. Продолжай читать без неё.");
+    press("Начать запись");
+    await screen.findByText(/Нет доступа к камере и микрофону/);
     press("Дальше");
     expect(screen.getByTestId("speech-current")).toHaveTextContent(
       "Дай глине высохнуть постепенно.",

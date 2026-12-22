@@ -73,8 +73,11 @@ describe("Яппинг: запись видео в телесуфлёре", () =
     fireEvent.click(screen.getByRole("button", { name: "Начать запись" }));
     await screen.findByLabelText("Предпросмотр с фронтальной камеры");
     expect(mock.getUserMedia).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-      audio: true, video: expect.objectContaining({ facingMode: { ideal: "user" } }),
+      audio: expect.objectContaining({ echoCancellation: true, noiseSuppression: true, autoGainControl: true }),
+      video: expect.objectContaining({ facingMode: { ideal: "user" }, width: { ideal: 1080 }, height: { ideal: 1920 } }),
     }));
+    const livePreview = screen.getByLabelText("Предпросмотр с фронтальной камеры") as HTMLVideoElement;
+    expect(livePreview.muted).toBe(true);
     expect(screen.queryByRole("button", { name: "Пауза текста" })).toBeNull();
     await act(async () => Recorder.latest.confirmStart());
     expect(screen.getByRole("button", { name: "Пауза текста" })).toBeInTheDocument();
@@ -85,7 +88,10 @@ describe("Яппинг: запись видео в телесуфлёре", () =
     expect(save.mock.calls[0]?.[0]).toEqual(expect.objectContaining({ type: "video/webm", size: 13 }));
     const openLink = screen.getByRole("link", { name: "Открыть «Мой контент»" });
     expect(openLink).toHaveAttribute("href", "/cabinet?section=content");
-    expect(screen.getByLabelText("Твой записанный ролик", { selector: "video" })).toHaveAttribute("preload", "auto");
+    const recordedVideo = screen.getByLabelText("Твой записанный ролик", { selector: "video" }) as HTMLVideoElement;
+    expect(recordedVideo).toHaveAttribute("preload", "auto");
+    expect(recordedVideo).toHaveAttribute("controls");
+    expect(recordedVideo.muted).toBe(false);
     fireEvent.click(openLink);
     expect(open).toHaveBeenCalledOnce();
     expect(mock.camera.stop).toHaveBeenCalledOnce();
@@ -156,6 +162,61 @@ describe("Яппинг: запись видео в телесуфлёре", () =
       expect(mock.camera.stop).toHaveBeenCalledOnce();
       expect(save).not.toHaveBeenCalled();
     } finally { vi.useRealTimers(); }
+  });
+
+  it("falls back to basic video+audio constraints when the browser rejects ideal constraints", async () => {
+    const mock = setup();
+    mock.getUserMedia
+      .mockRejectedValueOnce(new DOMException("constraints", "OverconstrainedError"))
+      .mockResolvedValueOnce(mock.stream);
+    render(<YappingRecorder script={script} lang="ru" />);
+    fireEvent.click(screen.getByRole("button", { name: "Начать запись" }));
+    await screen.findByLabelText("Предпросмотр с фронтальной камеры");
+    expect(mock.getUserMedia).toHaveBeenCalledTimes(2);
+    expect(mock.getUserMedia).toHaveBeenLastCalledWith({ video: true, audio: true });
+  });
+
+  it("shows a clear Russian error when camera or microphone is missing", async () => {
+    const mock = setup();
+    mock.getUserMedia.mockRejectedValueOnce(new DOMException("none", "NotFoundError"));
+    render(<YappingRecorder script={script} lang="ru" />);
+    fireEvent.click(screen.getByRole("button", { name: "Начать запись" }));
+    expect(await screen.findByText(/Камера или микрофон не найдены/)).toBeInTheDocument();
+    expect(mock.getUserMedia).toHaveBeenCalledTimes(1);
+  });
+
+  it("supports Safari video/mp4 recording and falls back when bitrate options are rejected", async () => {
+    const mock = setup();
+    class SafariRecorder extends EventTarget {
+      static latest: SafariRecorder;
+      static isTypeSupported(type: string) { return type === "video/mp4;codecs=avc1.42E01E,mp4a.40.2" || type === "video/mp4"; }
+      state = "inactive";
+      mimeType: string;
+      constructor(_stream: MediaStream, opts?: MediaRecorderOptions) {
+        super();
+        if (opts && "videoBitsPerSecond" in opts) throw new Error("unsupported bitrate option");
+        this.mimeType = opts?.mimeType ?? "video/mp4";
+        SafariRecorder.latest = this;
+      }
+      start() { this.state = "recording"; }
+      confirmStart() { this.dispatchEvent(new Event("start")); }
+      stop() {
+        this.state = "inactive";
+        const event = Object.assign(new Event("dataavailable"), { data: new Blob(["safari-mp4"], { type: "video/mp4" }) });
+        this.dispatchEvent(event);
+        this.dispatchEvent(new Event("stop"));
+      }
+    }
+    vi.stubGlobal("MediaRecorder", SafariRecorder);
+    save.mockResolvedValueOnce({ id: "safari-id" });
+    render(<YappingRecorder script={script} lang="ru" />);
+    fireEvent.click(screen.getByRole("button", { name: "Начать запись" }));
+    await screen.findByLabelText("Предпросмотр с фронтальной камеры");
+    await act(async () => SafariRecorder.latest.confirmStart());
+    fireEvent.click(screen.getByRole("button", { name: "Остановить и сохранить" }));
+    expect(await screen.findByText("Видео сохранено в «Мой контент»")).toBeInTheDocument();
+    expect(save.mock.calls[0]?.[0]).toEqual(expect.objectContaining({ type: "video/mp4" }));
+    expect(screen.getByRole("link", { name: "Скачать видео" })).toHaveAttribute("download", "xreels-yapping.mp4");
   });
 
   it("stops on leaving the tab, keeps a local take without uploading", async () => {
