@@ -22,6 +22,7 @@ import { matchesLibraryFilter, sortLibrary, type LibraryFilter } from "@/lib/med
 import { LibraryGrid, isReelReadyToPublish } from "./LibraryGrid";
 import { ContentItemModal, type ModalContentEntry } from "./ContentItemModal";
 import { HoverVideoThumb } from "./hover-video";
+import { keepStableMediaUrls } from "@/lib/video-preview";
 import { ReadyReelPreview } from "./ReadyReelPreview";
 import { readGeneratedCache, writeGeneratedCache } from "@/lib/generated-cache";
 import { MyContentHeader } from "./MyContentTabs";
@@ -199,7 +200,7 @@ export function MyContent({
               });
             }
           }
-          setGenerated(nextItems);
+          setGenerated((prevItems) => keepStableMediaUrls(prevItems, nextItems));
           syncGeneratedItems(nextItems);
         })
         .catch(() => undefined);

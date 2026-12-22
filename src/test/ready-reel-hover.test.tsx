@@ -57,7 +57,7 @@ describe("ReadyReelPreview: превью по наведению", () => {
     fireEvent.pointerEnter(wrap(container), { pointerType: "mouse" });
     expect(play).toHaveBeenCalledTimes(1);
     expect(video.muted).toBe(true);
-    expect(video.loop).toBe(true);
+    expect(video.loop).toBe(false);
     // Постер убираем, когда кадр реально пошёл, а не в момент запроса.
     expect(container.querySelector("img[data-reel-poster]")).not.toBeNull();
     fireEvent(video, new Event("playing"));

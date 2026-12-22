@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type SyntheticEvent } from "react";
 import { VIDEO_POSTER_TIMES, VIDEO_PREVIEW_TIME, videoPreviewSrc } from "@/lib/video-preview";
 import { inspectPosterFrame, posterImageLooksUnusable } from "@/lib/reel-poster";
-import { canHoverPlay, startHoverPlay, stopHoverPlay, useNearViewport } from "./hover-video";
+import { canHoverPlay, restartAfterEnded, seamlessLoopTick, startHoverPlay, stopHoverPlay, useNearViewport } from "./hover-video";
 import { mediaPathKey } from "@/lib/saved-video";
 import { resolveBrowserStorageUrl } from "@/integrations/supabase/browser-url";
 import { cn } from "@/lib/utils";
@@ -340,7 +340,9 @@ export function ReadyReelPreview({
         }}
         onPause={() => setPlaying(false)}
         onClick={controls ? undefined : hoverOn && canHoverPlay() ? undefined : togglePlay}
-        loop={!controls}
+        loop={false}
+        onTimeUpdate={controls ? undefined : () => seamlessLoopTick(videoRef.current, posterFirst ? 0 : VIDEO_PREVIEW_TIME)}
+        onEnded={controls ? undefined : () => restartAfterEnded(videoRef.current, posterFirst ? 0 : VIDEO_PREVIEW_TIME)}
         data-reel-thumb={thumb ? "" : undefined}
         data-loaded={thumb && ready ? "1" : undefined}
         className={cn(
