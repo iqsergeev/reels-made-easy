@@ -27,7 +27,7 @@ import {
   type GenerationSettings,
 } from "@/lib/content-models";
 import { uploadChatAttachment, storageRef } from "@/lib/chat-attachments";
-import { createGeneration, type GeneratedItem } from "@/lib/content.functions";
+import { createGeneration, type AudioRefItem, type GeneratedItem } from "@/lib/content.functions";
 import { updateLiveCredits } from "@/lib/oki-chat-activity";
 import { writeContentPrompt } from "@/lib/content-prompt.functions";
 
@@ -78,6 +78,7 @@ type AtMentionState = { start: number; end: number; query: string };
 type AtRefOption =
   | { kind: "attached"; id: string; slot: ContentSlot; mediaKind: "image" | "video" | "audio"; title: string; subtitle: string; token: string; previewUrl?: string | undefined }
   | { kind: "gallery"; id: string; item: GeneratedItem; mediaKind: "image" | "video"; title: string; subtitle: string; token: string; previewUrl?: string | undefined }
+  | { kind: "audioRef"; id: string; item: AudioRefItem; mediaKind: "audio"; title: string; subtitle: string; token: string; previewUrl?: undefined }
   | { kind: "upload"; id: "upload"; title: string };
 
 let refItemSeq = 0;
@@ -224,6 +225,7 @@ export function ContentGenerationPanel({
   onOpenChat,
   galleryImages,
   galleryItems,
+  audioRefs,
   groups = ALL_GROUPS,
   showBannerLink = true,
   incomingRef,
@@ -236,6 +238,8 @@ export function ContentGenerationPanel({
   galleryImages: GeneratedItem[];
   /** Полный список элементов «Моего контента» (картинки, карусели, видео) для галереи референсов. */
   galleryItems?: GeneratedItem[];
+  /** Сохранённые аудио-референсы пользователя (например, голос из Telegram). */
+  audioRefs?: AudioRefItem[];
   /** Показывать ли ссылку перехода в чат OKI в верхней подсказке (false в «Моём контенте», чтобы не уводить в чаты). */
   showBannerLink?: boolean;
   /** Внешний референс, отправленный с карточки «Моего контента» («Использовать как референс»). */
@@ -633,9 +637,37 @@ export function ContentGenerationPanel({
       galleryCount += 1;
     }
 
+    if (atAcceptAudio && audioRefs?.length) {
+      let audioCount = 0;
+      for (const ar of audioRefs) {
+        if (audioCount >= 12) break;
+        if (!ar.ref || attachedUrls.has(ar.ref)) continue;
+        const title = ar.name.trim().slice(0, 60) || c.typeAudio;
+        const subtitle = c.typeAudio;
+        const nextSlot = freeSlotForKind(model, refs, "audio");
+        const token = nextSlot
+          ? (() => {
+              const nextList = [makeSlotRef(title, ar.ref)];
+              return tokenForItem(model.slots, { ...refs, [nextSlot]: nextList }, nextSlot, nextList.length - 1);
+            })()
+          : `${tokenPrefix("audio")}1`;
+        if (q && !title.toLowerCase().includes(q) && !subtitle.toLowerCase().includes(q) && !token.toLowerCase().includes(q)) continue;
+        out.push({
+          kind: "audioRef",
+          id: `audio-${ar.id}`,
+          item: ar,
+          mediaKind: "audio",
+          title,
+          subtitle,
+          token,
+        });
+        audioCount += 1;
+      }
+    }
+
     out.push({ kind: "upload", id: "upload", title: c.atRefUpload });
     return out;
-  }, [atMention, model, refs, allGallery, atAcceptImage, atAcceptVideo, c.slots, c.typeImage, c.typeVideo, c.atRefUpload]);
+  }, [atMention, model, refs, allGallery, audioRefs, atAcceptImage, atAcceptVideo, atAcceptAudio, c.slots, c.typeImage, c.typeVideo, c.typeAudio, c.atRefUpload]);
 
   useEffect(() => {
     setAtIndex(0);
@@ -684,7 +716,7 @@ export function ContentGenerationPanel({
       setAtMention(null);
       return;
     }
-    const url = opt.item.url;
+    const url = opt.kind === "audioRef" ? opt.item.ref : opt.item.url;
     if (!url) {
       setAtMention(null);
       return;
@@ -1086,7 +1118,7 @@ export function ContentGenerationPanel({
               <div className="max-h-64 overflow-y-auto p-1.5">
                 {(() => {
                   const attachedOpts = atOptions.filter((o) => o.kind === "attached");
-                  const galleryOpts = atOptions.filter((o) => o.kind === "gallery");
+                  const galleryOpts = atOptions.filter((o) => o.kind === "gallery" || o.kind === "audioRef");
                   const uploadOpt = atOptions.find((o) => o.kind === "upload");
                   const renderOption = (opt: AtRefOption) => {
                     const idx = atOptions.indexOf(opt);
@@ -1538,6 +1570,29 @@ export function ContentGenerationPanel({
               </button>
             ) : null}
           </div>
+          {isAudioSlot && audioRefs && audioRefs.length > 0 ? (
+            <div className="mt-3 space-y-1.5" data-testid="content-slot-audio-list">
+              <div className="text-[12px] font-medium text-muted-foreground">{c.savedAudioRefs}</div>
+              <div className="max-h-48 space-y-1 overflow-y-auto">
+                {audioRefs.map((ar) => (
+                  <button
+                    key={ar.id}
+                    type="button"
+                    data-testid={`content-slot-audio-item-${ar.id}`}
+                    onClick={() => {
+                      if (slotOpen) setRefs((r) => ({ ...r, [slotOpen]: [makeSlotRef(ar.name.slice(0, 24), ar.ref)] }));
+                      setSlotOpen(null);
+                    }}
+                    className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl border border-border px-3 py-2 text-left text-[13px] transition-colors hover:border-foreground/40"
+                  >
+                    <Mic className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <span className="min-w-0 flex-1 truncate font-medium">{ar.name}</span>
+                    <span className="shrink-0 text-[11.5px] text-muted-foreground">{c.typeAudio}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
           <input
             ref={fileRef}
             type="file"

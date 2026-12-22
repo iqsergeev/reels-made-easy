@@ -15,7 +15,7 @@ export const SITE_URL = "https://xreels.one";
 export const TG_TEXT_MAX = 4000;
 
 export type TgButton = { text: string; url: string } | { text: string; callback_data: string };
-export type TgMessage = { text: string; buttons?: TgButton[][] };
+export type TgMessage = { text: string; buttons?: TgButton[][]; replyToMessageId?: number };
 
 const SECTION_SET = new Set<string>(CABINET_SECTION_VALUES);
 

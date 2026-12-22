@@ -109,3 +109,16 @@ export async function saveTelegramBacking(
     return { ok: false, error: "failed" };
   }
 }
+
+export type { AudioRefSave } from "../audio-refs.server";
+
+/** Голосовое или аудио из Telegram -> аудио-референс для «Моего контента» (ogg -> mp3/wav). */
+export async function saveTelegramAudioRef(
+  userId: string,
+  audio: Blob,
+  rawName: string,
+  rawType: string,
+): Promise<import("../audio-refs.server").AudioRefSave> {
+  const { saveAudioReference } = await import("../audio-refs.server");
+  return saveAudioReference(userId, audio, rawName, rawType);
+}

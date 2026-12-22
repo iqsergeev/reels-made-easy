@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { ContentGenerationPanel } from "@/components/cabinet/ContentGenerationPanel";
-import type { GeneratedItem } from "@/lib/content.functions";
+import type { AudioRefItem, GeneratedItem } from "@/lib/content.functions";
 import { LangProvider } from "@/lib/i18n";
 
 const createGenerationMock = vi.fn(async () => ({ ok: false as const, error: "unavailable" as const }));
@@ -60,6 +60,15 @@ const gallery: GeneratedItem[] = [
   },
 ];
 
+const savedAudioRefs: AudioRefItem[] = [
+  {
+    id: "tg-voice-1",
+    name: "Голос из Telegram · 22.12 13:05",
+    ref: "storage://chat-attachments/u/audio-refs/1766397600000-abcd1234-tg-voice.mp3",
+    createdAt: "2026-12-22T10:05:00Z",
+  },
+];
+
 const renderPanel = () =>
   render(
     <LangProvider initialLang="ru" initialSource="saved">
@@ -70,6 +79,7 @@ const renderPanel = () =>
         onOpenChat={() => undefined}
         galleryImages={gallery.filter((g) => g.kind === "image")}
         galleryItems={gallery}
+        audioRefs={savedAudioRefs}
       />
     </LangProvider>,
   );
@@ -132,5 +142,31 @@ describe("выбор референсов через @ и Muse Video 2.0 по у
     fireEvent.change(prompt, { target: { value: "Кадр @Image1 и @", selectionStart: 16 } });
     expect(screen.getByText("Прикреплённые")).toBeInTheDocument();
     expect(screen.getByTestId("content-at-option-attached-firstFrame")).toBeInTheDocument();
+  });
+
+  it("показывает сохранённые аудио-референсы в меню @ и прикрепляет их в слот audioRefs как @Audio1", () => {
+    renderPanel();
+    const prompt = screen.getByTestId("content-prompt") as HTMLTextAreaElement;
+
+    fireEvent.change(prompt, { target: { value: "Озвучь голосом @", selectionStart: 16 } });
+    const audioOpt = screen.getByTestId("content-at-option-audio-tg-voice-1");
+    expect(audioOpt).toBeInTheDocument();
+    expect(audioOpt).toHaveTextContent("Голос из Telegram · 22.12 13:05");
+    expect(audioOpt).toHaveTextContent("Аудио");
+    expect(audioOpt).toHaveTextContent("@Audio1");
+
+    // Фильтрация по слову «голос»
+    fireEvent.change(prompt, { target: { value: "Озвучь голосом @голос", selectionStart: 21 } });
+    expect(screen.getByTestId("content-at-option-audio-tg-voice-1")).toBeInTheDocument();
+    expect(screen.queryByTestId("content-at-option-gallery-img-portrait")).toBeNull();
+
+    // Клик прикрепляет в слот audioRefs и вставляет @Audio1
+    fireEvent.click(screen.getByTestId("content-at-option-audio-tg-voice-1"));
+    expect(screen.queryByTestId("content-at-menu")).toBeNull();
+    expect(prompt.value).toBe("Озвучь голосом @Audio1 ");
+
+    // Повторный @ показывает прикреплённый аудио-референс в секции «Прикреплённые»
+    fireEvent.change(prompt, { target: { value: "Озвучь голосом @Audio1 и @", selectionStart: 26 } });
+    expect(screen.getByTestId("content-at-option-attached-audioRefs")).toBeInTheDocument();
   });
 });

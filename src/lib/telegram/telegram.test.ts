@@ -4,7 +4,9 @@ import { describe, expect, it, vi } from "vitest";
 import { ru } from "../cabinet-i18n/ru";
 import { applyOnboardingTier, ONB_START, type OnbState } from "../onboarding-chat";
 import type { TelegramApi } from "./api.server";
-import { BOT_TEXT, processUpdate, type BotDeps, type ChatLogic } from "./bot.server";
+import { BOT_TEXT, SAVE_VOICE_REF_CB, processUpdate, wantsAudioReference, type BotDeps, type ChatLogic } from "./bot.server";
+import { audioRefStoragePath, formatAudioRefLabel } from "../audio-refs";
+import { isAlreadySupportedAudio } from "../audio-refs.server";
 import { telegramConfig, webhookSecret, safeEqual } from "./config.server";
 import { assistantMessage, chunkText, stepMessage, upsellReelsMessage } from "./format";
 import { hashLinkCode, isLinkCode, newLinkCode, parseCommand, telegramDeepLink } from "./link";
@@ -12,7 +14,7 @@ import { helpTurnItems, onboardingItems } from "./notify.server";
 import { answerAction, routeChatText } from "./route";
 import type { TgDb } from "./store.server";
 import { handleTelegramWebhook } from "./webhook.server";
-import type { BackingSave, SttResult } from "./media.server";
+import type { AudioRefSave, BackingSave, SttResult } from "./media.server";
 import { transcriptText } from "./media.server";
 import type { AccountFacts } from "../next-step";
 
@@ -241,18 +243,21 @@ function fakeChat(
   opts: {
     stt?: SttResult;
     save?: BackingSave;
+    saveAudio?: AudioRefSave;
     facts?: AccountFacts | null;
     help?: string;
     locked?: boolean;
   } = {},
-): ChatLogic & { acts: unknown[]; turns: unknown[]; saved: string[]; heard: number } {
+): ChatLogic & { acts: unknown[]; turns: unknown[]; saved: string[]; savedAudio: { name: string; contentType: string }[]; heard: number } {
   const acts: unknown[] = [];
   const turns: unknown[] = [];
   const saved: string[] = [];
+  const savedAudio: { name: string; contentType: string }[] = [];
   const self = {
     acts,
     turns,
     saved,
+    savedAudio,
     heard: 0,
     facts: async () => (opts.facts === undefined ? FACTS : opts.facts),
     transcribe: async () => {
@@ -262,6 +267,10 @@ function fakeChat(
     saveBacking: async (_u: string, _b: Blob, name: string) => {
       saved.push(name);
       return opts.save ?? { ok: true as const, path: "u/x.mp4" };
+    },
+    saveAudioRef: async (_u: string, _b: Blob, name: string, contentType: string) => {
+      savedAudio.push({ name, contentType });
+      return opts.saveAudio ?? { ok: true as const, path: "u/audio-refs/1-a-tg-voice.mp3", ref: "storage://chat-attachments/u/audio-refs/1-a-tg-voice.mp3" };
     },
     loadState: async () => state,
     locked: async () => opts.locked ?? false,
@@ -534,5 +543,146 @@ describe("telegram bot - помощник без онбординга", () => {
       expect(t).not.toMatch(/[—–]|распаков|ниша/i);
       expect(t).not.toMatch(/\bвы\b|\bвам\b|\bваш/i);
     }
+  });
+});
+
+describe("telegram bot - голос как аудио-референс", () => {
+  const linked = () => fakeDb([{ user_id: "u", chat_id: 555 }], null).db;
+  const media = (extra: Record<string, unknown>) => ({
+    update_id: 10,
+    message: {
+      message_id: 42,
+      from: { id: 9, first_name: "A" },
+      chat: { id: 555, type: "private" },
+      ...extra,
+    },
+  });
+
+  it("голосовое с подписью «референс» / «голос» / /voice / /ref сразу сохраняется как аудио-референс без OKI", async () => {
+    expect(wantsAudioReference("Сохрани как референс")).toBe(true);
+    expect(wantsAudioReference("Мой голос")).toBe(true);
+    expect(wantsAudioReference("/voice")).toBe(true);
+    expect(wantsAudioReference("/ref")).toBe(true);
+    expect(wantsAudioReference("обычная подпись")).toBe(false);
+
+    const { api, texts, files } = fakeApi();
+    const chat = fakeChat({ ...ONB_START });
+    await processUpdate(
+      { db: linked(), api, chat },
+      media({
+        caption: "референс",
+        voice: { file_id: "v-ref-1", duration: 12, mime_type: "audio/ogg" },
+      }),
+    );
+    expect(files).toEqual(["v-ref-1"]);
+    expect(chat.heard).toBe(0);
+    expect(chat.turns).toEqual([]);
+    expect(chat.savedAudio).toEqual([{ name: "tg-voice.ogg", contentType: "audio/ogg" }]);
+    expect(texts()).toEqual([BOT_TEXT.audioRefSaved]);
+  });
+
+  it("аудиофайл (m.audio) и аудио-документ сразу сохраняются как аудио-референсы", async () => {
+    const { api, texts } = fakeApi();
+    const chat = fakeChat({ ...ONB_START });
+    await processUpdate(
+      { db: linked(), api, chat },
+      media({
+        audio: { file_id: "a1", file_name: "my-voice.mp3", mime_type: "audio/mpeg", file_size: 2048 },
+      }),
+    );
+    await processUpdate(
+      { db: linked(), api, chat },
+      media({
+        document: { file_id: "a2", file_name: "studio.wav", mime_type: "audio/wav", file_size: 4096 },
+      }),
+    );
+    expect(chat.savedAudio).toEqual([
+      { name: "my-voice.mp3", contentType: "audio/mpeg" },
+      { name: "studio.wav", contentType: "audio/wav" },
+    ]);
+    expect(texts()).toEqual([BOT_TEXT.audioRefSaved, BOT_TEXT.audioRefSaved]);
+  });
+
+  it("обычное голосовое расшифровывается для OKI и предлагает кнопку «Сохранить голос как референс»", async () => {
+    const { api, sent } = fakeApi();
+    const chat = fakeChat({ ...ONB_START });
+    await processUpdate(
+      { db: linked(), api, chat },
+      media({ voice: { file_id: "v-oki-1", duration: 8, mime_type: "audio/ogg" } }),
+    );
+    expect(chat.heard).toBe(1);
+    expect(chat.turns.length).toBeGreaterThan(0);
+    const heardMsg = sent.find((s) => s.method === "sendMessage" && String(s.body["text"]).includes("Распознал:"));
+    expect(heardMsg).toBeTruthy();
+    expect(heardMsg?.body["reply_to_message_id"]).toBe(42);
+    expect(JSON.stringify(heardMsg?.body["reply_markup"])).toContain(SAVE_VOICE_REF_CB);
+    expect(JSON.stringify(heardMsg?.body["reply_markup"])).toContain(BOT_TEXT.saveVoiceRefButton);
+  });
+
+  it("нажатие inline-кнопки сохраняет исходное голосовое как аудио-референс", async () => {
+    const { api, sent, texts, files } = fakeApi();
+    const chat = fakeChat({ ...ONB_START });
+    await processUpdate(
+      { db: linked(), api, chat },
+      {
+        update_id: 11,
+        callback_query: {
+          id: "cb-1",
+          from: { id: 9 },
+          data: SAVE_VOICE_REF_CB,
+          message: {
+            chat: { id: 555, type: "private" },
+            reply_to_message: {
+              message_id: 42,
+              chat: { id: 555, type: "private" },
+              voice: { file_id: "v-oki-1", duration: 8, mime_type: "audio/ogg" },
+            },
+          },
+        },
+      },
+    );
+    expect(sent.some((s) => s.method === "answerCallbackQuery" && s.body["callback_query_id"] === "cb-1")).toBe(true);
+    expect(files).toEqual(["v-oki-1"]);
+    expect(chat.savedAudio).toEqual([{ name: "tg-voice.ogg", contentType: "audio/ogg" }]);
+    expect(texts()).toEqual([BOT_TEXT.audioRefSaved]);
+  });
+
+  it("нажатие inline-кнопки без исходного голосового отвечает подсказкой", async () => {
+    const { api, texts } = fakeApi();
+    const chat = fakeChat({ ...ONB_START });
+    await processUpdate(
+      { db: linked(), api, chat },
+      {
+        update_id: 12,
+        callback_query: {
+          id: "cb-2",
+          from: { id: 9 },
+          data: SAVE_VOICE_REF_CB,
+          message: { chat: { id: 555, type: "private" } },
+        },
+      },
+    );
+    expect(texts()).toEqual([BOT_TEXT.audioRefMissing]);
+  });
+
+  it("команда /voice подсказывает, как сохранить голос как референс", async () => {
+    const { api, texts } = fakeApi();
+    const chat = fakeChat({ ...ONB_START });
+    await processUpdate({ db: linked(), api, chat }, msg("/voice"));
+    expect(texts()).toEqual([BOT_TEXT.audioRefHint]);
+  });
+
+  it("форматирование имени и пути аудио-референса", () => {
+    const path = audioRefStoragePath("user-1", "tg-voice.ogg", "mp3", 1766397600000, "abcd1234");
+    expect(path).toBe("user-1/audio-refs/1766397600000-abcd1234-tg-voice.mp3");
+    expect(formatAudioRefLabel("1766397600000-abcd1234-tg-voice.mp3", "2026-12-22T10:05:00Z")).toBe(
+      "Голос из Telegram · 22.12 13:05",
+    );
+    expect(formatAudioRefLabel("1766397600000-abcd1234-studio_mic.wav", "2026-12-22T10:05:00Z")).toBe(
+      "studio mic · 22.12 13:05",
+    );
+    expect(isAlreadySupportedAudio("a.mp3", "audio/mpeg")).toBe("mp3");
+    expect(isAlreadySupportedAudio("a.wav", "audio/wav")).toBe("wav");
+    expect(isAlreadySupportedAudio("voice.ogg", "audio/ogg")).toBeNull();
   });
 });
