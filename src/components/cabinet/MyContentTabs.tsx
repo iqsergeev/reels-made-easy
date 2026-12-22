@@ -7,7 +7,7 @@ import type { ContentFilter } from "@/lib/content-models";
 export type MyContentTab = "production" | "overlays" | "templates" | ContentFilter;
 
 /** Порядок фильтров готового контента (вариант 1, 1.438): Все / Видео / Картинки / Карусели / Скрытые. */
-export const READY_FILTERS: readonly ContentFilter[] = ["all", "videos", "images", "carousels", "hidden"];
+export const READY_FILTERS: readonly ContentFilter[] = ["videos", "images", "carousels", "all", "hidden"];
 
 /**
  * Шапка «Моего контента» (1.438, вариант 1): заголовок, кнопка «Медиаплан» и две пилюли
@@ -76,7 +76,7 @@ export function MyContentHeader({
           className="-mx-1 mt-4 flex max-w-full items-center gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           data-testid="content-filters"
         >
-          {READY_FILTERS.map((f) => {
+          {(["videos", "images", "carousels"] as const).map((f) => {
             const selected = filter === f;
             const count = counts?.[f] ?? 0;
             return (
@@ -104,21 +104,6 @@ export function MyContentHeader({
             );
           })}
 
-          <button
-            type="button"
-            role="tab"
-            aria-selected={overlaysActive}
-            data-testid="content-tab-overlays"
-            onClick={() => onPick("overlays")}
-            className={cn(
-              "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-[13.5px] font-semibold transition-colors",
-              overlaysActive
-                ? "border-foreground bg-foreground text-background"
-                : "border-border bg-card text-foreground hover:border-foreground/40",
-            )}
-          >
-            {c.overlaysTab}
-          </button>
 
           <button
             type="button"
@@ -147,6 +132,77 @@ export function MyContentHeader({
               </span>
             ) : null}
           </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={overlaysActive}
+            data-testid="content-tab-overlays"
+            onClick={() => onPick("overlays")}
+            className={cn(
+              "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-[13.5px] font-semibold transition-colors",
+              overlaysActive
+                ? "border-foreground bg-foreground text-background"
+                : "border-border bg-card text-foreground hover:border-foreground/40",
+            )}
+          >
+            {c.overlaysTab}
+          </button>
+
+          {((f: ContentFilter) => {
+            const selected = filter === f;
+            const count = counts?.[f] ?? 0;
+            return (
+              <button
+                key={f}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                data-testid={"content-tab-" + f}
+                onClick={() => onPick(f)}
+                className={cn(
+                  "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-[13.5px] font-semibold transition-colors",
+                  selected
+                    ? "border-foreground bg-foreground text-background"
+                    : "border-border bg-card text-foreground hover:border-foreground/40",
+                )}
+              >
+                {c.filters[f]}
+                {count > 0 ? (
+                  <span className={cn("text-[12px] font-medium", selected ? "text-background/70" : "text-muted-foreground")}>
+                    {count}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })("all")}
+          {((f: ContentFilter) => {
+            const selected = filter === f;
+            const count = counts?.[f] ?? 0;
+            return (
+              <button
+                key={f}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                data-testid={"content-tab-" + f}
+                onClick={() => onPick(f)}
+                className={cn(
+                  "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-[13.5px] font-semibold transition-colors",
+                  selected
+                    ? "border-foreground bg-foreground text-background"
+                    : "border-border bg-card text-foreground hover:border-foreground/40",
+                )}
+              >
+                {c.filters[f]}
+                {count > 0 ? (
+                  <span className={cn("text-[12px] font-medium", selected ? "text-background/70" : "text-muted-foreground")}>
+                    {count}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })("hidden")}
 
           {onToggleReadyOnly && !overlaysActive && filter !== "hidden" && (
             <button

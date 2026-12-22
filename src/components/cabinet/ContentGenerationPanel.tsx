@@ -258,7 +258,12 @@ function createPreviewUrl(file: File): string | undefined {
     return undefined;
   }
 }
-export type IncomingContentPrompt = { seq: number; item: GeneratedItem };
+export type IncomingContentPrompt = {
+  seq: number;
+  item: Pick<GeneratedItem, "model" | "prompt" | "aspect" | "params">;
+  /** Ремикс шаблона сообщества: id и название исходного шаблона. */
+  remix?: { id: string; title: string } | undefined;
+};
 export type IncomingContentRef = {
   seq: number;
   kind: "image" | "video";
@@ -558,10 +563,12 @@ export function ContentGenerationPanel({
   }, [incomingRef, model, groups, refs.firstFrame, mobile, collapsed, toggleCollapsed]);
 
   const lastPromptSeq = useRef<number | null>(null);
+  const [remix, setRemix] = useState<{ id: string; title: string } | null>(null);
   useEffect(() => {
     if (!incomingPrompt || incomingPrompt.seq === lastPromptSeq.current) return;
     lastPromptSeq.current = incomingPrompt.seq;
     const it = incomingPrompt.item;
+    setRemix(incomingPrompt.remix ?? null);
     const known = CONTENT_MODELS.some((m) => m.id === it.model);
     const target = known ? contentModel(it.model) : model;
     const usable = known && !target.later && groups.includes(target.group);
@@ -764,7 +771,13 @@ export function ContentGenerationPanel({
         params[`ref_${slot}`] = list.length === 1 ? list[0]!.ref : list.map((item) => item.ref);
       }
       const res = await createGeneration({
-        data: { model: model.id, prompt: submittedPrompt, aspect: settings.aspect, params },
+        data: {
+          model: model.id,
+          prompt: submittedPrompt,
+          aspect: settings.aspect,
+          params,
+          ...(remix && model.group === "video" ? { sourceTemplateId: remix.id } : {}),
+        },
       });
       if (!res.ok) {
         const msg =
@@ -792,6 +805,7 @@ export function ContentGenerationPanel({
         updateLiveCredits({ balance: (res as { creditsBalance: number }).creditsBalance });
       }
       for (const it of [...res.items].reverse()) onCreated(it);
+      setRemix(null);
       setPrompt((cur) => (cur.trim() === submittedPrompt ? "" : cur));
     } catch {
       toast.error(c.error);
@@ -1688,6 +1702,23 @@ export function ContentGenerationPanel({
             </div>
           )}
 
+          {remix ? (
+            <div
+              data-testid="content-remix-chip"
+              className="mb-2 flex min-w-0 max-w-full items-center gap-1.5 self-start rounded-full border border-border bg-muted px-3 py-1 text-[12px] font-medium text-foreground"
+            >
+              <span className="min-w-0 truncate">Ремикс: {remix.title}</span>
+              <button
+                type="button"
+                aria-label="Сбросить ремикс"
+                data-testid="content-remix-chip-clear"
+                onClick={() => setRemix(null)}
+                className="inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
+              >
+                ×
+              </button>
+            </div>
+          ) : null}
           <textarea
             ref={promptRef}
             value={prompt}

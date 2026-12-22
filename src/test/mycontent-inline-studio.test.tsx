@@ -126,7 +126,7 @@ vi.mock("@/lib/generated-cache", () => ({
 const wrap = () =>
   render(
     <LangProvider initialLang="ru" initialSource="saved">
-      <MyContent
+      <MyContent initialFilter="all"
         onOpenMediaplan={() => undefined}
         items={[]}
         nowMs={Date.parse("2026-12-22T11:00:00Z")}

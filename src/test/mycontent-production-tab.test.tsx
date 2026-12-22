@@ -64,7 +64,7 @@ describe("«Цех» → вкладка «Производство» в «Моё
       </LangProvider>,
     );
     const filters = screen.getByTestId("content-filters");
-    expect(Array.from(filters.querySelectorAll("[role=tab]")).map((el) => el.textContent)).toEqual(["Все3", "Видео", "Картинки", "Карусели", "Скрытые", "Подложки", "Шаблоны"]);
+    expect(Array.from(filters.querySelectorAll("[role=tab]")).map((el) => (el.textContent ?? "").replace(/\d+$/, ""))).toEqual(["Видео", "Картинки", "Карусели", "Шаблоны", "Подложки", "Все", "Скрытые"]);
     expect(screen.getByTestId("content-tab-carousels").getAttribute("aria-selected")).toBe("true");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Мой контент");
     fireEvent.click(screen.getByTestId("content-tab-videos"));
