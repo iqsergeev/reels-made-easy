@@ -70,7 +70,7 @@ describe("генерация «Мой контент»: сборка запро�
       duration: 4,
       aspect_ratio: "9:16",
       resolution: "1080p",
-      generate_audio: false,
+      generate_audio: true,
     });
     expect(s26Refs.ok && s26Refs.body.input["last_frame_url"]).toBeUndefined();
     expect(s26Refs.ok && (s26Refs.body.input["reference_image_urls"] as string[]).length).toBe(30);
@@ -113,11 +113,11 @@ describe("генерация «Мой контент»: сборка запро�
       body: {
         model: "happywan/video",
         input: {
-          prompt: "кот на подоконнике",
+          prompt: "Use Audio1 for the voice and audio. кот на подоконнике",
           duration: 45,
           aspect_ratio: "16:9",
           resolution: "480P",
-          audio: false,
+          audio: true,
           reference_image_urls: ["https://x/r1.jpg"],
           reference_video_urls: ["https://x/v1.mp4"],
           reference_audio_urls: ["https://x/a1.mp3"],
@@ -189,7 +189,7 @@ describe("генерация «Мой контент»: сборка запро�
       body: {
         model: "muse/video-2-0",
         input: {
-          prompt: "Use @Image1 as the first frame. кот на подоконнике",
+          prompt: "Use @Image1 as the first frame. Use @Audio1 for the voice and audio. кот на подоконнике",
           ratio: "21:9",
           duration: 30,
           resolution: "720p",
@@ -305,5 +305,49 @@ describe("защита от трат", () => {
       refs: { refs: Array.from({ length: 20 }, (_, i) => `https://x/r${i}.png`) },
     });
     expect(gpt16.ok && (gpt16.body.input["input_urls"] as string[]).length).toBe(16);
+  });
+
+  it("аудио-референсы: принудительно включаем звук и добавляем тег @Audio1 / Audio1, если его нет в промпте", () => {
+    const museNoTag = buildKieTask({
+      ...base,
+      model: "muse-video-2",
+      prompt: "герой рассказывает про продукт",
+      refs: { audioRefs: ["https://x/v.mp3"] },
+    });
+    expect(museNoTag.ok && museNoTag.body.input["prompt"]).toBe("Use @Audio1 for the voice and audio. герой рассказывает про продукт");
+
+    const museWithTag = buildKieTask({
+      ...base,
+      model: "muse-video-2",
+      prompt: "Герой говорит голосом @Audio1",
+      refs: { audioRefs: ["https://x/v.mp3"] },
+    });
+    expect(museWithTag.ok && museWithTag.body.input["prompt"]).toBe("Герой говорит голосом @Audio1");
+
+    const sdSilentFlag = buildKieTask({
+      ...base,
+      model: "seedance-2-6",
+      prompt: "говорящая голова",
+      params: { duration: 10, quality: "720p", sound: false },
+      refs: { imageRefs: ["https://x/p.jpg"], audioRefs: ["https://x/v.mp3"] },
+    });
+    expect(sdSilentFlag.ok && sdSilentFlag.body.input).toMatchObject({
+      generate_audio: true,
+      reference_audio_urls: ["https://x/v.mp3"],
+      prompt: "Use @Audio1 for the voice and audio. говорящая голова",
+    });
+
+    const hwSilentFlag = buildKieTask({
+      ...base,
+      model: "happywan",
+      prompt: "говорящая голова",
+      params: { duration: 10, quality: "720p", sound: false },
+      refs: { audioRefs: ["https://x/v.mp3"] },
+    });
+    expect(hwSilentFlag.ok && hwSilentFlag.body.input).toMatchObject({
+      audio: true,
+      reference_audio_urls: ["https://x/v.mp3"],
+      prompt: "Use Audio1 for the voice and audio. говорящая голова",
+    });
   });
 });

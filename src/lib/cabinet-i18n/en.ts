@@ -1743,6 +1743,7 @@ export const en: CabinetDict = {
     audioRefHint: "MP3, WAV, OGG, M4A - auto-converted to MP3. In video models audio guides tone/mood; for exact 1-to-1 speech pick Kling Avatar.",
     speechSlotHint: "MP3, WAV, OGG, M4A - auto-converted to MP3. The avatar will speak your exact recording with lip-sync.",
     frameRefConflict: "This model cannot combine First/Last frame with references - frames take priority and references will be ignored. Remove the frame to use references.",
+    museAudioVoiceHint: "Muse Video 2.0 uses audio as a loose cue and may generate a different voice. For your exact voice 1-to-1 pick Kling Avatar (or Seedance 2.6 for voice timbre).",
     savedAudioRefs: "Saved audio references",
     refAdded: "Added to references",
     atRefTitle: "References",

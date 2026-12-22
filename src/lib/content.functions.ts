@@ -296,26 +296,35 @@ export const createGeneration = createServerFn({ method: "POST" })
 
     // Референсы: params.ref_<слот> = storage://... или подписанная ссылка на свою готовую картинку/видео (строка или массив).
     const refs: KieRefs = {};
+    const normalizedParams: Record<string, string | number | boolean | string[]> = { ...data.params };
     for (const [k, v] of Object.entries(data.params)) {
       if (!k.startsWith("ref_")) continue;
       const slot = k.slice(4) as keyof KieRefs;
       if (!(model.slots as readonly string[]).includes(slot)) continue;
       const list = typeof v === "string" ? [v] : Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
       const isAudioSlot = slot === "audioRefs" || slot === "speech";
+      const preparedList: string[] = [];
       for (const raw of list) {
         const prepared = isAudioSlot
           ? await import("./audio-refs.server").then((m) => m.ensureCompatibleAudioStorageRef(context.userId, raw))
           : raw;
+        preparedList.push(prepared);
         const url = await gen.resolveRefUrl(prepared, context.userId);
         if (url) refs[slot] = [...(refs[slot] ?? []), url];
       }
+      if (isAudioSlot && preparedList.length) {
+        normalizedParams[k] = typeof v === "string" ? preparedList[0]! : preparedList;
+      }
     }
-    const built = buildKieTask({ model: model.id, prompt: data.prompt, aspect: data.aspect, params: data.params, refs });
+    if (refs.audioRefs?.length && model.group === "video") {
+      normalizedParams["sound"] = true;
+    }
+    const built = buildKieTask({ model: model.id, prompt: data.prompt, aspect: data.aspect, params: normalizedParams, refs });
     if (!built.ok) return { ok: false as const, error: built.error };
 
     const { debitCredits, refundCredits } = await import("./credits.server");
     return runLiveContentGeneration(
-      { userId: context.userId, model, prompt: data.prompt, aspect: data.aspect, params: data.params, want },
+      { userId: context.userId, model, prompt: data.prompt, aspect: data.aspect, params: normalizedParams, want },
       {
         debit: (uid, amount, reason) => debitCredits(supabaseAdmin as never, uid, amount, reason),
         refund: (uid, amount, reason) => refundCredits(supabaseAdmin as never, uid, amount, reason),
