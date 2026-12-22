@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { useLang } from "@/lib/i18n";
 import { speechSeconds } from "@/lib/teleprompter";
 import { prepareYapingScript } from "@/lib/yaping.functions";
+import { YAPING_PRESETS, YAPING_PRESET_LABELS, type YapingPreset } from "@/lib/yaping-presets";
 import {
   readLocalDailyPlan,
   todayPlanDateKey,
@@ -127,6 +128,7 @@ export function Yaping({
     if (initialScript) return null;
     return readLocalDailyPlan(dateKey);
   });
+  const [preset, setPreset] = useState<YapingPreset>("default");
   const [pending, setPending] = useState(false);
   const [dailyPending, setDailyPending] = useState(false);
   const [busyCardId, setBusyCardId] = useState<string | null>(null);
@@ -169,7 +171,7 @@ export function Yaping({
     setMessage("");
     setDemoLimitReached(false);
     try {
-      const result = await withTimeout(prepareYapingScript({ data: { lang } }), timeoutMs);
+      const result = await withTimeout(prepareYapingScript({ data: { lang, preset } }), timeoutMs);
       if (!mounted.current) return;
       if (result.ok) {
         const next = { text: result.script, id: Date.now() + ++sequence.current, cardId: null };
@@ -196,7 +198,7 @@ export function Yaping({
     setMessage("");
     setDemoLimitReached(false);
     try {
-      const result = await withTimeout(createYapingDailyPlan({ data: { lang } }), timeoutMs);
+      const result = await withTimeout(createYapingDailyPlan({ data: { lang, preset } }), timeoutMs);
       if (!mounted.current) return;
       if (result.ok) {
         setDailyCards(result.plan.cards);
@@ -248,7 +250,7 @@ export function Yaping({
     setMessage("");
     try {
       const excludeTopics = dailyCards.map((c) => c.topic);
-      const result = await replaceYapingDailyCard({ data: { lang, excludeTopics } });
+      const result = await replaceYapingDailyCard({ data: { lang, excludeTopics, preset } });
       if (result.ok) {
         const replaced = { ...result.card, id: cardId, done: false };
         persistCards(dailyCards.map((c) => (c.id === cardId ? replaced : c)));
@@ -326,6 +328,23 @@ export function Yaping({
           </div>
           <h2 className="mt-4 max-w-[19ch] text-[28px] font-bold leading-[1.07] tracking-tight sm:text-[38px]">{t.headline}</h2>
           <p className="mt-3 max-w-[43ch] text-sm leading-relaxed text-muted-foreground sm:text-base">{t.lead}</p>
+          <div role="radiogroup" aria-label={lang === "en" ? "Script style" : "Подача сценария"} className="mt-5 flex flex-wrap gap-2">
+            {YAPING_PRESETS.map((id) => (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={preset === id}
+                title={YAPING_PRESET_LABELS[lang][id].hint}
+                onClick={() => setPreset(id)}
+                className={preset === id
+                  ? "rounded-full border border-foreground bg-foreground px-4 py-2 text-sm font-medium text-background"
+                  : "rounded-full border border-border bg-[var(--pill)] px-4 py-2 text-sm font-medium text-foreground hover:bg-muted"}
+              >
+                {YAPING_PRESET_LABELS[lang][id].label}
+              </button>
+            ))}
+          </div>
           <div className="mt-6 flex flex-wrap gap-2.5">
             <Button
               type="button"

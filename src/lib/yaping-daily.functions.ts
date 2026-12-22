@@ -13,6 +13,7 @@ import {
   type YapingDailyLang,
   type YapingDailyPlan,
 } from "./yaping-daily";
+import { YAPING_PRESETS } from "./yaping-presets";
 import type { DailyCardResult, DailyDeps, DailyPlanResult } from "./yaping-daily.server";
 
 const cardSchema = z.object({
@@ -205,11 +206,11 @@ export const saveYapingDailyPlan = createServerFn({ method: "POST" })
 
 export const createYapingDailyPlan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((value: unknown) => z.object({ lang: z.enum(["ru", "en"]) }).strict().parse(value))
+  .inputValidator((value: unknown) => z.object({ lang: z.enum(["ru", "en"]), preset: z.enum(YAPING_PRESETS).optional() }).strict().parse(value))
   .handler(async ({ data, context }): Promise<DailyPlanResult> => {
     const deps = await buildDeps(context, 1800, "yaping-daily");
     const { generateDailyPlan } = await import("./yaping-daily.server");
-    return generateDailyPlan(data.lang, deps);
+    return generateDailyPlan(data.lang, deps, data.preset ?? "default");
   });
 
 export const replaceYapingDailyCard = createServerFn({ method: "POST" })
@@ -218,12 +219,13 @@ export const replaceYapingDailyCard = createServerFn({ method: "POST" })
     z.object({
       lang: z.enum(["ru", "en"]),
       excludeTopics: z.array(z.string().max(DAILY_PLAN_MAX_TOPIC)).max(12),
+      preset: z.enum(YAPING_PRESETS).optional(),
     }).strict().parse(value),
   )
   .handler(async ({ data, context }): Promise<DailyCardResult> => {
     const deps = await buildDeps(context, 650, "yaping-replace");
     const { replaceDailyCard } = await import("./yaping-daily.server");
-    return replaceDailyCard(data.lang, data.excludeTopics, deps);
+    return replaceDailyCard(data.lang, data.excludeTopics, deps, data.preset ?? "default");
   });
 
 export const reviseYapingDailyCard = createServerFn({ method: "POST" })

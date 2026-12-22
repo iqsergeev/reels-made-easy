@@ -104,7 +104,7 @@ describe("guarded Yaping pilot", () => {
     expect(await screen.findByTestId("speech-current")).toHaveTextContent("Главная ошибка при сушке глины проста.");
     expect(screen.queryByText("Открываю телесуфлёр…")).toBeNull();
     expect(screen.queryByRole("button", { name: "Показать себя" })).toBeNull();
-    expect(action).toHaveBeenCalledExactlyOnceWith({ data: { lang: "ru" } });
+    expect(action).toHaveBeenCalledExactlyOnceWith({ data: { lang: "ru", preset: "default" } });
     expect(screen.getByText("Весь текст").closest("details")).not.toHaveAttribute("open");
     expect(screen.getByText("Сценарий готов")).toBeInTheDocument();
   });

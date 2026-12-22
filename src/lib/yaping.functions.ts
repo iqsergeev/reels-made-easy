@@ -2,10 +2,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { YapingResult } from "./yaping.server";
+import { YAPING_PRESETS } from "./yaping-presets";
 
 export const prepareYapingScript = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((value: unknown) => z.object({ lang: z.enum(["ru", "en"]) }).strict().parse(value))
+  .inputValidator((value: unknown) => z.object({ lang: z.enum(["ru", "en"]), preset: z.enum(YAPING_PRESETS).optional() }).strict().parse(value))
   .handler(async ({ data, context }): Promise<YapingResult> => {
     const planEnabled = process.env["YAPING_ENABLED"] === "1";
     const pilotEnabled = process.env["YAPING_PILOT_ENABLED"] === "1";
@@ -46,5 +47,5 @@ export const prepareYapingScript = createServerFn({ method: "POST" })
           ],
         });
       },
-    });
+    }, data.preset ?? "default");
   });
