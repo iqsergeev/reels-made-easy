@@ -1196,42 +1196,67 @@ export function OkiPodlozhkaFlow({
     return () => clearInterval(id);
   }, [stage]);
 
-  const loadScenarioPackage = async (nextSeed: number) => {
-    if (scenarioBusy) return;
-    setScenarioBusy(true);
+  type ScenarioState = { hook: string; onScreen: string; caption: string; seed: number; edited: boolean };
+  const scenarioByVideo = useRef<Record<string, ScenarioState>>({});
+  const scenarioBusyKeys = useRef<Set<string>>(new Set());
+  const scenarioRequested = useRef<Set<string>>(new Set());
+  const applyScenario = (key: string, st: ScenarioState) => {
+    scenarioByVideo.current[key] = st;
+    if (activeVideoKeyRef.current !== key) return;
+    setScenarioHookTitle(st.hook);
+    setScenarioOnScreen(st.onScreen);
+    setScenarioCaption(st.caption);
+    setScenarioEdited(st.edited);
+    setScenarioSeed(st.seed);
+  };
+  // Сохраняем ручные правки текущей подложки в её собственный слот.
+  useEffect(() => {
+    const key = activeVideoKeyRef.current;
+    const prev = scenarioByVideo.current[key];
+    if (!prev) return;
+    scenarioByVideo.current[key] = { ...prev, hook: scenarioHookTitle, onScreen: scenarioOnScreen, caption: scenarioCaption, edited: scenarioEdited };
+  }, [scenarioHookTitle, scenarioOnScreen, scenarioCaption, scenarioEdited]);
+
+  const loadScenarioPackage = async (nextSeed: number, key: string = activeVideoKeyRef.current) => {
+    if (scenarioBusyKeys.current.has(key)) return;
+    scenarioBusyKeys.current.add(key);
+    scenarioRequested.current.add(key);
+    if (activeVideoKeyRef.current === key) setScenarioBusy(true);
     try {
       const gen = apiRef.current.generateScenarioPackage;
       if (gen) {
         const res = await gen({ topic: topic || request, variationSeed: nextSeed, lang: lang === "en" ? "en" : "ru" }).catch(() => null);
-        if (alive.current && res?.ok && res.script) {
-          setScenarioHookTitle(res.script.hook);
-          setScenarioOnScreen(res.script.onScreen);
-          setScenarioCaption(res.script.caption);
-          setScenarioEdited(true);
-          setScenarioSeed(nextSeed);
+        if (!alive.current) return;
+        if (res?.ok && res.script && res.script.onScreen?.trim()) {
+          applyScenario(key, { hook: res.script.hook, onScreen: res.script.onScreen, caption: res.script.caption, seed: nextSeed, edited: true });
           return;
         }
       }
       const fb = buildFallbackScenarioScript({ topic: topic || request, variationSeed: nextSeed });
-      if (alive.current) {
-        setScenarioHookTitle(fb.hook);
-        setScenarioOnScreen(fb.onScreen);
-        setScenarioCaption(fb.caption);
-        setScenarioEdited(true);
-        setScenarioSeed(nextSeed);
-      }
+      if (alive.current) applyScenario(key, { hook: fb.hook, onScreen: fb.onScreen, caption: fb.caption, seed: nextSeed, edited: false });
     } finally {
-      if (alive.current) setScenarioBusy(false);
+      scenarioBusyKeys.current.delete(key);
+      if (alive.current && activeVideoKeyRef.current === key) setScenarioBusy(false);
     }
   };
 
+  // На каждую подложку - свой текст от нейросети: сразу при открытии и при переключении.
   useEffect(() => {
-    if (mode !== "scenario" || scenarioOnScreen) return;
-    const fb = buildFallbackScenarioScript({ topic: topic || request, variationSeed: 0 });
-    setScenarioHookTitle(fb.hook);
-    setScenarioOnScreen(fb.onScreen);
-    setScenarioCaption(fb.caption);
-  }, [mode, scenarioOnScreen, topic, request]);
+    if (mode !== "scenario") return;
+    const key = activeVideoKey;
+    const stored = scenarioByVideo.current[key];
+    setScenarioBusy(scenarioBusyKeys.current.has(key));
+    if (stored) {
+      applyScenario(key, stored);
+      return;
+    }
+    setScenarioHookTitle("");
+    setScenarioOnScreen("");
+    setScenarioCaption("");
+    setScenarioEdited(false);
+    setScenarioSeed(selectedVideoIdx * 100 + 1);
+    if (!scenarioRequested.current.has(key)) void loadScenarioPackage(selectedVideoIdx * 100 + 1, key);
+  }, [mode, activeVideoKey]);
 
   useEffect(() => {
     if (stage !== "ready") return;
@@ -1334,7 +1359,7 @@ export function OkiPodlozhkaFlow({
               <button
                 type="button"
                 disabled={locked || scenarioBusy}
-                onClick={() => void loadScenarioPackage(scenarioSeed + 1)}
+                onClick={() => void loadScenarioPackage(scenarioSeed + 1, activeVideoKey)}
                 data-testid="oki-scenario-rewrite"
                 className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-border bg-[var(--pill)] px-3 text-xs font-medium text-foreground hover:border-foreground/40 disabled:opacity-50"
               >
@@ -1351,7 +1376,8 @@ export function OkiPodlozhkaFlow({
             </div>
             <textarea
               value={scenarioOnScreen}
-              disabled={locked}
+              disabled={locked || scenarioBusy}
+              placeholder={scenarioBusy ? "Пишу текст..." : undefined}
               rows={4}
               onChange={(e) => setScenarioOnScreen(e.target.value)}
               data-testid="oki-scenario-onscreen"
@@ -1366,7 +1392,8 @@ export function OkiPodlozhkaFlow({
             </div>
             <textarea
               value={scenarioCaption}
-              disabled={locked}
+              disabled={locked || scenarioBusy}
+              placeholder={scenarioBusy ? "Пишу текст..." : undefined}
               rows={6}
               onChange={(e) => {
                 setScenarioCaption(e.target.value);
@@ -1386,7 +1413,7 @@ export function OkiPodlozhkaFlow({
           {canBuild && (
             <button
               type="button"
-              disabled={!draft || locked}
+              disabled={!draft || locked || scenarioBusy || !scenarioOnScreen.trim()}
               onClick={() => void assemble()}
               data-testid="oki-scenario-create-video"
               className="min-h-10 cursor-pointer rounded-full bg-foreground px-4 text-xs font-semibold text-background disabled:opacity-50"
