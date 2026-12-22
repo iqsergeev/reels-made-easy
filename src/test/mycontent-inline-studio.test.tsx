@@ -124,7 +124,7 @@ describe("«Мой контент»: встроенная нижняя плаш�
     fireEvent.change(screen.getByTestId("content-prompt"), { target: { value: "кофе" } });
     fireEvent.click(screen.getByTestId("content-oki-write"));
     await waitFor(() => expect((screen.getByTestId("content-prompt") as HTMLTextAreaElement).value).toBe("Готовый промпт от OKI"));
-    expect(writeContentPrompt).toHaveBeenCalledWith({ data: { model: "nano-banana-pro", draft: "кофе", aspect: "4:5" } });
+    expect(writeContentPrompt).toHaveBeenCalledWith({ data: { model: "muse-video-2", draft: "кофе", aspect: "9:16" } });
     fireEvent.change(screen.getByTestId("content-prompt"), { target: { value: "" } });
     // Стекло на плашке, без второй строки фильтров, без «Готово к выходу» и «Медиаплан»
     expect(screen.getByTestId("content-panel-glass").className).toMatch(/backdrop-blur-xl/);
@@ -146,9 +146,9 @@ describe("«Мой контент»: встроенная нижняя плаш�
     expect(screen.queryByRole("tab", { name: "Аватар" })).toBeNull();
     const modelTabVideo = screen.getByRole("tab", { name: "Видео" });
 
-    // Переключаемся на Видео -> Muse Video 2.0
+    // По умолчанию уже выбрана Muse Video 2.0
     fireEvent.click(modelTabVideo);
-    fireEvent.click(screen.getByText("Muse Video 2.0"));
+    fireEvent.click(screen.getAllByText("Muse Video 2.0").at(-1)!);
     expect(screen.getByTestId("content-model").textContent).toContain("Muse Video 2.0");
     expect(screen.getByTestId("content-slot-firstFrame")).toBeTruthy();
     expect(screen.getByTestId("content-slot-imageRefs")).toBeTruthy();
@@ -183,10 +183,10 @@ describe("«Мой контент»: встроенная нижняя плаш�
     const actionLabels = Array.from(firstActions.children).map((el) => el.getAttribute("aria-label"));
     expect(actionLabels).toEqual(["Скрыть", "Скачать", "Взять как референс"]);
 
-    // «Использовать как референс» на видео-карточке автоматически переключает на видео-модель и заполняет videoRefs
+    // «Использовать как референс» на видео-карточке заполняет videoRefs в активной видео-модели Muse Video 2.0
     const useRefButtons = screen.getAllByTestId("content-card-use-ref");
     fireEvent.click(useRefButtons[1]!);
-    await waitFor(() => expect(screen.getByTestId("content-model").textContent).toContain("Seedance 2.0 Fast"));
+    await waitFor(() => expect(screen.getByTestId("content-model").textContent).toContain("Muse Video 2.0"));
     expect(screen.queryByTestId("content-slot-videoRefs")).toBeNull(); // слот заполнен чипом референса
 
     // Вводим промпт и запускаем генерацию
@@ -196,7 +196,7 @@ describe("«Мой контент»: встроенная нижняя плаш�
     await waitFor(() => expect(createGeneration).toHaveBeenCalledTimes(1));
     expect(createGeneration.mock.calls[0]?.[0]).toMatchObject({
       data: {
-        model: "seedance-2-fast",
+        model: "muse-video-2",
         prompt: "Ночной проспект под дождём",
         aspect: "9:16",
         params: expect.objectContaining({
@@ -221,6 +221,10 @@ describe("«Мой контент»: встроенная нижняя плаш�
   it("выбирает референс из галереи через слот в режиме Картинки", async () => {
     wrap();
     await screen.findAllByTestId("content-card");
+
+    fireEvent.click(screen.getByTestId("content-model"));
+    fireEvent.click(screen.getByRole("tab", { name: "Картинка" }));
+    fireEvent.click(screen.getByText("Nano Banana Pro"));
 
     fireEvent.click(screen.getByTestId("content-slot-refs"));
     fireEvent.click(screen.getByTestId("content-slot-gallery"));

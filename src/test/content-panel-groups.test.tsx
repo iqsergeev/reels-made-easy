@@ -30,7 +30,7 @@ describe("панель генерации по видам (1.439)", () => {
 
   it("редактор «Видео с нейросетями»: стартует с видео-модели, вкладок нет, поиск только по видео", () => {
     wrap(<ContentGenerationPanel groups={["video"]} onCreated={() => undefined} onOpenChat={() => undefined} galleryImages={[]} />);
-    expect(screen.getByTestId("content-model").textContent).toContain("Seedance");
+    expect(screen.getByTestId("content-model").textContent).toContain("Muse Video 2.0");
     fireEvent.click(screen.getByTestId("content-model"));
     expect(screen.queryByRole("tab", { name: "Картинка" })).toBeNull();
     expect(screen.queryByRole("tab", { name: "Аватар" })).toBeNull();
