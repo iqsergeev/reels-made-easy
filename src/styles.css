@@ -1649,3 +1649,30 @@ html[data-oki-voice-open="true"] [data-testid="cabinet-main"] *::after {
 :root[data-theme="light"] .oki-start-glow {
   background: radial-gradient(130% 100% at 50% 0%, rgba(0, 0, 0, 0.045) 0%, rgba(0, 0, 0, 0.018) 55%, transparent 100%);
 }
+
+@keyframes xreels-card-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.xreels-card-shimmer {
+  background: linear-gradient(
+    110deg,
+    transparent 15%,
+    rgba(255, 255, 255, 0.09) 45%,
+    rgba(255, 255, 255, 0.14) 50%,
+    rgba(255, 255, 255, 0.09) 55%,
+    transparent 85%
+  );
+  animation: xreels-card-shimmer 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xreels-card-shimmer {
+    animation: none;
+  }
+}

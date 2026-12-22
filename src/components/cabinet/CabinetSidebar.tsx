@@ -30,6 +30,10 @@ export type SidebarItem = {
   badge?: number | undefined;
   /** Идёт загрузка или сборка: маленький спиннер у пункта (без смещения вёрстки). */
   busy?: boolean | undefined;
+  /** Синяя точка-индикатор нового готового контента у пункта меню. */
+  dot?: boolean | undefined;
+  /** Подпись для скринридера у синей точки. */
+  dotLabel?: string | undefined;
   /** Скрыть пункт в телефонной шторке (на компьютере он остаётся). */
   mobileHidden?: boolean | undefined;
   /** Некликабельный заголовок группы: одинаковая подпись у пунктов одной группы. */
@@ -203,6 +207,17 @@ function NavItem({
           )}
         />
       ) : null}
+      {!it.locked && !it.busy && it.dot ? (
+        <span
+          role="status"
+          aria-label={it.dotLabel ?? t.myContent.newContentAvailable}
+          data-testid={`nav-new-dot-${it.id}`}
+          className={cn(
+            "pointer-events-none h-2 w-2 shrink-0 rounded-full bg-[#3B82F6]",
+            collapsed ? "absolute -right-0.5 -top-0.5 ring-2 ring-[var(--side-bg)]" : "ml-auto",
+          )}
+        />
+      ) : null}
       {!it.locked && it.badge ? (
         <span
           className={cn(
@@ -298,7 +313,7 @@ export function CabinetSidebar({
 }) {
   const t = useT();
   const okiActivity = useOkiChatActivity();
-  const menuReadyDot = hasAnyUnreadReady(okiActivity);
+  const menuReadyDot = hasAnyUnreadReady(okiActivity) || items.some((it) => !it.locked && !it.busy && Boolean(it.dot));
   const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
