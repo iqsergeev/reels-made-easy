@@ -110,6 +110,27 @@ describe("«Видео с нейросетями» (1.443)", () => {
     expect(videoPrice({ model: "muse-video-2", duration: 30, aspect: "9:16", quality: "720p", sound: true })).toBe(100);
   });
 
+  it("Seedance 2.6: в конце списка, не по умолчанию, 4-30 с, 720p/1080p/4K, звук и расчёт цены", () => {
+    expect(VIDEO_STUDIO_MODELS.at(-1)).toBe("seedance-2-6");
+    expect(VIDEO_STUDIO_DEFAULT_MODEL).not.toBe("seedance-2-6");
+    expect(soundSupported("seedance-2-6")).toBe(true);
+    expect(slotsFor("seedance-2-6")).toEqual(["firstFrame", "lastFrame", "imageRefs", "videoRefs", "audioRefs"]);
+
+    const clamped = clampVideoSettings({ model: "seedance-2-6", duration: 45, aspect: "21:9", quality: "4K", sound: false });
+    expect(clamped).toEqual({ model: "seedance-2-6", duration: 30, aspect: "21:9", quality: "4K", sound: false });
+    expect(clampVideoSettings({ model: "seedance-2-6", duration: 2, aspect: "bad", quality: "480p", sound: true })).toEqual({
+      model: "seedance-2-6",
+      duration: 4,
+      aspect: "9:16",
+      quality: "720p",
+      sound: true,
+    });
+
+    expect(videoPrice({ model: "seedance-2-6", duration: 6, aspect: "9:16", quality: "720p", sound: true })).toBe(103);
+    expect(videoPrice({ model: "seedance-2-6", duration: 6, aspect: "9:16", quality: "1080p", sound: true })).toBe(258);
+    expect(videoPrice({ model: "seedance-2-6", duration: 6, aspect: "9:16", quality: "4K", sound: true })).toBe(517);
+  });
+
   it("длительность и формат из текста запроса", () => {
     expect(hintsFromPrompt("видео 9:16 на 10 секунд")).toEqual({ duration: 10, aspect: "9:16" });
     expect(hintsFromPrompt("горизонтальное для ютуба")).toEqual({ aspect: "16:9" });

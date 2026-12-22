@@ -31,6 +31,51 @@ describe("генерация «Мой контент»: сборка запро�
     expect(omni.ok && omni.body).toEqual({ model: "google/gemini-omni-flash-1-2", input: { prompt: "кот на подоконнике", duration: 5, aspect_ratio: "9:16", resolution: "720p", first_frame_url: "https://x/f.jpg" } });
     const s25 = buildKieTask({ ...base, model: "seedance-2-5", aspect: "9:16", params: { duration: 5 }, refs: { firstFrame: ["https://x/f.jpg"], imageRefs: ["https://x/r.jpg"] } });
     expect(s25.ok && s25.body.input["reference_image_urls"]).toBeUndefined();
+    const s26Frames = buildKieTask({
+      ...base,
+      model: "seedance-2-6",
+      aspect: "21:9",
+      params: { duration: 30, quality: "4K", sound: true },
+      refs: { firstFrame: ["https://x/f.jpg"], lastFrame: ["https://x/l.jpg"], imageRefs: ["https://x/r.jpg"] },
+    });
+    expect(s26Frames).toEqual({
+      ok: true,
+      body: {
+        model: "bytedance/seedance-2-6",
+        input: {
+          prompt: "кот на подоконнике",
+          duration: 30,
+          aspect_ratio: "21:9",
+          resolution: "4k",
+          generate_audio: true,
+          first_frame_url: "https://x/f.jpg",
+          last_frame_url: "https://x/l.jpg",
+        },
+      },
+    });
+    const s26Refs = buildKieTask({
+      ...base,
+      model: "seedance-2-6",
+      aspect: "9:16",
+      params: { duration: 2, quality: "1080p", sound: false },
+      refs: {
+        lastFrame: ["https://x/orphan.jpg"],
+        imageRefs: Array.from({ length: 35 }, (_, i) => `https://x/i${i}.jpg`),
+        videoRefs: Array.from({ length: 12 }, (_, i) => `https://x/v${i}.mp4`),
+        audioRefs: Array.from({ length: 12 }, (_, i) => `https://x/a${i}.mp3`),
+      },
+    });
+    expect(s26Refs.ok && s26Refs.body.model).toBe("bytedance/seedance-2-6");
+    expect(s26Refs.ok && s26Refs.body.input).toMatchObject({
+      duration: 4,
+      aspect_ratio: "9:16",
+      resolution: "1080p",
+      generate_audio: false,
+    });
+    expect(s26Refs.ok && s26Refs.body.input["last_frame_url"]).toBeUndefined();
+    expect(s26Refs.ok && (s26Refs.body.input["reference_image_urls"] as string[]).length).toBe(30);
+    expect(s26Refs.ok && (s26Refs.body.input["reference_video_urls"] as string[]).length).toBe(10);
+    expect(s26Refs.ok && (s26Refs.body.input["reference_audio_urls"] as string[]).length).toBe(10);
   });
 
   it("HappyWan и HappyWan Prime: UPPERCASE resolution, 2-45 с, audio, кадры vs референсы", () => {
