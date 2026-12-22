@@ -17,6 +17,7 @@ import {
 import { cn } from "@/lib/utils";
 import { uploadChatAttachment, storageRef } from "@/lib/chat-attachments";
 import { createGeneration } from "@/lib/content.functions";
+import { updateLiveCredits } from "@/lib/oki-chat-activity";
 import {
   analyzeReelLinkFn,
   getReelLinkCapabilitiesFn,
@@ -68,6 +69,8 @@ function errorCopy(code: string): string {
       return "Не получилось извлечь кадры из видео - проверь файл и попробуй снова.";
     case "subscription":
       return "Разбор роликов и генерация доступны по активной подписке.";
+    case "insufficient_credits":
+      return "Недостаточно кредитов для генерации. Открой раздел «Подписка», чтобы пополнить баланс.";
     case "later":
       return "Этот инструмент пока недоступен.";
     default:
@@ -275,6 +278,7 @@ export function ReelLinkToPrompt({
         toast.error(errorCopy(res.error));
         return;
       }
+      if (typeof (res as { creditsBalance?: number }).creditsBalance === "number") updateLiveCredits({ balance: (res as { creditsBalance: number }).creditsBalance });
       if (res.item.url) {
         setStartFrameRef({ name: "Стартовый кадр с лицом", ref: res.item.url, previewUrl: res.item.url });
       }
@@ -326,6 +330,7 @@ export function ReelLinkToPrompt({
           toast.error(errorCopy(res.error));
           return;
         }
+        if (typeof (res as { creditsBalance?: number }).creditsBalance === "number") updateLiveCredits({ balance: (res as { creditsBalance: number }).creditsBalance });
         setCreatedItemId(res.item.id);
         toast.success("Видео запущено - готовый ролик появится в «Моём контенте»");
       } else {
@@ -345,6 +350,7 @@ export function ReelLinkToPrompt({
           toast.error(errorCopy(res.error));
           return;
         }
+        if (typeof (res as { creditsBalance?: number }).creditsBalance === "number") updateLiveCredits({ balance: (res as { creditsBalance: number }).creditsBalance });
         setCreatedItemId(res.item.id);
         toast.success("Видео с говорящей головой запущено - появится в «Моём контенте»");
       }

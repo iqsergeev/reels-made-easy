@@ -166,6 +166,46 @@ export function estimateCost(model: ContentModel, s: GenerationSettings): number
   return Math.max(1, Math.round(perSec * s.duration * qualityMult * sound));
 }
 
+/** Собрать валидные настройки генерации из серверного словаря params (фолбэк - defaultSettings). */
+export function settingsFromParams(model: ContentModel, params: Record<string, unknown>): GenerationSettings {
+  const def = defaultSettings(model);
+  const rawSize = typeof params["size"] === "string" ? params["size"] : "";
+  const size = rawSize && (!model.sizes || model.sizes.includes(rawSize)) ? rawSize : def.size;
+  const rawQuality = params["quality"];
+  const quality: ImageQuality =
+    model.quality && (rawQuality === "low" || rawQuality === "medium" || rawQuality === "high")
+      ? rawQuality
+      : def.quality;
+  const allowedVQ = model.videoQualities ?? VIDEO_QUALITIES;
+  const videoQuality =
+    typeof rawQuality === "string" && (allowedVQ as readonly string[]).includes(rawQuality)
+      ? rawQuality
+      : def.videoQuality;
+  const rawDuration = Number(params["duration"]);
+  const duration =
+    Number.isFinite(rawDuration) && rawDuration > 0
+      ? model.duration
+        ? Math.min(model.duration.max, Math.max(model.duration.min, Math.round(rawDuration)))
+        : Math.round(rawDuration)
+      : def.duration;
+  const sound = typeof params["sound"] === "boolean" ? params["sound"] : def.sound;
+  const rawCount = Number(params["count"]);
+  const count = model.group === "image" && Number.isFinite(rawCount) ? Math.min(4, Math.max(1, Math.floor(rawCount))) : 1;
+  return { ...def, size, quality, videoQuality, duration, sound, count };
+}
+
+/** Стоимость одной единицы генерации (1 картинка / 1 видео / 1 аватар) в кредитах. */
+export function contentUnitCost(model: ContentModel, params: Record<string, unknown>): number {
+  const s = settingsFromParams(model, params);
+  return estimateCost(model, { ...s, count: 1 });
+}
+
+/** Итоговая стоимость запуска генерации в кредитах (с учётом count для картинок). */
+export function contentCost(model: ContentModel, params: Record<string, unknown>): number {
+  const s = settingsFromParams(model, params);
+  return estimateCost(model, s);
+}
+
 /**
  * Редактор «Картинки» (1.442): карточка генерации в ленте.
  * По умолчанию Nano Banana Pro, 2K, 1 шт.; формат подбирается из текста запроса.

@@ -36,11 +36,13 @@ describe("«ИИ-лимит» в меню", () => {
     expect(within(dlg).getByTestId("credits-balance")).toHaveTextContent("1 875");
     expect(dlg).toHaveTextContent("из 2 500 кредитов");
     expect(within(dlg).getByTestId("credits-used")).toHaveTextContent("Израсходовано 25%");
-    expect(within(dlg).getByTestId("credits-cover-carousel")).toHaveTextContent("187");
-    expect(within(dlg).getByTestId("credits-cover-video")).toHaveTextContent("37");
-    expect(within(dlg).queryByTestId("credits-cover-analysis")).toBeNull();
-    expect(within(dlg).getByTestId("credits-cover-okiAnswer")).toHaveTextContent("1 875");
+    expect(within(dlg).getByTestId("credits-price-image")).toHaveTextContent("от 3 кредитов");
+    expect(within(dlg).getByTestId("credits-price-video")).toHaveTextContent("от 19 кредитов");
+    expect(within(dlg).getByTestId("credits-price-avatar")).toHaveTextContent("от 32 кредитов");
+    expect(within(dlg).getByTestId("credits-price-oki")).toHaveTextContent("от 1 кредита");
+    expect(within(dlg).getByTestId("credits-pricing-note")).toHaveTextContent("Точная цена видна на кнопке перед запуском генерации");
     const text = dlg.textContent ?? "";
+    expect(text).not.toMatch(/за штуку|Kie\.ai|Zernio/i);
     expect(text).not.toMatch(/[—–]/);
     expect(text).not.toMatch(/тариф|Вы |вас/i);
     fireEvent.click(within(dlg).getByTestId("credits-cta"));

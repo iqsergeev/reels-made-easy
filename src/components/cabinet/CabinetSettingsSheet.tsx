@@ -152,7 +152,7 @@ export function CabinetSettingsSheet({
                           {plan === "active" && subscriptionTier && (
                             <span
                               data-testid="settings-plan-badge"
-                              className="inline-flex items-center rounded-full border border-border bg-[#2E2E2E] px-2 py-0.5 text-[11px] font-medium text-white"
+                              className="inline-flex items-center rounded-full border border-border bg-[var(--pill)] px-2 py-0.5 text-[11px] font-medium text-foreground"
                             >
                               {t.subscriptionPage.launch[subscriptionTier]}
                             </span>

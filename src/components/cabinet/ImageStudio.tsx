@@ -25,6 +25,7 @@ import {
 } from "@/lib/content-models";
 import { uploadChatAttachment, storageRef } from "@/lib/chat-attachments";
 import { createGeneration, listGeneratedContent, type GeneratedItem } from "@/lib/content.functions";
+import { updateLiveCredits } from "@/lib/oki-chat-activity";
 import { VoiceDictationButton, cancelVoiceDictation } from "./VoiceDictationButton";
 import { CONFIRMED_AUTHOR_SOURCE, ProductionAuthorPicker } from "./ProductionAuthorPicker";
 import { selectedProductionAccount } from "@/lib/production-author-copy";
@@ -744,14 +745,19 @@ export function ImageStudio({
         const msg =
           res.error === "subscription"
             ? c.needSubscription
-            : res.error === "limit"
-              ? c.dailyLimit
+            : res.error === "insufficient_credits"
+              ? c.insufficientCredits
+              : res.error === "limit"
+                ? c.dailyLimit
               : res.error === "unavailable" || res.error === "not_configured" || res.error === "busy" || res.error === "later"
                 ? c.unavailable
                 : c.error;
         toast.error(msg);
         update(turn.key, { phase: "draft" });
         return;
+      }
+      if (typeof (res as { creditsBalance?: number }).creditsBalance === "number") {
+        updateLiveCredits({ balance: (res as { creditsBalance: number }).creditsBalance });
       }
       setItems((prev) => {
         const next = { ...prev };

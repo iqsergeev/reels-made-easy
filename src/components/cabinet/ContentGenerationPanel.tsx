@@ -28,6 +28,7 @@ import {
 } from "@/lib/content-models";
 import { uploadChatAttachment, storageRef } from "@/lib/chat-attachments";
 import { createGeneration, type GeneratedItem } from "@/lib/content.functions";
+import { updateLiveCredits } from "@/lib/oki-chat-activity";
 import { writeContentPrompt } from "@/lib/content-prompt.functions";
 
 const BANNER_KEY = "xreels:content-oki-banner-hidden";
@@ -529,8 +530,10 @@ export function ContentGenerationPanel({
             ? c.avatarLater
             : res.error === "subscription"
               ? c.needSubscription
-              : res.error === "limit"
-                ? c.dailyLimit
+              : res.error === "insufficient_credits"
+                ? c.insufficientCredits
+                : res.error === "limit"
+                  ? c.dailyLimit
                 : res.error === "refs"
                   ? c.needAvatarFiles
                   : res.error === "unavailable" || res.error === "not_configured" || res.error === "busy"
@@ -538,6 +541,9 @@ export function ContentGenerationPanel({
                     : c.error;
         toast.error(msg);
         return;
+      }
+      if (typeof (res as { creditsBalance?: number }).creditsBalance === "number") {
+        updateLiveCredits({ balance: (res as { creditsBalance: number }).creditsBalance });
       }
       for (const it of [...res.items].reverse()) onCreated(it);
       setPrompt((cur) => (cur.trim() === submittedPrompt ? "" : cur));

@@ -123,3 +123,48 @@ export async function debitCredits(
   if (data === null || data === undefined) return { ok: false, reason: "insufficient" };
   return { ok: true, balance: Number(data) };
 }
+
+/**
+ * Вернуть кредиты на баланс пользователя (например, при сбое генерации контента)
+ * и записать положительную строку в credit_ledger.
+ * Использует оптимистичную блокировку по текущему balance, чтобы не потерять параллельные списания.
+ */
+export async function refundCredits(
+  db: SupabaseClient,
+  userId: string,
+  amount: number,
+  reason: string,
+): Promise<DebitResult> {
+  if (!Number.isInteger(amount) || amount <= 0 || !userId) return { ok: false, reason: "invalid" };
+  await ensureUserCredits(db, userId);
+  const safeReason = (reason || "refund").slice(0, 200);
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const { data: row, error: readErr } = await db
+      .from("user_credits")
+      .select("balance")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (readErr || !row) return { ok: false, reason: "error" };
+    const current = Number((row as { balance: number }).balance);
+    if (!Number.isFinite(current)) return { ok: false, reason: "error" };
+    const nextBalance = current + amount;
+    const { data: updated, error: upErr } = await db
+      .from("user_credits")
+      .update({ balance: nextBalance, updated_at: new Date().toISOString() })
+      .eq("user_id", userId)
+      .eq("balance", current)
+      .select("balance")
+      .maybeSingle();
+    if (upErr) return { ok: false, reason: "error" };
+    if (updated) {
+      await db.from("credit_ledger").insert({
+        user_id: userId,
+        delta: amount,
+        reason: safeReason,
+        balance_after: nextBalance,
+      });
+      return { ok: true, balance: nextBalance };
+    }
+  }
+  return { ok: false, reason: "error" };
+}
