@@ -179,9 +179,9 @@ describe("debitCredits", () => {
     expect(await debitCredits(db, "u1", 1.5, "x")).toEqual({ ok: false, reason: "invalid" });
     expect(state.rpcCalls).toHaveLength(0);
   });
-  it("is called only from the OKI billing module (1.482: chat answers and MCP hooks)", async () => {
+  it("is called only from authorized billing modules (OKI billing and My Content generation)", async () => {
     const { execSync } = await import("node:child_process");
     const out = execSync("grep -rl 'debitCredits' src --include=*.ts --include=*.tsx || true").toString().trim().split("\n").filter(Boolean);
-    expect(out.filter((f) => !f.includes("/test/") && !f.endsWith(".test.ts") && !f.endsWith("credits.server.ts"))).toEqual(["src/lib/oki-billing.server.ts"]);
+    expect(out.filter((f) => !f.includes("/test/") && !f.endsWith(".test.ts") && !f.endsWith("credits.server.ts")).sort()).toEqual(["src/lib/content.functions.ts", "src/lib/oki-billing.server.ts"]);
   });
 });

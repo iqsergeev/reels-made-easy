@@ -1,3 +1,4 @@
+import { updateLiveCredits } from "@/lib/oki-chat-activity";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ArrowUp, Download, Loader2, Sparkles } from "lucide-react";
@@ -403,14 +404,19 @@ export function VideoStudio({
         const msg =
           res.error === "subscription"
             ? c.needSubscription
-            : res.error === "limit"
-              ? c.dailyLimit
+            : res.error === "insufficient_credits"
+              ? c.insufficientCredits
+              : res.error === "limit"
+                ? c.dailyLimit
               : res.error === "save" || res.error === "refs"
                 ? c.error
                 : c.unavailable;
         patch(e.id, { state: "draft", error: msg }, !e.memoryScope);
         toast.error(msg);
         return;
+      }
+      if (typeof (res as { creditsBalance?: number }).creditsBalance === "number") {
+        updateLiveCredits({ balance: (res as { creditsBalance: number }).creditsBalance });
       }
       setItems((list) => [res.item, ...list.filter((x) => x.id !== res.item.id)]);
       patch(

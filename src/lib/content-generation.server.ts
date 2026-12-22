@@ -107,6 +107,69 @@ const EXT_BY_TYPE: Record<string, string> = {
 
 const inFlight = new Set<string>();
 
+
+export const CREDITS_CHARGED_PARAM = "_credits_charged";
+export const CREDITS_REFUNDED_PARAM = "_credits_refunded";
+
+export type RefundFn = (userId: string, amount: number, reason: string) => Promise<{ ok: boolean; balance?: number }>;
+
+/**
+ * Атомарно переводит незавершённую запись generated_content в статус failed
+ * и идемпотентно возвращает списанные кредиты строго один раз.
+ */
+export async function markFailedAndRefund(
+  db: Pick<Admin, "from">,
+  row: { id: string; user_id: string },
+  errorMessage: string,
+  refundFn?: RefundFn,
+): Promise<{ failed: boolean; refunded: number }> {
+  const { data: current } = await db
+    .from("generated_content")
+    .select("status, params")
+    .eq("id", row.id)
+    .maybeSingle();
+  const cur = current as { status?: string; params?: unknown } | null;
+  if (!cur || (cur.status !== "queued" && cur.status !== "processing")) {
+    return { failed: false, refunded: 0 };
+  }
+  const baseParams =
+    cur.params && typeof cur.params === "object" && !Array.isArray(cur.params)
+      ? { ...(cur.params as Record<string, unknown>) }
+      : {};
+  const rawCharged = Number(baseParams[CREDITS_CHARGED_PARAM]);
+  const charged = Number.isInteger(rawCharged) && rawCharged > 0 ? rawCharged : 0;
+  const alreadyRefunded = baseParams[CREDITS_REFUNDED_PARAM] === true;
+  const shouldRefund = charged > 0 && !alreadyRefunded;
+  const nextParams = shouldRefund ? { ...baseParams, [CREDITS_REFUNDED_PARAM]: true } : baseParams;
+
+  const { data: updated, error: upErr } = await db
+    .from("generated_content")
+    .update({ status: "failed", error: errorMessage.slice(0, 300), params: nextParams } as never)
+    .eq("id", row.id)
+    .in("status", ["queued", "processing"])
+    .select("id");
+  if (upErr || !updated || updated.length === 0) {
+    return { failed: false, refunded: 0 };
+  }
+
+  if (shouldRefund) {
+    const doRefund: RefundFn =
+      refundFn ??
+      (async (uid, amt, reason) => {
+        const { refundCredits } = await import("./credits.server");
+        return refundCredits(db as never, uid, amt, reason);
+      });
+    const res = await doRefund(row.user_id, charged, `content_refund:${row.id}`).catch(() => ({ ok: false }));
+    if (!res.ok) {
+      console.error("generation credit refund failed", row.id, charged);
+      return { failed: true, refunded: 0 };
+    }
+    return { failed: true, refunded: charged };
+  }
+
+  return { failed: true, refunded: 0 };
+}
+
 type PendingRow = { id: string; user_id: string; kind: string; task_id: string | null; status: string; created_at: string };
 
 /**
@@ -124,14 +187,14 @@ export async function refreshGeneration(row: PendingRow): Promise<boolean> {
     const st = await getKieTask(row.task_id);
     if (st.state === "pending") {
       if (Date.now() - Date.parse(row.created_at) > MAX_WAIT_MS) {
-        await db.from("generated_content").update({ status: "failed", error: "timeout" } as never).eq("id", row.id);
+        await markFailedAndRefund(db, row, "timeout");
         return true;
       }
       return false;
     }
     if (st.state === "fail") {
       console.error("generation failed", row.id, st.message);
-      await db.from("generated_content").update({ status: "failed", error: st.message.slice(0, 300) } as never).eq("id", row.id);
+      await markFailedAndRefund(db, row, st.message);
       return true;
     }
     const res = await fetch(st.urls[0]!, { signal: AbortSignal.timeout(120_000) });

@@ -10,6 +10,8 @@ import { withDownloadName } from "@/lib/saved-video";
 import { YAPPING_RECORDING_MODEL } from "@/lib/yapping-recording";
 import { readYappingPreview, rememberYappingPreview } from "@/lib/yapping-preview-cache";
 import { deleteGeneratedContent, listGeneratedContent, scheduleGeneratedContent, setGeneratedHidden, updateCarousel, type GeneratedItem } from "@/lib/content.functions";
+import { getMyCredits } from "@/lib/credits.functions";
+import { updateLiveCredits } from "@/lib/oki-chat-activity";
 import { resolveBrowserStorageUrl } from "@/integrations/supabase/browser-url";
 import { SAFARI_FIRST_FRAME_TIME } from "@/lib/video-preview";
 import { markContentItemGenerating, markContentItemSeen, removeContentItemActivity, syncGeneratedItems, useMyContentActivity } from "@/lib/my-content-activity";
@@ -190,8 +192,12 @@ export function MyContent({
           if (!alive || !res.ok) return;
           const nextItems = res.items.filter((g) => !isCarouselBackground(g));
           const prevMap = prevGeneratedRef.current;
+          let anyFailed = false;
           for (const next of nextItems) {
             const prev = prevMap.get(next.id);
+            if (prev && (prev.status === "queued" || prev.status === "processing") && next.status === "failed") {
+              anyFailed = true;
+            }
             if (prev && !isGenReady(prev) && (prev.status === "queued" || prev.status === "processing") && isGenReady(next)) {
               const readyMsg = next.kind === "image" ? c.imageReadyToast : c.videoReadyToast;
               toast(readyMsg, {
@@ -199,6 +205,13 @@ export function MyContent({
                 className: "!bg-[#1A1A1A] !border !border-white/15 !text-white !shadow-xl",
               });
             }
+          }
+          if (anyFailed) {
+            void getMyCredits()
+              .then((cr) => {
+                if (cr.ok) updateLiveCredits(cr.credits);
+              })
+              .catch(() => undefined);
           }
           setGenerated((prevItems) => keepStableMediaUrls(prevItems, nextItems));
           syncGeneratedItems(nextItems);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { Gauge, Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -6,16 +6,17 @@ import { useT } from "@/lib/cabinet-i18n";
 import { useLang } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import {
-  CREDIT_ACTIONS,
-  CREDIT_COSTS,
-  creditCoverage,
   formatCredits,
   remainingRatio,
   usedPercent,
   type CreditsSummary,
 } from "@/lib/credits";
 import { getMyCredits } from "@/lib/credits.functions";
-import { updateLiveCredits } from "@/lib/oki-chat-activity";
+import {
+  getOkiChatActivitySnapshot,
+  subscribeOkiChatActivity,
+  updateLiveCredits,
+} from "@/lib/oki-chat-activity";
 
 /** Тонкая полоска остатка. */
 function CreditsBar({ ratio, className }: { ratio: number; className?: string }) {
@@ -48,7 +49,6 @@ export function CreditsBalanceView({ credits, error, open, onOpenChange, onOpenS
   const total = credits ? formatCredits(credits.allowance) : "-";
   const ratio = credits ? remainingRatio(credits.balance, credits.allowance) : 0;
   const pct = credits ? usedPercent(credits.balance, credits.allowance) : 0;
-  const cover = credits ? creditCoverage(credits.balance) : null;
   const renew = credits
     ? new Date(credits.periodEnd).toLocaleDateString(lang === "en" ? "en-GB" : "ru-RU", { day: "numeric", month: "long" })
     : "";
@@ -103,18 +103,19 @@ export function CreditsBalanceView({ credits, error, open, onOpenChange, onOpenS
                   <span>{s.renews(renew)}</span>
                 </div>
               </div>
-              <p className="mt-4 text-[13px] font-medium text-muted-foreground">{s.enough}</p>
-              <ul className="mt-2 grid grid-cols-2 gap-2" data-testid="credits-coverage">
-                {CREDIT_ACTIONS.filter((a) => a !== "analysis").map((a) => (
-                  <li key={a} className="min-w-0 rounded-2xl border border-border px-3 py-2.5">
-                    <div data-testid={`credits-cover-${a}`} className="text-[20px] font-semibold leading-tight tabular-nums">
-                      {formatCredits(cover?.[a] ?? 0)}
-                    </div>
-                    <div className="truncate text-[13px]">{s.actions[a]}</div>
-                    <div className="truncate text-[12px] text-muted-foreground">{s.per(formatCredits(CREDIT_COSTS[a]))}</div>
+              <p className="mt-4 text-[13px] font-medium text-muted-foreground">{s.pricingTitle}</p>
+              <ul className="mt-2 grid grid-cols-2 gap-2" data-testid="credits-pricing">
+                {s.pricingItems.map((item) => (
+                  <li key={item.id} data-testid={`credits-price-${item.id}`} className="min-w-0 rounded-2xl border border-border px-3 py-2.5">
+                    <div className="truncate text-[13px] font-medium">{item.title}</div>
+                    <div className="mt-0.5 truncate text-[15px] font-semibold leading-tight tabular-nums">{item.price}</div>
+                    <div className="mt-0.5 text-[11px] leading-snug text-muted-foreground">{item.hint}</div>
                   </li>
                 ))}
               </ul>
+              <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground" data-testid="credits-pricing-note">
+                {s.pricingNote}
+              </p>
               <Button
                 type="button"
                 size="lg"
@@ -140,11 +141,16 @@ export function CreditsBalanceView({ credits, error, open, onOpenChange, onOpenS
   );
 }
 
-/** Строка «ИИ-лимит» с загрузкой баланса этого пользователя. Обновляет баланс при каждом открытии окна. */
+/** Строка «ИИ-лимит» с загрузкой баланса этого пользователя. Обновляется в реальном времени и при открытии окна. */
 export function CreditsBalance({ onOpenSubscription, className }: { onOpenSubscription: () => void; className?: string | undefined }) {
   const [credits, setCredits] = useState<CreditsSummary | null>(null);
   const [error, setError] = useState(false);
   const [open, setOpen] = useState(false);
+  const activity = useSyncExternalStore(
+    subscribeOkiChatActivity,
+    getOkiChatActivitySnapshot,
+    getOkiChatActivitySnapshot,
+  );
   const load = useCallback(() => {
     getMyCredits()
       .then((res) => {
@@ -159,9 +165,19 @@ export function CreditsBalance({ onOpenSubscription, className }: { onOpenSubscr
   useEffect(() => {
     load();
   }, [load]);
+  const live = activity.liveCredits;
+  const effectiveCredits: CreditsSummary | null = credits
+    ? live
+      ? {
+          balance: live.balance,
+          allowance: typeof live.allowance === "number" && live.allowance > 0 ? live.allowance : credits.allowance,
+          periodEnd: live.periodEnd ?? credits.periodEnd,
+        }
+      : credits
+    : null;
   return (
     <CreditsBalanceView
-      credits={credits}
+      credits={effectiveCredits}
       error={error}
       open={open}
       onOpenChange={(v) => {

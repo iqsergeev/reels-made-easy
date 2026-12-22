@@ -7,7 +7,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { CONTENT_MODELS, contentModel, kindOfModel } from "./content-models";
+import { CONTENT_MODELS, contentModel, contentUnitCost, kindOfModel, type ContentModel } from "./content-models";
 import { isHeygenTask } from "./avatar-video";
 import { YAPPING_RECORDING_MODEL } from "./yapping-recording";
 import { CONTENT_GENERATION_LIVE, buildKieTask, startGeneration, type KieRefs } from "./kie-client.server";
@@ -63,7 +63,12 @@ function toItem(
     kind: (["image", "carousel", "video", "avatar"].includes(r.kind) ? r.kind : "image") as GeneratedItem["kind"],
     model: r.model,
     prompt: r.prompt,
-    params: r.params && typeof r.params === "object" && !Array.isArray(r.params) ? (r.params as ContentParams) : {},
+    params:
+      r.params && typeof r.params === "object" && !Array.isArray(r.params)
+        ? Object.fromEntries(
+            Object.entries(r.params as ContentParams).filter(([k]) => !k.startsWith("_credits_")),
+          )
+        : {},
     status: (["queued", "processing", "ready", "failed"].includes(r.status) ? r.status : "queued") as GeneratedItem["status"],
     url,
     downloadUrl,
@@ -139,6 +144,103 @@ export const listGeneratedContent = createServerFn({ method: "GET" })
     };
   });
 
+export type LiveGenerationDeps = {
+  debit: (userId: string, amount: number, reason: string) => Promise<{ ok: true; balance: number } | { ok: false; reason: "insufficient" | "invalid" | "error" }>;
+  refund: (userId: string, amount: number, reason: string) => Promise<{ ok: true; balance: number } | { ok: false; reason: "insufficient" | "invalid" | "error" }>;
+  createTask: () => Promise<{ ok: true; taskId: string } | { ok: false; error: string; message?: string }>;
+  insertRow: (row: {
+    user_id: string;
+    kind: string;
+    model: string;
+    prompt: string;
+    params: Record<string, unknown>;
+    status: "processing";
+    aspect: string;
+    task_id: string;
+  }) => Promise<{ data: Row | null; error: { message?: string } | null }>;
+  poll: (row: { id: string; user_id: string; kind: string; task_id: string; status: string; created_at: string }) => void;
+};
+
+/**
+ * Атомарно списывает кредиты перед запуском генерации, создаёт задачи у провайдера
+ * и сохраняет записи с метаданными списания. При немедленном сбое - возвращает неиспользованные кредиты.
+ */
+export async function runLiveContentGeneration(
+  input: {
+    userId: string;
+    model: ContentModel;
+    prompt: string;
+    aspect: string;
+    params: ContentParams;
+    want: number;
+  },
+  deps: LiveGenerationDeps,
+) {
+  const unitCost = contentUnitCost(input.model, input.params);
+  const totalCost = unitCost * input.want;
+  const debit = await deps.debit(input.userId, totalCost, `content:${input.model.id}:${input.want}`);
+  if (!debit.ok) {
+    if (debit.reason === "insufficient") {
+      return { ok: false as const, error: "insufficient_credits" as const, cost: totalCost };
+    }
+    return { ok: false as const, error: "save" as const };
+  }
+
+  let currentBalance = debit.balance;
+  let uncreatedCost = totalCost;
+  const items: GeneratedItem[] = [];
+
+  for (let i = 0; i < input.want; i++) {
+    const task = await deps.createTask();
+    if (!task.ok) {
+      console.error("generation start failed", input.model.id, task.error, task.message);
+      if (uncreatedCost > 0) {
+        const ref = await deps.refund(input.userId, uncreatedCost, `content_start_refund:${input.model.id}`).catch(() => ({ ok: false as const, reason: "error" as const }));
+        if (ref.ok) currentBalance = ref.balance;
+        uncreatedCost = 0;
+      }
+      if (items.length) break;
+      return {
+        ok: false as const,
+        error: task.error === "busy" ? ("busy" as const) : ("unavailable" as const),
+        creditsBalance: currentBalance,
+      };
+    }
+
+    const rowParams: Record<string, unknown> = {
+      ...input.params,
+      _credits_charged: unitCost,
+      _credits_refunded: false,
+    };
+    const { data: row, error } = await deps.insertRow({
+      user_id: input.userId,
+      kind: kindOfModel(input.model),
+      model: input.model.id,
+      prompt: input.prompt,
+      params: rowParams,
+      status: "processing",
+      aspect: input.aspect,
+      task_id: task.taskId,
+    });
+    if (error || !row) {
+      console.error("generated content insert failed", error?.message);
+      if (uncreatedCost > 0) {
+        const ref = await deps.refund(input.userId, uncreatedCost, `content_save_refund:${input.model.id}`).catch(() => ({ ok: false as const, reason: "error" as const }));
+        if (ref.ok) currentBalance = ref.balance;
+        uncreatedCost = 0;
+      }
+      if (items.length) break;
+      return { ok: false as const, error: "save" as const, creditsBalance: currentBalance };
+    }
+
+    uncreatedCost -= unitCost;
+    deps.poll({ id: row.id, user_id: input.userId, kind: row.kind, task_id: task.taskId, status: "processing", created_at: row.created_at });
+    items.push(toItem(row));
+  }
+
+  return { ok: true as const, item: items[0]!, items, stub: false, creditsBalance: currentBalance };
+}
+
 export const createGeneration = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
@@ -198,37 +300,24 @@ export const createGeneration = createServerFn({ method: "POST" })
     const built = buildKieTask({ model: model.id, prompt: data.prompt, aspect: data.aspect, params: data.params, refs });
     if (!built.ok) return { ok: false as const, error: built.error };
 
-    const items: GeneratedItem[] = [];
-    for (let i = 0; i < want; i++) {
-      const task = await gen.createKieTask(built.body);
-      if (!task.ok) {
-        console.error("generation start failed", model.id, task.error, task.message);
-        if (items.length) break;
-        return { ok: false as const, error: task.error === "busy" ? ("busy" as const) : ("unavailable" as const) };
-      }
-      const { data: row, error } = await supabaseAdmin
-        .from("generated_content")
-        .insert({
-          user_id: context.userId,
-          kind: kindOfModel(model),
-          model: model.id,
-          prompt: data.prompt,
-          params: data.params,
-          status: "processing",
-          aspect: data.aspect,
-          task_id: task.taskId,
-        } as never)
-        .select(COLS)
-        .single();
-      if (error || !row) {
-        console.error("generated content insert failed", error?.message);
-        return { ok: false as const, error: "save" as const };
-      }
-      const r = row as unknown as Row;
-      gen.pollInBackground({ id: r.id, user_id: context.userId, kind: r.kind, task_id: task.taskId, status: "processing", created_at: r.created_at });
-      items.push(toItem(r));
-    }
-    return { ok: true as const, item: items[0]!, items, stub: false };
+    const { debitCredits, refundCredits } = await import("./credits.server");
+    return runLiveContentGeneration(
+      { userId: context.userId, model, prompt: data.prompt, aspect: data.aspect, params: data.params, want },
+      {
+        debit: (uid, amount, reason) => debitCredits(supabaseAdmin as never, uid, amount, reason),
+        refund: (uid, amount, reason) => refundCredits(supabaseAdmin as never, uid, amount, reason),
+        createTask: () => gen.createKieTask(built.body),
+        insertRow: async (payload) => {
+          const { data: row, error } = await supabaseAdmin
+            .from("generated_content")
+            .insert(payload as never)
+            .select(COLS)
+            .single();
+          return { data: (row as unknown as Row) ?? null, error };
+        },
+        poll: (r) => gen.pollInBackground(r),
+      },
+    );
   });
 
 export const setGeneratedHidden = createServerFn({ method: "POST" })

@@ -103,7 +103,7 @@ export function SubscriptionScreen(p: SubscriptionScreenProps) {
               {p.subscriptionTier && (
                 <span
                   data-testid="active-subscription-tier-badge"
-                  className="inline-flex items-center rounded-full border border-border bg-[#2E2E2E] px-2.5 py-0.5 text-xs font-medium text-white"
+                  className="inline-flex items-center rounded-full border border-border bg-[var(--pill)] px-2.5 py-0.5 text-xs font-medium text-foreground"
                 >
                   {c[p.subscriptionTier]}
                 </span>
@@ -309,7 +309,7 @@ function LaunchSubscriptions({
                   {active && subscriptionTier === id && (
                     <span
                       data-testid={"launch-plan-current-" + id}
-                      className="inline-flex items-center rounded-full border border-border bg-[#2E2E2E] px-2.5 py-0.5 text-[11px] font-medium text-white"
+                      className="inline-flex items-center rounded-full border border-border bg-[var(--pill)] px-2.5 py-0.5 text-[11px] font-medium text-foreground"
                     >
                       {c.currentPlanBadge}
                     </span>
