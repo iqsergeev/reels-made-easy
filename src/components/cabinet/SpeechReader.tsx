@@ -394,10 +394,10 @@ export default function SpeechReader({
                 data-cue-index={i}
                 className={
                   i === index
-                    ? "font-semibold leading-snug text-white transition-colors duration-200 [overflow-wrap:anywhere]"
+                    ? "font-semibold leading-snug text-white transition-colors duration-200 whitespace-normal break-words [hyphens:none] [text-wrap:pretty]"
                     : i < index
-                      ? "font-semibold leading-snug text-white/35 transition-colors duration-200 [overflow-wrap:anywhere]"
-                      : "font-semibold leading-snug text-white/75 transition-colors duration-200 [overflow-wrap:anywhere]"
+                      ? "font-semibold leading-snug text-white/35 transition-colors duration-200 whitespace-normal break-words [hyphens:none] [text-wrap:pretty]"
+                      : "font-semibold leading-snug text-white/75 transition-colors duration-200 whitespace-normal break-words [hyphens:none] [text-wrap:pretty]"
                 }
                 style={{ fontSize: size, lineHeight: 1.375, WebkitTextSizeAdjust: "100%", textSizeAdjust: "100%" }}
               >

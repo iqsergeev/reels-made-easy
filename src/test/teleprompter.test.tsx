@@ -100,12 +100,12 @@ afterEach(() => {
 });
 
 describe("duration and draft", () => {
-  it("splits long lines into cues without changing words", () => {
+  it("keeps a whole sentence in one cue without changing words", () => {
     const long = "Слова без скороговорки иногда нужно делить на более короткие части.";
     const cues = buildSpeechCues(long);
-    expect(cues).toHaveLength(2);
+    expect(cues).toHaveLength(1);
     expect(cues.map((cue) => cue.text).join(" ")).toBe(long);
-    expect(cues[1]?.pauseAfter).toBe(true);
+    expect(cues[0]?.pauseAfter).toBe(true);
     expect(speechSeconds(long, 60)).toBeGreaterThan(speechSeconds(long, 120));
   });
 

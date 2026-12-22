@@ -7,20 +7,57 @@ export function speechWords(text: string): number {
 
 export type SpeechCue = { text: string; pauseAfter: boolean };
 
-/** Не меняет слов: длинные абзацы автоматически переносятся ближе к объективу. */
-export function buildSpeechCues(text: string): SpeechCue[] {
+const SENTENCE_END_RE = /[.!?…]["»”')\]]*$/u;
+
+/**
+ * Склеивает одиночные переносы строк внутри одного предложения (модель иногда рвёт фразу \n),
+ * сохраняя пустые строки между смысловыми блоками и переносы после конца предложения.
+ */
+export function normalizeSpeechText(text: string): string {
   return text
+    .replace(/\r\n?/gu, "\n")
     .trim()
-    .split(/\r?\n+/u)
-    .filter((line) => speechWords(line) > 0)
-    .flatMap((line) => {
-      const words = line.trim().split(/\s+/u);
-      const cues: SpeechCue[] = [];
-      for (let i = 0; i < words.length; i += 7) {
-        cues.push({ text: words.slice(i, i + 7).join(" "), pauseAfter: i + 7 >= words.length });
+    .split(/\n[ \t]*\n+/u)
+    .map((block) => {
+      const lines = block
+        .split("\n")
+        .map((line) => line.replace(/\s+/gu, " ").trim())
+        .filter(Boolean);
+      let out = "";
+      for (const line of lines) {
+        if (!out) out = line;
+        else if (SENTENCE_END_RE.test(out)) out += "\n" + line;
+        else out += " " + line;
       }
-      return cues;
-    });
+      return out;
+    })
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+/** Делит текст на целые предложения - без разрывов посередине фразы. */
+export function splitSentences(text: string): string[] {
+  const flat = text.replace(/\s+/gu, " ").trim();
+  if (!flat) return [];
+  const parts = flat.match(/[^.!?…]+(?:[.!?…]+["»”')\]]*|$)/gu) ?? [flat];
+  return parts.map((part) => part.trim()).filter((part) => speechWords(part) > 0 || part.length > 0)
+    .reduce<string[]>((acc, part) => {
+      if (speechWords(part) === 0 && acc.length > 0) acc[acc.length - 1] += part;
+      else acc.push(part);
+      return acc;
+    }, []);
+}
+
+/** Не меняет слов: одна реплика суфлёра = одно целое предложение. */
+export function buildSpeechCues(text: string): SpeechCue[] {
+  return normalizeSpeechText(text)
+    .split(/\n+/u)
+    .filter((line) => speechWords(line) > 0)
+    .flatMap((line) =>
+      splitSentences(line)
+        .filter((sentence) => speechWords(sentence) > 0)
+        .map((sentence) => ({ text: sentence, pauseAfter: true })),
+    );
 }
 
 export function cueMillis(cue: SpeechCue, wordsPerMinute: number): number {
