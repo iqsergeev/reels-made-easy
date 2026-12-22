@@ -21,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import { canPublishGenerationAsTemplate, type MyPublishedTemplateStatus } from "@/lib/community-templates";
+import { resolveBrowserVideoUrl } from "@/integrations/supabase/browser-url";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
 import { parseDoc, type CarouselDoc } from "@/lib/carousel";
@@ -822,11 +823,11 @@ export function ContentItemModal({
                   return (
                     <video
                       key={genItem.id}
-                      src={withVideoFirstFrameFragment(genItem.url, vPoster)}
+                      src={withVideoFirstFrameFragment(resolveBrowserVideoUrl(genItem.url), vPoster)}
                       poster={vPoster}
                       controls
                       playsInline
-                      preload="metadata"
+                      preload="auto"
                       className="max-h-full max-w-full rounded-xl bg-black object-contain"
                     />
                   );
@@ -869,10 +870,10 @@ export function ContentItemModal({
                     <img src={r.posterUrl} alt="" loading="lazy" className="size-full object-cover" />
                   ) : r.url ? (
                     <video
-                      src={withVideoFirstFrameFragment(r.url, r.posterUrl)}
+                      src={withVideoFirstFrameFragment(resolveBrowserVideoUrl(r.url), r.posterUrl)}
                       muted
                       playsInline
-                      preload="metadata"
+                      preload="none"
                       className="size-full object-cover"
                     />
                   ) : (
@@ -916,10 +917,10 @@ export function ContentItemModal({
                         <img src={tPoster} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
                       ) : (
                         <video
-                          src={withVideoFirstFrameFragment(it.url, tPoster)}
+                          src={withVideoFirstFrameFragment(resolveBrowserVideoUrl(it.url), tPoster)}
                           muted
                           playsInline
-                          preload="metadata"
+                          preload="none"
                           className="size-full object-cover"
                         />
                       );

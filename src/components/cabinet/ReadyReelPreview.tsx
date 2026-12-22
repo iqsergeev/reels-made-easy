@@ -3,7 +3,7 @@ import { VIDEO_POSTER_TIMES, VIDEO_PREVIEW_TIME, videoPreviewSrc } from "@/lib/v
 import { inspectPosterFrame, posterImageLooksUnusable } from "@/lib/reel-poster";
 import { canHoverPlay, restartAfterEnded, seamlessLoopTick, startHoverPlay, stopHoverPlay, useNearViewport } from "./hover-video";
 import { mediaPathKey } from "@/lib/saved-video";
-import { resolveBrowserStorageUrl } from "@/integrations/supabase/browser-url";
+import { resolveBrowserStorageUrl, resolveBrowserVideoUrl } from "@/integrations/supabase/browser-url";
 import { cn } from "@/lib/utils";
 
 const SKELETON_MAX_MS = 8000;
@@ -128,7 +128,7 @@ export function ReadyReelPreview({
   hoverPlay?: boolean;
   fit?: "cover" | "contain";
 }) {
-  const rawSrc = resolveBrowserStorageUrl(inputSrc);
+  const rawSrc = resolveBrowserVideoUrl(inputSrc);
   const rawPoster = inputPoster ? resolveBrowserStorageUrl(inputPoster) : undefined;
   const thumb = !autoPlay;
   const wrapRef = useRef<HTMLSpanElement>(null);

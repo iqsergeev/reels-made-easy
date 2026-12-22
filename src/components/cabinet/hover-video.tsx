@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { VIDEO_PREVIEW_TIME, sameVideoFile, videoPreviewSrc } from "@/lib/video-preview";
+import { resolveBrowserVideoUrl } from "@/integrations/supabase/browser-url";
 import { cn } from "@/lib/utils";
 
 /** Мышь с наведением (десктоп) и без «уменьшенной анимации»: только там превью играет по наведению. */
@@ -112,7 +113,7 @@ export function HoverVideoThumb({
   const ref = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
   const near = useNearViewport(ref, true);
-  const stableSrc = useStableVideoSrc(src);
+  const stableSrc = useStableVideoSrc(resolveBrowserVideoUrl(src));
   const stablePoster = useStableVideoSrc(poster ?? "") || undefined;
   const videoSrc = near ? (stablePoster ? stableSrc : videoPreviewSrc(stableSrc, previewTime)) : undefined;
 

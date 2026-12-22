@@ -26,6 +26,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { resolveBrowserVideoUrl } from "@/integrations/supabase/browser-url";
 import { cn } from "@/lib/utils";
 import { useCollapsibleBar } from "@/lib/use-collapsible-bar";
 import { useT } from "@/lib/cabinet-i18n";
@@ -2349,7 +2350,17 @@ export function ContentGenerationPanel({
                   }}
                 >
                   {it.kind === "video" || it.kind === "avatar" ? (
-                    <video src={it.url!} muted playsInline className="size-full object-cover" />
+                    it.posterUrl ? (
+                      <img src={it.posterUrl} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
+                    ) : (
+                      <video
+                        src={resolveBrowserVideoUrl(it.url!)}
+                        muted
+                        playsInline
+                        preload="metadata"
+                        className="size-full object-cover"
+                      />
+                    )
                   ) : it.carouselDoc ? (
                     <SlideCanvas
                       doc={it.carouselDoc}

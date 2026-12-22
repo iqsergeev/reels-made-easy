@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Loader2, Lock, Play, Repeat2, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
+import { resolveBrowserVideoUrl } from "@/integrations/supabase/browser-url";
 import { cn } from "@/lib/utils";
 import {
   formatRemixCount,
@@ -72,7 +73,7 @@ function CommunityTemplateCard({
         {tpl.videoUrl ? (
           <video
             ref={videoRef}
-            src={tpl.videoUrl}
+            src={resolveBrowserVideoUrl(tpl.videoUrl)}
             poster={tpl.posterUrl ?? undefined}
             muted
             loop
@@ -185,9 +186,10 @@ function CommunityTemplatePreviewModal({
           <div className="mx-auto aspect-[9/16] max-h-[48dvh] w-full max-w-[260px] overflow-hidden rounded-2xl bg-black">
             {tpl.videoUrl ? (
               <video
-                src={tpl.videoUrl}
+                src={resolveBrowserVideoUrl(tpl.videoUrl)}
                 poster={tpl.posterUrl ?? undefined}
                 controls
+                preload="auto"
                 playsInline
                 autoPlay
                 loop

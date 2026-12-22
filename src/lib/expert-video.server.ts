@@ -222,6 +222,8 @@ export async function burnExpertCaptions(video: Uint8Array, script: string, dura
       `subtitles=${sub}:force_style='FontName=Inter,FontSize=18,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=3,Outline=1,Shadow=0,Alignment=2,MarginV=48'`,
       "-c:a",
       "copy",
+      "-movflags",
+      "+faststart",
       output,
     ]);
     if (!ok) return video;

@@ -1,5 +1,6 @@
 import { Children, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUpRight, Check, ChevronLeft, ChevronRight, Copy, Lock, Play, Sparkles, X } from "lucide-react";
+import { resolveBrowserVideoUrl } from "@/integrations/supabase/browser-url";
 import { cn } from "@/lib/utils";
 import { useSmoothPingPongAutoScroll } from "@/hooks/use-smooth-ping-pong-auto-scroll";
 import { IMAGE_TEMPLATES, VIDEO_TEMPLATES, type PromptTemplate } from "@/lib/prompt-templates";
@@ -393,7 +394,7 @@ function HubMediaTemplateCard({
         {isVideo && active ? (
           <video
             ref={videoRef}
-            src={template.videoUrl}
+            src={resolveBrowserVideoUrl(template.videoUrl)}
             poster={poster}
             muted
             loop
@@ -642,7 +643,7 @@ function HubTemplateModal({
             <CarouselTemplateSlideViewer template={target.template} lang={lang} />
           ) : target.template.videoUrl ? (
             <video
-              src={target.template.videoUrl}
+              src={resolveBrowserVideoUrl(target.template.videoUrl)}
               poster={target.template.posterUrl}
               autoPlay
               muted
