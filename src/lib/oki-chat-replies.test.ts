@@ -86,7 +86,7 @@ vi.mock("./oki-billing.server", () => ({
   OKI_BILLABLE_CALL_KINDS: [],
 }));
 
-import { answerHelp } from "./cabinet-help.functions";
+import { answerHelp, isBillableHelpResult } from "./cabinet-help.functions";
 import { fallbackHelpText } from "./cabinet-help";
 import { helpRetryAnswer, helpSubscriptionRequiredAnswer, isReelIdeasRequest, reelIdeasNeedTopicAnswer } from "./oki-reel-ideas";
 import { OkiNotPaidError } from "./ai-client.server";
@@ -301,5 +301,23 @@ describe("описание к готовому ролику и «Сделай т
     if (!res.ok || res.answer.kind !== "text") throw new Error("expected text");
     expect(res.answer.text).toContain("Готово: вот сильное описание");
     expect(res.answer.text).not.toContain("Прикрепи через «+» видео");
+  });
+});
+
+describe("защита от списания кредитов при ошибке сервера", () => {
+  it("helpRetryAnswer («Сервер сейчас недоступен») не считается платным ответом", () => {
+    expect(isBillableHelpResult({ ok: true, intent: "help", answer: helpRetryAnswer("ru") })).toBe(false);
+    expect(isBillableHelpResult({ ok: true, intent: "help", answer: helpRetryAnswer("en") })).toBe(false);
+    expect(isBillableHelpResult({ ok: true, intent: "help", answer: helpSubscriptionRequiredAnswer("ru") })).toBe(false);
+    expect(isBillableHelpResult({ ok: false, error: "err" })).toBe(false);
+    expect(isBillableHelpResult({ ok: true, intent: "help", answer: { kind: "text", text: "Готовый план на 7 дней" } })).toBe(true);
+  });
+
+  it("«Собрать контент-план» без ниши сразу задаёт один короткий вопрос без вызова модели", async () => {
+    const res = await answerHelp({ question: "Собрать контент-план", context: ctx }, "u-plan");
+    expect(res.ok).toBe(true);
+    if (!res.ok || res.answer.kind !== "text") throw new Error("expected text");
+    expect(res.answer.text).toBe("Напиши в 1 строке, о чём блог и кого привлекаем - сразу соберу план на 7 дней прямо здесь.");
+    expect(provider.call).not.toHaveBeenCalled();
   });
 });

@@ -3,15 +3,20 @@ import {
   OKI_APPROVED_DIALOGUE_RULES_EN,
   OKI_APPROVED_DIALOGUE_RULES_RU,
   attachedVideoContextPromptRule,
+  contentPlanNeedNichePromptRule,
+  contentPlanNeedNicheText,
   hasVideoInChatContext,
   isExistingPhoneVideosRequest,
   isShortApprovalFollowUp,
+  isShortContentPlanRequest,
+  isWhyConnectSocialsQuestion,
   phoneVideosPromptRule,
   reelLinkFallbackPromptRule,
   shortApprovalPromptRule,
+  whyConnectSocialsPromptRule,
 } from "@/lib/oki-approved-rules";
 import { appGuideRu, connectedAccountsPromptRule } from "@/lib/cabinet-help";
-import { neuralVideoGuide, okiChatSuggestionChips } from "@/lib/oki-next-steps";
+import { isConnectAccountQuestion, neuralVideoGuide, okiChatSuggestionChips } from "@/lib/oki-next-steps";
 import { OKI_SCENARIO_CARDS } from "@/lib/oki-scenario-cards";
 
 describe("Одобренные 6 правил обучения OKI (2026-12-21)", () => {
@@ -87,9 +92,10 @@ describe("Одобренные 6 правил обучения OKI (2026-12-21)"
   it("правило 6: плавный фолбэк по ссылке на чужой Reels + сценарий рекомендует файл", () => {
     const fb = reelLinkFallbackPromptRule("Разбор чужого Reels: https://www.instagram.com/reel/ABC123/", "ru");
     expect(fb).toContain("через «+»");
-    expect(fb).toContain("в 2 строчках");
+    expect(fb).toContain("1-2 строчках");
+    expect(fb).toContain("сразу соберу сценарий и подпись");
     expect(fb).not.toContain("—");
-    expect(reelLinkFallbackPromptRule("https://vm.tiktok.com/ZM12345/", "ru")).toContain("в 2 строчках");
+    expect(reelLinkFallbackPromptRule("https://vm.tiktok.com/ZM12345/", "ru")).toContain("1-2 строчках");
     expect(reelLinkFallbackPromptRule("Просто вопрос про нишу", "ru")).toBeNull();
 
     const teardown = OKI_SCENARIO_CARDS.find((c) => c.id === "reels-teardown");
@@ -107,5 +113,35 @@ describe("Одобренные 6 правил обучения OKI (2026-12-21)"
     expect(enPaid).not.toMatch(/cabinet:studio|Content factory|—/);
     // Исключение - «Подписка» для демо
     expect(neuralVideoGuide("ru", false)).toContain("cabinet:subscription");
+  });
+
+  it("правило 8 (22 дек): контент-план без ниши - один короткий вопрос без вопросов про видео и подложки", () => {
+    expect(isShortContentPlanRequest("Собрать контент-план")).toBe(true);
+    expect(isShortContentPlanRequest("Собери контент-план на 7 дней")).toBe(true);
+    expect(isShortContentPlanRequest("Собери контент-план для моего блога про ремонт квартир")).toBe(false);
+
+    const text = contentPlanNeedNicheText("ru");
+    expect(text).toContain("Напиши в 1 строке, о чём блог и кого привлекаем - сразу соберу план на 7 дней прямо здесь");
+    expect(text).not.toContain("—");
+    expect(text).not.toMatch(/подложк|видео/i);
+
+    const rule = contentPlanNeedNichePromptRule("ru");
+    expect(rule).toContain("Напиши в 1 строке");
+    expect(rule).not.toContain("—");
+  });
+
+  it("правило 9 (22 дек): «Зачем подключать соцсети?» - не уходит в виджет подключения и даёт развилку", () => {
+    expect(isWhyConnectSocialsQuestion("Зачем подключать соцсети?")).toBe(true);
+    expect(isWhyConnectSocialsQuestion("Зачем подключать аккаунт?")).toBe(true);
+    expect(isWhyConnectSocialsQuestion("Нужно ли подключать Instagram?")).toBe(true);
+    expect(isWhyConnectSocialsQuestion("Подключить аккаунт")).toBe(false);
+
+    expect(isConnectAccountQuestion("Зачем подключать аккаунт?")).toBe(false);
+    expect(isConnectAccountQuestion("Подключить аккаунт")).toBe(true);
+
+    const rule = whyConnectSocialsPromptRule("ru");
+    expect(rule).toContain("без подключения тоже можно делать сценарии и ролики");
+    expect(rule).toContain("Подключаем сейчас или сначала сделаем первый ролик без подключения?");
+    expect(rule).not.toContain("—");
   });
 });

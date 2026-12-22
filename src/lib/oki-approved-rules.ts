@@ -10,8 +10,10 @@ export const OKI_APPROVED_DIALOGUE_RULES_RU = [
   "3. Готовые видео с телефона != новая съёмка: если у пользователя уже есть обычные/готовые видео с телефона, это исходники, а не повод советовать снимать «разговор в камеру» или отдавать общую карточку из 3 хуков. Попроси прикрепить 1-3 исходника через «+» (если ещё не прикреплены) и сделай текст и подложку поверх этих видео.",
   "4. Подключённый аккаунт: если соцсеть уже подключена, не показывай повторно блок «Подключить аккаунт» / «Выбери соцсеть» и не уводи в разделы кабинета. На запрос разбора подтверди подключённый профиль и сразу дай разбор в чате: сильные стороны, точки роста и 3 конкретные темы для Reels.",
   "5. После короткого одобрения («Супер», «Отлично», «Давай»): предложи ровно один следующий шаг по текущей задаче (например, собрать ролик с этим заголовком или уточнить одну деталь) - без допродажи и перечисления других функций платформы.",
-  "6. Разбор чужого Reels по ссылке: не обещай открыть ссылку, если она не открывается. Если по ссылке не удалось открыть ролик, коротко предупреди и сразу дай два быстрых пути в чате: прикрепить скачанное видео через «+» или описать ролик в 2 строчках, чтобы разобрать его структуру прямо сейчас.",
+  "6. Разбор чужого Reels по ссылке: не обещай открыть ссылку, если она не открывается. Если по ссылке не удалось открыть ролик, НЕ задавай анкету из 3-5 уточняющих вопросов подряд - коротко предупреди и дай один простой шаг прямо в чате: «Прикрепи видео через «+» или напиши в 1-2 строчках, о чём блог и что зацепило в том ролике - сразу соберу сценарий и подпись».",
   "7. Строго без увода на другие страницы кабинета (включая «Контент-завод»): все шаги, разборы, тексты и сборка идут внутри чата OKI. Единственное исключение - кликабельная «Подписка», когда закончились кредиты или пользователь спрашивает про оплату.",
+  "8. Контент-план без известной ниши: если человек просит собрать контент-план, а тема и ниша блога ещё неизвестны, НЕ спрашивай про видео, подложки или формат съёмки. Задай ровно один короткий вопрос прямо в чате: «Напиши в 1 строке, о чём блог и кого привлекаем - сразу соберу план на 7 дней прямо здесь».",
+  "9. Вопрос «Зачем подключать соцсети?»: коротко объясни пользу (разбор профиля, автопубликация, статистика), сними барьер («без подключения тоже можно делать сценарии и ролики») и закончи простой развилкой: «Подключаем сейчас или сначала сделаем первый ролик без подключения?».",
 ].join("\n");
 
 export const OKI_APPROVED_DIALOGUE_RULES_EN = [
@@ -21,8 +23,10 @@ export const OKI_APPROVED_DIALOGUE_RULES_EN = [
   "3. Ready phone videos != filming a new video to camera: treat existing phone/gallery clips as source footage, not a reason to suggest talking to camera or showing a generic 3-hooks card. Ask for 1-3 clips via '+' (if not yet attached) and write overlay text on top of them.",
   "4. Connected account: if a social account is already connected, never show the connect-account block again and never redirect to other cabinet pages. On an audit request, confirm the connected profile and immediately give the breakdown in chat: strengths, growth points, and 3 Reels topics.",
   "5. After short approval ('Super', 'Great', 'Awesome', 'Let's go'): offer exactly one next step on the current task, with zero upselling and no listing of other platform features.",
-  "6. Foreign Reel breakdown by link: never promise to open a link if it cannot be fetched. If a link cannot be opened, briefly warn the user and immediately offer two fast paths in chat: attach the downloaded video via '+' or describe the video in 2 lines so we can break down its structure right away.",
+  "6. Foreign Reel breakdown by link: never promise to open a link if it cannot be fetched. If a link cannot be opened, do NOT ask a 3-5 question questionnaire - briefly warn the user and give one simple step right in chat: 'Attach the video via '+' or write in 1-2 lines what your blog is about and what caught your eye in that video - I will put together the script and caption right away.'",
   "7. Strictly never redirect users to other cabinet pages (including Content Factory): all actions happen inside OKI chat. The only exception is clickable Subscription when credits run out or the user asks about payment.",
+  "8. Content plan without a known niche: if the user asks for a content plan and their blog niche is not known yet, do NOT ask about videos, backing clips, or filming format. Ask exactly one short question right in chat: 'Write in 1 line what your blog is about and who you want to attract - I will put together a 7-day plan right here.'",
+  "9. 'Why connect social accounts?': briefly explain the benefit (profile audit, auto-publishing, analytics), remove the barrier ('you can make scripts and videos without connecting too'), and end with a simple choice: 'Connect now, or make your first video without connecting first?'",
 ].join("\n");
 
 export type OkiRuleHistoryTurn = { role: "user" | "assistant"; text: string };
@@ -98,7 +102,51 @@ const LINK_CHOICE_IN_TEARDOWN_RE = /вставлю\s+ссылку|ссылк[а�
 export function reelLinkFallbackPromptRule(question: string, lang: "ru" | "en" = "ru"): string | null {
   if (!FOREIGN_REEL_LINK_RE.test(question) && !LINK_CHOICE_IN_TEARDOWN_RE.test(question)) return null;
   if (lang === "en") {
-    return "REEL LINK FALLBACK: the external video link could not be opened automatically. Briefly warn the user about that, do NOT invent what is in the video, and immediately offer two fast paths right in this chat: 1) attach the downloaded video file via '+', or 2) describe in 2 lines what happens in the video (hook, plot, ending) so we can break down its structure right now.";
+    return "REEL LINK FALLBACK: the external video link could not be opened automatically. Do NOT ask a 3-5 question questionnaire and do NOT invent what is in the video. Briefly warn the user and give ONE simple step right in this chat: 'Attach the video via \'+\' or write in 1-2 lines what your blog is about and what caught your eye in that video - I will put together the script and caption right away.'";
   }
-  return "ФОЛБЭК ПО ССЫЛКЕ НА ЧУЖОЙ REELS: открыть и посмотреть ролик по ссылке сейчас не удалось. Коротко и честно предупреди об этом, НЕ выдумывай содержимое ролика и сразу предложи два быстрых пути прямо в этом чате: 1) прикрепить скачанное видео через «+», или 2) в 2 строчках описать, что происходит в ролике (хук, сюжет, финал), чтобы сразу разобрать его структуру и адаптировать под нишу.";
+  return "ФОЛБЭК ПО ССЫЛКЕ НА ЧУЖОЙ REELS: открыть и посмотреть ролик по ссылке сейчас не удалось. НЕ задавай анкету из 3-5 уточняющих вопросов подряд и НЕ выдумывай содержимое ролика. Коротко предупреди об этом и дай ОДИН простой шаг прямо в этом чате: «Прикрепи видео через «+» или напиши в 1-2 строчках, о чём блог и что зацепило в том ролике - сразу соберу сценарий и подпись».";
+}
+
+const CONTENT_PLAN_REQUEST_RE =
+  /^(?:собрать|собери|сделай|сделать|составь|составить|нужен|хочу|дай)?\s*контент[\s-]план(?:\s+на\s+(?:неделю|7\s+дней|месяц)(?:\s+по\s+датам)?(?:\s+под\s+мою\s+нишу)?)?[.!?\s]*$|^(?:build|make|create|need)?\s*(?:a\s+)?content\s+plan(?:\s+for\s+(?:a\s+week|7\s+days|a\s+month))?[.!?\s]*$/i;
+
+/** Короткий запрос «Собрать контент-план» без описания ниши/темы в самом сообщении. */
+export function isShortContentPlanRequest(question: string): boolean {
+  const q = question.trim().replace(/ё/gi, "е");
+  if (!q || q.length > 100) return false;
+  return CONTENT_PLAN_REQUEST_RE.test(q);
+}
+
+/** Один короткий вопрос для контент-плана, когда ниша ещё неизвестна (без вопросов про видео/подложки). */
+export function contentPlanNeedNicheText(lang: "ru" | "en" = "ru"): string {
+  if (lang === "en") {
+    return "Write in 1 line what your blog is about and who you want to attract - I will put together a 7-day plan right here.";
+  }
+  return "Напиши в 1 строке, о чём блог и кого привлекаем - сразу соберу план на 7 дней прямо здесь.";
+}
+
+/** Промпт-правило для контент-плана без известной ниши. */
+export function contentPlanNeedNichePromptRule(lang: "ru" | "en" = "ru"): string {
+  if (lang === "en") {
+    return "CONTENT PLAN WITHOUT KNOWN NICHE: do NOT ask about backing videos, footage, or filming formats. Ask exactly one short question right here: 'Write in 1 line what your blog is about and who you want to attract - I will put together a 7-day plan right here.'";
+  }
+  return "КОНТЕНТ-ПЛАН БЕЗ ИЗВЕСТНОЙ НИШИ: НЕ спрашивай про видео, подложки или формат съёмки. Задай ровно один короткий вопрос прямо в чате: «Напиши в 1 строке, о чём блог и кого привлекаем - сразу соберу план на 7 дней прямо здесь».";
+}
+
+const WHY_CONNECT_SOCIALS_RE =
+  /(?:зачем|для\s+чего|почему|нужно\s+ли|обязательно\s+ли|стоит\s+ли)\s+(?:мне\s+)?(?:подключать|привязывать)\s+(?:соц[\s-]?сет[ией]|аккаунт[а-я]*|инст[а-я]*|instagram|tiktok|тик[\s-]?ток|youtube|ютуб|профил[ья])|(?:зачем|для\s+чего)\s+нужн[оаы]?\s+подключени[ея]\s+(?:соц[\s-]?сет[ией]|аккаунт[а-я]*)|why\s+(?:should\s+i\s+|do\s+i\s+need\s+to\s+)?connect\s+(?:my\s+)?(?:social|accounts?|instagram|tiktok|youtube)/i;
+
+/** Пользователь спрашивает, зачем подключать соцсети/аккаунт. */
+export function isWhyConnectSocialsQuestion(question: string): boolean {
+  const q = question.trim().replace(/ё/gi, "е");
+  if (!q || q.length > 220) return false;
+  return WHY_CONNECT_SOCIALS_RE.test(q);
+}
+
+/** Промпт-правило для вопроса «Зачем подключать соцсети?»: польза + снятие барьера + развилка. */
+export function whyConnectSocialsPromptRule(lang: "ru" | "en" = "ru"): string {
+  if (lang === "en") {
+    return "WHY CONNECT SOCIALS: briefly explain the benefit (profile breakdown, auto-publishing, analytics), remove the barrier ('you can make scripts and videos without connecting too'), and end with a simple choice: 'Connect now, or make your first video without connecting first?'";
+  }
+  return "ЗАЧЕМ ПОДКЛЮЧАТЬ СОЦСЕТИ: коротко объясни пользу (разбор профиля, автопубликация, статистика), обязательно сними барьер («без подключения тоже можно делать сценарии и ролики») и закончи простой развилкой: «Подключаем сейчас или сначала сделаем первый ролик без подключения?».";
 }

@@ -26,12 +26,17 @@ import { buildPublishedAnswer, buildScheduleAnswer, classifyHelp, generateVoiceH
 import { activeTopicPromptBlock, isActiveTopicFollowUp } from "./oki-active-topic";
 import {
   attachedVideoContextPromptRule,
+  contentPlanNeedNichePromptRule,
+  contentPlanNeedNicheText,
   hasVideoInChatContext,
   isExistingPhoneVideosRequest,
   isShortApprovalFollowUp,
+  isShortContentPlanRequest,
+  isWhyConnectSocialsQuestion,
   phoneVideosPromptRule,
   reelLinkFallbackPromptRule,
   shortApprovalPromptRule,
+  whyConnectSocialsPromptRule,
 } from "./oki-approved-rules";
 import { formatOverlayStateForPrompt } from "./oki-overlay-flow";
 import { isConnectAccountQuestion, isNeuralVideoQuestion, okiChipGuideAnswer, parseInstagramHandle, stripOkiNextMarkup } from "./oki-next-steps";
@@ -236,6 +241,25 @@ async function creditsBlock(userId: string, question: string, ref: CreditsRef, l
   return null;
 }
 
+/** Можно ли списывать кредиты за этот ответ OKI: за сбой сервера / заглушку повтора не списываем никогда. */
+export function isBillableHelpResult(result: HelpResult): boolean {
+  if (!result.ok) return false;
+  if (result.answer.kind === "text") {
+    if (result.answer.cta === "retry_help") return false;
+    const t = result.answer.text.trim();
+    if (
+      t === helpRetryAnswer("ru").text ||
+      t === helpRetryAnswer("en").text ||
+      /сервер сейчас недоступен|server is unavailable/i.test(t) ||
+      t === helpSubscriptionRequiredAnswer("ru").text ||
+      t === helpSubscriptionRequiredAnswer("en").text
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /** Списать кредиты за ответ с моделью и приложить к ответу цену и остаток (строка под ответом в чате). */
 async function withCharge<R extends HelpResult>(
   userId: string,
@@ -246,17 +270,18 @@ async function withCharge<R extends HelpResult>(
   const [{ collectAiUsage }, billing] = await Promise.all([import("./ai-usage.server"), import("./oki-billing.server")]);
   const { result, calls, scope } = await collectAiUsage(run);
   if (!calls.length) return result;
-  // Ответ не получился (сбой данных) - вызовы только в журнал, без списания.
+  // Ответ не получился (сбой сервера, таймаут, заглушка повтора) - вызовы только в журнал, без списания кредитов.
+  const billable = isBillableHelpResult(result);
   const info = await billing.chargeAiUsage({
     userId,
     calls,
     admin: ref.admin,
-    billableKinds: result.ok ? billing.OKI_BILLABLE_CALL_KINDS : [],
+    billableKinds: billable ? billing.OKI_BILLABLE_CALL_KINDS : [],
     turnId: turnId ?? null,
     scope,
     account: ref.account ?? null,
   });
-  if (!info || !result.ok) return result;
+  if (!info || !billable || !result.ok) return result;
   return { ...result, answer: { ...result.answer, billing: info } };
 }
 
@@ -297,6 +322,12 @@ export async function answerHelp(
     if (data.context.section === "chat" && isReelIdeasRequest(data.question)) {
       const facts = await (await import("./oki-reel-ideas.server")).loadReelIdeaFacts(userId);
       if (!hasReelIdeaTopic(facts)) return { ok: true, intent: "help", answer: reelIdeasNeedTopicAnswer(lang) };
+    }
+    if (data.context.section === "chat" && !followUp && isShortContentPlanRequest(data.question)) {
+      const facts = await (await import("./oki-reel-ideas.server")).loadReelIdeaFacts(userId);
+      if (!hasReelIdeaTopic(facts)) {
+        return { ok: true, intent: "help", answer: { kind: "text", text: contentPlanNeedNicheText(lang) } };
+      }
     }
     const handleRaw = data.question.trim();
     const handle =
@@ -345,7 +376,7 @@ export async function answerHelp(
     // Память: после ответа - фоном достать факты о человеке из его сообщения (только платным, проверка внутри).
     // Вызов внутри сбора: если модель памяти ответит позже, он попадёт в журнал с 0 кредитов.
     const accountId = data.context.chatAccount?.id ?? null;
-    if (res.ok) rememberLater(userId, data.question, data.voice ? "voice" : "chat", accountId);
+    if (isBillableHelpResult(res)) rememberLater(userId, data.question, data.voice ? "voice" : "chat", accountId);
     return res;
   });
 }
@@ -468,6 +499,9 @@ async function answerHelpPaid(
       const isPhoneVideos = isExistingPhoneVideosRequest(data.question);
       const phoneVideosRule = isPhoneVideos ? phoneVideosPromptRule(lang) : null;
       const shortApprovalRule = isShortApprovalFollowUp(data.question) ? shortApprovalPromptRule(lang) : null;
+      const whyConnectRule = isWhyConnectSocialsQuestion(data.question) ? whyConnectSocialsPromptRule(lang) : null;
+      const contentPlanRule =
+        !scenarioCard && isShortContentPlanRequest(data.question) && !memory ? contentPlanNeedNichePromptRule(lang) : null;
       const accountsRule = await connectedAccountsRule(context.userId, data.question, lang);
       const { detectOkiContentType, okiContentTypeGuidance } = await import("./oki-human-writing");
       const detectedContentType = detectOkiContentType(preparedVideos.text || data.question);
@@ -496,6 +530,8 @@ async function answerHelpPaid(
           attachedVideoRule,
           phoneVideosRule,
           shortApprovalRule,
+          whyConnectRule,
+          contentPlanRule,
           contentTypeRule,
           noCreateRule,
           reelRule ?? reelFallbackRule,
@@ -504,12 +540,18 @@ async function answerHelpPaid(
         ]
           .filter(Boolean)
           .join("\n") || null;
+      const classifyTimeoutMs = hasVideos
+        ? CLASSIFY_TIMEOUT_MS + 25_000
+        : allImages.length || scenarioCard
+          ? CLASSIFY_TIMEOUT_MS + 15_000
+          : CLASSIFY_TIMEOUT_MS;
       const ask = (question: string, imgs: string[]) =>
         classifyHelpWithRetry(
           () =>
-            withTimeout(
-              classifyHelp(question, data.context as HelpContext, stateText, data.model, context.userId, memory, imgs, lang, extraRule),
-              hasVideos ? CLASSIFY_TIMEOUT_MS + 25_000 : imgs.length ? CLASSIFY_TIMEOUT_MS + 15_000 : CLASSIFY_TIMEOUT_MS,
+            withAbortTimeout(
+              (signal) =>
+                classifyHelp(question, data.context as HelpContext, stateText, data.model, context.userId, memory, imgs, lang, extraRule, signal),
+              classifyTimeoutMs,
             ),
         );
       if (!prepared.imageCount && !hasVideos) {
@@ -616,21 +658,26 @@ function isOkiNotPaidError(e: unknown): boolean {
   return e instanceof Error && (e.name === "OkiNotPaidError" || e.message === "oki: no active paid subscription");
 }
 
-const CLASSIFY_TIMEOUT_MS = 25_000;
+const CLASSIFY_TIMEOUT_MS = 60_000;
 
-function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+function withAbortTimeout<T>(run: (signal: AbortSignal) => Promise<T>, ms: number): Promise<T> {
+  const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout>;
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error("timeout")), ms);
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new Error("timeout"));
+    }, ms);
   });
-  return Promise.race([p, timeout]).finally(() => clearTimeout(timer));
+  return Promise.race([run(controller.signal), timeout]).finally(() => clearTimeout(timer));
 }
 
-/** Обрыв связи с моделью повторяем один раз. Остальные ошибки сразу отдаём вызывающему. */
+/** Обрыв связи с моделью повторяем один раз. Долгий таймаут не дублируем, чтобы не сжигать двойные токены. */
 async function classifyHelpWithRetry<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (e) {
+    if (e instanceof Error && e.message === "timeout") throw e;
     const { isTransientAiError } = await import("./author-unpack.server");
     if (!isTransientAiError(e)) throw e;
     console.error("cabinet help classify retry", e instanceof Error ? e.message : "error");
