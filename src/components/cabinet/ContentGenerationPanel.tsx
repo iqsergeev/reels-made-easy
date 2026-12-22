@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ArrowUp, Check, ChevronDown, ChevronUp, Coins, Settings2, Film, Image as ImageIcon, ImagePlus, Loader2, Mic, Plus, Search, Sparkles, Upload, UserRound, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Coins, Settings2, Film, Image as ImageIcon, ImagePlus, Loader2, Mic, Plus, Search, Sparkles, Upload, UserRound, Volume2, VolumeX, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -71,12 +71,46 @@ function useIsMobileLayout(): boolean {
   return mobile;
 }
 
-type SlotRef = { name: string; ref: string };
+type SlotRef = { id: string; name: string; ref: string; previewUrl?: string | undefined };
+type RefsMap = Partial<Record<ContentSlot, SlotRef[]>>;
 type AtMentionState = { start: number; end: number; query: string };
 type AtRefOption =
   | { kind: "attached"; id: string; slot: ContentSlot; mediaKind: "image" | "video" | "audio"; title: string; subtitle: string; token: string; previewUrl?: string | undefined }
   | { kind: "gallery"; id: string; item: GeneratedItem; mediaKind: "image" | "video"; title: string; subtitle: string; token: string; previewUrl?: string | undefined }
   | { kind: "upload"; id: "upload"; title: string };
+
+let refItemSeq = 0;
+function makeSlotRef(name: string, ref: string, previewUrl?: string): SlotRef {
+  refItemSeq += 1;
+  return {
+    id: `ref-${refItemSeq}`,
+    name,
+    ref,
+    previewUrl: previewUrl ?? (/^https?:\/\//.test(ref) ? ref : undefined),
+  };
+}
+
+function isMultiImageSlot(slot: ContentSlot): boolean {
+  return slot === "refs" || slot === "imageRefs";
+}
+
+function maxSlotItems(model: ContentModel, slot: ContentSlot): number {
+  if (slot === "refs") return model.id === "nano-banana-pro" ? 8 : 10;
+  if (slot === "imageRefs") {
+    if (model.id === "google-omni-flash") return 6;
+    if (model.id === "seedance-2-fast" || model.id === "seedance-2" || model.id === "seedance-2-5") return 9;
+    return 10;
+  }
+  return 1;
+}
+
+function reorderList<T>(list: readonly T[], from: number, to: number): T[] {
+  if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return [...list];
+  const next = [...list];
+  const [moved] = next.splice(from, 1);
+  if (moved !== undefined) next.splice(to, 0, moved);
+  return next;
+}
 
 function detectAtMention(value: string, caret: number): AtMentionState | null {
   const safeCaret = Math.max(0, Math.min(caret, value.length));
@@ -98,15 +132,18 @@ function tokenPrefix(kind: "image" | "video" | "audio"): string {
   return kind === "video" ? "@Video" : kind === "audio" ? "@Audio" : "@Image";
 }
 
-function tokenForAttachedSlot(slots: readonly ContentSlot[], refs: Partial<Record<ContentSlot, SlotRef>>, targetSlot: ContentSlot): string {
+function tokenForItem(slots: readonly ContentSlot[], refs: RefsMap, targetSlot: ContentSlot, targetIndex: number): string {
   const kind = slotMediaKind(targetSlot);
   let idx = 0;
   for (const s of slots) {
     if (slotMediaKind(s) !== kind) continue;
-    if (refs[s] || s === targetSlot) idx += 1;
-    if (s === targetSlot) break;
+    const list = refs[s] ?? [];
+    if (s === targetSlot) {
+      return `${tokenPrefix(kind)}${idx + targetIndex + 1}`;
+    }
+    idx += list.length;
   }
-  return `${tokenPrefix(kind)}${Math.max(1, idx)}`;
+  return `${tokenPrefix(kind)}${Math.max(1, idx + 1)}`;
 }
 
 function candidateSlotsForKind(model: ContentModel, kind: "image" | "video" | "audio"): ContentSlot[] {
@@ -117,9 +154,19 @@ function candidateSlotsForKind(model: ContentModel, kind: "image" | "video" | "a
   return (["firstFrame", "imageRefs", "lastFrame"] as ContentSlot[]).filter((s) => model.slots.includes(s));
 }
 
-function freeSlotForKind(model: ContentModel, refs: Partial<Record<ContentSlot, SlotRef>>, kind: "image" | "video" | "audio"): ContentSlot | null {
+function freeSlotForKind(model: ContentModel, refs: RefsMap, kind: "image" | "video" | "audio"): ContentSlot | null {
   const candidates = candidateSlotsForKind(model, kind);
-  return candidates.find((s) => !refs[s]) ?? null;
+  return candidates.find((s) => (refs[s]?.length ?? 0) < maxSlotItems(model, s)) ?? null;
+}
+
+function createPreviewUrl(file: File): string | undefined {
+  if (!file.type.startsWith("image/")) return undefined;
+  if (typeof URL === "undefined" || typeof URL.createObjectURL !== "function") return undefined;
+  try {
+    return URL.createObjectURL(file);
+  } catch {
+    return undefined;
+  }
 }
 export type IncomingContentRef = { seq: number; kind: "image" | "video"; name: string; ref: string };
 const AVATAR_QUALITIES = ["720p", "1080p"] as const;
@@ -209,7 +256,18 @@ export function ContentGenerationPanel({
   useEffect(() => () => {
     if (launchTimerRef.current !== null) window.clearTimeout(launchTimerRef.current);
   }, []);
-  const [refs, setRefs] = useState<Partial<Record<ContentSlot, SlotRef>>>({});
+  const [refs, setRefs] = useState<RefsMap>({});
+  const [dragRef, setDragRef] = useState<{ slot: ContentSlot; index: number } | null>(null);
+  const [dragOverRef, setDragOverRef] = useState<{ slot: ContentSlot; index: number } | null>(null);
+  const [fileDragOver, setFileDragOver] = useState(false);
+  const fileDragDepthRef = useRef(0);
+  const objectUrlsRef = useRef<string[]>([]);
+  useEffect(() => () => {
+    if (typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+      for (const u of objectUrlsRef.current) URL.revokeObjectURL(u);
+    }
+    objectUrlsRef.current = [];
+  }, []);
   const [slotOpen, setSlotOpen] = useState<ContentSlot | null>(null);
   const [pickOpen, setPickOpen] = useState(false);
   const [pickFilter, setPickFilter] = useState<"all" | "images" | "videos" | "carousels">("all");
@@ -251,7 +309,7 @@ export function ContentGenerationPanel({
   const rootRef = useRef<HTMLDivElement>(null);
   // Телефон: верхняя часть (подсказка про OKI и плитки референсов) сворачивается, остаётся полоска с промптом и строкой модели.
   const { collapsed, toggle: toggleCollapsed } = useCollapsibleBar(rootRef, mobile, true);
-  const refCount = Object.values(refs).filter(Boolean).length;
+  const refCount = Object.values(refs).reduce((sum, list) => sum + (list?.length ?? 0), 0);
 
   const cost = estimateCost(model, settings);
   const models = useMemo(
@@ -259,18 +317,54 @@ export function ContentGenerationPanel({
     [modelQuery, modelTab, c.modelDesc, groups],
   );
   const placeholder = model.group === "image" ? c.placeholderImage : model.group === "video" ? c.placeholderVideo : c.placeholderAvatar;
-  const avatarMissingRefs = model.group === "avatar" && (!refs.speaker || !refs.speech);
+  const avatarMissingRefs = model.group === "avatar" && (!(refs.speaker?.length) || !(refs.speech?.length));
   const canGenerate = prompt.trim().length > 0 && !model.later && !avatarMissingRefs;
   const isBuiltInSound = model.id === "muse-video-2";
+
+  const addRefsToSlot = (slot: ContentSlot, entries: SlotRef[], targetModel: ContentModel = model) => {
+    if (!entries.length) return;
+    const max = maxSlotItems(targetModel, slot);
+    setRefs((r) => {
+      if (!isMultiImageSlot(slot)) return { ...r, [slot]: [entries[0]!] };
+      const cur = r[slot] ?? [];
+      const seen = new Set(cur.map((x) => x.ref));
+      const merged = [...cur];
+      for (const entry of entries) {
+        if (merged.length >= max) break;
+        if (seen.has(entry.ref)) continue;
+        seen.add(entry.ref);
+        merged.push(entry);
+      }
+      return { ...r, [slot]: merged };
+    });
+  };
+
+  const removeRefAt = (slot: ContentSlot, index: number) => {
+    setRefs((r) => {
+      const cur = r[slot];
+      if (!cur?.length) return r;
+      const next = cur.filter((_, i) => i !== index);
+      return { ...r, [slot]: next.length ? next : undefined };
+    });
+  };
+
+  const moveRef = (slot: ContentSlot, from: number, to: number) => {
+    setRefs((r) => {
+      const cur = r[slot];
+      if (!cur || cur.length < 2) return r;
+      if (from === to || from < 0 || to < 0 || from >= cur.length || to >= cur.length) return r;
+      return { ...r, [slot]: reorderList(cur, from, to) };
+    });
+  };
 
   const lastIncomingSeq = useRef<number | null>(null);
   useEffect(() => {
     if (!incomingRef || incomingRef.seq === lastIncomingSeq.current) return;
     lastIncomingSeq.current = incomingRef.seq;
-    const entry: SlotRef = { name: incomingRef.name, ref: incomingRef.ref };
+    const entry = makeSlotRef(incomingRef.name, incomingRef.ref);
     if (incomingRef.kind === "video") {
       if (model.slots.includes("videoRefs")) {
-        setRefs((r) => ({ ...r, videoRefs: entry }));
+        setRefs((r) => ({ ...r, videoRefs: [entry] }));
       } else if (groups.includes("video")) {
         const target = CONTENT_MODELS.find((m) => m.group === "video" && !m.later && m.slots.includes("videoRefs") && m.id === "seedance-2-fast")
           ?? CONTENT_MODELS.find((m) => m.group === "video" && !m.later && m.slots.includes("videoRefs"));
@@ -279,8 +373,12 @@ export function ContentGenerationPanel({
           setModelTab("video");
           setSettings((s) => (model.group === target.group ? adaptSettings(s, target) : defaultSettings(target)));
           setRefs((r) => ({
-            ...Object.fromEntries(Object.entries(r).filter(([k]) => target.slots.includes(k as ContentSlot))),
-            videoRefs: entry,
+            ...Object.fromEntries(
+              Object.entries(r)
+                .filter(([k]) => target.slots.includes(k as ContentSlot))
+                .map(([k, v]) => [k, v?.slice(0, maxSlotItems(target, k as ContentSlot))]),
+            ),
+            videoRefs: [entry],
           }));
         }
       }
@@ -290,14 +388,14 @@ export function ContentGenerationPanel({
           ? "refs"
           : model.group === "avatar"
             ? "speaker"
-            : !refs.firstFrame && model.slots.includes("firstFrame")
+            : !(refs.firstFrame?.length) && model.slots.includes("firstFrame")
               ? "firstFrame"
               : model.slots.includes("imageRefs")
                 ? "imageRefs"
                 : model.slots.includes("firstFrame")
                   ? "firstFrame"
                   : null;
-      if (slot) setRefs((r) => ({ ...r, [slot]: entry }));
+      if (slot) addRefsToSlot(slot, [entry]);
     }
     if (mobile && collapsed) toggleCollapsed();
   }, [incomingRef, model, groups, refs.firstFrame, mobile, collapsed, toggleCollapsed]);
@@ -306,7 +404,13 @@ export function ContentGenerationPanel({
     const next = contentModel(id);
     setModelId(next.id);
     setSettings((s) => (model.group === next.group ? adaptSettings(s, next) : defaultSettings(next)));
-    setRefs((r) => Object.fromEntries(Object.entries(r).filter(([k]) => next.slots.includes(k as ContentSlot))));
+    setRefs((r) =>
+      Object.fromEntries(
+        Object.entries(r)
+          .filter(([k]) => next.slots.includes(k as ContentSlot))
+          .map(([k, v]) => [k, v?.slice(0, maxSlotItems(next, k as ContentSlot))]),
+      ),
+    );
     setModelOpen(false);
     blurPromptOnMobile();
   };
@@ -322,19 +426,79 @@ export function ContentGenerationPanel({
     }
   };
 
-  const onFile = async (file: File | undefined) => {
-    if (!file || !slotOpen) return;
-    const slot = slotOpen;
+  const uploadFilesInOrder = async (files: File[]): Promise<{ uploaded: SlotRef[]; failed: number }> => {
+    const results = await Promise.all(
+      files.map(async (file) => {
+        try {
+          const { path } = await uploadChatAttachment(file);
+          const previewUrl = createPreviewUrl(file);
+          if (previewUrl) objectUrlsRef.current.push(previewUrl);
+          return makeSlotRef(file.name, storageRef(path), previewUrl);
+        } catch {
+          return null;
+        }
+      }),
+    );
+    const uploaded: SlotRef[] = [];
+    let failed = 0;
+    for (const item of results) {
+      if (item) uploaded.push(item);
+      else failed += 1;
+    }
+    return { uploaded, failed };
+  };
+
+  const onFiles = async (fileList: FileList | File[] | null | undefined, explicitSlot?: ContentSlot) => {
+    const files = Array.from(fileList ?? []);
+    const slot = explicitSlot ?? slotOpen;
+    if (!files.length || !slot) return;
+    const multi = isMultiImageSlot(slot);
+    const max = maxSlotItems(model, slot);
+    const existingCount = refs[slot]?.length ?? 0;
+    const available = multi ? Math.max(0, max - existingCount) : 1;
+    if (multi && available === 0) {
+      toast.error(c.atRefLimitReached);
+      if (fileRef.current) fileRef.current.value = "";
+      return;
+    }
+    const batch = files.slice(0, available);
+    const trimmed = multi && files.length > available;
     setUploading(true);
     try {
-      const { path } = await uploadChatAttachment(file);
-      setRefs((r) => ({ ...r, [slot]: { name: file.name, ref: storageRef(path) } }));
-      setSlotOpen(null);
-    } catch {
-      toast.error(c.uploadError);
+      const { uploaded, failed } = await uploadFilesInOrder(batch);
+      if (uploaded.length) {
+        addRefsToSlot(slot, uploaded);
+        if (!explicitSlot) setSlotOpen(null);
+      }
+      if (trimmed && uploaded.length) toast(c.refLimitPartial(max, uploaded.length));
+      if (failed > 0) toast.error(c.uploadError);
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = "";
+    }
+  };
+
+  const onDropFilesToPanel = async (fileList: FileList | null) => {
+    const files = Array.from(fileList ?? []);
+    if (!files.length) return;
+    const imageFiles = files.filter((f) => f.type.startsWith("image/") || !f.type);
+    const videoFiles = files.filter((f) => f.type.startsWith("video/"));
+    const audioFiles = files.filter((f) => f.type.startsWith("audio/"));
+
+    if (imageFiles.length) {
+      const multiSlot: ContentSlot | null = model.slots.includes("refs")
+        ? "refs"
+        : model.slots.includes("imageRefs")
+          ? "imageRefs"
+          : freeSlotForKind(model, refs, "image") ?? candidateSlotsForKind(model, "image")[0] ?? null;
+      if (multiSlot) await onFiles(imageFiles, multiSlot);
+      else toast.error(c.atRefLimitReached);
+    } else if (videoFiles.length) {
+      const vSlot = freeSlotForKind(model, refs, "video") ?? candidateSlotsForKind(model, "video")[0] ?? null;
+      if (vSlot) await onFiles(videoFiles.slice(0, 1), vSlot);
+    } else if (audioFiles.length) {
+      const aSlot = freeSlotForKind(model, refs, "audio") ?? candidateSlotsForKind(model, "audio")[0] ?? null;
+      if (aSlot) await onFiles(audioFiles.slice(0, 1), aSlot);
     }
   };
 
@@ -354,7 +518,10 @@ export function ContentGenerationPanel({
           : model.group === "avatar"
             ? { quality: settings.videoQuality }
             : { duration: settings.duration, quality: settings.videoQuality, sound: isBuiltInSound ? true : settings.sound };
-      for (const [slot, v] of Object.entries(refs)) if (v) params[`ref_${slot}`] = v.ref;
+      for (const [slot, list] of Object.entries(refs)) {
+        if (!list?.length) continue;
+        params[`ref_${slot}`] = list.length === 1 ? list[0]!.ref : list.map((item) => item.ref);
+      }
       const res = await createGeneration({ data: { model: model.id, prompt: submittedPrompt, aspect: settings.aspect, params } });
       if (!res.ok) {
         const msg =
@@ -405,21 +572,23 @@ export function ContentGenerationPanel({
     const attachedUrls = new Set<string>();
 
     for (const s of model.slots) {
-      const v = refs[s];
-      if (!v) continue;
-      attachedUrls.add(v.ref);
-      const token = tokenForAttachedSlot(model.slots, refs, s);
+      const list = refs[s];
+      if (!list?.length) continue;
       const subtitle = c.slots[s];
-      if (q && !v.name.toLowerCase().includes(q) && !token.toLowerCase().includes(q) && !subtitle.toLowerCase().includes(q)) continue;
-      out.push({
-        kind: "attached",
-        id: `attached-${s}`,
-        slot: s,
-        mediaKind: slotMediaKind(s),
-        title: v.name,
-        subtitle,
-        token,
-        previewUrl: /^https?:\/\//.test(v.ref) ? v.ref : undefined,
+      list.forEach((v, idx) => {
+        attachedUrls.add(v.ref);
+        const token = tokenForItem(model.slots, refs, s, idx);
+        if (q && !v.name.toLowerCase().includes(q) && !token.toLowerCase().includes(q) && !subtitle.toLowerCase().includes(q)) return;
+        out.push({
+          kind: "attached",
+          id: !isMultiImageSlot(s) && idx === 0 ? `attached-${s}` : `attached-${s}-${idx}`,
+          slot: s,
+          mediaKind: slotMediaKind(s),
+          title: v.name,
+          subtitle,
+          token,
+          previewUrl: v.previewUrl ?? (/^https?:\/\//.test(v.ref) ? v.ref : undefined),
+        });
       });
     }
 
@@ -438,7 +607,11 @@ export function ContentGenerationPanel({
       const subtitle = isVid ? c.typeVideo : c.typeImage;
       const nextSlot = freeSlotForKind(model, refs, mediaKind);
       const token = nextSlot
-        ? tokenForAttachedSlot(model.slots, { ...refs, [nextSlot]: { name: title, ref: it.url } }, nextSlot)
+        ? (() => {
+            const cur = refs[nextSlot] ?? [];
+            const nextList = isMultiImageSlot(nextSlot) ? [...cur, makeSlotRef(title, it.url)] : [makeSlotRef(title, it.url)];
+            return tokenForItem(model.slots, { ...refs, [nextSlot]: nextList }, nextSlot, nextList.length - 1);
+          })()
         : `${tokenPrefix(mediaKind)}1`;
       if (q && !title.toLowerCase().includes(q) && !subtitle.toLowerCase().includes(q) && !token.toLowerCase().includes(q)) continue;
       out.push({
@@ -510,12 +683,14 @@ export function ContentGenerationPanel({
       setAtMention(null);
       return;
     }
-    const existingSlot = model.slots.find((s) => refs[s]?.ref === url);
-    if (existingSlot) {
-      const token = tokenForAttachedSlot(model.slots, refs, existingSlot);
-      insertTokenAtRange(start, end, token);
-      setAtMention(null);
-      return;
+    for (const s of model.slots) {
+      const idx = (refs[s] ?? []).findIndex((x) => x.ref === url);
+      if (idx !== -1) {
+        const token = tokenForItem(model.slots, refs, s, idx);
+        insertTokenAtRange(start, end, token);
+        setAtMention(null);
+        return;
+      }
     }
     const targetSlot = freeSlotForKind(model, refs, opt.mediaKind);
     if (!targetSlot) {
@@ -523,39 +698,66 @@ export function ContentGenerationPanel({
       setAtMention(null);
       return;
     }
-    const entry: SlotRef = { name: opt.title.slice(0, 24), ref: url };
-    const nextRefs = { ...refs, [targetSlot]: entry };
+    const entry = makeSlotRef(opt.title.slice(0, 24), url, opt.previewUrl ?? url);
+    const curList = refs[targetSlot] ?? [];
+    const nextList = isMultiImageSlot(targetSlot) ? [...curList, entry] : [entry];
+    const nextRefs: RefsMap = { ...refs, [targetSlot]: nextList };
     setRefs(nextRefs);
-    const token = tokenForAttachedSlot(model.slots, nextRefs, targetSlot);
+    const token = tokenForItem(model.slots, nextRefs, targetSlot, nextList.length - 1);
     insertTokenAtRange(start, end, token);
     setAtMention(null);
   };
 
-  const onAtFile = async (file: File | undefined) => {
-    if (!file) return;
-    const mediaKind: "image" | "video" | "audio" = file.type.startsWith("video/")
+  const onAtFiles = async (fileList: FileList | null) => {
+    const files = Array.from(fileList ?? []);
+    if (!files.length) return;
+    const firstFile = files[0]!;
+    const mediaKind: "image" | "video" | "audio" = firstFile.type.startsWith("video/")
       ? "video"
-      : file.type.startsWith("audio/")
+      : firstFile.type.startsWith("audio/")
         ? "audio"
         : "image";
-    const targetSlot = freeSlotForKind(model, refs, mediaKind) ?? candidateSlotsForKind(model, mediaKind)[0] ?? model.slots[0];
+    const multiImageTarget: ContentSlot | null =
+      mediaKind === "image" && files.length > 1
+        ? model.slots.includes("refs")
+          ? "refs"
+          : model.slots.includes("imageRefs")
+            ? "imageRefs"
+            : null
+        : null;
+    const targetSlot =
+      multiImageTarget ?? freeSlotForKind(model, refs, mediaKind) ?? candidateSlotsForKind(model, mediaKind)[0] ?? model.slots[0];
     if (!targetSlot) {
       toast.error(c.atRefLimitReached);
       if (atFileRef.current) atFileRef.current.value = "";
       return;
     }
+    const multi = isMultiImageSlot(targetSlot);
+    const max = maxSlotItems(model, targetSlot);
+    const existing = refs[targetSlot] ?? [];
+    const available = multi ? Math.max(0, max - existing.length) : 1;
+    if (multi && available === 0) {
+      toast.error(c.atRefLimitReached);
+      if (atFileRef.current) atFileRef.current.value = "";
+      return;
+    }
+    const batch = files.slice(0, available);
+    const trimmed = multi && files.length > available;
     setUploading(true);
     try {
-      const { path } = await uploadChatAttachment(file);
-      const entry: SlotRef = { name: file.name, ref: storageRef(path) };
-      const nextRefs = { ...refs, [targetSlot]: entry };
-      setRefs(nextRefs);
-      const token = tokenForAttachedSlot(model.slots, nextRefs, targetSlot);
-      const range = pendingAtRangeRef.current;
-      pendingAtRangeRef.current = null;
-      if (range) insertTokenAtRange(range.start, range.end, token);
-    } catch {
-      toast.error(c.uploadError);
+      const { uploaded, failed } = await uploadFilesInOrder(batch);
+      if (uploaded.length) {
+        const nextList = multi ? [...existing, ...uploaded].slice(0, max) : [uploaded[0]!];
+        const nextRefs: RefsMap = { ...refs, [targetSlot]: nextList };
+        setRefs(nextRefs);
+        const startIdx = multi ? existing.length : 0;
+        const tokens = uploaded.map((_, i) => tokenForItem(model.slots, nextRefs, targetSlot, startIdx + i));
+        const range = pendingAtRangeRef.current;
+        pendingAtRangeRef.current = null;
+        if (range) insertTokenAtRange(range.start, range.end, tokens.join(" "));
+        if (trimmed) toast(c.refLimitPartial(max, uploaded.length));
+      }
+      if (failed > 0) toast.error(c.uploadError);
     } finally {
       setUploading(false);
       if (atFileRef.current) atFileRef.current.value = "";
@@ -588,11 +790,46 @@ export function ContentGenerationPanel({
       data-collapsed={mobile ? String(collapsed) : undefined}
     >
       <div
-        className="pointer-events-auto mx-auto w-full max-w-[760px] rounded-3xl border border-white/15 bg-[#111111]/70 p-2.5 shadow-[0_8px_32px_rgba(0,0,0,0.45)] backdrop-blur-xl max-lg:max-w-none max-lg:rounded-b-none max-lg:rounded-t-[24px] max-lg:border-x-0 max-lg:border-b-0 max-lg:bg-[#111111]/70 max-lg:text-white max-lg:px-4 max-lg:pb-[calc(env(safe-area-inset-bottom)+0.375rem)] max-lg:pt-0"
+        className={cn(
+          "pointer-events-auto relative mx-auto w-full max-w-[760px] rounded-3xl border bg-[#111111]/70 p-2.5 shadow-[0_8px_32px_rgba(0,0,0,0.45)] backdrop-blur-xl transition-colors max-lg:max-w-none max-lg:rounded-b-none max-lg:rounded-t-[24px] max-lg:border-x-0 max-lg:border-b-0 max-lg:bg-[#111111]/70 max-lg:text-white max-lg:px-4 max-lg:pb-[calc(env(safe-area-inset-bottom)+0.375rem)] max-lg:pt-0",
+          fileDragOver ? "border-white/60 bg-[#1a1a1a]/85" : "border-white/15",
+        )}
         role="region"
         aria-label={c.panelAria}
         data-testid="content-panel-glass"
+        onDragEnter={(e) => {
+          if (dragRef || !e.dataTransfer?.types?.includes("Files")) return;
+          e.preventDefault();
+          fileDragDepthRef.current += 1;
+          setFileDragOver(true);
+        }}
+        onDragOver={(e) => {
+          if (dragRef || !e.dataTransfer?.types?.includes("Files")) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "copy";
+        }}
+        onDragLeave={(e) => {
+          if (dragRef || !e.dataTransfer?.types?.includes("Files")) return;
+          e.preventDefault();
+          fileDragDepthRef.current = Math.max(0, fileDragDepthRef.current - 1);
+          if (fileDragDepthRef.current === 0) setFileDragOver(false);
+        }}
+        onDrop={(e) => {
+          if (dragRef || !e.dataTransfer?.files?.length) return;
+          e.preventDefault();
+          fileDragDepthRef.current = 0;
+          setFileDragOver(false);
+          void onDropFilesToPanel(e.dataTransfer.files);
+        }}
       >
+        {fileDragOver && (
+          <div
+            className="pointer-events-none absolute inset-1.5 z-40 flex items-center justify-center rounded-2xl border border-dashed border-white/50 bg-black/75 text-[13px] font-semibold text-white"
+            data-testid="content-panel-drop-overlay"
+          >
+            {c.dropFilesHint}
+          </div>
+        )}
         <button
           type="button"
           onClick={toggleCollapsed}
@@ -646,11 +883,170 @@ export function ContentGenerationPanel({
           </div>
         )}
 
-        <div className="flex min-w-0 gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] max-lg:mb-1 max-lg:gap-2 max-lg:pb-1.5">
+        <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] max-lg:mb-1 max-lg:gap-2 max-lg:pb-1.5">
           {model.slots.map((s) => {
             const Icon = slotIcon(s);
-            const v = refs[s];
-            return v ? (
+            const list = refs[s] ?? [];
+            const multi = isMultiImageSlot(s);
+            const max = maxSlotItems(model, s);
+            if (!list.length) {
+              return (
+                <button
+                  key={s}
+                  type="button"
+                  onPointerDown={blurPromptOnMobile}
+                  onClick={() => {
+                    blurPromptOnMobile();
+                    setSlotOpen(s);
+                  }}
+                  className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-dashed border-border px-2.5 text-[12px] font-semibold text-muted-foreground hover:border-foreground/40 hover:text-foreground max-lg:size-20 max-lg:flex-col max-lg:justify-center max-lg:gap-1 max-lg:rounded-[8px] max-lg:border-0 max-lg:bg-white/[0.06] max-lg:p-1.5 max-lg:text-[11px] max-lg:font-normal max-lg:text-white/70"
+                  data-testid={`content-slot-${s}`}
+                >
+                  <Plus className="size-3.5 max-lg:hidden" aria-hidden="true" />
+                  <Icon className="hidden size-4 max-lg:block" aria-hidden="true" />
+                  <span className="max-lg:max-w-full max-lg:truncate">{c.slots[s]}</span>
+                </button>
+              );
+            }
+
+            if (multi) {
+              return (
+                <div key={s} className="flex shrink-0 items-center gap-1.5 max-lg:gap-2" data-testid={`content-slot-list-${s}`}>
+                  {list.map((v, idx) => {
+                    const token = tokenForItem(model.slots, refs, s, idx);
+                    const isDragging = dragRef?.slot === s && dragRef.index === idx;
+                    const isDragOver = dragOverRef?.slot === s && dragOverRef.index === idx && !isDragging;
+                    return (
+                      <div
+                        key={v.id}
+                        draggable={list.length > 1}
+                        onDragStart={(e) => {
+                          if (list.length < 2) return;
+                          setDragRef({ slot: s, index: idx });
+                          e.dataTransfer.effectAllowed = "move";
+                          e.dataTransfer.setData("text/plain", String(idx));
+                        }}
+                        onDragOver={(e) => {
+                          if (!dragRef || dragRef.slot !== s) return;
+                          e.preventDefault();
+                          e.dataTransfer.dropEffect = "move";
+                          if (dragOverRef?.slot !== s || dragOverRef.index !== idx) {
+                            setDragOverRef({ slot: s, index: idx });
+                          }
+                        }}
+                        onDragLeave={() => {
+                          if (dragOverRef?.slot === s && dragOverRef.index === idx) setDragOverRef(null);
+                        }}
+                        onDrop={(e) => {
+                          if (!dragRef || dragRef.slot !== s) return;
+                          e.preventDefault();
+                          e.stopPropagation();
+                          if (dragRef.index !== idx) moveRef(s, dragRef.index, idx);
+                          setDragRef(null);
+                          setDragOverRef(null);
+                        }}
+                        onDragEnd={() => {
+                          setDragRef(null);
+                          setDragOverRef(null);
+                        }}
+                        title={`${token} - ${v.name}`}
+                        data-testid={`content-ref-item-${s}-${idx}`}
+                        data-ref-name={v.name}
+                        className={cn(
+                          "group relative flex h-12 w-12 shrink-0 select-none items-center justify-center overflow-hidden rounded-xl border bg-white/[0.06] transition-all max-lg:size-20 max-lg:rounded-[8px]",
+                          list.length > 1 && "cursor-grab active:cursor-grabbing",
+                          isDragging && "opacity-45",
+                          isDragOver ? "border-white/80 ring-2 ring-white/75" : "border-white/20",
+                        )}
+                      >
+                        {v.previewUrl ? (
+                          <img src={v.previewUrl} alt={v.name} className="pointer-events-none size-full object-cover" />
+                        ) : (
+                          <div className="flex flex-col items-center justify-center gap-0.5 px-1 text-center text-white/75">
+                            <ImageIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                            <span className="max-w-full truncate text-[9px] leading-none">{v.name}</span>
+                          </div>
+                        )}
+                        <span
+                          data-testid={`content-ref-badge-${s}-${idx}`}
+                          className="pointer-events-none absolute bottom-0.5 left-0.5 rounded bg-black/80 px-1 py-[1px] text-[9px] font-semibold leading-tight text-white"
+                        >
+                          {token}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={c.removeRef}
+                          data-testid={`content-ref-remove-${s}-${idx}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            removeRefAt(s, idx);
+                          }}
+                          className="absolute right-0.5 top-0.5 inline-flex size-4 cursor-pointer items-center justify-center rounded-full bg-black/75 text-white/90 hover:bg-white hover:text-black max-lg:right-1 max-lg:top-1 max-lg:size-5"
+                        >
+                          <X className="size-2.5 max-lg:size-3" aria-hidden="true" />
+                        </button>
+                        {list.length > 1 && (
+                          <div className="pointer-events-none absolute inset-x-0.5 top-1/2 flex -translate-y-1/2 items-center justify-between opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 max-lg:opacity-100">
+                            {idx > 0 ? (
+                              <button
+                                type="button"
+                                aria-label={c.moveRefLeft}
+                                data-testid={`content-ref-move-left-${s}-${idx}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  moveRef(s, idx, idx - 1);
+                                }}
+                                className="pointer-events-auto inline-flex size-4 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-black/85 text-white hover:bg-white hover:text-black max-lg:size-5"
+                              >
+                                <ChevronLeft className="size-3" aria-hidden="true" />
+                              </button>
+                            ) : (
+                              <span />
+                            )}
+                            {idx < list.length - 1 ? (
+                              <button
+                                type="button"
+                                aria-label={c.moveRefRight}
+                                data-testid={`content-ref-move-right-${s}-${idx}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  moveRef(s, idx, idx + 1);
+                                }}
+                                className="pointer-events-auto inline-flex size-4 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-black/85 text-white hover:bg-white hover:text-black max-lg:size-5"
+                              >
+                                <ChevronRight className="size-3" aria-hidden="true" />
+                              </button>
+                            ) : (
+                              <span />
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                  {list.length < max && (
+                    <button
+                      type="button"
+                      onPointerDown={blurPromptOnMobile}
+                      onClick={() => {
+                        blurPromptOnMobile();
+                        setSlotOpen(s);
+                      }}
+                      aria-label={c.addMoreRef}
+                      title={`${c.addMoreRef} (${list.length}/${max})`}
+                      data-testid={`content-slot-add-${s}`}
+                      className="inline-flex h-12 w-10 shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border border-dashed border-border text-muted-foreground hover:border-foreground/40 hover:text-foreground max-lg:size-20 max-lg:rounded-[8px] max-lg:border-0 max-lg:bg-white/[0.06] max-lg:text-white/70"
+                    >
+                      <Plus className="size-4" aria-hidden="true" />
+                      <span className="text-[9px] font-semibold leading-none">{list.length}/{max}</span>
+                    </button>
+                  )}
+                </div>
+              );
+            }
+
+            const v = list[0]!;
+            return (
               <span
                 key={s}
                 className="inline-flex h-9 max-w-[180px] shrink-0 items-center gap-1 rounded-xl border border-foreground/40 bg-background px-2 text-[12px] font-semibold max-lg:relative max-lg:size-20 max-lg:max-w-none max-lg:flex-col max-lg:justify-center max-lg:rounded-[8px] max-lg:border-white/20 max-lg:bg-white/[0.06] max-lg:px-2 max-lg:text-center max-lg:text-[11px] max-lg:font-normal"
@@ -661,27 +1057,11 @@ export function ContentGenerationPanel({
                   type="button"
                   aria-label={c.removeRef}
                   className="shrink-0 cursor-pointer max-lg:absolute max-lg:right-1.5 max-lg:top-1.5 max-lg:inline-flex max-lg:size-5 max-lg:items-center max-lg:justify-center max-lg:rounded-full max-lg:bg-black/60"
-                  onClick={() => setRefs((r) => ({ ...r, [s]: undefined }))}
+                  onClick={() => removeRefAt(s, 0)}
                 >
                   <X className="size-3.5" aria-hidden="true" />
                 </button>
               </span>
-            ) : (
-              <button
-                key={s}
-                type="button"
-                onPointerDown={blurPromptOnMobile}
-                onClick={() => {
-                  blurPromptOnMobile();
-                  setSlotOpen(s);
-                }}
-                className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-dashed border-border px-2.5 text-[12px] font-semibold text-muted-foreground hover:border-foreground/40 hover:text-foreground max-lg:size-20 max-lg:flex-col max-lg:justify-center max-lg:gap-1 max-lg:rounded-[8px] max-lg:border-0 max-lg:bg-white/[0.06] max-lg:p-1.5 max-lg:text-[11px] max-lg:font-normal max-lg:text-white/70"
-                data-testid={`content-slot-${s}`}
-              >
-                <Plus className="size-3.5 max-lg:hidden" aria-hidden="true" />
-                <Icon className="hidden size-4 max-lg:block" aria-hidden="true" />
-                <span className="max-lg:max-w-full max-lg:truncate">{c.slots[s]}</span>
-              </button>
             );
           })}
         </div>
@@ -846,9 +1226,11 @@ export function ContentGenerationPanel({
           <input
             ref={atFileRef}
             type="file"
+            multiple={model.slots.some(isMultiImageSlot)}
             className="hidden"
             accept={atFileAccept}
-            onChange={(e) => void onAtFile(e.target.files?.[0])}
+            data-testid="content-at-file-input"
+            onChange={(e) => void onAtFiles(e.target.files)}
           />
         </div>
 
@@ -1129,7 +1511,9 @@ export function ContentGenerationPanel({
             >
               {uploading ? <Loader2 className="size-5 animate-spin" aria-hidden="true" /> : <Upload className="size-5" aria-hidden="true" />}
               <span className="text-[14px] font-semibold">{uploading ? c.uploading : c.upload}</span>
-              <span className="text-[12px] text-muted-foreground">{c.uploadHint}</span>
+              <span className="text-[12px] text-muted-foreground">
+                {slotOpen && isMultiImageSlot(slotOpen) ? c.uploadMultiHint : c.uploadHint}
+              </span>
             </button>
             {!isAudioSlot ? (
               <button
@@ -1151,7 +1535,9 @@ export function ContentGenerationPanel({
           <input
             ref={fileRef}
             type="file"
+            multiple={slotOpen !== null && isMultiImageSlot(slotOpen)}
             className="hidden"
+            data-testid="content-slot-file-input"
             accept={
               slotOpen === "audioRefs" || slotOpen === "speech"
                 ? "audio/*"
@@ -1159,7 +1545,7 @@ export function ContentGenerationPanel({
                   ? "video/mp4,video/quicktime,video/webm"
                   : "image/jpeg,image/png,image/webp,image/heic"
             }
-            onChange={(e) => void onFile(e.target.files?.[0])}
+            onChange={(e) => void onFiles(e.target.files)}
           />
         </DialogContent>
       </Dialog>
@@ -1210,7 +1596,9 @@ export function ContentGenerationPanel({
                   data-testid={`content-gallery-item-${it.id}`}
                   className="relative aspect-square cursor-pointer overflow-hidden rounded-xl border border-border bg-muted"
                   onClick={() => {
-                    if (slotOpen && it.url) setRefs((r) => ({ ...r, [slotOpen]: { name: it.prompt.slice(0, 24) || it.model, ref: it.url! } }));
+                    if (slotOpen && it.url) {
+                      addRefsToSlot(slotOpen, [makeSlotRef(it.prompt.slice(0, 24) || it.model, it.url, it.posterUrl ?? it.url)]);
+                    }
                     setPickOpen(false);
                     setSlotOpen(null);
                   }}
