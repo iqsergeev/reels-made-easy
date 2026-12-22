@@ -9,6 +9,15 @@ import {
   uploadOverlay,
 } from "@/lib/overlays.functions";
 import type { OverlayUpsellStatus, UserOverlayItem } from "@/lib/overlays.server";
+import {
+  buildVideoPreviewSrc,
+  extractOverlayVideoMeta,
+  formatOverlayUploadProgress,
+  resolveOverlayMime,
+  uploadFileWithProgress,
+  validateOverlayFileBeforeUpload,
+  type OverlayUploadProgress,
+} from "@/lib/overlay-upload-client";
 import { requestOpenPlan } from "@/lib/plan-limit";
 import { cn } from "@/lib/utils";
 
@@ -19,14 +28,14 @@ export type OverlayLibraryApi = {
     | { ok: true; overlayId: string; filePath: string; uploadUrl: string; token: string }
     | { ok: false; error: string; limitReached?: boolean }
   >;
-  uploadFile: (uploadUrl: string, file: File) => Promise<boolean>;
+  uploadFile: (uploadUrl: string, file: File, onProgress?: (percent: number) => void) => Promise<boolean>;
   confirm: (d: { overlayId: string; duration?: number | null; previewDataUrl?: string | null }) => Promise<
     { ok: true; overlay: UserOverlayItem } | { ok: false; error: string }
   >;
   remove: (d: { overlayId: string }) => Promise<{ ok: boolean; error?: string }>;
 };
 
-function useDefaultOverlayLibraryApi(): OverlayLibraryApi {
+function useDefaultOverlayApi(): OverlayLibraryApi {
   const listFn = useServerFn(listOverlays);
   const statusFn = useServerFn(getOverlayUpsellStatus);
   const uploadFn = useServerFn(uploadOverlay);
@@ -36,12 +45,8 @@ function useDefaultOverlayLibraryApi(): OverlayLibraryApi {
     list: () => listFn(),
     status: () => statusFn(),
     uploadInit: (data) => uploadFn({ data }),
-    uploadFile: async (uploadUrl, file) => {
-      const res = await fetch(uploadUrl, {
-        method: "PUT",
-        headers: { "Content-Type": file.type || "video/mp4" },
-        body: file,
-      });
+    uploadFile: async (uploadUrl, file, onProgress) => {
+      const res = await uploadFileWithProgress(uploadUrl, file, { onProgress });
       return res.ok;
     },
     confirm: (data) => confirmFn({ data }),
@@ -51,29 +56,28 @@ function useDefaultOverlayLibraryApi(): OverlayLibraryApi {
 
 function formatDuration(sec: number | null): string {
   if (sec === null || !Number.isFinite(sec) || sec <= 0) return "-";
-  if (sec < 60) return `${sec.toFixed(1).replace(/\.0$/, "")} сек`;
-  const mins = Math.floor(sec / 60);
-  const rem = Math.round(sec % 60);
-  return `${mins}:${String(rem).padStart(2, "0")}`;
+  return `${sec.toFixed(1).replace(/\.0$/, "")} сек`;
 }
 
 export function OverlayLibrary({
-  api: injected,
+  api: injectedApi,
   onSelectOverlay,
   compact = false,
 }: {
   api?: OverlayLibraryApi | undefined;
   onSelectOverlay?: ((item: UserOverlayItem) => void) | undefined;
-  compact?: boolean;
+  compact?: boolean | undefined;
 }) {
-  const fallbackApi = useDefaultOverlayLibraryApi();
-  const apiRef = useRef<OverlayLibraryApi>(injected ?? fallbackApi);
-  apiRef.current = injected ?? fallbackApi;
+  const fallbackApi = useDefaultOverlayApi();
+  const apiRef = useRef<OverlayLibraryApi>(injectedApi ?? fallbackApi);
+  apiRef.current = injectedApi ?? fallbackApi;
 
   const [items, setItems] = useState<UserOverlayItem[]>([]);
+  const [detectedDurations, setDetectedDurations] = useState<Record<string, number>>({});
   const [status, setStatus] = useState<OverlayUpsellStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<OverlayUploadProgress | null>(null);
   const [error, setError] = useState("");
   const [limitReached, setLimitReached] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -89,7 +93,7 @@ export function OverlayLibrary({
       setStatus(statusRes.status);
       setLimitReached(statusRes.status.uploadsLeft !== null && statusRes.status.uploadsLeft <= 0);
     } catch {
-      setError("Не удалось загрузить подложки. Попробуй обновить страницу.");
+      setError("Не удалось загрузить библиотеку подложек.");
     } finally {
       setLoading(false);
     }
@@ -101,26 +105,50 @@ export function OverlayLibrary({
 
   const handleFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
+    const list = Array.from(files);
     setUploading(true);
     setError("");
     try {
-      for (const file of Array.from(files)) {
+      for (let idx = 0; idx < list.length; idx++) {
+        const file = list[idx]!;
+        const validationErr = validateOverlayFileBeforeUpload(file);
+        if (validationErr) {
+          setError(validationErr);
+          break;
+        }
+        const mime = resolveOverlayMime(file);
+        setUploadProgress({ index: idx + 1, total: list.length, percent: 0, phase: "uploading" });
+
+        const metaPromise = extractOverlayVideoMeta(file).catch(() => ({ duration: null, previewDataUrl: null }));
+
         const init = await apiRef.current.uploadInit({
           fileName: file.name || "video.mp4",
           size: file.size || 1,
-          mime: file.type || "video/mp4",
+          mime,
         });
         if (!init.ok) {
           setError(init.error);
           if (init.limitReached) setLimitReached(true);
           break;
         }
-        const okPut = await apiRef.current.uploadFile(init.uploadUrl, file);
+        const okPut = await apiRef.current.uploadFile(init.uploadUrl, file, (percent) => {
+          setUploadProgress({ index: idx + 1, total: list.length, percent, phase: "uploading" });
+        });
         if (!okPut) {
-          setError("Не получилось загрузить файл. Попробуй ещё раз.");
+          await apiRef.current.remove({ overlayId: init.overlayId }).catch(() => undefined);
+          setError("Не получилось загрузить файл. Проверь соединение и попробуй ещё раз.");
           break;
         }
-        const confirmed = await apiRef.current.confirm({ overlayId: init.overlayId });
+
+        setUploadProgress({ index: idx + 1, total: list.length, percent: 100, phase: "saving" });
+        const meta = await metaPromise;
+        const confirmPayload: { overlayId: string; duration?: number | null; previewDataUrl?: string | null } = {
+          overlayId: init.overlayId,
+        };
+        if (meta.duration !== null) confirmPayload.duration = meta.duration;
+        if (meta.previewDataUrl !== null) confirmPayload.previewDataUrl = meta.previewDataUrl;
+
+        const confirmed = await apiRef.current.confirm(confirmPayload);
         if (!confirmed.ok) {
           setError(confirmed.error);
           break;
@@ -132,8 +160,11 @@ export function OverlayLibrary({
         setStatus(nextStatus.status);
         setLimitReached(nextStatus.status.uploadsLeft !== null && nextStatus.status.uploadsLeft <= 0);
       }
+    } catch {
+      setError("Не получилось загрузить файл. Попробуй ещё раз.");
     } finally {
       setUploading(false);
+      setUploadProgress(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
   };
@@ -160,48 +191,73 @@ export function OverlayLibrary({
   };
 
   return (
-    <section className={cn("w-full min-w-0", compact ? "space-y-3" : "mt-5 space-y-4")} data-testid="overlay-library">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4">
-        <div className="min-w-0 space-y-0.5">
-          <h2 className="text-base font-semibold text-foreground">Твои подложки</h2>
-          <p className="text-xs text-muted-foreground" data-testid="overlay-library-quota">
-            {status?.uploadsLimit != null
-              ? `Загружено ${items.length} из ${status.uploadsLimit} в демо-доступе`
-              : `Загружено ${items.length} - хранение без лимита по подписке`}
-          </p>
+    <section className={cn("w-full min-w-0", compact ? "space-y-3" : "mt-5 space-y-4 pb-40")} data-testid="overlay-library">
+      <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 space-y-0.5">
+            <h2 className="text-base font-semibold text-foreground">Твои подложки</h2>
+            <p className="text-xs text-muted-foreground" data-testid="overlay-library-quota">
+              {status?.uploadsLimit != null
+                ? `Загружено ${items.length} из ${status.uploadsLimit} в демо-доступе`
+                : `Загружено ${items.length} - хранение без лимита по подписке`}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="video/mp4,video/quicktime,video/webm"
+              multiple
+              className="hidden"
+              data-testid="overlay-library-file-input"
+              onChange={(e) => void handleFiles(e.target.files)}
+            />
+            {limitReached ? (
+              <button
+                type="button"
+                onClick={() => requestOpenPlan()}
+                data-testid="overlay-library-subscribe"
+                className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-foreground px-4 text-xs font-semibold text-background hover:opacity-90"
+              >
+                Подписка
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={uploading}
+                onClick={() => fileInputRef.current?.click()}
+                data-testid="overlay-library-upload"
+                className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-foreground px-4 text-xs font-semibold text-background hover:opacity-90 disabled:opacity-50"
+              >
+                {uploading ? <LoaderCircle className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
+                {uploading && uploadProgress ? formatOverlayUploadProgress(uploadProgress) : uploading ? "Загружаю..." : "Догрузить"}
+              </button>
+            )}
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="video/mp4,video/quicktime,video/webm"
-            multiple
-            className="hidden"
-            data-testid="overlay-library-file-input"
-            onChange={(e) => void handleFiles(e.target.files)}
-          />
-          {limitReached ? (
-            <button
-              type="button"
-              onClick={() => requestOpenPlan()}
-              data-testid="overlay-library-subscribe"
-              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-foreground px-4 text-xs font-semibold text-background hover:opacity-90"
-            >
-              Подписка
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={uploading}
-              onClick={() => fileInputRef.current?.click()}
-              data-testid="overlay-library-upload"
-              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-foreground px-4 text-xs font-semibold text-background hover:opacity-90 disabled:opacity-50"
-            >
-              {uploading ? <LoaderCircle className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
-              {uploading ? "Загружаю..." : "Догрузить"}
-            </button>
-          )}
-        </div>
+
+        {uploading && uploadProgress && (
+          <div
+            className="space-y-1.5"
+            data-testid="overlay-library-progress"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={uploadProgress.percent}
+            aria-label={formatOverlayUploadProgress(uploadProgress)}
+          >
+            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+              <span>{formatOverlayUploadProgress(uploadProgress)}</span>
+              <span>{uploadProgress.percent}%</span>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full rounded-full bg-foreground transition-[width] duration-150 ease-out"
+                style={{ width: `${Math.max(4, Math.min(100, uploadProgress.percent))}%` }}
+              />
+            </div>
+          </div>
+        )}
       </div>
 
       {error && (
@@ -228,6 +284,8 @@ export function OverlayLibrary({
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" data-testid="overlay-library-grid">
           {items.map((item) => {
             const confirming = confirmDeleteId === item.id;
+            const previewSrc = buildVideoPreviewSrc(item.videoUrl);
+            const effectiveDuration = item.duration ?? detectedDurations[item.id] ?? null;
             return (
               <li
                 key={item.id}
@@ -243,15 +301,27 @@ export function OverlayLibrary({
                 >
                   {item.previewUrl ? (
                     <img src={item.previewUrl} alt={item.fileName} className="size-full object-cover" />
-                  ) : item.videoUrl ? (
-                    <video src={item.videoUrl} muted playsInline preload="metadata" className="size-full object-cover" />
+                  ) : previewSrc ? (
+                    <video
+                      src={previewSrc}
+                      muted
+                      playsInline
+                      preload="metadata"
+                      onLoadedMetadata={(e) => {
+                        const d = e.currentTarget.duration;
+                        if (Number.isFinite(d) && d > 0) {
+                          setDetectedDurations((prev) => (prev[item.id] ? prev : { ...prev, [item.id]: d }));
+                        }
+                      }}
+                      className="size-full object-cover"
+                    />
                   ) : (
                     <div className="flex size-full items-center justify-center">
                       <Film className="size-6 text-muted-foreground" aria-hidden="true" />
                     </div>
                   )}
                   <span className="absolute bottom-2 left-2 rounded-full bg-[var(--pill)]/90 px-2 py-0.5 text-[11px] font-medium text-foreground">
-                    {formatDuration(item.duration)}
+                    {formatDuration(effectiveDuration)}
                   </span>
                 </div>
 

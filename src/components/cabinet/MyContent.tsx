@@ -129,7 +129,7 @@ export function MyContent({
   const t = useT();
   const c = t.myContent;
   const [filter, setFilter] = useState<ContentFilter>(
-    initialFilter ?? "videos",
+    initialFilter ?? "all",
   );
   const [readyOnly, setReadyOnly] = useState(false);
   const [showOverlays, setShowOverlays] = useState(false);
