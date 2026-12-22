@@ -1640,6 +1640,7 @@ export const en: CabinetDict = {
     newContentAvailable: "New content ready",
     useAsRef: "Use as reference",
     copyPrompt: "Copy prompt",
+    usePrompt: "Use prompt",
     promptCopied: "Prompt copied",
     downloadSlide: "Download slide",
     videoReadyToast: "Video ready",

@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import {
   CalendarDays,
   ChevronLeft,
+  Wand2,
   ChevronRight,
   Copy,
   Download,
@@ -60,6 +61,7 @@ export function ContentItemModal({
   onDeleteGen,
   onDeleteReel,
   onUseAsRef,
+  onUsePrompt,
   onEditCarousel,
   onPublishCarousel,
   modelLabel,
@@ -82,6 +84,8 @@ export function ContentItemModal({
   onDeleteGen?: ((item: GeneratedItem) => Promise<boolean> | boolean) | undefined;
   onDeleteReel?: ((item: CabinetCalendarItem) => Promise<boolean> | boolean) | undefined;
   onUseAsRef: (item: GeneratedItem) => void;
+  /** «Использовать промпт»: переносит промпт, модель и настройки в панель генерации. */
+  onUsePrompt?: (item: GeneratedItem) => void;
   onEditCarousel: (item: GeneratedItem) => void;
   onPublishCarousel: (item: GeneratedItem) => void;
   modelLabel: (item: GeneratedItem) => string;
@@ -604,6 +608,20 @@ export function ContentItemModal({
                       <Download className="size-3.5" aria-hidden="true" />
                       {c.download}
                     </a>
+                    {genItem.prompt && onUsePrompt ? (
+                      <button
+                        type="button"
+                        data-testid="content-modal-use-prompt"
+                        onClick={() => {
+                          onUsePrompt(genItem);
+                          onClose();
+                        }}
+                        className="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/15 px-3 text-[13px] font-semibold text-white transition-colors hover:bg-white/20"
+                      >
+                        <Wand2 className="size-3.5" aria-hidden="true" />
+                        {c.usePrompt}
+                      </button>
+                    ) : null}
                     {genItem.prompt ? (
                       <button
                         type="button"
