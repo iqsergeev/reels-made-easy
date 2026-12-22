@@ -102,7 +102,7 @@ describe("OKI ready reel media plan action and suggestions", () => {
       />,
     );
 
-    const buildBtn = (await screen.findByTestId("oki-podlozhka-build")) as HTMLButtonElement;
+    const buildBtn = (await screen.findByTestId("oki-scenario-create-video")) as HTMLButtonElement;
     await waitFor(() => expect(buildBtn.disabled).toBe(false));
     fireEvent.click(buildBtn);
     await waitFor(() => expect(api.playback).toHaveBeenCalled());
