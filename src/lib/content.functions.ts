@@ -7,7 +7,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { CONTENT_MODELS, contentModel, contentUnitCost, kindOfModel, type ContentModel } from "./content-models";
+import { CONTENT_MODELS, MAX_PROMPT_CHARS, contentModel, contentUnitCost, kindOfModel, type ContentModel } from "./content-models";
 import { isHeygenTask } from "./avatar-video";
 import { YAPPING_RECORDING_MODEL } from "./yapping-recording";
 import { CONTENT_GENERATION_LIVE, buildKieTask, startGeneration, type KieRefs } from "./kie-client.server";
@@ -256,7 +256,7 @@ export const createGeneration = createServerFn({ method: "POST" })
     z
       .object({
         model: z.enum(MODEL_IDS),
-        prompt: z.string().trim().min(1).max(4000),
+        prompt: z.string().trim().min(1).max(MAX_PROMPT_CHARS),
         aspect: z.string().max(10),
         params: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.array(z.string()).max(10)])),
       })
@@ -267,6 +267,9 @@ export const createGeneration = createServerFn({ method: "POST" })
     if (!(await canUseLegacyProduction(context.userId))) return { ok: false as const, error: "later" as const };
     const model = contentModel(data.model);
     if (model.later) return { ok: false as const, error: "later" as const };
+    if (data.prompt.length > model.promptMaxChars) {
+      return { ok: false as const, error: "prompt_too_long" as const, maxChars: model.promptMaxChars };
+    }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     if (!CONTENT_GENERATION_LIVE) {

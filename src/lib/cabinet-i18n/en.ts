@@ -1687,6 +1687,8 @@ export const en: CabinetDict = {
     dailyLimit: "Today's generation limit is used up - back tomorrow.",
     needAvatarFiles: "Add a speaker portrait and a speech audio.",
     unavailable: "Generation is unavailable right now. Try again a bit later.",
+    promptTooLong: (max: number) => `Prompt exceeds this model's limit (max ${max.toLocaleString("en-US")} chars) - shorten the text or switch models.`,
+    downloadError: "Couldn't download the file. Try again.",
     error: "Couldn't start the generation. Try again.",
     modelSearch: "Search models",
     modelTabs: { image: "Image", video: "Video", avatar: "Avatar" },
