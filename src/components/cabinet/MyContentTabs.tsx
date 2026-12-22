@@ -1,4 +1,4 @@
-import { CalendarDays, Plus } from "lucide-react";
+import { CalendarDays, Film, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
 import type { ContentFilter } from "@/lib/content-models";
@@ -26,6 +26,7 @@ export function MyContentHeader({
   readyOnlyCount,
   onCreate,
   templatesPending = 0,
+  onOpenStitchSubtitles,
 }: {
   /** Сколько шаблонов сообщества ждут модерации (только у админа). */
   templatesPending?: number | undefined;
@@ -43,6 +44,8 @@ export function MyContentHeader({
   readyOnlyCount?: number | undefined;
   /** Кнопка «Создать» справа в ряду фильтров. */
   onCreate?: (() => void) | undefined;
+  /** Кнопка «Склеить и добавить субтитры» рядом с шапкой. */
+  onOpenStitchSubtitles?: (() => void) | undefined;
 }) {
   const t = useT();
   const c = t.myContent;
@@ -55,19 +58,32 @@ export function MyContentHeader({
     <div className="w-full min-w-0" data-testid="my-content-header">
       <div className="flex items-center justify-between gap-3">
         <h1 className="min-w-0 text-[32px] leading-tight max-lg:text-[22px]">{production ? c.production : c.readyTab}</h1>
-        {onOpenMediaplan && (
-          <button
-            type="button"
-            onClick={onOpenMediaplan}
-            aria-label={t.library.openMediaplan}
-            title={t.library.openMediaplan}
-            className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border px-4 text-[14px] font-semibold hover:border-foreground/40 max-lg:size-10 max-lg:justify-center max-lg:px-0"
-            data-testid="library-open-mediaplan"
-          >
-            <CalendarDays className="size-4" aria-hidden="true" />
-            <span className="max-lg:hidden">{t.library.openMediaplan}</span>
-          </button>
-        )}
+        <div className="flex shrink-0 items-center gap-2">
+          {!production && onOpenStitchSubtitles ? (
+            <button
+              type="button"
+              onClick={onOpenStitchSubtitles}
+              data-testid="my-content-stitch-subtitles"
+              className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-[var(--pill)] px-3.5 text-[13px] font-semibold text-foreground transition-colors hover:bg-muted max-sm:px-3"
+            >
+              <Film className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>Склеить и добавить субтитры</span>
+            </button>
+          ) : null}
+          {onOpenMediaplan && (
+            <button
+              type="button"
+              onClick={onOpenMediaplan}
+              aria-label={t.library.openMediaplan}
+              title={t.library.openMediaplan}
+              className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border px-4 text-[14px] font-semibold hover:border-foreground/40 max-lg:size-10 max-lg:justify-center max-lg:px-0"
+              data-testid="library-open-mediaplan"
+            >
+              <CalendarDays className="size-4" aria-hidden="true" />
+              <span className="max-lg:hidden">{t.library.openMediaplan}</span>
+            </button>
+          )}
+        </div>
       </div>
       {!production && (
         <div
