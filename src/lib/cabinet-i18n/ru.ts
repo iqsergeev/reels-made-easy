@@ -1632,6 +1632,7 @@ export const ru = {
     newContentAvailable: "Есть новый контент",
     useAsRef: "Взять как референс",
     copyPrompt: "Копировать промпт",
+    usePrompt: "Использовать промпт",
     promptCopied: "Промпт скопирован",
     downloadSlide: "Скачать слайд",
     videoReadyToast: "Видео готово",

@@ -30,7 +30,7 @@ import { ReadyReelPreview } from "./ReadyReelPreview";
 import { readGeneratedCache, writeGeneratedCache } from "@/lib/generated-cache";
 import { MyContentHeader } from "./MyContentTabs";
 import { OverlayLibrary } from "./OverlayLibrary";
-import { ContentGenerationPanel, type IncomingContentRef } from "./ContentGenerationPanel";
+import { ContentGenerationPanel, type IncomingContentPrompt, type IncomingContentRef } from "./ContentGenerationPanel";
 import { isCarouselBackground, parseDoc, type CarouselDoc } from "@/lib/carousel";
 
 import { CarouselThumb, CarouselViewer, SlideEditDialog, runExport, useCarouselBackgrounds } from "./CarouselParts";
@@ -135,6 +135,7 @@ export function MyContent({
   const [publishTarget, setPublishTarget] = useState<GeneratedItem | null>(null);
   const [reelPlan, setReelPlan] = useState<ReadonlyMap<string, string>>(() => new Map());
   const [incomingRef, setIncomingRef] = useState<IncomingContentRef | null>(null);
+  const [incomingPrompt, setIncomingPrompt] = useState<IncomingContentPrompt | null>(null);
   const [deletedReelIds, setDeletedReelIds] = useState<ReadonlySet<string>>(() => new Set());
   const [deleteTarget, setDeleteTarget] = useState<{ kind: "gen"; item: GeneratedItem } | { kind: "reel"; item: CabinetCalendarItem } | null>(null);
   const [deletingItem, setDeletingItem] = useState(false);
@@ -911,6 +912,7 @@ export function MyContent({
         onDeleteGen={handleDeleteGen}
         onDeleteReel={onDeleteReel ? handleDeleteReel : undefined}
         onUseAsRef={useItemAsRef}
+        onUsePrompt={(g) => setIncomingPrompt({ seq: Date.now() + Math.random(), item: g })}
         onEditCarousel={() => setCarouselModalOpen(true)}
         onPublishCarousel={(it) => setPublishTarget(it)}
         modelLabel={modelLabel}
@@ -981,6 +983,7 @@ export function MyContent({
         galleryItems={visibleGen}
         audioRefs={savedAudioRefs}
         incomingRef={incomingRef}
+        incomingPrompt={incomingPrompt}
         onCreated={(item) => {
           markContentItemGenerating(item.id);
           setGenerated((list) => [item, ...list.filter((x) => x.id !== item.id)]);

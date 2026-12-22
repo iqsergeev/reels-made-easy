@@ -173,6 +173,7 @@ function createPreviewUrl(file: File): string | undefined {
     return undefined;
   }
 }
+export type IncomingContentPrompt = { seq: number; item: GeneratedItem };
 export type IncomingContentRef = { seq: number; kind: "image" | "video"; name: string; ref: string };
 const AVATAR_QUALITIES = ["720p", "1080p"] as const;
 const PICK_ASPECTS = ["all", "9:16", "16:9", "1:1", "4:5"] as const;
@@ -232,6 +233,7 @@ export function ContentGenerationPanel({
   groups = ALL_GROUPS,
   showBannerLink = true,
   incomingRef,
+  incomingPrompt,
 }: {
   /** Какие группы моделей доступны (1.439): редактор «Картинки» - только image, «Видео с нейросетями» - только video. */
   groups?: readonly ContentModelGroup[];
@@ -247,6 +249,8 @@ export function ContentGenerationPanel({
   showBannerLink?: boolean;
   /** Внешний референс, отправленный с карточки «Моего контента» («Использовать как референс»). */
   incomingRef?: IncomingContentRef | null;
+  /** «Использовать промпт» из окна просмотра: промпт, модель, параметры и референсы прошлой генерации. */
+  incomingPrompt?: IncomingContentPrompt | null;
 }) {
   const t = useT();
   const c = t.myContent;
@@ -408,6 +412,57 @@ export function ContentGenerationPanel({
     }
     if (mobile && collapsed) toggleCollapsed();
   }, [incomingRef, model, groups, refs.firstFrame, mobile, collapsed, toggleCollapsed]);
+
+  const lastPromptSeq = useRef<number | null>(null);
+  useEffect(() => {
+    if (!incomingPrompt || incomingPrompt.seq === lastPromptSeq.current) return;
+    lastPromptSeq.current = incomingPrompt.seq;
+    const it = incomingPrompt.item;
+    const known = CONTENT_MODELS.some((m) => m.id === it.model);
+    const target = known ? contentModel(it.model) : model;
+    const usable = known && !target.later && groups.includes(target.group);
+    const next = usable ? target : model;
+    const p = it.params ?? {};
+    if (usable) {
+      setModelId(next.id);
+      setModelTab(next.group);
+      const base = defaultSettings(next);
+      const patch: Partial<GenerationSettings> = {};
+      if (it.aspect) patch.aspect = it.aspect;
+      if (next.group === "image") {
+        if (typeof p["size"] === "string") patch.size = p["size"];
+        if (typeof p["count"] === "number") patch.count = p["count"];
+        if (typeof p["quality"] === "string") patch.quality = p["quality"] as GenerationSettings["quality"];
+      } else {
+        if (typeof p["duration"] === "number") patch.duration = p["duration"];
+        if (typeof p["quality"] === "string") patch.videoQuality = p["quality"];
+        if (typeof p["sound"] === "boolean") patch.sound = p["sound"];
+      }
+      setSettings(adaptSettings({ ...base, ...patch }, next));
+      const nextRefs: RefsMap = {};
+      for (const [k, v] of Object.entries(p)) {
+        if (!k.startsWith("ref_")) continue;
+        const slot = k.slice(4) as ContentSlot;
+        if (!next.slots.includes(slot)) continue;
+        const list = (Array.isArray(v) ? v : [v]).filter((x): x is string => typeof x === "string" && x.length > 0);
+        if (!list.length) continue;
+        nextRefs[slot] = list.slice(0, maxSlotItems(next, slot)).map((ref, i) => makeSlotRef(String(i + 1), ref));
+      }
+      setRefs(nextRefs);
+    }
+    setPrompt(it.prompt ?? "");
+    if (mobile && collapsed) toggleCollapsed();
+    window.setTimeout(() => {
+      rootRef.current?.scrollIntoView?.({ behavior: "smooth", block: "end" });
+      const el = promptRef.current;
+      if (el) {
+        el.focus({ preventScroll: true });
+        const len = el.value.length;
+        el.setSelectionRange?.(len, len);
+      }
+    }, 60);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [incomingPrompt]);
 
   const pickModel = (id: string) => {
     const next = contentModel(id);
