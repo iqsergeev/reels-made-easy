@@ -5,6 +5,7 @@
  *    готовый файл сразу копируется в своё хранилище (у провайдера файлы живут 14 дней);
  *  - списания кредитов нет: цена в интерфейсе - только оценка.
  */
+import { prepareVideoSpeechPrompt } from "./video-speech-prep";
 import { contentModel, videoAspects, videoQualities } from "./content-models";
 
 /** Главный выключатель. false - генерация как раньше: строка «в очереди», сеть не трогаем. */
@@ -126,13 +127,14 @@ export function buildKieTask(req: KieBuildInput): { ok: true; body: KieTaskBody 
     if (refImages.length) input["reference_images"] = refImages;
     if (req.refs.videoRefs?.length) input["reference_videos"] = req.refs.videoRefs.slice(0, 5);
     if (req.refs.audioRefs?.length) input["reference_audios"] = req.refs.audioRefs.slice(0, 5);
+    input["prompt"] = prepareVideoSpeechPrompt(musePrompt);
     const prevVideo = typeof p["previous_video"] === "string" ? p["previous_video"].trim() : "";
     if (/^https?:\/\//.test(prevVideo)) input["previous_video"] = prevVideo;
     return { ok: true, body: { model: kieModel, input } };
   }
 
   if (model.id === "google-omni-flash") {
-    const input: Record<string, unknown> = { prompt, duration, aspect_ratio, resolution };
+    const input: Record<string, unknown> = { prompt: prepareVideoSpeechPrompt(prompt), duration, aspect_ratio, resolution };
     if (firstFrame) input["first_frame_url"] = firstFrame;
     else if (imageRefs.length) input["image_urls"] = imageRefs.slice(0, 6);
     return { ok: true, body: { model: kieModel, input } };
@@ -149,6 +151,7 @@ export function buildKieTask(req: KieBuildInput): { ok: true; body: KieTaskBody 
       resolution: hwResolution,
       audio: hwAudioCount > 0 ? true : p["sound"] !== false,
     };
+    input["prompt"] = prepareVideoSpeechPrompt(String(input["prompt"]), { audioEnabled: input["audio"] === true });
     if (hasFrames) {
       if (firstFrame) input["first_frame_url"] = firstFrame;
       if (lastFrame) input["last_frame_url"] = lastFrame;
@@ -172,6 +175,7 @@ export function buildKieTask(req: KieBuildInput): { ok: true; body: KieTaskBody 
     resolution,
     generate_audio: sdAudioCount > 0 ? true : p["sound"] !== false,
   };
+  input["prompt"] = prepareVideoSpeechPrompt(String(input["prompt"]), { audioEnabled: input["generate_audio"] === true });
   if (firstFrame) {
     input["first_frame_url"] = firstFrame;
     if (lastFrame) input["last_frame_url"] = lastFrame;
