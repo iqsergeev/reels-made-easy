@@ -1704,6 +1704,8 @@ export const ru = {
     uploading: "Загружаем…",
     uploadError: "Не получилось загрузить файл",
     bannerNoLink: "Промпты может написать OKI",
+    okiWriting: "Промпт пишет OKI…",
+    okiPromptError: "Не получилось написать промпт. Попробуй ещё раз.",
     audioOnlyLead: "Загрузи аудиофайл с устройства",
     refAdded: "Добавлено в референсы",
     pickTitle: "Выбери картинку",

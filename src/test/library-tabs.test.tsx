@@ -57,10 +57,9 @@ describe("«Библиотека»", () => {
     );
     await settled();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Мой контент");
-    expect(within(screen.getByTestId("content-filters")).getAllByRole("tab").map((f) => f.textContent)).toEqual(["Все2", "Видео2", "Картинки", "Карусели", "Скрытые"]);
+    expect(within(screen.getByTestId("content-filters")).getAllByRole("tab").map((f) => f.textContent)).toEqual(["Все2", "Видео2", "Картинки", "Карусели", "Скрытые", "Подложки"]);
     expect(screen.queryByTestId("content-pills")).toBeNull();
-    const filters = within(screen.getByTestId("library-filters")).getAllByRole("tab");
-    expect(filters.map((f) => f.textContent)).toEqual(["Все2", "В плане2", "Вышли0"]);
+    expect(screen.queryByTestId("library-filters")).toBeNull();
     expect(within(screen.getByTestId("library-grid")).getAllByRole("listitem")).toHaveLength(2);
     expect(screen.getByText("Новый хук")).toBeInTheDocument();
     expect(screen.getAllByText("В плане на 17 нояб.")[0]).toHaveAttribute("title", "В плане на вт, 17 нояб., 10:00");
@@ -99,14 +98,10 @@ describe("«Библиотека»", () => {
     await settled();
     expect(screen.queryByText("@me")).toBeNull();
     expect(screen.queryByText(/Автопилот/)).toBeNull();
-    const filters = within(screen.getByTestId("library-filters")).getAllByRole("tab");
-    expect(filters.map((f) => f.textContent)).toEqual(["Все2", "В плане1", "Ещё не в плане1", "Вышли0"]);
-    expect(screen.getAllByText("Ещё не в плане").length).toBeGreaterThan(1);
-    fireEvent.click(screen.getByTestId("library-open-mediaplan"));
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Медиаплан");
-    // В медиаплане - только ролики со слотом.
-    const tabs = within(screen.getByTestId("mediaplan-tabs")).getAllByRole("tab");
-    expect(tabs[0]?.textContent).toBe("Все1 в плане");
+    // Вторая строка фильтров статуса и кнопка «Медиаплан» убраны из «Моего контента».
+    expect(screen.queryByTestId("library-filters")).toBeNull();
+    expect(screen.queryByTestId("library-open-mediaplan")).toBeNull();
+    expect(screen.getAllByText("Ещё не в плане").length).toBeGreaterThan(0);
   });
 
   it("пустой «Мой контент» без плашек «Пока нет подтверждённых роликов» и «Тут пока пусто»", async () => {
@@ -186,12 +181,10 @@ it("новый человек: в «Готовом контенте» есть �
       </LangProvider>,
     );
     await settled();
-    fireEvent.click(screen.getByRole("tab", { name: /Вышли/ }));
+    expect(screen.queryByRole("tab", { name: /Вышли/ })).toBeNull();
     const grid = screen.getByTestId("library-grid");
-    expect(within(grid).getAllByRole("listitem")).toHaveLength(1);
     expect(grid).toHaveTextContent("Уже вышел");
     expect(grid).toHaveTextContent("Вышел 14 нояб.");
-    expect(grid).not.toHaveTextContent("Свободный");
     cleanup();
     render(
       <LangProvider initialLang="ru" initialSource="saved">
@@ -199,7 +192,6 @@ it("новый человек: в «Готовом контенте» есть �
       </LangProvider>,
     );
     await settled();
-    expect(screen.getByRole("tab", { name: /Вышли/ })).toHaveAttribute("aria-selected", "true");
     expect(within(screen.getByTestId("library-grid")).getAllByRole("listitem")).toHaveLength(1);
   });
 
