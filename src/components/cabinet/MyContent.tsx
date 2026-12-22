@@ -35,6 +35,7 @@ import { ReadyReelPreview } from "./ReadyReelPreview";
 import { readGeneratedCache, writeGeneratedCache } from "@/lib/generated-cache";
 import { MyContentHeader } from "./MyContentTabs";
 import { OverlayLibrary } from "./OverlayLibrary";
+import { VideoStitchSubtitlesModal } from "./VideoStitchSubtitlesModal";
 import { ContentGenerationPanel, type IncomingContentPrompt, type IncomingContentRef } from "./ContentGenerationPanel";
 import { isCarouselBackground, parseDoc, type CarouselDoc } from "@/lib/carousel";
 
@@ -165,6 +166,7 @@ export function MyContent({
   const [deleteTarget, setDeleteTarget] = useState<{ kind: "gen"; item: GeneratedItem } | { kind: "reel"; item: CabinetCalendarItem } | null>(null);
   const [deletingItem, setDeletingItem] = useState(false);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [stitchOpen, setStitchOpen] = useState(false);
   const contentActivity = useMyContentActivity();
 
   const isGenReady = useCallback(
@@ -816,6 +818,10 @@ export function MyContent({
     () => visibleGen.filter((g) => g.kind === "image" && Boolean(g.url)),
     [visibleGen],
   );
+  const readyVideosForStitch = useMemo(
+    () => visibleGen.filter((g) => (g.kind === "video" || g.kind === "avatar") && g.status === "ready" && Boolean(g.url)),
+    [visibleGen],
+  );
 
   return (
     <div className="mt-6 flex min-h-[calc(100dvh-7rem)] w-full min-w-0 flex-col" data-testid="my-content">
@@ -827,6 +833,7 @@ export function MyContent({
         readyCount={counts.all}
         readyOnly={readyOnly}
         readyOnlyCount={readyOnlyCount}
+        onOpenStitchSubtitles={readyVideosForStitch.length > 0 ? () => setStitchOpen(true) : undefined}
         onPick={(tab) => {
           if (tab === "production") (onOpenChat ?? onOpenProduction)?.();
           else if (tab === "overlays") {
@@ -1106,6 +1113,19 @@ export function MyContent({
             else delete next[generationId];
             return next;
           });
+        }}
+      />
+
+      <VideoStitchSubtitlesModal
+        open={stitchOpen}
+        videos={readyVideosForStitch}
+        onClose={() => setStitchOpen(false)}
+        onCreated={(item) => {
+          setGenerated((list) => [item, ...list.filter((x) => x.id !== item.id)]);
+          setGeneratedLoaded(true);
+          setShowTemplates(false);
+          setShowOverlays(false);
+          setFilter("videos");
         }}
       />
 
