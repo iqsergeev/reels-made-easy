@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Download, EyeOff, Eye, Image as ImageIcon, Loader2, Send, Trash2 } from "lucide-react";
+import { Download, EyeOff, Eye, Image as ImageIcon, Loader2, Send, Sparkles, Trash2 } from "lucide-react";
 import type { ContentFilter } from "@/lib/content-models";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
@@ -21,6 +21,9 @@ import { rescheduleCalendarReel } from "@/lib/calendar-reel.functions";
 import { GENERATED_PLAN_KEY, generatedPlannedAt, mskDateKey } from "@/lib/mediaplan-send";
 import { ToMediaplanButton, ToMediaplanDialog, toMediaplanCopy } from "./ToMediaplan";
 import { CarouselPublishDialog } from "./CarouselPublishDialog";
+import { CommunityTemplatePublishModal } from "./CommunityTemplatePublishModal";
+import { canPublishGenerationAsTemplate, type MyPublishedTemplateStatus } from "@/lib/community-templates";
+import { listMyCommunityTemplates } from "@/lib/community-templates.functions";
 import { carouselPublishStatusLabel, readCarouselPublishMeta } from "@/lib/carousel-publish";
 import { matchesLibraryFilter, sortLibrary, type LibraryFilter } from "@/lib/mediaplan";
 import { LibraryGrid, isReelReadyToPublish } from "./LibraryGrid";
@@ -134,6 +137,8 @@ export function MyContent({
   const [editSlide, setEditSlide] = useState<number | null>(null);
   const [planTarget, setPlanTarget] = useState<{ type: "gen"; item: GeneratedItem } | { type: "reel"; item: CabinetCalendarItem } | null>(null);
   const [publishTarget, setPublishTarget] = useState<GeneratedItem | null>(null);
+  const [publishedTemplates, setPublishedTemplates] = useState<Record<string, MyPublishedTemplateStatus>>({});
+  const [publishTemplateTarget, setPublishTemplateTarget] = useState<GeneratedItem | null>(null);
   const [reelPlan, setReelPlan] = useState<ReadonlyMap<string, string>>(() => new Map());
   const [incomingRef, setIncomingRef] = useState<IncomingContentRef | null>(null);
   const [incomingPrompt, setIncomingPrompt] = useState<IncomingContentPrompt | null>(null);
@@ -165,6 +170,13 @@ export function MyContent({
       listAudioReferences()
         .then((res) => {
           if (alive && res?.ok) setSavedAudioRefs(res.items);
+        })
+        .catch(() => undefined);
+    }
+    if (typeof listMyCommunityTemplates === "function") {
+      listMyCommunityTemplates()
+        .then((res) => {
+          if (alive && res?.ok) setPublishedTemplates(res.byGenerationId);
         })
         .catch(() => undefined);
     }
@@ -502,6 +514,36 @@ export function MyContent({
         {ready && !g.hidden ? (
           <div className="flex flex-col gap-1.5">
             <ToMediaplanButton plannedAt={planned} locale={t.locale} onClick={() => setPlanTarget({ type: "gen", item: g })} />
+            {canPublishGenerationAsTemplate(g) ? (() => {
+              const pub = publishedTemplates[g.id];
+              const en = t.locale.startsWith("en");
+              const label =
+                pub?.status === "approved"
+                  ? en
+                    ? "In templates"
+                    : "В шаблонах"
+                  : pub?.status === "pending"
+                    ? en
+                      ? "Moderation"
+                      : "На модерации"
+                    : en
+                      ? "Publish to templates"
+                      : "Разместить в шаблонах";
+              return (
+                <button
+                  type="button"
+                  onClick={() => setPublishTemplateTarget(g)}
+                  data-testid="content-card-publish-template"
+                  className={cn(
+                    "inline-flex h-8 w-full min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border px-3 text-[12px] font-semibold text-foreground transition-colors hover:bg-muted",
+                    pub && pub.status !== "rejected" ? "bg-[var(--pill)]" : "bg-card",
+                  )}
+                >
+                  <Sparkles className="size-3 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{label}</span>
+                </button>
+              );
+            })() : null}
             {cdoc ? (
               <button
                 type="button"
@@ -942,6 +984,8 @@ export function MyContent({
         onUsePrompt={(g) => setIncomingPrompt({ seq: Date.now() + Math.random(), item: g })}
         onEditCarousel={() => setCarouselModalOpen(true)}
         onPublishCarousel={(it) => setPublishTarget(it)}
+        templateStatus={(it) => publishedTemplates[it.id] ?? null}
+        onPublishTemplate={(it) => setPublishTemplateTarget(it)}
         modelLabel={modelLabel}
         resolution={resolution}
         ago={ago}
@@ -1003,6 +1047,21 @@ export function MyContent({
           </div>
         </div>
       ) : null}
+
+      <CommunityTemplatePublishModal
+        item={publishTemplateTarget}
+        existing={publishTemplateTarget ? (publishedTemplates[publishTemplateTarget.id] ?? null) : null}
+        locale={t.locale}
+        onClose={() => setPublishTemplateTarget(null)}
+        onUpdated={(generationId, status) => {
+          setPublishedTemplates((prev) => {
+            const next = { ...prev };
+            if (status) next[generationId] = status;
+            else delete next[generationId];
+            return next;
+          });
+        }}
+      />
 
       <ContentGenerationPanel
         groups={["video", "image"]}

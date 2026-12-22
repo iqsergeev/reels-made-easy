@@ -110,10 +110,12 @@ export function ProductionKindsGrid({
   legacyAccess = false,
   yapingAccess = false,
   freeTier = false,
+  admin = false,
 }: {
   legacyAccess?: boolean;
   yapingAccess?: boolean;
   freeTier?: boolean;
+  admin?: boolean;
   onPick: (kind: ProductionKind) => void;
   onPickTemplate?: ((pick: ProductionTemplatePick) => void) | undefined;
   /** Сколько роликов «Видео с подложкой» ждут проверки. */
@@ -283,6 +285,7 @@ export function ProductionKindsGrid({
         lang={lang === "en" ? "en" : "ru"}
         onOpenStudio={handleOpenStudio}
         onUseTemplate={handleUseTemplate}
+        admin={admin}
       />
     </section>
   );

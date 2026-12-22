@@ -5,6 +5,7 @@ import { useSmoothPingPongAutoScroll } from "@/hooks/use-smooth-ping-pong-auto-s
 import { IMAGE_TEMPLATES, VIDEO_TEMPLATES, type PromptTemplate } from "@/lib/prompt-templates";
 import { CAROUSEL_STYLE_TEMPLATES, type CarouselStyleTemplate } from "@/lib/carousel-style-templates";
 import { formatDimensions } from "./PromptTemplates";
+import { CommunityTemplatesSection } from "./CommunityTemplatesSection";
 
 export type HubTemplateKind = "neural" | "images" | "carousels";
 
@@ -852,12 +853,14 @@ export function ProductionHubGalleries({
   onUseTemplate,
   lockedKinds,
   onLockedClick,
+  admin = false,
 }: {
   lang: "ru" | "en";
   onOpenStudio: (kind: HubTemplateKind) => void;
   onUseTemplate: (pick: ProductionTemplatePick) => void;
   lockedKinds?: Partial<Record<HubTemplateKind, boolean>>;
   onLockedClick?: ((kind: HubTemplateKind) => void) | undefined;
+  admin?: boolean;
 }) {
   const [modal, setModal] = useState<ModalTarget>(null);
   const en = lang === "en";
@@ -930,6 +933,15 @@ export function ProductionHubGalleries({
           ))}
         </TemplateSlider>
       </section>
+
+      {/* 1.5. Шаблоны сообщества (пользовательские видео + ремикс) */}
+      <CommunityTemplatesSection
+        lang={lang}
+        admin={admin}
+        locked={neuralLocked}
+        onRemixTemplate={(template) => onUseTemplate({ kind: "neural", template })}
+        onLockedClick={onLockedClick ? () => onLockedClick("neural") : undefined}
+      />
 
       {/* 2. Шаблоны: Карусели */}
       <section

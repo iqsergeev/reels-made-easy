@@ -1,7 +1,7 @@
 import { updateLiveCredits } from "@/lib/oki-chat-activity";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ArrowUp, Download, Loader2, Sparkles } from "lucide-react";
+import { ArrowUp, Download, Loader2, Repeat2, Sparkles, X } from "lucide-react";
 import { useT } from "@/lib/cabinet-i18n";
 import type { ContentSlot } from "@/lib/content-models";
 import {
@@ -44,6 +44,8 @@ type Entry = {
   error?: string | undefined;
   /** Черновики из Памяти видны только в точном источнике и не сохраняются в localStorage. */
   memoryScope?: string;
+  /** ID пользовательского шаблона, если генерация запущена как ремикс. */
+  sourceTemplateId?: string;
 };
 
 function toStoredEntries(list: readonly Entry[]): VideoChatEntry[] {
@@ -169,7 +171,14 @@ export function VideoStudio({
   const saveChainRef = useRef<Promise<void>>(Promise.resolve());
   const sessionGenRef = useRef(0);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const presetRef = useRef<{ aspect: string; duration?: number } | null>(null);
+  const presetRef = useRef<{ aspect: string; duration?: number; model?: string } | null>(null);
+  const [remixSource, setRemixSource] = useState<{
+    id: string;
+    title: string;
+    aspect: string;
+    duration?: number;
+    model?: string;
+  } | null>(null);
 
   entriesRef.current = entries;
 
@@ -218,12 +227,26 @@ export function VideoStudio({
     }
     if (appliedInitialRef.current === initialTemplate.id) return;
     appliedInitialRef.current = initialTemplate.id;
-    // «Хочу такое же» из «Контент-завода»: сразу отправляем промпт как сообщение пользователя.
+    const langKey = c === videoStudioEn ? "en" : "ru";
+    const prompt = initialTemplate.prompt[langKey];
     presetRef.current = {
       aspect: initialTemplate.aspect,
       ...(initialTemplate.duration ? { duration: initialTemplate.duration } : {}),
+      ...(initialTemplate.model ? { model: initialTemplate.model } : {}),
     };
-    const prompt = initialTemplate.prompt[c === videoStudioEn ? "en" : "ru"];
+    if (initialTemplate.communityTemplateId) {
+      // Ремикс пользовательского шаблона: предзаполняем промпт и параметры, не автоотправляем.
+      setRemixSource({
+        id: initialTemplate.communityTemplateId,
+        title: initialTemplate.title[langKey],
+        aspect: initialTemplate.aspect,
+        ...(initialTemplate.duration ? { duration: initialTemplate.duration } : {}),
+        ...(initialTemplate.model ? { model: initialTemplate.model } : {}),
+      });
+      prefillPrompt(prompt);
+      return;
+    }
+    // «Хочу такое же» из «Контент-завода»: сразу отправляем промпт как сообщение пользователя.
     // После загрузки ленты: иначе восстановление истории перезапишет новое сообщение.
     window.setTimeout(() => void sendRef.current(prompt), 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -353,6 +376,8 @@ export function VideoStudio({
     setText("");
     const preset = presetRef.current;
     presetRef.current = null;
+    const activeRemixId = remixSource?.id;
+    if (activeRemixId) setRemixSource(null);
     const settings = preset
       ? clampVideoSettings({ ...defaultVideoSettings(user), ...preset })
       : defaultVideoSettings(user);
@@ -360,7 +385,16 @@ export function VideoStudio({
     const gen = sessionGenRef.current;
     const appended: Entry[] = [
       ...entriesRef.current,
-      { id, user, reply: "", prompt: user, settings, refs: {}, state: "thinking" },
+      {
+        id,
+        user,
+        reply: "",
+        prompt: user,
+        settings,
+        refs: {},
+        state: "thinking",
+        ...(activeRemixId ? { sourceTemplateId: activeRemixId } : {}),
+      },
     ];
     entriesRef.current = appended;
     setEntries(appended);
@@ -397,6 +431,7 @@ export function VideoStudio({
           prompt: e.prompt.trim(),
           aspect: e.settings.aspect,
           params,
+          ...(e.sourceTemplateId ? { sourceTemplateId: e.sourceTemplateId } : {}),
         },
       });
       if (sessionGenRef.current !== gen) return;
@@ -503,6 +538,35 @@ export function VideoStudio({
         className="sticky bottom-0 z-30 -mx-1 mt-auto bg-gradient-to-t from-background from-70% to-transparent px-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3"
         data-testid="video-composer-dock"
       >
+        {remixSource ? (
+          <div
+            data-testid="video-remix-banner"
+            className="mx-auto mb-2 flex w-full min-w-0 max-w-[760px] items-center justify-between gap-2 rounded-2xl border border-border bg-card px-3.5 py-2 text-[12.5px] text-foreground shadow-sm"
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <Repeat2 className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <span className="truncate font-medium">
+                {c === videoStudioEn ? "Remix of template: " : "Ремикс шаблона: "}
+                <strong className="font-semibold text-foreground">{remixSource.title}</strong>
+              </span>
+              <span className="hidden shrink-0 rounded-full bg-[var(--pill)] px-2 py-0.5 text-[11px] text-muted-foreground sm:inline-flex">
+                {remixSource.aspect}
+                {remixSource.duration ? ` · ${remixSource.duration}s` : ""}
+              </span>
+            </div>
+            <button
+              type="button"
+              aria-label={c === videoStudioEn ? "Cancel remix" : "Отменить ремикс"}
+              onClick={() => {
+                setRemixSource(null);
+                presetRef.current = null;
+              }}
+              className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[var(--pill)] text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <X className="size-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        ) : null}
         <form
           className="mx-auto flex w-full min-w-0 max-w-[760px] items-end gap-2 rounded-[26px] border border-border bg-card p-2 shadow-lg"
           onSubmit={(ev) => {
