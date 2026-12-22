@@ -55,6 +55,12 @@ const str = (v: unknown, d: string) => (typeof v === "string" && v ? v : d);
 const num = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? v : d);
 const first = (a: string[] | undefined) => (a && a.length ? a[0] : undefined);
 
+const hasAudioRefTag = (text: string) => /@?Audio\s*1\b/i.test(text);
+const withAudioRefHint = (text: string, audioCount: number, tag: "@Audio1" | "Audio1", maxLen: number): string => {
+  if (audioCount <= 0 || hasAudioRefTag(text)) return text.slice(0, maxLen);
+  return `Use ${tag} for the voice and audio. ${text}`.trim().slice(0, maxLen);
+};
+
 /** Чистая сборка тела запроса createTask: без сети, проверяется тестами. null - модель недоступна или не хватает файлов. */
 export function buildKieTask(req: KieBuildInput): { ok: true; body: KieTaskBody } | { ok: false; error: "unavailable" | "refs" } {
   const kieModel = KIE_MODEL_IDS[req.model];
@@ -105,10 +111,12 @@ export function buildKieTask(req: KieBuildInput): { ok: true; body: KieTaskBody 
   if (model.id === "muse-video-2") {
     if (!prompt) return { ok: false, error: "unavailable" };
     const refImages = Array.from(new Set([...(firstFrame ? [firstFrame] : []), ...imageRefs])).slice(0, 20);
+    const audioCount = req.refs.audioRefs?.length ?? 0;
+    const baseMusePrompt = withAudioRefHint(prompt, audioCount, "@Audio1", 32000);
     const musePrompt =
-      firstFrame && !/@Image1\b/.test(prompt)
-        ? `Use @Image1 as the first frame. ${prompt}`.slice(0, 32000)
-        : prompt.slice(0, 32000);
+      firstFrame && !/@Image1\b/.test(baseMusePrompt)
+        ? `Use @Image1 as the first frame. ${baseMusePrompt}`.slice(0, 32000)
+        : baseMusePrompt.slice(0, 32000);
     const input: Record<string, unknown> = {
       prompt: musePrompt,
       ratio: aspect_ratio,
@@ -132,43 +140,46 @@ export function buildKieTask(req: KieBuildInput): { ok: true; body: KieTaskBody 
 
   if (model.id === "happywan" || model.id === "happywan-prime") {
     const hwResolution = (qualities.includes(q) ? q : "720p").toUpperCase();
+    const hasFrames = Boolean(firstFrame || lastFrame);
+    const hwAudioCount = hasFrames ? 0 : (req.refs.audioRefs?.length ?? 0);
     const input: Record<string, unknown> = {
-      prompt: prompt.slice(0, 20000),
+      prompt: withAudioRefHint(prompt, hwAudioCount, "Audio1", 20000),
       duration,
       aspect_ratio,
       resolution: hwResolution,
-      audio: p["sound"] !== false,
+      audio: hwAudioCount > 0 ? true : p["sound"] !== false,
     };
-    if (firstFrame || lastFrame) {
+    if (hasFrames) {
       if (firstFrame) input["first_frame_url"] = firstFrame;
       if (lastFrame) input["last_frame_url"] = lastFrame;
     } else {
       if (imageRefs.length) input["reference_image_urls"] = imageRefs.slice(0, 50);
       if (req.refs.videoRefs?.length) input["reference_video_urls"] = req.refs.videoRefs.slice(0, 10);
-      if (req.refs.audioRefs?.length) input["reference_audio_urls"] = req.refs.audioRefs.slice(0, 10);
+      if (hwAudioCount > 0) input["reference_audio_urls"] = req.refs.audioRefs!.slice(0, 10);
     }
     return { ok: true, body: { model: kieModel, input } };
   }
 
   const isSeedance26 = model.id === "seedance-2-6";
   const isLargeSeedance = model.id === "seedance-2-5" || isSeedance26;
+  // Seedance 2.0/2.5/2.6: первый/последний кадр взаимоисключающие с референсами - кадр важнее.
+  const refsAllowed = !firstFrame;
+  const sdAudioCount = refsAllowed ? (req.refs.audioRefs?.length ?? 0) : 0;
   const input: Record<string, unknown> = {
-    prompt: isSeedance26 ? prompt.slice(0, 20480) : prompt,
+    prompt: withAudioRefHint(prompt, sdAudioCount, "@Audio1", isSeedance26 ? 20480 : 32000),
     duration,
     aspect_ratio,
     resolution,
-    generate_audio: p["sound"] !== false,
+    generate_audio: sdAudioCount > 0 ? true : p["sound"] !== false,
   };
   if (firstFrame) {
     input["first_frame_url"] = firstFrame;
     if (lastFrame) input["last_frame_url"] = lastFrame;
   }
-  // Seedance 2.0/2.5/2.6: первый/последний кадр взаимоисключающие с референсами - кадр важнее.
-  const refsAllowed = !firstFrame;
   if (refsAllowed) {
     if (imageRefs.length) input["reference_image_urls"] = imageRefs.slice(0, isLargeSeedance ? 30 : 9);
     if (req.refs.videoRefs?.length) input["reference_video_urls"] = req.refs.videoRefs.slice(0, isLargeSeedance ? 10 : 3);
-    if (req.refs.audioRefs?.length) input["reference_audio_urls"] = req.refs.audioRefs.slice(0, isLargeSeedance ? 10 : 3);
+    if (sdAudioCount > 0) input["reference_audio_urls"] = req.refs.audioRefs!.slice(0, isLargeSeedance ? 10 : 3);
   }
   return { ok: true, body: { model: kieModel, input } };
 }

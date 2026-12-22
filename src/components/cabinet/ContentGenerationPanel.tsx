@@ -585,7 +585,7 @@ export function ContentGenerationPanel({
           ? { size: settings.size, count: settings.count, ...(model.quality ? { quality: settings.quality } : {}) }
           : model.group === "avatar"
             ? { quality: settings.videoQuality }
-            : { duration: settings.duration, quality: settings.videoQuality, sound: isBuiltInSound ? true : settings.sound };
+            : { duration: settings.duration, quality: settings.videoQuality, sound: isBuiltInSound || Boolean(refs.audioRefs?.length) ? true : settings.sound };
       for (const [slot, list] of Object.entries(refs)) {
         if (!list?.length) continue;
         params[`ref_${slot}`] = list.length === 1 ? list[0]!.ref : list.map((item) => item.ref);
@@ -1175,6 +1175,14 @@ export function ContentGenerationPanel({
             className="mt-1 rounded-xl border border-border bg-muted/60 px-2.5 py-1.5 text-[11.5px] leading-snug text-muted-foreground"
           >
             {c.frameRefConflict}
+          </p>
+        ) : null}
+        {model.id === "muse-video-2" && (refs.audioRefs?.length ?? 0) > 0 ? (
+          <p
+            data-testid="content-muse-audio-hint"
+            className="mt-1 rounded-xl border border-border bg-muted/60 px-2.5 py-1.5 text-[11.5px] leading-snug text-muted-foreground"
+          >
+            {c.museAudioVoiceHint}
           </p>
         ) : null}
         </div>
