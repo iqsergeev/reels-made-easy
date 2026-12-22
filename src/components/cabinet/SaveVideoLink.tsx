@@ -25,8 +25,9 @@ export function SaveVideoLink({
     event.preventDefault();
     void saveVideoFile({ url: resolvedUrl, name });
   };
+  const href = resolvedUrl.startsWith("/api/content/download") ? resolvedUrl : withDownloadName(resolvedUrl, name);
   return (
-    <a {...rest} href={withDownloadName(resolvedUrl, name)} download={name} rel="noopener" onClick={handle} data-save-video="">
+    <a {...rest} href={href} download={name} rel="noopener" onClick={handle} data-save-video="">
       {children}
     </a>
   );

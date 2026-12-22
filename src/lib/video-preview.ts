@@ -17,6 +17,19 @@ export function videoPreviewSrc(url: string, time = VIDEO_PREVIEW_TIME): string 
   return `${url}#t=${time}`;
 }
 
+/** Минимальный сдвиг для Safari/macOS, чтобы декодировать и отрисовать первый кадр <video> без poster. */
+export const SAFARI_FIRST_FRAME_TIME = 0.001;
+
+/**
+ * Добавляет `#t=0.001` строго после query-параметров signed URL, если нет poster и ещё нет `#`,
+ * чтобы Safari/macOS гарантированно показывал первый кадр видео.
+ */
+export function withVideoFirstFrameFragment(url: string, poster?: string | null): string {
+  if (!url || poster) return url;
+  if (url.includes("#")) return url;
+  return `${url}#t=${SAFARI_FIRST_FRAME_TIME}`;
+}
+
 /**
  * Первый кадр видео на клиенте, без ожидания сервера: object URL + canvas.
  * Если браузер не смог прочитать файл, возвращает null - тогда показываем само видео.

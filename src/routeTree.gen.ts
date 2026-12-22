@@ -37,6 +37,7 @@ import { Route as OauthTokenRouteImport } from './routes/oauth.token'
 import { Route as ProductsSlugRouteImport } from './routes/products.$slug'
 import { Route as ApiCarouselRenderRouteImport } from './routes/api/carousel/render'
 import { Route as ApiCarouselRenderSlideRouteImport } from './routes/api/carousel/render-slide'
+import { Route as ApiContentDownloadRouteImport } from './routes/api/content/download'
 import { Route as ApiPublicAppReleaseRouteImport } from './routes/api/public/app-release'
 import { Route as ApiPublicLavaOfferRouteImport } from './routes/api/public/lava-offer'
 import { Route as ApiPublicLavaWebhookRouteImport } from './routes/api/public/lava-webhook'
@@ -51,13 +52,13 @@ import { Route as ApiTelegramSupportWebhookRouteImport } from './routes/api/tele
 import { Route as EnGuidesIndexRouteImport } from './routes/en.guides.index'
 import { Route as EnGuidesSlugRouteImport } from './routes/en.guides.$slug'
 import { Route as ApiPublicWorkerAutopilotRefillRouteImport } from './routes/api/public/worker/autopilot-refill'
-import { Route as ApiPublicWorkerOverlayAutogenRouteImport } from './routes/api/public/worker/overlay-autogen'
 import { Route as ApiPublicWorkerClaimRouteImport } from './routes/api/public/worker/claim'
 import { Route as ApiPublicWorkerCompleteRouteImport } from './routes/api/public/worker/complete'
 import { Route as ApiPublicWorkerCutsClaimRouteImport } from './routes/api/public/worker/cuts-claim'
 import { Route as ApiPublicWorkerCutsCompleteRouteImport } from './routes/api/public/worker/cuts-complete'
 import { Route as ApiPublicWorkerCutsFailRouteImport } from './routes/api/public/worker/cuts-fail'
 import { Route as ApiPublicWorkerFailRouteImport } from './routes/api/public/worker/fail'
+import { Route as ApiPublicWorkerOverlayAutogenRouteImport } from './routes/api/public/worker/overlay-autogen'
 import { Route as ApiPublicWorkerReachClaimAnalysisRouteImport } from './routes/api/public/worker/reach-claim-analysis'
 import { Route as ApiPublicWorkerReachCompleteAnalysisRouteImport } from './routes/api/public/worker/reach-complete-analysis'
 import { Route as ApiPublicWorkerScenarioSampleCollectRouteImport } from './routes/api/public/worker/scenario-sample-collect'
@@ -206,6 +207,11 @@ const ApiCarouselRenderSlideRoute = ApiCarouselRenderSlideRouteImport.update({
   path: '/api/carousel/render-slide',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiContentDownloadRoute = ApiContentDownloadRouteImport.update({
+  id: '/api/content/download',
+  path: '/api/content/download',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicAppReleaseRoute = ApiPublicAppReleaseRouteImport.update({
   id: '/api/public/app-release',
   path: '/api/public/app-release',
@@ -279,12 +285,6 @@ const ApiPublicWorkerAutopilotRefillRoute =
     path: '/api/public/worker/autopilot-refill',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiPublicWorkerOverlayAutogenRoute =
-  ApiPublicWorkerOverlayAutogenRouteImport.update({
-    id: '/api/public/worker/overlay-autogen',
-    path: '/api/public/worker/overlay-autogen',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const ApiPublicWorkerClaimRoute = ApiPublicWorkerClaimRouteImport.update({
   id: '/api/public/worker/claim',
   path: '/api/public/worker/claim',
@@ -317,6 +317,12 @@ const ApiPublicWorkerFailRoute = ApiPublicWorkerFailRouteImport.update({
   path: '/api/public/worker/fail',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicWorkerOverlayAutogenRoute =
+  ApiPublicWorkerOverlayAutogenRouteImport.update({
+    id: '/api/public/worker/overlay-autogen',
+    path: '/api/public/worker/overlay-autogen',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicWorkerReachClaimAnalysisRoute =
   ApiPublicWorkerReachClaimAnalysisRouteImport.update({
     id: '/api/public/worker/reach-claim-analysis',
@@ -392,6 +398,7 @@ export interface FileRoutesByFullPath {
   '/guides/': typeof GuidesIndexRoute
   '/api/carousel/render': typeof ApiCarouselRenderRoute
   '/api/carousel/render-slide': typeof ApiCarouselRenderSlideRoute
+  '/api/content/download': typeof ApiContentDownloadRoute
   '/api/public/app-release': typeof ApiPublicAppReleaseRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
@@ -406,13 +413,13 @@ export interface FileRoutesByFullPath {
   '/en/guides/$slug': typeof EnGuidesSlugRoute
   '/en/guides/': typeof EnGuidesIndexRoute
   '/api/public/worker/autopilot-refill': typeof ApiPublicWorkerAutopilotRefillRoute
-  '/api/public/worker/overlay-autogen': typeof ApiPublicWorkerOverlayAutogenRoute
   '/api/public/worker/claim': typeof ApiPublicWorkerClaimRoute
   '/api/public/worker/complete': typeof ApiPublicWorkerCompleteRoute
   '/api/public/worker/cuts-claim': typeof ApiPublicWorkerCutsClaimRoute
   '/api/public/worker/cuts-complete': typeof ApiPublicWorkerCutsCompleteRoute
   '/api/public/worker/cuts-fail': typeof ApiPublicWorkerCutsFailRoute
   '/api/public/worker/fail': typeof ApiPublicWorkerFailRoute
+  '/api/public/worker/overlay-autogen': typeof ApiPublicWorkerOverlayAutogenRoute
   '/api/public/worker/reach-claim-analysis': typeof ApiPublicWorkerReachClaimAnalysisRoute
   '/api/public/worker/reach-complete-analysis': typeof ApiPublicWorkerReachCompleteAnalysisRoute
   '/api/public/worker/scenario-sample-collect': typeof ApiPublicWorkerScenarioSampleCollectRoute
@@ -450,6 +457,7 @@ export interface FileRoutesByTo {
   '/guides': typeof GuidesIndexRoute
   '/api/carousel/render': typeof ApiCarouselRenderRoute
   '/api/carousel/render-slide': typeof ApiCarouselRenderSlideRoute
+  '/api/content/download': typeof ApiContentDownloadRoute
   '/api/public/app-release': typeof ApiPublicAppReleaseRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
@@ -464,13 +472,13 @@ export interface FileRoutesByTo {
   '/en/guides/$slug': typeof EnGuidesSlugRoute
   '/en/guides': typeof EnGuidesIndexRoute
   '/api/public/worker/autopilot-refill': typeof ApiPublicWorkerAutopilotRefillRoute
-  '/api/public/worker/overlay-autogen': typeof ApiPublicWorkerOverlayAutogenRoute
   '/api/public/worker/claim': typeof ApiPublicWorkerClaimRoute
   '/api/public/worker/complete': typeof ApiPublicWorkerCompleteRoute
   '/api/public/worker/cuts-claim': typeof ApiPublicWorkerCutsClaimRoute
   '/api/public/worker/cuts-complete': typeof ApiPublicWorkerCutsCompleteRoute
   '/api/public/worker/cuts-fail': typeof ApiPublicWorkerCutsFailRoute
   '/api/public/worker/fail': typeof ApiPublicWorkerFailRoute
+  '/api/public/worker/overlay-autogen': typeof ApiPublicWorkerOverlayAutogenRoute
   '/api/public/worker/reach-claim-analysis': typeof ApiPublicWorkerReachClaimAnalysisRoute
   '/api/public/worker/reach-complete-analysis': typeof ApiPublicWorkerReachCompleteAnalysisRoute
   '/api/public/worker/scenario-sample-collect': typeof ApiPublicWorkerScenarioSampleCollectRoute
@@ -510,6 +518,7 @@ export interface FileRoutesById {
   '/guides/': typeof GuidesIndexRoute
   '/api/carousel/render': typeof ApiCarouselRenderRoute
   '/api/carousel/render-slide': typeof ApiCarouselRenderSlideRoute
+  '/api/content/download': typeof ApiContentDownloadRoute
   '/api/public/app-release': typeof ApiPublicAppReleaseRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
@@ -524,13 +533,13 @@ export interface FileRoutesById {
   '/en/guides/$slug': typeof EnGuidesSlugRoute
   '/en/guides/': typeof EnGuidesIndexRoute
   '/api/public/worker/autopilot-refill': typeof ApiPublicWorkerAutopilotRefillRoute
-  '/api/public/worker/overlay-autogen': typeof ApiPublicWorkerOverlayAutogenRoute
   '/api/public/worker/claim': typeof ApiPublicWorkerClaimRoute
   '/api/public/worker/complete': typeof ApiPublicWorkerCompleteRoute
   '/api/public/worker/cuts-claim': typeof ApiPublicWorkerCutsClaimRoute
   '/api/public/worker/cuts-complete': typeof ApiPublicWorkerCutsCompleteRoute
   '/api/public/worker/cuts-fail': typeof ApiPublicWorkerCutsFailRoute
   '/api/public/worker/fail': typeof ApiPublicWorkerFailRoute
+  '/api/public/worker/overlay-autogen': typeof ApiPublicWorkerOverlayAutogenRoute
   '/api/public/worker/reach-claim-analysis': typeof ApiPublicWorkerReachClaimAnalysisRoute
   '/api/public/worker/reach-complete-analysis': typeof ApiPublicWorkerReachCompleteAnalysisRoute
   '/api/public/worker/scenario-sample-collect': typeof ApiPublicWorkerScenarioSampleCollectRoute
@@ -570,6 +579,7 @@ export interface FileRouteTypes {
     | '/guides/'
     | '/api/carousel/render'
     | '/api/carousel/render-slide'
+    | '/api/content/download'
     | '/api/public/app-release'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
@@ -584,13 +594,13 @@ export interface FileRouteTypes {
     | '/en/guides/$slug'
     | '/en/guides/'
     | '/api/public/worker/autopilot-refill'
-    | '/api/public/worker/overlay-autogen'
     | '/api/public/worker/claim'
     | '/api/public/worker/complete'
     | '/api/public/worker/cuts-claim'
     | '/api/public/worker/cuts-complete'
     | '/api/public/worker/cuts-fail'
     | '/api/public/worker/fail'
+    | '/api/public/worker/overlay-autogen'
     | '/api/public/worker/reach-claim-analysis'
     | '/api/public/worker/reach-complete-analysis'
     | '/api/public/worker/scenario-sample-collect'
@@ -628,6 +638,7 @@ export interface FileRouteTypes {
     | '/guides'
     | '/api/carousel/render'
     | '/api/carousel/render-slide'
+    | '/api/content/download'
     | '/api/public/app-release'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
@@ -642,13 +653,13 @@ export interface FileRouteTypes {
     | '/en/guides/$slug'
     | '/en/guides'
     | '/api/public/worker/autopilot-refill'
-    | '/api/public/worker/overlay-autogen'
     | '/api/public/worker/claim'
     | '/api/public/worker/complete'
     | '/api/public/worker/cuts-claim'
     | '/api/public/worker/cuts-complete'
     | '/api/public/worker/cuts-fail'
     | '/api/public/worker/fail'
+    | '/api/public/worker/overlay-autogen'
     | '/api/public/worker/reach-claim-analysis'
     | '/api/public/worker/reach-complete-analysis'
     | '/api/public/worker/scenario-sample-collect'
@@ -687,6 +698,7 @@ export interface FileRouteTypes {
     | '/guides/'
     | '/api/carousel/render'
     | '/api/carousel/render-slide'
+    | '/api/content/download'
     | '/api/public/app-release'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
@@ -701,13 +713,13 @@ export interface FileRouteTypes {
     | '/en/guides/$slug'
     | '/en/guides/'
     | '/api/public/worker/autopilot-refill'
-    | '/api/public/worker/overlay-autogen'
     | '/api/public/worker/claim'
     | '/api/public/worker/complete'
     | '/api/public/worker/cuts-claim'
     | '/api/public/worker/cuts-complete'
     | '/api/public/worker/cuts-fail'
     | '/api/public/worker/fail'
+    | '/api/public/worker/overlay-autogen'
     | '/api/public/worker/reach-claim-analysis'
     | '/api/public/worker/reach-complete-analysis'
     | '/api/public/worker/scenario-sample-collect'
@@ -745,6 +757,7 @@ export interface RootRouteChildren {
   GuidesIndexRoute: typeof GuidesIndexRoute
   ApiCarouselRenderRoute: typeof ApiCarouselRenderRoute
   ApiCarouselRenderSlideRoute: typeof ApiCarouselRenderSlideRoute
+  ApiContentDownloadRoute: typeof ApiContentDownloadRoute
   ApiPublicAppReleaseRoute: typeof ApiPublicAppReleaseRoute
   ApiPublicLavaOfferRoute: typeof ApiPublicLavaOfferRoute
   ApiPublicLavaWebhookRoute: typeof ApiPublicLavaWebhookRoute
@@ -759,13 +772,13 @@ export interface RootRouteChildren {
   EnGuidesSlugRoute: typeof EnGuidesSlugRoute
   EnGuidesIndexRoute: typeof EnGuidesIndexRoute
   ApiPublicWorkerAutopilotRefillRoute: typeof ApiPublicWorkerAutopilotRefillRoute
-  ApiPublicWorkerOverlayAutogenRoute: typeof ApiPublicWorkerOverlayAutogenRoute
   ApiPublicWorkerClaimRoute: typeof ApiPublicWorkerClaimRoute
   ApiPublicWorkerCompleteRoute: typeof ApiPublicWorkerCompleteRoute
   ApiPublicWorkerCutsClaimRoute: typeof ApiPublicWorkerCutsClaimRoute
   ApiPublicWorkerCutsCompleteRoute: typeof ApiPublicWorkerCutsCompleteRoute
   ApiPublicWorkerCutsFailRoute: typeof ApiPublicWorkerCutsFailRoute
   ApiPublicWorkerFailRoute: typeof ApiPublicWorkerFailRoute
+  ApiPublicWorkerOverlayAutogenRoute: typeof ApiPublicWorkerOverlayAutogenRoute
   ApiPublicWorkerReachClaimAnalysisRoute: typeof ApiPublicWorkerReachClaimAnalysisRoute
   ApiPublicWorkerReachCompleteAnalysisRoute: typeof ApiPublicWorkerReachCompleteAnalysisRoute
   ApiPublicWorkerScenarioSampleCollectRoute: typeof ApiPublicWorkerScenarioSampleCollectRoute
@@ -974,6 +987,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCarouselRenderSlideRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/content/download': {
+      id: '/api/content/download'
+      path: '/api/content/download'
+      fullPath: '/api/content/download'
+      preLoaderRoute: typeof ApiContentDownloadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/app-release': {
       id: '/api/public/app-release'
       path: '/api/public/app-release'
@@ -1072,13 +1092,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWorkerAutopilotRefillRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/worker/overlay-autogen': {
-      id: '/api/public/worker/overlay-autogen'
-      path: '/api/public/worker/overlay-autogen'
-      fullPath: '/api/public/worker/overlay-autogen'
-      preLoaderRoute: typeof ApiPublicWorkerOverlayAutogenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/public/worker/claim': {
       id: '/api/public/worker/claim'
       path: '/api/public/worker/claim'
@@ -1119,6 +1132,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/worker/fail'
       fullPath: '/api/public/worker/fail'
       preLoaderRoute: typeof ApiPublicWorkerFailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/worker/overlay-autogen': {
+      id: '/api/public/worker/overlay-autogen'
+      path: '/api/public/worker/overlay-autogen'
+      fullPath: '/api/public/worker/overlay-autogen'
+      preLoaderRoute: typeof ApiPublicWorkerOverlayAutogenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/worker/reach-claim-analysis': {
@@ -1220,6 +1240,7 @@ const rootRouteChildren: RootRouteChildren = {
   GuidesIndexRoute: GuidesIndexRoute,
   ApiCarouselRenderRoute: ApiCarouselRenderRoute,
   ApiCarouselRenderSlideRoute: ApiCarouselRenderSlideRoute,
+  ApiContentDownloadRoute: ApiContentDownloadRoute,
   ApiPublicAppReleaseRoute: ApiPublicAppReleaseRoute,
   ApiPublicLavaOfferRoute: ApiPublicLavaOfferRoute,
   ApiPublicLavaWebhookRoute: ApiPublicLavaWebhookRoute,
@@ -1234,13 +1255,13 @@ const rootRouteChildren: RootRouteChildren = {
   EnGuidesSlugRoute: EnGuidesSlugRoute,
   EnGuidesIndexRoute: EnGuidesIndexRoute,
   ApiPublicWorkerAutopilotRefillRoute: ApiPublicWorkerAutopilotRefillRoute,
-  ApiPublicWorkerOverlayAutogenRoute: ApiPublicWorkerOverlayAutogenRoute,
   ApiPublicWorkerClaimRoute: ApiPublicWorkerClaimRoute,
   ApiPublicWorkerCompleteRoute: ApiPublicWorkerCompleteRoute,
   ApiPublicWorkerCutsClaimRoute: ApiPublicWorkerCutsClaimRoute,
   ApiPublicWorkerCutsCompleteRoute: ApiPublicWorkerCutsCompleteRoute,
   ApiPublicWorkerCutsFailRoute: ApiPublicWorkerCutsFailRoute,
   ApiPublicWorkerFailRoute: ApiPublicWorkerFailRoute,
+  ApiPublicWorkerOverlayAutogenRoute: ApiPublicWorkerOverlayAutogenRoute,
   ApiPublicWorkerReachClaimAnalysisRoute:
     ApiPublicWorkerReachClaimAnalysisRoute,
   ApiPublicWorkerReachCompleteAnalysisRoute:
@@ -1256,13 +1277,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

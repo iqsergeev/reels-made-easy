@@ -663,6 +663,9 @@ export async function cabinetStateFor(context: UserScope) {
         ...pendingRows.slice(-PENDING_MAX),
       ];
 
+      const { signContentDownloadUrl } = await import("./content-download.server");
+      const sameOriginReelDownload = (r: { id: string; object_path: string }) =>
+        r.object_path ? signContentDownloadUrl({ kind: "reel", id: r.id, userId: context.userId }) : (downloadUrl.get(r.object_path) ?? viewUrl.get(r.object_path) ?? "");
       if (visible.length) {
         outputs = visible.map((r) => {
           const row = r as typeof r & { caption?: string | null };
@@ -672,7 +675,7 @@ export async function cabinetStateFor(context: UserScope) {
             hook: hookForVideo(r.hook_text, HOOK_SCENARIO_MAX),
             caption: captionForRow(row),
             url: viewUrl.get(r.object_path) ?? "",
-            downloadUrl: downloadUrl.get(r.object_path) ?? viewUrl.get(r.object_path) ?? "",
+            downloadUrl: sameOriginReelDownload(r),
             publishStatus: r.publish_status,
             scheduledFor: r.scheduled_for,
             kind: kindByBatch.get(r.batch_id) ?? "regular",
@@ -700,7 +703,7 @@ export async function cabinetStateFor(context: UserScope) {
           scheduledFor: r.scheduled_for ?? "",
           publishStatus: r.publish_status,
           url: viewUrl.get(r.object_path) ?? "",
-          downloadUrl: downloadUrl.get(r.object_path) ?? viewUrl.get(r.object_path) ?? "",
+          downloadUrl: sameOriginReelDownload(r),
           posterUrl: posterUrl.get(r.id) ?? "",
           ...(coverUrl.get(r.id) ? { coverUrl: coverUrl.get(r.id)! } : {}),
           publications: publicationsByOutput.get(r.id) ?? [],

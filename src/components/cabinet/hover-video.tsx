@@ -59,13 +59,25 @@ export function stopHoverPlay(video: HTMLVideoElement | null, resetTo = 0) {
  * Маленькая миниатюра видео в списке: первый кадр (#t=0.1), грузится лениво, по наведению мыши играет без звука.
  * На телефоне и планшете наведения нет - остаётся кадр.
  */
-export function HoverVideoThumb({ src, className }: { src: string; className?: string }) {
+export function HoverVideoThumb({
+  src,
+  poster,
+  previewTime = VIDEO_PREVIEW_TIME,
+  className,
+}: {
+  src: string;
+  poster?: string | undefined;
+  previewTime?: number | undefined;
+  className?: string;
+}) {
   const ref = useRef<HTMLVideoElement>(null);
   const near = useNearViewport(ref, true);
+  const videoSrc = near ? (poster ? src : videoPreviewSrc(src, previewTime)) : undefined;
   return (
     <video
       ref={ref}
-      src={near ? videoPreviewSrc(src) : undefined}
+      src={videoSrc}
+      poster={poster}
       muted
       playsInline
       loop
@@ -75,7 +87,7 @@ export function HoverVideoThumb({ src, className }: { src: string; className?: s
         if (e.pointerType === "touch" || !canHoverPlay()) return;
         startHoverPlay(ref.current);
       }}
-      onPointerLeave={() => stopHoverPlay(ref.current, VIDEO_PREVIEW_TIME)}
+      onPointerLeave={() => stopHoverPlay(ref.current, previewTime)}
       data-hover-video=""
     />
   );

@@ -563,6 +563,7 @@ export function AutopostCalendar({
           onOpenMediaplan={() => pickTab("calendar")}
           initialFilter={contentFilter}
           onOpenProduction={onOpenProduction}
+          onDeleteReel={onDeleteReel}
         />
       ) : openDay ? (
         <div className="mt-6 w-full min-w-0" data-testid="mediaplan-day">

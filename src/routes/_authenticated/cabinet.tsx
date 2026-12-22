@@ -42,6 +42,9 @@ import {
   Wand2, Sparkles, Plug, X, Blocks, TrendingUp, Clapperboard
 } from "lucide-react";
 import { CabinetSidebar, type SidebarItem } from "@/components/cabinet/CabinetSidebar";
+import { syncGeneratedItems, useMyContentActivity } from "@/lib/my-content-activity";
+import { listGeneratedContent } from "@/lib/content.functions";
+import { isCarouselBackground } from "@/lib/carousel";
 import { MobileProductionActionDock } from "@/components/cabinet/MobileProductionActionDock";
 import { CreditsBalance } from "@/components/cabinet/CreditsBalance";
 import { holdBoot, releaseBoot } from "@/lib/boot-loader";
@@ -2929,13 +2932,38 @@ function CabinetPage() {
         requestNewChat();
       });
   };
+  const myContentActivity = useMyContentActivity();
+  const onMyContentScreen = screen === "calendar" && libraryTab !== "calendar";
+  // Пока генерация идёт, а пользователь ушёл в другой раздел кабинета - тихо опрашиваем статус,
+  // чтобы спиннер в меню сразу сменился синей точкой по готовности.
+  useEffect(() => {
+    if (!loaded || onMyContentScreen || myContentActivity.generatingIds.size === 0) return;
+    let alive = true;
+    const poll = () => {
+      listGeneratedContent()
+        .then((res) => {
+          if (alive && res.ok) syncGeneratedItems(res.items.filter((g) => !isCarouselBackground(g)));
+        })
+        .catch(() => undefined);
+    };
+    poll();
+    const timer = window.setInterval(poll, 5000);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [loaded, onMyContentScreen, myContentActivity.generatingIds.size]);
+
   const sidebarItems: SidebarItem[] = [
     {
       // «Контент-завод» убран из меню: создание контента и шаблоны живут прямо в чатах OKI.
       id: "ready",
       label: t.myContent.readyTab,
       icon: Images,
-      active: screen === "calendar" && libraryTab !== "calendar",
+      active: onMyContentScreen,
+      busy: myContentActivity.generatingIds.size > 0,
+      dot: myContentActivity.generatingIds.size === 0 && myContentActivity.unseenReadyIds.size > 0,
+      dotLabel: t.myContent.newContentAvailable,
       onSelect: () => pickContentTab("all"),
       group: t.nav.production,
     },

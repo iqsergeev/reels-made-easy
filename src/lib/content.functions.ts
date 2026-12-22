@@ -22,6 +22,8 @@ export type GeneratedItem = {
   params: ContentParams;
   status: "queued" | "processing" | "ready" | "failed";
   url: string | null;
+  /** Same-origin ссылка для скачивания (/api/content/download?...) с Content-Disposition: attachment. */
+  downloadUrl?: string | null;
   /** JPEG первого кадра записи Яппинга: карточка показывает картинку, видео грузится при просмотре. */
   posterUrl?: string | null;
   /** Задача у провайдера уже создана (реальная генерация, а не старая заглушка). */
@@ -50,7 +52,12 @@ type Row = {
   task_id?: string | null;
 };
 
-function toItem(r: Row, url: string | null = null, posterUrl: string | null = null): GeneratedItem {
+function toItem(
+  r: Row,
+  url: string | null = null,
+  posterUrl: string | null = null,
+  downloadUrl: string | null = null,
+): GeneratedItem {
   return {
     id: r.id,
     kind: (["image", "carousel", "video", "avatar"].includes(r.kind) ? r.kind : "image") as GeneratedItem["kind"],
@@ -59,6 +66,7 @@ function toItem(r: Row, url: string | null = null, posterUrl: string | null = nu
     params: r.params && typeof r.params === "object" && !Array.isArray(r.params) ? (r.params as ContentParams) : {},
     status: (["queued", "processing", "ready", "failed"].includes(r.status) ? r.status : "queued") as GeneratedItem["status"],
     url,
+    downloadUrl,
     posterUrl,
     live: Boolean(r.task_id),
     aspect: r.aspect,
@@ -114,13 +122,19 @@ export const listGeneratedContent = createServerFn({ method: "GET" })
         .then(({ signYappingPosters }) => signYappingPosters(context.userId, recordings))
         .catch(() => new Map<string, string>());
     }
+    const { signContentDownloadUrl } = await import("./content-download.server");
     return {
       ok: true as const,
-      items: rows.map((r) => toItem(
-        r,
-        r.file_path ? (urls.get(r.file_path) ?? null) : (heygenRowUrls.get(r.id) ?? null),
-        posters.get(r.id) ?? null,
-      )),
+      items: rows.map((r) =>
+        toItem(
+          r,
+          r.file_path ? (urls.get(r.file_path) ?? null) : (heygenRowUrls.get(r.id) ?? null),
+          posters.get(r.id) ?? null,
+          r.status === "ready" && r.file_path
+            ? signContentDownloadUrl({ kind: "gen", id: r.id, userId: context.userId })
+            : null,
+        ),
+      ),
       live: CONTENT_GENERATION_LIVE,
     };
   });
@@ -282,4 +296,53 @@ export const scheduleGeneratedContent = createServerFn({ method: "POST" })
     if (upErr || !rows?.length) return { ok: false as const, error: "save" as const };
     return { ok: true as const, scheduledFor };
   });
+
+/** Полное удаление материала из «Моего контента»: удаляет запись в БД и файл(ы) из хранилища. */
+export const deleteGeneratedContent = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row, error: readErr } = await supabaseAdmin
+      .from("generated_content")
+      .select("id, file_path, model, params")
+      .eq("id", data.id)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (readErr) console.error("generated content delete read failed", readErr.message);
+    if (!row) return { ok: false as const, error: "notFound" as const };
+    const r = row as { id: string; file_path: string | null; model: string; params: unknown };
+
+    const { data: removed, error: delErr } = await supabaseAdmin
+      .from("generated_content")
+      .delete()
+      .eq("id", r.id)
+      .eq("user_id", context.userId)
+      .select("id");
+    if (delErr || !removed?.length) {
+      if (delErr) console.error("generated content delete failed", delErr.message);
+      return { ok: false as const, error: "delete" as const };
+    }
+
+    if (r.file_path) {
+      if (r.model === YAPPING_RECORDING_MODEL) {
+        const { YAPPING_RECORDING_BUCKET, yappingPosterPathFromParams } = await import("./yapping-recording");
+        const { POSTER_BUCKET } = await import("./reel-poster");
+        const { error: stErr } = await supabaseAdmin.storage.from(YAPPING_RECORDING_BUCKET).remove([r.file_path]);
+        if (stErr) console.error("yapping recording storage delete failed", stErr.message);
+        const posterPath = yappingPosterPathFromParams(r.params, context.userId, r.id);
+        if (posterPath) {
+          const { error: pErr } = await supabaseAdmin.storage.from(POSTER_BUCKET).remove([posterPath]);
+          if (pErr) console.error("yapping poster storage delete failed", pErr.message);
+        }
+      } else {
+        const { GENERATED_BUCKET } = await import("./content-generation.server");
+        const { error: stErr } = await supabaseAdmin.storage.from(GENERATED_BUCKET).remove([r.file_path]);
+        if (stErr) console.error("generated content storage delete failed", stErr.message);
+      }
+    }
+
+    return { ok: true as const };
+  });
+
 export { carouselBackgroundImage, carouselBackgroundStatus, updateCarousel } from "./carousel.functions";

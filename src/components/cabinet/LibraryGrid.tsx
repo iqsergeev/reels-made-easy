@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Eye, Play } from "lucide-react";
+import { Download, Eye, Play, Trash2 } from "lucide-react";
+import { calendarDeleteBlock } from "@/lib/calendar-reel-delete";
+import { readableReelName } from "@/lib/saved-video";
+import { resolveBrowserStorageUrl } from "@/integrations/supabase/browser-url";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
@@ -36,6 +39,7 @@ export function LibraryGrid({
   onFilter,
   planAction,
   onSelectReel,
+  onRequestDeleteReel,
   activeReelId = null,
   readyOnly = false,
   hideFilters = false,
@@ -49,6 +53,7 @@ export function LibraryGrid({
   planAction?: ((item: CabinetCalendarItem) => ReactNode) | undefined;
   /** Открыть выбранный ролик в общем центрированном поп-апе «Моего контента». */
   onSelectReel?: ((item: CabinetCalendarItem) => void) | undefined;
+  onRequestDeleteReel?: ((item: CabinetCalendarItem) => void) | undefined;
   activeReelId?: string | null;
   /** Показать только готовые к выходу ролики (в плане, в очереди или ещё не в плане). */
   readyOnly?: boolean;
@@ -246,7 +251,7 @@ export function LibraryGrid({
                   const active = activeReelId === it.id;
                   const short = shortStatus(it);
                   return (
-                    <li key={it.id} className="min-w-0">
+                    <li key={it.id} className="group/card relative min-w-0">
                       <button
                         type="button"
                         onClick={() => onSelectReel?.(it)}
@@ -313,6 +318,42 @@ export function LibraryGrid({
                           </span>
                         </span>
                       </button>
+                      {(it.downloadUrl || it.url || (onRequestDeleteReel && !calendarDeleteBlock(it.publishStatus))) ? (
+                        <div
+                          data-testid="reel-card-actions"
+                          className="absolute right-2 top-2 z-10 flex items-center gap-1 opacity-100 transition-opacity lg:opacity-0 lg:group-hover/card:opacity-100 lg:focus-within:opacity-100"
+                        >
+                          {(it.downloadUrl || it.url) ? (
+                            <a
+                              aria-label={t.myContent.download}
+                              title={t.myContent.download}
+                              data-testid="reel-card-download"
+                              href={resolveBrowserStorageUrl(it.downloadUrl || it.url)}
+                              download={readableReelName(it.hook)}
+                              rel="noopener"
+                              onClick={(e) => e.stopPropagation()}
+                              className="inline-flex size-7 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-sm transition-colors hover:bg-black/85"
+                            >
+                              <Download className="size-3.5" aria-hidden="true" />
+                            </a>
+                          ) : null}
+                          {onRequestDeleteReel && !calendarDeleteBlock(it.publishStatus) ? (
+                            <button
+                              type="button"
+                              aria-label={t.myContent.delete}
+                              title={t.myContent.delete}
+                              data-testid="reel-card-delete"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onRequestDeleteReel(it);
+                              }}
+                              className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-sm transition-colors hover:bg-black/85"
+                            >
+                              <Trash2 className="size-3.5" aria-hidden="true" />
+                            </button>
+                          ) : null}
+                        </div>
+                      ) : null}
                       {planAction?.(it)}
                     </li>
                   );

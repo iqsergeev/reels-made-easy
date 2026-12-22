@@ -181,7 +181,7 @@ describe("«Мой контент»: встроенная нижняя плаш�
     // Вверху слева на карточке 3 hover-кнопки в порядке: Скрыть, Скачать, Взять как референс
     const firstActions = screen.getAllByTestId("content-card-actions")[0]!;
     const actionLabels = Array.from(firstActions.children).map((el) => el.getAttribute("aria-label"));
-    expect(actionLabels).toEqual(["Скрыть", "Скачать", "Взять как референс"]);
+    expect(actionLabels).toEqual(["Скрыть", "Скачать", "Взять как референс", "Удалить"]);
 
     // «Использовать как референс» на видео-карточке заполняет videoRefs в активной видео-модели Muse Video 2.0
     const useRefButtons = screen.getAllByTestId("content-card-use-ref");

@@ -14,6 +14,7 @@ import {
   Layers,
   Play,
   Send,
+  Trash2,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -24,6 +25,8 @@ import type { GeneratedItem } from "@/lib/content.functions";
 import { formatSlotDay, formatSlotTime } from "@/lib/calendar-slots";
 import { dayKeyOf, itemViews, planStatus, publishedAtMs } from "@/lib/mediaplan";
 import { readYappingPreview } from "@/lib/yapping-preview-cache";
+import { withVideoFirstFrameFragment } from "@/lib/video-preview";
+import { calendarDeleteBlock } from "@/lib/calendar-reel-delete";
 import { CarouselThumb, SlideCanvas, runExport, useCarouselBackgrounds } from "./CarouselParts";
 import { ReelPosterPreview } from "./ReelPosterPreview";
 
@@ -54,6 +57,8 @@ export function ContentItemModal({
   onClose,
   onSelect,
   onToggleHidden,
+  onDeleteGen,
+  onDeleteReel,
   onUseAsRef,
   onEditCarousel,
   onPublishCarousel,
@@ -74,6 +79,8 @@ export function ContentItemModal({
   onClose: () => void;
   onSelect: (entry: ModalContentEntry) => void;
   onToggleHidden: (item: GeneratedItem) => void;
+  onDeleteGen?: ((item: GeneratedItem) => Promise<boolean> | boolean) | undefined;
+  onDeleteReel?: ((item: CabinetCalendarItem) => Promise<boolean> | boolean) | undefined;
   onUseAsRef: (item: GeneratedItem) => void;
   onEditCarousel: (item: GeneratedItem) => void;
   onPublishCarousel: (item: GeneratedItem) => void;
@@ -93,6 +100,8 @@ export function ContentItemModal({
   const c = t.myContent;
   const l = t.library;
   const [slideIndex, setSlideIndex] = useState(0);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const genItem = entry?.kind === "gen" ? entry.item : null;
   const reelItem = entry?.kind === "reel" ? entry.item : null;
@@ -102,6 +111,8 @@ export function ContentItemModal({
 
   useEffect(() => {
     setSlideIndex(0);
+    setConfirmDelete(false);
+    setDeleting(false);
   }, [entry?.id]);
 
   useEffect(() => {
@@ -322,6 +333,56 @@ export function ContentItemModal({
                 </div>
                 {reelCard(reelItem)}
               </div>
+              {onDeleteReel && !calendarDeleteBlock(reelItem.publishStatus) ? (
+                <div className="border-t border-white/10 pt-3">
+                  {confirmDelete ? (
+                    <div
+                      data-testid="content-modal-delete-confirm-box"
+                      className="rounded-xl border border-white/20 bg-white/[0.06] p-2.5"
+                    >
+                      <p className="text-[12px] font-medium text-white/90">{c.deleteConfirmPrompt}</p>
+                      <div className="mt-2 flex items-center gap-2">
+                        <button
+                          type="button"
+                          data-testid="content-modal-delete-cancel"
+                          disabled={deleting}
+                          onClick={() => setConfirmDelete(false)}
+                          className="inline-flex h-8 flex-1 cursor-pointer items-center justify-center rounded-lg border border-white/15 bg-transparent px-2.5 text-[12px] font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-50"
+                        >
+                          {c.cancel}
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="content-modal-delete-confirm"
+                          disabled={deleting}
+                          onClick={async () => {
+                            setDeleting(true);
+                            try {
+                              await onDeleteReel(reelItem);
+                            } finally {
+                              setDeleting(false);
+                              setConfirmDelete(false);
+                            }
+                          }}
+                          className="inline-flex h-8 flex-1 cursor-pointer items-center justify-center rounded-lg bg-white px-2.5 text-[12px] font-semibold text-black transition-opacity hover:opacity-90 disabled:opacity-50"
+                        >
+                          {c.delete}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      data-testid="content-modal-delete"
+                      onClick={() => setConfirmDelete(true)}
+                      className="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/15 bg-transparent px-3 text-[13px] font-semibold text-white/75 transition-colors hover:bg-white/10 hover:text-white"
+                    >
+                      <Trash2 className="size-3.5" aria-hidden="true" />
+                      {c.delete}
+                    </button>
+                  )}
+                </div>
+              ) : null}
             </>
           ) : genItem ? (
             <>
@@ -467,6 +528,54 @@ export function ContentItemModal({
                       {genItem.hidden ? <Eye className="size-3.5" aria-hidden="true" /> : <EyeOff className="size-3.5" aria-hidden="true" />}
                       {genItem.hidden ? c.unhide : c.hide}
                     </button>
+                    {onDeleteGen ? (
+                      confirmDelete ? (
+                        <div
+                          data-testid="content-modal-delete-confirm-box"
+                          className="rounded-xl border border-white/20 bg-white/[0.06] p-2.5"
+                        >
+                          <p className="text-[12px] font-medium text-white/90">{c.deleteConfirmPrompt}</p>
+                          <div className="mt-2 flex items-center gap-2">
+                            <button
+                              type="button"
+                              data-testid="content-modal-delete-cancel"
+                              disabled={deleting}
+                              onClick={() => setConfirmDelete(false)}
+                              className="inline-flex h-8 flex-1 cursor-pointer items-center justify-center rounded-lg border border-white/15 bg-transparent px-2.5 text-[12px] font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-50"
+                            >
+                              {c.cancel}
+                            </button>
+                            <button
+                              type="button"
+                              data-testid="content-modal-delete-confirm"
+                              disabled={deleting}
+                              onClick={async () => {
+                                setDeleting(true);
+                                try {
+                                  await onDeleteGen(genItem);
+                                } finally {
+                                  setDeleting(false);
+                                  setConfirmDelete(false);
+                                }
+                              }}
+                              className="inline-flex h-8 flex-1 cursor-pointer items-center justify-center rounded-lg bg-white px-2.5 text-[12px] font-semibold text-black transition-opacity hover:opacity-90 disabled:opacity-50"
+                            >
+                              {c.delete}
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          data-testid="content-modal-delete"
+                          onClick={() => setConfirmDelete(true)}
+                          className="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/15 bg-transparent px-3 text-[13px] font-semibold text-white/75 transition-colors hover:bg-white/10 hover:text-white"
+                        >
+                          <Trash2 className="size-3.5" aria-hidden="true" />
+                          {c.delete}
+                        </button>
+                      )
+                    ) : null}
                   </>
                 ) : (
                   <>
@@ -515,6 +624,54 @@ export function ContentItemModal({
                       {genItem.hidden ? <Eye className="size-3.5" aria-hidden="true" /> : <EyeOff className="size-3.5" aria-hidden="true" />}
                       {genItem.hidden ? c.unhide : c.hide}
                     </button>
+                    {onDeleteGen ? (
+                      confirmDelete ? (
+                        <div
+                          data-testid="content-modal-delete-confirm-box"
+                          className="rounded-xl border border-white/20 bg-white/[0.06] p-2.5"
+                        >
+                          <p className="text-[12px] font-medium text-white/90">{c.deleteConfirmPrompt}</p>
+                          <div className="mt-2 flex items-center gap-2">
+                            <button
+                              type="button"
+                              data-testid="content-modal-delete-cancel"
+                              disabled={deleting}
+                              onClick={() => setConfirmDelete(false)}
+                              className="inline-flex h-8 flex-1 cursor-pointer items-center justify-center rounded-lg border border-white/15 bg-transparent px-2.5 text-[12px] font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-50"
+                            >
+                              {c.cancel}
+                            </button>
+                            <button
+                              type="button"
+                              data-testid="content-modal-delete-confirm"
+                              disabled={deleting}
+                              onClick={async () => {
+                                setDeleting(true);
+                                try {
+                                  await onDeleteGen(genItem);
+                                } finally {
+                                  setDeleting(false);
+                                  setConfirmDelete(false);
+                                }
+                              }}
+                              className="inline-flex h-8 flex-1 cursor-pointer items-center justify-center rounded-lg bg-white px-2.5 text-[12px] font-semibold text-black transition-opacity hover:opacity-90 disabled:opacity-50"
+                            >
+                              {c.delete}
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          data-testid="content-modal-delete"
+                          onClick={() => setConfirmDelete(true)}
+                          className="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/15 bg-transparent px-3 text-[13px] font-semibold text-white/75 transition-colors hover:bg-white/10 hover:text-white"
+                        >
+                          <Trash2 className="size-3.5" aria-hidden="true" />
+                          {c.delete}
+                        </button>
+                      )
+                    ) : null}
                   </>
                 )}
               </div>
@@ -596,14 +753,22 @@ export function ContentItemModal({
                   className="max-h-full max-w-full rounded-xl object-contain"
                 />
               ) : (
-                <video
-                  key={genItem.id}
-                  src={genItem.url}
-                  poster={yapping ? (readYappingPreview(genItem.id)?.poster ?? genItem.posterUrl ?? undefined) : undefined}
-                  controls
-                  playsInline
-                  className="max-h-full max-w-full rounded-xl bg-black object-contain"
-                />
+                (() => {
+                  const vPoster = yapping
+                    ? (readYappingPreview(genItem.id)?.poster ?? genItem.posterUrl ?? undefined)
+                    : (genItem.posterUrl ?? undefined);
+                  return (
+                    <video
+                      key={genItem.id}
+                      src={withVideoFirstFrameFragment(genItem.url, vPoster)}
+                      poster={vPoster}
+                      controls
+                      playsInline
+                      preload="metadata"
+                      className="max-h-full max-w-full rounded-xl bg-black object-contain"
+                    />
+                  );
+                })()
               )
             ) : (
               <div className="flex size-full items-center justify-center p-6 text-center text-[13.5px] font-medium text-white/60">
@@ -642,7 +807,7 @@ export function ContentItemModal({
                     <img src={r.posterUrl} alt="" loading="lazy" className="size-full object-cover" />
                   ) : r.url ? (
                     <video
-                      src={r.url}
+                      src={withVideoFirstFrameFragment(r.url, r.posterUrl)}
                       muted
                       playsInline
                       preload="metadata"
@@ -681,14 +846,21 @@ export function ContentItemModal({
                   it.kind === "image" ? (
                     <img src={it.url} alt="" loading="lazy" className="size-full object-cover" />
                   ) : (
-                    <video
-                      src={it.url}
-                      poster={isYappingRecording(it) ? (readYappingPreview(it.id)?.poster ?? it.posterUrl ?? undefined) : undefined}
-                      muted
-                      playsInline
-                      preload="metadata"
-                      className="size-full object-cover"
-                    />
+                    (() => {
+                      const tPoster = isYappingRecording(it)
+                        ? (readYappingPreview(it.id)?.poster ?? it.posterUrl ?? undefined)
+                        : (it.posterUrl ?? undefined);
+                      return (
+                        <video
+                          src={withVideoFirstFrameFragment(it.url, tPoster)}
+                          poster={tPoster}
+                          muted
+                          playsInline
+                          preload="metadata"
+                          className="size-full object-cover"
+                        />
+                      );
+                    })()
                   )
                 ) : (
                   <span className="flex size-full items-center justify-center text-white/40">

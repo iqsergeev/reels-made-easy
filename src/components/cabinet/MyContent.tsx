@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Download, EyeOff, Eye, Image as ImageIcon, Send } from "lucide-react";
+import { Download, EyeOff, Eye, Image as ImageIcon, Send, Trash2 } from "lucide-react";
 import type { ContentFilter } from "@/lib/content-models";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
@@ -9,7 +9,10 @@ import { contentModel } from "@/lib/content-models";
 import { withDownloadName } from "@/lib/saved-video";
 import { YAPPING_RECORDING_MODEL } from "@/lib/yapping-recording";
 import { readYappingPreview, rememberYappingPreview } from "@/lib/yapping-preview-cache";
-import { listGeneratedContent, scheduleGeneratedContent, setGeneratedHidden, updateCarousel, type GeneratedItem } from "@/lib/content.functions";
+import { deleteGeneratedContent, listGeneratedContent, scheduleGeneratedContent, setGeneratedHidden, updateCarousel, type GeneratedItem } from "@/lib/content.functions";
+import { resolveBrowserStorageUrl } from "@/integrations/supabase/browser-url";
+import { SAFARI_FIRST_FRAME_TIME } from "@/lib/video-preview";
+import { markContentItemGenerating, markContentItemSeen, removeContentItemActivity, syncGeneratedItems, useMyContentActivity } from "@/lib/my-content-activity";
 import { rescheduleCalendarReel } from "@/lib/calendar-reel.functions";
 import { GENERATED_PLAN_KEY, generatedPlannedAt, mskDateKey } from "@/lib/mediaplan-send";
 import { ToMediaplanButton, ToMediaplanDialog, toMediaplanCopy } from "./ToMediaplan";
@@ -92,6 +95,7 @@ export function MyContent({
   onOpenMediaplan,
   initialFilter,
   onOpenProduction,
+  onDeleteReel,
 }: {
   items: CabinetCalendarItem[];
   nowMs: number;
@@ -106,6 +110,8 @@ export function MyContent({
   initialFilter?: ContentFilter | undefined;
   /** Параметр оставлен для совместимости с вызовами кабинета. */
   onOpenProduction?: (() => void) | undefined;
+  /** Удаление ролика из «Моего контента». */
+  onDeleteReel?: ((id: string) => Promise<{ ok: boolean; error?: string }>) | undefined;
 }) {
   const t = useT();
   const c = t.myContent;
@@ -124,6 +130,10 @@ export function MyContent({
   const [publishTarget, setPublishTarget] = useState<GeneratedItem | null>(null);
   const [reelPlan, setReelPlan] = useState<ReadonlyMap<string, string>>(() => new Map());
   const [incomingRef, setIncomingRef] = useState<IncomingContentRef | null>(null);
+  const [deletedReelIds, setDeletedReelIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [deleteTarget, setDeleteTarget] = useState<{ kind: "gen"; item: GeneratedItem } | { kind: "reel"; item: CabinetCalendarItem } | null>(null);
+  const [deletingItem, setDeletingItem] = useState(false);
+  const contentActivity = useMyContentActivity();
 
   const isGenReady = useCallback(
     (g: GeneratedItem) => (g.kind === "carousel" ? g.status !== "failed" : Boolean(g.url) && g.status !== "failed"),
@@ -145,7 +155,11 @@ export function MyContent({
     let alive = true;
     listGeneratedContent()
       .then((res) => {
-        if (alive && res.ok) setGenerated(res.items.filter((g) => !isCarouselBackground(g)));
+        if (alive && res.ok) {
+          const filtered = res.items.filter((g) => !isCarouselBackground(g));
+          setGenerated(filtered);
+          syncGeneratedItems(filtered);
+        }
         if (alive) setGeneratedLoaded(true);
       })
       .catch(() => {
@@ -186,6 +200,7 @@ export function MyContent({
             }
           }
           setGenerated(nextItems);
+          syncGeneratedItems(nextItems);
         })
         .catch(() => undefined);
     }, 5000);
@@ -234,9 +249,14 @@ export function MyContent({
   const modelLabel = (g: GeneratedItem) =>
     isYappingRecording(g) ? c.yappingRecording : g.params["expert"] === true ? c.kinds.expert.title : contentModel(g.model).name;
   const downloadProps = (g: GeneratedItem) => {
-    if (!g.url || !isYappingRecording(g)) return { href: g.url ?? undefined, download: true };
-    const name = /\.webm(?:[?#]|$)/i.test(g.url) ? "xreels-yapping.webm" : "xreels-yapping.mp4";
-    return { href: withDownloadName(g.url, name), download: name };
+    if (g.downloadUrl) {
+      return { href: g.downloadUrl, download: true };
+    }
+    if (!g.url) return { href: undefined, download: true };
+    const safeUrl = resolveBrowserStorageUrl(g.url);
+    if (!isYappingRecording(g)) return { href: safeUrl, download: true };
+    const name = /\.webm(?:[?#]|$)/i.test(safeUrl) ? "xreels-yapping.webm" : "xreels-yapping.mp4";
+    return { href: withDownloadName(safeUrl, name), download: name };
   };
   const typeLabel = (g: GeneratedItem) =>
     g.kind === "image" ? c.typeImage : g.kind === "carousel" ? c.typeCarousel : g.kind === "avatar" ? c.typeAvatar : c.typeVideo;
@@ -283,6 +303,7 @@ export function MyContent({
   const openBg = useCarouselBackgrounds(openDoc ? open!.id : null, openDoc);
 
   const openItemModal = (g: GeneratedItem) => {
+    markContentItemSeen(g.id);
     setOpenReelId(null);
     setOpen(g);
     setCarouselModalOpen(false);
@@ -316,17 +337,38 @@ export function MyContent({
       : [dateText(g.createdAt), isYappingRecording(g) ? "" : modelLabel(g)].filter(Boolean).join(" · ");
 
     if (isGenerating) {
+      const creatingLabel =
+        g.kind === "image"
+          ? c.creatingImage
+          : g.kind === "carousel"
+            ? c.creatingCarousel
+            : c.creatingVideo;
       return (
         <li key={g.id} className="min-w-0" data-testid="content-card">
           <div
             data-testid="content-card-generating"
             aria-busy="true"
             className={cn(
-              "relative block w-full overflow-hidden rounded-[14px] border border-white/10 bg-[#1C1C1C]",
+              "relative block w-full overflow-hidden rounded-[14px] border border-white/15 bg-[#161616]",
               aspectClass(g.aspect),
             )}
           >
-            <span className="absolute inset-0 animate-pulse bg-white/[0.04]" aria-hidden="true" />
+            <span className="xreels-card-shimmer pointer-events-none absolute inset-0" aria-hidden="true" />
+            <span className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2.5 px-4 text-center">
+              <span className="relative inline-flex size-4 items-center justify-center" aria-hidden="true">
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-white/35" />
+                <span className="relative inline-flex size-2 rounded-full bg-white/90" />
+              </span>
+              <span
+                data-testid="content-card-generating-status"
+                className="text-[12.5px] font-semibold leading-snug text-white/90"
+              >
+                {creatingLabel}
+              </span>
+              <span className="max-w-full truncate text-[11px] font-medium text-white/50">
+                {modelLabel(g)}
+              </span>
+            </span>
             <span
               data-testid="content-card-generating-badge"
               className="absolute bottom-2 left-2 inline-flex h-6 items-center rounded-full bg-black/65 px-2.5 text-[11px] font-medium text-white/90 backdrop-blur-sm"
@@ -376,8 +418,17 @@ export function MyContent({
               ) : isYappingRecording(g) ? (
                 <YappingThumb item={g} />
               ) : (
-                <HoverVideoThumb src={g.url} />
+                <HoverVideoThumb src={g.url} poster={g.posterUrl ?? undefined} previewTime={SAFARI_FIRST_FRAME_TIME} />
               )
+            ) : null}
+
+            {contentActivity.unseenReadyIds.has(g.id) ? (
+              <span
+                data-testid="content-card-new-badge"
+                className="pointer-events-none absolute right-2 top-2 z-10 inline-flex h-5 items-center rounded-full bg-white px-2 text-[10.5px] font-semibold text-black shadow-sm"
+              >
+                {c.newBadge}
+              </span>
             ) : null}
 
             {bottomBadgeText ? (
@@ -495,15 +546,28 @@ export function MyContent({
               <ImageIcon className="size-3.5" aria-hidden="true" />
             </button>
           ) : null}
+          <button
+            type="button"
+            aria-label={c.delete}
+            title={c.delete}
+            data-testid="content-card-delete"
+            onClick={(e) => {
+              e.stopPropagation();
+              setDeleteTarget({ kind: "gen", item: g });
+            }}
+            className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-sm transition-colors hover:bg-black/85"
+          >
+            <Trash2 className="size-3.5" aria-hidden="true" />
+          </button>
         </div>
       </li>
     );
   };
 
-  const reelItems = useMemo(
-    () => (reelPlan.size ? items.map((it) => (reelPlan.has(it.id) ? { ...it, scheduledFor: reelPlan.get(it.id)! } : it)) : items),
-    [items, reelPlan],
-  );
+  const reelItems = useMemo(() => {
+    const alive = deletedReelIds.size ? items.filter((it) => !deletedReelIds.has(it.id)) : items;
+    return reelPlan.size ? alive.map((it) => (reelPlan.has(it.id) ? { ...it, scheduledFor: reelPlan.get(it.id)! } : it)) : alive;
+  }, [items, reelPlan, deletedReelIds]);
   const visibleReelItems = useMemo(() => {
     if (filter !== "all" && filter !== "videos") return [] as CabinetCalendarItem[];
     return sortLibrary(
@@ -525,6 +589,69 @@ export function MyContent({
   );
 
   const openReel = openReelId ? (reelItems.find((it) => it.id === openReelId) ?? null) : null;
+  const advanceOrCloseAfterDelete = (kind: "gen" | "reel", deletedId: string) => {
+    const isCurrent =
+      (kind === "gen" && open?.id === deletedId) || (kind === "reel" && openReelId === deletedId);
+    if (!isCurrent) return;
+    const idx = modalEntries.findIndex((e) => e.kind === kind && e.id === deletedId);
+    const remaining = modalEntries.filter((e) => !(e.kind === kind && e.id === deletedId));
+    if (remaining.length === 0) {
+      setOpen(null);
+      setOpenReelId(null);
+      setCarouselModalOpen(false);
+      return;
+    }
+    const next = remaining[Math.min(Math.max(0, idx), remaining.length - 1)]!;
+    if (next.kind === "reel") {
+      setOpen(null);
+      setCarouselModalOpen(false);
+      setOpenReelId(next.id);
+    } else {
+      markContentItemSeen(next.item.id);
+      setOpenReelId(null);
+      setOpen(next.item);
+      setCarouselModalOpen(false);
+    }
+  };
+
+  const handleDeleteGen = async (g: GeneratedItem): Promise<boolean> => {
+    const res = await deleteGeneratedContent({ data: { id: g.id } }).catch(() => null);
+    if (!res?.ok) {
+      toast(c.deleteFailedToast, {
+        position: "top-right",
+        className: "!bg-[#1A1A1A] !border !border-white/15 !text-white !shadow-xl",
+      });
+      return false;
+    }
+    advanceOrCloseAfterDelete("gen", g.id);
+    setGenerated((list) => list.filter((x) => x.id !== g.id));
+    removeContentItemActivity(g.id);
+    toast(c.deletedToast, {
+      position: "top-right",
+      className: "!bg-[#1A1A1A] !border !border-white/15 !text-white !shadow-xl",
+    });
+    return true;
+  };
+
+  const handleDeleteReel = async (r: CabinetCalendarItem): Promise<boolean> => {
+    if (!onDeleteReel) return false;
+    const res = await onDeleteReel(r.id).catch(() => null);
+    if (!res?.ok) {
+      toast(c.deleteFailedToast, {
+        position: "top-right",
+        className: "!bg-[#1A1A1A] !border !border-white/15 !text-white !shadow-xl",
+      });
+      return false;
+    }
+    advanceOrCloseAfterDelete("reel", r.id);
+    setDeletedReelIds((prev) => new Set(prev).add(r.id));
+    toast(c.deletedToast, {
+      position: "top-right",
+      className: "!bg-[#1A1A1A] !border !border-white/15 !text-white !shadow-xl",
+    });
+    return true;
+  };
+
   const activeModalEntry: ModalContentEntry | null =
     open && !carouselModalOpen
       ? { kind: "gen", id: open.id, item: open }
@@ -652,6 +779,7 @@ export function MyContent({
                   setOpenReelId(reel.id);
                 }}
                 activeReelId={openReelId}
+                onRequestDeleteReel={onDeleteReel ? (it) => setDeleteTarget({ kind: "reel", item: it }) : undefined}
                 readyOnly={readyOnly}
                 hideFilters
               />
@@ -750,12 +878,15 @@ export function MyContent({
             setCarouselModalOpen(false);
             setOpenReelId(ent.item.id);
           } else {
+            markContentItemSeen(ent.item.id);
             setOpenReelId(null);
             setOpen(ent.item);
             setCarouselModalOpen(false);
           }
         }}
         onToggleHidden={(it) => void toggleHidden(it)}
+        onDeleteGen={handleDeleteGen}
+        onDeleteReel={onDeleteReel ? handleDeleteReel : undefined}
         onUseAsRef={useItemAsRef}
         onEditCarousel={() => setCarouselModalOpen(true)}
         onPublishCarousel={(it) => setPublishTarget(it)}
@@ -772,6 +903,53 @@ export function MyContent({
         onOpenDay={onOpenDay}
       />
 
+      {deleteTarget ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={c.deleteConfirmTitle}
+          data-testid="delete-confirm-dialog"
+          className="fixed inset-0 z-[130] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !deletingItem) setDeleteTarget(null);
+          }}
+        >
+          <div className="w-full max-w-[340px] rounded-2xl border border-white/15 bg-[#161616] p-5 text-white shadow-2xl">
+            <h3 className="text-[16px] font-semibold leading-snug text-white">{c.deleteConfirmTitle}</h3>
+            <p className="mt-1.5 text-[13px] leading-relaxed text-white/65">{c.deleteConfirmBody}</p>
+            <div className="mt-5 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                data-testid="delete-confirm-cancel"
+                disabled={deletingItem}
+                onClick={() => setDeleteTarget(null)}
+                className="inline-flex h-9 cursor-pointer items-center justify-center rounded-xl border border-white/15 bg-transparent px-4 text-[13px] font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-50"
+              >
+                {c.cancel}
+              </button>
+              <button
+                type="button"
+                data-testid="delete-confirm-submit"
+                disabled={deletingItem}
+                onClick={async () => {
+                  setDeletingItem(true);
+                  try {
+                    if (deleteTarget.kind === "gen") await handleDeleteGen(deleteTarget.item);
+                    else await handleDeleteReel(deleteTarget.item);
+                  } finally {
+                    setDeletingItem(false);
+                    setDeleteTarget(null);
+                  }
+                }}
+                className="inline-flex h-9 cursor-pointer items-center justify-center rounded-xl bg-white px-4 text-[13px] font-semibold text-black transition-opacity hover:opacity-90 disabled:opacity-50"
+              >
+                {c.delete}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       <ContentGenerationPanel
         groups={["video", "image"]}
         showBannerLink={false}
@@ -780,6 +958,7 @@ export function MyContent({
         galleryItems={visibleGen}
         incomingRef={incomingRef}
         onCreated={(item) => {
+          markContentItemGenerating(item.id);
           setGenerated((list) => [item, ...list.filter((x) => x.id !== item.id)]);
           setGeneratedLoaded(true);
         }}
