@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { VIDEO_PREVIEW_TIME, videoPreviewSrc } from "@/lib/video-preview";
+import { VIDEO_PREVIEW_TIME, sameVideoFile, videoPreviewSrc } from "@/lib/video-preview";
 import { cn } from "@/lib/utils";
 
 /** Мышь с наведением (десктоп) и без «уменьшенной анимации»: только там превью играет по наведению. */
@@ -40,7 +40,8 @@ export function useNearViewport(ref: RefObject<Element | null>, enabled = true):
 export function startHoverPlay(video: HTMLVideoElement | null) {
   if (!video) return;
   video.muted = true;
-  video.loop = true;
+  // Без нативного loop: в Safari он на стыке сбрасывает видеослой и карточка моргает. Цикл - через seamlessLoopTick.
+  video.loop = false;
   void video.play().catch(() => undefined);
 }
 
@@ -53,6 +54,44 @@ export function stopHoverPlay(video: HTMLVideoElement | null, resetTo = 0) {
   } catch {
     // Видео ещё не загружено - сбрасывать нечего.
   }
+}
+
+/** За сколько секунд до конца перематываем на начало: кадр ещё на экране, слой не сбрасывается. */
+export const LOOP_SEEK_LEAD = 0.25;
+
+/** Бесшовный цикл: перемотка на старт до события ended, без load() и без смены src. */
+export function seamlessLoopTick(video: HTMLVideoElement | null, startAt = 0) {
+  if (!video || video.paused) return;
+  const d = video.duration;
+  if (!Number.isFinite(d) || d <= 0) return;
+  if (video.currentTime >= d - LOOP_SEEK_LEAD) {
+    try {
+      video.currentTime = startAt;
+    } catch {
+      // ignore
+    }
+  }
+}
+
+/** ended всё-таки случился (короткий ролик, редкий timeupdate): тихо продолжаем с начала. */
+export function restartAfterEnded(video: HTMLVideoElement | null, startAt = 0) {
+  if (!video) return;
+  try {
+    video.currentTime = startAt;
+  } catch {
+    // ignore
+  }
+  void video.play().catch(() => undefined);
+}
+
+/**
+ * Держит первую рабочую ссылку на тот же файл: подписанная ссылка меняется при каждом опросе списка,
+ * а новая src у <video> - это перезагрузка и чёрная вспышка.
+ */
+export function useStableVideoSrc(src: string): string {
+  const ref = useRef(src);
+  if (!sameVideoFile(ref.current, src)) ref.current = src;
+  return ref.current;
 }
 
 /**
@@ -72,15 +111,16 @@ export function HoverVideoThumb({
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   const near = useNearViewport(ref, true);
-  const videoSrc = near ? (poster ? src : videoPreviewSrc(src, previewTime)) : undefined;
+  const stableSrc = useStableVideoSrc(src);
+  const stablePoster = useStableVideoSrc(poster ?? "") || undefined;
+  const videoSrc = near ? (stablePoster ? stableSrc : videoPreviewSrc(stableSrc, previewTime)) : undefined;
   return (
     <video
       ref={ref}
       src={videoSrc}
-      poster={poster}
+      poster={stablePoster}
       muted
       playsInline
-      loop
       preload={near ? "metadata" : "none"}
       className={cn("size-full object-cover", className)}
       onPointerEnter={(e) => {
@@ -88,6 +128,8 @@ export function HoverVideoThumb({
         startHoverPlay(ref.current);
       }}
       onPointerLeave={() => stopHoverPlay(ref.current, previewTime)}
+      onTimeUpdate={() => seamlessLoopTick(ref.current, previewTime)}
+      onEnded={() => restartAfterEnded(ref.current, previewTime)}
       data-hover-video=""
     />
   );

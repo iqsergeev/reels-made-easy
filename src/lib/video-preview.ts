@@ -163,3 +163,30 @@ export function probeVideoDuration(file: Blob, timeoutMs = 5000): Promise<number
     video.src = url;
   });
 }
+
+/** Путь файла без query/fragment: у подписанных ссылок меняется только токен. */
+export function videoFileKey(url: string | null | undefined): string {
+  if (!url) return "";
+  return url.split("#")[0]!.split("?")[0]!;
+}
+
+/** Та же ли это картинка/видео (тот же путь, другой токен). */
+export function sameVideoFile(a: string | null | undefined, b: string | null | undefined): boolean {
+  return videoFileKey(a) === videoFileKey(b);
+}
+
+/**
+ * После опроса списка оставляем у тех же карточек прежние ссылки на тот же файл,
+ * чтобы <video>/<img> не перезагружались (и не моргали) из-за нового токена.
+ */
+export function keepStableMediaUrls<T extends { id: string; url: string | null; posterUrl?: string | null | undefined }>(prev: readonly T[], next: T[]): T[] {
+  const byId = new Map(prev.map((p) => [p.id, p]));
+  return next.map((n) => {
+    const p = byId.get(n.id);
+    if (!p) return n;
+    const url = p.url && n.url && sameVideoFile(p.url, n.url) ? p.url : n.url;
+    const posterUrl = p.posterUrl && n.posterUrl && sameVideoFile(p.posterUrl, n.posterUrl) ? p.posterUrl : n.posterUrl;
+    if (url === n.url && posterUrl === n.posterUrl) return n;
+    return { ...n, url, posterUrl };
+  });
+}
