@@ -2897,7 +2897,7 @@ function CabinetPage() {
   /** Шапка «Моего контента» над производством: вкладка готового контента открывает «Мой контент» с этим фильтром. */
   const pickContentTab = (tab: MyContentTab) => {
     if (tab === "production") return openProduction();
-    setContentFilter(tab);
+    setContentFilter(tab === "overlays" ? "all" : tab);
     setLibraryTab("ready");
     go("calendar", "ready");
     window.scrollTo({ top: 0 });

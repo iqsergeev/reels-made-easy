@@ -1582,6 +1582,7 @@ export const en: CabinetDict = {
     title: "My content",
     filtersAria: "Content filter",
     filters: { all: "All", images: "Images", carousels: "Carousels", videos: "Videos", hidden: "Hidden" },
+    overlaysTab: "Backings",
     production: "Content factory",
     readyTab: "My content",
     sectionAria: "Studio section",

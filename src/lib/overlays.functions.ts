@@ -1,0 +1,268 @@
+import { createServerFn } from "@tanstack/react-start";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { DEMO_LIMIT_MESSAGE } from "./demo-limit";
+import {
+  buildOverlayStoragePath,
+  canUploadOverlay,
+  computeOverlayUpsellStatus,
+  countActiveUserOverlays,
+  countTodayAutogenRuns,
+  generateScenarioScriptForUser,
+  isAllowedOverlayMime,
+  isDemoLimitDbError,
+  loadScenarioAuthorContext,
+  OVERLAY_MAX_DURATION_SEC,
+  OVERLAY_MAX_FILE_BYTES,
+  OVERLAYS_BUCKET,
+  resolveUserOverlayTier,
+  signOverlayItem,
+  type OverlayUpsellStatus,
+  type UserOverlayItem,
+  type UserOverlayRow,
+} from "./overlays.server";
+import type { ScenarioScriptPackage, ScenarioValidationResult } from "./scenario-script-template";
+import { fallbackPodlozhkaCaption } from "./podlozhka-caption";
+
+async function admin(): Promise<SupabaseClient> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin as unknown as SupabaseClient;
+}
+
+const uploadSchema = z.object({
+  fileName: z.string().min(1).max(200),
+  size: z.number().int().positive().max(OVERLAY_MAX_FILE_BYTES),
+  mime: z.string().min(3).max(100),
+});
+
+export const uploadOverlay = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => uploadSchema.parse(d))
+  .handler(async ({ data, context }): Promise<
+    | { ok: true; overlayId: string; filePath: string; uploadUrl: string; token: string }
+    | { ok: false; error: string; limitReached?: boolean }
+  > => {
+    const userId = context.userId;
+    if (!isAllowedOverlayMime(data.mime)) {
+      return { ok: false, error: "Поддерживаются видео MP4, MOV или WebM." };
+    }
+    const db = await admin();
+    const [tier, activeCount] = await Promise.all([
+      resolveUserOverlayTier(db, userId),
+      countActiveUserOverlays(db, userId),
+    ]);
+    const allowed = canUploadOverlay({ tier, activeUploadsCount: activeCount });
+    if (!allowed.ok) {
+      return { ok: false, error: allowed.error, limitReached: true };
+    }
+
+    const overlayId = crypto.randomUUID();
+    const filePath = buildOverlayStoragePath(userId, overlayId, data.fileName);
+    const { error: insertErr } = await db.from("user_overlays").insert({
+      id: overlayId,
+      user_id: userId,
+      file_path: filePath,
+      file_name: data.fileName.slice(0, 200),
+      file_size: data.size,
+      content_type: data.mime.split(";")[0]?.trim() || "video/mp4",
+    });
+    if (insertErr) {
+      if (isDemoLimitDbError(insertErr.message)) {
+        return { ok: false, error: DEMO_LIMIT_MESSAGE, limitReached: true };
+      }
+      return { ok: false, error: "Не получилось создать запись для подложки. Попробуй ещё раз." };
+    }
+
+    const signed = await db.storage.from(OVERLAYS_BUCKET).createSignedUploadUrl(filePath);
+    if (signed.error || !signed.data) {
+      await db.from("user_overlays").update({ deleted_at: new Date().toISOString() }).eq("id", overlayId).eq("user_id", userId);
+      return { ok: false, error: "Не получилось выдать ссылку для загрузки. Попробуй ещё раз." };
+    }
+    return {
+      ok: true,
+      overlayId,
+      filePath,
+      uploadUrl: signed.data.signedUrl,
+      token: signed.data.token,
+    };
+  });
+
+const confirmSchema = z.object({
+  overlayId: z.string().uuid(),
+  duration: z.number().min(0).max(OVERLAY_MAX_DURATION_SEC * 2).nullable().optional(),
+  previewDataUrl: z.string().max(400_000).nullable().optional(),
+});
+
+export const confirmOverlayUpload = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => confirmSchema.parse(d))
+  .handler(async ({ data, context }): Promise<{ ok: true; overlay: UserOverlayItem } | { ok: false; error: string }> => {
+    const userId = context.userId;
+    const db = await admin();
+    const { data: existing } = await db
+      .from("user_overlays")
+      .select("*")
+      .eq("id", data.overlayId)
+      .eq("user_id", userId)
+      .is("deleted_at", null)
+      .maybeSingle();
+    if (!existing) return { ok: false, error: "Подложка не найдена." };
+
+    let previewPath: string | null = (existing as UserOverlayRow).preview_path;
+    if (data.previewDataUrl && data.previewDataUrl.startsWith("data:image/")) {
+      const base64 = data.previewDataUrl.split(",")[1];
+      if (base64) {
+        const bytes = Buffer.from(base64, "base64");
+        const path = `${userId}/${data.overlayId}-preview.jpg`;
+        const up = await db.storage.from(OVERLAYS_BUCKET).upload(path, bytes, { contentType: "image/jpeg", upsert: true });
+        if (!up.error) previewPath = path;
+      }
+    }
+
+    const patch: Record<string, unknown> = {};
+    if (previewPath) patch["preview_path"] = previewPath;
+    if (typeof data.duration === "number" && Number.isFinite(data.duration)) {
+      patch["duration"] = Math.round(data.duration * 100) / 100;
+    }
+    const { data: updated, error } = await db
+      .from("user_overlays")
+      .update(patch)
+      .eq("id", data.overlayId)
+      .eq("user_id", userId)
+      .select("*")
+      .single();
+    if (error || !updated) return { ok: false, error: "Не удалось сохранить данные подложки." };
+    return { ok: true, overlay: await signOverlayItem(db, updated as UserOverlayRow) };
+  });
+
+export const listOverlays = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ ok: true; items: UserOverlayItem[] }> => {
+    const userId = context.userId;
+    const db = await admin();
+    const { data } = await db
+      .from("user_overlays")
+      .select("*")
+      .eq("user_id", userId)
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false })
+      .limit(100);
+    const rows = (data ?? []) as UserOverlayRow[];
+    const items = await Promise.all(rows.map((r) => signOverlayItem(db, r)));
+    return { ok: true, items };
+  });
+
+const deleteSchema = z.object({ overlayId: z.string().uuid() });
+
+export const deleteOverlay = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => deleteSchema.parse(d))
+  .handler(async ({ data, context }): Promise<{ ok: boolean; error?: string }> => {
+    const userId = context.userId;
+    const db = await admin();
+    const { data: updated, error } = await db
+      .from("user_overlays")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", data.overlayId)
+      .eq("user_id", userId)
+      .is("deleted_at", null)
+      .select("id")
+      .maybeSingle();
+    if (error || !updated) return { ok: false, error: "Не удалось удалить подложку." };
+    return { ok: true };
+  });
+
+export const getOverlayUpsellStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ ok: true; status: OverlayUpsellStatus }> => {
+    const userId = context.userId;
+    const db = await admin();
+    const [tier, uploadsCount, autogenToday, autopilotFlag] = await Promise.all([
+      resolveUserOverlayTier(db, userId),
+      countActiveUserOverlays(db, userId),
+      countTodayAutogenRuns(db, userId),
+      import("./gallery-autopilot.server")
+        .then((m) => m.loadAutopilotFlag(db, userId))
+        .catch(() => ({ available: false, enabled: false })),
+    ]);
+    return {
+      ok: true,
+      status: computeOverlayUpsellStatus({
+        tier,
+        uploadsCount,
+        autogenToday,
+        autopilotOn: Boolean(autopilotFlag.enabled),
+      }),
+    };
+  });
+
+const autopilotSchema = z.object({
+  enabled: z.boolean(),
+  perDay: z.number().int().min(1).max(10).optional(),
+  slots: z.array(z.string().min(4).max(5)).max(10).optional(),
+});
+
+export const setOverlayAutopilot = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => autopilotSchema.parse(d))
+  .handler(async ({ data, context }): Promise<{ ok: boolean; error?: string }> => {
+    const userId = context.userId;
+    const db = await admin();
+    const tier = await resolveUserOverlayTier(db, userId);
+    if (tier !== "full") {
+      return { ok: false, error: "Полный автопилот доступен в подписке «Полный доступ»." };
+    }
+    const patch: Record<string, unknown> = { autopilot_enabled: data.enabled };
+    if (data.slots && data.slots.length > 0) patch["posting_slots"] = data.slots;
+    const { error } = await db.from("profiles").update(patch).eq("user_id", userId);
+    if (error) return { ok: false, error: "Не получилось обновить автопилот. Попробуй ещё раз." };
+    return { ok: true };
+  });
+
+const generatePackageSchema = z.object({
+  overlayId: z.string().uuid().optional(),
+  topic: z.string().max(300).default(""),
+  mode: z.enum(["simple", "scenario"]),
+  variationSeed: z.number().int().min(0).max(1000).default(0),
+  lang: z.enum(["ru", "en"]).default("ru"),
+});
+
+export const generateOverlayPackage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => generatePackageSchema.parse(d))
+  .handler(async ({ data, context }): Promise<{
+    ok: true;
+    mode: "simple" | "scenario";
+    script: ScenarioScriptPackage;
+    validation?: ScenarioValidationResult;
+    usedFallback?: boolean;
+  }> => {
+    const userId = context.userId;
+    const db = await admin();
+    const author = await loadScenarioAuthorContext(db, userId);
+    if (data.mode === "scenario") {
+      const res = await generateScenarioScriptForUser({
+        userId,
+        topic: data.topic,
+        author,
+        variationSeed: data.variationSeed,
+      });
+      return {
+        ok: true,
+        mode: "scenario",
+        script: res.script,
+        validation: res.validation,
+        usedFallback: res.usedFallback,
+      };
+    }
+    const hook = data.topic.trim()
+      ? `${data.topic.trim().slice(0, 70)} - короткий разбор без воды`
+      : "Главная ошибка, из-за которой ты теряешь охваты в Reels";
+    const caption = fallbackPodlozhkaCaption(hook, data.topic, data.lang);
+    return {
+      ok: true,
+      mode: "simple",
+      script: { hook, onScreen: hook, caption },
+    };
+  });

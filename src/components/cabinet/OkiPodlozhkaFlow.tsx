@@ -30,6 +30,14 @@ import { SCENARIO_CAPTION_MAX } from "@/lib/scenario-reels";
 import { cleanScenarioText } from "@/lib/scenario-samples";
 import { HookModeSwitch } from "./HookModeSwitch";
 import { PodlozhkaPreview } from "./PodlozhkaPreview";
+import { OkiOverlayUpsellCard, type OverlayUpsellPlan } from "./OkiOverlayUpsellCard";
+import {
+  buildFallbackScenarioScript,
+  validateScenarioScript,
+  type ScenarioValidationResult,
+} from "@/lib/scenario-script-template";
+import { generateOverlayPackage, getOverlayUpsellStatus, setOverlayAutopilot } from "@/lib/overlays.functions";
+import type { OverlayUpsellStatus } from "@/lib/overlays.server";
 
 type OpenDraft = (draft: Omit<WorkshopDraftFocus, "accountId">) => void;
 
@@ -52,6 +60,13 @@ export type PodlozhkaApi = {
   generateCaption?: (d: { id: string; hookText: string; style: HookMode; lang: "ru" | "en"; topic: string }) => Promise<{ ok: boolean; caption?: string }>;
   planToMediaPlan?: (outputId: string) => Promise<{ ok: true; scheduledFor: string } | { ok: false; error?: string }>;
   saveTurn?: (data: import("@/lib/oki-conversations.server").OkiWorkshopTurn) => Promise<{ ok: boolean }>;
+  generateScenarioPackage?: (d: { topic: string; variationSeed: number; lang: "ru" | "en" }) => Promise<{
+    ok: boolean;
+    script?: { hook: string; onScreen: string; caption: string };
+    validation?: ScenarioValidationResult;
+  }>;
+  getUpsellStatus?: () => Promise<{ ok: boolean; status?: OverlayUpsellStatus }>;
+  toggleAutopilot?: (enabled: boolean) => Promise<{ ok: boolean }>;
   resolveUrl: (ref: string | null) => Promise<string | null>;
 };
 
@@ -64,6 +79,9 @@ function useDefaultApi(): PodlozhkaApi {
   const approve = useServerFn(approveReel);
   const plan = useServerFn(planReels);
   const genCaption = useServerFn(generatePodlozhkaCaption);
+  const genScenarioPkg = useServerFn(generateOverlayPackage);
+  const upsellStatusFn = useServerFn(getOverlayUpsellStatus);
+  const setAutopilotFn = useServerFn(setOverlayAutopilot);
   const genHooks = useServerFn(generatePodlozhkaHooks);
   return {
     start: (d) => start({ data: { ...d, contentType: "video/mp4" } }),
@@ -145,7 +163,7 @@ export function PodlozhkaProgress({ lang, progress }: { lang: string; progress: 
   );
 }
 
-function ReadyPlayback({ url, lang, hookText }: { url: string; lang: string; hookText?: string | null }) {
+function ReadyPlayback({ url, lang, hookText }: { url: string; lang: string; hookText?: string | null | undefined }) {
   const [linkCopied, setLinkCopied] = useState(false);
   useEffect(() => {
     if (!linkCopied) return;
@@ -369,7 +387,7 @@ function ReadyReelNextSteps({
 type RestoredState =
   | { phase: "checking" }
   | { phase: "building"; timedOut: boolean }
-  | { phase: "ready"; url: string; outputId?: string; scheduledFor?: string | null; hookText?: string | null }
+  | { phase: "ready"; url: string; outputId?: string; scheduledFor?: string | null; hookText?: string | null | undefined }
   | { phase: "draft" }
   | { phase: "failed" }
   | { phase: "unavailable" };
@@ -381,6 +399,7 @@ export function OkiRestoredPodlozhka({
   onOpenWorkshop: _onOpenWorkshop,
   onOpenDraft: _onOpenDraft,
   onOpenMediaPlan,
+  onOpenSubscription,
   onSuggestPrompt,
   chatBusy,
   pollIntervalMs = 4000,
@@ -391,6 +410,7 @@ export function OkiRestoredPodlozhka({
   onOpenDraft?: OpenDraft | undefined;
   onOpenWorkshop?: (() => void) | undefined;
   onOpenMediaPlan?: ((day: string | null) => void) | undefined;
+  onOpenSubscription?: (() => void) | undefined;
   onSuggestPrompt?: ((prompt: string) => void) | undefined;
   chatBusy?: boolean | undefined;
   pollIntervalMs?: number | undefined;
@@ -666,6 +686,7 @@ export function OkiPodlozhkaFlow({
   onOpenWorkshop: _onOpenWorkshop,
   onOpenDraft,
   onOpenMediaPlan,
+  onOpenSubscription,
   onSuggestPrompt,
   chatBusy,
   onPersist,
@@ -690,6 +711,7 @@ export function OkiPodlozhkaFlow({
   onOpenDraft?: OpenDraft | undefined;
   onOpenWorkshop?: (() => void) | undefined;
   onOpenMediaPlan?: ((day: string | null) => void) | undefined;
+  onOpenSubscription?: (() => void) | undefined;
   onSuggestPrompt?: ((prompt: string) => void) | undefined;
   chatBusy?: boolean | undefined;
   onPersist?: ((draftId: string) => Promise<boolean>) | undefined;
@@ -719,6 +741,18 @@ export function OkiPodlozhkaFlow({
   const userTouchedRef = useRef(Boolean(externalHeadline));
   const hooksRequestedRef = useRef(false);
   const [caption, setCaption] = useState("");
+  const [scenarioHookTitle, setScenarioHookTitle] = useState("");
+  const [scenarioOnScreen, setScenarioOnScreen] = useState("");
+  const [scenarioCaption, setScenarioCaption] = useState("");
+  const [scenarioEdited, setScenarioEdited] = useState(false);
+  const [scenarioEditing, setScenarioEditing] = useState(false);
+  const [scenarioSeed, setScenarioSeed] = useState(0);
+  const [scenarioBusy, setScenarioBusy] = useState(false);
+  const [upsellPlan, setUpsellPlan] = useState<OverlayUpsellPlan>("demo");
+  const [autopilotOn, setAutopilotOn] = useState(false);
+  const scenarioValidation = scenarioOnScreen && scenarioCaption
+    ? validateScenarioScript({ hook: scenarioHookTitle, onScreen: scenarioOnScreen, caption: scenarioCaption })
+    : null;
   const [copied, setCopied] = useState(false);
   const [progress, setProgress] = useState(0);
   const editTail = useRef<Promise<void>>(Promise.resolve());
@@ -1006,8 +1040,8 @@ export function OkiPodlozhkaFlow({
     try {
       await editTail.current;
       // Описание к ролику генерируется само - человеку ничего писать не нужно.
-      let auto = "";
-      try {
+      let auto = targetMode === "scenario" && scenarioEdited && scenarioCaption.trim() ? scenarioCaption.trim() : "";
+      if (!auto) try {
         const gen = await apiRef.current.generateCaption?.({
           id: targetDraftId,
           hookText: targetText,
@@ -1134,6 +1168,57 @@ export function OkiPodlozhkaFlow({
     return () => clearInterval(id);
   }, [stage]);
 
+  const loadScenarioPackage = async (nextSeed: number) => {
+    if (scenarioBusy) return;
+    setScenarioBusy(true);
+    try {
+      const gen = apiRef.current.generateScenarioPackage;
+      if (gen) {
+        const res = await gen({ topic: topic || request, variationSeed: nextSeed, lang: lang === "en" ? "en" : "ru" }).catch(() => null);
+        if (alive.current && res?.ok && res.script) {
+          setScenarioHookTitle(res.script.hook);
+          setScenarioOnScreen(res.script.onScreen);
+          setScenarioCaption(res.script.caption);
+          setScenarioEdited(true);
+          setScenarioSeed(nextSeed);
+          return;
+        }
+      }
+      const fb = buildFallbackScenarioScript({ topic: topic || request, variationSeed: nextSeed });
+      if (alive.current) {
+        setScenarioHookTitle(fb.hook);
+        setScenarioOnScreen(fb.onScreen);
+        setScenarioCaption(fb.caption);
+        setScenarioEdited(true);
+        setScenarioSeed(nextSeed);
+      }
+    } finally {
+      if (alive.current) setScenarioBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    if (mode !== "scenario" || scenarioOnScreen) return;
+    const fb = buildFallbackScenarioScript({ topic: topic || request, variationSeed: 0 });
+    setScenarioHookTitle(fb.hook);
+    setScenarioOnScreen(fb.onScreen);
+    setScenarioCaption(fb.caption);
+  }, [mode, scenarioOnScreen, topic, request]);
+
+  useEffect(() => {
+    if (stage !== "ready") return;
+    const fn = apiRef.current.getUpsellStatus;
+    if (!fn) return;
+    void fn()
+      .then((res) => {
+        if (alive.current && res?.ok && res.status) {
+          setUpsellPlan(res.status.plan);
+          setAutopilotOn(res.status.autopilotOn);
+        }
+      })
+      .catch(() => undefined);
+  }, [stage]);
+
   const locked = openingDraft || (stage !== "draft" && stage !== "error");
 
   return (
@@ -1184,6 +1269,93 @@ export function OkiPodlozhkaFlow({
               </button>
             );
           })}
+        </div>
+      )}
+
+      {mode === "scenario" && (stage === "draft" || stage === "error") && (
+        <div className="min-w-0 space-y-3 rounded-2xl border border-border bg-card p-3.5" data-testid="oki-scenario-card">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-foreground">Сценарный комплект прямо в чате</p>
+              {scenarioHookTitle && (
+                <p className="mt-0.5 truncate text-xs text-muted-foreground" data-testid="oki-scenario-hook-title">
+                  Хук: {scenarioHookTitle}
+                </p>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={locked}
+                onClick={() => setScenarioEditing((v) => !v)}
+                data-testid="oki-scenario-edit-toggle"
+                className="inline-flex h-8 cursor-pointer items-center rounded-full border border-border bg-[var(--pill)] px-3 text-xs font-medium text-foreground hover:border-foreground/40 disabled:opacity-50"
+              >
+                {scenarioEditing ? "Готово" : "Изменить текст"}
+              </button>
+              <button
+                type="button"
+                disabled={locked || scenarioBusy}
+                onClick={() => void loadScenarioPackage(scenarioSeed + 1)}
+                data-testid="oki-scenario-rewrite"
+                className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-border bg-[var(--pill)] px-3 text-xs font-medium text-foreground hover:border-foreground/40 disabled:opacity-50"
+              >
+                <RefreshCw className={cn("size-3", scenarioBusy && "animate-spin")} aria-hidden="true" />
+                {scenarioBusy ? "Пишу..." : "Переписать"}
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+              <span>Текст на видео (200-300 знаков, обрыв на «...» или «:»)</span>
+              <span data-testid="oki-scenario-onscreen-count">{scenarioOnScreen.length} зн.</span>
+            </div>
+            <textarea
+              value={scenarioOnScreen}
+              disabled={locked}
+              rows={4}
+              onChange={(e) => setScenarioOnScreen(e.target.value)}
+              data-testid="oki-scenario-onscreen"
+              className="w-full min-w-0 rounded-xl border border-border bg-muted px-3 py-2 text-xs leading-relaxed text-foreground focus:border-foreground focus:outline-none disabled:opacity-60"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+              <span>Описание (1 400 - 1 950 знаков, 5 актов, CTA, без хэштегов)</span>
+              <span data-testid="oki-scenario-caption-count">{scenarioCaption.length} зн.</span>
+            </div>
+            <textarea
+              value={scenarioCaption}
+              disabled={locked}
+              rows={6}
+              onChange={(e) => {
+                setScenarioCaption(e.target.value);
+                setScenarioEdited(true);
+              }}
+              data-testid="oki-scenario-description"
+              className="w-full min-w-0 rounded-xl border border-border bg-muted px-3 py-2 text-xs leading-relaxed text-foreground focus:border-foreground focus:outline-none disabled:opacity-60"
+            />
+          </div>
+
+          {scenarioValidation && !scenarioValidation.ok && (
+            <p className="text-[11px] text-muted-foreground" data-testid="oki-scenario-validation-hint">
+              Проверь длину и структуру сценарного формата перед сборкой ({scenarioValidation.errors.length} замечан.).
+            </p>
+          )}
+
+          {canBuild && (
+            <button
+              type="button"
+              disabled={!draft || locked}
+              onClick={() => void assemble()}
+              data-testid="oki-scenario-create-video"
+              className="min-h-10 cursor-pointer rounded-full bg-foreground px-4 text-xs font-semibold text-background disabled:opacity-50"
+            >
+              Создать видео
+            </button>
+          )}
         </div>
       )}
 
@@ -1285,6 +1457,15 @@ export function OkiPodlozhkaFlow({
                 onOpenMediaPlan={onOpenMediaPlan}
                 onSuggestPrompt={onSuggestPrompt}
                 chatBusy={chatBusy}
+              />
+              <OkiOverlayUpsellCard
+                plan={upsellPlan}
+                autopilotOn={autopilotOn}
+                onOpenSubscription={onOpenSubscription}
+                onToggleAutopilot={async (next) => {
+                  const res = await apiRef.current.toggleAutopilot?.(next);
+                  if (res?.ok && alive.current) setAutopilotOn(next);
+                }}
               />
             </>
           ) : (

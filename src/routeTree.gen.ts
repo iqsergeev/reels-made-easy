@@ -51,6 +51,7 @@ import { Route as ApiTelegramSupportWebhookRouteImport } from './routes/api/tele
 import { Route as EnGuidesIndexRouteImport } from './routes/en.guides.index'
 import { Route as EnGuidesSlugRouteImport } from './routes/en.guides.$slug'
 import { Route as ApiPublicWorkerAutopilotRefillRouteImport } from './routes/api/public/worker/autopilot-refill'
+import { Route as ApiPublicWorkerOverlayAutogenRouteImport } from './routes/api/public/worker/overlay-autogen'
 import { Route as ApiPublicWorkerClaimRouteImport } from './routes/api/public/worker/claim'
 import { Route as ApiPublicWorkerCompleteRouteImport } from './routes/api/public/worker/complete'
 import { Route as ApiPublicWorkerCutsClaimRouteImport } from './routes/api/public/worker/cuts-claim'
@@ -278,6 +279,12 @@ const ApiPublicWorkerAutopilotRefillRoute =
     path: '/api/public/worker/autopilot-refill',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicWorkerOverlayAutogenRoute =
+  ApiPublicWorkerOverlayAutogenRouteImport.update({
+    id: '/api/public/worker/overlay-autogen',
+    path: '/api/public/worker/overlay-autogen',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicWorkerClaimRoute = ApiPublicWorkerClaimRouteImport.update({
   id: '/api/public/worker/claim',
   path: '/api/public/worker/claim',
@@ -399,6 +406,7 @@ export interface FileRoutesByFullPath {
   '/en/guides/$slug': typeof EnGuidesSlugRoute
   '/en/guides/': typeof EnGuidesIndexRoute
   '/api/public/worker/autopilot-refill': typeof ApiPublicWorkerAutopilotRefillRoute
+  '/api/public/worker/overlay-autogen': typeof ApiPublicWorkerOverlayAutogenRoute
   '/api/public/worker/claim': typeof ApiPublicWorkerClaimRoute
   '/api/public/worker/complete': typeof ApiPublicWorkerCompleteRoute
   '/api/public/worker/cuts-claim': typeof ApiPublicWorkerCutsClaimRoute
@@ -456,6 +464,7 @@ export interface FileRoutesByTo {
   '/en/guides/$slug': typeof EnGuidesSlugRoute
   '/en/guides': typeof EnGuidesIndexRoute
   '/api/public/worker/autopilot-refill': typeof ApiPublicWorkerAutopilotRefillRoute
+  '/api/public/worker/overlay-autogen': typeof ApiPublicWorkerOverlayAutogenRoute
   '/api/public/worker/claim': typeof ApiPublicWorkerClaimRoute
   '/api/public/worker/complete': typeof ApiPublicWorkerCompleteRoute
   '/api/public/worker/cuts-claim': typeof ApiPublicWorkerCutsClaimRoute
@@ -515,6 +524,7 @@ export interface FileRoutesById {
   '/en/guides/$slug': typeof EnGuidesSlugRoute
   '/en/guides/': typeof EnGuidesIndexRoute
   '/api/public/worker/autopilot-refill': typeof ApiPublicWorkerAutopilotRefillRoute
+  '/api/public/worker/overlay-autogen': typeof ApiPublicWorkerOverlayAutogenRoute
   '/api/public/worker/claim': typeof ApiPublicWorkerClaimRoute
   '/api/public/worker/complete': typeof ApiPublicWorkerCompleteRoute
   '/api/public/worker/cuts-claim': typeof ApiPublicWorkerCutsClaimRoute
@@ -574,6 +584,7 @@ export interface FileRouteTypes {
     | '/en/guides/$slug'
     | '/en/guides/'
     | '/api/public/worker/autopilot-refill'
+    | '/api/public/worker/overlay-autogen'
     | '/api/public/worker/claim'
     | '/api/public/worker/complete'
     | '/api/public/worker/cuts-claim'
@@ -631,6 +642,7 @@ export interface FileRouteTypes {
     | '/en/guides/$slug'
     | '/en/guides'
     | '/api/public/worker/autopilot-refill'
+    | '/api/public/worker/overlay-autogen'
     | '/api/public/worker/claim'
     | '/api/public/worker/complete'
     | '/api/public/worker/cuts-claim'
@@ -689,6 +701,7 @@ export interface FileRouteTypes {
     | '/en/guides/$slug'
     | '/en/guides/'
     | '/api/public/worker/autopilot-refill'
+    | '/api/public/worker/overlay-autogen'
     | '/api/public/worker/claim'
     | '/api/public/worker/complete'
     | '/api/public/worker/cuts-claim'
@@ -746,6 +759,7 @@ export interface RootRouteChildren {
   EnGuidesSlugRoute: typeof EnGuidesSlugRoute
   EnGuidesIndexRoute: typeof EnGuidesIndexRoute
   ApiPublicWorkerAutopilotRefillRoute: typeof ApiPublicWorkerAutopilotRefillRoute
+  ApiPublicWorkerOverlayAutogenRoute: typeof ApiPublicWorkerOverlayAutogenRoute
   ApiPublicWorkerClaimRoute: typeof ApiPublicWorkerClaimRoute
   ApiPublicWorkerCompleteRoute: typeof ApiPublicWorkerCompleteRoute
   ApiPublicWorkerCutsClaimRoute: typeof ApiPublicWorkerCutsClaimRoute
@@ -1058,6 +1072,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWorkerAutopilotRefillRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/worker/overlay-autogen': {
+      id: '/api/public/worker/overlay-autogen'
+      path: '/api/public/worker/overlay-autogen'
+      fullPath: '/api/public/worker/overlay-autogen'
+      preLoaderRoute: typeof ApiPublicWorkerOverlayAutogenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/worker/claim': {
       id: '/api/public/worker/claim'
       path: '/api/public/worker/claim'
@@ -1213,6 +1234,7 @@ const rootRouteChildren: RootRouteChildren = {
   EnGuidesSlugRoute: EnGuidesSlugRoute,
   EnGuidesIndexRoute: EnGuidesIndexRoute,
   ApiPublicWorkerAutopilotRefillRoute: ApiPublicWorkerAutopilotRefillRoute,
+  ApiPublicWorkerOverlayAutogenRoute: ApiPublicWorkerOverlayAutogenRoute,
   ApiPublicWorkerClaimRoute: ApiPublicWorkerClaimRoute,
   ApiPublicWorkerCompleteRoute: ApiPublicWorkerCompleteRoute,
   ApiPublicWorkerCutsClaimRoute: ApiPublicWorkerCutsClaimRoute,

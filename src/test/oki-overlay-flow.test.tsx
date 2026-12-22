@@ -25,6 +25,11 @@ import { stubHookSuggestions } from "@/lib/podlozhka-project";
 import { OkiPodlozhkaFlow, type PodlozhkaApi } from "@/components/cabinet/OkiPodlozhkaFlow";
 
 vi.mock("@tanstack/react-start", () => ({ useServerFn: <T,>(fn: T) => fn }));
+vi.mock("@/lib/overlays.functions", () => ({
+  generateOverlayPackage: vi.fn(),
+  getOverlayUpsellStatus: vi.fn(),
+  setOverlayAutopilot: vi.fn(),
+}));
 vi.mock("@/lib/podlozhka-project.functions", () => ({
   startPodlozhkaFromChat: vi.fn(),
   setPodlozhkaMode: vi.fn(),

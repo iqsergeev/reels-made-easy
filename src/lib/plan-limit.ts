@@ -46,3 +46,19 @@ export function requestOpenPlan(): boolean {
   if (typeof window === "undefined") return false;
   return window.dispatchEvent(new CustomEvent(OPEN_PLAN_EVENT, { cancelable: true })) === false;
 }
+
+/** Дневной лимит автосоздания роликов с подложкой по подписке (cron overlay-autogen). */
+export const OVERLAY_AUTOGEN_PER_DAY = {
+  free: 0,
+  basic: 3,
+  full: 10,
+} as const;
+
+export type OverlayPlanTier = keyof typeof OVERLAY_AUTOGEN_PER_DAY;
+
+/** Лимит загрузок подложек в демо-доступе; в платных подписках хранения без жёсткого лимита. */
+export const OVERLAY_DEMO_UPLOAD_LIMIT = 5;
+
+export function overlayAutogenDailyLimit(tier: OverlayPlanTier): number {
+  return OVERLAY_AUTOGEN_PER_DAY[tier];
+}

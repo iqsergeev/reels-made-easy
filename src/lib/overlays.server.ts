@@ -1,0 +1,268 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { DEMO_LIMIT_DB_ERROR, DEMO_LIMIT_MESSAGE, DEMO_VIDEOS } from "./demo-limit";
+import { OVERLAY_AUTOGEN_PER_DAY, OVERLAY_DEMO_UPLOAD_LIMIT, type OverlayPlanTier } from "./plan-limit";
+import { hasActiveSubscription, type SubscriptionProfile } from "./subscription";
+import {
+  buildFallbackScenarioScript,
+  buildScenarioScriptPrompt,
+  parseScenarioScriptJson,
+  validateScenarioScript,
+  type ScenarioAuthorContext,
+  type ScenarioScriptPackage,
+  type ScenarioValidationResult,
+} from "./scenario-script-template";
+
+export const OVERLAYS_BUCKET = "overlays";
+export const OVERLAY_MAX_DURATION_SEC = 60;
+export const OVERLAY_MAX_FILE_BYTES = 150 * 1024 * 1024;
+export const OVERLAY_ALLOWED_MIMES = ["video/mp4", "video/quicktime", "video/webm"] as const;
+
+export type UserOverlayRow = {
+  id: string;
+  user_id: string;
+  file_path: string;
+  file_name: string;
+  file_size: number | null;
+  content_type: string;
+  preview_path: string | null;
+  duration: number | string | null;
+  used_count: number;
+  last_used_at: string | null;
+  created_at: string;
+  deleted_at: string | null;
+};
+
+export type UserOverlayItem = {
+  id: string;
+  fileName: string;
+  filePath: string;
+  fileSize: number | null;
+  contentType: string;
+  previewUrl: string | null;
+  videoUrl: string | null;
+  duration: number | null;
+  usedCount: number;
+  lastUsedAt: string | null;
+  createdAt: string;
+};
+
+export type OverlayUpsellStatus = {
+  plan: "demo" | "basic" | "full";
+  uploadsCount: number;
+  uploadsLimit: number | null;
+  uploadsLeft: number | null;
+  autogenToday: number;
+  autogenLimit: number;
+  autopilotAvailable: boolean;
+  autopilotOn: boolean;
+};
+
+export function isAllowedOverlayMime(mime: string): boolean {
+  const norm = mime.split(";")[0]?.trim().toLowerCase() ?? "";
+  return (OVERLAY_ALLOWED_MIMES as readonly string[]).includes(norm);
+}
+
+export function buildOverlayStoragePath(userId: string, overlayId: string, fileName: string): string {
+  const extMatch = /\.([a-z0-9]{2,5})$/i.exec(fileName.trim());
+  const ext = extMatch ? extMatch[1]!.toLowerCase() : "mp4";
+  const safeExt = ext === "mov" || ext === "webm" ? ext : "mp4";
+  return `${userId}/${overlayId}.${safeExt}`;
+}
+
+export function computeOverlayUpsellStatus(args: {
+  tier: OverlayPlanTier;
+  uploadsCount: number;
+  autogenToday: number;
+  autopilotOn: boolean;
+}): OverlayUpsellStatus {
+  const isDemo = args.tier === "free";
+  const uploadsLimit = isDemo ? OVERLAY_DEMO_UPLOAD_LIMIT : null;
+  const uploadsLeft = uploadsLimit === null ? null : Math.max(0, uploadsLimit - Math.max(0, args.uploadsCount));
+  const autogenLimit = OVERLAY_AUTOGEN_PER_DAY[args.tier];
+  return {
+    plan: args.tier === "free" ? "demo" : args.tier,
+    uploadsCount: Math.max(0, args.uploadsCount),
+    uploadsLimit,
+    uploadsLeft,
+    autogenToday: Math.max(0, args.autogenToday),
+    autogenLimit,
+    autopilotAvailable: args.tier === "full",
+    autopilotOn: args.tier === "full" && args.autopilotOn,
+  };
+}
+
+export function canUploadOverlay(args: { tier: OverlayPlanTier; activeUploadsCount: number }): { ok: true } | { ok: false; error: string } {
+  if (args.tier !== "free") return { ok: true };
+  if (args.activeUploadsCount >= DEMO_VIDEOS) {
+    return { ok: false, error: DEMO_LIMIT_MESSAGE };
+  }
+  return { ok: true };
+}
+
+export async function resolveUserOverlayTier(db: SupabaseClient, userId: string): Promise<OverlayPlanTier> {
+  const { data: profile } = await db
+    .from("profiles")
+    .select("subscription_status, subscription_expires_at, subscription_plan")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  const sub = profile as (SubscriptionProfile & { subscription_plan?: string | null }) | null;
+  if (!hasActiveSubscription(sub)) {
+    return "free";
+  }
+
+  // Проверяем верифицированную покупку full / backings, если таблица доступна
+  try {
+    const { data: purchase } = await db
+      .from("verified_production_purchases")
+      .select("offer_kind")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const kind = (purchase as { offer_kind?: string | null } | null)?.offer_kind;
+    if (kind === "full") return "full";
+    if (kind === "backings") return "basic";
+  } catch {
+    // fallback to profile plan
+  }
+
+  const planRaw = (sub?.subscription_plan ?? "").toLowerCase();
+  if (planRaw.includes("full") || planRaw.includes("pro") || planRaw.includes("max")) return "full";
+  return "basic";
+}
+
+export async function countActiveUserOverlays(db: SupabaseClient, userId: string): Promise<number> {
+  const { count } = await db
+    .from("user_overlays")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .is("deleted_at", null);
+  return count ?? 0;
+}
+
+export async function countTodayAutogenRuns(db: SupabaseClient, userId: string, utcDateKey?: string): Promise<number> {
+  const today = utcDateKey ?? new Date().toISOString().slice(0, 10);
+  const { count } = await db
+    .from("overlay_autogen_runs")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .eq("run_date", today)
+    .neq("status", "failed");
+  return count ?? 0;
+}
+
+export async function loadScenarioAuthorContext(db: SupabaseClient, userId: string): Promise<ScenarioAuthorContext> {
+  const { data } = await db
+    .from("author_profiles")
+    .select("niche, niche_subtype, brief_product, brief_audience, brief_tone, about, memory_voice, memory_facts")
+    .eq("user_id", userId)
+    .maybeSingle();
+  const row = data as Record<string, string | null> | null;
+  if (!row) return {};
+  const toneParts = [row["memory_voice"], row["brief_tone"] === "vy" ? "уважительный стиль" : "на ты, живой разговорный"].filter(Boolean);
+  return {
+    niche: row["niche"] ?? null,
+    subtype: row["niche_subtype"] ?? null,
+    product: row["brief_product"] ?? null,
+    audience: row["brief_audience"] ?? null,
+    toneOfVoice: toneParts.join("; ") || null,
+    memoryFacts: [row["about"], row["memory_facts"]].filter(Boolean).join("\n").slice(0, 600) || null,
+  };
+}
+
+/** Генерирует сценарный пакет с 1 автоматической перегенерацией при сбое валидатора. */
+export async function generateScenarioScriptForUser(args: {
+  userId: string;
+  topic?: string;
+  author?: ScenarioAuthorContext;
+  variationSeed?: number;
+}): Promise<{ script: ScenarioScriptPackage; validation: ScenarioValidationResult; usedFallback: boolean }> {
+  let lastErrors: ScenarioValidationResult["errors"] = [];
+  let bestScript: ScenarioScriptPackage | null = null;
+  let bestValidation: ScenarioValidationResult | null = null;
+
+  try {
+    const { callAiModelText } = await import("./ai-model-call.server");
+    const { SMART_FAST } = await import("./ai-models");
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const { instructions, input } = buildScenarioScriptPrompt({
+        topic: args.topic,
+        author: args.author,
+        variationSeed: (args.variationSeed ?? 0) + attempt,
+        retryErrors: attempt > 0 ? lastErrors : undefined,
+      });
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 22_000);
+      try {
+        const raw = await callAiModelText({
+          call: SMART_FAST,
+          instructions,
+          input,
+          maxOutputTokens: 1200,
+          signal: ctrl.signal,
+          userId: args.userId,
+          kind: "overlay-scenario-script",
+          preferOpenAi: true,
+          requirePaid: false,
+        });
+        const parsed = parseScenarioScriptJson(raw);
+        if (parsed) {
+          const validation = validateScenarioScript(parsed);
+          bestScript = parsed;
+          bestValidation = validation;
+          if (validation.ok) {
+            return { script: parsed, validation, usedFallback: false };
+          }
+          lastErrors = validation.errors;
+        }
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+  } catch {
+    // Fallback below keeps the funnel responsive even when AI is temporarily unavailable
+  }
+
+  if (bestScript && bestValidation && bestValidation.stats.onScreenChars >= 160 && bestValidation.stats.captionChars >= 900) {
+    return { script: bestScript, validation: bestValidation, usedFallback: false };
+  }
+
+  const fallback = buildFallbackScenarioScript({
+    topic: args.topic,
+    author: args.author,
+    variationSeed: args.variationSeed,
+  });
+  return {
+    script: fallback,
+    validation: validateScenarioScript(fallback),
+    usedFallback: true,
+  };
+}
+
+export function isDemoLimitDbError(message: string | undefined | null): boolean {
+  return Boolean(message && message.includes(DEMO_LIMIT_DB_ERROR));
+}
+
+export async function signOverlayItem(db: SupabaseClient, row: UserOverlayRow): Promise<UserOverlayItem> {
+  const [videoSigned, previewSigned] = await Promise.all([
+    db.storage.from(OVERLAYS_BUCKET).createSignedUrl(row.file_path, 3600).catch(() => ({ data: null })),
+    row.preview_path
+      ? db.storage.from(OVERLAYS_BUCKET).createSignedUrl(row.preview_path, 3600).catch(() => ({ data: null }))
+      : Promise.resolve({ data: null }),
+  ]);
+  return {
+    id: row.id,
+    fileName: row.file_name || "video.mp4",
+    filePath: row.file_path,
+    fileSize: row.file_size,
+    contentType: row.content_type || "video/mp4",
+    previewUrl: previewSigned.data?.signedUrl ?? null,
+    videoUrl: videoSigned.data?.signedUrl ?? null,
+    duration: row.duration !== null && row.duration !== undefined ? Number(row.duration) : null,
+    usedCount: row.used_count ?? 0,
+    lastUsedAt: row.last_used_at ?? null,
+    createdAt: row.created_at,
+  };
+}

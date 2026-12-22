@@ -4,7 +4,7 @@ import { useT } from "@/lib/cabinet-i18n";
 import type { ContentFilter } from "@/lib/content-models";
 
 /** Вкладка «Моего контента»: «Производство» (бывший «Цех», 1.437) или фильтр готового контента. */
-export type MyContentTab = "production" | ContentFilter;
+export type MyContentTab = "production" | "overlays" | ContentFilter;
 
 /** Порядок фильтров готового контента (вариант 1, 1.438): Все / Видео / Картинки / Карусели / Скрытые. */
 export const READY_FILTERS: readonly ContentFilter[] = ["all", "videos", "images", "carousels", "hidden"];
@@ -44,7 +44,8 @@ export function MyContentHeader({
   const t = useT();
   const c = t.myContent;
   const production = activeTab === "production";
-  const filter: ContentFilter = production ? "all" : (activeFilter ?? (activeTab as ContentFilter));
+  const overlaysActive = activeTab === "overlays";
+  const filter: ContentFilter | null = production || overlaysActive ? null : (activeFilter ?? (activeTab as ContentFilter));
   void readyCount;
   return (
     <div className="w-full min-w-0" data-testid="my-content-header">
@@ -99,7 +100,23 @@ export function MyContentHeader({
             );
           })}
 
-          {onToggleReadyOnly && filter !== "hidden" && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={overlaysActive}
+            data-testid="content-tab-overlays"
+            onClick={() => onPick("overlays")}
+            className={cn(
+              "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-[13.5px] font-semibold transition-colors",
+              overlaysActive
+                ? "border-foreground bg-foreground text-background"
+                : "border-border bg-card text-foreground hover:border-foreground/40",
+            )}
+          >
+            {c.overlaysTab}
+          </button>
+
+          {onToggleReadyOnly && !overlaysActive && filter !== "hidden" && (
             <button
               type="button"
               aria-pressed={Boolean(readyOnly)}
