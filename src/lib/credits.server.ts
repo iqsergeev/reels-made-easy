@@ -1,7 +1,7 @@
 /**
  * Баланс кредитов на сервере: ленивое создание строки, сброс на новый месяц, списание.
  * Пишет только сервер (service_role). С 1.482 debitCredits зовёт только oki-billing.server.ts
- * (ответы OKI в чате и генерация хуков через MCP).
+ * (ответы OKI в чате и генерация хуков через MCP) и content.functions.ts.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { hasActiveSubscription } from "./subscription";
@@ -11,11 +11,12 @@ type CreditsRow = {
   user_id: string;
   monthly_allowance: number;
   balance: number;
+  topup_balance?: number;
   period_start: string;
   period_end: string;
 };
 
-const COLS = "user_id, monthly_allowance, balance, period_start, period_end";
+const COLS = "user_id, monthly_allowance, balance, topup_balance, period_start, period_end";
 
 export async function creditPlanFor(db: SupabaseClient, userId: string, now = Date.now()): Promise<CreditPlan> {
   const { data, error } = await db
@@ -25,10 +26,14 @@ export async function creditPlanFor(db: SupabaseClient, userId: string, now = Da
     .maybeSingle();
   if (error) throw new Error("Cannot verify credit plan");
   if (data?.lava_contract_id && process.env["LAVA_BACKINGS_OFFER_ID"]) {
-    const {data:receipt,error:readError}=await db.from("verified_production_purchases").select("offer_id")
-      .eq("user_id",userId).eq("contract_id",data.lava_contract_id).maybeSingle();
+    const { data: receipt, error: readError } = await db
+      .from("verified_production_purchases")
+      .select("offer_id")
+      .eq("user_id", userId)
+      .eq("contract_id", data.lava_contract_id)
+      .maybeSingle();
     if (readError) throw new Error("Cannot verify subscription");
-    if (receipt && receipt.offer_id!==process.env["LAVA_FULL_OFFER_ID"]) return "free";
+    if (receipt && receipt.offer_id !== process.env["LAVA_FULL_OFFER_ID"]) return "free";
   }
   return hasActiveSubscription(
     (data as { subscription_status: string; subscription_expires_at: string | null } | null) ?? null,
@@ -39,13 +44,21 @@ export async function creditPlanFor(db: SupabaseClient, userId: string, now = Da
 }
 
 function toSummary(row: CreditsRow): CreditsSummary {
-  return { balance: row.balance, allowance: row.monthly_allowance, periodEnd: row.period_end };
+  const monthlyBalance = Math.max(0, Number(row.balance ?? 0));
+  const topupBalance = Math.max(0, Number(row.topup_balance ?? 0));
+  return {
+    balance: monthlyBalance + topupBalance,
+    allowance: row.monthly_allowance,
+    periodEnd: row.period_end,
+    monthlyBalance,
+    topupBalance,
+  };
 }
 
 /**
  * Что сделать со строкой при чтении:
- * - период кончился - новый период, баланс = пакет подписки;
- * - пакет подписки сменился (подключил или закончил подписку) - баланс сдвигаем на разницу, не ниже нуля.
+ * - период кончился - новый период, месячный баланс = пакет подписки (topup_balance не сгорает и не трогается);
+ * - пакет подписки сменился (подключил или закончил подписку) - месячный баланс сдвигаем на разницу, не ниже нуля.
  * null - менять нечего.
  */
 export function nextCreditsState(
@@ -55,7 +68,12 @@ export function nextCreditsState(
 ): { monthly_allowance: number; balance: number; period_start: string; period_end: string } | null {
   const { start, end, rolled } = rollPeriod(new Date(row.period_start), new Date(row.period_end), now);
   if (rolled) {
-    return { monthly_allowance: allowance, balance: allowance, period_start: start.toISOString(), period_end: end.toISOString() };
+    return {
+      monthly_allowance: allowance,
+      balance: allowance,
+      period_start: start.toISOString(),
+      period_end: end.toISOString(),
+    };
   }
   if (row.monthly_allowance !== allowance) {
     return {
@@ -78,6 +96,7 @@ export async function ensureUserCredits(db: SupabaseClient, userId: string, now 
       user_id: userId,
       monthly_allowance: allowance,
       balance: allowance,
+      topup_balance: 0,
       period_start: now.toISOString(),
       period_end: addMonth(now).toISOString(),
       updated_at: now.toISOString(),
@@ -103,8 +122,8 @@ export async function ensureUserCredits(db: SupabaseClient, userId: string, now 
 export type DebitResult = { ok: true; balance: number } | { ok: false; reason: "insufficient" | "invalid" | "error" };
 
 /**
- * Списать кредиты атомарно (функция БД debit_user_credits): баланс не уходит в минус,
- * каждое списание пишется в credit_ledger. Зовёт oki-billing.server.ts (1.482).
+ * Списать кредиты атомарно (функция БД debit_user_credits): сначала тратится месячный пакет,
+ * затем несгораемый topup_balance. Баланс не уходит в минус, каждое списание пишется в credit_ledger.
  */
 export async function debitCredits(
   db: SupabaseClient,
@@ -141,13 +160,15 @@ export async function refundCredits(
   for (let attempt = 0; attempt < 4; attempt++) {
     const { data: row, error: readErr } = await db
       .from("user_credits")
-      .select("balance")
+      .select("balance, topup_balance")
       .eq("user_id", userId)
       .maybeSingle();
     if (readErr || !row) return { ok: false, reason: "error" };
-    const current = Number((row as { balance: number }).balance);
+    const current = Number((row as { balance: number; topup_balance?: number }).balance);
+    const topup = Math.max(0, Number((row as { balance: number; topup_balance?: number }).topup_balance ?? 0));
     if (!Number.isFinite(current)) return { ok: false, reason: "error" };
     const nextBalance = current + amount;
+    const totalAfter = nextBalance + topup;
     const { data: updated, error: upErr } = await db
       .from("user_credits")
       .update({ balance: nextBalance, updated_at: new Date().toISOString() })
@@ -161,9 +182,9 @@ export async function refundCredits(
         user_id: userId,
         delta: amount,
         reason: safeReason,
-        balance_after: nextBalance,
+        balance_after: totalAfter,
       });
-      return { ok: true, balance: nextBalance };
+      return { ok: true, balance: totalAfter };
     }
   }
   return { ok: false, reason: "error" };

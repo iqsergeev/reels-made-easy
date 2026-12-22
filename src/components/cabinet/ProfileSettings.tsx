@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Lead } from "./ChoiceChip";
 import { NicheCard } from "./NicheCard";
 import { SubscriptionScreen, type SubscriptionScreenProps } from "./SubscriptionScreen";
+import { CreditTopupBlock } from "./CreditTopupBlock";
 import { AutopilotPanel, type AutopilotPanelState } from "./AutopilotPanel";
 import { useT } from "@/lib/cabinet-i18n";
 import { useLang } from "@/lib/i18n";
@@ -75,6 +76,7 @@ export function ProfileSettings(p: ProfileSettingsProps) {
     return (
       <div data-testid="billing-screen">
         {p.subscription && <SubscriptionScreen {...p.subscription} />}
+        <CreditTopupBlock />
         {p.addonsEnforced && (
           <p
             className="-mt-4 max-w-[720px] text-[12px] leading-snug text-muted-foreground"

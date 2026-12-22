@@ -12,6 +12,7 @@ import {
   type CreditsSummary,
 } from "@/lib/credits";
 import { getMyCredits } from "@/lib/credits.functions";
+import { CreditTopupBlock } from "./CreditTopupBlock";
 import {
   getOkiChatActivitySnapshot,
   subscribeOkiChatActivity,
@@ -43,6 +44,7 @@ export type CreditsBalanceViewProps = {
 /** Строка «ИИ-лимит» внизу меню и окно баланса (без загрузки - для тестов и превью). */
 export function CreditsBalanceView({ credits, error, open, onOpenChange, onOpenSubscription, className }: CreditsBalanceViewProps) {
   const t = useT();
+  const [showTopup, setShowTopup] = useState(false);
   const { lang } = useLang();
   const s = t.credits;
   const left = credits ? formatCredits(credits.balance) : "-";
@@ -82,7 +84,7 @@ export function CreditsBalanceView({ credits, error, open, onOpenChange, onOpenS
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
           data-testid="credits-dialog"
-          className="w-[min(calc(100vw-1.5rem),420px)] max-w-none gap-0 overflow-hidden rounded-3xl border-border bg-card p-0 sm:rounded-3xl"
+          className="max-h-[90dvh] w-[min(calc(100vw-1.5rem),440px)] max-w-none gap-0 overflow-y-auto rounded-3xl border-border bg-card p-0 sm:rounded-3xl"
         >
           <div className="px-5 pb-4 pt-5">
             <DialogTitle className="pr-8 text-[19px] font-semibold leading-tight">{s.title}</DialogTitle>
@@ -102,6 +104,11 @@ export function CreditsBalanceView({ credits, error, open, onOpenChange, onOpenS
                   <span data-testid="credits-used">{s.used(pct)}</span>
                   <span>{s.renews(renew)}</span>
                 </div>
+                {credits.topupBalance && credits.topupBalance > 0 ? (
+                  <p data-testid="credits-topup-note" className="mt-2 text-[12px] text-muted-foreground">
+                    Несгораемый запас: {formatCredits(credits.topupBalance)} - докупленные кредиты не сгорают
+                  </p>
+                ) : null}
               </div>
               <p className="mt-4 text-[13px] font-medium text-muted-foreground">{s.pricingTitle}</p>
               <ul className="mt-2 grid grid-cols-2 gap-2" data-testid="credits-pricing">
@@ -118,10 +125,21 @@ export function CreditsBalanceView({ credits, error, open, onOpenChange, onOpenS
               </p>
               <Button
                 type="button"
+                variant="outline"
+                size="lg"
+                data-testid="credits-topup-toggle"
+                className="mt-4 w-full"
+                onClick={() => setShowTopup((v) => !v)}
+              >
+                {showTopup ? "Скрыть пакеты кредитов" : "Докупить кредиты"}
+              </Button>
+              {showTopup ? <CreditTopupBlock compact initialCredits={credits} /> : null}
+              <Button
+                type="button"
                 size="lg"
                 data-credits-go
                 data-testid="credits-cta"
-                className="mt-5 w-full"
+                className="mt-2.5 w-full"
                 onClick={() => {
                   onOpenChange(false);
                   onOpenSubscription();
