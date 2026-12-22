@@ -333,6 +333,7 @@ export const en: CabinetDict = {
 
   subStatus: {
     active: (date: string): string => (date ? "Subscription active until " + date : "Subscription active"),
+    activeTier: (tierLabel: string, date: string): string => (date ? tierLabel + " · until " + date : tierLabel),
     none: "Subscription not paid",
     autopilotOn: "Autopilot on",
     autopilotOff: "Autopilot off",
@@ -492,6 +493,9 @@ export const en: CabinetDict = {
       pending: "The new plans aren't on sale yet. Existing subscriptions keep their current terms.",
       backings: "Basic",
       active: "Subscription active",
+      currentPlanBadge: "Your subscription",
+      activeSummaryFull: (credits: number) => `Autopilot · ${credits.toLocaleString("en-US")} credits/mo · all AI tools`,
+      activeSummaryBackings: "Backing videos · Yapping teleprompter · account analysis & OKI",
       existingBilling: "Your current subscription keeps its terms. You can turn off auto-renewal right here - access stays active until the end of the paid period.",
       autoRenewNotice: "The subscription renews automatically once a month - you can turn off auto-renewal anytime right here in Subscription.",
       autoRenewCheckbox: "Auto-renew every month",

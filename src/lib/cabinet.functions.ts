@@ -6,6 +6,7 @@ import { pickPublishAccounts, splitIntoPosts, type SocialAccountItem } from "./s
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasActiveSubscription, isSubscriptionAutoRenewCancelled } from "./subscription";
+import { loadActiveSubscriptionTier } from "./subscription-tier.server";
 import { parsePostingSlots } from "./calendar-slots";
 import { COUNTED_BATCH_STATUSES, DEMO_VIDEOS, needsPayment, remainingDemoVideos, usedVideosFromBatches } from "./demo-limit";
 import { parseCodeWordMode } from "./code-words";
@@ -765,7 +766,10 @@ export async function cabinetStateFor(context: UserScope) {
     const remainingDemo = active ? 0 : remainingDemoVideos(usedDemoVideos);
     const accountsLoaded = await accountsPromise;
     const { addons, socialAccounts, socialAccountsPersistable } = accountsLoaded;
-    const userFeatures = await featuresPromise;
+    const [userFeatures, subscriptionTier] = await Promise.all([
+      featuresPromise,
+      loadActiveSubscriptionTier(context.userId, active),
+    ]);
 
     const queue: CabinetQueue = { queued: 0, processing: 0, ready: 0, failed: 0 };
     for (const b of studioBatches) {
@@ -797,6 +801,7 @@ export async function cabinetStateFor(context: UserScope) {
       /** Конец оплаченного периода (profiles.subscription_expires_at) - только при активной подписке. */
       subscriptionExpiresAt: active ? (profile?.subscription_expires_at ?? null) : null,
       subscriptionAutoRenewCancelled: isSubscriptionAutoRenewCancelled(profile),
+      subscriptionTier,
       calendar,
       /** Три времени публикации по Москве (свои или по умолчанию). */
       postingSlots,
@@ -878,7 +883,7 @@ export async function workshopStateFor(context: UserScope) {
     const regularReadyIds = studioBatches
       .filter((b) => b.status === "ready" && parseCalendarReelKind(b.kind) === "regular")
       .map((b) => b.id);
-    const [usedDemoVideos, readySkipped, workshopWaiting] = await Promise.all([
+    const [usedDemoVideos, readySkipped, workshopWaiting, subscriptionTier] = await Promise.all([
       (async () => {
         if (active) return 0;
         const { data: counted, error } = await db
@@ -910,6 +915,7 @@ export async function workshopStateFor(context: UserScope) {
         }
         return Math.min(count ?? 0, PENDING_MAX);
       })(),
+      loadActiveSubscriptionTier(context.userId, active),
     ]);
     const { data: rewardRow, error: rewardError } = parts.reward;
     const saved = parts.saved.data;
@@ -935,6 +941,7 @@ export async function workshopStateFor(context: UserScope) {
       autopostActive: active,
       subscriptionExpiresAt: active ? (profile?.subscription_expires_at ?? null) : null,
       subscriptionAutoRenewCancelled: isSubscriptionAutoRenewCancelled(profile),
+      subscriptionTier,
       postingSlots: parsePostingSlots(slotError ? null : slotRow?.posting_slots),
       postingSlotsEditable: !slotError,
       approvalPersistable: !approveError,

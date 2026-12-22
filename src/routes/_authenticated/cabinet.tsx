@@ -1,3 +1,4 @@
+import type { SubscriptionTier } from "@/lib/subscription";
 import { createFileRoute } from "@tanstack/react-router";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { lazyNamed } from "@/lib/lazy-named";
@@ -415,6 +416,7 @@ function CabinetPage() {
   const [accountBusy, setAccountBusy] = useState<string | null>(null);
   /** Конец оплаченного тарифа (только у платных) — «Тариф действует до …». */
   const [subscriptionExpiresAt, setSubscriptionExpiresAt] = useState<string | null>(null);
+  const [subscriptionTier, setSubscriptionTier] = useState<SubscriptionTier | null>(null);
   const [subscriptionAutoRenewCancelled, setSubscriptionAutoRenewCancelled] = useState(false);
   /** «Продлить»: платный открыл оплату в блоке тарифа - показываем карточку оплаты. */
   const [renewing, setRenewing] = useState(false);
@@ -607,6 +609,8 @@ function CabinetPage() {
   } | null>(null);
   const ownProductionEntitlement = !viewAsActive && productionEntitlement?.userId === userIdRef.current
     ? productionEntitlement : null;
+  const effectiveSubscriptionTier: SubscriptionTier | null =
+    plan === "active" ? (subscriptionTier ?? ownProductionEntitlement?.verifiedOffer ?? null) : null;
   const yapingAccess = (realPlan === "active" || features.admin) && Boolean(ownProductionEntitlement?.allowed);
   const legacyProductionAccess = hasLegacyProductionAccess({
     activeLegacy: plan === "active" && (viewAsActive
@@ -1702,6 +1706,7 @@ function CabinetPage() {
               setAutopostActive(ws.autopostActive);
               setSubscriptionExpiresAt(ws.subscriptionExpiresAt);
               setSubscriptionAutoRenewCancelled(Boolean(ws.subscriptionAutoRenewCancelled));
+              setSubscriptionTier(ws.subscriptionTier ?? null);
               setPostingSlots(ws.postingSlots);
               setPostingSlotsEditable(ws.postingSlotsEditable);
               setApprovalPersistable(Boolean(ws.approvalPersistable));
@@ -1760,6 +1765,7 @@ function CabinetPage() {
         setSocialAccountsPersistable(Boolean(st.socialAccountsPersistable));
         setSubscriptionExpiresAt(st.subscriptionExpiresAt);
         setSubscriptionAutoRenewCancelled(Boolean(st.subscriptionAutoRenewCancelled));
+        setSubscriptionTier(st.subscriptionTier ?? null);
         setCalendarItems(st.calendar);
         setPostingSlots(st.postingSlots);
         setPostingSlotsEditable(st.postingSlotsEditable);
@@ -2451,6 +2457,7 @@ function CabinetPage() {
                           }}
                           subscription={{
                             plan: plan === "active" ? "active" : "demo",
+                            subscriptionTier: effectiveSubscriptionTier,
                             subscriptionExpiresAt,
                             autoRenewCancelled: subscriptionAutoRenewCancelled,
                             onAutoRenewCancelled: () => setSubscriptionAutoRenewCancelled(true),
@@ -3113,6 +3120,7 @@ function CabinetPage() {
                         {loaded && screen !== "onboard" ? (
                           <SubscriptionStatus
                             active={plan === "active"}
+                            tier={effectiveSubscriptionTier}
                             expiresAt={subscriptionExpiresAt}
                             autopilotOn={menuAutopilotOn}
                             onSubscribe={openSubscription}
@@ -3125,7 +3133,11 @@ function CabinetPage() {
                       ? {
                           okiChatHeader: {
                             subscriptionLabel:
-                              plan === "active" ? t.subStatus.active(formatSubscriptionEnd(subscriptionExpiresAt)) : t.subStatus.none,
+                              plan === "active"
+                                ? effectiveSubscriptionTier
+                                  ? t.subStatus.activeTier(t.subscriptionPage.launch[effectiveSubscriptionTier], formatSubscriptionEnd(subscriptionExpiresAt))
+                                  : t.subStatus.active(formatSubscriptionEnd(subscriptionExpiresAt))
+                                : t.subStatus.none,
                           },
                         }
                       : {
@@ -3134,6 +3146,7 @@ function CabinetPage() {
                               <SubscriptionStatus
                                 compact
                                 active={plan === "active"}
+                                tier={effectiveSubscriptionTier}
                                 expiresAt={subscriptionExpiresAt}
                                 autopilotOn={menuAutopilotOn}
                                 onSubscribe={openSubscription}
@@ -4035,6 +4048,7 @@ function CabinetPage() {
                       }}
                       onSubscription={openSubscription}
                       plan={plan === "active" ? "active" : "demo"}
+                      subscriptionTier={effectiveSubscriptionTier}
                       verifyToken={verifyToken}
                       onSupport={openSupportChat}
                       focus={settingsFocus}

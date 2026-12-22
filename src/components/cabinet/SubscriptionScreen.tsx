@@ -5,6 +5,7 @@ import { OldPriceInline } from "./PriceTag";
 import { useT } from "@/lib/cabinet-i18n";
 import { SUBSCRIPTION_ANCHOR } from "@/lib/profile-sections";
 import type { Plan } from "@/lib/plan";
+import type { SubscriptionTier } from "@/lib/subscription";
 import { useLang } from "@/lib/i18n";
 import {
   FULL_MONTHLY_CREDITS,
@@ -14,6 +15,8 @@ import {
 
 export type SubscriptionScreenProps = {
   plan: Plan;
+  /** Активный уровень подписки («Полный доступ» / «Базовый»). */
+  subscriptionTier?: SubscriptionTier | null | undefined;
   /** Конец оплаченной подписки (только у платных). */
   subscriptionExpiresAt?: string | null;
   /** Автопродление уже отключено, но оплаченный период ещё действует. */
@@ -94,12 +97,30 @@ export function SubscriptionScreen(p: SubscriptionScreenProps) {
       >
         {active && (
           <div className="mb-6 rounded-lg border border-border bg-card p-4 sm:p-5">
-            <div className="flex items-center gap-2 text-[15px] font-semibold">
+            <div className="flex flex-wrap items-center gap-2 text-[15px] font-semibold">
               <CreditCard className="size-4 shrink-0 text-brand" aria-hidden="true" />
-              {c.active}
+              <span>{c.active}</span>
+              {p.subscriptionTier && (
+                <span
+                  data-testid="active-subscription-tier-badge"
+                  className="inline-flex items-center rounded-full border border-border bg-[#2E2E2E] px-2.5 py-0.5 text-xs font-medium text-white"
+                >
+                  {c[p.subscriptionTier]}
+                </span>
+              )}
             </div>
             {p.subscriptionExpiresAt && (
               <SubscriptionUntil expiresAt={p.subscriptionExpiresAt} now={p.now} className="mt-3" />
+            )}
+            {p.subscriptionTier && (
+              <p
+                data-testid="active-subscription-summary"
+                className="mt-2.5 text-sm font-medium text-foreground/90"
+              >
+                {p.subscriptionTier === "full"
+                  ? c.activeSummaryFull(FULL_MONTHLY_CREDITS)
+                  : c.activeSummaryBackings}
+              </p>
             )}
             <p className="mt-3 text-sm text-muted-foreground">{c.existingBilling}</p>
 
@@ -169,7 +190,7 @@ export function SubscriptionScreen(p: SubscriptionScreenProps) {
             )}
           </div>
         )}
-        <LaunchSubscriptions active={active} email={p.email} />
+        <LaunchSubscriptions active={active} email={p.email} subscriptionTier={p.subscriptionTier} />
       </section>
     </div>
   );
@@ -181,7 +202,15 @@ type OffersCatalog = {
   oneTime?: { backings: boolean; full: boolean };
 };
 
-function LaunchSubscriptions({ active, email }: { active: boolean; email: string | null }) {
+function LaunchSubscriptions({
+  active,
+  email,
+  subscriptionTier,
+}: {
+  active: boolean;
+  email: string | null;
+  subscriptionTier?: SubscriptionTier | null | undefined;
+}) {
   const t = useT();
   const { lang } = useLang();
   const c = t.subscriptionPage.launch;
@@ -271,13 +300,21 @@ function LaunchSubscriptions({ active, email }: { active: boolean; email: string
               data-testid={"launch-plan-" + id}
               className={
                 "min-w-0 rounded-xl border bg-card p-4 sm:p-5 " +
-                (id === "backings" ? "border-foreground" : "border-border")
+                ((active && subscriptionTier === id) || (!active && id === "backings") ? "border-foreground" : "border-border")
               }
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <h4 className="text-[16px] font-semibold">{c[id]}</h4>
-                  {id === "backings" && (
+                  {active && subscriptionTier === id && (
+                    <span
+                      data-testid={"launch-plan-current-" + id}
+                      className="inline-flex items-center rounded-full border border-border bg-[#2E2E2E] px-2.5 py-0.5 text-[11px] font-medium text-white"
+                    >
+                      {c.currentPlanBadge}
+                    </span>
+                  )}
+                  {id === "backings" && !(active && subscriptionTier === "backings") && (
                     <span
                       data-testid="best-seller-badge"
                       className="inline-flex items-center rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-foreground"
