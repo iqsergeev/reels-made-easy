@@ -117,6 +117,129 @@ export type TiktokAudioConfiguration = {
   videoOriginalSoundVolume: number;
 };
 
+const MIRROR_HOST_SUFFIXES = [".trygrowig.com", ".xreels.one", ".xreels.fun"];
+const MIRROR_EXACT_HOSTS = new Set(["trygrowig.com", "xreels.one", "xreels.fun"]);
+
+function configuredStorageHosts(): Set<string> {
+  const hosts = new Set<string>();
+  for (const raw of [process.env["SUPABASE_URL"], process.env["VITE_SUPABASE_URL"]]) {
+    if (!raw) continue;
+    try {
+      const h = new URL(raw).hostname.toLowerCase();
+      if (h) hosts.add(h);
+    } catch {
+      // ignore invalid env
+    }
+  }
+  return hosts;
+}
+
+/**
+ * Нужна ли перезаливка медиафайла в CDN Zernio (media.zernio.com / Cloudflare R2).
+ * Серверы Meta (Instagram/Facebook) не могут скачать медиа с российского IP (api.trygrowig.com -> ошибка 2207077).
+ */
+export function shouldMirrorToZernio(url: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
+  const host = parsed.hostname.toLowerCase();
+  if (
+    host === "media.zernio.com" ||
+    host.endsWith(".zernio.com") ||
+    host.endsWith(".r2.cloudflarestorage.com")
+  ) {
+    return false;
+  }
+  if (MIRROR_EXACT_HOSTS.has(host) || MIRROR_HOST_SUFFIXES.some((s) => host.endsWith(s))) {
+    return true;
+  }
+  if (parsed.pathname.startsWith("/storage/v1/object/") && configuredStorageHosts().has(host)) {
+    return true;
+  }
+  return false;
+}
+
+function inferMediaMeta(sourceUrl: string, headerCt: string | null, kind: "video" | "image") {
+  let rawName = "";
+  try {
+    const segs = new URL(sourceUrl).pathname.split("/").filter(Boolean);
+    rawName = segs[segs.length - 1] ?? "";
+  } catch {
+    rawName = "";
+  }
+  const cleanName = rawName.replace(/[^\w.-]/g, "");
+  const fallbackName = kind === "video" ? "reel.mp4" : "image.jpg";
+  const filename = cleanName && cleanName.includes(".") ? cleanName : fallbackName;
+  const lower = filename.toLowerCase();
+  const parsedCt = (headerCt ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
+  let contentType = parsedCt && parsedCt !== "application/octet-stream" ? parsedCt : "";
+  if (!contentType) {
+    if (lower.endsWith(".mp4")) contentType = "video/mp4";
+    else if (lower.endsWith(".mov")) contentType = "video/quicktime";
+    else if (lower.endsWith(".webm")) contentType = "video/webm";
+    else if (lower.endsWith(".png")) contentType = "image/png";
+    else if (lower.endsWith(".webp")) contentType = "image/webp";
+    else if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) contentType = "image/jpeg";
+    else contentType = kind === "video" ? "video/mp4" : "image/jpeg";
+  }
+  return { filename, contentType };
+}
+
+/** Перезаливает медиафайл из нашего хранилища в Zernio R2 CDN (media.zernio.com) через /media/presign. */
+export async function mirrorMediaToZernio(
+  key: string,
+  sourceUrl: string,
+  kind: "video" | "image",
+): Promise<string> {
+  if (!shouldMirrorToZernio(sourceUrl)) return sourceUrl;
+  const mediaRes = await fetch(sourceUrl, { signal: AbortSignal.timeout(60_000) });
+  if (!mediaRes.ok) {
+    throw new Error(`Zernio media mirror: source fetch ${mediaRes.status}`);
+  }
+  const bytes = await mediaRes.arrayBuffer();
+  if (bytes.byteLength === 0) {
+    throw new Error("Zernio media mirror: empty source file");
+  }
+  const { filename, contentType } = inferMediaMeta(
+    sourceUrl,
+    mediaRes.headers.get("content-type"),
+    kind,
+  );
+  const presignRes = await fetch(`${BASE}/media/presign`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      filename,
+      contentType,
+      size: bytes.byteLength,
+    }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  const presignBody = (await presignRes.json().catch(() => ({}))) as Record<string, unknown>;
+  const uploadUrl = typeof presignBody["uploadUrl"] === "string" ? presignBody["uploadUrl"] : "";
+  const publicUrl = typeof presignBody["publicUrl"] === "string" ? presignBody["publicUrl"] : "";
+  if (!presignRes.ok || !uploadUrl || !publicUrl) {
+    throw new Error(`Zernio /media/presign ${presignRes.status}: ${String(presignBody["error"] ?? "")}`);
+  }
+  const putRes = await fetch(uploadUrl, {
+    method: "PUT",
+    headers: { "Content-Type": contentType },
+    body: bytes,
+    signal: AbortSignal.timeout(120_000),
+  });
+  if (!putRes.ok) {
+    throw new Error(`Zernio media upload PUT ${putRes.status}`);
+  }
+  return publicUrl;
+}
+
 export async function createVideoPost(
   key: string,
   p: {
@@ -138,6 +261,10 @@ export async function createVideoPost(
   },
 ): Promise<ZernioCreatedPost> {
   if (!p.accounts.length) throw new Error("Zernio: no accounts");
+  const [videoUrl, coverUrl] = await Promise.all([
+    mirrorMediaToZernio(key, p.videoUrl, "video"),
+    p.coverUrl ? mirrorMediaToZernio(key, p.coverUrl, "image") : Promise.resolve(undefined),
+  ]);
   // 201 - все сети приняты, 207 - часть сетей не ушла: разбор по platforms[], без общего throw.
   const res = await fetch(`${BASE}/posts`, {
     method: "POST",
@@ -152,25 +279,25 @@ export async function createVideoPost(
       mediaItems: [
         {
           type: "video",
-          url: p.videoUrl,
-          ...(p.coverUrl ? { thumbnail: p.coverUrl, instagramThumbnail: p.coverUrl } : {}),
+          url: videoUrl,
+          ...(coverUrl ? { thumbnail: coverUrl, instagramThumbnail: coverUrl } : {}),
         },
       ],
       platforms: p.accounts.map((account) => ({
         platform: account.platform,
         accountId: account.id,
         ...(account.platform === "instagram" &&
-        (p.instagramAudio || p.instagramTrial || p.instagramShareToFeed === false || p.coverUrl)
+        (p.instagramAudio || p.instagramTrial || p.instagramShareToFeed === false || coverUrl)
           ? {
               platformSpecificData: {
                 ...(p.instagramAudio ? { audioConfiguration: p.instagramAudio } : {}),
                 ...(p.instagramShareToFeed === false ? { shareToFeed: false } : {}),
                 ...(p.instagramTrial ? { trialParams: { graduationStrategy: p.instagramTrial.graduationStrategy } } : {}),
-                ...(p.coverUrl ? { instagramThumbnail: p.coverUrl } : {}),
+                ...(coverUrl ? { instagramThumbnail: coverUrl } : {}),
               },
             }
           : {}),
-        ...(account.platform === "tiktok" && (p.tiktokAudio || p.coverUrl)
+        ...(account.platform === "tiktok" && (p.tiktokAudio || coverUrl)
           ? {
               platformSpecificData: {
                 ...(p.tiktokAudio
@@ -184,7 +311,7 @@ export async function createVideoPost(
                       },
                     }
                   : {}),
-                ...(p.coverUrl ? { videoCoverImageUrl: p.coverUrl } : {}),
+                ...(coverUrl ? { videoCoverImageUrl: coverUrl } : {}),
               },
             }
           : {}),
@@ -233,6 +360,7 @@ export async function createCarouselPost(
 ): Promise<ZernioCreatedPost> {
   if (!p.accounts.length) throw new Error("Zernio: no accounts");
   const urls = validateCarouselMediaUrls(p.imageUrls);
+  const mirroredUrls = await Promise.all(urls.map((url) => mirrorMediaToZernio(key, url, "image")));
   const res = await fetch(`${BASE}/posts`, {
     method: "POST",
     headers: {
@@ -242,7 +370,7 @@ export async function createCarouselPost(
     },
     body: JSON.stringify({
       content: humanizeCaption(p.caption),
-      mediaItems: urls.map((url) => ({ type: "image", url })),
+      mediaItems: mirroredUrls.map((url) => ({ type: "image", url })),
       platforms: p.accounts.map((account) => ({
         platform: account.platform,
         accountId: account.id,
