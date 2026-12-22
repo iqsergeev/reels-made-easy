@@ -1,6 +1,28 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Coins, Settings2, Film, Image as ImageIcon, ImagePlus, Loader2, Mic, Plus, Search, Sparkles, Upload, UserRound, Volume2, VolumeX, X } from "lucide-react";
+import {
+  ArrowUp,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  Coins,
+  Settings2,
+  Film,
+  Image as ImageIcon,
+  ImagePlus,
+  Loader2,
+  Mic,
+  Plus,
+  Search,
+  Sparkles,
+  Upload,
+  UserRound,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -31,8 +53,23 @@ import { uploadChatAttachment, storageRef } from "@/lib/chat-attachments";
 import { isAudioAttachmentFile } from "@/lib/audio-refs";
 import { uploadAudioAttachment } from "@/lib/audio-upload-client";
 import { createGeneration, type AudioRefItem, type GeneratedItem } from "@/lib/content.functions";
+import { listImageReferences, type ImageRefItem } from "@/lib/image-refs.functions";
+import { parseDoc, type CarouselDoc } from "@/lib/carousel";
+import { SlideCanvas } from "./CarouselParts";
+
 import { updateLiveCredits } from "@/lib/oki-chat-activity";
 import { writeContentPrompt } from "@/lib/content-prompt.functions";
+
+/** Элемент галереи референсов: refUri - стабильный адрес, который уходит в слот (если отличается от url миниатюры). */
+type GalleryPickItem = GeneratedItem & {
+  refUri?: string;
+  carouselDoc?: CarouselDoc;
+  slideIndex?: number;
+};
+
+function galleryRefOf(it: GalleryPickItem): string | null {
+  return it.refUri ?? it.url;
+}
 
 const BANNER_KEY = "xreels:content-oki-banner-hidden";
 
@@ -45,7 +82,11 @@ const BANNER_KEY = "xreels:content-oki-banner-hidden";
 const MOBILE_FOCUS_QUERY = "(max-width: 1023px), (pointer: coarse)";
 
 function isMobileFocus(): boolean {
-  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(MOBILE_FOCUS_QUERY).matches;
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia(MOBILE_FOCUS_QUERY).matches
+  );
 }
 
 function noMobileAutoFocus(e: Event) {
@@ -79,9 +120,36 @@ type SlotRef = { id: string; name: string; ref: string; previewUrl?: string | un
 type RefsMap = Partial<Record<ContentSlot, SlotRef[]>>;
 type AtMentionState = { start: number; end: number; query: string };
 type AtRefOption =
-  | { kind: "attached"; id: string; slot: ContentSlot; mediaKind: "image" | "video" | "audio"; title: string; subtitle: string; token: string; previewUrl?: string | undefined }
-  | { kind: "gallery"; id: string; item: GeneratedItem; mediaKind: "image" | "video"; title: string; subtitle: string; token: string; previewUrl?: string | undefined }
-  | { kind: "audioRef"; id: string; item: AudioRefItem; mediaKind: "audio"; title: string; subtitle: string; token: string; previewUrl?: undefined }
+  | {
+      kind: "attached";
+      id: string;
+      slot: ContentSlot;
+      mediaKind: "image" | "video" | "audio";
+      title: string;
+      subtitle: string;
+      token: string;
+      previewUrl?: string | undefined;
+    }
+  | {
+      kind: "gallery";
+      id: string;
+      item: GalleryPickItem;
+      mediaKind: "image" | "video";
+      title: string;
+      subtitle: string;
+      token: string;
+      previewUrl?: string | undefined;
+    }
+  | {
+      kind: "audioRef";
+      id: string;
+      item: AudioRefItem;
+      mediaKind: "audio";
+      title: string;
+      subtitle: string;
+      token: string;
+      previewUrl?: undefined;
+    }
   | { kind: "upload"; id: "upload"; title: string };
 
 let refItemSeq = 0;
@@ -103,14 +171,16 @@ function maxSlotItems(model: ContentModel, slot: ContentSlot): number {
   if (slot === "refs") return model.id === "nano-banana-pro" ? 8 : 10;
   if (slot === "imageRefs") {
     if (model.id === "google-omni-flash") return 6;
-    if (model.id === "seedance-2-fast" || model.id === "seedance-2" || model.id === "seedance-2-5") return 9;
+    if (model.id === "seedance-2-fast" || model.id === "seedance-2" || model.id === "seedance-2-5")
+      return 9;
     return 10;
   }
   return 1;
 }
 
 function reorderList<T>(list: readonly T[], from: number, to: number): T[] {
-  if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return [...list];
+  if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length)
+    return [...list];
   const next = [...list];
   const [moved] = next.splice(from, 1);
   if (moved !== undefined) next.splice(to, 0, moved);
@@ -137,7 +207,12 @@ function tokenPrefix(kind: "image" | "video" | "audio"): string {
   return kind === "video" ? "@Video" : kind === "audio" ? "@Audio" : "@Image";
 }
 
-function tokenForItem(slots: readonly ContentSlot[], refs: RefsMap, targetSlot: ContentSlot, targetIndex: number): string {
+function tokenForItem(
+  slots: readonly ContentSlot[],
+  refs: RefsMap,
+  targetSlot: ContentSlot,
+  targetIndex: number,
+): string {
   const kind = slotMediaKind(targetSlot);
   let idx = 0;
   for (const s of slots) {
@@ -151,15 +226,25 @@ function tokenForItem(slots: readonly ContentSlot[], refs: RefsMap, targetSlot: 
   return `${tokenPrefix(kind)}${Math.max(1, idx + 1)}`;
 }
 
-function candidateSlotsForKind(model: ContentModel, kind: "image" | "video" | "audio"): ContentSlot[] {
+function candidateSlotsForKind(
+  model: ContentModel,
+  kind: "image" | "video" | "audio",
+): ContentSlot[] {
   if (kind === "video") return model.slots.includes("videoRefs") ? ["videoRefs"] : [];
-  if (kind === "audio") return (["audioRefs", "speech"] as ContentSlot[]).filter((s) => model.slots.includes(s));
+  if (kind === "audio")
+    return (["audioRefs", "speech"] as ContentSlot[]).filter((s) => model.slots.includes(s));
   if (model.group === "image") return model.slots.includes("refs") ? ["refs"] : [];
   if (model.group === "avatar") return model.slots.includes("speaker") ? ["speaker"] : [];
-  return (["firstFrame", "imageRefs", "lastFrame"] as ContentSlot[]).filter((s) => model.slots.includes(s));
+  return (["firstFrame", "imageRefs", "lastFrame"] as ContentSlot[]).filter((s) =>
+    model.slots.includes(s),
+  );
 }
 
-function freeSlotForKind(model: ContentModel, refs: RefsMap, kind: "image" | "video" | "audio"): ContentSlot | null {
+function freeSlotForKind(
+  model: ContentModel,
+  refs: RefsMap,
+  kind: "image" | "video" | "audio",
+): ContentSlot | null {
   const candidates = candidateSlotsForKind(model, kind);
   return candidates.find((s) => (refs[s]?.length ?? 0) < maxSlotItems(model, s)) ?? null;
 }
@@ -174,14 +259,29 @@ function createPreviewUrl(file: File): string | undefined {
   }
 }
 export type IncomingContentPrompt = { seq: number; item: GeneratedItem };
-export type IncomingContentRef = { seq: number; kind: "image" | "video"; name: string; ref: string };
+export type IncomingContentRef = {
+  seq: number;
+  kind: "image" | "video";
+  name: string;
+  ref: string;
+};
 const AVATAR_QUALITIES = ["720p", "1080p"] as const;
 const PICK_ASPECTS = ["all", "9:16", "16:9", "1:1", "4:5"] as const;
 
 const chipClass =
   "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border bg-background px-3 text-[13px] font-semibold text-foreground transition-colors hover:border-foreground/40";
 
-function Option({ active, onClick, title, hint }: { active: boolean; onClick: () => void; title: string; hint?: string | undefined }) {
+function Option({
+  active,
+  onClick,
+  title,
+  hint,
+}: {
+  active: boolean;
+  onClick: () => void;
+  title: string;
+  hint?: string | undefined;
+}) {
   return (
     <button
       type="button"
@@ -200,7 +300,15 @@ function Option({ active, onClick, title, hint }: { active: boolean; onClick: ()
   );
 }
 
-function Chip({ label, aria, children }: { label: string; aria: string; children: React.ReactNode }) {
+function Chip({
+  label,
+  aria,
+  children,
+}: {
+  label: string;
+  aria: string;
+  children: React.ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -216,8 +324,9 @@ function Chip({ label, aria, children }: { label: string; aria: string; children
         onOpenAutoFocus={noMobileAutoFocus}
         onCloseAutoFocus={noMobileAutoFocus}
         onClick={(e) => {
-        if ((e.target as HTMLElement).closest("[data-close-chip]")) setOpen(false);
-      }}>
+          if ((e.target as HTMLElement).closest("[data-close-chip]")) setOpen(false);
+        }}
+      >
         {children}
       </PopoverContent>
     </Popover>
@@ -265,21 +374,27 @@ export function ContentGenerationPanel({
   const [prompt, setPrompt] = useState("");
   const [launching, setLaunching] = useState(false);
   const launchTimerRef = useRef<number | null>(null);
-  useEffect(() => () => {
-    if (launchTimerRef.current !== null) window.clearTimeout(launchTimerRef.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (launchTimerRef.current !== null) window.clearTimeout(launchTimerRef.current);
+    },
+    [],
+  );
   const [refs, setRefs] = useState<RefsMap>({});
   const [dragRef, setDragRef] = useState<{ slot: ContentSlot; index: number } | null>(null);
   const [dragOverRef, setDragOverRef] = useState<{ slot: ContentSlot; index: number } | null>(null);
   const [fileDragOver, setFileDragOver] = useState(false);
   const fileDragDepthRef = useRef(0);
   const objectUrlsRef = useRef<string[]>([]);
-  useEffect(() => () => {
-    if (typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
-      for (const u of objectUrlsRef.current) URL.revokeObjectURL(u);
-    }
-    objectUrlsRef.current = [];
-  }, []);
+  useEffect(
+    () => () => {
+      if (typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+        for (const u of objectUrlsRef.current) URL.revokeObjectURL(u);
+      }
+      objectUrlsRef.current = [];
+    },
+    [],
+  );
   const [slotOpen, setSlotOpen] = useState<ContentSlot | null>(null);
   const [pickOpen, setPickOpen] = useState(false);
   const [pickFilter, setPickFilter] = useState<"all" | "images" | "videos" | "carousels">("all");
@@ -290,7 +405,9 @@ export function ContentGenerationPanel({
     if (okiBusy) return;
     setOkiBusy(true);
     try {
-      const res = await writeContentPrompt({ data: { model: model.id, draft: prompt, aspect: settings.aspect } });
+      const res = await writeContentPrompt({
+        data: { model: model.id, draft: prompt, aspect: settings.aspect },
+      });
       if (res.ok) setPrompt(res.prompt);
       else toast.error(res.error === "subscription" ? c.needSubscription : c.okiPromptError);
     } catch {
@@ -325,19 +442,32 @@ export function ContentGenerationPanel({
 
   const cost = estimateCost(model, settings);
   const models = useMemo(
-    () => filterModels(modelQuery, modelTab, (id) => c.modelDesc[id] ?? "", groups).filter((m) => !m.later),
+    () =>
+      filterModels(modelQuery, modelTab, (id) => c.modelDesc[id] ?? "", groups).filter(
+        (m) => !m.later,
+      ),
     [modelQuery, modelTab, c.modelDesc, groups],
   );
-  const placeholder = model.group === "image" ? c.placeholderImage : model.group === "video" ? c.placeholderVideo : c.placeholderAvatar;
+  const placeholder =
+    model.group === "image"
+      ? c.placeholderImage
+      : model.group === "video"
+        ? c.placeholderVideo
+        : c.placeholderAvatar;
   const promptLen = prompt.trim().length;
   const promptMax = model.promptMaxChars;
   const promptTooLong = promptLen > promptMax;
-  const avatarMissingRefs = model.group === "avatar" && (!(refs.speaker?.length) || !(refs.speech?.length));
+  const avatarMissingRefs =
+    model.group === "avatar" && (!refs.speaker?.length || !refs.speech?.length);
   const canGenerate = promptLen > 0 && !promptTooLong && !model.later && !avatarMissingRefs;
   const isBuiltInSound = Boolean(model.builtInSound);
   const frameRefConflict = hasFrameRefConflict(model, refs);
 
-  const addRefsToSlot = (slot: ContentSlot, entries: SlotRef[], targetModel: ContentModel = model) => {
+  const addRefsToSlot = (
+    slot: ContentSlot,
+    entries: SlotRef[],
+    targetModel: ContentModel = model,
+  ) => {
     if (!entries.length) return;
     const max = maxSlotItems(targetModel, slot);
     setRefs((r) => {
@@ -382,12 +512,23 @@ export function ContentGenerationPanel({
       if (model.slots.includes("videoRefs")) {
         setRefs((r) => ({ ...r, videoRefs: [entry] }));
       } else if (groups.includes("video")) {
-        const target = CONTENT_MODELS.find((m) => m.group === "video" && !m.later && m.slots.includes("videoRefs") && m.id === "seedance-2-fast")
-          ?? CONTENT_MODELS.find((m) => m.group === "video" && !m.later && m.slots.includes("videoRefs"));
+        const target =
+          CONTENT_MODELS.find(
+            (m) =>
+              m.group === "video" &&
+              !m.later &&
+              m.slots.includes("videoRefs") &&
+              m.id === "seedance-2-fast",
+          ) ??
+          CONTENT_MODELS.find(
+            (m) => m.group === "video" && !m.later && m.slots.includes("videoRefs"),
+          );
         if (target) {
           setModelId(target.id);
           setModelTab("video");
-          setSettings((s) => (model.group === target.group ? adaptSettings(s, target) : defaultSettings(target)));
+          setSettings((s) =>
+            model.group === target.group ? adaptSettings(s, target) : defaultSettings(target),
+          );
           setRefs((r) => ({
             ...Object.fromEntries(
               Object.entries(r)
@@ -404,7 +545,7 @@ export function ContentGenerationPanel({
           ? "refs"
           : model.group === "avatar"
             ? "speaker"
-            : !(refs.firstFrame?.length) && model.slots.includes("firstFrame")
+            : !refs.firstFrame?.length && model.slots.includes("firstFrame")
               ? "firstFrame"
               : model.slots.includes("imageRefs")
                 ? "imageRefs"
@@ -435,7 +576,8 @@ export function ContentGenerationPanel({
       if (next.group === "image") {
         if (typeof p["size"] === "string") patch.size = p["size"];
         if (typeof p["count"] === "number") patch.count = p["count"];
-        if (typeof p["quality"] === "string") patch.quality = p["quality"] as GenerationSettings["quality"];
+        if (typeof p["quality"] === "string")
+          patch.quality = p["quality"] as GenerationSettings["quality"];
       } else {
         if (typeof p["duration"] === "number") patch.duration = p["duration"];
         if (typeof p["quality"] === "string") patch.videoQuality = p["quality"];
@@ -447,9 +589,13 @@ export function ContentGenerationPanel({
         if (!k.startsWith("ref_")) continue;
         const slot = k.slice(4) as ContentSlot;
         if (!next.slots.includes(slot)) continue;
-        const list = (Array.isArray(v) ? v : [v]).filter((x): x is string => typeof x === "string" && x.length > 0);
+        const list = (Array.isArray(v) ? v : [v]).filter(
+          (x): x is string => typeof x === "string" && x.length > 0,
+        );
         if (!list.length) continue;
-        nextRefs[slot] = list.slice(0, maxSlotItems(next, slot)).map((ref, i) => makeSlotRef(String(i + 1), ref));
+        nextRefs[slot] = list
+          .slice(0, maxSlotItems(next, slot))
+          .map((ref, i) => makeSlotRef(String(i + 1), ref));
       }
       setRefs(nextRefs);
     }
@@ -470,7 +616,9 @@ export function ContentGenerationPanel({
   const pickModel = (id: string) => {
     const next = contentModel(id);
     setModelId(next.id);
-    setSettings((s) => (model.group === next.group ? adaptSettings(s, next) : defaultSettings(next)));
+    setSettings((s) =>
+      model.group === next.group ? adaptSettings(s, next) : defaultSettings(next),
+    );
     setRefs((r) =>
       Object.fromEntries(
         Object.entries(r)
@@ -493,7 +641,10 @@ export function ContentGenerationPanel({
     }
   };
 
-  const uploadFilesInOrder = async (files: File[], targetSlot?: ContentSlot): Promise<{ uploaded: SlotRef[]; failed: number }> => {
+  const uploadFilesInOrder = async (
+    files: File[],
+    targetSlot?: ContentSlot,
+  ): Promise<{ uploaded: SlotRef[]; failed: number }> => {
     const results = await Promise.all(
       files.map(async (file) => {
         try {
@@ -519,7 +670,10 @@ export function ContentGenerationPanel({
     return { uploaded, failed };
   };
 
-  const onFiles = async (fileList: FileList | File[] | null | undefined, explicitSlot?: ContentSlot) => {
+  const onFiles = async (
+    fileList: FileList | File[] | null | undefined,
+    explicitSlot?: ContentSlot,
+  ) => {
     const files = Array.from(fileList ?? []);
     const slot = explicitSlot ?? slotOpen;
     if (!files.length || !slot) return;
@@ -553,22 +707,30 @@ export function ContentGenerationPanel({
     const files = Array.from(fileList ?? []);
     if (!files.length) return;
     const audioFiles = files.filter((f) => isAudioAttachmentFile(f));
-    const videoFiles = files.filter((f) => !isAudioAttachmentFile(f) && f.type.startsWith("video/"));
-    const imageFiles = files.filter((f) => !isAudioAttachmentFile(f) && (f.type.startsWith("image/") || !f.type));
+    const videoFiles = files.filter(
+      (f) => !isAudioAttachmentFile(f) && f.type.startsWith("video/"),
+    );
+    const imageFiles = files.filter(
+      (f) => !isAudioAttachmentFile(f) && (f.type.startsWith("image/") || !f.type),
+    );
 
     if (imageFiles.length) {
       const multiSlot: ContentSlot | null = model.slots.includes("refs")
         ? "refs"
         : model.slots.includes("imageRefs")
           ? "imageRefs"
-          : freeSlotForKind(model, refs, "image") ?? candidateSlotsForKind(model, "image")[0] ?? null;
+          : (freeSlotForKind(model, refs, "image") ??
+            candidateSlotsForKind(model, "image")[0] ??
+            null);
       if (multiSlot) await onFiles(imageFiles, multiSlot);
       else toast.error(c.atRefLimitReached);
     } else if (videoFiles.length) {
-      const vSlot = freeSlotForKind(model, refs, "video") ?? candidateSlotsForKind(model, "video")[0] ?? null;
+      const vSlot =
+        freeSlotForKind(model, refs, "video") ?? candidateSlotsForKind(model, "video")[0] ?? null;
       if (vSlot) await onFiles(videoFiles.slice(0, 1), vSlot);
     } else if (audioFiles.length) {
-      const aSlot = freeSlotForKind(model, refs, "audio") ?? candidateSlotsForKind(model, "audio")[0] ?? null;
+      const aSlot =
+        freeSlotForKind(model, refs, "audio") ?? candidateSlotsForKind(model, "audio")[0] ?? null;
       if (aSlot) await onFiles(audioFiles.slice(0, 1), aSlot);
     }
   };
@@ -585,15 +747,25 @@ export function ContentGenerationPanel({
     try {
       const params: Record<string, string | number | boolean | string[]> =
         model.group === "image"
-          ? { size: settings.size, count: settings.count, ...(model.quality ? { quality: settings.quality } : {}) }
+          ? {
+              size: settings.size,
+              count: settings.count,
+              ...(model.quality ? { quality: settings.quality } : {}),
+            }
           : model.group === "avatar"
             ? { quality: settings.videoQuality }
-            : { duration: settings.duration, quality: settings.videoQuality, sound: isBuiltInSound || Boolean(refs.audioRefs?.length) ? true : settings.sound };
+            : {
+                duration: settings.duration,
+                quality: settings.videoQuality,
+                sound: isBuiltInSound || Boolean(refs.audioRefs?.length) ? true : settings.sound,
+              };
       for (const [slot, list] of Object.entries(refs)) {
         if (!list?.length) continue;
         params[`ref_${slot}`] = list.length === 1 ? list[0]!.ref : list.map((item) => item.ref);
       }
-      const res = await createGeneration({ data: { model: model.id, prompt: submittedPrompt, aspect: settings.aspect, params } });
+      const res = await createGeneration({
+        data: { model: model.id, prompt: submittedPrompt, aspect: settings.aspect, params },
+      });
       if (!res.ok) {
         const msg =
           res.error === "later"
@@ -604,13 +776,15 @@ export function ContentGenerationPanel({
                 ? c.insufficientCredits
                 : res.error === "limit"
                   ? c.dailyLimit
-                : res.error === "prompt_too_long"
-                  ? c.promptTooLong((res as { maxChars?: number }).maxChars ?? promptMax)
-                : res.error === "refs"
-                  ? c.needAvatarFiles
-                  : res.error === "unavailable" || res.error === "not_configured" || res.error === "busy"
-                    ? c.unavailable
-                    : c.error;
+                  : res.error === "prompt_too_long"
+                    ? c.promptTooLong((res as { maxChars?: number }).maxChars ?? promptMax)
+                    : res.error === "refs"
+                      ? c.needAvatarFiles
+                      : res.error === "unavailable" ||
+                          res.error === "not_configured" ||
+                          res.error === "busy"
+                        ? c.unavailable
+                        : c.error;
         toast.error(msg);
         return;
       }
@@ -631,14 +805,78 @@ export function ContentGenerationPanel({
   };
 
   const slotIcon = (s: ContentSlot) =>
-    s === "audioRefs" || s === "speech" ? Mic : s === "videoRefs" ? Film : s === "speaker" ? UserRound : ImagePlus;
+    s === "audioRefs" || s === "speech"
+      ? Mic
+      : s === "videoRefs"
+        ? Film
+        : s === "speaker"
+          ? UserRound
+          : ImagePlus;
 
-  const groupIcon = (g: ContentModelGroup) => (g === "image" ? ImageIcon : g === "video" ? Film : UserRound);
+  const groupIcon = (g: ContentModelGroup) =>
+    g === "image" ? ImageIcon : g === "video" ? Film : UserRound;
   const ModelIcon = groupIcon(model.group);
 
   const isAudioSlot = slotOpen === "audioRefs" || slotOpen === "speech";
   const isVideoSlot = slotOpen === "videoRefs";
-  const allGallery = galleryItems ?? galleryImages;
+  // Ранее загруженные пользователем картинки (референсы и вложения) - тоже часть «твоего контента» для выбора референса.
+  const [uploadedImages, setUploadedImages] = useState<ImageRefItem[]>([]);
+  useEffect(() => {
+    if (typeof listImageReferences !== "function") return;
+    let alive = true;
+    listImageReferences()
+      .then((res) => {
+        if (alive && res?.ok) setUploadedImages(res.items);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+  // Слайды каруселей рисуются на клиенте и не имеют готового файла: рендерим JPEG при выборе и загружаем как вложение.
+  const carouselSlideRefs = useRef(new Map<string, Promise<string | null>>());
+  const [carouselThumbs, setCarouselThumbs] = useState<Record<string, string>>({});
+
+  const allGallery = useMemo<GalleryPickItem[]>(() => {
+    const base = galleryItems ?? galleryImages;
+    const out: GalleryPickItem[] = [];
+    for (const it of base) {
+      if (it.kind === "carousel" && !it.url) {
+        const doc = parseDoc(it.params["carousel"]);
+        if (!doc || it.status === "failed") continue;
+        doc.slides.forEach((_, i) => {
+          out.push({
+            ...it,
+            id: `${it.id}-slide-${i}`,
+            url: null,
+            carouselDoc: doc,
+            slideIndex: i,
+          });
+        });
+        continue;
+      }
+      out.push(it);
+    }
+    const known = new Set(out.map((it) => it.url).filter(Boolean));
+    for (const up of uploadedImages) {
+      if (known.has(up.url)) continue;
+      out.push({
+        id: `upload-${up.id}`,
+        kind: "image",
+        model: "upload",
+        prompt: up.name,
+        params: {},
+        status: "ready",
+        url: up.url,
+        refUri: up.ref,
+        live: false,
+        aspect: null,
+        hidden: false,
+        createdAt: up.createdAt,
+      });
+    }
+    return out;
+  }, [galleryItems, galleryImages, uploadedImages]);
   const atAcceptImage = candidateSlotsForKind(model, "image").length > 0;
   const atAcceptVideo = candidateSlotsForKind(model, "video").length > 0;
   const atAcceptAudio = candidateSlotsForKind(model, "audio").length > 0;
@@ -656,7 +894,13 @@ export function ContentGenerationPanel({
       list.forEach((v, idx) => {
         attachedUrls.add(v.ref);
         const token = tokenForItem(model.slots, refs, s, idx);
-        if (q && !v.name.toLowerCase().includes(q) && !token.toLowerCase().includes(q) && !subtitle.toLowerCase().includes(q)) return;
+        if (
+          q &&
+          !v.name.toLowerCase().includes(q) &&
+          !token.toLowerCase().includes(q) &&
+          !subtitle.toLowerCase().includes(q)
+        )
+          return;
         out.push({
           kind: "attached",
           id: !isMultiImageSlot(s) && idx === 0 ? `attached-${s}` : `attached-${s}-${idx}`,
@@ -673,13 +917,15 @@ export function ContentGenerationPanel({
     let galleryCount = 0;
     for (const it of allGallery) {
       if (galleryCount >= 12) break;
-      if (!it.url || it.status === "failed") continue;
+      if ((!it.url && !it.carouselDoc) || it.status === "failed") continue;
       const isVid = it.kind === "video" || it.kind === "avatar";
       const isImg = it.kind === "image";
       if (!isImg && !isVid) continue;
       if (isImg && !atAcceptImage) continue;
       if (isVid && !atAcceptVideo) continue;
-      if (attachedUrls.has(it.url)) continue;
+      const itRef = galleryRefOf(it);
+      if (!itRef && !it.carouselDoc) continue;
+      if ((itRef && attachedUrls.has(itRef)) || (it.url && attachedUrls.has(it.url))) continue;
       const mediaKind: "image" | "video" = isVid ? "video" : "image";
       const title = it.prompt.trim().slice(0, 60) || (isVid ? c.typeVideo : c.typeImage);
       const subtitle = isVid ? c.typeVideo : c.typeImage;
@@ -687,11 +933,24 @@ export function ContentGenerationPanel({
       const token = nextSlot
         ? (() => {
             const cur = refs[nextSlot] ?? [];
-            const nextList = isMultiImageSlot(nextSlot) ? [...cur, makeSlotRef(title, it.url)] : [makeSlotRef(title, it.url)];
-            return tokenForItem(model.slots, { ...refs, [nextSlot]: nextList }, nextSlot, nextList.length - 1);
+            const nextList = isMultiImageSlot(nextSlot)
+              ? [...cur, makeSlotRef(title, itRef ?? it.url ?? "")]
+              : [makeSlotRef(title, itRef ?? it.url ?? "")];
+            return tokenForItem(
+              model.slots,
+              { ...refs, [nextSlot]: nextList },
+              nextSlot,
+              nextList.length - 1,
+            );
           })()
         : `${tokenPrefix(mediaKind)}1`;
-      if (q && !title.toLowerCase().includes(q) && !subtitle.toLowerCase().includes(q) && !token.toLowerCase().includes(q)) continue;
+      if (
+        q &&
+        !title.toLowerCase().includes(q) &&
+        !subtitle.toLowerCase().includes(q) &&
+        !token.toLowerCase().includes(q)
+      )
+        continue;
       out.push({
         kind: "gallery",
         id: `gallery-${it.id}`,
@@ -700,7 +959,7 @@ export function ContentGenerationPanel({
         title,
         subtitle,
         token,
-        previewUrl: it.posterUrl || (isImg ? it.url : undefined),
+        previewUrl: it.posterUrl || (isImg ? it.url : undefined) || carouselThumbs[it.id],
       });
       galleryCount += 1;
     }
@@ -716,10 +975,21 @@ export function ContentGenerationPanel({
         const token = nextSlot
           ? (() => {
               const nextList = [makeSlotRef(title, ar.ref)];
-              return tokenForItem(model.slots, { ...refs, [nextSlot]: nextList }, nextSlot, nextList.length - 1);
+              return tokenForItem(
+                model.slots,
+                { ...refs, [nextSlot]: nextList },
+                nextSlot,
+                nextList.length - 1,
+              );
             })()
           : `${tokenPrefix("audio")}1`;
-        if (q && !title.toLowerCase().includes(q) && !subtitle.toLowerCase().includes(q) && !token.toLowerCase().includes(q)) continue;
+        if (
+          q &&
+          !title.toLowerCase().includes(q) &&
+          !subtitle.toLowerCase().includes(q) &&
+          !token.toLowerCase().includes(q)
+        )
+          continue;
         out.push({
           kind: "audioRef",
           id: `audio-${ar.id}`,
@@ -735,7 +1005,22 @@ export function ContentGenerationPanel({
 
     out.push({ kind: "upload", id: "upload", title: c.atRefUpload });
     return out;
-  }, [atMention, model, refs, allGallery, audioRefs, atAcceptImage, atAcceptVideo, atAcceptAudio, c.slots, c.typeImage, c.typeVideo, c.typeAudio, c.atRefUpload]);
+  }, [
+    atMention,
+    model,
+    refs,
+    allGallery,
+    carouselThumbs,
+    audioRefs,
+    atAcceptImage,
+    atAcceptVideo,
+    atAcceptAudio,
+    c.slots,
+    c.typeImage,
+    c.typeVideo,
+    c.typeAudio,
+    c.atRefUpload,
+  ]);
 
   useEffect(() => {
     setAtIndex(0);
@@ -770,7 +1055,33 @@ export function ContentGenerationPanel({
     });
   };
 
-  const selectAtOption = (opt: AtRefOption) => {
+  /** JPEG слайда карусели -> загрузка как вложение -> storage:// адрес для слота (с кешем на элемент). */
+  const carouselSlideRef = (it: GalleryPickItem): Promise<string | null> => {
+    const cached = carouselSlideRefs.current.get(it.id);
+    if (cached) return cached;
+    const job = (async () => {
+      if (!it.carouselDoc) return null;
+      try {
+        const { renderSlideJpeg } = await import("@/lib/carousel-render");
+        const bytes = await renderSlideJpeg(it.carouselDoc, it.slideIndex ?? 0);
+        const file = new File([bytes as BlobPart], `carousel-${(it.slideIndex ?? 0) + 1}.jpg`, {
+          type: "image/jpeg",
+        });
+        const { path, url } = await uploadChatAttachment(file);
+        if (url) setCarouselThumbs((m) => ({ ...m, [it.id]: url }));
+        return storageRef(path);
+      } catch {
+        return null;
+      }
+    })();
+    carouselSlideRefs.current.set(it.id, job);
+    void job.then((v) => {
+      if (!v) carouselSlideRefs.current.delete(it.id);
+    });
+    return job;
+  };
+
+  const selectAtOption = async (opt: AtRefOption) => {
     if (!atMention) return;
     const { start, end } = atMention;
     if (opt.kind === "upload") {
@@ -784,7 +1095,20 @@ export function ContentGenerationPanel({
       setAtMention(null);
       return;
     }
-    const url = opt.kind === "audioRef" ? opt.item.ref : opt.item.url;
+    let url: string | null =
+      opt.kind === "audioRef"
+        ? opt.item.ref
+        : opt.kind === "gallery"
+          ? galleryRefOf(opt.item)
+          : null;
+    if (!url && opt.kind === "gallery" && opt.item.carouselDoc) {
+      url = await carouselSlideRef(opt.item);
+      if (!url) {
+        toast.error(c.error);
+        setAtMention(null);
+        return;
+      }
+    }
     if (!url) {
       setAtMention(null);
       return;
@@ -832,7 +1156,10 @@ export function ContentGenerationPanel({
             : null
         : null;
     const targetSlot =
-      multiImageTarget ?? freeSlotForKind(model, refs, mediaKind) ?? candidateSlotsForKind(model, mediaKind)[0] ?? model.slots[0];
+      multiImageTarget ??
+      freeSlotForKind(model, refs, mediaKind) ??
+      candidateSlotsForKind(model, mediaKind)[0] ??
+      model.slots[0];
     if (!targetSlot) {
       toast.error(c.atRefLimitReached);
       if (atFileRef.current) atFileRef.current.value = "";
@@ -857,7 +1184,9 @@ export function ContentGenerationPanel({
         const nextRefs: RefsMap = { ...refs, [targetSlot]: nextList };
         setRefs(nextRefs);
         const startIdx = multi ? existing.length : 0;
-        const tokens = uploaded.map((_, i) => tokenForItem(model.slots, nextRefs, targetSlot, startIdx + i));
+        const tokens = uploaded.map((_, i) =>
+          tokenForItem(model.slots, nextRefs, targetSlot, startIdx + i),
+        );
         const range = pendingAtRangeRef.current;
         pendingAtRangeRef.current = null;
         if (range) insertTokenAtRange(range.start, range.end, tokens.join(" "));
@@ -870,14 +1199,15 @@ export function ContentGenerationPanel({
     }
   };
 
-  const atFileAccept = [
-    ...(atAcceptImage ? ["image/jpeg", "image/png", "image/webp", "image/heic"] : []),
-    ...(atAcceptVideo ? ["video/mp4", "video/quicktime", "video/webm"] : []),
-    ...(atAcceptAudio ? ["audio/*"] : []),
-  ].join(",") || "image/*";
+  const atFileAccept =
+    [
+      ...(atAcceptImage ? ["image/jpeg", "image/png", "image/webp", "image/heic"] : []),
+      ...(atAcceptVideo ? ["video/mp4", "video/quicktime", "video/webm"] : []),
+      ...(atAcceptAudio ? ["audio/*"] : []),
+    ].join(",") || "image/*";
   const pickList = allGallery
     .filter((it) => {
-      if (!it.url) return false;
+      if (!it.url && !it.carouselDoc) return false;
       if (isVideoSlot) return it.kind === "video" || it.kind === "avatar";
       if (pickFilter === "images") return it.kind === "image";
       if (pickFilter === "videos") return it.kind === "video" || it.kind === "avatar";
@@ -945,9 +1275,17 @@ export function ContentGenerationPanel({
             className="inline-flex min-h-9 max-w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border border-white/15 bg-white/[0.08] px-4 py-1.5 text-[13px] font-semibold text-white/90 transition-colors hover:bg-white/[0.14] active:bg-white/[0.18]"
             data-testid="content-panel-toggle"
           >
-            {collapsed ? <ChevronUp className="size-4 shrink-0" aria-hidden="true" /> : <ChevronDown className="size-4 shrink-0" aria-hidden="true" />}
+            {collapsed ? (
+              <ChevronUp className="size-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
+            )}
             <span className="truncate" data-testid="content-panel-toggle-label">
-              {collapsed ? (refCount > 0 ? c.panelToggleWithRefs.replace("{count}", String(refCount)) : c.panelToggleExpand) : c.panelToggleCollapse}
+              {collapsed
+                ? refCount > 0
+                  ? c.panelToggleWithRefs.replace("{count}", String(refCount))
+                  : c.panelToggleExpand
+                : c.panelToggleCollapse}
             </span>
           </button>
         </div>
@@ -960,237 +1298,269 @@ export function ContentGenerationPanel({
           )}
           data-testid="content-panel-upper"
         >
-        <div className="min-h-0 min-w-0 max-lg:overflow-hidden">
-        {!bannerHidden && (
-          <div
-            className="mb-2 flex min-w-0 items-center gap-2 rounded-2xl bg-muted px-3 py-2 text-[13px] max-lg:mb-1.5 max-lg:gap-2 max-lg:rounded-none max-lg:bg-transparent max-lg:px-0 max-lg:py-1 max-lg:text-[12px] max-lg:text-white/60"
-            data-testid="content-oki-banner"
-          >
-            {showBannerLink ? (
-              <span className="min-w-0 flex-1 truncate font-semibold max-lg:font-normal">{c.banner}</span>
-            ) : (
-              <button
-                type="button"
-                onClick={() => void askOki()}
-                disabled={okiBusy}
-                aria-busy={okiBusy}
-                data-testid="content-oki-write"
-                className="inline-flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 truncate text-left font-semibold hover:text-foreground disabled:cursor-wait max-lg:font-normal"
+          <div className="min-h-0 min-w-0 max-lg:overflow-hidden">
+            {!bannerHidden && (
+              <div
+                className="mb-2 flex min-w-0 items-center gap-2 rounded-2xl bg-muted px-3 py-2 text-[13px] max-lg:mb-1.5 max-lg:gap-2 max-lg:rounded-none max-lg:bg-transparent max-lg:px-0 max-lg:py-1 max-lg:text-[12px] max-lg:text-white/60"
+                data-testid="content-oki-banner"
               >
-                {okiBusy ? <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden="true" /> : <Sparkles className="size-3.5 shrink-0" aria-hidden="true" />}
-                <span className="truncate">{okiBusy ? c.okiWriting : c.bannerNoLink}</span>
-              </button>
-            )}
-            {showBannerLink ? (
-              <button type="button" onClick={onOpenChat} className="shrink-0 cursor-pointer font-semibold underline underline-offset-2 max-lg:text-white">
-                {c.bannerLink}
-              </button>
-            ) : null}
-            <button type="button" onClick={hideBanner} aria-label={c.bannerHide} data-testid="content-oki-banner-close" className="shrink-0 cursor-pointer text-muted-foreground hover:text-foreground">
-              <X className="size-3.5" aria-hidden="true" />
-            </button>
-          </div>
-        )}
-
-        <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] max-lg:mb-1 max-lg:gap-2 max-lg:pb-1.5">
-          {model.slots.map((s) => {
-            const Icon = slotIcon(s);
-            const list = refs[s] ?? [];
-            const multi = isMultiImageSlot(s);
-            const max = maxSlotItems(model, s);
-            if (!list.length) {
-              return (
+                {showBannerLink ? (
+                  <span className="min-w-0 flex-1 truncate font-semibold max-lg:font-normal">
+                    {c.banner}
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void askOki()}
+                    disabled={okiBusy}
+                    aria-busy={okiBusy}
+                    data-testid="content-oki-write"
+                    className="inline-flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 truncate text-left font-semibold hover:text-foreground disabled:cursor-wait max-lg:font-normal"
+                  >
+                    {okiBusy ? (
+                      <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Sparkles className="size-3.5 shrink-0" aria-hidden="true" />
+                    )}
+                    <span className="truncate">{okiBusy ? c.okiWriting : c.bannerNoLink}</span>
+                  </button>
+                )}
+                {showBannerLink ? (
+                  <button
+                    type="button"
+                    onClick={onOpenChat}
+                    className="shrink-0 cursor-pointer font-semibold underline underline-offset-2 max-lg:text-white"
+                  >
+                    {c.bannerLink}
+                  </button>
+                ) : null}
                 <button
-                  key={s}
                   type="button"
-                  onPointerDown={blurPromptOnMobile}
-                  onClick={() => {
-                    blurPromptOnMobile();
-                    setSlotOpen(s);
-                  }}
-                  className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-dashed border-border px-2.5 text-[12px] font-semibold text-muted-foreground hover:border-foreground/40 hover:text-foreground max-lg:size-20 max-lg:flex-col max-lg:justify-center max-lg:gap-1 max-lg:rounded-[8px] max-lg:border-0 max-lg:bg-white/[0.06] max-lg:p-1.5 max-lg:text-[11px] max-lg:font-normal max-lg:text-white/70"
-                  data-testid={`content-slot-${s}`}
+                  onClick={hideBanner}
+                  aria-label={c.bannerHide}
+                  data-testid="content-oki-banner-close"
+                  className="shrink-0 cursor-pointer text-muted-foreground hover:text-foreground"
                 >
-                  <Plus className="size-3.5 max-lg:hidden" aria-hidden="true" />
-                  <Icon className="hidden size-4 max-lg:block" aria-hidden="true" />
-                  <span className="max-lg:max-w-full max-lg:truncate">{c.slots[s]}</span>
+                  <X className="size-3.5" aria-hidden="true" />
                 </button>
-              );
-            }
+              </div>
+            )}
 
-            if (multi) {
-              return (
-                <div key={s} className="flex shrink-0 items-center gap-1.5 max-lg:gap-2" data-testid={`content-slot-list-${s}`}>
-                  {list.map((v, idx) => {
-                    const token = tokenForItem(model.slots, refs, s, idx);
-                    const isDragging = dragRef?.slot === s && dragRef.index === idx;
-                    const isDragOver = dragOverRef?.slot === s && dragOverRef.index === idx && !isDragging;
-                    return (
-                      <div
-                        key={v.id}
-                        draggable={list.length > 1}
-                        onDragStart={(e) => {
-                          if (list.length < 2) return;
-                          setDragRef({ slot: s, index: idx });
-                          e.dataTransfer.effectAllowed = "move";
-                          e.dataTransfer.setData("text/plain", String(idx));
-                        }}
-                        onDragOver={(e) => {
-                          if (!dragRef || dragRef.slot !== s) return;
-                          e.preventDefault();
-                          e.dataTransfer.dropEffect = "move";
-                          if (dragOverRef?.slot !== s || dragOverRef.index !== idx) {
-                            setDragOverRef({ slot: s, index: idx });
-                          }
-                        }}
-                        onDragLeave={() => {
-                          if (dragOverRef?.slot === s && dragOverRef.index === idx) setDragOverRef(null);
-                        }}
-                        onDrop={(e) => {
-                          if (!dragRef || dragRef.slot !== s) return;
-                          e.preventDefault();
-                          e.stopPropagation();
-                          if (dragRef.index !== idx) moveRef(s, dragRef.index, idx);
-                          setDragRef(null);
-                          setDragOverRef(null);
-                        }}
-                        onDragEnd={() => {
-                          setDragRef(null);
-                          setDragOverRef(null);
-                        }}
-                        title={`${token} - ${v.name}`}
-                        data-testid={`content-ref-item-${s}-${idx}`}
-                        data-ref-name={v.name}
-                        className={cn(
-                          "group relative flex h-12 w-12 shrink-0 select-none items-center justify-center overflow-hidden rounded-xl border bg-white/[0.06] transition-all max-lg:size-20 max-lg:rounded-[8px]",
-                          list.length > 1 && "cursor-grab active:cursor-grabbing",
-                          isDragging && "opacity-45",
-                          isDragOver ? "border-white/80 ring-2 ring-white/75" : "border-white/20",
-                        )}
-                      >
-                        {v.previewUrl ? (
-                          <img src={v.previewUrl} alt={v.name} className="pointer-events-none size-full object-cover" />
-                        ) : (
-                          <div className="flex flex-col items-center justify-center gap-0.5 px-1 text-center text-white/75">
-                            <ImageIcon className="size-3.5 shrink-0" aria-hidden="true" />
-                            <span className="max-w-full truncate text-[9px] leading-none">{v.name}</span>
-                          </div>
-                        )}
-                        <span
-                          data-testid={`content-ref-badge-${s}-${idx}`}
-                          className="pointer-events-none absolute bottom-0.5 left-0.5 rounded bg-black/80 px-1 py-[1px] text-[9px] font-semibold leading-tight text-white"
-                        >
-                          {token}
-                        </span>
-                        <button
-                          type="button"
-                          aria-label={c.removeRef}
-                          data-testid={`content-ref-remove-${s}-${idx}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            removeRefAt(s, idx);
-                          }}
-                          className="absolute right-0.5 top-0.5 inline-flex size-4 cursor-pointer items-center justify-center rounded-full bg-black/75 text-white/90 hover:bg-white hover:text-black max-lg:right-1 max-lg:top-1 max-lg:size-5"
-                        >
-                          <X className="size-2.5 max-lg:size-3" aria-hidden="true" />
-                        </button>
-                        {list.length > 1 && (
-                          <div className="pointer-events-none absolute inset-x-0.5 top-1/2 flex -translate-y-1/2 items-center justify-between opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 max-lg:opacity-100">
-                            {idx > 0 ? (
-                              <button
-                                type="button"
-                                aria-label={c.moveRefLeft}
-                                data-testid={`content-ref-move-left-${s}-${idx}`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  moveRef(s, idx, idx - 1);
-                                }}
-                                className="pointer-events-auto inline-flex size-4 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-black/85 text-white hover:bg-white hover:text-black max-lg:size-5"
-                              >
-                                <ChevronLeft className="size-3" aria-hidden="true" />
-                              </button>
-                            ) : (
-                              <span />
-                            )}
-                            {idx < list.length - 1 ? (
-                              <button
-                                type="button"
-                                aria-label={c.moveRefRight}
-                                data-testid={`content-ref-move-right-${s}-${idx}`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  moveRef(s, idx, idx + 1);
-                                }}
-                                className="pointer-events-auto inline-flex size-4 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-black/85 text-white hover:bg-white hover:text-black max-lg:size-5"
-                              >
-                                <ChevronRight className="size-3" aria-hidden="true" />
-                              </button>
-                            ) : (
-                              <span />
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                  {list.length < max && (
+            <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] max-lg:mb-1 max-lg:gap-2 max-lg:pb-1.5">
+              {model.slots.map((s) => {
+                const Icon = slotIcon(s);
+                const list = refs[s] ?? [];
+                const multi = isMultiImageSlot(s);
+                const max = maxSlotItems(model, s);
+                if (!list.length) {
+                  return (
                     <button
+                      key={s}
                       type="button"
                       onPointerDown={blurPromptOnMobile}
                       onClick={() => {
                         blurPromptOnMobile();
                         setSlotOpen(s);
                       }}
-                      aria-label={c.addMoreRef}
-                      title={`${c.addMoreRef} (${list.length}/${max})`}
-                      data-testid={`content-slot-add-${s}`}
-                      className="inline-flex h-12 w-10 shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border border-dashed border-border text-muted-foreground hover:border-foreground/40 hover:text-foreground max-lg:size-20 max-lg:rounded-[8px] max-lg:border-0 max-lg:bg-white/[0.06] max-lg:text-white/70"
+                      className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-dashed border-border px-2.5 text-[12px] font-semibold text-muted-foreground hover:border-foreground/40 hover:text-foreground max-lg:size-20 max-lg:flex-col max-lg:justify-center max-lg:gap-1 max-lg:rounded-[8px] max-lg:border-0 max-lg:bg-white/[0.06] max-lg:p-1.5 max-lg:text-[11px] max-lg:font-normal max-lg:text-white/70"
+                      data-testid={`content-slot-${s}`}
                     >
-                      <Plus className="size-4" aria-hidden="true" />
-                      <span className="text-[9px] font-semibold leading-none">{list.length}/{max}</span>
+                      <Plus className="size-3.5 max-lg:hidden" aria-hidden="true" />
+                      <Icon className="hidden size-4 max-lg:block" aria-hidden="true" />
+                      <span className="max-lg:max-w-full max-lg:truncate">{c.slots[s]}</span>
                     </button>
-                  )}
-                </div>
-              );
-            }
+                  );
+                }
 
-            const v = list[0]!;
-            return (
-              <span
-                key={s}
-                className="inline-flex h-9 max-w-[180px] shrink-0 items-center gap-1 rounded-xl border border-foreground/40 bg-background px-2 text-[12px] font-semibold max-lg:relative max-lg:size-20 max-lg:max-w-none max-lg:flex-col max-lg:justify-center max-lg:rounded-[8px] max-lg:border-white/20 max-lg:bg-white/[0.06] max-lg:px-2 max-lg:text-center max-lg:text-[11px] max-lg:font-normal"
+                if (multi) {
+                  return (
+                    <div
+                      key={s}
+                      className="flex shrink-0 items-center gap-1.5 max-lg:gap-2"
+                      data-testid={`content-slot-list-${s}`}
+                    >
+                      {list.map((v, idx) => {
+                        const token = tokenForItem(model.slots, refs, s, idx);
+                        const isDragging = dragRef?.slot === s && dragRef.index === idx;
+                        const isDragOver =
+                          dragOverRef?.slot === s && dragOverRef.index === idx && !isDragging;
+                        return (
+                          <div
+                            key={v.id}
+                            draggable={list.length > 1}
+                            onDragStart={(e) => {
+                              if (list.length < 2) return;
+                              setDragRef({ slot: s, index: idx });
+                              e.dataTransfer.effectAllowed = "move";
+                              e.dataTransfer.setData("text/plain", String(idx));
+                            }}
+                            onDragOver={(e) => {
+                              if (!dragRef || dragRef.slot !== s) return;
+                              e.preventDefault();
+                              e.dataTransfer.dropEffect = "move";
+                              if (dragOverRef?.slot !== s || dragOverRef.index !== idx) {
+                                setDragOverRef({ slot: s, index: idx });
+                              }
+                            }}
+                            onDragLeave={() => {
+                              if (dragOverRef?.slot === s && dragOverRef.index === idx)
+                                setDragOverRef(null);
+                            }}
+                            onDrop={(e) => {
+                              if (!dragRef || dragRef.slot !== s) return;
+                              e.preventDefault();
+                              e.stopPropagation();
+                              if (dragRef.index !== idx) moveRef(s, dragRef.index, idx);
+                              setDragRef(null);
+                              setDragOverRef(null);
+                            }}
+                            onDragEnd={() => {
+                              setDragRef(null);
+                              setDragOverRef(null);
+                            }}
+                            title={`${token} - ${v.name}`}
+                            data-testid={`content-ref-item-${s}-${idx}`}
+                            data-ref-name={v.name}
+                            className={cn(
+                              "group relative flex h-12 w-12 shrink-0 select-none items-center justify-center overflow-hidden rounded-xl border bg-white/[0.06] transition-all max-lg:size-20 max-lg:rounded-[8px]",
+                              list.length > 1 && "cursor-grab active:cursor-grabbing",
+                              isDragging && "opacity-45",
+                              isDragOver
+                                ? "border-white/80 ring-2 ring-white/75"
+                                : "border-white/20",
+                            )}
+                          >
+                            {v.previewUrl ? (
+                              <img
+                                src={v.previewUrl}
+                                alt={v.name}
+                                className="pointer-events-none size-full object-cover"
+                              />
+                            ) : (
+                              <div className="flex flex-col items-center justify-center gap-0.5 px-1 text-center text-white/75">
+                                <ImageIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                                <span className="max-w-full truncate text-[9px] leading-none">
+                                  {v.name}
+                                </span>
+                              </div>
+                            )}
+                            <span
+                              data-testid={`content-ref-badge-${s}-${idx}`}
+                              className="pointer-events-none absolute bottom-0.5 left-0.5 rounded bg-black/80 px-1 py-[1px] text-[9px] font-semibold leading-tight text-white"
+                            >
+                              {token}
+                            </span>
+                            <button
+                              type="button"
+                              aria-label={c.removeRef}
+                              data-testid={`content-ref-remove-${s}-${idx}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                removeRefAt(s, idx);
+                              }}
+                              className="absolute right-0.5 top-0.5 inline-flex size-4 cursor-pointer items-center justify-center rounded-full bg-black/75 text-white/90 hover:bg-white hover:text-black max-lg:right-1 max-lg:top-1 max-lg:size-5"
+                            >
+                              <X className="size-2.5 max-lg:size-3" aria-hidden="true" />
+                            </button>
+                            {list.length > 1 && (
+                              <div className="pointer-events-none absolute inset-x-0.5 top-1/2 flex -translate-y-1/2 items-center justify-between opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 max-lg:opacity-100">
+                                {idx > 0 ? (
+                                  <button
+                                    type="button"
+                                    aria-label={c.moveRefLeft}
+                                    data-testid={`content-ref-move-left-${s}-${idx}`}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      moveRef(s, idx, idx - 1);
+                                    }}
+                                    className="pointer-events-auto inline-flex size-4 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-black/85 text-white hover:bg-white hover:text-black max-lg:size-5"
+                                  >
+                                    <ChevronLeft className="size-3" aria-hidden="true" />
+                                  </button>
+                                ) : (
+                                  <span />
+                                )}
+                                {idx < list.length - 1 ? (
+                                  <button
+                                    type="button"
+                                    aria-label={c.moveRefRight}
+                                    data-testid={`content-ref-move-right-${s}-${idx}`}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      moveRef(s, idx, idx + 1);
+                                    }}
+                                    className="pointer-events-auto inline-flex size-4 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-black/85 text-white hover:bg-white hover:text-black max-lg:size-5"
+                                  >
+                                    <ChevronRight className="size-3" aria-hidden="true" />
+                                  </button>
+                                ) : (
+                                  <span />
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                      {list.length < max && (
+                        <button
+                          type="button"
+                          onPointerDown={blurPromptOnMobile}
+                          onClick={() => {
+                            blurPromptOnMobile();
+                            setSlotOpen(s);
+                          }}
+                          aria-label={c.addMoreRef}
+                          title={`${c.addMoreRef} (${list.length}/${max})`}
+                          data-testid={`content-slot-add-${s}`}
+                          className="inline-flex h-12 w-10 shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border border-dashed border-border text-muted-foreground hover:border-foreground/40 hover:text-foreground max-lg:size-20 max-lg:rounded-[8px] max-lg:border-0 max-lg:bg-white/[0.06] max-lg:text-white/70"
+                        >
+                          <Plus className="size-4" aria-hidden="true" />
+                          <span className="text-[9px] font-semibold leading-none">
+                            {list.length}/{max}
+                          </span>
+                        </button>
+                      )}
+                    </div>
+                  );
+                }
+
+                const v = list[0]!;
+                return (
+                  <span
+                    key={s}
+                    className="inline-flex h-9 max-w-[180px] shrink-0 items-center gap-1 rounded-xl border border-foreground/40 bg-background px-2 text-[12px] font-semibold max-lg:relative max-lg:size-20 max-lg:max-w-none max-lg:flex-col max-lg:justify-center max-lg:rounded-[8px] max-lg:border-white/20 max-lg:bg-white/[0.06] max-lg:px-2 max-lg:text-center max-lg:text-[11px] max-lg:font-normal"
+                  >
+                    <Icon className="size-3.5 shrink-0 max-lg:size-4" aria-hidden="true" />
+                    <span className="min-w-0 truncate max-lg:max-w-full">{v.name}</span>
+                    <button
+                      type="button"
+                      aria-label={c.removeRef}
+                      className="shrink-0 cursor-pointer max-lg:absolute max-lg:right-1.5 max-lg:top-1.5 max-lg:inline-flex max-lg:size-5 max-lg:items-center max-lg:justify-center max-lg:rounded-full max-lg:bg-black/60"
+                      onClick={() => removeRefAt(s, 0)}
+                    >
+                      <X className="size-3.5" aria-hidden="true" />
+                    </button>
+                  </span>
+                );
+              })}
+            </div>
+            {frameRefConflict ? (
+              <p
+                data-testid="content-frame-ref-conflict"
+                className="mt-1 rounded-xl border border-border bg-muted/60 px-2.5 py-1.5 text-[11.5px] leading-snug text-muted-foreground"
               >
-                <Icon className="size-3.5 shrink-0 max-lg:size-4" aria-hidden="true" />
-                <span className="min-w-0 truncate max-lg:max-w-full">{v.name}</span>
-                <button
-                  type="button"
-                  aria-label={c.removeRef}
-                  className="shrink-0 cursor-pointer max-lg:absolute max-lg:right-1.5 max-lg:top-1.5 max-lg:inline-flex max-lg:size-5 max-lg:items-center max-lg:justify-center max-lg:rounded-full max-lg:bg-black/60"
-                  onClick={() => removeRefAt(s, 0)}
-                >
-                  <X className="size-3.5" aria-hidden="true" />
-                </button>
-              </span>
-            );
-          })}
-        </div>
-        {frameRefConflict ? (
-          <p
-            data-testid="content-frame-ref-conflict"
-            className="mt-1 rounded-xl border border-border bg-muted/60 px-2.5 py-1.5 text-[11.5px] leading-snug text-muted-foreground"
-          >
-            {c.frameRefConflict}
-          </p>
-        ) : null}
-        {model.id === "muse-video-2" && (refs.audioRefs?.length ?? 0) > 0 ? (
-          <p
-            data-testid="content-muse-audio-hint"
-            className="mt-1 rounded-xl border border-border bg-muted/60 px-2.5 py-1.5 text-[11.5px] leading-snug text-muted-foreground"
-          >
-            {c.museAudioVoiceHint}
-          </p>
-        ) : null}
-        </div>
+                {c.frameRefConflict}
+              </p>
+            ) : null}
+            {model.id === "muse-video-2" && (refs.audioRefs?.length ?? 0) > 0 ? (
+              <p
+                data-testid="content-muse-audio-hint"
+                className="mt-1 rounded-xl border border-border bg-muted/60 px-2.5 py-1.5 text-[11.5px] leading-snug text-muted-foreground"
+              >
+                {c.museAudioVoiceHint}
+              </p>
+            ) : null}
+          </div>
         </div>
 
         <div className="relative mt-1 max-lg:mt-0">
@@ -1205,7 +1575,9 @@ export function ContentGenerationPanel({
               <div className="max-h-64 overflow-y-auto p-1.5">
                 {(() => {
                   const attachedOpts = atOptions.filter((o) => o.kind === "attached");
-                  const galleryOpts = atOptions.filter((o) => o.kind === "gallery" || o.kind === "audioRef");
+                  const galleryOpts = atOptions.filter(
+                    (o) => o.kind === "gallery" || o.kind === "audioRef",
+                  );
                   const uploadOpt = atOptions.find((o) => o.kind === "upload");
                   const renderOption = (opt: AtRefOption) => {
                     const idx = atOptions.indexOf(opt);
@@ -1223,7 +1595,9 @@ export function ContentGenerationPanel({
                           onClick={() => selectAtOption(opt)}
                           className={cn(
                             "flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13px] transition-colors",
-                            active ? "bg-white/10 text-white" : "text-white/80 hover:bg-white/10 hover:text-white",
+                            active
+                              ? "bg-white/10 text-white"
+                              : "text-white/80 hover:bg-white/10 hover:text-white",
                           )}
                         >
                           <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-[#1C1C1C] text-white/75">
@@ -1245,7 +1619,9 @@ export function ContentGenerationPanel({
                         onClick={() => selectAtOption(opt)}
                         className={cn(
                           "flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left transition-colors",
-                          active ? "bg-white/10 text-white" : "text-white/85 hover:bg-white/10 hover:text-white",
+                          active
+                            ? "bg-white/10 text-white"
+                            : "text-white/85 hover:bg-white/10 hover:text-white",
                         )}
                       >
                         <span className="relative inline-flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-[#1C1C1C] text-white/60">
@@ -1260,8 +1636,12 @@ export function ContentGenerationPanel({
                           )}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[13px] font-medium text-white">{opt.title}</span>
-                          <span className="block truncate text-[11.5px] text-white/50">{opt.subtitle}</span>
+                          <span className="block truncate text-[13px] font-medium text-white">
+                            {opt.title}
+                          </span>
+                          <span className="block truncate text-[11.5px] text-white/50">
+                            {opt.subtitle}
+                          </span>
                         </span>
                         <span className="shrink-0 rounded-md border border-white/15 bg-white/5 px-1.5 py-0.5 font-mono text-[11px] font-medium text-white/80">
                           {opt.token}
@@ -1280,7 +1660,11 @@ export function ContentGenerationPanel({
                         </div>
                       )}
                       {galleryOpts.length > 0 && (
-                        <div className={cn(attachedOpts.length > 0 && "mt-1 border-t border-white/10 pt-1")}>
+                        <div
+                          className={cn(
+                            attachedOpts.length > 0 && "mt-1 border-t border-white/10 pt-1",
+                          )}
+                        >
                           <div className="px-2.5 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-wide text-white/45">
                             {c.atRefFromContent}
                           </div>
@@ -1288,10 +1672,14 @@ export function ContentGenerationPanel({
                         </div>
                       )}
                       {attachedOpts.length === 0 && galleryOpts.length === 0 && (
-                        <div className="px-2.5 py-2 text-[12.5px] text-white/50">{c.atRefEmpty}</div>
+                        <div className="px-2.5 py-2 text-[12.5px] text-white/50">
+                          {c.atRefEmpty}
+                        </div>
                       )}
                       {uploadOpt && (
-                        <div className="mt-1 border-t border-white/10 pt-1">{renderOption(uploadOpt)}</div>
+                        <div className="mt-1 border-t border-white/10 pt-1">
+                          {renderOption(uploadOpt)}
+                        </div>
                       )}
                     </>
                   );
@@ -1441,7 +1829,14 @@ export function ContentGenerationPanel({
                   />
                 </label>
                 {!modelQuery.trim() && groups.length > 1 && (
-                  <div className={cn("mt-2 grid gap-1 rounded-full bg-muted p-1", groups.length === 2 ? "grid-cols-2" : "grid-cols-3")} role="tablist" data-testid="content-model-tabs">
+                  <div
+                    className={cn(
+                      "mt-2 grid gap-1 rounded-full bg-muted p-1",
+                      groups.length === 2 ? "grid-cols-2" : "grid-cols-3",
+                    )}
+                    role="tablist"
+                    data-testid="content-model-tabs"
+                  >
                     {groups.map((g) => (
                       <button
                         key={g}
@@ -1449,14 +1844,20 @@ export function ContentGenerationPanel({
                         role="tab"
                         aria-selected={modelTab === g}
                         onClick={() => setModelTab(g)}
-                        className={cn("h-8 cursor-pointer rounded-full text-[13px] font-semibold", modelTab === g ? "bg-background shadow-sm" : "text-muted-foreground")}
+                        className={cn(
+                          "h-8 cursor-pointer rounded-full text-[13px] font-semibold",
+                          modelTab === g ? "bg-background shadow-sm" : "text-muted-foreground",
+                        )}
                       >
                         {c.modelTabs[g]}
                       </button>
                     ))}
                   </div>
                 )}
-                <div className="mt-2 max-h-[min(360px,50dvh)] overflow-y-auto" data-testid="content-model-list">
+                <div
+                  className="mt-2 max-h-[min(360px,50dvh)] overflow-y-auto"
+                  data-testid="content-model-list"
+                >
                   {models.length === 0 ? (
                     <p className="p-3 text-[13px] text-muted-foreground">{c.modelNone}</p>
                   ) : (
@@ -1465,18 +1866,27 @@ export function ContentGenerationPanel({
                         key={m.id}
                         type="button"
                         onClick={() => pickModel(m.id)}
-                        className={cn("flex w-full cursor-pointer items-start gap-2 rounded-lg px-2.5 py-2 text-left hover:bg-muted", m.id === model.id && "bg-muted")}
+                        className={cn(
+                          "flex w-full cursor-pointer items-start gap-2 rounded-lg px-2.5 py-2 text-left hover:bg-muted",
+                          m.id === model.id && "bg-muted",
+                        )}
                       >
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-1.5 text-[14px] font-semibold">
                             {m.name}
                             {m.later ? (
-                              <span className="rounded-full border border-border px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">{c.laterBadge}</span>
+                              <span className="rounded-full border border-border px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                                {c.laterBadge}
+                              </span>
                             ) : null}
                           </span>
-                          <span className="block text-[12px] text-muted-foreground">{c.modelDesc[m.id]}</span>
+                          <span className="block text-[12px] text-muted-foreground">
+                            {c.modelDesc[m.id]}
+                          </span>
                         </span>
-                        {m.id === model.id ? <Check className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> : null}
+                        {m.id === model.id ? (
+                          <Check className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                        ) : null}
                       </button>
                     ))
                   )}
@@ -1486,146 +1896,205 @@ export function ContentGenerationPanel({
 
             {/* На телефоне настройки собраны в одну кнопку-шестерёнку (как в мобильной студии), на компьютере - чипы. */}
             <div className="contents max-lg:hidden" data-testid="content-chips-desktop">
-            {model.group === "image" && (
-              <>
-                {model.quality && (
-                  <Chip label={c.qualities[settings.quality]} aria={c.quality}>
-                    {IMAGE_QUALITIES.map((q) => (
-                      <div key={q} data-close-chip>
-                        <Option active={settings.quality === q} onClick={() => set({ quality: q })} title={c.qualities[q]} hint={c.qualityHints[q]} />
+              {model.group === "image" && (
+                <>
+                  {model.quality && (
+                    <Chip label={c.qualities[settings.quality]} aria={c.quality}>
+                      {IMAGE_QUALITIES.map((q) => (
+                        <div key={q} data-close-chip>
+                          <Option
+                            active={settings.quality === q}
+                            onClick={() => set({ quality: q })}
+                            title={c.qualities[q]}
+                            hint={c.qualityHints[q]}
+                          />
+                        </div>
+                      ))}
+                    </Chip>
+                  )}
+                  <Chip label={settings.size} aria={c.size}>
+                    {(model.sizes ?? []).map((s) => (
+                      <div key={s} data-close-chip>
+                        <Option
+                          active={settings.size === s}
+                          onClick={() => set({ size: s })}
+                          title={s}
+                        />
                       </div>
                     ))}
                   </Chip>
-                )}
-                <Chip label={settings.size} aria={c.size}>
-                  {(model.sizes ?? []).map((s) => (
-                    <div key={s} data-close-chip>
-                      <Option active={settings.size === s} onClick={() => set({ size: s })} title={s} />
-                    </div>
-                  ))}
-                </Chip>
-                <Chip label={settings.aspect} aria={c.aspect}>
-                  {IMAGE_ASPECTS.map((a) => (
-                    <div key={a} data-close-chip>
-                      <Option active={settings.aspect === a} onClick={() => set({ aspect: a })} title={a} hint={c.aspectHints[a]} />
-                    </div>
-                  ))}
-                </Chip>
-                <Chip label={`×${settings.count}`} aria={c.count}>
-                  <div className="grid grid-cols-4 gap-1 p-1">
-                    {COUNT_OPTIONS.map((n) => (
-                      <button
-                        key={n}
-                        type="button"
-                        data-close-chip
-                        onClick={() => set({ count: n })}
-                        className={cn("h-9 cursor-pointer rounded-lg border text-[14px] font-semibold", settings.count === n ? "border-foreground bg-foreground text-background" : "border-border")}
-                      >
-                        {n}
-                      </button>
+                  <Chip label={settings.aspect} aria={c.aspect}>
+                    {IMAGE_ASPECTS.map((a) => (
+                      <div key={a} data-close-chip>
+                        <Option
+                          active={settings.aspect === a}
+                          onClick={() => set({ aspect: a })}
+                          title={a}
+                          hint={c.aspectHints[a]}
+                        />
+                      </div>
                     ))}
-                  </div>
-                </Chip>
-              </>
-            )}
+                  </Chip>
+                  <Chip label={`×${settings.count}`} aria={c.count}>
+                    <div className="grid grid-cols-4 gap-1 p-1">
+                      {COUNT_OPTIONS.map((n) => (
+                        <button
+                          key={n}
+                          type="button"
+                          data-close-chip
+                          onClick={() => set({ count: n })}
+                          className={cn(
+                            "h-9 cursor-pointer rounded-lg border text-[14px] font-semibold",
+                            settings.count === n
+                              ? "border-foreground bg-foreground text-background"
+                              : "border-border",
+                          )}
+                        >
+                          {n}
+                        </button>
+                      ))}
+                    </div>
+                  </Chip>
+                </>
+              )}
 
-            {model.group === "video" && model.duration && (
-              <>
-                <Chip label={c.seconds(settings.duration)} aria={c.duration}>
-                  <div className="p-2">
-                    <div className="mb-2 text-[14px] font-semibold">{c.seconds(settings.duration)}</div>
-                    <input
-                      type="range"
-                      min={model.duration.min}
-                      max={model.duration.max}
-                      step={1}
-                      value={settings.duration}
-                      onChange={(e) => set({ duration: Number(e.target.value) })}
-                      aria-label={c.duration}
-                      className="w-full accent-foreground"
-                    />
-                    <div className="mt-1 flex justify-between text-[12px] text-muted-foreground">
-                      <span>{c.seconds(model.duration.min)}</span>
-                      <span>{c.seconds(model.duration.max)}</span>
+              {model.group === "video" && model.duration && (
+                <>
+                  <Chip label={c.seconds(settings.duration)} aria={c.duration}>
+                    <div className="p-2">
+                      <div className="mb-2 text-[14px] font-semibold">
+                        {c.seconds(settings.duration)}
+                      </div>
+                      <input
+                        type="range"
+                        min={model.duration.min}
+                        max={model.duration.max}
+                        step={1}
+                        value={settings.duration}
+                        onChange={(e) => set({ duration: Number(e.target.value) })}
+                        aria-label={c.duration}
+                        className="w-full accent-foreground"
+                      />
+                      <div className="mt-1 flex justify-between text-[12px] text-muted-foreground">
+                        <span>{c.seconds(model.duration.min)}</span>
+                        <span>{c.seconds(model.duration.max)}</span>
+                      </div>
                     </div>
-                  </div>
-                </Chip>
-                <Chip label={settings.aspect} aria={c.aspect}>
-                  {videoAspects(model).map((a) => (
-                    <div key={a} data-close-chip>
-                      <Option active={settings.aspect === a} onClick={() => set({ aspect: a })} title={a} hint={c.aspectHints[a]} />
-                    </div>
-                  ))}
-                </Chip>
-                <Chip label={settings.videoQuality} aria={c.quality}>
-                  {videoQualities(model).map((q) => (
-                    <div key={q} data-close-chip>
-                      <Option active={settings.videoQuality === q} onClick={() => set({ videoQuality: q })} title={q} />
-                    </div>
-                  ))}
-                </Chip>
-                {isBuiltInSound ? (
-                  <span className={cn(chipClass, "cursor-default bg-[var(--pill)] text-white border-border")} data-testid="content-sound-builtin">
-                    <Volume2 className="size-3.5" aria-hidden="true" />
-                    {c.soundBuiltIn}
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    className={chipClass}
-                    title={c.soundHint}
-                    aria-label={`${c.soundHint}: ${settings.sound ? c.soundOn : c.soundOff}`}
-                    aria-pressed={settings.sound}
-                    onClick={() => set({ sound: !settings.sound })}
+                  </Chip>
+                  <Chip label={settings.aspect} aria={c.aspect}>
+                    {videoAspects(model).map((a) => (
+                      <div key={a} data-close-chip>
+                        <Option
+                          active={settings.aspect === a}
+                          onClick={() => set({ aspect: a })}
+                          title={a}
+                          hint={c.aspectHints[a]}
+                        />
+                      </div>
+                    ))}
+                  </Chip>
+                  <Chip label={settings.videoQuality} aria={c.quality}>
+                    {videoQualities(model).map((q) => (
+                      <div key={q} data-close-chip>
+                        <Option
+                          active={settings.videoQuality === q}
+                          onClick={() => set({ videoQuality: q })}
+                          title={q}
+                        />
+                      </div>
+                    ))}
+                  </Chip>
+                  {isBuiltInSound ? (
+                    <span
+                      className={cn(
+                        chipClass,
+                        "cursor-default bg-[var(--pill)] text-white border-border",
+                      )}
+                      data-testid="content-sound-builtin"
+                    >
+                      <Volume2 className="size-3.5" aria-hidden="true" />
+                      {c.soundBuiltIn}
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className={chipClass}
+                      title={c.soundHint}
+                      aria-label={`${c.soundHint}: ${settings.sound ? c.soundOn : c.soundOff}`}
+                      aria-pressed={settings.sound}
+                      onClick={() => set({ sound: !settings.sound })}
+                    >
+                      {settings.sound ? (
+                        <Volume2 className="size-3.5" aria-hidden="true" />
+                      ) : (
+                        <VolumeX className="size-3.5" aria-hidden="true" />
+                      )}
+                      {settings.sound ? c.soundOn : c.soundOff}
+                    </button>
+                  )}
+                </>
+              )}
+
+              {model.group === "avatar" && (
+                <>
+                  <span
+                    className={cn(chipClass, "cursor-default")}
+                    data-testid="content-avatar-duration"
                   >
-                    {settings.sound ? <Volume2 className="size-3.5" aria-hidden="true" /> : <VolumeX className="size-3.5" aria-hidden="true" />}
-                    {settings.sound ? c.soundOn : c.soundOff}
-                  </button>
-                )}
-              </>
-            )}
-
-            {model.group === "avatar" && (
-              <>
-                <span className={cn(chipClass, "cursor-default")} data-testid="content-avatar-duration">{c.approx(5)}</span>
-                <Chip label={settings.aspect} aria={c.aspect}>
-                  {VIDEO_ASPECTS.map((a) => (
-                    <div key={a} data-close-chip>
-                      <Option active={settings.aspect === a} onClick={() => set({ aspect: a })} title={a} hint={c.aspectHints[a]} />
-                    </div>
-                  ))}
-                </Chip>
-                <Chip label={settings.videoQuality} aria={c.quality}>
-                  {AVATAR_QUALITIES.map((q) => (
-                    <div key={q} data-close-chip>
-                      <Option active={settings.videoQuality === q} onClick={() => set({ videoQuality: q })} title={q} />
-                    </div>
-                  ))}
-                </Chip>
-              </>
-            )}
+                    {c.approx(5)}
+                  </span>
+                  <Chip label={settings.aspect} aria={c.aspect}>
+                    {VIDEO_ASPECTS.map((a) => (
+                      <div key={a} data-close-chip>
+                        <Option
+                          active={settings.aspect === a}
+                          onClick={() => set({ aspect: a })}
+                          title={a}
+                          hint={c.aspectHints[a]}
+                        />
+                      </div>
+                    ))}
+                  </Chip>
+                  <Chip label={settings.videoQuality} aria={c.quality}>
+                    {AVATAR_QUALITIES.map((q) => (
+                      <div key={q} data-close-chip>
+                        <Option
+                          active={settings.videoQuality === q}
+                          onClick={() => set({ videoQuality: q })}
+                          title={q}
+                        />
+                      </div>
+                    ))}
+                  </Chip>
+                </>
+              )}
             </div>
             <button
-                type="button"
-                onPointerDown={blurPromptOnMobile}
-                onClick={() => {
-                  blurPromptOnMobile();
-                  setSettingsOpen(true);
-                }}
-                aria-label={c.settingsAria}
-                aria-haspopup="dialog"
-                className={cn(
-                  "hidden size-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] border text-foreground max-lg:size-7 max-lg:inline-flex max-lg:text-white",
-                  settingsOpen ? "border-white/30 bg-white/10" : "border-white/20",
-                )}
-                data-testid="content-settings-mobile"
-              >
-                <Settings2 className="size-[18px]" aria-hidden="true" />
-              </button>
+              type="button"
+              onPointerDown={blurPromptOnMobile}
+              onClick={() => {
+                blurPromptOnMobile();
+                setSettingsOpen(true);
+              }}
+              aria-label={c.settingsAria}
+              aria-haspopup="dialog"
+              className={cn(
+                "hidden size-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] border text-foreground max-lg:size-7 max-lg:inline-flex max-lg:text-white",
+                settingsOpen ? "border-white/30 bg-white/10" : "border-white/20",
+              )}
+              data-testid="content-settings-mobile"
+            >
+              <Settings2 className="size-[18px]" aria-hidden="true" />
+            </button>
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 max-lg:ml-auto max-lg:h-7 max-lg:gap-0 max-lg:rounded-full max-lg:bg-white/[0.08]">
-            <span className="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold text-muted-foreground max-lg:h-7 max-lg:gap-1 max-lg:pl-2.5 max-lg:pr-2 max-lg:text-[12px] max-lg:text-white" title={c.costHint} aria-label={c.costAria(cost)} data-testid="content-cost">
+            <span
+              className="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold text-muted-foreground max-lg:h-7 max-lg:gap-1 max-lg:pl-2.5 max-lg:pr-2 max-lg:text-[12px] max-lg:text-white"
+              title={c.costHint}
+              aria-label={c.costAria(cost)}
+              data-testid="content-cost"
+            >
               <Coins className="size-3.5" aria-hidden="true" /> {cost}
             </span>
             <button
@@ -1633,15 +2102,27 @@ export function ContentGenerationPanel({
               onClick={() => void submit()}
               disabled={!canGenerate}
               aria-label={c.generate}
-              title={model.later ? c.avatarLater : avatarMissingRefs ? c.needAvatarFiles : c.generate}
+              title={
+                model.later ? c.avatarLater : avatarMissingRefs ? c.needAvatarFiles : c.generate
+              }
               className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground text-background transition-opacity disabled:cursor-not-allowed disabled:opacity-35 max-lg:size-7 max-lg:bg-white max-lg:text-[#111111] max-lg:disabled:bg-white/20 max-lg:disabled:text-white/50 max-lg:disabled:opacity-100"
               data-testid="content-generate"
             >
-              {launching ? <Loader2 className="size-4 animate-spin" data-testid="content-generate-spinner" aria-hidden="true" /> : <ArrowUp className="size-4" aria-hidden="true" />}
+              {launching ? (
+                <Loader2
+                  className="size-4 animate-spin"
+                  data-testid="content-generate-spinner"
+                  aria-hidden="true"
+                />
+              ) : (
+                <ArrowUp className="size-4" aria-hidden="true" />
+              )}
             </button>
           </div>
         </div>
-        {model.later && <p className="mt-1.5 px-1.5 text-[12px] text-muted-foreground">{c.avatarLater}</p>}
+        {model.later && (
+          <p className="mt-1.5 px-1.5 text-[12px] text-muted-foreground">{c.avatarLater}</p>
+        )}
       </div>
 
       <Dialog open={slotOpen !== null} onOpenChange={(o) => !o && setSlotOpen(null)}>
@@ -1668,8 +2149,14 @@ export function ContentGenerationPanel({
               className="flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl border border-border p-4 text-center hover:border-foreground/40"
               data-testid="content-slot-upload"
             >
-              {uploading ? <Loader2 className="size-5 animate-spin" aria-hidden="true" /> : <Upload className="size-5" aria-hidden="true" />}
-              <span className="text-[14px] font-semibold">{uploading ? c.uploading : c.upload}</span>
+              {uploading ? (
+                <Loader2 className="size-5 animate-spin" aria-hidden="true" />
+              ) : (
+                <Upload className="size-5" aria-hidden="true" />
+              )}
+              <span className="text-[14px] font-semibold">
+                {uploading ? c.uploading : c.upload}
+              </span>
               <span className="text-[12px] text-muted-foreground">
                 {slotOpen && isMultiImageSlot(slotOpen) ? c.uploadMultiHint : c.uploadHint}
               </span>
@@ -1685,7 +2172,11 @@ export function ContentGenerationPanel({
                 className="flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl border border-border p-4 text-center hover:border-foreground/40"
                 data-testid="content-slot-gallery"
               >
-                {isVideoSlot ? <Film className="size-5" aria-hidden="true" /> : <ImageIcon className="size-5" aria-hidden="true" />}
+                {isVideoSlot ? (
+                  <Film className="size-5" aria-hidden="true" />
+                ) : (
+                  <ImageIcon className="size-5" aria-hidden="true" />
+                )}
                 <span className="text-[14px] font-semibold">{c.fromGallery}</span>
                 <span className="text-[12px] text-muted-foreground">{c.fromGalleryHint}</span>
               </button>
@@ -1693,7 +2184,9 @@ export function ContentGenerationPanel({
           </div>
           {isAudioSlot && audioRefs && audioRefs.length > 0 ? (
             <div className="mt-3 space-y-1.5" data-testid="content-slot-audio-list">
-              <div className="text-[12px] font-medium text-muted-foreground">{c.savedAudioRefs}</div>
+              <div className="text-[12px] font-medium text-muted-foreground">
+                {c.savedAudioRefs}
+              </div>
               <div className="max-h-48 space-y-1 overflow-y-auto">
                 {audioRefs.map((ar) => (
                   <button
@@ -1701,14 +2194,20 @@ export function ContentGenerationPanel({
                     type="button"
                     data-testid={`content-slot-audio-item-${ar.id}`}
                     onClick={() => {
-                      if (slotOpen) setRefs((r) => ({ ...r, [slotOpen]: [makeSlotRef(ar.name.slice(0, 24), ar.ref)] }));
+                      if (slotOpen)
+                        setRefs((r) => ({
+                          ...r,
+                          [slotOpen]: [makeSlotRef(ar.name.slice(0, 24), ar.ref)],
+                        }));
                       setSlotOpen(null);
                     }}
                     className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl border border-border px-3 py-2 text-left text-[13px] transition-colors hover:border-foreground/40"
                   >
                     <Mic className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                     <span className="min-w-0 flex-1 truncate font-medium">{ar.name}</span>
-                    <span className="shrink-0 text-[11.5px] text-muted-foreground">{c.typeAudio}</span>
+                    <span className="shrink-0 text-[11.5px] text-muted-foreground">
+                      {c.typeAudio}
+                    </span>
                   </button>
                 ))}
               </div>
@@ -1740,7 +2239,9 @@ export function ContentGenerationPanel({
           onOpenAutoFocus={noMobileAutoFocus}
           onCloseAutoFocus={noMobileAutoFocus}
         >
-          <SheetTitle className="text-[16px] font-semibold">{isVideoSlot ? c.pickTitleVideo : c.pickTitle}</SheetTitle>
+          <SheetTitle className="text-[16px] font-semibold">
+            {isVideoSlot ? c.pickTitleVideo : c.pickTitle}
+          </SheetTitle>
           {!isVideoSlot ? (
             <div className="mt-3 flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
               {(["all", "images", "carousels"] as const).map((f) => (
@@ -1748,7 +2249,12 @@ export function ContentGenerationPanel({
                   key={f}
                   type="button"
                   onClick={() => setPickFilter(f)}
-                  className={cn("h-8 shrink-0 cursor-pointer rounded-full border px-3.5 text-[12.5px] font-semibold", pickFilter === f ? "border-foreground bg-foreground text-background" : "border-border")}
+                  className={cn(
+                    "h-8 shrink-0 cursor-pointer rounded-full border px-3.5 text-[12.5px] font-semibold",
+                    pickFilter === f
+                      ? "border-foreground bg-foreground text-background"
+                      : "border-border",
+                  )}
                 >
                   {c.pickFilters[f]}
                 </button>
@@ -1761,16 +2267,26 @@ export function ContentGenerationPanel({
                 key={a}
                 type="button"
                 onClick={() => setPickAspect(a)}
-                className={cn("h-7 shrink-0 cursor-pointer rounded-full border px-3 text-[12px] font-medium", pickAspect === a ? "border-foreground bg-[var(--pill)] text-white" : "border-border text-muted-foreground")}
+                className={cn(
+                  "h-7 shrink-0 cursor-pointer rounded-full border px-3 text-[12px] font-medium",
+                  pickAspect === a
+                    ? "border-foreground bg-[var(--pill)] text-white"
+                    : "border-border text-muted-foreground",
+                )}
               >
                 {a === "all" ? c.pickAllAspects : a}
               </button>
             ))}
           </div>
           {pickList.length === 0 ? (
-            <p className="py-10 text-center text-[14px] text-muted-foreground">{isVideoSlot ? c.pickEmptyVideo : c.pickEmpty}</p>
+            <p className="py-10 text-center text-[14px] text-muted-foreground">
+              {isVideoSlot ? c.pickEmptyVideo : c.pickEmpty}
+            </p>
           ) : (
-            <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5" data-testid="content-gallery-grid">
+            <div
+              className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5"
+              data-testid="content-gallery-grid"
+            >
               {pickList.map((it) => (
                 <button
                   key={it.id}
@@ -1778,8 +2294,24 @@ export function ContentGenerationPanel({
                   data-testid={`content-gallery-item-${it.id}`}
                   className="relative aspect-square cursor-pointer overflow-hidden rounded-xl border border-border bg-muted"
                   onClick={() => {
-                    if (slotOpen && it.url) {
-                      addRefsToSlot(slotOpen, [makeSlotRef(it.prompt.slice(0, 24) || it.model, it.url, it.posterUrl ?? it.url)]);
+                    const target = slotOpen;
+                    const ref = galleryRefOf(it);
+                    if (target && ref) {
+                      addRefsToSlot(target, [
+                        makeSlotRef(
+                          it.prompt.slice(0, 24) || it.model,
+                          ref,
+                          it.posterUrl ?? it.url ?? undefined,
+                        ),
+                      ]);
+                    } else if (target && it.carouselDoc) {
+                      void carouselSlideRef(it).then((uploaded) => {
+                        if (uploaded)
+                          addRefsToSlot(target, [
+                            makeSlotRef(it.prompt.slice(0, 24) || it.model, uploaded, uploaded),
+                          ]);
+                        else toast.error(c.error);
+                      });
                     }
                     setPickOpen(false);
                     setSlotOpen(null);
@@ -1787,6 +2319,13 @@ export function ContentGenerationPanel({
                 >
                   {it.kind === "video" || it.kind === "avatar" ? (
                     <video src={it.url!} muted playsInline className="size-full object-cover" />
+                  ) : it.carouselDoc ? (
+                    <SlideCanvas
+                      doc={it.carouselDoc}
+                      index={it.slideIndex ?? 0}
+                      scale={0.12}
+                      className="size-full"
+                    />
                   ) : (
                     <img src={it.url!} alt="" className="size-full object-cover" />
                   )}
@@ -1812,8 +2351,13 @@ export function ContentGenerationPanel({
           onCloseAutoFocus={noMobileAutoFocus}
           data-testid="content-model-sheet"
         >
-          <div className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-white/30" aria-hidden="true" />
-          <SheetTitle className="mt-3 px-4 text-center text-[16px] font-semibold leading-6 text-white">{c.pickModelTitle}</SheetTitle>
+          <div
+            className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-white/30"
+            aria-hidden="true"
+          />
+          <SheetTitle className="mt-3 px-4 text-center text-[16px] font-semibold leading-6 text-white">
+            {c.pickModelTitle}
+          </SheetTitle>
           <div className="mt-3 shrink-0 px-3 pt-2">
             <label className="flex h-8 items-center gap-2 rounded-[8px] bg-white/[0.05] px-2.5">
               <Search className="size-4 shrink-0 text-white/60" aria-hidden="true" />
@@ -1827,7 +2371,14 @@ export function ContentGenerationPanel({
               />
             </label>
             {!modelQuery.trim() && groups.length > 1 && (
-              <div className={cn("mt-2 grid gap-0.5 rounded-[12px] bg-white/[0.06] p-1", groups.length === 2 ? "grid-cols-2" : "grid-cols-3")} role="tablist" data-testid="content-model-tabs">
+              <div
+                className={cn(
+                  "mt-2 grid gap-0.5 rounded-[12px] bg-white/[0.06] p-1",
+                  groups.length === 2 ? "grid-cols-2" : "grid-cols-3",
+                )}
+                role="tablist"
+                data-testid="content-model-tabs"
+              >
                 {groups.map((g) => (
                   <button
                     key={g}
@@ -1846,7 +2397,10 @@ export function ContentGenerationPanel({
               </div>
             )}
           </div>
-          <div className="mt-2 min-h-0 flex-1 overflow-y-auto px-2 pb-2" data-testid="content-model-sheet-list">
+          <div
+            className="mt-2 min-h-0 flex-1 overflow-y-auto px-2 pb-2"
+            data-testid="content-model-sheet-list"
+          >
             {models.length === 0 ? (
               <p className="p-3 text-[13px] text-white/60">{c.modelNone}</p>
             ) : (
@@ -1858,7 +2412,10 @@ export function ContentGenerationPanel({
                       key={m.id}
                       type="button"
                       onClick={() => pickModel(m.id)}
-                      className={cn("flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-[8px] px-3 py-2 text-left", m.id === model.id && "bg-white/10")}
+                      className={cn(
+                        "flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-[8px] px-3 py-2 text-left",
+                        m.id === model.id && "bg-white/10",
+                      )}
                       data-testid={`content-model-option-${m.id}`}
                     >
                       <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-white/[0.06]">
@@ -1868,12 +2425,18 @@ export function ContentGenerationPanel({
                         <span className="flex flex-wrap items-center gap-1.5 text-[14px] font-medium leading-[17px]">
                           {m.name}
                           {m.later ? (
-                            <span className="rounded-full border border-border px-2 py-0.5 text-[11px] font-semibold text-white/60">{c.laterBadge}</span>
+                            <span className="rounded-full border border-border px-2 py-0.5 text-[11px] font-semibold text-white/60">
+                              {c.laterBadge}
+                            </span>
                           ) : null}
                         </span>
-                        <span className="mt-[3px] block text-[12px] leading-[16px] text-white/60">{c.modelDesc[m.id]}</span>
+                        <span className="mt-[3px] block text-[12px] leading-[16px] text-white/60">
+                          {c.modelDesc[m.id]}
+                        </span>
                       </span>
-                      {m.id === model.id ? <Check className="size-4 shrink-0 text-foreground" aria-hidden="true" /> : null}
+                      {m.id === model.id ? (
+                        <Check className="size-4 shrink-0 text-foreground" aria-hidden="true" />
+                      ) : null}
                     </button>
                   );
                 })}
@@ -1893,26 +2456,50 @@ export function ContentGenerationPanel({
           onCloseAutoFocus={noMobileAutoFocus}
           data-testid="content-settings-sheet"
         >
-          <div className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-white/30" aria-hidden="true" />
-          <SheetTitle className="mt-3 px-4 text-center text-[16px] font-semibold leading-6 text-white">{c.settingsTitle}</SheetTitle>
+          <div
+            className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-white/30"
+            aria-hidden="true"
+          />
+          <SheetTitle className="mt-3 px-4 text-center text-[16px] font-semibold leading-6 text-white">
+            {c.settingsTitle}
+          </SheetTitle>
           <div className="mt-3 min-h-0 flex-1 overflow-y-auto">
             {model.group === "image" && (
               <>
                 <SettingsSection label={c.aspectSection}>
                   {IMAGE_ASPECTS.map((a) => (
-                    <SettingsRow key={a} active={settings.aspect === a} onClick={() => set({ aspect: a })} title={a} label={undefined} hint={c.aspectHints[a]} aspect={a} />
+                    <SettingsRow
+                      key={a}
+                      active={settings.aspect === a}
+                      onClick={() => set({ aspect: a })}
+                      title={a}
+                      label={undefined}
+                      hint={c.aspectHints[a]}
+                      aspect={a}
+                    />
                   ))}
                 </SettingsSection>
                 {model.quality && (
                   <SettingsSection label={c.qualitySection}>
                     {IMAGE_QUALITIES.map((q) => (
-                      <SettingsRow key={q} active={settings.quality === q} onClick={() => set({ quality: q })} title={c.qualities[q]} hint={c.qualityHints[q]} />
+                      <SettingsRow
+                        key={q}
+                        active={settings.quality === q}
+                        onClick={() => set({ quality: q })}
+                        title={c.qualities[q]}
+                        hint={c.qualityHints[q]}
+                      />
                     ))}
                   </SettingsSection>
                 )}
                 <SettingsSection label={c.sizeSection}>
                   {(model.sizes ?? []).map((sz) => (
-                    <SettingsRow key={sz} active={settings.size === sz} onClick={() => set({ size: sz })} title={sz} />
+                    <SettingsRow
+                      key={sz}
+                      active={settings.size === sz}
+                      onClick={() => set({ size: sz })}
+                      title={sz}
+                    />
                   ))}
                 </SettingsSection>
                 <SettingsSection label={c.countSection} last>
@@ -1925,7 +2512,9 @@ export function ContentGenerationPanel({
                         onClick={() => set({ count: n })}
                         className={cn(
                           "h-9 cursor-pointer rounded-[8px] border text-[14px] font-medium",
-                          settings.count === n ? "border-white/30 bg-white/10 text-white" : "border-white/10 text-white/60",
+                          settings.count === n
+                            ? "border-white/30 bg-white/10 text-white"
+                            : "border-white/10 text-white/60",
                         )}
                       >
                         {n}
@@ -1939,12 +2528,21 @@ export function ContentGenerationPanel({
               <>
                 <SettingsSection label={c.aspectSection}>
                   {videoAspects(model).map((a) => (
-                    <SettingsRow key={a} active={settings.aspect === a} onClick={() => set({ aspect: a })} title={a} hint={c.aspectHints[a]} aspect={a} />
+                    <SettingsRow
+                      key={a}
+                      active={settings.aspect === a}
+                      onClick={() => set({ aspect: a })}
+                      title={a}
+                      hint={c.aspectHints[a]}
+                      aspect={a}
+                    />
                   ))}
                 </SettingsSection>
                 <SettingsSection label={c.durationSection}>
                   <div className="px-1 py-2">
-                    <div className="mb-2 text-[14px] font-medium">{c.seconds(settings.duration)}</div>
+                    <div className="mb-2 text-[14px] font-medium">
+                      {c.seconds(settings.duration)}
+                    </div>
                     <input
                       type="range"
                       min={model.duration.min}
@@ -1963,7 +2561,12 @@ export function ContentGenerationPanel({
                 </SettingsSection>
                 <SettingsSection label={c.qualitySection}>
                   {videoQualities(model).map((q) => (
-                    <SettingsRow key={q} active={settings.videoQuality === q} onClick={() => set({ videoQuality: q })} title={q} />
+                    <SettingsRow
+                      key={q}
+                      active={settings.videoQuality === q}
+                      onClick={() => set({ videoQuality: q })}
+                      title={q}
+                    />
                   ))}
                 </SettingsSection>
                 <SettingsSection label={c.soundSection} last>
@@ -1982,10 +2585,16 @@ export function ContentGenerationPanel({
                           onClick={() => set({ sound: on })}
                           className={cn(
                             "inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border text-[14px] font-medium",
-                            settings.sound === on ? "border-white/30 bg-white/10 text-white" : "border-white/10 text-white/60",
+                            settings.sound === on
+                              ? "border-white/30 bg-white/10 text-white"
+                              : "border-white/10 text-white/60",
                           )}
                         >
-                          {on ? <Volume2 className="size-4" aria-hidden="true" /> : <VolumeX className="size-4" aria-hidden="true" />}
+                          {on ? (
+                            <Volume2 className="size-4" aria-hidden="true" />
+                          ) : (
+                            <VolumeX className="size-4" aria-hidden="true" />
+                          )}
                           {on ? c.soundOn : c.soundOff}
                         </button>
                       ))}
@@ -1998,12 +2607,24 @@ export function ContentGenerationPanel({
               <>
                 <SettingsSection label={c.aspectSection}>
                   {VIDEO_ASPECTS.map((a) => (
-                    <SettingsRow key={a} active={settings.aspect === a} onClick={() => set({ aspect: a })} title={a} hint={c.aspectHints[a]} aspect={a} />
+                    <SettingsRow
+                      key={a}
+                      active={settings.aspect === a}
+                      onClick={() => set({ aspect: a })}
+                      title={a}
+                      hint={c.aspectHints[a]}
+                      aspect={a}
+                    />
                   ))}
                 </SettingsSection>
                 <SettingsSection label={c.qualitySection} last>
                   {AVATAR_QUALITIES.map((q) => (
-                    <SettingsRow key={q} active={settings.videoQuality === q} onClick={() => set({ videoQuality: q })} title={q} />
+                    <SettingsRow
+                      key={q}
+                      active={settings.videoQuality === q}
+                      onClick={() => set({ videoQuality: q })}
+                      title={q}
+                    />
                   ))}
                 </SettingsSection>
               </>
@@ -2015,9 +2636,18 @@ export function ContentGenerationPanel({
   );
 }
 
-const sheetSectionLabel = "px-2 pb-1.5 pt-1 text-[11px] font-medium uppercase tracking-wide text-white/60";
+const sheetSectionLabel =
+  "px-2 pb-1.5 pt-1 text-[11px] font-medium uppercase tracking-wide text-white/60";
 
-function SettingsSection({ label, last, children }: { label: string; last?: boolean; children: React.ReactNode }) {
+function SettingsSection({
+  label,
+  last,
+  children,
+}: {
+  label: string;
+  last?: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <div className={cn("px-4 pb-3", !last && "mb-3 border-b border-white/[0.08]")}>
       <div className={sheetSectionLabel}>{label}</div>
@@ -2051,16 +2681,27 @@ function SettingsRow({
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={cn("flex min-h-[52px] w-full cursor-pointer items-center gap-2 rounded-[8px] px-2.5 py-2 text-left", active ? "bg-white/10" : "hover:bg-white/[0.05]")}
+      className={cn(
+        "flex min-h-[52px] w-full cursor-pointer items-center gap-2 rounded-[8px] px-2.5 py-2 text-left",
+        active ? "bg-white/10" : "hover:bg-white/[0.05]",
+      )}
     >
       {aspect ? (
-        <span className="inline-flex size-[18px] shrink-0 items-center justify-center" aria-hidden="true">
-          <span className="block rounded-[2px] border-[1.5px] border-white/60" style={{ width: iw, height: ih }} />
+        <span
+          className="inline-flex size-[18px] shrink-0 items-center justify-center"
+          aria-hidden="true"
+        >
+          <span
+            className="block rounded-[2px] border-[1.5px] border-white/60"
+            style={{ width: iw, height: ih }}
+          />
         </span>
       ) : null}
       <span className="min-w-0 flex-1">
         <span className="block text-[13px] font-medium leading-[20px]">{title}</span>
-        {hint ? <span className="block text-[11px] leading-[15px] text-white/60">{hint}</span> : null}
+        {hint ? (
+          <span className="block text-[11px] leading-[15px] text-white/60">{hint}</span>
+        ) : null}
       </span>
       {active ? <Check className="size-4 shrink-0 text-foreground" aria-hidden="true" /> : null}
     </button>
