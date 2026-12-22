@@ -39,6 +39,7 @@ import { Route as ApiCarouselRenderRouteImport } from './routes/api/carousel/ren
 import { Route as ApiCarouselRenderSlideRouteImport } from './routes/api/carousel/render-slide'
 import { Route as ApiContentAudioUploadRouteImport } from './routes/api/content/audio-upload'
 import { Route as ApiContentDownloadRouteImport } from './routes/api/content/download'
+import { Route as ApiContentPosterRouteImport } from './routes/api/content/poster'
 import { Route as ApiPublicAppReleaseRouteImport } from './routes/api/public/app-release'
 import { Route as ApiPublicLavaOfferRouteImport } from './routes/api/public/lava-offer'
 import { Route as ApiPublicLavaWebhookRouteImport } from './routes/api/public/lava-webhook'
@@ -216,6 +217,11 @@ const ApiContentAudioUploadRoute = ApiContentAudioUploadRouteImport.update({
 const ApiContentDownloadRoute = ApiContentDownloadRouteImport.update({
   id: '/api/content/download',
   path: '/api/content/download',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiContentPosterRoute = ApiContentPosterRouteImport.update({
+  id: '/api/content/poster',
+  path: '/api/content/poster',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicAppReleaseRoute = ApiPublicAppReleaseRouteImport.update({
@@ -406,6 +412,7 @@ export interface FileRoutesByFullPath {
   '/api/carousel/render-slide': typeof ApiCarouselRenderSlideRoute
   '/api/content/audio-upload': typeof ApiContentAudioUploadRoute
   '/api/content/download': typeof ApiContentDownloadRoute
+  '/api/content/poster': typeof ApiContentPosterRoute
   '/api/public/app-release': typeof ApiPublicAppReleaseRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
@@ -466,6 +473,7 @@ export interface FileRoutesByTo {
   '/api/carousel/render-slide': typeof ApiCarouselRenderSlideRoute
   '/api/content/audio-upload': typeof ApiContentAudioUploadRoute
   '/api/content/download': typeof ApiContentDownloadRoute
+  '/api/content/poster': typeof ApiContentPosterRoute
   '/api/public/app-release': typeof ApiPublicAppReleaseRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
@@ -528,6 +536,7 @@ export interface FileRoutesById {
   '/api/carousel/render-slide': typeof ApiCarouselRenderSlideRoute
   '/api/content/audio-upload': typeof ApiContentAudioUploadRoute
   '/api/content/download': typeof ApiContentDownloadRoute
+  '/api/content/poster': typeof ApiContentPosterRoute
   '/api/public/app-release': typeof ApiPublicAppReleaseRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
@@ -590,6 +599,7 @@ export interface FileRouteTypes {
     | '/api/carousel/render-slide'
     | '/api/content/audio-upload'
     | '/api/content/download'
+    | '/api/content/poster'
     | '/api/public/app-release'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
@@ -650,6 +660,7 @@ export interface FileRouteTypes {
     | '/api/carousel/render-slide'
     | '/api/content/audio-upload'
     | '/api/content/download'
+    | '/api/content/poster'
     | '/api/public/app-release'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
@@ -711,6 +722,7 @@ export interface FileRouteTypes {
     | '/api/carousel/render-slide'
     | '/api/content/audio-upload'
     | '/api/content/download'
+    | '/api/content/poster'
     | '/api/public/app-release'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
@@ -771,6 +783,7 @@ export interface RootRouteChildren {
   ApiCarouselRenderSlideRoute: typeof ApiCarouselRenderSlideRoute
   ApiContentAudioUploadRoute: typeof ApiContentAudioUploadRoute
   ApiContentDownloadRoute: typeof ApiContentDownloadRoute
+  ApiContentPosterRoute: typeof ApiContentPosterRoute
   ApiPublicAppReleaseRoute: typeof ApiPublicAppReleaseRoute
   ApiPublicLavaOfferRoute: typeof ApiPublicLavaOfferRoute
   ApiPublicLavaWebhookRoute: typeof ApiPublicLavaWebhookRoute
@@ -1012,6 +1025,13 @@ declare module '@tanstack/react-router' {
       path: '/api/content/download'
       fullPath: '/api/content/download'
       preLoaderRoute: typeof ApiContentDownloadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/content/poster': {
+      id: '/api/content/poster'
+      path: '/api/content/poster'
+      fullPath: '/api/content/poster'
+      preLoaderRoute: typeof ApiContentPosterRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/app-release': {
@@ -1262,6 +1282,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCarouselRenderSlideRoute: ApiCarouselRenderSlideRoute,
   ApiContentAudioUploadRoute: ApiContentAudioUploadRoute,
   ApiContentDownloadRoute: ApiContentDownloadRoute,
+  ApiContentPosterRoute: ApiContentPosterRoute,
   ApiPublicAppReleaseRoute: ApiPublicAppReleaseRoute,
   ApiPublicLavaOfferRoute: ApiPublicLavaOfferRoute,
   ApiPublicLavaWebhookRoute: ApiPublicLavaWebhookRoute,
@@ -1298,3 +1319,13 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}

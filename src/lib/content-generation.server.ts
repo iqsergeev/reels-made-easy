@@ -211,6 +211,10 @@ export async function refreshGeneration(row: PendingRow): Promise<boolean> {
     const path = `${row.user_id}/${row.id}.${ext}`;
     const up = await db.storage.from(GENERATED_BUCKET).upload(path, buf, { contentType, upsert: true });
     if (up.error) throw new Error(`upload ${up.error.message}`);
+    if (isVideo) {
+      const { saveGeneratedPosterFromBuffer } = await import("./content-poster.server");
+      await saveGeneratedPosterFromBuffer(row.user_id, row.id, buf, ext).catch(() => undefined);
+    }
     await db
       .from("generated_content")
       .update({ status: "ready", file_path: path, finished_at: new Date().toISOString() } as never)

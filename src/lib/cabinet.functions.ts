@@ -663,9 +663,14 @@ export async function cabinetStateFor(context: UserScope) {
         ...pendingRows.slice(-PENDING_MAX),
       ];
 
-      const { signContentDownloadUrl } = await import("./content-download.server");
+      const [{ signContentDownloadUrl }, { signContentPosterUrl }] = await Promise.all([
+        import("./content-download.server"),
+        import("./content-poster.server"),
+      ]);
       const sameOriginReelDownload = (r: { id: string; object_path: string }) =>
         r.object_path ? signContentDownloadUrl({ kind: "reel", id: r.id, userId: context.userId }) : (downloadUrl.get(r.object_path) ?? viewUrl.get(r.object_path) ?? "");
+      const sameOriginReelPoster = (r: { id: string; object_path: string }) =>
+        posterUrl.get(r.id) || (r.object_path ? signContentPosterUrl({ kind: "reel", id: r.id, userId: context.userId }) : "");
       if (visible.length) {
         outputs = visible.map((r) => {
           const row = r as typeof r & { caption?: string | null };
@@ -680,7 +685,7 @@ export async function cabinetStateFor(context: UserScope) {
             scheduledFor: r.scheduled_for,
             kind: kindByBatch.get(r.batch_id) ?? "regular",
             ...(styleByBatch.get(r.batch_id) ? { style: styleByBatch.get(r.batch_id)! } : {}),
-            posterUrl: posterUrl.get(r.id) ?? "",
+            posterUrl: sameOriginReelPoster(r),
             ...(coverUrl.get(r.id) ? { coverUrl: coverUrl.get(r.id)! } : {}),
             publications: publicationsByOutput.get(r.id) ?? [],
             ...(r.created_at ? { createdAt: r.created_at } : {}),
@@ -704,7 +709,7 @@ export async function cabinetStateFor(context: UserScope) {
           publishStatus: r.publish_status,
           url: viewUrl.get(r.object_path) ?? "",
           downloadUrl: sameOriginReelDownload(r),
-          posterUrl: posterUrl.get(r.id) ?? "",
+          posterUrl: sameOriginReelPoster(r),
           ...(coverUrl.get(r.id) ? { coverUrl: coverUrl.get(r.id)! } : {}),
           publications: publicationsByOutput.get(r.id) ?? [],
           ...(r.created_at ? { createdAt: r.created_at } : {}),

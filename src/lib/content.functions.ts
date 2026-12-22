@@ -127,19 +127,28 @@ export const listGeneratedContent = createServerFn({ method: "GET" })
         .then(({ signYappingPosters }) => signYappingPosters(context.userId, recordings))
         .catch(() => new Map<string, string>());
     }
-    const { signContentDownloadUrl } = await import("./content-download.server");
+    const [{ signContentDownloadUrl }, { signContentPosterUrl }] = await Promise.all([
+      import("./content-download.server"),
+      import("./content-poster.server"),
+    ]);
     return {
       ok: true as const,
-      items: rows.map((r) =>
-        toItem(
+      items: rows.map((r) => {
+        const isVideoRow = r.kind === "video" || r.kind === "avatar";
+        const poster =
+          posters.get(r.id) ??
+          (r.status === "ready" && r.file_path && isVideoRow
+            ? signContentPosterUrl({ kind: "gen", id: r.id, userId: context.userId })
+            : null);
+        return toItem(
           r,
           r.file_path ? (urls.get(r.file_path) ?? null) : (heygenRowUrls.get(r.id) ?? null),
-          posters.get(r.id) ?? null,
+          poster,
           r.status === "ready" && r.file_path
             ? signContentDownloadUrl({ kind: "gen", id: r.id, userId: context.userId })
             : null,
-        ),
-      ),
+        );
+      }),
       live: CONTENT_GENERATION_LIVE,
     };
   });

@@ -110,15 +110,55 @@ export function HoverVideoThumb({
   className?: string;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
+  const [playing, setPlaying] = useState(false);
   const near = useNearViewport(ref, true);
   const stableSrc = useStableVideoSrc(src);
   const stablePoster = useStableVideoSrc(poster ?? "") || undefined;
   const videoSrc = near ? (stablePoster ? stableSrc : videoPreviewSrc(stableSrc, previewTime)) : undefined;
+
+  if (stablePoster) {
+    return (
+      <span className={cn("relative block size-full overflow-hidden", className)}>
+        <img
+          src={stablePoster}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          data-testid="video-poster-img"
+          className="size-full object-cover"
+        />
+        <video
+          ref={ref}
+          src={videoSrc}
+          poster={stablePoster}
+          muted
+          playsInline
+          preload={playing ? "auto" : "none"}
+          className={cn(
+            "absolute inset-0 size-full object-cover transition-opacity duration-150",
+            playing ? "opacity-100" : "opacity-0",
+          )}
+          onPointerEnter={(e) => {
+            if (e.pointerType === "touch" || !canHoverPlay()) return;
+            setPlaying(true);
+            startHoverPlay(ref.current);
+          }}
+          onPointerLeave={() => {
+            setPlaying(false);
+            stopHoverPlay(ref.current, previewTime);
+          }}
+          onTimeUpdate={() => seamlessLoopTick(ref.current, previewTime)}
+          onEnded={() => restartAfterEnded(ref.current, previewTime)}
+          data-hover-video=""
+        />
+      </span>
+    );
+  }
+
   return (
     <video
       ref={ref}
       src={videoSrc}
-      poster={stablePoster}
       muted
       playsInline
       preload={near ? "metadata" : "none"}

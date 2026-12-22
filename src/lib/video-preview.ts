@@ -164,10 +164,20 @@ export function probeVideoDuration(file: Blob, timeoutMs = 5000): Promise<number
   });
 }
 
-/** Путь файла без query/fragment: у подписанных ссылок меняется только токен. */
+/** Путь файла без query/fragment: у подписанных ссылок меняется только токен (для /api/content/* сохраняем kind и id). */
 export function videoFileKey(url: string | null | undefined): string {
   if (!url) return "";
-  return url.split("#")[0]!.split("?")[0]!;
+  const noHash = url.split("#")[0]!;
+  const qIdx = noHash.indexOf("?");
+  if (qIdx === -1) return noHash;
+  const base = noHash.slice(0, qIdx);
+  if (base.endsWith("/api/content/poster") || base.endsWith("/api/content/download")) {
+    const q = new URLSearchParams(noHash.slice(qIdx + 1));
+    const kind = q.get("kind") ?? "";
+    const id = q.get("id") ?? "";
+    if (id) return `${base}?kind=${kind}&id=${id}`;
+  }
+  return base;
 }
 
 /** Та же ли это картинка/видео (тот же путь, другой токен). */
