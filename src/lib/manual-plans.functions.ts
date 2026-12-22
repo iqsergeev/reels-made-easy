@@ -74,14 +74,26 @@ export const cancelSubscriptionAutoRenew = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const { supabaseAdmin: admin } = await import("@/integrations/supabase/client.server");
     const { cancelUserSubscriptionAutoRenew } = await import("./lava-subscription-cancel.server");
-    const [{ data: userData }, { data: profile, error }] = await Promise.all([
-      admin.auth.admin.getUserById(context.userId),
-      admin
-        .from("profiles")
-        .select("subscription_status, subscription_expires_at, lava_contract_id")
-        .eq("user_id", context.userId)
-        .maybeSingle(),
-    ]);
+    const [{ data: userData }, { data: profile, error }, { data: purchases }, { data: addons }] =
+      await Promise.all([
+        admin.auth.admin.getUserById(context.userId),
+        admin
+          .from("profiles")
+          .select("subscription_status, subscription_expires_at, lava_contract_id")
+          .eq("user_id", context.userId)
+          .maybeSingle(),
+        admin
+          .from("verified_production_purchases")
+          .select("contract_id")
+          .eq("user_id", context.userId)
+          .eq("provider", "lava")
+          .order("verified_at", { ascending: false })
+          .limit(5),
+        admin
+          .from("account_addons")
+          .select("lava_contract_id, last_contract_id")
+          .eq("user_id", context.userId),
+      ]);
     if (error || !profile) {
       return {
         ok: false as const,
@@ -90,11 +102,21 @@ export const cancelSubscriptionAutoRenew = createServerFn({ method: "POST" })
           "Не получилось загрузить данные подписки. Попробуй обновить страницу или отмени автопродление по ссылке в письме с чеком.",
       };
     }
+
+    const fallbackContractIds = (purchases ?? [])
+      .map((row) => row.contract_id)
+      .filter((id): id is string => Boolean(id));
+    const excludeContractIds = (addons ?? [])
+      .flatMap((row) => [row.lava_contract_id, row.last_contract_id])
+      .filter((id): id is string => Boolean(id));
+
     return cancelUserSubscriptionAutoRenew(
       {
         userId: context.userId,
         email: userData.user?.email?.trim() ?? null,
         profile,
+        fallbackContractIds,
+        excludeContractIds,
       },
       {
         apiKey: process.env["LAVA_API_KEY"],
