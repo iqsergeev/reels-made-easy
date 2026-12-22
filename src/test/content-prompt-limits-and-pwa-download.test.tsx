@@ -4,6 +4,7 @@ import { CONTENT_MODELS, MAX_PROMPT_CHARS, contentModel } from "@/lib/content-mo
 import { buildKieTask } from "@/lib/kie-client.server";
 import {
   downloadContentFile,
+  type DownloadNavLike,
   inferDownloadMime,
   isIosStandalonePwa,
   parseContentDispositionFilename,
@@ -271,6 +272,103 @@ describe("downloadContentFile (iOS PWA zero-navigation download)", () => {
     expect(saved).toBe("failed");
 
     createElementSpy.mockRestore();
+  });
+
+  const iphoneUa = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1";
+  const videoResponse = () =>
+    new Response(new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112]), {
+      status: 200,
+      headers: {
+        "content-type": "video/mp4",
+        "content-disposition": 'attachment; filename="xreels-avrora.mp4"',
+      },
+    });
+
+  it("iOS: shows «Сохранить» prompt instead of error when share fails with NotAllowedError after long download", async () => {
+    document.getElementById("xreels-download-save-prompt")?.remove();
+    const notAllowed = new Error("The request is not allowed by the user agent or the platform in the current context.");
+    notAllowed.name = "NotAllowedError";
+    const share = vi
+      .fn<(data: { files?: File[]; title?: string }) => Promise<void>>()
+      .mockRejectedValueOnce(notAllowed)
+      .mockResolvedValueOnce(undefined);
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const createElementSpy = vi.spyOn(document, "createElement");
+
+    const res = await downloadContentFile(
+      { url: "/api/content/download?kind=gen&id=1154e921-5c3e-40bf-939f-31ed54461ea4" },
+      {
+        nav: { userAgent: iphoneUa, standalone: true, canShare: () => true, share },
+        win: {},
+        doc: document,
+        fetchFn: vi.fn(async () => videoResponse()) as unknown as typeof fetch,
+      },
+    );
+
+    expect(res).toEqual({ ok: true, mode: "prompt" });
+    expect(share).toHaveBeenCalledTimes(1);
+    const prompt = document.querySelector('[data-testid="download-save-prompt"]');
+    expect(prompt).not.toBeNull();
+    expect(prompt?.textContent).toContain("Видео готово");
+    expect(prompt?.textContent).not.toContain("—");
+    // Никакой навигации окна (защита от белого экрана в iOS PWA).
+    expect(clickSpy).not.toHaveBeenCalled();
+
+    // Повторное нажатие «Сохранить» открывает системное «Поделиться» с тем же файлом.
+    fireEvent.click(screen.getByTestId("download-save-prompt-save"));
+    expect(share).toHaveBeenCalledTimes(2);
+    const saved = share.mock.calls[1]?.[0]?.files?.[0];
+    expect(saved?.name).toBe("xreels-avrora.mp4");
+    expect(saved?.type).toBe("video/mp4");
+    expect(document.querySelector('[data-testid="download-save-prompt"]')).toBeNull();
+    clickSpy.mockRestore();
+    createElementSpy.mockRestore();
+  });
+
+  it("iOS Safari: skips share and shows prompt when user activation already expired", async () => {
+    document.getElementById("xreels-download-save-prompt")?.remove();
+    const share = vi.fn(async () => {});
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+
+    const res = await downloadContentFile(
+      { url: "/api/content/download?kind=gen&id=1154e921-5c3e-40bf-939f-31ed54461ea4" },
+      {
+        nav: {
+          userAgent: iphoneUa,
+          standalone: false,
+          canShare: () => true,
+          share,
+          userActivation: { isActive: false },
+        } as DownloadNavLike,
+        win: { matchMedia: () => ({ matches: false }) },
+        doc: document,
+        fetchFn: vi.fn(async () => videoResponse()) as unknown as typeof fetch,
+      },
+    );
+
+    expect(res).toEqual({ ok: true, mode: "prompt" });
+    expect(share).not.toHaveBeenCalled();
+    expect(clickSpy).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("download-save-prompt-close"));
+    expect(document.querySelector('[data-testid="download-save-prompt"]')).toBeNull();
+    clickSpy.mockRestore();
+  });
+
+  it("iOS: user closing the Share Sheet (AbortError) does not show the prompt", async () => {
+    document.getElementById("xreels-download-save-prompt")?.remove();
+    const abortErr = new Error("Share canceled");
+    abortErr.name = "AbortError";
+    const res = await downloadContentFile(
+      { url: "/api/content/download?kind=gen&id=1", filename: "clip.mp4" },
+      {
+        nav: { userAgent: iphoneUa, canShare: () => true, share: vi.fn(async () => { throw abortErr; }) },
+        win: { matchMedia: () => ({ matches: false }) },
+        doc: document,
+        fetchFn: vi.fn(async () => videoResponse()) as unknown as typeof fetch,
+      },
+    );
+    expect(res).toEqual({ ok: true, mode: "cancelled" });
+    expect(document.querySelector('[data-testid="download-save-prompt"]')).toBeNull();
   });
 
   it("uses Blob URL + programmatic <a download> on desktop browsers and revokes the URL", async () => {
