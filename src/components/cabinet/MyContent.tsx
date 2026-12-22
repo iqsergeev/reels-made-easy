@@ -12,6 +12,7 @@ import { readYappingPreview, rememberYappingPreview } from "@/lib/yapping-previe
 import { deleteGeneratedContent, listGeneratedContent, scheduleGeneratedContent, setGeneratedHidden, updateCarousel, type GeneratedItem } from "@/lib/content.functions";
 import { getMyCredits } from "@/lib/credits.functions";
 import { updateLiveCredits } from "@/lib/oki-chat-activity";
+import { listAudioReferences, type AudioRefItem } from "@/lib/audio-refs.functions";
 import { resolveBrowserStorageUrl } from "@/integrations/supabase/browser-url";
 import { SAFARI_FIRST_FRAME_TIME } from "@/lib/video-preview";
 import { markContentItemGenerating, markContentItemSeen, removeContentItemActivity, syncGeneratedItems, useMyContentActivity } from "@/lib/my-content-activity";
@@ -125,6 +126,7 @@ export function MyContent({
   const [showOverlays, setShowOverlays] = useState(false);
   const [generated, setGenerated] = useState<GeneratedItem[]>(() => readGeneratedCache()?.filter((g) => !isCarouselBackground(g)) ?? []);
   const [generatedLoaded, setGeneratedLoaded] = useState(() => readGeneratedCache() !== null);
+  const [savedAudioRefs, setSavedAudioRefs] = useState<AudioRefItem[]>([]);
   const [open, setOpen] = useState<GeneratedItem | null>(null);
   const [openReelId, setOpenReelId] = useState<string | null>(null);
   const [carouselModalOpen, setCarouselModalOpen] = useState(false);
@@ -156,6 +158,13 @@ export function MyContent({
 
   useEffect(() => {
     let alive = true;
+    if (typeof listAudioReferences === "function") {
+      listAudioReferences()
+        .then((res) => {
+          if (alive && res?.ok) setSavedAudioRefs(res.items);
+        })
+        .catch(() => undefined);
+    }
     listGeneratedContent()
       .then((res) => {
         if (alive && res.ok) {
@@ -970,6 +979,7 @@ export function MyContent({
         onOpenChat={onOpenChat ?? (() => undefined)}
         galleryImages={galleryImages}
         galleryItems={visibleGen}
+        audioRefs={savedAudioRefs}
         incomingRef={incomingRef}
         onCreated={(item) => {
           markContentItemGenerating(item.id);

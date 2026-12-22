@@ -434,4 +434,6 @@ export const deleteGeneratedContent = createServerFn({ method: "POST" })
     return { ok: true as const };
   });
 
+export { listAudioReferences, type AudioRefItem } from "./audio-refs.functions";
+
 export { carouselBackgroundImage, carouselBackgroundStatus, updateCarousel } from "./carousel.functions";

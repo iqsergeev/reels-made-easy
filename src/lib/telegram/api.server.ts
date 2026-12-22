@@ -96,10 +96,12 @@ export async function sendTgMessage(
   let last: TgResult = { ok: false, status: 0, blocked: false };
   for (let i = 0; i < parts.length; i++) {
     const markup = i === parts.length - 1 ? replyMarkup(msg.buttons) : undefined;
+    const replyTo = i === parts.length - 1 && msg.replyToMessageId ? msg.replyToMessageId : undefined;
     const body = {
       chat_id: chatId,
       text: parts[i],
       link_preview_options: { is_disabled: true },
+      ...(replyTo ? { reply_to_message_id: replyTo } : {}),
       ...(markup ? { reply_markup: markup } : {}),
     };
     last = await api.call("sendMessage", body);
