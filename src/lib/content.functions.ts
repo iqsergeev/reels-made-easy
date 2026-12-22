@@ -292,8 +292,12 @@ export const createGeneration = createServerFn({ method: "POST" })
       const slot = k.slice(4) as keyof KieRefs;
       if (!(model.slots as readonly string[]).includes(slot)) continue;
       const list = typeof v === "string" ? [v] : Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+      const isAudioSlot = slot === "audioRefs" || slot === "speech";
       for (const raw of list) {
-        const url = await gen.resolveRefUrl(raw, context.userId);
+        const prepared = isAudioSlot
+          ? await import("./audio-refs.server").then((m) => m.ensureCompatibleAudioStorageRef(context.userId, raw))
+          : raw;
+        const url = await gen.resolveRefUrl(prepared, context.userId);
         if (url) refs[slot] = [...(refs[slot] ?? []), url];
       }
     }

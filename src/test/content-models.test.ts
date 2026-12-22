@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONTENT_MODELS, DEFAULT_MODEL_ID, contentModel, defaultSettings, estimateCost, filterModels } from "@/lib/content-models";
+import { CONTENT_MODELS, DEFAULT_MODEL_ID, contentModel, hasFrameRefConflict, defaultSettings, estimateCost, filterModels } from "@/lib/content-models";
 import { ru } from "@/lib/cabinet-i18n/ru";
 
 describe("«Мой контент»: каталог моделей", () => {
@@ -48,5 +48,22 @@ describe("«Мой контент»: каталог моделей", () => {
     expect(filterModels("", "video", d, ["video"]).every((m) => m.group === "video")).toBe(true);
     expect(filterModels("seedance", "video", d, ["image"])).toEqual([]);
     expect(filterModels("avatar", "video", d, ["video"])).toEqual([]);
+  });
+
+  it("builtInSound и framesExclusiveWithRefs соответствуют реальным ограничениям моделей", () => {
+    expect(contentModel("muse-video-2").builtInSound).toBe(true);
+    expect(contentModel("google-omni-flash").builtInSound).toBe(true);
+    expect(contentModel("seedance-2-6").builtInSound).toBeUndefined();
+    expect(contentModel("happywan").builtInSound).toBeUndefined();
+
+    // Muse Video 2.0 совмещает firstFrame и audioRefs/imageRefs без конфликта
+    expect(hasFrameRefConflict(contentModel("muse-video-2"), { firstFrame: ["a"], audioRefs: ["b"] })).toBe(false);
+    // HappyWan, Seedance 2.x и Google Omni Flash не совмещают кадры и референсы
+    for (const id of ["happywan", "happywan-prime", "seedance-2-mini", "seedance-2-fast", "seedance-2-pro", "seedance-2-5", "seedance-2-6", "google-omni-flash"]) {
+      const m = contentModel(id);
+      expect(hasFrameRefConflict(m, { firstFrame: ["a"], imageRefs: ["b"] })).toBe(true);
+      expect(hasFrameRefConflict(m, { firstFrame: ["a"] })).toBe(false);
+      expect(hasFrameRefConflict(m, { imageRefs: ["b"] })).toBe(false);
+    }
   });
 });

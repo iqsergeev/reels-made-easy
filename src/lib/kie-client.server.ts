@@ -65,7 +65,8 @@ export function buildKieTask(req: KieBuildInput): { ok: true; body: KieTaskBody 
 
   if (model.group === "image") {
     const size = model.sizes?.includes(str(p["size"], "1K")) ? str(p["size"], "1K") : "1K";
-    const refs = (req.refs.refs ?? []).slice(0, model.id === "nano-banana-pro" ? 8 : 10);
+    const refsLimit = model.id === "nano-banana-pro" ? 8 : model.id === "gpt-image-2" ? 16 : 10;
+    const refs = (req.refs.refs ?? []).slice(0, refsLimit);
     if (model.id === "nano-banana-2-lite") {
       return { ok: true, body: { model: kieModel, input: { prompt, aspect_ratio: req.aspect || "auto", ...(refs.length ? { image_urls: refs } : {}) } } };
     }
@@ -150,6 +151,7 @@ export function buildKieTask(req: KieBuildInput): { ok: true; body: KieTaskBody 
   }
 
   const isSeedance26 = model.id === "seedance-2-6";
+  const isLargeSeedance = model.id === "seedance-2-5" || isSeedance26;
   const input: Record<string, unknown> = {
     prompt: isSeedance26 ? prompt.slice(0, 20480) : prompt,
     duration,
@@ -161,12 +163,12 @@ export function buildKieTask(req: KieBuildInput): { ok: true; body: KieTaskBody 
     input["first_frame_url"] = firstFrame;
     if (lastFrame) input["last_frame_url"] = lastFrame;
   }
-  // Seedance 2.5 и 2.6: первый кадр нельзя вместе с референсами - кадр важнее.
-  const refsAllowed = !((model.id === "seedance-2-5" || isSeedance26) && firstFrame);
+  // Seedance 2.0/2.5/2.6: первый/последний кадр взаимоисключающие с референсами - кадр важнее.
+  const refsAllowed = !firstFrame;
   if (refsAllowed) {
-    if (imageRefs.length) input["reference_image_urls"] = imageRefs.slice(0, isSeedance26 ? 30 : 9);
-    if (req.refs.videoRefs?.length) input["reference_video_urls"] = req.refs.videoRefs.slice(0, isSeedance26 ? 10 : 3);
-    if (req.refs.audioRefs?.length) input["reference_audio_urls"] = req.refs.audioRefs.slice(0, isSeedance26 ? 10 : 3);
+    if (imageRefs.length) input["reference_image_urls"] = imageRefs.slice(0, isLargeSeedance ? 30 : 9);
+    if (req.refs.videoRefs?.length) input["reference_video_urls"] = req.refs.videoRefs.slice(0, isLargeSeedance ? 10 : 3);
+    if (req.refs.audioRefs?.length) input["reference_audio_urls"] = req.refs.audioRefs.slice(0, isLargeSeedance ? 10 : 3);
   }
   return { ok: true, body: { model: kieModel, input } };
 }

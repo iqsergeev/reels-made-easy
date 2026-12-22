@@ -63,3 +63,13 @@ export function formatAudioRefLabel(fileName: string, createdAt?: string | null)
 }
 
 export { CHAT_ATTACH_BUCKET };
+
+const AUDIO_EXT_RE = /\.(mp3|wav|ogg|oga|opus|m4a|aac|flac|webm)$/i;
+
+/** Определяет, является ли файл аудиозаписью (по MIME или расширению, включая .ogg/.m4a без MIME). */
+export function isAudioAttachmentFile(file: { name: string; type?: string | null }): boolean {
+  const mime = (file.type ?? "").toLowerCase();
+  if (mime.startsWith("audio/")) return true;
+  if (mime === "application/ogg") return true;
+  return AUDIO_EXT_RE.test(file.name);
+}

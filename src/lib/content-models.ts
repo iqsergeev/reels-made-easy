@@ -32,6 +32,10 @@ export type ContentModel = {
   aspects?: readonly string[];
   /** Видео: какие разрешения умеет модель (по умолчанию VIDEO_QUALITIES). */
   videoQualities?: readonly string[];
+  /** Видео: звук встроенный, отдельного переключателя вкл/выкл нет. */
+  builtInSound?: boolean;
+  /** Видео: первый/последний кадр взаимоисключающие с референсами (картинки, видео, аудио). */
+  framesExclusiveWithRefs?: boolean;
   /** «Подключим позже»: выбрать можно, сгенерировать нельзя (у провайдера нет такой модели). */
   later?: boolean;
 };
@@ -49,15 +53,15 @@ export const CONTENT_MODELS: readonly ContentModel[] = [
   { id: "nano-banana-2-lite", name: "Nano Banana 2 Lite", group: "image", slots: ["refs"], sizes: ["1K"] },
   { id: "nano-banana-2", name: "Nano Banana 2", group: "image", slots: ["refs"], sizes: ["1K", "2K", "4K"] },
   { id: "nano-banana-pro", name: "Nano Banana Pro", group: "image", slots: ["refs"], sizes: ["1K", "2K", "4K"] },
-  { id: "muse-video-2", name: "Muse Video 2.0", group: "video", slots: ["firstFrame", "imageRefs", "videoRefs", "audioRefs"], duration: { min: 4, max: 30, def: 6 }, aspects: ["9:16", "16:9", "1:1", "4:3", "3:4", "21:9"], videoQualities: ["720p"] },
-  { id: "happywan", name: "HappyWan", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 2, max: 45, def: 6 }, videoQualities: ["480p", "720p", "1080p"] },
-  { id: "happywan-prime", name: "HappyWan Prime", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 2, max: 45, def: 6 }, videoQualities: ["480p", "720p", "1080p", "4K"] },
-  { id: "seedance-2-mini", name: "Seedance 2.0 Mini", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 4, max: 15, def: 6 }, videoQualities: ["720p"] },
-  { id: "seedance-2-fast", name: "Seedance 2.0 Fast", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 4, max: 15, def: 6 }, videoQualities: ["720p"] },
-  { id: "seedance-2-pro", name: "Seedance 2.0 Pro", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 4, max: 15, def: 6 } },
-  { id: "seedance-2-5", name: "Seedance 2.5", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 4, max: 30, def: 6 }, videoQualities: ["720p", "1080p"] },
-  { id: "google-omni-flash", name: "Google Omni Flash", group: "video", slots: ["firstFrame", "imageRefs"], duration: { min: 4, max: 10, def: 6 }, aspects: ["9:16", "16:9"], videoQualities: ["720p"] },
-  { id: "seedance-2-6", name: "Seedance 2.6", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 4, max: 30, def: 6 }, aspects: ["9:16", "16:9", "1:1", "4:3", "3:4", "21:9"], videoQualities: ["720p", "1080p", "4K"] },
+  { id: "muse-video-2", name: "Muse Video 2.0", group: "video", slots: ["firstFrame", "imageRefs", "videoRefs", "audioRefs"], duration: { min: 4, max: 30, def: 6 }, aspects: ["9:16", "16:9", "1:1", "4:3", "3:4", "21:9"], videoQualities: ["720p"], builtInSound: true },
+  { id: "happywan", name: "HappyWan", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 2, max: 45, def: 6 }, videoQualities: ["480p", "720p", "1080p"], framesExclusiveWithRefs: true },
+  { id: "happywan-prime", name: "HappyWan Prime", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 2, max: 45, def: 6 }, videoQualities: ["480p", "720p", "1080p", "4K"], framesExclusiveWithRefs: true },
+  { id: "seedance-2-mini", name: "Seedance 2.0 Mini", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 4, max: 15, def: 6 }, videoQualities: ["720p"], framesExclusiveWithRefs: true },
+  { id: "seedance-2-fast", name: "Seedance 2.0 Fast", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 4, max: 15, def: 6 }, videoQualities: ["720p"], framesExclusiveWithRefs: true },
+  { id: "seedance-2-pro", name: "Seedance 2.0 Pro", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 4, max: 15, def: 6 }, framesExclusiveWithRefs: true },
+  { id: "seedance-2-5", name: "Seedance 2.5", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 4, max: 30, def: 6 }, videoQualities: ["720p", "1080p"], framesExclusiveWithRefs: true },
+  { id: "google-omni-flash", name: "Google Omni Flash", group: "video", slots: ["firstFrame", "imageRefs"], duration: { min: 4, max: 10, def: 6 }, aspects: ["9:16", "16:9"], videoQualities: ["720p"], builtInSound: true, framesExclusiveWithRefs: true },
+  { id: "seedance-2-6", name: "Seedance 2.6", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 4, max: 30, def: 6 }, aspects: ["9:16", "16:9", "1:1", "4:3", "3:4", "21:9"], videoQualities: ["720p", "1080p", "4K"], framesExclusiveWithRefs: true },
   { id: "kling-avatar", name: "Kling Avatar", group: "avatar", slots: ["speaker", "speech"] },
   { id: "heygen-avatar", name: "HeyGen Avatar", group: "avatar", slots: ["speaker", "speech"], later: true },
 ];
@@ -70,6 +74,17 @@ export function contentModel(id: string | null | undefined): ContentModel {
 
 export function isContentModelId(id: unknown): id is string {
   return typeof id === "string" && CONTENT_MODELS.some((m) => m.id === id);
+}
+
+/** Истина, если у модели кадры и референсы не совмещаются, а пользователь заполнил и то, и другое. */
+export function hasFrameRefConflict(
+  model: ContentModel,
+  refs: Partial<Record<ContentSlot, readonly unknown[] | undefined>>,
+): boolean {
+  if (!model.framesExclusiveWithRefs) return false;
+  const hasFrame = Boolean(refs.firstFrame?.length || refs.lastFrame?.length);
+  const hasRefs = Boolean(refs.imageRefs?.length || refs.videoRefs?.length || refs.audioRefs?.length);
+  return hasFrame && hasRefs;
 }
 
 export type GenerationSettings = {

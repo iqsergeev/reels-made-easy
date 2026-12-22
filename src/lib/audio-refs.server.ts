@@ -14,6 +14,9 @@ import {
 
 const execFileAsync = promisify(execFile);
 
+/** Максимальный размер загружаемого аудио-референса (15 МБ - лимит видеомоделей). */
+export const AUDIO_UPLOAD_MAX_BYTES = 15 * 1024 * 1024;
+
 export type AudioRefSave =
   | { ok: true; path: string; ref: string }
   | { ok: false; error: "format" | "failed" };
@@ -55,7 +58,18 @@ export async function convertAudioForRef(
   if (ready === "wav") return { bytes: inputBytes, contentType: "audio/wav", ext: "wav" };
 
   const dir = await mkdtemp(join(tmpdir(), "xreels-audio-ref-"));
-  const inExt = fileExtLower(rawName) || (mime.includes("ogg") ? "ogg" : mime.includes("mp4") ? "mp4" : "bin");
+  const extFromMime = mime.includes("ogg") || mime.includes("opus")
+    ? "ogg"
+    : mime.includes("webm")
+      ? "webm"
+      : mime.includes("aac")
+        ? "aac"
+        : mime.includes("flac")
+          ? "flac"
+          : mime.includes("m4a") || mime.includes("mp4")
+            ? "m4a"
+            : "bin";
+  const inExt = fileExtLower(rawName) || extFromMime;
   const inPath = join(dir, `in.${inExt}`);
   const mp3Path = join(dir, "out.mp3");
   const wavPath = join(dir, "out.wav");
@@ -146,5 +160,31 @@ export async function listUserAudioRefs(userId: string): Promise<AudioRefItem[]>
   } catch (e) {
     console.error("audio ref list error", e instanceof Error ? e.name : "error");
     return [];
+  }
+}
+
+const STORAGE_PREFIX = "storage://chat-attachments/";
+
+/**
+ * Страховка на этапе запуска генерации: если в слот аудио пришла ссылка на старый
+ * файл формата .ogg/.m4a/.webm/.aac/.flac из chat-attachments, конвертируем его в mp3/wav
+ * перед подписанием URL для генерации.
+ */
+export async function ensureCompatibleAudioStorageRef(userId: string, ref: string): Promise<string> {
+  if (!ref.startsWith(STORAGE_PREFIX)) return ref;
+  const path = ref.slice(STORAGE_PREFIX.length);
+  if (!path.startsWith(`${userId}/`) || path.includes("..")) return ref;
+  if (isAlreadySupportedAudio(path, "")) return ref;
+
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin.storage.from(CHAT_ATTACH_BUCKET).download(path);
+    if (error || !data) return ref;
+    const fileName = path.split("/").pop() || "audio";
+    const saved = await saveAudioReference(userId, data, fileName, data.type || "");
+    return saved.ok ? saved.ref : ref;
+  } catch (e) {
+    console.error("ensureCompatibleAudioStorageRef failed", e instanceof Error ? e.name : "error");
+    return ref;
   }
 }
