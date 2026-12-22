@@ -62,7 +62,7 @@ export const CONTENT_MODELS: readonly ContentModel[] = [
   { id: "heygen-avatar", name: "HeyGen Avatar", group: "avatar", slots: ["speaker", "speech"], later: true },
 ];
 
-export const DEFAULT_MODEL_ID = "nano-banana-pro";
+export const DEFAULT_MODEL_ID = "muse-video-2";
 
 export function contentModel(id: string | null | undefined): ContentModel {
   return CONTENT_MODELS.find((m) => m.id === id) ?? CONTENT_MODELS.find((m) => m.id === DEFAULT_MODEL_ID)!;

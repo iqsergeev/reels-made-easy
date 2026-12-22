@@ -15,9 +15,9 @@ import { GENERATED_PLAN_KEY, generatedPlannedAt, mskDateKey } from "@/lib/mediap
 import { ToMediaplanButton, ToMediaplanDialog, toMediaplanCopy } from "./ToMediaplan";
 import { CarouselPublishDialog } from "./CarouselPublishDialog";
 import { carouselPublishStatusLabel, readCarouselPublishMeta } from "@/lib/carousel-publish";
-import type { LibraryFilter } from "@/lib/mediaplan";
+import { matchesLibraryFilter, sortLibrary, type LibraryFilter } from "@/lib/mediaplan";
 import { LibraryGrid, isReelReadyToPublish } from "./LibraryGrid";
-import { ContentItemModal } from "./ContentItemModal";
+import { ContentItemModal, type ModalContentEntry } from "./ContentItemModal";
 import { HoverVideoThumb } from "./hover-video";
 import { ReadyReelPreview } from "./ReadyReelPreview";
 import { readGeneratedCache, writeGeneratedCache } from "@/lib/generated-cache";
@@ -117,6 +117,7 @@ export function MyContent({
   const [generated, setGenerated] = useState<GeneratedItem[]>(() => readGeneratedCache()?.filter((g) => !isCarouselBackground(g)) ?? []);
   const [generatedLoaded, setGeneratedLoaded] = useState(() => readGeneratedCache() !== null);
   const [open, setOpen] = useState<GeneratedItem | null>(null);
+  const [openReelId, setOpenReelId] = useState<string | null>(null);
   const [carouselModalOpen, setCarouselModalOpen] = useState(false);
   const [editSlide, setEditSlide] = useState<number | null>(null);
   const [planTarget, setPlanTarget] = useState<{ type: "gen"; item: GeneratedItem } | { type: "reel"; item: CabinetCalendarItem } | null>(null);
@@ -282,6 +283,7 @@ export function MyContent({
   const openBg = useCarouselBackgrounds(openDoc ? open!.id : null, openDoc);
 
   const openItemModal = (g: GeneratedItem) => {
+    setOpenReelId(null);
     setOpen(g);
     setCarouselModalOpen(false);
   };
@@ -502,6 +504,33 @@ export function MyContent({
     () => (reelPlan.size ? items.map((it) => (reelPlan.has(it.id) ? { ...it, scheduledFor: reelPlan.get(it.id)! } : it)) : items),
     [items, reelPlan],
   );
+  const visibleReelItems = useMemo(() => {
+    if (filter !== "all" && filter !== "videos") return [] as CabinetCalendarItem[];
+    return sortLibrary(
+      reelItems.filter(
+        (it) =>
+          matchesLibraryFilter(it, initialReelFilter, nowMs) &&
+          (!readyOnly || isReelReadyToPublish(it, nowMs)),
+      ),
+      nowMs,
+    );
+  }, [filter, reelItems, initialReelFilter, nowMs, readyOnly]);
+
+  const modalEntries = useMemo<ModalContentEntry[]>(
+    () => [
+      ...entryItems.map((item): ModalContentEntry => ({ kind: "gen", id: item.id, item })),
+      ...visibleReelItems.map((item): ModalContentEntry => ({ kind: "reel", id: item.id, item })),
+    ],
+    [entryItems, visibleReelItems],
+  );
+
+  const openReel = openReelId ? (reelItems.find((it) => it.id === openReelId) ?? null) : null;
+  const activeModalEntry: ModalContentEntry | null =
+    open && !carouselModalOpen
+      ? { kind: "gen", id: open.id, item: open }
+      : openReel
+        ? { kind: "reel", id: openReel.id, item: openReel }
+        : null;
   const reelPlanAction = (it: CabinetCalendarItem) => {
     if (!it.url || it.publishStatus === "published") return null;
     const locked = it.publishStatus === "scheduled";
@@ -617,8 +646,12 @@ export function MyContent({
                 nowMs={nowMs}
                 views={views}
                 initialFilter={initialReelFilter}
-                reelCard={reelCard}
-                onOpenDay={onOpenDay}
+                onSelectReel={(reel) => {
+                  setOpen(null);
+                  setCarouselModalOpen(false);
+                  setOpenReelId(reel.id);
+                }}
+                activeReelId={openReelId}
                 readyOnly={readyOnly}
                 hideFilters
               />
@@ -705,12 +738,22 @@ export function MyContent({
       )}
 
       <ContentItemModal
-        item={open && !carouselModalOpen ? open : null}
-        items={entryItems}
-        onClose={() => setOpen(null)}
-        onSelect={(it) => {
-          setOpen(it);
-          setCarouselModalOpen(false);
+        entry={activeModalEntry}
+        entries={modalEntries}
+        onClose={() => {
+          setOpen(null);
+          setOpenReelId(null);
+        }}
+        onSelect={(ent) => {
+          if (ent.kind === "reel") {
+            setOpen(null);
+            setCarouselModalOpen(false);
+            setOpenReelId(ent.item.id);
+          } else {
+            setOpenReelId(null);
+            setOpen(ent.item);
+            setCarouselModalOpen(false);
+          }
         }}
         onToggleHidden={(it) => void toggleHidden(it)}
         onUseAsRef={useItemAsRef}
@@ -723,6 +766,10 @@ export function MyContent({
         isGenReady={isGenReady}
         isYappingRecording={isYappingRecording}
         downloadProps={downloadProps}
+        reelCard={reelCard}
+        nowMs={nowMs}
+        views={views}
+        onOpenDay={onOpenDay}
       />
 
       <ContentGenerationPanel

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { CalendarDays, Eye, Play } from "lucide-react";
+import { Eye, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
@@ -8,7 +8,6 @@ import { formatSlotDay, formatSlotTime } from "@/lib/calendar-slots";
 import {
   LIBRARY_FILTERS,
   OPTIONAL_LIBRARY_FILTERS,
-  dayKeyOf,
   itemViews,
   libraryCounts,
   matchesLibraryFilter,
@@ -19,7 +18,7 @@ import {
 } from "@/lib/mediaplan";
 import { groupLibraryByCreatedDay } from "@/lib/library-groups";
 import { ReelPosterPreview } from "./ReelPosterPreview";
-import { ContentItemDrawer, type DrawerStatusTone } from "./ContentItemDrawer";
+type StatusTone = "ready" | "published" | "failed" | "draft";
 import { YOUTUBE_CUTS_ENABLED } from "@/lib/features";
 
 const PAGE = 24;
@@ -35,9 +34,9 @@ export function LibraryGrid({
   views,
   initialFilter = "all",
   onFilter,
-  reelCard,
   planAction,
-  onOpenDay,
+  onSelectReel,
+  activeReelId = null,
   readyOnly = false,
   hideFilters = false,
 }: {
@@ -46,11 +45,11 @@ export function LibraryGrid({
   views: ReadonlyMap<string, number>;
   initialFilter?: LibraryFilter;
   onFilter?: (f: LibraryFilter) => void;
-  /** Карточка ролика со всеми действиями (без миниатюры, редактор сразу открыт). */
-  reelCard: (item: CabinetCalendarItem) => ReactNode;
   /** Кнопка «В медиаплан» / «В плане · дата» под плиткой ролика. */
   planAction?: ((item: CabinetCalendarItem) => ReactNode) | undefined;
-  onOpenDay: (day: string) => void;
+  /** Открыть выбранный ролик в общем центрированном поп-апе «Моего контента». */
+  onSelectReel?: ((item: CabinetCalendarItem) => void) | undefined;
+  activeReelId?: string | null;
   /** Показать только готовые к выходу ролики (в плане, в очереди или ещё не в плане). */
   readyOnly?: boolean;
   /** Скрыть внутреннюю строку фильтров (если фильтрация вынесена наверх). */
@@ -62,8 +61,7 @@ export function LibraryGrid({
     !YOUTUBE_CUTS_ENABLED && initialFilter === "cuts" ? "all" : initialFilter,
   );
   const [shown, setShown] = useState(PAGE);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [drawerOpen, setDrawerOpen] = useState(false);
+
 
   useEffect(() => {
     const next = !YOUTUBE_CUTS_ENABLED && initialFilter === "cuts" ? "all" : initialFilter;
@@ -99,7 +97,6 @@ export function LibraryGrid({
       }),
     [visible, nowMs, t.locale, l.groupToday, l.groupYesterday],
   );
-  const selected = selectedId ? (items.find((it) => it.id === selectedId) ?? null) : null;
 
   const filterLabel = (f: LibraryFilter) =>
     f === "all"
@@ -127,7 +124,7 @@ export function LibraryGrid({
             ? t.calendar.typeScenario
             : t.calendar.typeRegular;
 
-  const statusOf = (it: CabinetCalendarItem): { text: string; tone: DrawerStatusTone } => {
+  const statusOf = (it: CabinetCalendarItem): { text: string; tone: StatusTone } => {
     const s = planStatus(it, nowMs);
     const day = (iso: string) => formatSlotDay(iso, t.locale);
     if (s === "published") {
@@ -173,7 +170,7 @@ export function LibraryGrid({
     return s === "failed" ? l.filterFailed : l.statusMissedShort;
   };
 
-  const dotClass = (tone: DrawerStatusTone) =>
+  const dotClass = (tone: StatusTone) =>
     tone === "ready" || tone === "published"
       ? "bg-white"
       : tone === "failed"
@@ -182,17 +179,8 @@ export function LibraryGrid({
 
   const fmt = (n: number) => n.toLocaleString(t.locale);
 
-  const pick = (id: string) => {
-    setSelectedId(id);
-    setDrawerOpen(true);
-  };
-
   // Нет подтверждённых роликов - без плашки и кнопки, раздел остаётся пустым.
   if (items.length === 0) return null;
-
-  const selectedStatus = selected ? statusOf(selected) : null;
-  const selectedViews = selected ? itemViews(selected, views) : null;
-  const selectedDay = selected ? dayKeyOf(selected.scheduledFor) : null;
 
   return (
     <div className="mt-5 w-full min-w-0">
@@ -255,13 +243,13 @@ export function LibraryGrid({
                 {group.items.map((it) => {
                   const st = statusOf(it);
                   const v = itemViews(it, views);
-                  const active = selected?.id === it.id && drawerOpen;
+                  const active = activeReelId === it.id;
                   const short = shortStatus(it);
                   return (
                     <li key={it.id} className="min-w-0">
                       <button
                         type="button"
-                        onClick={() => pick(it.id)}
+                        onClick={() => onSelectReel?.(it)}
                         aria-pressed={active}
                         className="group block w-full min-w-0 cursor-pointer text-left focus-visible:outline-none"
                       >
@@ -345,72 +333,7 @@ export function LibraryGrid({
         </Button>
       )}
 
-      <ContentItemDrawer
-        open={drawerOpen && Boolean(selected)}
-        onOpenChange={setDrawerOpen}
-        kindLabel={selected ? kindLabel(selected) : l.title}
-        title={selected ? selected.hook || kindLabel(selected) : ""}
-        statusText={selectedStatus?.text ?? ""}
-        statusTone={selectedStatus?.tone ?? "draft"}
-        bodyTestId="library-panel"
-        preview={
-          selected?.url ? (
-            <ReelPosterPreview
-              key={selected.id}
-              outputId={selected.id}
-              src={selected.url}
-              posterUrl={selected.posterUrl}
-              fit="contain"
-              controls
-              fallbackTitle={selected.hook}
-            />
-          ) : selected?.posterUrl ? (
-            <img src={selected.posterUrl} alt="" className="size-full object-cover" />
-          ) : (
-            <div className="flex size-full items-center justify-center text-muted-foreground">
-              <Play className="size-8" aria-hidden="true" />
-            </div>
-          )
-        }
-        meta={
-          <>
-            {selectedViews !== null && (
-              <span className="inline-flex h-6 items-center gap-1 rounded-full bg-muted px-2.5 text-[12px] font-semibold text-muted-foreground">
-                <Eye className="size-3.5" aria-hidden="true" /> {l.views(fmt(selectedViews))}
-              </span>
-            )}
-          </>
-        }
-      >
-        {selected ? (
-          <>
-            {selectedDay && (
-              <div className="rounded-xl border border-border bg-muted/40 px-3.5 py-2.5">
-                <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  {l.outLabel}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDrawerOpen(false);
-                    onOpenDay(selectedDay);
-                  }}
-                  className="mt-1 inline-flex cursor-pointer items-center gap-1.5 text-[13px] font-semibold text-foreground underline underline-offset-2 hover:text-brand"
-                >
-                  <CalendarDays className="size-3.5" aria-hidden="true" /> {t.chatFlow.openInCalendar}
-                </button>
-              </div>
-            )}
 
-            <div>
-              <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                {l.actionsLabel}
-              </div>
-              {reelCard(selected)}
-            </div>
-          </>
-        ) : null}
-      </ContentItemDrawer>
     </div>
   );
 }

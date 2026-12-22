@@ -154,9 +154,19 @@ describe("«Мой контент»: сетка, поп-ап просмотра,
     fireEvent.click(modal2);
     await waitFor(() => expect(screen.queryByTestId("content-item-modal")).toBeNull());
 
-    // Клик по карточке ролика открывает шторку с действиями reelCard
+    // Клик по карточке ролика открывает тот же центрированный поп-ап (не правую шторку!) с действиями reelCard и общей лентой миниатюр
     fireEvent.click(within(screen.getByTestId("library-grid")).getAllByRole("button")[0]!);
-    const panel = await screen.findByTestId("library-panel");
+    const reelModal = await screen.findByTestId("content-item-modal");
+    expect(screen.queryByTestId("content-item-drawer")).toBeNull();
+    const panel = within(reelModal).getByTestId("library-panel");
     expect(within(panel).getByTestId("mock-reel-actions")).toHaveTextContent(/Действия: (Ролик в плане|Опубликованный ролик)/);
+    expect(within(reelModal).getByTestId("content-modal-strip")).toBeInTheDocument();
+    expect(within(reelModal).getByTestId("content-modal-thumb-r-ready")).toBeInTheDocument();
+    expect(within(reelModal).getByTestId("content-modal-thumb-gen-img-1")).toBeInTheDocument();
+    // Переключение из ролика на сгенерированную картинку по общей ленте миниатюр
+    fireEvent.click(within(reelModal).getByTestId("content-modal-thumb-gen-img-1"));
+    expect(within(reelModal).getByTestId("content-modal-model")).toHaveTextContent("Nano Banana 2");
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("content-item-modal")).toBeNull());
   });
 });
