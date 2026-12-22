@@ -1,13 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, Film, LoaderCircle, Upload } from "lucide-react";
+import { Check, Film, FolderOpen, LoaderCircle, Upload, X } from "lucide-react";
 import {
   confirmOverlayUpload,
+  deleteOverlay,
   getOverlayUpsellStatus,
+  importGeneratedVideoAsOverlay,
+  listGeneratedVideosForOverlay,
   listOverlays,
   uploadOverlay,
+  type GeneratedVideoForOverlay,
 } from "@/lib/overlays.functions";
 import type { OverlayUpsellStatus, UserOverlayItem } from "@/lib/overlays.server";
+import {
+  buildVideoPreviewSrc,
+  extractOverlayVideoMeta,
+  formatOverlayUploadProgress,
+  resolveOverlayMime,
+  uploadFileWithProgress,
+  validateOverlayFileBeforeUpload,
+  type OverlayUploadProgress,
+} from "@/lib/overlay-upload-client";
 import { requestOpenPlan } from "@/lib/plan-limit";
 import type { HookMode } from "@/lib/podlozhka-project";
 import { cn } from "@/lib/utils";
@@ -22,9 +35,15 @@ export type OverlayFunnelApi = {
     | { ok: true; overlayId: string; filePath: string; uploadUrl: string; token: string }
     | { ok: false; error: string; limitReached?: boolean }
   >;
-  uploadFile: (uploadUrl: string, file: File) => Promise<boolean>;
-  confirm: (d: { overlayId: string; duration?: number | null }) => Promise<
+  uploadFile: (uploadUrl: string, file: File, onProgress?: (percent: number) => void) => Promise<boolean>;
+  confirm: (d: { overlayId: string; duration?: number | null; previewDataUrl?: string | null }) => Promise<
     { ok: true; overlay: UserOverlayItem } | { ok: false; error: string }
+  >;
+  cleanup?: (d: { overlayId: string }) => Promise<unknown>;
+  listGeneratedVideos?: () => Promise<{ ok: true; items: GeneratedVideoForOverlay[] }>;
+  importFromContent?: (d: { contentId: string }) => Promise<
+    | { ok: true; overlay: UserOverlayItem }
+    | { ok: false; error: string; limitReached?: boolean }
   >;
 };
 
@@ -33,19 +52,21 @@ function useDefaultOverlayFunnelApi(): OverlayFunnelApi {
   const statusFn = useServerFn(getOverlayUpsellStatus);
   const uploadFn = useServerFn(uploadOverlay);
   const confirmFn = useServerFn(confirmOverlayUpload);
+  const deleteFn = useServerFn(deleteOverlay);
+  const listGenFn = useServerFn(listGeneratedVideosForOverlay);
+  const importGenFn = useServerFn(importGeneratedVideoAsOverlay);
   return {
     list: () => listFn(),
     status: () => statusFn(),
     uploadInit: (data) => uploadFn({ data }),
-    uploadFile: async (uploadUrl, file) => {
-      const res = await fetch(uploadUrl, {
-        method: "PUT",
-        headers: { "Content-Type": file.type || "video/mp4" },
-        body: file,
-      });
+    uploadFile: async (uploadUrl, file, onProgress) => {
+      const res = await uploadFileWithProgress(uploadUrl, file, { onProgress });
       return res.ok;
     },
     confirm: (data) => confirmFn({ data }),
+    cleanup: (data) => deleteFn({ data }),
+    listGeneratedVideos: () => listGenFn(),
+    importFromContent: (data) => importGenFn({ data }),
   };
 }
 
@@ -84,14 +105,20 @@ export function OkiOverlayFunnelEntry({
   const [step, setStep] = useState<"upload" | "mode" | "generate">("upload");
   const [overlays, setOverlays] = useState<UserOverlayItem[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [detectedDurations, setDetectedDurations] = useState<Record<string, number>>({});
   const [status, setStatus] = useState<OverlayUpsellStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<OverlayUploadProgress | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [error, setError] = useState("");
   const [limitReached, setLimitReached] = useState(false);
   const [textMode, setTextMode] = useState<HookMode>("scenario");
   const [topic, setTopic] = useState("");
+  const [contentPickerOpen, setContentPickerOpen] = useState(false);
+  const [contentVideos, setContentVideos] = useState<GeneratedVideoForOverlay[]>([]);
+  const [contentLoading, setContentLoading] = useState(false);
+  const [importingContentId, setImportingContentId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -112,29 +139,63 @@ export function OkiOverlayFunnelEntry({
     void load();
   }, [load]);
 
+  const refreshStatus = async () => {
+    const nextStatus = await apiRef.current.status().catch(() => null);
+    if (nextStatus) {
+      setStatus(nextStatus.status);
+      setLimitReached(nextStatus.status.uploadsLeft !== null && nextStatus.status.uploadsLeft <= 0);
+    }
+  };
+
   const handleFiles = async (files: FileList | File[] | null) => {
     if (!files || files.length === 0) return;
+    const list = Array.from(files);
     setUploading(true);
     setError("");
     const newlyAdded: string[] = [];
     try {
-      for (const file of Array.from(files)) {
+      for (let idx = 0; idx < list.length; idx++) {
+        const file = list[idx]!;
+        const validationErr = validateOverlayFileBeforeUpload(file);
+        if (validationErr) {
+          setError(validationErr);
+          break;
+        }
+        const mime = resolveOverlayMime(file);
+        setUploadProgress({ index: idx + 1, total: list.length, percent: 0, phase: "uploading" });
+
+        // Параллельно снимаем длительность и JPEG-превью (с жёстким таймаутом 3.5 сек)
+        const metaPromise = extractOverlayVideoMeta(file).catch(() => ({ duration: null, previewDataUrl: null }));
+
         const init = await apiRef.current.uploadInit({
           fileName: file.name || "video.mp4",
           size: file.size || 1,
-          mime: file.type || "video/mp4",
+          mime,
         });
         if (!init.ok) {
           setError(init.error);
           if (init.limitReached) setLimitReached(true);
           break;
         }
-        const okPut = await apiRef.current.uploadFile(init.uploadUrl, file);
+
+        const okPut = await apiRef.current.uploadFile(init.uploadUrl, file, (percent) => {
+          setUploadProgress({ index: idx + 1, total: list.length, percent, phase: "uploading" });
+        });
         if (!okPut) {
-          setError("Не получилось загрузить видео. Попробуй ещё раз.");
+          await apiRef.current.cleanup?.({ overlayId: init.overlayId }).catch(() => undefined);
+          setError("Не получилось загрузить видео. Проверь соединение и попробуй ещё раз.");
           break;
         }
-        const confirmed = await apiRef.current.confirm({ overlayId: init.overlayId });
+
+        setUploadProgress({ index: idx + 1, total: list.length, percent: 100, phase: "saving" });
+        const meta = await metaPromise;
+        const confirmPayload: { overlayId: string; duration?: number | null; previewDataUrl?: string | null } = {
+          overlayId: init.overlayId,
+        };
+        if (meta.duration !== null) confirmPayload.duration = meta.duration;
+        if (meta.previewDataUrl !== null) confirmPayload.previewDataUrl = meta.previewDataUrl;
+
+        const confirmed = await apiRef.current.confirm(confirmPayload);
         if (!confirmed.ok) {
           setError(confirmed.error);
           break;
@@ -145,14 +206,54 @@ export function OkiOverlayFunnelEntry({
       if (newlyAdded.length > 0) {
         setSelectedIds((prev) => Array.from(new Set([...prev, ...newlyAdded])));
       }
-      const nextStatus = await apiRef.current.status().catch(() => null);
-      if (nextStatus) {
-        setStatus(nextStatus.status);
-        setLimitReached(nextStatus.status.uploadsLeft !== null && nextStatus.status.uploadsLeft <= 0);
-      }
+      await refreshStatus();
+    } catch {
+      setError("Не получилось загрузить видео. Попробуй ещё раз.");
     } finally {
       setUploading(false);
+      setUploadProgress(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const openContentPicker = async () => {
+    if (contentPickerOpen) {
+      setContentPickerOpen(false);
+      return;
+    }
+    setContentPickerOpen(true);
+    setError("");
+    if (!apiRef.current.listGeneratedVideos) return;
+    setContentLoading(true);
+    try {
+      const res = await apiRef.current.listGeneratedVideos();
+      setContentVideos(res.items);
+    } catch {
+      setError("Не удалось загрузить видео из Моего контента.");
+    } finally {
+      setContentLoading(false);
+    }
+  };
+
+  const handleImportContentVideo = async (contentId: string) => {
+    if (!apiRef.current.importFromContent || importingContentId) return;
+    setImportingContentId(contentId);
+    setError("");
+    try {
+      const res = await apiRef.current.importFromContent({ contentId });
+      if (!res.ok) {
+        setError(res.error);
+        if (res.limitReached) setLimitReached(true);
+        return;
+      }
+      setOverlays((prev) => [res.overlay, ...prev]);
+      setSelectedIds((prev) => Array.from(new Set([...prev, res.overlay.id])));
+      setContentPickerOpen(false);
+      await refreshStatus();
+    } catch {
+      setError("Не удалось добавить видео в подложки. Попробуй ещё раз.");
+    } finally {
+      setImportingContentId(null);
     }
   };
 
@@ -261,18 +362,133 @@ export function OkiOverlayFunnelEntry({
                 Подписка
               </button>
             ) : (
-              <button
-                type="button"
-                disabled={uploading}
-                onClick={() => fileInputRef.current?.click()}
-                data-testid="overlay-funnel-upload-btn"
-                className="mt-1 inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-foreground px-4 text-xs font-semibold text-background hover:opacity-90 disabled:opacity-50"
+              <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  disabled={uploading}
+                  onClick={() => fileInputRef.current?.click()}
+                  data-testid="overlay-funnel-upload-btn"
+                  className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-foreground px-4 text-xs font-semibold text-background hover:opacity-90 disabled:opacity-50"
+                >
+                  {uploading ? <LoaderCircle className="size-3.5 animate-spin" /> : <Upload className="size-3.5" />}
+                  {uploading && uploadProgress ? formatOverlayUploadProgress(uploadProgress) : uploading ? "Загружаю..." : "Выбрать видео"}
+                </button>
+                {apiRef.current.listGeneratedVideos && apiRef.current.importFromContent && (
+                  <button
+                    type="button"
+                    disabled={uploading}
+                    onClick={() => void openContentPicker()}
+                    data-testid="overlay-funnel-pick-content"
+                    className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-4 text-xs font-semibold text-foreground hover:border-foreground/40 disabled:opacity-50"
+                  >
+                    <FolderOpen className="size-3.5" aria-hidden="true" />
+                    Выбрать из Моего контента
+                  </button>
+                )}
+              </div>
+            )}
+
+            {uploading && uploadProgress && (
+              <div
+                className="mt-1 w-full max-w-xs space-y-1.5"
+                data-testid="overlay-funnel-progress"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={uploadProgress.percent}
+                aria-label={formatOverlayUploadProgress(uploadProgress)}
               >
-                {uploading ? <LoaderCircle className="size-3.5 animate-spin" /> : <Upload className="size-3.5" />}
-                {uploading ? "Загружаю..." : "Выбрать видео"}
-              </button>
+                <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                  <span>{formatOverlayUploadProgress(uploadProgress)}</span>
+                  <span>{uploadProgress.percent}%</span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                  <div
+                    className="h-full rounded-full bg-foreground transition-[width] duration-150 ease-out"
+                    style={{ width: `${Math.max(4, Math.min(100, uploadProgress.percent))}%` }}
+                  />
+                </div>
+              </div>
             )}
           </div>
+
+          {contentPickerOpen && (
+            <div
+              className="space-y-2.5 rounded-xl border border-border bg-muted/40 p-3"
+              data-testid="overlay-funnel-content-picker"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-foreground">Твои готовые видео из Моего контента</p>
+                <button
+                  type="button"
+                  onClick={() => setContentPickerOpen(false)}
+                  aria-label="Закрыть выбор из Моего контента"
+                  className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </div>
+              {contentLoading ? (
+                <div className="flex items-center gap-2 py-4 text-xs text-muted-foreground">
+                  <LoaderCircle className="size-3.5 animate-spin" />
+                  Загружаю твои ролики...
+                </div>
+              ) : contentVideos.length === 0 ? (
+                <p className="py-2 text-xs text-muted-foreground">
+                  Готовых видео в Моём контенте пока нет - загрузи файл с устройства.
+                </p>
+              ) : (
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+                  {contentVideos.map((vid) => {
+                    const busy = importingContentId === vid.id;
+                    const previewSrc = buildVideoPreviewSrc(vid.videoUrl);
+                    const dur = formatDuration(vid.duration);
+                    return (
+                      <button
+                        key={vid.id}
+                        type="button"
+                        disabled={Boolean(importingContentId)}
+                        onClick={() => void handleImportContentVideo(vid.id)}
+                        data-testid={`overlay-funnel-import-${vid.id}`}
+                        className="group flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-xl border border-border bg-card text-left transition-colors hover:border-foreground/50 disabled:opacity-50"
+                      >
+                        <div className="relative aspect-[9/16] w-full overflow-hidden bg-[#1a1a1a]">
+                          {vid.posterUrl ? (
+                            <img src={vid.posterUrl} alt={vid.title} className="size-full object-cover" />
+                          ) : previewSrc ? (
+                            <video
+                              src={previewSrc}
+                              muted
+                              playsInline
+                              preload="metadata"
+                              className="size-full object-cover"
+                            />
+                          ) : (
+                            <div className="flex size-full items-center justify-center">
+                              <Film className="size-5 text-muted-foreground" aria-hidden="true" />
+                            </div>
+                          )}
+                          {busy && (
+                            <div className="absolute inset-0 flex items-center justify-center bg-background/70">
+                              <LoaderCircle className="size-5 animate-spin text-foreground" />
+                            </div>
+                          )}
+                          {dur && (
+                            <span className="absolute bottom-1.5 left-1.5 rounded-full bg-background/80 px-2 py-0.5 text-[10px] font-medium text-foreground">
+                              {dur}
+                            </span>
+                          )}
+                        </div>
+                        <span className="block truncate px-2 py-1.5 text-[11px] font-medium text-foreground">
+                          {vid.title}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
 
           {error && (
             <p role="alert" data-testid="overlay-funnel-error" className="text-xs text-foreground">
@@ -285,10 +501,12 @@ export function OkiOverlayFunnelEntry({
               <p className="text-xs font-medium text-muted-foreground">
                 Или выбери из уже загруженных ({overlays.length}):
               </p>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" data-testid="overlay-funnel-existing-grid">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4" data-testid="overlay-funnel-existing-grid">
                 {overlays.map((item) => {
                   const picked = selectedIds.includes(item.id);
-                  const dur = formatDuration(item.duration);
+                  const effectiveDuration = item.duration ?? detectedDurations[item.id] ?? null;
+                  const dur = formatDuration(effectiveDuration);
+                  const previewSrc = buildVideoPreviewSrc(item.videoUrl);
                   return (
                     <button
                       key={item.id}
@@ -297,24 +515,54 @@ export function OkiOverlayFunnelEntry({
                       aria-pressed={picked}
                       data-testid={`overlay-funnel-pick-${item.id}`}
                       className={cn(
-                        "flex min-w-0 cursor-pointer items-center gap-2 rounded-xl border p-2 text-left transition-colors",
+                        "flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-xl border text-left transition-colors",
                         picked
-                          ? "border-foreground bg-muted"
+                          ? "border-foreground bg-muted ring-1 ring-foreground"
                           : "border-border bg-card hover:border-foreground/40",
                       )}
                     >
-                      <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#1a1a1a]">
+                      <div className="relative aspect-[9/16] w-full overflow-hidden bg-[#1a1a1a]">
                         {item.previewUrl ? (
-                          <img src={item.previewUrl} alt="" className="size-full object-cover" />
+                          <img src={item.previewUrl} alt={item.fileName} className="size-full object-cover" />
+                        ) : previewSrc ? (
+                          <video
+                            src={previewSrc}
+                            muted
+                            playsInline
+                            preload="metadata"
+                            onLoadedMetadata={(e) => {
+                              const d = e.currentTarget.duration;
+                              if (Number.isFinite(d) && d > 0) {
+                                setDetectedDurations((prev) => (prev[item.id] ? prev : { ...prev, [item.id]: d }));
+                              }
+                            }}
+                            className="size-full object-cover"
+                          />
                         ) : (
-                          <Film className="size-4 text-muted-foreground" aria-hidden="true" />
+                          <div className="flex size-full items-center justify-center">
+                            <Film className="size-5 text-muted-foreground" aria-hidden="true" />
+                          </div>
                         )}
+                        <span
+                          className={cn(
+                            "absolute top-2 right-2 flex size-5 items-center justify-center rounded-full border transition-colors",
+                            picked
+                              ? "border-foreground bg-foreground text-background"
+                              : "border-border/80 bg-background/70 text-transparent",
+                          )}
+                          aria-hidden="true"
+                        >
+                          <Check className="size-3" />
+                        </span>
+                        {dur && (
+                          <span className="absolute bottom-1.5 left-1.5 rounded-full bg-background/80 px-2 py-0.5 text-[10px] font-medium text-foreground">
+                            {dur}
+                          </span>
+                        )}
+                      </div>
+                      <span className="block truncate px-2 py-1.5 text-[11px] font-medium text-foreground" title={item.fileName}>
+                        {item.fileName}
                       </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-xs font-medium text-foreground">{item.fileName}</span>
-                        {dur && <span className="block text-[11px] text-muted-foreground">{dur}</span>}
-                      </span>
-                      {picked && <Check className="size-4 shrink-0 text-foreground" aria-hidden="true" />}
                     </button>
                   );
                 })}

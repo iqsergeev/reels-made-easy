@@ -121,9 +121,14 @@ export const confirmOverlayUpload = createServerFn({ method: "POST" })
     }
 
     const patch: Record<string, unknown> = {};
-    if (previewPath) patch["preview_path"] = previewPath;
-    if (typeof data.duration === "number" && Number.isFinite(data.duration)) {
+    if (previewPath && previewPath !== (existing as UserOverlayRow).preview_path) {
+      patch["preview_path"] = previewPath;
+    }
+    if (typeof data.duration === "number" && Number.isFinite(data.duration) && data.duration > 0) {
       patch["duration"] = Math.round(data.duration * 100) / 100;
+    }
+    if (Object.keys(patch).length === 0) {
+      return { ok: true, overlay: await signOverlayItem(db, existing as UserOverlayRow) };
     }
     const { data: updated, error } = await db
       .from("user_overlays")
@@ -132,7 +137,13 @@ export const confirmOverlayUpload = createServerFn({ method: "POST" })
       .eq("user_id", userId)
       .select("*")
       .single();
-    if (error || !updated) return { ok: false, error: "Не удалось сохранить данные подложки." };
+    if (error || !updated) {
+      console.error("[overlays] confirmOverlayUpload update failed:", {
+        overlayId: data.overlayId,
+        error: error?.message ?? "no row returned",
+      });
+      return { ok: false, error: "Не удалось сохранить данные подложки." };
+    }
     return { ok: true, overlay: await signOverlayItem(db, updated as UserOverlayRow) };
   });
 
@@ -265,4 +276,188 @@ export const generateOverlayPackage = createServerFn({ method: "POST" })
       mode: "simple",
       script: { hook, onScreen: hook, caption },
     };
+  });
+
+export type GeneratedVideoForOverlay = {
+  id: string;
+  title: string;
+  videoUrl: string;
+  posterUrl: string | null;
+  duration: number | null;
+  createdAt: string;
+};
+
+type GeneratedVideoRow = {
+  id: string;
+  user_id: string;
+  kind: string;
+  model: string | null;
+  prompt: string | null;
+  status: string;
+  file_path: string | null;
+  params: Record<string, unknown> | null;
+  created_at: string;
+};
+
+function readDurationFromParams(params: Record<string, unknown> | null | undefined): number | null {
+  if (!params || typeof params !== "object") return null;
+  const raw = params["duration"] ?? params["duration_sec"] ?? params["durationSec"];
+  const n = typeof raw === "number" ? raw : typeof raw === "string" ? Number(raw) : NaN;
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
+}
+
+export const listGeneratedVideosForOverlay = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ ok: true; items: GeneratedVideoForOverlay[] }> => {
+    const userId = context.userId;
+    const db = await admin();
+    const [{ GENERATED_BUCKET }, { YAPPING_RECORDING_BUCKET, YAPPING_RECORDING_MODEL }] = await Promise.all([
+      import("./content-generation.server"),
+      import("./yapping-recording"),
+    ]);
+
+    const { data } = await db
+      .from("generated_content")
+      .select("id,user_id,kind,model,prompt,status,file_path,params,created_at")
+      .eq("user_id", userId)
+      .in("kind", ["video", "avatar"])
+      .eq("status", "ready")
+      .not("file_path", "is", null)
+      .order("created_at", { ascending: false })
+      .limit(30);
+
+    const rows = ((data ?? []) as unknown as GeneratedVideoRow[]).filter((r) => Boolean(r.file_path));
+    const items = await Promise.all(
+      rows.map(async (row): Promise<GeneratedVideoForOverlay | null> => {
+        const bucket = row.model === YAPPING_RECORDING_MODEL ? YAPPING_RECORDING_BUCKET : GENERATED_BUCKET;
+        const posterPath = typeof row.params?.["poster_path"] === "string" ? row.params["poster_path"] : null;
+        const [videoSigned, posterSigned] = await Promise.all([
+          db.storage.from(bucket).createSignedUrl(row.file_path!, 3600).catch(() => ({ data: null })),
+          posterPath
+            ? db.storage.from(bucket).createSignedUrl(posterPath, 3600).catch(() => ({ data: null }))
+            : Promise.resolve({ data: null }),
+        ]);
+        const videoUrl = videoSigned.data?.signedUrl ?? null;
+        if (!videoUrl) return null;
+        const cleanPrompt = (row.prompt ?? "").replace(/\s+/g, " ").trim();
+        return {
+          id: row.id,
+          title: cleanPrompt ? cleanPrompt.slice(0, 64) : "Видео из Моего контента",
+          videoUrl,
+          posterUrl: posterSigned.data?.signedUrl ?? null,
+          duration: readDurationFromParams(row.params),
+          createdAt: row.created_at,
+        };
+      }),
+    );
+
+    return { ok: true, items: items.filter((x): x is GeneratedVideoForOverlay => x !== null) };
+  });
+
+const importGeneratedSchema = z.object({
+  contentId: z.string().uuid(),
+});
+
+export const importGeneratedVideoAsOverlay = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => importGeneratedSchema.parse(d))
+  .handler(async ({ data, context }): Promise<
+    | { ok: true; overlay: UserOverlayItem }
+    | { ok: false; error: string; limitReached?: boolean }
+  > => {
+    const userId = context.userId;
+    const db = await admin();
+    const [tier, activeCount] = await Promise.all([
+      resolveUserOverlayTier(db, userId),
+      countActiveUserOverlays(db, userId),
+    ]);
+    const allowed = canUploadOverlay({ tier, activeUploadsCount: activeCount });
+    if (!allowed.ok) {
+      return { ok: false, error: allowed.error, limitReached: true };
+    }
+
+    const [{ GENERATED_BUCKET }, { YAPPING_RECORDING_BUCKET, YAPPING_RECORDING_MODEL }] = await Promise.all([
+      import("./content-generation.server"),
+      import("./yapping-recording"),
+    ]);
+
+    const { data: rowData } = await db
+      .from("generated_content")
+      .select("id,user_id,kind,model,prompt,status,file_path,params,created_at")
+      .eq("id", data.contentId)
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    const row = rowData as unknown as GeneratedVideoRow | null;
+    if (!row || row.status !== "ready" || !row.file_path || (row.kind !== "video" && row.kind !== "avatar")) {
+      return { ok: false, error: "Ролик не найден или ещё не готов." };
+    }
+
+    const sourceBucket = row.model === YAPPING_RECORDING_MODEL ? YAPPING_RECORDING_BUCKET : GENERATED_BUCKET;
+    const downloaded = await db.storage.from(sourceBucket).download(row.file_path);
+    if (downloaded.error || !downloaded.data) {
+      return { ok: false, error: "Не получилось скопировать ролик в подложки. Попробуй ещё раз." };
+    }
+
+    const bytes = Buffer.from(await downloaded.data.arrayBuffer());
+    if (bytes.byteLength === 0 || bytes.byteLength > OVERLAY_MAX_FILE_BYTES) {
+      return { ok: false, error: "Файл слишком большой для подложки (максимум 150 МБ)." };
+    }
+
+    const extMatch = /\.([a-z0-9]{2,5})$/i.exec(row.file_path);
+    const ext = extMatch?.[1]?.toLowerCase() === "mov" ? "mov" : extMatch?.[1]?.toLowerCase() === "webm" ? "webm" : "mp4";
+    const contentType = ext === "mov" ? "video/quicktime" : ext === "webm" ? "video/webm" : "video/mp4";
+    const rawTitle = (row.prompt ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
+    const fileName = rawTitle ? `${rawTitle}.${ext}` : `content-${row.id.slice(0, 8)}.${ext}`;
+
+    const overlayId = crypto.randomUUID();
+    const targetPath = buildOverlayStoragePath(userId, overlayId, fileName);
+    const uploaded = await db.storage.from(OVERLAYS_BUCKET).upload(targetPath, bytes, {
+      contentType,
+      upsert: false,
+    });
+    if (uploaded.error) {
+      return { ok: false, error: "Не получилось сохранить ролик в подложках. Попробуй ещё раз." };
+    }
+
+    let previewPath: string | null = null;
+    const posterPath = typeof row.params?.["poster_path"] === "string" ? row.params["poster_path"] : null;
+    if (posterPath) {
+      const posterDl = await db.storage.from(sourceBucket).download(posterPath).catch(() => ({ data: null, error: true }));
+      if (!posterDl.error && posterDl.data) {
+        const posterBytes = Buffer.from(await posterDl.data.arrayBuffer());
+        const targetPreview = `${userId}/${overlayId}-preview.jpg`;
+        const upPrev = await db.storage.from(OVERLAYS_BUCKET).upload(targetPreview, posterBytes, {
+          contentType: "image/jpeg",
+          upsert: true,
+        });
+        if (!upPrev.error) previewPath = targetPreview;
+      }
+    }
+
+    const duration = readDurationFromParams(row.params);
+    const { data: inserted, error: insertErr } = await db
+      .from("user_overlays")
+      .insert({
+        id: overlayId,
+        user_id: userId,
+        file_path: targetPath,
+        file_name: fileName.slice(0, 200),
+        file_size: bytes.byteLength,
+        content_type: contentType,
+        preview_path: previewPath,
+        duration,
+      })
+      .select("*")
+      .single();
+
+    if (insertErr || !inserted) {
+      await db.storage.from(OVERLAYS_BUCKET).remove([targetPath, ...(previewPath ? [previewPath] : [])]).catch(() => undefined);
+      if (isDemoLimitDbError(insertErr?.message)) {
+        return { ok: false, error: DEMO_LIMIT_MESSAGE, limitReached: true };
+      }
+      return { ok: false, error: "Не удалось сохранить данные подложки." };
+    }
+
+    return { ok: true, overlay: await signOverlayItem(db, inserted as UserOverlayRow) };
   });
