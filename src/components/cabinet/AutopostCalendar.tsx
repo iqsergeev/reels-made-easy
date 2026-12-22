@@ -64,6 +64,7 @@ function historyDay(state: unknown): string | null {
 }
 
 export function AutopostCalendar({
+  admin = false,
   items,
   autopostActive,
   username = "",
@@ -98,6 +99,7 @@ export function AutopostCalendar({
   onPlan,
   onMoveReel,
 }: {
+  admin?: boolean;
   /** «В план» для подтверждённых роликов без слота (planReels). Без него блока «Ещё не в плане» нет. */
   onPlan?: PlanReels;
   /** Перенос ролика на другой день недели в «Медиаплане» (drag-and-drop или кнопки переноса). */
@@ -564,6 +566,7 @@ export function AutopostCalendar({
           initialFilter={contentFilter}
           onOpenProduction={onOpenProduction}
           onDeleteReel={onDeleteReel}
+          admin={admin}
         />
       ) : openDay ? (
         <div className="mt-6 w-full min-w-0" data-testid="mediaplan-day">

@@ -23,7 +23,10 @@ import { ToMediaplanButton, ToMediaplanDialog, toMediaplanCopy } from "./ToMedia
 import { CarouselPublishDialog } from "./CarouselPublishDialog";
 import { CommunityTemplatePublishModal } from "./CommunityTemplatePublishModal";
 import { canPublishGenerationAsTemplate, type MyPublishedTemplateStatus } from "@/lib/community-templates";
-import { listMyCommunityTemplates } from "@/lib/community-templates.functions";
+import { listCommunityTemplates, listMyCommunityTemplates } from "@/lib/community-templates.functions";
+import { CommunityTemplatesSection } from "./CommunityTemplatesSection";
+import { VideoStudio } from "./VideoStudio";
+import type { PromptTemplate } from "@/lib/prompt-templates";
 import { carouselPublishStatusLabel, readCarouselPublishMeta } from "@/lib/carousel-publish";
 import { matchesLibraryFilter, sortLibrary, type LibraryFilter } from "@/lib/mediaplan";
 import { LibraryGrid, isReelReadyToPublish } from "./LibraryGrid";
@@ -104,7 +107,10 @@ export function MyContent({
   initialFilter,
   onOpenProduction,
   onDeleteReel,
+  admin = false,
 }: {
+  /** Админ видит очередь модерации шаблонов сообщества. */
+  admin?: boolean;
   items: CabinetCalendarItem[];
   nowMs: number;
   views: ReadonlyMap<string, number>;
@@ -128,6 +134,22 @@ export function MyContent({
   );
   const [readyOnly, setReadyOnly] = useState(false);
   const [showOverlays, setShowOverlays] = useState(false);
+  const [showTemplates, setShowTemplates] = useState(false);
+  const [templatesPending, setTemplatesPending] = useState(0);
+  const [remixTemplate, setRemixTemplate] = useState<PromptTemplate | null>(null);
+  useEffect(() => {
+    let alive = true;
+    if (typeof listCommunityTemplates === "function") {
+      listCommunityTemplates()
+        .then((res) => {
+          if (alive && res?.ok) setTemplatesPending(res.isAdmin ? res.pending.length : 0);
+        })
+        .catch(() => undefined);
+    }
+    return () => {
+      alive = false;
+    };
+  }, []);
   const [generated, setGenerated] = useState<GeneratedItem[]>(() => readGeneratedCache()?.filter((g) => !isCarouselBackground(g)) ?? []);
   const [generatedLoaded, setGeneratedLoaded] = useState(() => readGeneratedCache() !== null);
   const [savedAudioRefs, setSavedAudioRefs] = useState<AudioRefItem[]>([]);
@@ -801,7 +823,8 @@ export function MyContent({
   return (
     <div className="mt-6 flex min-h-[calc(100dvh-7rem)] w-full min-w-0 flex-col" data-testid="my-content">
       <MyContentHeader
-        active={showOverlays ? "overlays" : filter}
+        active={showTemplates ? "templates" : showOverlays ? "overlays" : filter}
+        templatesPending={templatesPending}
         activeFilter={filter}
         counts={counts}
         readyCount={counts.all}
@@ -810,16 +833,30 @@ export function MyContent({
         onPick={(tab) => {
           if (tab === "production") (onOpenChat ?? onOpenProduction)?.();
           else if (tab === "overlays") {
+            setShowTemplates(false);
             setShowOverlays(true);
+          } else if (tab === "templates") {
+            setShowOverlays(false);
+            setShowTemplates(true);
           } else {
             setShowOverlays(false);
+            setShowTemplates(false);
             setFilter(tab);
             if (tab === "hidden") setReadyOnly(false);
           }
         }}
       />
 
-      {showOverlays ? (
+      {showTemplates ? (
+        <div className="mt-5 min-w-0" data-testid="my-content-templates">
+          <CommunityTemplatesSection
+            lang={t.locale.startsWith("en") ? "en" : "ru"}
+            admin={admin}
+            onPendingChange={setTemplatesPending}
+            onRemixTemplate={(tpl) => setRemixTemplate(tpl)}
+          />
+        </div>
+      ) : showOverlays ? (
         <OverlayLibrary />
       ) : (
         <>
@@ -1044,6 +1081,53 @@ export function MyContent({
                 {c.delete}
               </button>
             </div>
+          </div>
+        </div>
+      ) : null}
+
+      {remixTemplate ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={t.locale.startsWith("en") ? "Template remix" : "Ремикс шаблона"}
+          data-testid="my-content-remix-studio"
+          className="fixed inset-0 z-[140] flex flex-col bg-background"
+        >
+          <div className="flex min-w-0 items-center justify-between gap-2 border-b border-border px-4 py-3">
+            <p className="min-w-0 truncate text-[15px] font-semibold text-foreground">
+              {(t.locale.startsWith("en") ? "Remix: " : "Ремикс: ") + remixTemplate.title.ru}
+            </p>
+            <button
+              type="button"
+              data-testid="my-content-remix-close"
+              onClick={() => {
+                setRemixTemplate(null);
+                listGeneratedContent()
+                  .then((res) => {
+                    if (res.ok) setGenerated(res.items.filter((g) => !isCarouselBackground(g)));
+                  })
+                  .catch(() => undefined);
+              }}
+              className="inline-flex h-9 shrink-0 cursor-pointer items-center rounded-full border border-border bg-card px-3.5 text-[13px] font-semibold text-foreground hover:bg-muted"
+            >
+              {t.locale.startsWith("en") ? "Close" : "Закрыть"}
+            </button>
+          </div>
+          <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-3 pt-3">
+            <VideoStudio
+              key={remixTemplate.id}
+              initialTemplate={remixTemplate}
+              onCreated={() => {
+                setRemixTemplate(null);
+                setShowTemplates(false);
+                setFilter("videos");
+                listGeneratedContent()
+                  .then((res) => {
+                    if (res.ok) setGenerated(res.items.filter((g) => !isCarouselBackground(g)));
+                  })
+                  .catch(() => undefined);
+              }}
+            />
           </div>
         </div>
       ) : null}

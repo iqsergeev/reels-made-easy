@@ -246,7 +246,9 @@ export function CommunityTemplatesSection({
   locked = false,
   onRemixTemplate,
   onLockedClick,
+  onPendingChange,
 }: {
+  onPendingChange?: ((count: number) => void) | undefined;
   lang: "ru" | "en";
   admin?: boolean;
   locked?: boolean;
@@ -279,6 +281,11 @@ export function CommunityTemplatesSection({
       alive = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (loaded) onPendingChange?.(pending.length);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pending.length, loaded]);
 
   const showAdminQueue = (admin || serverAdmin) && pending.length > 0;
 
