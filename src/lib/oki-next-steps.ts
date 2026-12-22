@@ -32,8 +32,11 @@ export const OKI_NEXT_IDS = [
 
 export type OkiNextId = (typeof OKI_NEXT_IDS)[number];
 
+/** Чип: шаг из набора OKI или вариант ответа на вопрос OKI («answer-1»...). */
+export type OkiNextChipId = OkiNextId | `answer-${number}`;
+
 export type OkiNextChip = {
-  id: OkiNextId;
+  id: OkiNextChipId;
   label: string;
   prompt: string;
 };
@@ -149,6 +152,58 @@ const TAG_RE_STAGE = /\[\[oki-next:[^\]]*\]\]/gi;
 /** Шаги производства видео: на этапе стратегии и контента их не показываем. */
 export const OKI_PRODUCTION_IDS: readonly OkiNextId[] = ["backing", "ideas", "neural", "images", "carousel", "mediaplan", "variant"];
 
+/** Шаги этапов стратегии и контента, выбранные текстом/кнопкой: чтобы не предлагать их повторно. */
+export function detectOkiStageChoice(text: string | undefined): OkiNextId | null {
+  const t = (text ?? "").trim().toLowerCase().replace(/ё/g, "е").replace(/[.!]+$/, "");
+  if (!t || t.length > 60) return null;
+  if (/^(придумать|придумай|напиши|написать)? ?хуки$|^come up with hooks$|^hooks$/.test(t)) return "hooks";
+  if (/^(написать|напиши) сценари[йи]$|^write (a )?script$/.test(t)) return "script";
+  if (/^(собрать|собери|сделать|сделай) контент[- ]план$|^контент[- ]план$|^(build|make) (a )?content plan$/.test(t)) return "plan";
+  if (/^продолжить распаковку$|^keep unpacking$/.test(t)) return "deepen";
+  if (/^уточнить позиционирование$|^refine positioning$/.test(t)) return "positioning";
+  if (/^перейти к направлениям контента$|^move to content directions$/.test(t)) return "directions";
+  return null;
+}
+
+/** Последняя фраза ответа OKI, если это вопрос к пользователю (заканчивается на «?»). */
+export function okiTrailingQuestion(answer: string | undefined): string | null {
+  const text = stripOkiNextMarkup(answer ?? "").trim();
+  if (!text.endsWith("?")) return null;
+  const lines = text.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  const last = lines[lines.length - 1] ?? "";
+  const parts = last.split(/(?<=[.!?])\s+/);
+  const q = parts[parts.length - 1] ?? last;
+  return q.endsWith("?") ? q : null;
+}
+
+function capFirst(s: string): string {
+  return s ? s[0]!.toUpperCase() + s.slice(1) : s;
+}
+
+function questionOptionLabel(raw: string, first: boolean): string {
+  let s = raw.trim().replace(/[?.!]+$/, "").trim();
+  if (first) {
+    s = s.replace(/^у тебя (уже )?есть\s+/i, "Есть ");
+    s = s.replace(/^(тебе )?(удобнее|лучше|хочешь|нужно|нужен|нужна)\s+/i, "");
+    s = s.replace(/^do you (already )?have\s+/i, "I have ");
+  } else {
+    s = s.replace(/^(тебе )?(удобнее|лучше|хочешь|нужно|сразу)\s+/i, "");
+    s = s.replace(/^(would you rather|do you prefer to|prefer to|rather)\s+/i, "");
+  }
+  return capFirst(s.trim());
+}
+
+/** Варианты ответа на вопрос-выбор «A, или B?». Пусто, если вопрос открытый. */
+export function okiQuestionAnswerChips(answer: string | undefined): OkiNextChip[] {
+  const q = okiTrailingQuestion(answer);
+  if (!q) return [];
+  const parts = q.split(/,?\s+(?:или|or)\s+/i);
+  if (parts.length < 2 || parts.length > 3) return [];
+  const labels = parts.map((p, i) => questionOptionLabel(p, i === 0));
+  if (labels.some((l) => l.length < 3 || l.length > 60)) return [];
+  return labels.map((label, i) => ({ id: ("answer-" + (i + 1)) as OkiNextChipId, label, prompt: label }));
+}
+
 export function okiStageChips(stage: "strategy" | "content", lang: OkiNextLang): OkiNextChip[] {
   const ids: OkiNextId[] = stage === "strategy" ? ["deepen", "positioning", "directions"] : ["hooks", "script", "plan"];
   return ids.map((id) => okiNextChip(id, lang));
@@ -163,11 +218,21 @@ export function okiChatSuggestionChips(lang: OkiNextLang, lastUser?: string, ext
   if (lastUser && hasNoContentCreationDirective(lastUser)) return [];
   // После короткого одобрения («Супер»/«Отлично»/«Давай») не накидываем лишние чипы-допродажи.
   if (lastUser && isShortApprovalFollowUp(lastUser)) return [];
+  // OKI задал уточняющий вопрос: вопрос-выбор «A, или B?» - даём варианты ответа вместо общих подсказок.
+  if (okiTrailingQuestion(extra?.lastAnswer)) {
+    const options = okiQuestionAnswerChips(extra?.lastAnswer);
+    if (options.length >= 2) return options;
+    // Открытый уточняющий вопрос после выбранного шага - ждём ответ, общий блок не нужен.
+    if (detectOkiStageChoice(lastUser) || isOkiActionChoice(lastUser)) return [];
+  }
   // Человек выбрал действие - ведём его до конца этого действия, общие подсказки не показываем.
   if (extra?.actionInProgress || isOkiActionChoice(lastUser)) return [];
   // Этап стратегии или контента: контекстные шаги внутри чата, без преждевременного «Сделать видео» / «Придумать Reels».
   const stage = detectOkiDialogueStage(lastUser, extra?.lastAnswer);
-  if (stage === "strategy" || stage === "content") return okiStageChips(stage, lang);
+  if (stage === "strategy" || stage === "content") {
+    const chosen = detectOkiStageChoice(lastUser);
+    return okiStageChips(stage, lang).filter((chip) => chip.id !== chosen);
+  }
   const hasVideo = Boolean(lastUser && chatMessageHasVideo(lastUser));
   const ctx: OkiNextContext = {
     lang,
@@ -181,7 +246,7 @@ export function okiChatSuggestionChips(lang: OkiNextLang, lastUser?: string, ext
   };
   const asked = lastUser ? detectOkiNextFromUser(lastUser) : null;
   const resolved = extra?.lastAnswer ? resolveOkiNextChips(extra.lastAnswer, ctx) : { chips: okiNextChips(fallbackOkiNextIds(ctx), lang) };
-  const ids = resolved.chips.map((chip) => chip.id).filter((id) => id !== asked && (hasVideo || id !== "mediaplan"));
+  const ids = resolved.chips.map((chip) => chip.id).filter(isOkiNextId).filter((id) => id !== asked && (hasVideo || id !== "mediaplan"));
   for (const id of fallbackOkiNextIds(ctx)) {
     if (id === asked || ids.includes(id) || (!hasVideo && id === "mediaplan")) continue;
     ids.push(id);
