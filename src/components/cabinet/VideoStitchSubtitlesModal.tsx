@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ArrowDown, ArrowUp, Check, Film, Loader2, Plus, Trash2, Type, X } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -7,11 +7,42 @@ import {
   DEFAULT_SUBTITLE_STYLE,
   MAX_STITCH_VIDEOS,
   SUBTITLE_STYLES,
+  findActiveSubtitleCue,
   formatTimecode,
   type SubtitleSegment,
   type SubtitleStyleId,
 } from "@/lib/video-subtitles";
 import { renderSubtitledVideoFn, stitchAndTranscribeFn } from "@/lib/video-stitch.functions";
+
+const OUTLINE = "0 0 2px rgba(0,0,0,0.95), 0 0 4px rgba(0,0,0,0.9), 0 2px 3px rgba(0,0,0,0.8)";
+
+/** Слова фразы в выбранном стиле - общая отрисовка для живого слоя на видео и мини-превью стилей. */
+export function SubtitleStyledLine({ styleId, words, activeIndex, size = "md" }: { styleId: SubtitleStyleId; words: string[]; activeIndex: number; size?: "sm" | "md" }) {
+  const sm = size === "sm";
+  const base: Record<SubtitleStyleId, string> = {
+    classic: sm ? "text-[11px] font-bold" : "text-[17px] font-bold",
+    pill: sm ? "text-[10.5px] font-semibold" : "text-[16px] font-semibold",
+    bold: sm ? "text-[12px] font-black uppercase tracking-tight" : "text-[20px] font-black uppercase tracking-tight",
+    minimal: sm ? "text-[9.5px] font-medium" : "text-[14px] font-medium",
+  };
+  const shadow: CSSProperties = styleId === "pill" ? {} : { textShadow: OUTLINE };
+  const line = (
+    <span className={cn("leading-tight", base[styleId])} style={shadow}>
+      {words.map((w, i) => {
+        const on = i === activeIndex;
+        return (
+          <span key={i} data-active={on ? "true" : undefined}
+            className={cn("inline-block transition-transform", on ? "text-white" : styleId === "bold" ? "text-white/60" : "text-white/75",
+              on && styleId !== "minimal" ? "scale-110" : "", on && styleId === "minimal" ? "font-bold" : "")}
+            style={{ marginRight: i < words.length - 1 ? "0.3em" : 0 }}>
+            {w}
+          </span>
+        );
+      })}
+    </span>
+  );
+  return styleId === "pill" ? <span className={cn("inline-block rounded-lg bg-black/60", sm ? "px-1.5 py-0.5" : "px-3 py-1.5")}>{line}</span> : line;
+}
 
 type Step = "select" | "edit";
 
@@ -39,6 +70,24 @@ export function VideoStitchSubtitlesModal({
   const [includeSubtitles, setIncludeSubtitles] = useState(true);
   const [styleId, setStyleId] = useState<SubtitleStyleId>(DEFAULT_SUBTITLE_STYLE);
   const [title, setTitle] = useState("");
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const [currentTime, setCurrentTime] = useState(0);
+  const syncTime = () => setCurrentTime(videoRef.current?.currentTime ?? 0);
+  const stopRaf = () => {
+    if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    rafRef.current = null;
+  };
+  const startRaf = () => {
+    stopRaf();
+    const tick = () => {
+      syncTime();
+      rafRef.current = requestAnimationFrame(tick);
+    };
+    rafRef.current = requestAnimationFrame(tick);
+  };
+  useEffect(() => stopRaf, []);
+  const liveCue = useMemo(() => findActiveSubtitleCue(segments, currentTime, styleId), [segments, currentTime, styleId]);
 
   useEffect(() => {
     if (!open) return;
@@ -347,15 +396,37 @@ export function VideoStitchSubtitlesModal({
             <div className="grid grid-cols-1 gap-5 md:grid-cols-[240px_1fr]">
               {/* Левая колонка - превью и название */}
               <div className="space-y-3">
-                <div className="overflow-hidden rounded-2xl border border-border bg-black">
+                <div className="relative overflow-hidden rounded-2xl border border-border bg-black">
                   {stitchedVideoUrl ? (
                     <video
+                      ref={videoRef}
                       src={stitchedVideoUrl}
                       controls
                       playsInline
+                      onTimeUpdate={syncTime}
+                      onSeeked={syncTime}
+                      onPlay={startRaf}
+                      onPause={() => {
+                        stopRaf();
+                        syncTime();
+                      }}
+                      onEnded={stopRaf}
                       className="aspect-[9/16] w-full object-contain"
                       data-testid="video-stitch-preview"
                     />
+                  ) : null}
+                  {includeSubtitles && liveCue ? (
+                    <div
+                      className="pointer-events-none absolute inset-x-3 bottom-[18%] flex justify-center text-center"
+                      data-testid="video-stitch-live-subtitles"
+                      data-style={styleId}
+                    >
+                      <SubtitleStyledLine
+                        styleId={styleId}
+                        words={liveCue.words.map((w) => w.word)}
+                        activeIndex={liveCue.activeWordIndex}
+                      />
+                    </div>
                   ) : null}
                 </div>
                 <div>
@@ -439,6 +510,12 @@ export function VideoStitchSubtitlesModal({
                                 )}
                               >
                                 {st.description}
+                              </div>
+                              <div
+                                className="mt-2 flex h-9 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-black px-1.5 text-center"
+                                data-testid={`video-stitch-style-preview-${st.id}`}
+                              >
+                                <SubtitleStyledLine styleId={st.id} words={["Твой", "ролик", "готов"]} activeIndex={1} size="sm" />
                               </div>
                             </button>
                           );
