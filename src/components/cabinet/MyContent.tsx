@@ -25,8 +25,6 @@ import { CommunityTemplatePublishModal } from "./CommunityTemplatePublishModal";
 import { canPublishGenerationAsTemplate, type MyPublishedTemplateStatus } from "@/lib/community-templates";
 import { listCommunityTemplates, listMyCommunityTemplates } from "@/lib/community-templates.functions";
 import { CommunityTemplatesSection } from "./CommunityTemplatesSection";
-import { VideoStudio } from "./VideoStudio";
-import type { PromptTemplate } from "@/lib/prompt-templates";
 import { carouselPublishStatusLabel, readCarouselPublishMeta } from "@/lib/carousel-publish";
 import { matchesLibraryFilter, sortLibrary, type LibraryFilter } from "@/lib/mediaplan";
 import { LibraryGrid, isReelReadyToPublish } from "./LibraryGrid";
@@ -130,13 +128,12 @@ export function MyContent({
   const t = useT();
   const c = t.myContent;
   const [filter, setFilter] = useState<ContentFilter>(
-    initialFilter ?? (initialReelFilter === "all" ? "all" : "videos"),
+    initialFilter ?? "videos",
   );
   const [readyOnly, setReadyOnly] = useState(false);
   const [showOverlays, setShowOverlays] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
   const [templatesPending, setTemplatesPending] = useState(0);
-  const [remixTemplate, setRemixTemplate] = useState<PromptTemplate | null>(null);
   useEffect(() => {
     let alive = true;
     if (typeof listCommunityTemplates === "function") {
@@ -853,7 +850,18 @@ export function MyContent({
             lang={t.locale.startsWith("en") ? "en" : "ru"}
             admin={admin}
             onPendingChange={setTemplatesPending}
-            onRemixTemplate={(tpl) => setRemixTemplate(tpl)}
+            onRemixCommunity={(tpl) =>
+              setIncomingPrompt({
+                seq: Date.now() + Math.random(),
+                item: {
+                  model: tpl.model,
+                  prompt: tpl.prompt,
+                  aspect: tpl.aspectRatio,
+                  params: tpl.durationSec ? { duration: tpl.durationSec } : {},
+                },
+                remix: { id: tpl.id, title: tpl.title },
+              })
+            }
           />
         </div>
       ) : showOverlays ? (
@@ -1085,52 +1093,6 @@ export function MyContent({
         </div>
       ) : null}
 
-      {remixTemplate ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={t.locale.startsWith("en") ? "Template remix" : "Ремикс шаблона"}
-          data-testid="my-content-remix-studio"
-          className="fixed inset-0 z-[140] flex flex-col bg-background"
-        >
-          <div className="flex min-w-0 items-center justify-between gap-2 border-b border-border px-4 py-3">
-            <p className="min-w-0 truncate text-[15px] font-semibold text-foreground">
-              {(t.locale.startsWith("en") ? "Remix: " : "Ремикс: ") + remixTemplate.title.ru}
-            </p>
-            <button
-              type="button"
-              data-testid="my-content-remix-close"
-              onClick={() => {
-                setRemixTemplate(null);
-                listGeneratedContent()
-                  .then((res) => {
-                    if (res.ok) setGenerated(res.items.filter((g) => !isCarouselBackground(g)));
-                  })
-                  .catch(() => undefined);
-              }}
-              className="inline-flex h-9 shrink-0 cursor-pointer items-center rounded-full border border-border bg-card px-3.5 text-[13px] font-semibold text-foreground hover:bg-muted"
-            >
-              {t.locale.startsWith("en") ? "Close" : "Закрыть"}
-            </button>
-          </div>
-          <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-3 pt-3">
-            <VideoStudio
-              key={remixTemplate.id}
-              initialTemplate={remixTemplate}
-              onCreated={() => {
-                setRemixTemplate(null);
-                setShowTemplates(false);
-                setFilter("videos");
-                listGeneratedContent()
-                  .then((res) => {
-                    if (res.ok) setGenerated(res.items.filter((g) => !isCarouselBackground(g)));
-                  })
-                  .catch(() => undefined);
-              }}
-            />
-          </div>
-        </div>
-      ) : null}
 
       <CommunityTemplatePublishModal
         item={publishTemplateTarget}

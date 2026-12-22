@@ -245,14 +245,17 @@ export function CommunityTemplatesSection({
   admin = false,
   locked = false,
   onRemixTemplate,
+  onRemixCommunity,
   onLockedClick,
   onPendingChange,
 }: {
+  /** Если задан - ремикс отдаёт исходный шаблон (подстановка в строку ввода «Моего контента»). */
+  onRemixCommunity?: ((tpl: CommunityVideoTemplate) => void) | undefined;
   onPendingChange?: ((count: number) => void) | undefined;
   lang: "ru" | "en";
   admin?: boolean;
   locked?: boolean;
-  onRemixTemplate: (template: PromptTemplate) => void;
+  onRemixTemplate?: ((template: PromptTemplate) => void) | undefined;
   onLockedClick?: (() => void) | undefined;
 }) {
   const en = lang === "en";
@@ -313,7 +316,8 @@ export function CommunityTemplatesSection({
   };
 
   const handleRemix = (tpl: CommunityVideoTemplate) => {
-    onRemixTemplate(toCommunityPromptTemplate(tpl));
+    if (onRemixCommunity) onRemixCommunity(tpl);
+    else onRemixTemplate?.(toCommunityPromptTemplate(tpl));
   };
 
   const scrollBy = (dir: -1 | 1) => {
