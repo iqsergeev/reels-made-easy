@@ -7,7 +7,7 @@
 import { CREDIT_COSTS } from "./credits";
 import { CONTENT_MODELS, contentModel, videoAspects, videoQualities, type ContentModel, type ContentSlot } from "./content-models";
 
-export const VIDEO_STUDIO_MODELS: readonly string[] = ["muse-video-2", "happywan", "happywan-prime", "seedance-2-mini", "seedance-2-fast", "seedance-2-pro", "seedance-2-5", "google-omni-flash"];
+export const VIDEO_STUDIO_MODELS: readonly string[] = ["muse-video-2", "happywan", "happywan-prime", "seedance-2-mini", "seedance-2-fast", "seedance-2-pro", "seedance-2-5", "google-omni-flash", "seedance-2-6"];
 export const VIDEO_STUDIO_DEFAULT_MODEL = "seedance-2-fast";
 export const VIDEO_STUDIO_DEFAULT_DURATION = 6;
 
@@ -25,6 +25,7 @@ const PER_SEC: Record<string, number> = {
   "happywan": 20 / 15,
   "happywan-prime": 28 / 15,
   "muse-video-2": 6 / 15,
+  "seedance-2-6": 31 / 15,
 };
 const QUALITY: Record<string, number> = { "480p": 0.5, "720p": 1, "1080p": 2.5, "4K": 5 };
 const HAPPYWAN_QUALITY: Record<string, number> = { "480p": 0.5, "720p": 1, "1080p": 2, "4K": 4 };

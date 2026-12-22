@@ -47,6 +47,7 @@ export const KIE_MODEL_IDS: Record<string, string> = {
   "happywan": "happywan/video",
   "happywan-prime": "happywan/video-prime",
   "muse-video-2": "muse/video-2-0",
+  "seedance-2-6": "bytedance/seedance-2-6",
   "kling-avatar": "kling/ai-avatar-standard",
 };
 
@@ -148,17 +149,24 @@ export function buildKieTask(req: KieBuildInput): { ok: true; body: KieTaskBody 
     return { ok: true, body: { model: kieModel, input } };
   }
 
-  const input: Record<string, unknown> = { prompt, duration, aspect_ratio, resolution, generate_audio: p["sound"] !== false };
+  const isSeedance26 = model.id === "seedance-2-6";
+  const input: Record<string, unknown> = {
+    prompt: isSeedance26 ? prompt.slice(0, 20480) : prompt,
+    duration,
+    aspect_ratio,
+    resolution,
+    generate_audio: p["sound"] !== false,
+  };
   if (firstFrame) {
     input["first_frame_url"] = firstFrame;
     if (lastFrame) input["last_frame_url"] = lastFrame;
   }
-  // Seedance 2.5: первый кадр нельзя вместе с референсами - кадр важнее.
-  const refsAllowed = !(model.id === "seedance-2-5" && firstFrame);
+  // Seedance 2.5 и 2.6: первый кадр нельзя вместе с референсами - кадр важнее.
+  const refsAllowed = !((model.id === "seedance-2-5" || isSeedance26) && firstFrame);
   if (refsAllowed) {
-    if (imageRefs.length) input["reference_image_urls"] = imageRefs.slice(0, 9);
-    if (req.refs.videoRefs?.length) input["reference_video_urls"] = req.refs.videoRefs.slice(0, 3);
-    if (req.refs.audioRefs?.length) input["reference_audio_urls"] = req.refs.audioRefs.slice(0, 3);
+    if (imageRefs.length) input["reference_image_urls"] = imageRefs.slice(0, isSeedance26 ? 30 : 9);
+    if (req.refs.videoRefs?.length) input["reference_video_urls"] = req.refs.videoRefs.slice(0, isSeedance26 ? 10 : 3);
+    if (req.refs.audioRefs?.length) input["reference_audio_urls"] = req.refs.audioRefs.slice(0, isSeedance26 ? 10 : 3);
   }
   return { ok: true, body: { model: kieModel, input } };
 }

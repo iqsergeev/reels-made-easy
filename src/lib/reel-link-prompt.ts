@@ -20,7 +20,8 @@ export type CinematicVideoModelId =
   | "seedance-2-pro"
   | "seedance-2-5"
   | "happywan"
-  | "happywan-prime";
+  | "happywan-prime"
+  | "seedance-2-6";
 
 export type StartFrameModelId = "nano-banana-pro" | "nano-banana-2" | "gpt-image-2";
 
@@ -30,6 +31,7 @@ export const CINEMATIC_VIDEO_MODELS: readonly { id: CinematicVideoModelId; name:
   { id: "seedance-2-5", name: "Seedance 2.5", hint: "Плавные длинные сцены, до 30 с" },
   { id: "happywan", name: "HappyWan", hint: "Универсальное видео, 720p/1080p" },
   { id: "happywan-prime", name: "HappyWan Prime", hint: "Максимальная детализация, до 4K" },
+  { id: "seedance-2-6", name: "Seedance 2.6", hint: "4K, ключевые кадры и референсы, до 30 с" },
 ] as const;
 
 export const START_FRAME_MODELS: readonly { id: StartFrameModelId; name: string }[] = [

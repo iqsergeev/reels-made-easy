@@ -57,6 +57,7 @@ export const CONTENT_MODELS: readonly ContentModel[] = [
   { id: "seedance-2-pro", name: "Seedance 2.0 Pro", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 4, max: 15, def: 6 } },
   { id: "seedance-2-5", name: "Seedance 2.5", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 4, max: 30, def: 6 }, videoQualities: ["720p", "1080p"] },
   { id: "google-omni-flash", name: "Google Omni Flash", group: "video", slots: ["firstFrame", "imageRefs"], duration: { min: 4, max: 10, def: 6 }, aspects: ["9:16", "16:9"], videoQualities: ["720p"] },
+  { id: "seedance-2-6", name: "Seedance 2.6", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 4, max: 30, def: 6 }, aspects: ["9:16", "16:9", "1:1", "4:3", "3:4", "21:9"], videoQualities: ["720p", "1080p", "4K"] },
   { id: "kling-avatar", name: "Kling Avatar", group: "avatar", slots: ["speaker", "speech"] },
   { id: "heygen-avatar", name: "HeyGen Avatar", group: "avatar", slots: ["speaker", "speech"], later: true },
 ];
@@ -145,6 +146,7 @@ const VIDEO_PER_SEC: Record<string, number> = {
   "happywan": 16,
   "happywan-prime": 22.4,
   "muse-video-2": 4.8,
+  "seedance-2-6": 24.8,
 };
 const AVATAR_COST: Record<string, number> = { "kling-avatar": 32, "heygen-avatar": 32 };
 const VIDEO_QUALITY_MULT: Record<string, number> = { "480p": 0.5, "720p": 1, "1080p": 1.5, "4K": 3 };
