@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ArrowUp, Check, ChevronDown, ChevronUp, Coins, Settings2, Film, Image as ImageIcon, ImagePlus, Loader2, Mic, Plus, Search, Upload, UserRound, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, ChevronUp, Coins, Settings2, Film, Image as ImageIcon, ImagePlus, Loader2, Mic, Plus, Search, Sparkles, Upload, UserRound, Volume2, VolumeX, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -27,6 +27,7 @@ import {
 } from "@/lib/content-models";
 import { uploadChatAttachment, storageRef } from "@/lib/chat-attachments";
 import { createGeneration, type GeneratedItem } from "@/lib/content.functions";
+import { writeContentPrompt } from "@/lib/content-prompt.functions";
 
 const BANNER_KEY = "xreels:content-oki-banner-hidden";
 
@@ -155,6 +156,20 @@ export function ContentGenerationPanel({
   const [pickFilter, setPickFilter] = useState<"all" | "images" | "videos" | "carousels">("all");
   const [pickAspect, setPickAspect] = useState<(typeof PICK_ASPECTS)[number]>("all");
   const [uploading, setUploading] = useState(false);
+  const [okiBusy, setOkiBusy] = useState(false);
+  const askOki = async () => {
+    if (okiBusy) return;
+    setOkiBusy(true);
+    try {
+      const res = await writeContentPrompt({ data: { model: model.id, draft: prompt, aspect: settings.aspect } });
+      if (res.ok) setPrompt(res.prompt);
+      else toast.error(res.error === "subscription" ? c.needSubscription : c.okiPromptError);
+    } catch {
+      toast.error(c.okiPromptError);
+    } finally {
+      setOkiBusy(false);
+    }
+  };
   const [bannerHidden, setBannerHidden] = useState(() => {
     try {
       return typeof window !== "undefined" && window.localStorage.getItem(BANNER_KEY) === "1";
@@ -326,9 +341,10 @@ export function ContentGenerationPanel({
       data-collapsed={mobile ? String(collapsed) : undefined}
     >
       <div
-        className="pointer-events-auto mx-auto w-full max-w-[760px] rounded-3xl border border-border bg-card/95 p-2.5 shadow-lg backdrop-blur max-lg:max-w-none max-lg:rounded-b-none max-lg:rounded-t-[24px] max-lg:border-x-0 max-lg:border-b-0 max-lg:bg-[#202024]/95 max-lg:text-white max-lg:px-4 max-lg:pb-[calc(env(safe-area-inset-bottom)+0.375rem)] max-lg:pt-0"
+        className="pointer-events-auto mx-auto w-full max-w-[760px] rounded-3xl border border-white/15 bg-[#111111]/70 p-2.5 shadow-[0_8px_32px_rgba(0,0,0,0.45)] backdrop-blur-xl max-lg:max-w-none max-lg:rounded-b-none max-lg:rounded-t-[24px] max-lg:border-x-0 max-lg:border-b-0 max-lg:bg-[#111111]/70 max-lg:text-white max-lg:px-4 max-lg:pb-[calc(env(safe-area-inset-bottom)+0.375rem)] max-lg:pt-0"
         role="region"
         aria-label={c.panelAria}
+        data-testid="content-panel-glass"
       >
         <button
           type="button"
@@ -357,9 +373,21 @@ export function ContentGenerationPanel({
             className="mb-2 flex min-w-0 items-center gap-2 rounded-2xl bg-muted px-3 py-2 text-[13px] max-lg:mb-1.5 max-lg:gap-2 max-lg:rounded-none max-lg:bg-transparent max-lg:px-0 max-lg:py-1 max-lg:text-[12px] max-lg:text-white/60"
             data-testid="content-oki-banner"
           >
-            <span className="min-w-0 flex-1 truncate font-semibold max-lg:font-normal">
-              {showBannerLink ? c.banner : c.bannerNoLink}
-            </span>
+            {showBannerLink ? (
+              <span className="min-w-0 flex-1 truncate font-semibold max-lg:font-normal">{c.banner}</span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void askOki()}
+                disabled={okiBusy}
+                aria-busy={okiBusy}
+                data-testid="content-oki-write"
+                className="inline-flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 truncate text-left font-semibold hover:text-foreground disabled:cursor-wait max-lg:font-normal"
+              >
+                {okiBusy ? <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden="true" /> : <Sparkles className="size-3.5 shrink-0" aria-hidden="true" />}
+                <span className="truncate">{okiBusy ? c.okiWriting : c.bannerNoLink}</span>
+              </button>
+            )}
             {showBannerLink ? (
               <button type="button" onClick={onOpenChat} className="shrink-0 cursor-pointer font-semibold underline underline-offset-2 max-lg:text-white">
                 {c.bannerLink}

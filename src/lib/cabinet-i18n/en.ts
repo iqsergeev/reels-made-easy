@@ -1710,6 +1710,8 @@ export const en: CabinetDict = {
     uploading: "Uploading…",
     uploadError: "Couldn't upload the file",
     bannerNoLink: "OKI can write prompts for you",
+    okiWriting: "OKI is writing…",
+    okiPromptError: "Couldn't write a prompt. Try again.",
     audioOnlyLead: "Upload an audio file from your device",
     refAdded: "Added to references",
     pickTitle: "Pick an image",

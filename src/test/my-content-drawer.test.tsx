@@ -91,18 +91,13 @@ describe("«Мой контент» (Вариант 1 — единая меди�
     const libraryGrid = screen.getByTestId("library-grid");
     expect(within(libraryGrid).getAllByRole("listitem")).toHaveLength(2);
 
-    // Фильтр «Готово к выходу» оставляет только готовые к публикации элементы
-    const readyBtn = screen.getByTestId("content-filter-ready-only");
-    expect(readyBtn).toHaveAttribute("aria-pressed", "false");
-    fireEvent.click(readyBtn);
-    expect(readyBtn).toHaveAttribute("aria-pressed", "true");
-    expect(within(screen.getByTestId("content-grid")).getAllByTestId("content-card")).toHaveLength(1);
-    expect(within(screen.getByTestId("library-grid")).getAllByRole("listitem")).toHaveLength(1);
-    expect(screen.getAllByText("Ролик в плане").length).toBeGreaterThanOrEqual(1);
-    expect(screen.queryByText("Опубликованный ролик")).toBeNull();
+    // «Готово к выходу» и «Медиаплан» убраны из «Моего контента»
+    expect(screen.queryByTestId("content-filter-ready-only")).toBeNull();
+    expect(screen.queryByTestId("library-open-mediaplan")).toBeNull();
 
     // Клик по карточке генерации открывает шторку с хештегами и кнопкой «Скачать»
-    fireEvent.click(within(screen.getByTestId("content-grid")).getAllByRole("button")[0]!);
+    const tagged = within(screen.getByTestId("content-grid")).getAllByTestId("content-card").find((el) => el.textContent?.includes("#reels"))!;
+    fireEvent.click(within(tagged).getAllByRole("button")[0]!);
     const detail = await screen.findByTestId("content-detail");
     expect(within(detail).getByText("#reels")).toBeInTheDocument();
     expect(within(detail).getByText("#маркетинг")).toBeInTheDocument();
@@ -113,6 +108,6 @@ describe("«Мой контент» (Вариант 1 — единая меди�
     // Клик по карточке ролика открывает шторку с действиями reelCard
     fireEvent.click(within(screen.getByTestId("library-grid")).getAllByRole("button")[0]!);
     const panel = await screen.findByTestId("library-panel");
-    expect(within(panel).getByTestId("mock-reel-actions")).toHaveTextContent("Действия: Ролик в плане");
+    expect(within(panel).getByTestId("mock-reel-actions")).toHaveTextContent(/Действия: (Ролик в плане|Опубликованный ролик)/);
   });
 });

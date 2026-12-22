@@ -81,6 +81,9 @@ vi.mock("@/lib/content.functions", () => ({
   carouselBackgroundStatus: vi.fn(),
 }));
 
+const writeContentPrompt = vi.fn(async (_a: unknown) => ({ ok: true as const, prompt: "Готовый промпт от OKI" }));
+vi.mock("@/lib/content-prompt.functions", () => ({ writeContentPrompt: (a: unknown) => writeContentPrompt(a) }));
+
 vi.mock("@/lib/chat-attachments", () => ({
   uploadChatAttachment: (file: File) => uploadChatAttachment(file),
   storageRef: (path: string) => `storage://chat-attachments/${path}`,
@@ -98,7 +101,7 @@ vi.mock("@/lib/generated-cache", () => ({
 const wrap = () =>
   render(
     <LangProvider initialLang="ru" initialSource="saved">
-      <MyContent items={[]} nowMs={Date.parse("2026-12-22T11:00:00Z")} views={new Map()} reelCard={() => null} onOpenDay={() => undefined} />
+      <MyContent onOpenMediaplan={() => undefined} items={[]} nowMs={Date.parse("2026-12-22T11:00:00Z")} views={new Map()} reelCard={() => null} onOpenDay={() => undefined} />
     </LangProvider>,
   );
 
@@ -117,6 +120,18 @@ describe("«Мой контент»: встроенная нижняя плаш�
     const banner = screen.getByTestId("content-oki-banner");
     expect(banner.textContent).toContain("Промпты может написать OKI");
     expect(banner.textContent).not.toContain("Открыть чат");
+    // Живая кнопка OKI: подставляет промпт в поле ввода
+    fireEvent.change(screen.getByTestId("content-prompt"), { target: { value: "кофе" } });
+    fireEvent.click(screen.getByTestId("content-oki-write"));
+    await waitFor(() => expect((screen.getByTestId("content-prompt") as HTMLTextAreaElement).value).toBe("Готовый промпт от OKI"));
+    expect(writeContentPrompt).toHaveBeenCalledWith({ data: { model: "nano-banana-pro", draft: "кофе", aspect: "4:5" } });
+    fireEvent.change(screen.getByTestId("content-prompt"), { target: { value: "" } });
+    // Стекло на плашке, без второй строки фильтров, без «Готово к выходу» и «Медиаплан»
+    expect(screen.getByTestId("content-panel-glass").className).toMatch(/backdrop-blur-xl/);
+    expect(screen.getByTestId("content-panel-glass").className).toMatch(/border-white\/15/);
+    expect(screen.queryByText("Ещё не в плане")).toBeNull();
+    expect(screen.queryByTestId("content-filter-ready-only")).toBeNull();
+    expect(screen.queryByTestId("library-open-mediaplan")).toBeNull();
     fireEvent.click(screen.getByTestId("content-oki-banner-close"));
     expect(screen.queryByTestId("content-oki-banner")).toBeNull();
 
@@ -124,8 +139,8 @@ describe("«Мой контент»: встроенная нижняя плаш�
     fireEvent.click(screen.getByTestId("content-model"));
     const modelTabImage = screen.getByRole("tab", { name: "Картинка" });
     const modelTabVideo = screen.getByRole("tab", { name: "Видео" });
-    const modelTabAvatar = screen.getByRole("tab", { name: "Аватар" });
-    expect([modelTabImage.textContent, modelTabVideo.textContent, modelTabAvatar.textContent]).toEqual(["Картинка", "Видео", "Аватар"]);
+    expect(screen.queryByRole("tab", { name: "Аватар" })).toBeNull();
+    expect([modelTabImage.textContent, modelTabVideo.textContent]).toEqual(["Картинка", "Видео"]);
 
     // Переключаемся на Видео -> Muse Video 2.0
     fireEvent.click(modelTabVideo);
@@ -148,19 +163,6 @@ describe("«Мой контент»: встроенная нижняя плаш�
     expect(screen.queryByTestId("content-slot-audioRefs")).toBeNull();
     expect(screen.getByTestId("content-cost").textContent).toContain("77");
 
-    // Переключаемся на Аватар -> только Kling Avatar (без HeyGen)
-    fireEvent.click(screen.getByTestId("content-model"));
-    fireEvent.click(screen.getByRole("tab", { name: "Аватар" }));
-    expect(screen.queryByText("HeyGen Avatar")).toBeNull();
-    fireEvent.click(screen.getByText("Kling Avatar"));
-    expect(screen.getByTestId("content-slot-speaker")).toBeTruthy();
-    expect(screen.getByTestId("content-slot-speech")).toBeTruthy();
-    expect(screen.getByTestId("content-avatar-duration").textContent).toContain("5 сек");
-    expect(screen.getByTestId("content-cost").textContent).toContain("32");
-
-    // Без портрета и озвучки кнопка генерации неактивна даже с промптом
-    fireEvent.change(screen.getByTestId("content-prompt"), { target: { value: "Спокойная улыбка" } });
-    expect((screen.getByTestId("content-generate") as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("подставляет референс с карточки («Использовать как референс») и из галереи, и запускает генерацию прямо в сетку", async () => {

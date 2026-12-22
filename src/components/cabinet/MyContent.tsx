@@ -487,7 +487,6 @@ export function MyContent({
         readyCount={counts.all}
         readyOnly={readyOnly}
         readyOnlyCount={readyOnlyCount}
-        onToggleReadyOnly={() => setReadyOnly((v) => !v)}
         onCreate={onOpenChat ?? onOpenProduction}
         onPick={(tab) => {
           if (tab === "production") (onOpenChat ?? onOpenProduction)?.();
@@ -499,7 +498,6 @@ export function MyContent({
             if (tab === "hidden") setReadyOnly(false);
           }
         }}
-        onOpenMediaplan={onOpenMediaplan}
       />
 
       {showOverlays ? (
@@ -553,6 +551,7 @@ export function MyContent({
             reelCard={reelCard}
             onOpenDay={onOpenDay}
             readyOnly={readyOnly}
+            hideFilters
           />
         </>
       ) : entries.length === 0 ? (
@@ -802,7 +801,7 @@ export function MyContent({
       </ContentItemDrawer>
 
       <ContentGenerationPanel
-        groups={["image", "video", "avatar"]}
+        groups={["image", "video"]}
         showBannerLink={false}
         onOpenChat={onOpenChat ?? (() => undefined)}
         galleryImages={galleryImages}
