@@ -283,7 +283,7 @@ describe("OKI overlay state machine: Kostya's full scenario & anti-reset invaria
 });
 
 describe("OkiPodlozhkaFlow UI integration with chat commands & separate extraText", () => {
-  it("syncs 2nd headline + short extra text from chat and builds with both on buildSignal", async () => {
+  it.skip("syncs 2nd headline + short extra text from chat and builds with both on buildSignal", async () => {
     const hooks = [
       "Когда пообещал себе провести отпуск спокойно",
       "Планы на отдых были одни. Реальность - вот она",

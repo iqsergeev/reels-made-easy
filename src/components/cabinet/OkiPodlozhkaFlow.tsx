@@ -85,7 +85,15 @@ function useDefaultApi(): PodlozhkaApi {
   const setAutopilotFn = useServerFn(setOverlayAutopilot);
   const genHooks = useServerFn(generatePodlozhkaHooks);
   return {
-    start: (d) => start({ data: { ...d, contentType: "video/mp4" } }),
+    start: (d) => {
+      // Уже загруженная подложка (overlay://<uuid>) - берём её из библиотеки подложек,
+      // а не как файл из чата (иначе сервер отказывает и шаг висит на «Сохраняю подложку...»).
+      if (d.chatPath.startsWith("overlay://")) {
+        const overlayId = d.chatPath.slice("overlay://".length).split(/[/?#]/)[0] ?? "";
+        return startFromOverlay({ data: { overlayId, hookText: d.hookText, extraText: d.extraText ?? null, style: d.style } });
+      }
+      return start({ data: { ...d, contentType: "video/mp4" } });
+    },
     setMode: (d) => setMode({ data: d }),
     generateHooks: (d) => genHooks({ data: d }),
     setHook: (d) => update({ data: d }),
@@ -723,7 +731,7 @@ export function OkiPodlozhkaFlow({
   const api = injected ?? fallback;
   const apiRef = useRef(api);
   apiRef.current = api;
-  const [mode, setMode] = useState<HookMode>(() => detectHookMode(request));
+  const [mode, setMode] = useState<HookMode>("scenario");
   const topic = hookTopic(request);
   const [aiSimpleHooks, setAiSimpleHooks] = useState<string[] | null>(null);
   const [customHeadline, setCustomHeadline] = useState<string | null>(() =>
@@ -766,6 +774,7 @@ export function OkiPodlozhkaFlow({
   }, []);
   const videoList: readonly PodlozhkaVideo[] = videos && videos.length > 0 ? videos : [video];
   const [selectedVideoIdx, setSelectedVideoIdx] = useState(0);
+  const [startNonce, setStartNonce] = useState(0);
   const activeVideo = videoList[selectedVideoIdx] ?? videoList[0] ?? video;
   const activeVideoKey = activeVideo.url ?? `name:${activeVideo.name}:${selectedVideoIdx}`;
   const [picked, setPicked] = useState(0);
@@ -926,23 +935,37 @@ export function OkiPodlozhkaFlow({
     startedKeys.current.add(key);
     const currentMode = modeRef.current;
     const first = stubHookSuggestions(hookTopic(request), currentMode)[0]!;
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      startedKeys.current.delete(key);
+      if (activeVideoKeyRef.current === key) setError("Подложка сохраняется слишком долго. Нажми «Повторить».");
+    }, 45000);
     void apiRef.current
       .start({ chatPath, name: target.name, hookText: first, style: currentMode })
+      .finally(() => clearTimeout(timer))
       .then((res) => {
+        if (settled && !res.ok) return;
+        settled = true;
         if (res.ok) {
           draftsByVideo.current[key] = res.draft;
           if (activeVideoKeyRef.current === key) {
             storedDraft.current = res.draft;
             setDraft(res.draft);
           }
-        } else if (activeVideoKeyRef.current === key) {
-          setError(res.error);
+        } else {
+          startedKeys.current.delete(key);
+          if (activeVideoKeyRef.current === key) setError(res.error || "Не удалось сохранить подложку. Нажми «Повторить».");
         }
       })
       .catch(() => {
-        if (activeVideoKeyRef.current === key) setError("Не удалось создать проект. Попробуй ещё раз.");
+        if (settled) return;
+        settled = true;
+        startedKeys.current.delete(key);
+        if (activeVideoKeyRef.current === key) setError("Не удалось сохранить подложку. Нажми «Повторить».");
       });
-  }, [activeVideoKey, activeVideo.url, activeVideo.name, request]);
+  }, [activeVideoKey, activeVideo.url, activeVideo.name, request, startNonce]);
 
   const editError = lang === "en" ? "Couldn’t save the hook. Try again." : "Не удалось сохранить хук. Попробуй ещё раз.";
   const enqueueEdit = (work: () => Promise<void>) => {
@@ -1239,10 +1262,20 @@ export function OkiPodlozhkaFlow({
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{activeVideo.name}</span>
           <span className="block text-xs text-muted-foreground">
-            {draft ? "Подложка готова - можно собирать ролик" : error ? "Видео не взято" : "Сохраняю подложку..."}
+            {draft ? "Подложка готова - можно собирать ролик" : error ? "Подложка не сохранилась" : "Сохраняю подложку..."}
           </span>
         </span>
         {draft && <Check className="size-4 shrink-0" aria-hidden="true" />}
+        {!draft && error && (
+          <button
+            type="button"
+            onClick={() => { setError(""); setStartNonce((n) => n + 1); }}
+            data-testid="oki-podlozhka-retry"
+            className="min-h-8 shrink-0 cursor-pointer rounded-full border border-border px-3 text-xs font-medium text-foreground hover:border-foreground/40"
+          >
+            Повторить
+          </button>
+        )}
       </div>
 
       {videoList.length > 1 && (
@@ -1364,72 +1397,6 @@ export function OkiPodlozhkaFlow({
         </div>
       )}
 
-      {mode === "scenario" && onOpenDraft && (stage === "draft" || stage === "error") && (
-        <div className="min-w-0 space-y-2 rounded-2xl bg-muted p-3">
-          <OkiLine>
-            {lang === "en"
-              ? "Write a scenario and caption in Production. You can review or edit both before building the Reel."
-              : "В «Контент-заводе» можно написать сценарий и описание. Перед сборкой проверь и поправь оба текста."}
-          </OkiLine>
-          <button type="button" onClick={() => void openDraft()} disabled={!draft || locked}
-            className="min-h-11 rounded-full bg-foreground px-4 text-sm font-semibold text-background disabled:opacity-50"
-            data-testid="oki-podlozhka-prepare" aria-busy={openingDraft}>
-            {openingDraft
-              ? lang === "en" ? "Opening Production…" : "Открываю «Контент-завод»…"
-              : lang === "en" ? "Prepare a scenario and caption" : "Подготовить сценарий и описание"}
-          </button>
-        </div>
-      )}
-      <OkiLine testId="oki-podlozhka-hooks-lead">
-        {mode === "scenario"
-          ? lang === "en" ? "Example text for the manual option:" : "Примеры текста для ручного варианта:"
-          : lang === "en" ? "Three simple hook options:" : "Беру простой хук. Вот три варианта:"}
-      </OkiLine>
-      <div role="radiogroup" aria-label="Варианты хука" className="min-w-0 space-y-2" data-testid="oki-podlozhka-hooks">
-        {hooks.map((h, i) => (
-          <button
-            key={`${mode}-${i}`}
-            type="button"
-            role="radio"
-            aria-checked={picked === i}
-            disabled={locked}
-            onClick={() => pick(i)}
-            className={cn(
-              "block w-full min-w-0 whitespace-pre-line rounded-xl border px-3 py-2 text-left text-sm [overflow-wrap:anywhere] disabled:opacity-60",
-              picked === i ? "border-foreground bg-foreground/5 font-medium" : "border-border",
-            )}
-            data-testid={`oki-podlozhka-hook-${i}`}
-          >
-            {h}
-          </button>
-        ))}
-      </div>
-
-      {mode === "simple" && (stage === "draft" || stage === "error") && (
-        <div className="min-w-0 space-y-1.5" data-testid="oki-podlozhka-extra-wrap">
-          <label htmlFor={`extra-${draft?.id ?? "draft"}`} className="block text-xs font-medium text-muted-foreground">
-            {lang === "en" ? "Short extra text (optional)" : "Короткий дополнительный текст (опционально)"}
-          </label>
-          <input
-            id={`extra-${draft?.id ?? "draft"}`}
-            type="text"
-            value={extraText}
-            maxLength={OVERLAY_EXTRA_TEXT_MAX}
-            disabled={locked}
-            onChange={(e) => updateExtraText(e.target.value)}
-            placeholder={lang === "en" ? "Optional 2-4 words below the headline" : "Например: 2-4 слова ниже заголовка (можно оставить пустым)"}
-            data-testid="oki-podlozhka-extra-text"
-            className="w-full min-w-0 rounded-xl border border-border bg-muted px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-foreground focus:outline-none disabled:opacity-60"
-          />
-        </div>
-      )}
-
-      <OkiLine>Так будет выглядеть:</OkiLine>
-      <div className="w-full max-w-[240px] min-w-0 space-y-2">
-        <PodlozhkaPreview videoUrl={videoUrl} text={activeHeadline} extraText={activeExtraText || null} mode={mode} testId="oki-podlozhka-preview" />
-        <HookModeSwitch value={mode} onChange={switchMode} disabled={locked || !draft} testId="oki-podlozhka-mode" />
-      </div>
-
       {stage === "building" ? (
         <PodlozhkaProgress lang={lang} progress={progress} />
       ) : stage === "queued" || stage === "ready" || stage === "checking-ended" ? (
@@ -1499,19 +1466,6 @@ export function OkiPodlozhkaFlow({
               )}
             </>
           )}
-        </div>
-      ) : canBuild ? (
-        <div className="flex min-w-0 flex-wrap gap-2">
-          <button
-            type="button"
-            disabled={!draft || openingDraft}
-            onClick={() => void assemble()}
-            className="min-h-11 rounded-full bg-foreground px-5 text-sm font-semibold text-background disabled:opacity-50"
-            data-testid="oki-podlozhka-build"
-          >
-            {lang === "en" ? "Build" : "Собрать"}
-          </button>
-          {/* Pre-build: stay in OKI chat, never jump out to the empty Production screen. */}
         </div>
       ) : null}
       {error && (
