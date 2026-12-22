@@ -291,6 +291,7 @@ export const ru = {
 
   subStatus: {
     active: (date: string): string => (date ? "Подписка активна до " + date : "Подписка активна"),
+    activeTier: (tierLabel: string, date: string): string => (date ? tierLabel + " · до " + date : tierLabel),
     none: "Подписка не оплачена",
     autopilotOn: "Автопилот включён",
     autopilotOff: "Автопилот выключен",
@@ -468,6 +469,9 @@ export const ru = {
       pending: "Оплата новых подписок пока не открыта. Условия действующей подписки не меняются.",
       backings: "Базовый",
       active: "Подписка активна",
+      currentPlanBadge: "Твоя подписка",
+      activeSummaryFull: (credits: number) => `Автопилот · ${credits.toLocaleString("ru-RU")} кредитов в месяц · все нейросети`,
+      activeSummaryBackings: "Видео с подложкой · Яппинг с телесуфлёром · разбор аккаунта и OKI",
       existingBilling: "Условия уже оплаченной подписки не меняются. Отключить автопродление можно прямо здесь - доступ сохранится до конца оплаченного периода.",
       autoRenewNotice: "Подписка продлевается автоматически раз в месяц - отключить автопродление можно в любой момент здесь, в разделе «Подписка».",
       autoRenewCheckbox: "Автопродление каждый месяц",

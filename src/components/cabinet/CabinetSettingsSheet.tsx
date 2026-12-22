@@ -4,6 +4,7 @@ import { CreditCard, LifeBuoy, LogOut, MessageCircle, X } from "lucide-react";
 import { SUPPORT_TELEGRAM_HANDLE, SUPPORT_TELEGRAM_URL } from "@/lib/cabinet-content";
 import { currentEmail, signOut } from "@/lib/auth";
 import { useT } from "@/lib/cabinet-i18n";
+import type { SubscriptionTier } from "@/lib/subscription";
 import { cn } from "@/lib/utils";
 import { sheetCloseFocusClass } from "@/components/cabinet/sheet-close";
 import { AccountSettings } from "./AccountSettings";
@@ -27,6 +28,7 @@ export function CabinetSettingsSheet({
   onSubscription,
   onSupport,
   plan,
+  subscriptionTier,
   verifyToken = null,
   focus,
   openChangelog = false,
@@ -35,6 +37,7 @@ export function CabinetSettingsSheet({
   onClose: () => void;
   /** Статус тарифа в карточке аккаунта (переехал из бывшего «Профиля»). */
   plan?: "active" | "demo" | undefined;
+  subscriptionTier?: SubscriptionTier | null | undefined;
   onSubscription?: (() => void) | undefined;
   onSupport?: (() => void) | undefined;
   verifyToken?: string | null;
@@ -144,9 +147,17 @@ export function CabinetSettingsSheet({
                       <p className="truncate text-[14px] font-semibold tracking-wide">{profileName(email) || t.account.loading}</p>
                       {/* Почта здесь не повторяется: она показана один раз, ниже в «Почте для входа». */}
                       {plan && (
-                        <p className="mt-0.5 text-[13px] text-muted-foreground" data-testid="settings-plan">
-                          {plan === "active" ? t.profile.planActive : t.profile.planDemo}
-                        </p>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[13px] text-muted-foreground" data-testid="settings-plan">
+                          <span>{plan === "active" ? (subscriptionTier ? t.subscriptionPage.launch.active : t.profile.planActive) : t.profile.planDemo}</span>
+                          {plan === "active" && subscriptionTier && (
+                            <span
+                              data-testid="settings-plan-badge"
+                              className="inline-flex items-center rounded-full border border-border bg-[#2E2E2E] px-2 py-0.5 text-[11px] font-medium text-white"
+                            >
+                              {t.subscriptionPage.launch[subscriptionTier]}
+                            </span>
+                          )}
+                        </div>
                       )}
                     </div>
                     <button

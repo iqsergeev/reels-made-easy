@@ -1,5 +1,6 @@
 import { CircleDashed } from "lucide-react";
 import { useT } from "@/lib/cabinet-i18n";
+import type { SubscriptionTier } from "@/lib/subscription";
 import { cn } from "@/lib/utils";
 import { AutopilotDot } from "./AutopilotDot";
 
@@ -23,6 +24,7 @@ export function formatSubscriptionEnd(expiresAt: string | null | undefined): str
  */
 export function SubscriptionStatus({
   active,
+  tier,
   expiresAt,
   autopilotOn = false,
   onSubscribe,
@@ -31,6 +33,7 @@ export function SubscriptionStatus({
   className,
 }: {
   active: boolean;
+  tier?: SubscriptionTier | null | undefined;
   expiresAt?: string | null;
   /** Автопилот включён (то же состояние, что и в «Медиаплане»). */
   autopilotOn?: boolean;
@@ -69,7 +72,10 @@ export function SubscriptionStatus({
   }
 
   if (active) {
-    const end = s.active(formatSubscriptionEnd(expiresAt));
+    const formattedDate = formatSubscriptionEnd(expiresAt);
+    const end = tier
+      ? s.activeTier(t.subscriptionPage.launch[tier], formattedDate)
+      : s.active(formattedDate);
     const body = (
       <>
         <AutopilotDot on={autopilotOn} className="ml-[3px] mr-[3px]" />

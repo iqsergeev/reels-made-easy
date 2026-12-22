@@ -1,3 +1,5 @@
+export type SubscriptionTier = "backings" | "full";
+
 export type SubscriptionProfile = {
   subscription_status: string;
   subscription_expires_at: string | null;
