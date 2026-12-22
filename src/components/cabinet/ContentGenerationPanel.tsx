@@ -11,6 +11,7 @@ import {
   COUNT_OPTIONS,
   IMAGE_ASPECTS,
   IMAGE_QUALITIES,
+  VIDEO_ASPECTS,
   videoAspects,
   videoQualities,
   adaptSettings,
@@ -69,6 +70,9 @@ function useIsMobileLayout(): boolean {
 }
 
 type SlotRef = { name: string; ref: string };
+export type IncomingContentRef = { seq: number; kind: "image" | "video"; name: string; ref: string };
+const AVATAR_QUALITIES = ["720p", "1080p"] as const;
+const PICK_ASPECTS = ["all", "9:16", "16:9", "1:1", "4:5"] as const;
 
 const chipClass =
   "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border bg-background px-3 text-[13px] font-semibold text-foreground transition-colors hover:border-foreground/40";
@@ -120,7 +124,10 @@ export function ContentGenerationPanel({
   onCreated,
   onOpenChat,
   galleryImages,
+  galleryItems,
   groups = ALL_GROUPS,
+  showBannerLink = true,
+  incomingRef,
 }: {
   /** Какие группы моделей доступны (1.439): редактор «Картинки» - только image, «Видео с нейросетями» - только video. */
   groups?: readonly ContentModelGroup[];
@@ -128,6 +135,12 @@ export function ContentGenerationPanel({
   onOpenChat: () => void;
   /** Готовые картинки из «Моего контента» для выбора референса. */
   galleryImages: GeneratedItem[];
+  /** Полный список элементов «Моего контента» (картинки, карусели, видео) для галереи референсов. */
+  galleryItems?: GeneratedItem[];
+  /** Показывать ли ссылку перехода в чат OKI в верхней подсказке (false в «Моём контенте», чтобы не уводить в чаты). */
+  showBannerLink?: boolean;
+  /** Внешний референс, отправленный с карточки «Моего контента» («Использовать как референс»). */
+  incomingRef?: IncomingContentRef | null;
 }) {
   const t = useT();
   const c = t.myContent;
@@ -139,7 +152,8 @@ export function ContentGenerationPanel({
   const [refs, setRefs] = useState<Partial<Record<ContentSlot, SlotRef>>>({});
   const [slotOpen, setSlotOpen] = useState<ContentSlot | null>(null);
   const [pickOpen, setPickOpen] = useState(false);
-  const [pickFilter, setPickFilter] = useState<"all" | "images" | "series" | "carousels">("all");
+  const [pickFilter, setPickFilter] = useState<"all" | "images" | "videos" | "carousels">("all");
+  const [pickAspect, setPickAspect] = useState<(typeof PICK_ASPECTS)[number]>("all");
   const [uploading, setUploading] = useState(false);
   const [bannerHidden, setBannerHidden] = useState(() => {
     try {
@@ -160,14 +174,58 @@ export function ContentGenerationPanel({
   const refCount = Object.values(refs).filter(Boolean).length;
 
   const cost = estimateCost(model, settings);
-  const models = useMemo(() => filterModels(modelQuery, modelTab, (id) => c.modelDesc[id] ?? "", groups), [modelQuery, modelTab, c.modelDesc, groups]);
+  const models = useMemo(
+    () => filterModels(modelQuery, modelTab, (id) => c.modelDesc[id] ?? "", groups).filter((m) => !m.later),
+    [modelQuery, modelTab, c.modelDesc, groups],
+  );
   const placeholder = model.group === "image" ? c.placeholderImage : model.group === "video" ? c.placeholderVideo : c.placeholderAvatar;
-  const canGenerate = prompt.trim().length > 0 && !busy && !model.later;
+  const avatarMissingRefs = model.group === "avatar" && (!refs.speaker || !refs.speech);
+  const canGenerate = prompt.trim().length > 0 && !busy && !model.later && !avatarMissingRefs;
+  const isBuiltInSound = model.id === "muse-video-2";
+
+  const lastIncomingSeq = useRef<number | null>(null);
+  useEffect(() => {
+    if (!incomingRef || incomingRef.seq === lastIncomingSeq.current) return;
+    lastIncomingSeq.current = incomingRef.seq;
+    const entry: SlotRef = { name: incomingRef.name, ref: incomingRef.ref };
+    if (incomingRef.kind === "video") {
+      if (model.slots.includes("videoRefs")) {
+        setRefs((r) => ({ ...r, videoRefs: entry }));
+      } else if (groups.includes("video")) {
+        const target = CONTENT_MODELS.find((m) => m.group === "video" && !m.later && m.slots.includes("videoRefs") && m.id === "seedance-2-fast")
+          ?? CONTENT_MODELS.find((m) => m.group === "video" && !m.later && m.slots.includes("videoRefs"));
+        if (target) {
+          setModelId(target.id);
+          setModelTab("video");
+          setSettings((s) => (model.group === target.group ? adaptSettings(s, target) : defaultSettings(target)));
+          setRefs((r) => ({
+            ...Object.fromEntries(Object.entries(r).filter(([k]) => target.slots.includes(k as ContentSlot))),
+            videoRefs: entry,
+          }));
+        }
+      }
+    } else {
+      const slot: ContentSlot | null =
+        model.group === "image"
+          ? "refs"
+          : model.group === "avatar"
+            ? "speaker"
+            : !refs.firstFrame && model.slots.includes("firstFrame")
+              ? "firstFrame"
+              : model.slots.includes("imageRefs")
+                ? "imageRefs"
+                : model.slots.includes("firstFrame")
+                  ? "firstFrame"
+                  : null;
+      if (slot) setRefs((r) => ({ ...r, [slot]: entry }));
+    }
+    if (mobile && collapsed) toggleCollapsed();
+  }, [incomingRef, model, groups, refs.firstFrame, mobile, collapsed, toggleCollapsed]);
 
   const pickModel = (id: string) => {
     const next = contentModel(id);
     setModelId(next.id);
-    setSettings((s) => adaptSettings(s, next));
+    setSettings((s) => (model.group === next.group ? adaptSettings(s, next) : defaultSettings(next)));
     setRefs((r) => Object.fromEntries(Object.entries(r).filter(([k]) => next.slots.includes(k as ContentSlot))));
     setModelOpen(false);
     blurPromptOnMobile();
@@ -207,7 +265,9 @@ export function ContentGenerationPanel({
       const params: Record<string, string | number | boolean | string[]> =
         model.group === "image"
           ? { size: settings.size, count: settings.count, ...(model.quality ? { quality: settings.quality } : {}) }
-          : { duration: settings.duration, quality: settings.videoQuality, sound: settings.sound };
+          : model.group === "avatar"
+            ? { quality: settings.videoQuality }
+            : { duration: settings.duration, quality: settings.videoQuality, sound: isBuiltInSound ? true : settings.sound };
       for (const [slot, v] of Object.entries(refs)) if (v) params[`ref_${slot}`] = v.ref;
       const res = await createGeneration({ data: { model: model.id, prompt: prompt.trim(), aspect: settings.aspect, params } });
       if (!res.ok) {
@@ -242,9 +302,19 @@ export function ContentGenerationPanel({
   const groupIcon = (g: ContentModelGroup) => (g === "image" ? ImageIcon : g === "video" ? Film : UserRound);
   const ModelIcon = groupIcon(model.group);
 
-  const pickList = galleryImages.filter((it) =>
-    pickFilter === "all" || pickFilter === "images" ? it.kind === "image" : pickFilter === "carousels" ? it.kind === "carousel" : false,
-  ).filter((it) => it.url);
+  const isAudioSlot = slotOpen === "audioRefs" || slotOpen === "speech";
+  const isVideoSlot = slotOpen === "videoRefs";
+  const allGallery = galleryItems ?? galleryImages;
+  const pickList = allGallery
+    .filter((it) => {
+      if (!it.url) return false;
+      if (isVideoSlot) return it.kind === "video" || it.kind === "avatar";
+      if (pickFilter === "images") return it.kind === "image";
+      if (pickFilter === "videos") return it.kind === "video" || it.kind === "avatar";
+      if (pickFilter === "carousels") return it.kind === "carousel";
+      return it.kind === "image" || it.kind === "carousel";
+    })
+    .filter((it) => pickAspect === "all" || it.aspect === pickAspect);
 
   return (
     <div
@@ -283,14 +353,20 @@ export function ContentGenerationPanel({
         >
         <div className="min-h-0 min-w-0 max-lg:overflow-hidden">
         {!bannerHidden && (
-          <div className="mb-2 flex min-w-0 items-center gap-2 rounded-2xl bg-muted px-3 py-2 text-[13px] max-lg:mb-1.5 max-lg:gap-2 max-lg:rounded-none max-lg:bg-transparent max-lg:px-0 max-lg:py-1 max-lg:text-[12px] max-lg:text-white/60">
-            <span className="min-w-0 flex-1 truncate font-semibold max-lg:font-normal">{c.banner}</span>
-            <button type="button" onClick={onOpenChat} className="shrink-0 cursor-pointer font-semibold underline underline-offset-2 max-lg:text-white">
-              {c.bannerLink}
-            </button>
-            <button type="button" onClick={hideBanner} aria-label={c.bannerHide} className="shrink-0 cursor-pointer text-muted-foreground hover:text-foreground">
-              <span className="max-lg:hidden">{c.bannerHide}</span>
-              <X className="hidden size-3 max-lg:block" aria-hidden="true" />
+          <div
+            className="mb-2 flex min-w-0 items-center gap-2 rounded-2xl bg-muted px-3 py-2 text-[13px] max-lg:mb-1.5 max-lg:gap-2 max-lg:rounded-none max-lg:bg-transparent max-lg:px-0 max-lg:py-1 max-lg:text-[12px] max-lg:text-white/60"
+            data-testid="content-oki-banner"
+          >
+            <span className="min-w-0 flex-1 truncate font-semibold max-lg:font-normal">
+              {showBannerLink ? c.banner : c.bannerNoLink}
+            </span>
+            {showBannerLink ? (
+              <button type="button" onClick={onOpenChat} className="shrink-0 cursor-pointer font-semibold underline underline-offset-2 max-lg:text-white">
+                {c.bannerLink}
+              </button>
+            ) : null}
+            <button type="button" onClick={hideBanner} aria-label={c.bannerHide} data-testid="content-oki-banner-close" className="shrink-0 cursor-pointer text-muted-foreground hover:text-foreground">
+              <X className="size-3.5" aria-hidden="true" />
             </button>
           </div>
         )}
@@ -531,30 +607,48 @@ export function ContentGenerationPanel({
                     </div>
                   ))}
                 </Chip>
-                <button
-                  type="button"
-                  className={chipClass}
-                  title={c.soundHint}
-                  aria-label={`${c.soundHint}: ${settings.sound ? c.soundOn : c.soundOff}`}
-                  aria-pressed={settings.sound}
-                  onClick={() => set({ sound: !settings.sound })}
-                >
-                  {settings.sound ? <Volume2 className="size-3.5" aria-hidden="true" /> : <VolumeX className="size-3.5" aria-hidden="true" />}
-                  {settings.sound ? c.soundOn : c.soundOff}
-                </button>
+                {isBuiltInSound ? (
+                  <span className={cn(chipClass, "cursor-default bg-[#2E2E2E] text-white border-border")} data-testid="content-sound-builtin">
+                    <Volume2 className="size-3.5" aria-hidden="true" />
+                    {c.soundBuiltIn}
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    className={chipClass}
+                    title={c.soundHint}
+                    aria-label={`${c.soundHint}: ${settings.sound ? c.soundOn : c.soundOff}`}
+                    aria-pressed={settings.sound}
+                    onClick={() => set({ sound: !settings.sound })}
+                  >
+                    {settings.sound ? <Volume2 className="size-3.5" aria-hidden="true" /> : <VolumeX className="size-3.5" aria-hidden="true" />}
+                    {settings.sound ? c.soundOn : c.soundOff}
+                  </button>
+                )}
               </>
             )}
 
             {model.group === "avatar" && (
               <>
-                <span className={cn(chipClass, "cursor-default")}>{c.approx(5)}</span>
-                <span className={cn(chipClass, "cursor-default")}>9:16</span>
-                <span className={cn(chipClass, "cursor-default")}>1080p</span>
+                <span className={cn(chipClass, "cursor-default")} data-testid="content-avatar-duration">{c.approx(5)}</span>
+                <Chip label={settings.aspect} aria={c.aspect}>
+                  {VIDEO_ASPECTS.map((a) => (
+                    <div key={a} data-close-chip>
+                      <Option active={settings.aspect === a} onClick={() => set({ aspect: a })} title={a} hint={c.aspectHints[a]} />
+                    </div>
+                  ))}
+                </Chip>
+                <Chip label={settings.videoQuality} aria={c.quality}>
+                  {AVATAR_QUALITIES.map((q) => (
+                    <div key={q} data-close-chip>
+                      <Option active={settings.videoQuality === q} onClick={() => set({ videoQuality: q })} title={q} />
+                    </div>
+                  ))}
+                </Chip>
               </>
             )}
             </div>
-            {model.group !== "avatar" && (
-              <button
+            <button
                 type="button"
                 onPointerDown={blurPromptOnMobile}
                 onClick={() => {
@@ -571,7 +665,6 @@ export function ContentGenerationPanel({
               >
                 <Settings2 className="size-[18px]" aria-hidden="true" />
               </button>
-            )}
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 max-lg:ml-auto max-lg:h-7 max-lg:gap-0 max-lg:rounded-full max-lg:bg-white/[0.08]">
@@ -583,7 +676,7 @@ export function ContentGenerationPanel({
               onClick={() => void submit()}
               disabled={!canGenerate}
               aria-label={c.generate}
-              title={model.later ? c.avatarLater : c.generate}
+              title={model.later ? c.avatarLater : avatarMissingRefs ? c.needAvatarFiles : c.generate}
               className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground text-background transition-opacity disabled:cursor-not-allowed disabled:opacity-35 max-lg:size-7 max-lg:bg-white max-lg:text-[#111111] max-lg:disabled:bg-white/20 max-lg:disabled:text-white/50 max-lg:disabled:opacity-100"
               data-testid="content-generate"
             >
@@ -601,27 +694,35 @@ export function ContentGenerationPanel({
           onCloseAutoFocus={noMobileAutoFocus}
         >
           <DialogTitle>{slotOpen ? c.slotTitle[slotOpen] : ""}</DialogTitle>
-          <DialogDescription>{c.slotLead}</DialogDescription>
-          <div className="mt-2 grid grid-cols-2 gap-2">
+          <DialogDescription>{isAudioSlot ? c.audioOnlyLead : c.slotLead}</DialogDescription>
+          <div className={cn("mt-2 grid gap-2", isAudioSlot ? "grid-cols-1" : "grid-cols-2")}>
             <button
               type="button"
               disabled={uploading}
               onClick={() => fileRef.current?.click()}
               className="flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl border border-border p-4 text-center hover:border-foreground/40"
+              data-testid="content-slot-upload"
             >
               {uploading ? <Loader2 className="size-5 animate-spin" aria-hidden="true" /> : <Upload className="size-5" aria-hidden="true" />}
               <span className="text-[14px] font-semibold">{uploading ? c.uploading : c.upload}</span>
               <span className="text-[12px] text-muted-foreground">{c.uploadHint}</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setPickOpen(true)}
-              className="flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl border border-border p-4 text-center hover:border-foreground/40"
-            >
-              <ImageIcon className="size-5" aria-hidden="true" />
-              <span className="text-[14px] font-semibold">{c.fromGallery}</span>
-              <span className="text-[12px] text-muted-foreground">{c.fromGalleryHint}</span>
-            </button>
+            {!isAudioSlot ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setPickFilter(isVideoSlot ? "videos" : "all");
+                  setPickAspect("all");
+                  setPickOpen(true);
+                }}
+                className="flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl border border-border p-4 text-center hover:border-foreground/40"
+                data-testid="content-slot-gallery"
+              >
+                {isVideoSlot ? <Film className="size-5" aria-hidden="true" /> : <ImageIcon className="size-5" aria-hidden="true" />}
+                <span className="text-[14px] font-semibold">{c.fromGallery}</span>
+                <span className="text-[12px] text-muted-foreground">{c.fromGalleryHint}</span>
+              </button>
+            ) : null}
           </div>
           <input
             ref={fileRef}
@@ -647,35 +748,59 @@ export function ContentGenerationPanel({
           onOpenAutoFocus={noMobileAutoFocus}
           onCloseAutoFocus={noMobileAutoFocus}
         >
-          <SheetTitle className="text-[16px] font-semibold">{c.pickTitle}</SheetTitle>
-          <div className="mt-3 flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
-            {(["all", "images", "series", "carousels"] as const).map((f) => (
+          <SheetTitle className="text-[16px] font-semibold">{isVideoSlot ? c.pickTitleVideo : c.pickTitle}</SheetTitle>
+          {!isVideoSlot ? (
+            <div className="mt-3 flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
+              {(["all", "images", "carousels"] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setPickFilter(f)}
+                  className={cn("h-8 shrink-0 cursor-pointer rounded-full border px-3.5 text-[12.5px] font-semibold", pickFilter === f ? "border-foreground bg-foreground text-background" : "border-border")}
+                >
+                  {c.pickFilters[f]}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          <div className="mt-2 flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
+            {PICK_ASPECTS.map((a) => (
               <button
-                key={f}
+                key={a}
                 type="button"
-                onClick={() => setPickFilter(f)}
-                className={cn("h-9 shrink-0 cursor-pointer rounded-full border px-4 text-[13px] font-semibold", pickFilter === f ? "border-foreground bg-foreground text-background" : "border-border")}
+                onClick={() => setPickAspect(a)}
+                className={cn("h-7 shrink-0 cursor-pointer rounded-full border px-3 text-[12px] font-medium", pickAspect === a ? "border-foreground bg-[#2E2E2E] text-white" : "border-border text-muted-foreground")}
               >
-                {c.pickFilters[f]}
+                {a === "all" ? c.pickAllAspects : a}
               </button>
             ))}
           </div>
           {pickList.length === 0 ? (
-            <p className="py-10 text-center text-[14px] text-muted-foreground">{c.pickEmpty}</p>
+            <p className="py-10 text-center text-[14px] text-muted-foreground">{isVideoSlot ? c.pickEmptyVideo : c.pickEmpty}</p>
           ) : (
-            <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
+            <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5" data-testid="content-gallery-grid">
               {pickList.map((it) => (
                 <button
                   key={it.id}
                   type="button"
-                  className="aspect-square cursor-pointer overflow-hidden rounded-xl bg-muted"
+                  data-testid={`content-gallery-item-${it.id}`}
+                  className="relative aspect-square cursor-pointer overflow-hidden rounded-xl border border-border bg-muted"
                   onClick={() => {
                     if (slotOpen && it.url) setRefs((r) => ({ ...r, [slotOpen]: { name: it.prompt.slice(0, 24) || it.model, ref: it.url! } }));
                     setPickOpen(false);
                     setSlotOpen(null);
                   }}
                 >
-                  <img src={it.url!} alt="" className="size-full object-cover" />
+                  {it.kind === "video" || it.kind === "avatar" ? (
+                    <video src={it.url!} muted playsInline className="size-full object-cover" />
+                  ) : (
+                    <img src={it.url!} alt="" className="size-full object-cover" />
+                  )}
+                  {it.aspect ? (
+                    <span className="absolute bottom-1 left-1 rounded-full bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                      {it.aspect}
+                    </span>
+                  ) : null}
                 </button>
               ))}
             </div>
@@ -848,23 +973,44 @@ export function ContentGenerationPanel({
                   ))}
                 </SettingsSection>
                 <SettingsSection label={c.soundSection} last>
-                  <div className="grid grid-cols-2 gap-1.5 py-1">
-                    {[true, false].map((on) => (
-                      <button
-                        key={String(on)}
-                        type="button"
-                        aria-pressed={settings.sound === on}
-                        onClick={() => set({ sound: on })}
-                        className={cn(
-                          "inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border text-[14px] font-medium",
-                          settings.sound === on ? "border-white/30 bg-white/10 text-white" : "border-white/10 text-white/60",
-                        )}
-                      >
-                        {on ? <Volume2 className="size-4" aria-hidden="true" /> : <VolumeX className="size-4" aria-hidden="true" />}
-                        {on ? c.soundOn : c.soundOff}
-                      </button>
-                    ))}
-                  </div>
+                  {isBuiltInSound ? (
+                    <div className="inline-flex h-9 items-center gap-1.5 rounded-[8px] border border-white/20 bg-[#2E2E2E] px-3 text-[13px] font-medium text-white">
+                      <Volume2 className="size-4" aria-hidden="true" />
+                      {c.soundBuiltIn}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-1.5 py-1">
+                      {[true, false].map((on) => (
+                        <button
+                          key={String(on)}
+                          type="button"
+                          aria-pressed={settings.sound === on}
+                          onClick={() => set({ sound: on })}
+                          className={cn(
+                            "inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border text-[14px] font-medium",
+                            settings.sound === on ? "border-white/30 bg-white/10 text-white" : "border-white/10 text-white/60",
+                          )}
+                        >
+                          {on ? <Volume2 className="size-4" aria-hidden="true" /> : <VolumeX className="size-4" aria-hidden="true" />}
+                          {on ? c.soundOn : c.soundOff}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </SettingsSection>
+              </>
+            )}
+            {model.group === "avatar" && (
+              <>
+                <SettingsSection label={c.aspectSection}>
+                  {VIDEO_ASPECTS.map((a) => (
+                    <SettingsRow key={a} active={settings.aspect === a} onClick={() => set({ aspect: a })} title={a} hint={c.aspectHints[a]} aspect={a} />
+                  ))}
+                </SettingsSection>
+                <SettingsSection label={c.qualitySection} last>
+                  {AVATAR_QUALITIES.map((q) => (
+                    <SettingsRow key={q} active={settings.videoQuality === q} onClick={() => set({ videoQuality: q })} title={q} />
+                  ))}
                 </SettingsSection>
               </>
             )}
