@@ -138,6 +138,7 @@ export const OKI_SCENARIO_CARDS: readonly OkiScenarioCard[] = [
           { id: "hot-take", label: "Спорная мысль по моей нише", hint: "Вызывает комментарии и репосты", recommended: true },
           { id: "mistake", label: "Ошибка, на которой теряют деньги", hint: "Чёткая польза и экспертность" },
           { id: "case", label: "Короткий разбор кейса", hint: "Было - стало на реальном примере" },
+          { id: "founder", label: "Создатель платформы", hint: "От первого лица про свой продукт с цепляющим хуком" },
         ],
         allowCustom: true,
         customPlaceholder: "Напиши тему яппинга...",
@@ -750,7 +751,7 @@ export function scenarioBriefPromptRule(card: OkiScenarioCard, lang: "ru" | "en"
   if (lang === "en") {
     const specific =
       card.id === "yapping"
-        ? "Write a ready-to-read spoken teleprompter script with short pauses (...) matching the chosen topic, length, tone, and ending, plus 3 opening line options."
+        ? "Write a ready-to-read spoken teleprompter script with short pauses (...) matching the chosen topic, length, tone, and ending, plus 3 opening line options. If the chosen topic is «Создатель платформы», write in the first person as the founder of the user's own product or platform (use real product details from the profile and memory, e.g. the platform they build), with a sharp hook in the first 2-3 seconds, 3-4 dense blocks and a natural CTA, without advertising clichés."
         : `Deliver the finished result for "${card.title}" directly in this chat following every chosen answer.`;
     return [
       `The user just completed the step-by-step scenario "${card.title}" and sent their answers.`,
@@ -762,7 +763,7 @@ export function scenarioBriefPromptRule(card: OkiScenarioCard, lang: "ru" | "en"
   }
   const specific =
     card.id === "yapping"
-      ? "Выдай готовый разговорный текст для телесуфлёра с короткими паузами (разбей по фразам с паузами «...») строго под выбранную тему, длительность, подачу и финал ролика, плюс 3 варианта первой фразы. Не пиши про хуки-подложки и не пересказывай чужой формат."
+      ? "Выдай готовый разговорный текст для телесуфлёра с короткими паузами (разбей по фразам с паузами «...») строго под выбранную тему, длительность, подачу и финал ролика, плюс 3 варианта первой фразы. Не пиши про хуки-подложки и не пересказывай чужой формат. Если выбрана тема «Создатель платформы» - пиши от первого лица создателя продукта или платформы пользователя (бери реальные детали продукта из профиля и памяти, без рекламного канцелярита и выдуманных цифр): цепляющий хук в первые 2-3 секунды (закулисье запуска, нестандартная мысль, контраст, факап или инсайт, цифра, провокационный вопрос), потом 3-4 плотных смысловых блока и естественный призыв в конце."
       : `Выдай готовый результат для сценария «${card.title}» строго по всем выбранным ответам пользователя. Ориентир по сути: ${card.resultSummary}`;
   return [
     `Пользователь завершил пошаговый сценарий «${card.title}» и прислал выбранные параметры.`,
