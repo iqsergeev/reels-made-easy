@@ -17,6 +17,7 @@ import {
   reviseYapingDailyCard,
   saveYapingDailyPlan,
 } from "@/lib/yaping-daily.functions";
+import { PlanLimitCard } from "./PlanLimitCard";
 import { YapingDailyPlan } from "./YapingDailyPlan";
 import { YappingRecorder } from "./YappingRecorder";
 
@@ -65,6 +66,7 @@ const copy = {
     retry: "Попробовать снова",
     timeout: "Сервер не ответил вовремя. Попробуй ещё раз.",
     locked: "Яппинг пока недоступен для этого аккаунта.",
+    "demo-limit": "Бесплатные 5 сценариев Яппинга в демо-доступе закончились.",
     "missing-niche": "В базе знаний о тебе пока нет ниши. Если у тебя есть разбор аккаунта, сначала добавь его в базу знаний о тебе.",
     busy: "Сценарий уже готовится. Подожди пару секунд и нажми ещё раз.",
     failed: "Не получилось написать сценарий. Попробуй ещё раз.",
@@ -129,6 +131,7 @@ export function Yaping({
   const [dailyPending, setDailyPending] = useState(false);
   const [busyCardId, setBusyCardId] = useState<string | null>(null);
   const [error, setError] = useState<ErrorBanner | null>(null);
+  const [demoLimitReached, setDemoLimitReached] = useState(false);
   const setMessage = (text: string, action: ErrorBanner["action"] = null, retryable = false) =>
     setError(text ? { text, action, retryable } : null);
   const [recordingBusy, setRecordingBusy] = useState(false);
@@ -164,6 +167,7 @@ export function Yaping({
     inFlight.current = true;
     setPending(true);
     setMessage("");
+    setDemoLimitReached(false);
     try {
       const result = await withTimeout(prepareYapingScript({ data: { lang } }), timeoutMs);
       if (!mounted.current) return;
@@ -171,6 +175,8 @@ export function Yaping({
         const next = { text: result.script, id: Date.now() + ++sequence.current, cardId: null };
         lastScript = next;
         setScript(next);
+      } else if (result.code === "demo-limit") {
+        setDemoLimitReached(true);
       } else {
         setMessage(t[result.code], "single", result.code === "failed" || result.code === "busy");
       }
@@ -188,12 +194,15 @@ export function Yaping({
     dailyInFlight.current = true;
     setDailyPending(true);
     setMessage("");
+    setDemoLimitReached(false);
     try {
       const result = await withTimeout(createYapingDailyPlan({ data: { lang } }), timeoutMs);
       if (!mounted.current) return;
       if (result.ok) {
         setDailyCards(result.plan.cards);
         writeLocalDailyPlan(result.plan.dateKey, result.plan.cards);
+      } else if (result.code === "demo-limit") {
+        setDemoLimitReached(true);
       } else {
         setMessage(t[result.code], "daily", result.code === "failed" || result.code === "busy");
       }
@@ -213,7 +222,7 @@ export function Yaping({
     setMessage("");
     if (typeof window !== "undefined") {
       window.requestAnimationFrame(() => {
-        recorderAnchorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        recorderAnchorRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
       });
     }
   }
@@ -243,6 +252,8 @@ export function Yaping({
       if (result.ok) {
         const replaced = { ...result.card, id: cardId, done: false };
         persistCards(dailyCards.map((c) => (c.id === cardId ? replaced : c)));
+      } else if (result.code === "demo-limit") {
+        setDemoLimitReached(true);
       } else {
         setMessage(t[result.code]);
       }
@@ -261,6 +272,10 @@ export function Yaping({
       if (result.ok) {
         saveEditedCard(result.card);
         return true;
+      }
+      if (result.code === "demo-limit") {
+        setDemoLimitReached(true);
+        return false;
       }
       setMessage(t[result.code]);
       return false;
@@ -331,6 +346,12 @@ export function Yaping({
             </Button>
           </div>
           <p className="mt-3 text-xs text-muted-foreground">{t.hint}</p>
+        </div>
+      )}
+
+      {demoLimitReached && (
+        <div data-testid="yaping-demo-limit-upsell">
+          <PlanLimitCard reason="yapping" defaultPlan="basic" />
         </div>
       )}
 

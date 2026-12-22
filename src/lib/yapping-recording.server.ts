@@ -29,7 +29,13 @@ export type YappingRecordingDeps = {
 };
 
 const real: YappingRecordingDeps = {
-  allowed: async (ownerId) => (await import("./yaping-entitlement.server")).canUseYapingProduction(ownerId),
+  allowed: async (ownerId) => {
+    const [{ canUseYapingProduction }, { canRecordYapingVideo }] = await Promise.all([
+      import("./yaping-entitlement.server"),
+      import("./yaping-demo-limit.server"),
+    ]);
+    return (await canUseYapingProduction(ownerId)) || (await canRecordYapingVideo(ownerId));
+  },
   reserve: async (userId, input) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error } = await supabaseAdmin.rpc("reserve_yapping_recording", {

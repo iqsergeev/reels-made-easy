@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { LangProvider } from "@/lib/i18n";
 import { PlanErrorNote, PlanLimitCard } from "@/components/cabinet/PlanLimitCard";
-import { DEMO_HOOK_LIMIT_MESSAGE, DEMO_LIMIT_MESSAGE, FREE_EXPRESS_LIMIT_MESSAGE } from "@/lib/demo-limit";
+import { DEMO_HOOK_LIMIT_MESSAGE, DEMO_LIMIT_MESSAGE, DEMO_YAPPING_LIMIT_MESSAGE, FREE_EXPRESS_LIMIT_MESSAGE } from "@/lib/demo-limit";
 import { OPEN_PLAN_EVENT, isPlanLimitError, planLimitReason } from "@/lib/plan-limit";
 import { UNPACK_PAID_EN, UNPACK_PAID_RU } from "@/lib/unpack";
 import { nextTypingState } from "@/lib/typing-placeholder";
@@ -21,6 +21,7 @@ describe("отказ по подписке", () => {
     expect(planLimitReason("subscription_required")).toBe("plan");
     expect(planLimitReason(DEMO_HOOK_LIMIT_MESSAGE)).toBe("hook");
     expect(planLimitReason(FREE_EXPRESS_LIMIT_MESSAGE)).toBe("express");
+    expect(planLimitReason(DEMO_YAPPING_LIMIT_MESSAGE)).toBe("yapping");
     expect(isPlanLimitError("Не удалось проверить подписку. Попробуй ещё раз.")).toBe(false);
     expect(isPlanLimitError("")).toBe(false);
   });

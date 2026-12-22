@@ -130,16 +130,23 @@ async function readUserMemoryContext(userId: string): Promise<string[]> {
 async function buildDeps(
   context: { userId: string; supabase: any },
   maxTokens: number,
-): Promise<DailyDeps | null> {
+  source: "yaping-daily" | "yaping-replace" | "yaping-revise",
+): Promise<DailyDeps> {
   const planEnabled = process.env["YAPING_ENABLED"] === "1";
   const pilotEnabled = process.env["YAPING_PILOT_ENABLED"] === "1";
-  if (!planEnabled && !pilotEnabled) return null;
-  const { takeDailyPlanSlot } = await import("./yaping-daily.server");
+  const [{ takeDailyPlanSlot }, { readYapingDemoQuota, recordDemoYappingScenario }] = await Promise.all([
+    import("./yaping-daily.server"),
+    import("./yaping-demo-limit.server"),
+  ]);
+  const quota = await readYapingDemoQuota(context.userId);
   return {
     enabled: true,
-    canUse: async () => {
-      const { canUseYapingProduction } = await import("./yaping-entitlement.server");
-      return canUseYapingProduction(context.userId);
+    canUse: async () => true,
+    checkDemoLimit: async () => quota.unlimited || quota.allowed,
+    onSuccess: async () => {
+      if (!quota.unlimited) {
+        await recordDemoYappingScenario(context.userId, source);
+      }
     },
     readProfile: async () => {
       const result = await context.supabase
@@ -159,7 +166,7 @@ async function buildDeps(
       const { xaiChatText } = await import("./ai-client.server");
       return xaiChatText({
         userId: context.userId,
-        kind: planEnabled ? "yaping" : "yaping-pilot",
+        kind: planEnabled || !pilotEnabled ? "yaping" : "yaping-pilot",
         requirePaid: false,
         maxTokens,
         timeoutMs: 45_000,
@@ -176,9 +183,6 @@ export const loadYapingDailyPlan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((value: unknown) => z.object({ lang: z.enum(["ru", "en"]) }).strict().parse(value))
   .handler(async ({ data, context }): Promise<YapingDailyPlan | null> => {
-    const planEnabled = process.env["YAPING_ENABLED"] === "1";
-    const pilotEnabled = process.env["YAPING_PILOT_ENABLED"] === "1";
-    if (!planEnabled && !pilotEnabled) return null;
     return readStoredPlan(context.userId, todayPlanDateKey(), data.lang);
   });
 
@@ -203,8 +207,7 @@ export const createYapingDailyPlan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((value: unknown) => z.object({ lang: z.enum(["ru", "en"]) }).strict().parse(value))
   .handler(async ({ data, context }): Promise<DailyPlanResult> => {
-    const deps = await buildDeps(context, 1800);
-    if (!deps) return { ok: false, code: "locked" };
+    const deps = await buildDeps(context, 1800, "yaping-daily");
     const { generateDailyPlan } = await import("./yaping-daily.server");
     return generateDailyPlan(data.lang, deps);
   });
@@ -218,8 +221,7 @@ export const replaceYapingDailyCard = createServerFn({ method: "POST" })
     }).strict().parse(value),
   )
   .handler(async ({ data, context }): Promise<DailyCardResult> => {
-    const deps = await buildDeps(context, 650);
-    if (!deps) return { ok: false, code: "locked" };
+    const deps = await buildDeps(context, 650, "yaping-replace");
     const { replaceDailyCard } = await import("./yaping-daily.server");
     return replaceDailyCard(data.lang, data.excludeTopics, deps);
   });
@@ -234,8 +236,7 @@ export const reviseYapingDailyCard = createServerFn({ method: "POST" })
     }).strict().parse(value),
   )
   .handler(async ({ data, context }): Promise<DailyCardResult> => {
-    const deps = await buildDeps(context, 650);
-    if (!deps) return { ok: false, code: "locked" };
+    const deps = await buildDeps(context, 650, "yaping-revise");
     const { reviseDailyCard } = await import("./yaping-daily.server");
     return reviseDailyCard(data.lang, data.card, data.instruction, deps);
   });

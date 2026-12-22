@@ -9,13 +9,19 @@ export const prepareYapingScript = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<YapingResult> => {
     const planEnabled = process.env["YAPING_ENABLED"] === "1";
     const pilotEnabled = process.env["YAPING_PILOT_ENABLED"] === "1";
-    if (!planEnabled && !pilotEnabled) return { ok: false, code: "locked" };
-    const { prepareYaping, takeGenerationSlot } = await import("./yaping.server");
+    const [{ prepareYaping, takeGenerationSlot }, { readYapingDemoQuota, recordDemoYappingScenario }] = await Promise.all([
+      import("./yaping.server"),
+      import("./yaping-demo-limit.server"),
+    ]);
+    const quota = await readYapingDemoQuota(context.userId);
     return prepareYaping(data.lang, {
       enabled: true,
-      canUse: async () => {
-        const { canUseYapingProduction } = await import("./yaping-entitlement.server");
-        return canUseYapingProduction(context.userId);
+      canUse: async () => true,
+      checkDemoLimit: async () => quota.unlimited || quota.allowed,
+      onSuccess: async () => {
+        if (!quota.unlimited) {
+          await recordDemoYappingScenario(context.userId, "yaping-single");
+        }
       },
       readProfile: async () => {
         const result = await context.supabase.from("profiles")
@@ -30,7 +36,7 @@ export const prepareYapingScript = createServerFn({ method: "POST" })
         const { xaiChatText } = await import("./ai-client.server");
         return xaiChatText({
           userId: context.userId,
-          kind: planEnabled ? "yaping" : "yaping-pilot",
+          kind: planEnabled || !pilotEnabled ? "yaping" : "yaping-pilot",
           requirePaid: false,
           maxTokens: 480,
           timeoutMs: 30_000,

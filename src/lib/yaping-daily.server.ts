@@ -21,7 +21,7 @@ export type DailyProfile = {
   about: string | null;
 };
 
-export type DailyCode = "locked" | "missing-niche" | "busy" | "failed";
+export type DailyCode = "locked" | "demo-limit" | "missing-niche" | "busy" | "failed";
 
 export type DailyPlanResult =
   | { ok: true; plan: YapingDailyPlan }
@@ -36,6 +36,8 @@ export const takeDailyPlanSlot = createYapingLimiter({ staleMs: 60_000, cooldown
 export interface DailyDeps {
   enabled: boolean;
   canUse: () => Promise<boolean>;
+  checkDemoLimit?: () => Promise<boolean>;
+  onSuccess?: () => Promise<void>;
   readProfile: () => Promise<DailyProfile | null>;
   readMemoryFacts?: () => Promise<string[]>;
   readRecentTopics?: () => Promise<string[]>;
@@ -55,6 +57,7 @@ async function prepareContext(deps: DailyDeps): Promise<
 > {
   if (!deps.enabled) return { ok: false, code: "locked" };
   if (!(await deps.canUse())) return { ok: false, code: "locked" };
+  if (deps.checkDemoLimit && !(await deps.checkDemoLimit())) return { ok: false, code: "demo-limit" };
   const row = await deps.readProfile();
   if (!row) return { ok: false, code: "missing-niche" };
   const fields = {
@@ -149,6 +152,7 @@ export async function replaceDailyCard(
       const raw = await deps.writeJson(instructions, input);
       const card = parseSingleDailyCard(raw, lang, `day-${Date.now().toString(36)}`);
       if (!card) return { ok: false, code: "failed" };
+      await deps.onSuccess?.().catch(() => {});
       return { ok: true, card };
     } finally {
       deps.releaseSlot?.();
@@ -194,6 +198,7 @@ export async function reviseDailyCard(
       const raw = await deps.writeJson(instructions, input);
       const updated = parseSingleDailyCard(raw, lang, currentCard.id);
       if (!updated) return { ok: false, code: "failed" };
+      await deps.onSuccess?.().catch(() => {});
       return { ok: true, card: { ...updated, id: currentCard.id, done: currentCard.done } };
     } finally {
       deps.releaseSlot?.();

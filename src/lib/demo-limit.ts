@@ -20,11 +20,15 @@ export const FREE_HOOKS_PER_BACKING = 1;
 /** Экспресс-распаковка без подписки: максимум столько вопросов. */
 export const FREE_EXPRESS_QUESTIONS = 5;
 
-/** Все числа бесплатного тарифа в одном месте: сервер, интерфейс и соседние разделы берут их отсюда. */
+/** Яппинг в демо-доступе: максимум столько сценариев на аккаунт. */
+export const FREE_YAPPING_SCENARIOS = 5;
+
+/** Все числа бесплатного демо-доступа в одном месте: сервер, интерфейс и соседние разделы берут их отсюда. */
 export const FREE_LIMITS = {
   backings: DEMO_VIDEOS,
   hooksPerBacking: FREE_HOOKS_PER_BACKING,
   expressQuestions: FREE_EXPRESS_QUESTIONS,
+  yappingScenarios: FREE_YAPPING_SCENARIOS,
 } as const;
 
 /** Партии с этими статусами считаются израсходованным демо.
@@ -44,6 +48,13 @@ export const DEMO_HOOK_LIMIT_MESSAGE =
 /** Шестой вопрос экспресс-распаковки - только по подписке. */
 export const FREE_EXPRESS_LIMIT_MESSAGE =
   "Без подписки быстрая база знаний о тебе - до пяти вопросов. Остальные вопросы - по подписке.";
+
+/** Шестой сценарий Яппинга в демо-доступе - только по подписке. */
+export const DEMO_YAPPING_LIMIT_MESSAGE =
+  "В демо-доступе можно пройти до 5 сценариев Яппинга. Оформи подписку «Базовый» (1 690 ₽/мес) для безлимитного Яппинга и автоподложек или «Полный доступ» (4 990 ₽/мес).";
+
+export const DEMO_YAPPING_LIMIT_MESSAGE_EN =
+  "In demo access you can generate up to 5 Yapping scenarios. Get the Basic subscription for unlimited Yapping and auto backings, or Full access.";
 
 export function countsTowardDemo(status: string): boolean {
   return (COUNTED_BATCH_STATUSES as readonly string[]).includes(status);
@@ -112,7 +123,7 @@ export function parseDemoOverflowMessage(message: string): number | null {
 
 export type FreeCheck =
   | { ok: true }
-  | { ok: false; paymentRequired: true; code: "backings" | "hooks" | "express"; error: string };
+  | { ok: false; paymentRequired: true; code: "backings" | "hooks" | "express" | "yapping"; error: string };
 
 /** Подложки из этого набора, на которые уже была сборка (или которые повторяются внутри набора). */
 export function reusedBackingPaths(usedPaths: Iterable<string>, incoming: readonly string[]): string[] {
@@ -150,4 +161,15 @@ export function checkFreeBatch(args: {
 export function checkFreeExpressQuestion(args: { active: boolean; answered: number }): FreeCheck {
   if (args.active || args.answered < FREE_EXPRESS_QUESTIONS) return { ok: true };
   return { ok: false, paymentRequired: true, code: "express", error: FREE_EXPRESS_LIMIT_MESSAGE };
+}
+
+/** Сколько сценариев Яппинга ещё доступно в демо-доступе. */
+export function remainingDemoYapping(usedScenarios: number): number {
+  return Math.max(0, FREE_YAPPING_SCENARIOS - Math.max(0, usedScenarios));
+}
+
+/** Яппинг в демо-доступе: можно ли сгенерировать ещё сценарий (usedScenarios - сколько уже пройдено). */
+export function checkFreeYappingScenario(args: { active: boolean; usedScenarios: number }): FreeCheck {
+  if (args.active || args.usedScenarios < FREE_YAPPING_SCENARIOS) return { ok: true };
+  return { ok: false, paymentRequired: true, code: "yapping", error: DEMO_YAPPING_LIMIT_MESSAGE };
 }

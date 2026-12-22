@@ -18,29 +18,29 @@ const CURRENT_CATALOG = { mode: "current_subscription" } as const;
 
 const copy = {
   ru: {
-    free: "Бесплатно можно собрать 5 подложек из своих видео с хуками.",
+    free: "Бесплатно можно собрать 5 подложек из своих видео с хуками и пройти 5 сценариев Яппинга.",
     active: "Подписка уже активна. Её условия можно посмотреть в своём аккаунте.",
     unavailable:
       "Сейчас не могу подтвердить условия. Актуальная информация есть в разделе «Подписка».",
     legacy:
-      "«Базовый»: автоподложки и Яппинг. «Полный доступ»: нейросети, автопилот и авторазмещение.",
+      "«Базовый»: автоподложки и безлимитный Яппинг. «Полный доступ»: нейросети, автопилот и авторазмещение.",
     current: "Базовый",
     backings: "Базовый",
-    backingsDetails: "Автоподложки и Яппинг.",
+    backingsDetails: "Автоподложки и безлимитный Яппинг.",
     full: "Полный доступ",
     fullDetails: "Нейросети, автопилот и авторазмещение.",
     perMonth: "в месяц",
     credits: (n: number) => `${n.toLocaleString("ru-RU")} кредитов в месяц.`,
   },
   en: {
-    free: "Free: 5 backing clips from your own videos with hooks.",
+    free: "Free: 5 backing clips from your own videos with hooks and 5 Yapping scenarios.",
     active: "Your subscription is already active. You can review its terms in your account.",
     unavailable: "I can’t confirm the terms right now. Check Subscription for current details.",
     legacy:
-      "Basic: auto backings and Yapping. Full access: neural tools, autopilot and auto placement.",
+      "Basic: auto backings and unlimited Yapping. Full access: neural tools, autopilot and auto placement.",
     current: "Basic",
     backings: "Basic",
-    backingsDetails: "Auto backings and Yapping.",
+    backingsDetails: "Auto backings and unlimited Yapping.",
     full: "Full access",
     fullDetails: "Neural tools, autopilot and auto placement.",
     perMonth: "per month",
