@@ -3,9 +3,10 @@ import { X } from "lucide-react";
 import { useLang } from "@/lib/i18n";
 import {
   appReleaseRetryDelay,
-  COMPILED_APP_VERSION,
   fetchAppRelease,
-  isNewerAppRelease,
+  INSTALLED_RELEASE,
+  isNewDeployedBuild,
+  type AppRelease,
   RELEASE_TIMEOUT_MS,
 } from "@/lib/app-release";
 
@@ -17,8 +18,8 @@ type NoticeState = { version: string | null; dismiss: () => void; clear: () => v
 const NoticeContext = createContext<NoticeState | null>(null);
 
 const copy = {
-  ru: { title: "Доступно обновление", update: "Обновить", close: "Закрыть уведомление об обновлении", confirm: "Обновить страницу? Несохранённые изменения могут пропасть." },
-  en: { title: "An update is available", update: "Update", close: "Dismiss update notice", confirm: "Reload this page? Unsaved changes may be lost." },
+  ru: { title: "Вышла новая версия xReels", update: "Обновить", close: "Позже" },
+  en: { title: "A new xReels version is out", update: "Update", close: "Later" },
 };
 
 function readDismissed(): string | null {
@@ -27,7 +28,7 @@ function readDismissed(): string | null {
 
 export function AppUpdateProvider({ children }: { children: ReactNode }) {
   const { lang } = useLang();
-  const [serverVersion, setServerVersion] = useState<string | null>(null);
+  const [serverVersion, setServerVersion] = useState<AppRelease | null>(null);
   const [dismissed, setDismissed] = useState<string | null>(null);
 
   useEffect(() => {
@@ -60,6 +61,7 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
       timer = window.setTimeout(() => void check(), appReleaseRetryDelay(failures));
     };
     timer = window.setTimeout(() => void check(), CHECK_AFTER_PAINT_MS);
+    const onFocus = () => { if (canCheck()) void check(); };
     const resume = () => {
       if (canCheck()) void check();
       else cancel();
@@ -68,17 +70,19 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
     window.addEventListener("online", resume);
     window.addEventListener("offline", offline);
     document.addEventListener("visibilitychange", resume);
+    window.addEventListener("focus", onFocus);
     return () => {
       alive = false;
       cancel();
       window.removeEventListener("online", resume);
       window.removeEventListener("offline", offline);
       document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("focus", onFocus);
     };
   }, []);
 
-  const version = serverVersion && serverVersion !== dismissed && isNewerAppRelease(COMPILED_APP_VERSION, serverVersion)
-    ? serverVersion : null;
+  const version = serverVersion && serverVersion.buildId !== dismissed && isNewDeployedBuild(INSTALLED_RELEASE, serverVersion)
+    ? serverVersion.buildId : null;
   const dismiss = () => {
     if (!version) return;
     setDismissed(version);
@@ -122,12 +126,11 @@ export function AppUpdateNotice() {
         if (timedOut && action.current === controller) notice.clear();
         return;
       }
-      if (!latest || !isNewerAppRelease(COMPILED_APP_VERSION, latest) || !canReachNetwork()) {
+      if (!isNewDeployedBuild(INSTALLED_RELEASE, latest) || !canReachNetwork()) {
         notice.clear();
         return;
       }
-      // Drafts exist in multiple independent editors; warn instead of guessing that there are none.
-      if (window.confirm(t.confirm)) window.location.reload();
+      window.location.reload();
     } finally {
       window.clearTimeout(timer);
       if (action.current === controller) {
@@ -138,7 +141,7 @@ export function AppUpdateNotice() {
   };
 
   return (
-    <div data-testid="app-update-notice" className="shrink-0 border-b border-border bg-muted text-foreground">
+    <div data-testid="app-update-notice" role="status" className="sticky top-0 z-[60] w-full max-w-full shrink-0 overflow-hidden border-b border-border bg-card text-foreground shadow-sm">
       <div className="mx-auto flex min-h-11 w-full max-w-6xl items-center gap-1 pl-3 pr-1 sm:gap-2 sm:pl-4">
         <p className="min-w-0 flex-1 text-[13px] leading-4 font-medium">{t.title}</p>
         <button
