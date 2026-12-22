@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ArrowDown, ArrowUp, Check, Film, Loader2, Plus, Trash2, Type, X } from "lucide-react";
 import { toast } from "sonner";
+import { resolveBrowserVideoUrl } from "@/integrations/supabase/browser-url";
 import { cn } from "@/lib/utils";
 import type { GeneratedItem } from "@/lib/content.functions";
 import {
@@ -359,7 +360,7 @@ export function VideoStitchSubtitlesModal({
                             />
                           ) : v.url ? (
                             <video
-                              src={v.url}
+                              src={resolveBrowserVideoUrl(v.url)}
                               muted
                               playsInline
                               preload="metadata"
@@ -400,9 +401,10 @@ export function VideoStitchSubtitlesModal({
                   {stitchedVideoUrl ? (
                     <video
                       ref={videoRef}
-                      src={stitchedVideoUrl}
+                      src={resolveBrowserVideoUrl(stitchedVideoUrl)}
                       controls
                       playsInline
+                      preload="auto"
                       onTimeUpdate={syncTime}
                       onSeeked={syncTime}
                       onPlay={startRaf}

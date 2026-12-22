@@ -208,6 +208,10 @@ export async function refreshGeneration(row: PendingRow): Promise<boolean> {
       const { maybeBurnExpertCaptions } = await import("./expert-video.server");
       buf = new Uint8Array(await maybeBurnExpertCaptions(row, buf));
     }
+    if (isVideo && ext === "mp4") {
+      const { ensureMp4Faststart } = await import("./mp4-faststart.server");
+      buf = new Uint8Array(await ensureMp4Faststart(buf));
+    }
     const path = `${row.user_id}/${row.id}.${ext}`;
     const up = await db.storage.from(GENERATED_BUCKET).upload(path, buf, { contentType, upsert: true });
     if (up.error) throw new Error(`upload ${up.error.message}`);

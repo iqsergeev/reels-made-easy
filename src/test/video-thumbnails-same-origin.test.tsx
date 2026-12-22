@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render } from "@testing-library/react";
-import { resolveBrowserStorageUrl } from "@/integrations/supabase/browser-url";
+import { resolveBrowserStorageUrl, resolveBrowserVideoUrl } from "@/integrations/supabase/browser-url";
 import { ReadyReelPreview } from "@/components/cabinet/ReadyReelPreview";
 import { BackingThumb } from "@/components/cabinet/BackingThumb";
 import { SaveVideoLink } from "@/components/cabinet/SaveVideoLink";
@@ -37,6 +37,42 @@ describe("resolveBrowserStorageUrl", () => {
   });
 });
 
+describe("resolveBrowserVideoUrl", () => {
+  it("routes signed mp4 URLs on xreels.one through /media-stream/.../stream to preserve Range 206", () => {
+    const signed = "https://api.example.test/storage/v1/object/sign/generated-content/u/v.mp4?token=abc#t=0.1";
+    expect(resolveBrowserVideoUrl(signed, { hostname: "xreels.one", origin: "https://xreels.one" })).toBe(
+      "https://xreels.one/media-stream/generated-content/u/v.mp4/stream?token=abc#t=0.1",
+    );
+    expect(
+      resolveBrowserVideoUrl(
+        "https://xreels.one/storage/v1/object/sign/generated-content/u/v.mp4?token=abc",
+        { hostname: "xreels.one", origin: "https://xreels.one" },
+      ),
+    ).toBe("https://xreels.one/media-stream/generated-content/u/v.mp4/stream?token=abc");
+  });
+
+  it("leaves downloads, images, and non-xreels hosts untouched", () => {
+    expect(
+      resolveBrowserVideoUrl(
+        "https://api.example.test/storage/v1/object/sign/generated-content/u/v.mp4?token=abc&download=reel.mp4",
+        { hostname: "xreels.one", origin: "https://xreels.one" },
+      ),
+    ).toBe("https://xreels.one/storage/v1/object/sign/generated-content/u/v.mp4?token=abc&download=reel.mp4");
+    expect(
+      resolveBrowserVideoUrl(
+        "https://api.example.test/storage/v1/object/sign/reel-posters/u/p.jpg?token=abc",
+        { hostname: "xreels.one", origin: "https://xreels.one" },
+      ),
+    ).toBe("https://xreels.one/storage/v1/object/sign/reel-posters/u/p.jpg?token=abc");
+    expect(
+      resolveBrowserVideoUrl(
+        "https://api.example.test/storage/v1/object/sign/generated-content/u/v.mp4?token=abc",
+        { hostname: "localhost", origin: "http://localhost:3000" },
+      ),
+    ).toBe("https://api.example.test/storage/v1/object/sign/generated-content/u/v.mp4?token=abc");
+  });
+});
+
 describe("same-origin thumbnails and no black video bleed-through", () => {
   it("keeps <video> hidden with opacity-0 while poster image is shown/loading", () => {
     const { container } = render(
@@ -69,7 +105,7 @@ describe("same-origin thumbnails and no black video bleed-through", () => {
         "https://xreels.one/storage/v1/object/sign/reel-posters/u/p.jpg?token=2",
       );
       expect(r1.container.querySelector("video")?.getAttribute("src")).toBe(
-        "https://xreels.one/storage/v1/object/sign/reel-ready-videos/u/r.mp4?token=1",
+        "https://xreels.one/media-stream/reel-ready-videos/u/r.mp4/stream?token=1",
       );
       cleanup();
 
