@@ -868,10 +868,11 @@ export function ContentItemModal({
                       const tPoster = isYappingRecording(it)
                         ? (readYappingPreview(it.id)?.poster ?? it.posterUrl ?? undefined)
                         : (it.posterUrl ?? undefined);
-                      return (
+                      return tPoster ? (
+                        <img src={tPoster} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
+                      ) : (
                         <video
                           src={withVideoFirstFrameFragment(it.url, tPoster)}
-                          poster={tPoster}
                           muted
                           playsInline
                           preload="metadata"
