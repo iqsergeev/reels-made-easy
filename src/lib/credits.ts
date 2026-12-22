@@ -25,9 +25,14 @@ export type CreditAction = keyof typeof CREDIT_COSTS;
 export const CREDIT_ACTIONS: readonly CreditAction[] = ["carousel", "video", "analysis", "okiAnswer"];
 
 export type CreditsSummary = {
+  /** Общий доступный остаток (месячный + несгораемый докупленный). */
   balance: number;
   allowance: number;
   periodEnd: string;
+  /** Остаток месячного пакета по подписке. */
+  monthlyBalance?: number;
+  /** Несгораемый остаток докупленных пакетов. */
+  topupBalance?: number;
 };
 
 export function allowanceForPlan(plan: CreditPlan): number {

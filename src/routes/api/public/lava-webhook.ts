@@ -33,6 +33,23 @@ export const Route = createFileRoute("/api/public/lava-webhook")({
               }
               return data as string | null;
             },
+            creditTopupOffers: process.env,
+            applyCreditTopup: async (grant) => {
+              const { data, error } = await (admin as unknown as {
+                rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message?: string } | null }>;
+              }).rpc("grant_lava_credit_topup", {
+                p_email: grant.email,
+                p_invoice_id: grant.invoiceId,
+                p_offer_id: grant.offerId,
+                p_offer_name: grant.offerName,
+                p_pack_id: grant.packId,
+                p_credits: grant.credits,
+                p_amount: grant.amountRub,
+                p_currency: grant.currency,
+              });
+              if (error) throw new Error("Credit topup grant failed");
+              return data === null || data === undefined ? null : Number(data);
+            },
             webhookKey: process.env["LAVA_WEBHOOK_KEY"],
             apiKey: process.env["LAVA_API_KEY"],
             fetchInvoice: fetch,

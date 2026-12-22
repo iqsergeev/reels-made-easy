@@ -1,6 +1,12 @@
 import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { names as productionOfferNames } from "./manual-plans.server";
+import {
+  configuredCreditTopupOfferId,
+  creditTopupInvoiceMatchesPrice,
+  creditTopupPackFromOffer,
+  type CreditTopupPackId,
+} from "./credit-topups";
 
 const date = z.string().datetime({ offset: true });
 const base = z.object({
@@ -24,6 +30,15 @@ const cancellation = base.extend({
 });
 const eventSchema = z.union([payment, cancellation]);
 const envelope = z.object({ eventType: z.string().max(100).optional(), event_type: z.string().max(100).optional() });
+const oneTimeInvoiceSchema = z.object({
+  status: z.literal("COMPLETED"),
+  buyer: z.object({ email: z.string().email() }),
+  product: z.object({ offer: z.string().max(500).nullable().optional() }).partial().nullable().optional(),
+  receipt: z.object({
+    amount: z.unknown().optional(),
+    currency: z.unknown().optional(),
+  }).partial().nullable().optional(),
+});
 const invoiceSchema = z.object({
   status: z.literal("COMPLETED"),
   buyer: z.object({ email: z.string().email() }),
@@ -132,6 +147,17 @@ export function paidCurrency(raw: unknown): string {
   return typeof raw === "string" && /^[A-Za-z]{3}$/.test(raw.trim()) ? raw.trim().toUpperCase() : "RUB";
 }
 
+export type CreditTopupGrant = {
+  email: string;
+  invoiceId: string;
+  offerId: string | null;
+  offerName: string;
+  packId: CreditTopupPackId;
+  credits: number;
+  amountRub: number;
+  currency: string;
+};
+
 type Dependencies = {
   webhookKey?: string | undefined;
   apiKey?: string | undefined;
@@ -159,6 +185,10 @@ type Dependencies = {
    * Ошибка здесь не меняет ответ вебхука и логику оплаты - только пишется в лог.
    */
   onPaid?: ((event: PaidEvent) => Promise<unknown>) | undefined;
+  /** Env с offerId пакетов докупки кредитов (LAVA_CREDITS_*_OFFER_ID). */
+  creditTopupOffers?: Record<string, string | undefined>;
+  /** Идемпотентное зачисление разового пакета кредитов (RPC grant_lava_credit_topup). */
+  applyCreditTopup?: ((grant: CreditTopupGrant) => Promise<number | null>) | undefined;
 };
 
 export async function handleLavaWebhook(request: Request, deps: Dependencies): Promise<Response> {
@@ -206,7 +236,39 @@ export async function handleLavaWebhook(request: Request, deps: Dependencies): P
     };
   } else {
     // One-time purchases must never unlock the monthly cabinet subscription.
-    if (event.status !== "subscription-active") return new Response("Ignored", { status: 200 });
+    if (event.status !== "subscription-active") {
+      if (event.eventType === "payment.success" && event.status.toLowerCase() === "completed" && deps.applyCreditTopup) {
+        if (!deps.apiKey) return new Response("Payment verification unavailable", { status: 503 });
+        const response = await deps.fetchInvoice(`https://gate.lava.top/api/v1/invoices/${event.contractId}`, {
+          headers: { "X-Api-Key": deps.apiKey, Accept: "application/json" },
+          signal: AbortSignal.timeout(5000),
+        });
+        if (!response.ok) return new Response("Invoice verification failed", { status: 502 });
+        const oneTime = oneTimeInvoiceSchema.safeParse(await response.json());
+        if (!oneTime.success || oneTime.data.buyer.email.toLowerCase() !== event.buyer.email.toLowerCase()) {
+          return new Response("Invoice mismatch", { status: 422 });
+        }
+        const offerName = oneTime.data.product?.offer;
+        const pack = creditTopupPackFromOffer(offerName);
+        if (!pack) return new Response("Ignored", { status: 200 });
+        if (!creditTopupInvoiceMatchesPrice(pack, oneTime.data.receipt)) {
+          return new Response("Manual review", { status: 200 });
+        }
+        const grantedBalance = await deps.applyCreditTopup({
+          email: event.buyer.email,
+          invoiceId: event.contractId,
+          offerId: configuredCreditTopupOfferId(pack.id, deps.creditTopupOffers ?? {}),
+          offerName: offerName?.trim() || pack.offerName,
+          packId: pack.id,
+          credits: pack.credits,
+          amountRub: paidAmount(oneTime.data.receipt?.amount) ?? pack.priceRub,
+          currency: paidCurrency(oneTime.data.receipt?.currency),
+        });
+        if (grantedBalance === null) return new Response("Account not found", { status: 409 });
+        return new Response("OK", { status: 200 });
+      }
+      return new Response("Ignored", { status: 200 });
+    }
     if (!deps.apiKey) return new Response("Payment verification unavailable", { status: 503 });
     const response = await deps.fetchInvoice(`https://gate.lava.top/api/v1/invoices/${event.contractId}`, {
       headers: { "X-Api-Key": deps.apiKey, Accept: "application/json" },
