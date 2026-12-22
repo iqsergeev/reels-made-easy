@@ -105,7 +105,7 @@ describe("duration and draft", () => {
     const cues = buildSpeechCues(long);
     expect(cues).toHaveLength(1);
     expect(cues.map((cue) => cue.text).join(" ")).toBe(long);
-    expect(cues[1]?.pauseAfter).toBe(true);
+    expect(cues[0]?.pauseAfter).toBe(true);
     expect(speechSeconds(long, 60)).toBeGreaterThan(speechSeconds(long, 120));
   });
 
