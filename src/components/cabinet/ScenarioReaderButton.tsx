@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/
 import { combineOpeningAndScript, speechWords } from "@/lib/teleprompter";
 import { cn } from "@/lib/utils";
 
-const Reader = lazy(() => import("./SpeechReader"));
+const Recorder = lazy(() => import("./YappingRecorder").then((mod) => ({ default: mod.YappingRecorder })));
 
 /** Встраивается в карточку сценария или ответ OKI. Источник - только переданный текст, без чтения общего кэша. */
 export function ScenarioReaderButton({
@@ -109,7 +109,7 @@ export function ScenarioReaderButton({
         )}
         {open && (
           <Suspense fallback={<div role="status">{lang === "ru" ? "Открываю…" : "Opening…"}</div>}>
-            <Reader script={activeScript} lang={lang} />
+            <Recorder script={activeScript} lang={lang} />
           </Suspense>
         )}
       </DialogContent>
