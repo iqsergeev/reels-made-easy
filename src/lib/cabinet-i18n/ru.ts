@@ -1792,6 +1792,9 @@ export const ru = {
     panelAria: "Генерация",
     panelExpand: "Развернуть панель генерации",
     panelCollapse: "Свернуть панель генерации",
+    panelToggleExpand: "Референсы и настройки",
+    panelToggleWithRefs: "Референсы ({count}) и настройки",
+    panelToggleCollapse: "Свернуть",
     studio: {
       emptyTitle: "Что нарисуем?",
       emptyLead: "Опиши идею - пришлю карточку с моделью, форматом и ценой, а ты нажмёшь «Создать».",
