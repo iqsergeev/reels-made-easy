@@ -149,6 +149,7 @@ import { isDailyLimitMessage } from "@/lib/daily-limit";
 import { useLang } from "@/lib/i18n";
 import type { CapabilityRoute } from "@/lib/capabilities";
 import { OkiPodlozhkaFlow, OkiRestoredPodlozhka, type PodlozhkaApi, type PodlozhkaVideo } from "./OkiPodlozhkaFlow";
+import { OkiOverlayFunnelEntry } from "./OkiOverlayFunnelEntry";
 import { hookTopic, type WorkshopDraftFocus } from "@/lib/podlozhka-project";
 import { generatePodlozhkaHooks } from "@/lib/oki-overlay-hooks.functions";
 import { adaptLibraryHooksFallback } from "@/lib/oki-overlay-hooks";
@@ -513,8 +514,25 @@ export function AssistantChat({
   const [publicHandleNote, setPublicHandleNote] = useState("");
   const [funnelAsk, setFunnelAsk] = useState(false);
   const [activeScenario, setActiveScenario] = useState<OkiScenarioCard | null>(null);
+  const [overlayFunnelTurns, setOverlayFunnelTurns] = useState<Record<string, boolean>>({});
   const startScenarioCard = (card: OkiScenarioCard) => {
     setFocusedReply(null);
+    if (card.id === "backing-video") {
+      const id = "overlay-funnel-" + Date.now();
+      setActiveScenario(null);
+      setOverlayFunnelTurns({ [id]: true });
+      setTurns([
+        {
+          id,
+          at: Date.now(),
+          user: card.title,
+          scenarioTitle: card.title,
+          answer: { kind: "text", text: okiTier === "free" && card.demoIntroReply ? card.demoIntroReply : card.introReply },
+        },
+      ]);
+      return;
+    }
+    setOverlayFunnelTurns({});
     setActiveScenario(card);
     setTurns([
       {
@@ -1986,6 +2004,7 @@ export function AssistantChat({
       setText("");
       setTurns([]);
       setPodlozhka({});
+      setOverlayFunnelTurns({});
       syncOverlaySession(null);
       sendLockRef.current = false;
       setWaitingTurnId(null);
@@ -2977,6 +2996,16 @@ export function AssistantChat({
                         ) : null}
                       </>
                     )}
+                    {overlayFunnelTurns[turn.id] ? (
+                      <OkiOverlayFunnelEntry
+                        conversationId={currentChatId}
+                        onOpenMediaPlan={onOpenCalendarDay ?? (onOpenSection ? () => onOpenSection("mediaplan") : undefined)}
+                        onOpenSubscription={() => openLockedSubscriptionInChat("Видео с подложкой", "basic", "Видео с подложкой")}
+                        onSuggestPrompt={(prompt) => send(prompt)}
+                        chatBusy={busy}
+                        podlozhkaApi={podlozhkaApi}
+                      />
+                    ) : null}
                     {podlozhka[turn.id] ? (
                       <OkiPodlozhkaFlow
                         video={podlozhka[turn.id]!.video}
@@ -3127,7 +3156,7 @@ export function AssistantChat({
                     </button>
                   </>
                 )}
-                {turn.answer && lastTurn?.id === turn.id && !nextBusy && recoverySubOpenTurnId !== turn.id && !activeScenario && !isScenarioTurn(turn) && !podlozhka[turn.id] && !(turn.answer.kind === "text" && turn.answer.cta === "connect_account") && (
+                {turn.answer && lastTurn?.id === turn.id && !nextBusy && recoverySubOpenTurnId !== turn.id && !activeScenario && !isScenarioTurn(turn) && !podlozhka[turn.id] && !overlayFunnelTurns[turn.id] && !(turn.answer.kind === "text" && turn.answer.cta === "connect_account") && (
                   <OkiNextStepChips
                     chips={chipsFor(turn.user, lastAnswerText, false, {
                       kind: turn.answer.kind,

@@ -35,7 +35,7 @@ vi.mock("@/lib/scenario-samples.functions", () => ({
   regenerateScenarioDraft: calls.write,
 }));
 vi.mock("@/lib/podlozhka-project.functions", () => ({
-  startPodlozhkaFromChat: vi.fn(),
+  startPodlozhkaFromChat: vi.fn(), startPodlozhkaFromOverlay: vi.fn(),
   setPodlozhkaMode: vi.fn(),
   generatePodlozhkaCaption: vi.fn(),
 }));
