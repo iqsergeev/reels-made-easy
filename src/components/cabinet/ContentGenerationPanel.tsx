@@ -55,7 +55,7 @@ function blurPromptOnMobile() {
 }
 
 /** Аватары из панели убраны (1.439): они живут только в «Модулях». */
-const ALL_GROUPS: readonly ContentModelGroup[] = ["image", "video"];
+const ALL_GROUPS: readonly ContentModelGroup[] = ["video", "image"];
 
 function useIsMobileLayout(): boolean {
   const [mobile, setMobile] = useState(false);
@@ -145,11 +145,19 @@ export function ContentGenerationPanel({
 }) {
   const t = useT();
   const c = t.myContent;
-  const [modelId, setModelId] = useState(() => (groups.includes(contentModel(DEFAULT_MODEL_ID).group) ? DEFAULT_MODEL_ID : (CONTENT_MODELS.find((m) => groups.includes(m.group))?.id ?? DEFAULT_MODEL_ID)));
+  const [modelId, setModelId] = useState(() => {
+    if (groups.includes(contentModel(DEFAULT_MODEL_ID).group)) return DEFAULT_MODEL_ID;
+    if (groups.includes("video")) return "seedance-2-fast";
+    return CONTENT_MODELS.find((m) => groups.includes(m.group))?.id ?? DEFAULT_MODEL_ID;
+  });
   const model = contentModel(modelId);
   const [settings, setSettings] = useState<GenerationSettings>(() => defaultSettings(model));
   const [prompt, setPrompt] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [launching, setLaunching] = useState(false);
+  const launchTimerRef = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (launchTimerRef.current !== null) window.clearTimeout(launchTimerRef.current);
+  }, []);
   const [refs, setRefs] = useState<Partial<Record<ContentSlot, SlotRef>>>({});
   const [slotOpen, setSlotOpen] = useState<ContentSlot | null>(null);
   const [pickOpen, setPickOpen] = useState(false);
@@ -195,7 +203,7 @@ export function ContentGenerationPanel({
   );
   const placeholder = model.group === "image" ? c.placeholderImage : model.group === "video" ? c.placeholderVideo : c.placeholderAvatar;
   const avatarMissingRefs = model.group === "avatar" && (!refs.speaker || !refs.speech);
-  const canGenerate = prompt.trim().length > 0 && !busy && !model.later && !avatarMissingRefs;
+  const canGenerate = prompt.trim().length > 0 && !model.later && !avatarMissingRefs;
   const isBuiltInSound = model.id === "muse-video-2";
 
   const lastIncomingSeq = useRef<number | null>(null);
@@ -275,7 +283,13 @@ export function ContentGenerationPanel({
 
   const submit = async () => {
     if (!canGenerate) return;
-    setBusy(true);
+    const submittedPrompt = prompt.trim();
+    const startedAt = Date.now();
+    if (launchTimerRef.current !== null) {
+      window.clearTimeout(launchTimerRef.current);
+      launchTimerRef.current = null;
+    }
+    setLaunching(true);
     try {
       const params: Record<string, string | number | boolean | string[]> =
         model.group === "image"
@@ -284,7 +298,7 @@ export function ContentGenerationPanel({
             ? { quality: settings.videoQuality }
             : { duration: settings.duration, quality: settings.videoQuality, sound: isBuiltInSound ? true : settings.sound };
       for (const [slot, v] of Object.entries(refs)) if (v) params[`ref_${slot}`] = v.ref;
-      const res = await createGeneration({ data: { model: model.id, prompt: prompt.trim(), aspect: settings.aspect, params } });
+      const res = await createGeneration({ data: { model: model.id, prompt: submittedPrompt, aspect: settings.aspect, params } });
       if (!res.ok) {
         const msg =
           res.error === "later"
@@ -302,12 +316,15 @@ export function ContentGenerationPanel({
         return;
       }
       for (const it of [...res.items].reverse()) onCreated(it);
-      setPrompt("");
-      toast(c.queuedToast);
+      setPrompt((cur) => (cur.trim() === submittedPrompt ? "" : cur));
     } catch {
       toast.error(c.error);
     } finally {
-      setBusy(false);
+      const remain = Math.max(0, 1000 - (Date.now() - startedAt));
+      launchTimerRef.current = window.setTimeout(() => {
+        setLaunching(false);
+        launchTimerRef.current = null;
+      }, remain);
     }
   };
 
@@ -512,7 +529,7 @@ export function ContentGenerationPanel({
                   />
                 </label>
                 {!modelQuery.trim() && groups.length > 1 && (
-                  <div className="mt-2 grid grid-cols-3 gap-1 rounded-full bg-muted p-1" role="tablist">
+                  <div className={cn("mt-2 grid gap-1 rounded-full bg-muted p-1", groups.length === 2 ? "grid-cols-2" : "grid-cols-3")} role="tablist" data-testid="content-model-tabs">
                     {groups.map((g) => (
                       <button
                         key={g}
@@ -636,7 +653,7 @@ export function ContentGenerationPanel({
                   ))}
                 </Chip>
                 {isBuiltInSound ? (
-                  <span className={cn(chipClass, "cursor-default bg-[#2E2E2E] text-white border-border")} data-testid="content-sound-builtin">
+                  <span className={cn(chipClass, "cursor-default bg-[var(--pill)] text-white border-border")} data-testid="content-sound-builtin">
                     <Volume2 className="size-3.5" aria-hidden="true" />
                     {c.soundBuiltIn}
                   </span>
@@ -708,7 +725,7 @@ export function ContentGenerationPanel({
               className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground text-background transition-opacity disabled:cursor-not-allowed disabled:opacity-35 max-lg:size-7 max-lg:bg-white max-lg:text-[#111111] max-lg:disabled:bg-white/20 max-lg:disabled:text-white/50 max-lg:disabled:opacity-100"
               data-testid="content-generate"
             >
-              {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <ArrowUp className="size-4" aria-hidden="true" />}
+              {launching ? <Loader2 className="size-4 animate-spin" data-testid="content-generate-spinner" aria-hidden="true" /> : <ArrowUp className="size-4" aria-hidden="true" />}
             </button>
           </div>
         </div>
@@ -797,7 +814,7 @@ export function ContentGenerationPanel({
                 key={a}
                 type="button"
                 onClick={() => setPickAspect(a)}
-                className={cn("h-7 shrink-0 cursor-pointer rounded-full border px-3 text-[12px] font-medium", pickAspect === a ? "border-foreground bg-[#2E2E2E] text-white" : "border-border text-muted-foreground")}
+                className={cn("h-7 shrink-0 cursor-pointer rounded-full border px-3 text-[12px] font-medium", pickAspect === a ? "border-foreground bg-[var(--pill)] text-white" : "border-border text-muted-foreground")}
               >
                 {a === "all" ? c.pickAllAspects : a}
               </button>
@@ -861,7 +878,7 @@ export function ContentGenerationPanel({
               />
             </label>
             {!modelQuery.trim() && groups.length > 1 && (
-              <div className="mt-2 grid grid-cols-3 gap-0.5 rounded-[12px] bg-white/[0.06] p-1" role="tablist">
+              <div className={cn("mt-2 grid gap-0.5 rounded-[12px] bg-white/[0.06] p-1", groups.length === 2 ? "grid-cols-2" : "grid-cols-3")} role="tablist" data-testid="content-model-tabs">
                 {groups.map((g) => (
                   <button
                     key={g}
@@ -1002,7 +1019,7 @@ export function ContentGenerationPanel({
                 </SettingsSection>
                 <SettingsSection label={c.soundSection} last>
                   {isBuiltInSound ? (
-                    <div className="inline-flex h-9 items-center gap-1.5 rounded-[8px] border border-white/20 bg-[#2E2E2E] px-3 text-[13px] font-medium text-white">
+                    <div className="inline-flex h-9 items-center gap-1.5 rounded-[8px] border border-white/20 bg-[var(--pill)] px-3 text-[13px] font-medium text-white">
                       <Volume2 className="size-4" aria-hidden="true" />
                       {c.soundBuiltIn}
                     </div>

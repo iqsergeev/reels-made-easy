@@ -132,15 +132,19 @@ describe("«Мой контент»: встроенная нижняя плаш�
     expect(screen.queryByText("Ещё не в плане")).toBeNull();
     expect(screen.queryByTestId("content-filter-ready-only")).toBeNull();
     expect(screen.queryByTestId("library-open-mediaplan")).toBeNull();
+    expect(screen.queryByTestId("content-create-btn")).toBeNull();
     fireEvent.click(screen.getByTestId("content-oki-banner-close"));
     expect(screen.queryByTestId("content-oki-banner")).toBeNull();
 
     // Открываем меню моделей: есть все 3 режима (Картинка, Видео, Аватар), HeyGen скрыт
     fireEvent.click(screen.getByTestId("content-model"));
-    const modelTabImage = screen.getByRole("tab", { name: "Картинка" });
-    const modelTabVideo = screen.getByRole("tab", { name: "Видео" });
+    const modelTabs = screen.getByTestId("content-model-tabs");
+    expect(modelTabs.className).toContain("grid-cols-2");
+    expect(modelTabs.className).not.toContain("grid-cols-3");
+    const tabNames = Array.from(modelTabs.querySelectorAll('[role="tab"]')).map((el) => el.textContent);
+    expect(tabNames).toEqual(["Видео", "Картинка"]);
     expect(screen.queryByRole("tab", { name: "Аватар" })).toBeNull();
-    expect([modelTabImage.textContent, modelTabVideo.textContent]).toEqual(["Картинка", "Видео"]);
+    const modelTabVideo = screen.getByRole("tab", { name: "Видео" });
 
     // Переключаемся на Видео -> Muse Video 2.0
     fireEvent.click(modelTabVideo);
@@ -170,9 +174,14 @@ describe("«Мой контент»: встроенная нижняя плаш�
     const cards = await screen.findAllByTestId("content-card");
     expect(cards).toHaveLength(2);
 
-    // На карточках есть бейдж модели и разрешения
+    // На карточках есть компактный бейдж модели и качества внизу слева
     const badges = screen.getAllByTestId("content-card-model-badge").map((el) => el.textContent);
-    expect(badges).toEqual(expect.arrayContaining(["Nano Banana Pro · 2K", "Seedance 2.0 Fast · 720p"]));
+    expect(badges).toEqual(expect.arrayContaining(["Nano Banana Pro 2K", "Seedance 2.0 Fast 720p"]));
+
+    // Вверху слева на карточке 3 hover-кнопки в порядке: Скрыть, Скачать, Взять как референс
+    const firstActions = screen.getAllByTestId("content-card-actions")[0]!;
+    const actionLabels = Array.from(firstActions.children).map((el) => el.getAttribute("aria-label"));
+    expect(actionLabels).toEqual(["Скрыть", "Скачать", "Взять как референс"]);
 
     // «Использовать как референс» на видео-карточке автоматически переключает на видео-модель и заполняет videoRefs
     const useRefButtons = screen.getAllByTestId("content-card-use-ref");
@@ -199,8 +208,14 @@ describe("«Мой контент»: встроенная нижняя плаш�
       },
     });
 
-    // Новый элемент сразу появился в сетке «Моего контента»
+    // Новый элемент сразу появился первой плиткой генерации, поле промпта очистилось и не заблокировано
     await waitFor(() => expect(screen.getAllByTestId("content-card")).toHaveLength(3));
+    const genTile = screen.getByTestId("content-card-generating");
+    expect(genTile).toHaveClass("aspect-[9/16]");
+    expect(genTile.textContent).toContain("Видео");
+    const promptInput = screen.getByTestId("content-prompt") as HTMLTextAreaElement;
+    await waitFor(() => expect(promptInput.value).toBe(""));
+    expect(promptInput.disabled).toBe(false);
   });
 
   it("выбирает референс из галереи через слот в режиме Картинки", async () => {
@@ -232,6 +247,7 @@ describe("«Мой контент»: встроенная нижняя плаш�
   it("соблюдает монохромную палитру и копирайт xReels без цветных акцентов и упоминаний сторонних сервисов", () => {
     for (const file of [
       "src/components/cabinet/ContentGenerationPanel.tsx",
+      "src/components/cabinet/ContentItemModal.tsx",
       "src/components/cabinet/MyContent.tsx",
     ]) {
       const src = readFileSync(file, "utf8");

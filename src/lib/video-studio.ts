@@ -7,7 +7,7 @@
 import { CREDIT_COSTS } from "./credits";
 import { CONTENT_MODELS, contentModel, videoAspects, videoQualities, type ContentModel, type ContentSlot } from "./content-models";
 
-export const VIDEO_STUDIO_MODELS: readonly string[] = ["seedance-2-mini", "seedance-2-fast", "seedance-2-pro", "seedance-2-5", "google-omni-flash", "happywan", "happywan-prime", "muse-video-2"];
+export const VIDEO_STUDIO_MODELS: readonly string[] = ["muse-video-2", "happywan", "happywan-prime", "seedance-2-mini", "seedance-2-fast", "seedance-2-pro", "seedance-2-5", "google-omni-flash"];
 export const VIDEO_STUDIO_DEFAULT_MODEL = "seedance-2-fast";
 export const VIDEO_STUDIO_DEFAULT_DURATION = 6;
 

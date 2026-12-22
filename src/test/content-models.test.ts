@@ -5,8 +5,8 @@ import { ru } from "@/lib/cabinet-i18n/ru";
 describe("«Мой контент»: каталог моделей", () => {
   it("порядок как в образце, по умолчанию Nano Banana Pro, 4:5, одна генерация", () => {
     expect(CONTENT_MODELS.map((m) => m.name)).toEqual([
-      "Nano Banana 2 Lite", "Nano Banana 2", "Nano Banana Pro", "GPT Image 2",
-      "Seedance 2.0 Mini", "Seedance 2.0 Fast", "Seedance 2.0 Pro", "Seedance 2.5", "Google Omni Flash", "HappyWan", "HappyWan Prime", "Muse Video 2.0",
+      "GPT Image 2", "Nano Banana 2 Lite", "Nano Banana 2", "Nano Banana Pro",
+      "Muse Video 2.0", "HappyWan", "HappyWan Prime", "Seedance 2.0 Mini", "Seedance 2.0 Fast", "Seedance 2.0 Pro", "Seedance 2.5", "Google Omni Flash",
       "Kling Avatar", "HeyGen Avatar",
     ]);
     const m = contentModel(DEFAULT_MODEL_ID);
