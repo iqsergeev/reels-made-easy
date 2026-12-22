@@ -102,6 +102,74 @@ describe("генерация «Мой контент»: сборка запро�
     });
   });
 
+  it("Muse Video 2.0: ratio, 4-30 с, 720p, референсы, previous_video, валидация промпта и таймаут", async () => {
+    const t2v = buildKieTask({
+      ...base,
+      model: "muse-video-2",
+      aspect: "9:16",
+      params: { duration: 10, quality: "1080p", sound: false },
+    });
+    expect(t2v).toEqual({
+      ok: true,
+      body: {
+        model: "muse/video-2-0",
+        input: {
+          prompt: "кот на подоконнике",
+          ratio: "9:16",
+          duration: 10,
+          resolution: "720p",
+        },
+      },
+    });
+    // Не передаём запрещённые поля (422 у провайдера)
+    expect(t2v.ok && "aspect_ratio" in t2v.body.input).toBe(false);
+    expect(t2v.ok && "images" in t2v.body.input).toBe(false);
+    expect(t2v.ok && "watermark" in t2v.body.input).toBe(false);
+    expect(t2v.ok && "generate_audio" in t2v.body.input).toBe(false);
+
+    const multimodal = buildKieTask({
+      ...base,
+      model: "muse-video-2",
+      aspect: "21:9",
+      params: { duration: 99, previous_video: "https://x/prev.mp4" },
+      refs: {
+        firstFrame: ["https://x/f.jpg"],
+        imageRefs: ["https://x/f.jpg", "https://x/r2.jpg"],
+        videoRefs: ["https://x/v1.mp4"],
+        audioRefs: ["https://x/a1.mp3"],
+      },
+    });
+    expect(multimodal).toEqual({
+      ok: true,
+      body: {
+        model: "muse/video-2-0",
+        input: {
+          prompt: "Use @Image1 as the first frame. кот на подоконнике",
+          ratio: "21:9",
+          duration: 30,
+          resolution: "720p",
+          reference_images: ["https://x/f.jpg", "https://x/r2.jpg"],
+          reference_videos: ["https://x/v1.mp4"],
+          reference_audios: ["https://x/a1.mp3"],
+          previous_video: "https://x/prev.mp4",
+        },
+      },
+    });
+
+    const minDur = buildKieTask({ ...base, model: "muse-video-2", aspect: "bad", params: { duration: 1 } });
+    expect(minDur.ok && minDur.body.input).toMatchObject({ ratio: "9:16", duration: 4, resolution: "720p" });
+
+    expect(buildKieTask({ ...base, model: "muse-video-2", prompt: "   " })).toEqual({ ok: false, error: "unavailable" });
+    expect(kieErrorOf(433)).toBe("busy");
+
+    vi.stubEnv("KIE_API_KEY", "test-key");
+    const timeoutRes = await createKieTask(
+      { model: "muse/video-2-0", input: { prompt: "test", ratio: "9:16", duration: 6, resolution: "720p" } },
+      () => Promise.reject(new DOMException("The operation was aborted due to timeout", "TimeoutError")),
+    );
+    expect(timeoutRes).toMatchObject({ ok: false, error: "provider" });
+  });
+
   it("аватар: без портрета и аудио не запускаем", () => {
     expect(buildKieTask({ ...base, model: "kling-avatar" })).toEqual({ ok: false, error: "refs" });
     const r = buildKieTask({ ...base, model: "kling-avatar", refs: { speaker: ["https://x/p.jpg"], speech: ["https://x/s.mp3"] } });

@@ -46,6 +46,7 @@ export const KIE_MODEL_IDS: Record<string, string> = {
   "google-omni-flash": "google/gemini-omni-flash-1-2",
   "happywan": "happywan/video",
   "happywan-prime": "happywan/video-prime",
+  "muse-video-2": "muse/video-2-0",
   "kling-avatar": "kling/ai-avatar-standard",
 };
 
@@ -99,6 +100,27 @@ export function buildKieTask(req: KieBuildInput): { ok: true; body: KieTaskBody 
   const lastFrame = first(req.refs.lastFrame);
   const imageRefs = req.refs.imageRefs ?? [];
 
+  if (model.id === "muse-video-2") {
+    if (!prompt) return { ok: false, error: "unavailable" };
+    const refImages = Array.from(new Set([...(firstFrame ? [firstFrame] : []), ...imageRefs])).slice(0, 20);
+    const musePrompt =
+      firstFrame && !/@Image1\b/.test(prompt)
+        ? `Use @Image1 as the first frame. ${prompt}`.slice(0, 32000)
+        : prompt.slice(0, 32000);
+    const input: Record<string, unknown> = {
+      prompt: musePrompt,
+      ratio: aspect_ratio,
+      duration,
+      resolution: "720p",
+    };
+    if (refImages.length) input["reference_images"] = refImages;
+    if (req.refs.videoRefs?.length) input["reference_videos"] = req.refs.videoRefs.slice(0, 5);
+    if (req.refs.audioRefs?.length) input["reference_audios"] = req.refs.audioRefs.slice(0, 5);
+    const prevVideo = typeof p["previous_video"] === "string" ? p["previous_video"].trim() : "";
+    if (/^https?:\/\//.test(prevVideo)) input["previous_video"] = prevVideo;
+    return { ok: true, body: { model: kieModel, input } };
+  }
+
   if (model.id === "google-omni-flash") {
     const input: Record<string, unknown> = { prompt, duration, aspect_ratio, resolution };
     if (firstFrame) input["first_frame_url"] = firstFrame;
@@ -150,7 +172,7 @@ type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 export function kieErrorOf(code: number): KieError {
   if (code === 401 || code === 403) return "auth";
   if (code === 402) return "no_credits";
-  if (code === 429 || code === 455 || code === 503) return "busy";
+  if (code === 429 || code === 433 || code === 455 || code === 503) return "busy";
   return "provider";
 }
 

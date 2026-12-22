@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LangProvider } from "@/lib/i18n";
-import { clampVideoSettings, defaultVideoSettings, hintsFromPrompt, slotsFor, videoPrice, videosLeft } from "@/lib/video-studio";
+import { VIDEO_STUDIO_DEFAULT_MODEL, VIDEO_STUDIO_MODELS, clampVideoSettings, defaultVideoSettings, hintsFromPrompt, slotsFor, soundSupported, videoPrice, videosLeft } from "@/lib/video-studio";
 import { buildKieTask } from "@/lib/kie-client.server";
 import { videoStudioRu } from "@/lib/video-studio-copy";
 
@@ -86,6 +86,28 @@ describe("«Видео с нейросетями» (1.443)", () => {
     expect(videoPrice({ model: "happywan-prime", duration: 6, aspect: "9:16", quality: "720p", sound: true })).toBe(93);
     expect(videoPrice({ model: "happywan-prime", duration: 6, aspect: "9:16", quality: "1080p", sound: true })).toBe(187);
     expect(videoPrice({ model: "happywan-prime", duration: 6, aspect: "9:16", quality: "4K", sound: true })).toBe(373);
+  });
+
+  it("Muse Video 2.0: в списке моделей, 4-30 с, 720p, звук всегда встроен, дефолт остался seedance-2-fast", () => {
+    expect(VIDEO_STUDIO_MODELS).toContain("muse-video-2");
+    expect(VIDEO_STUDIO_DEFAULT_MODEL).toBe("seedance-2-fast");
+    expect(defaultVideoSettings("утренняя кофейня").model).toBe("seedance-2-fast");
+    expect(soundSupported("muse-video-2")).toBe(false);
+    expect(slotsFor("muse-video-2")).toEqual(["firstFrame", "imageRefs", "videoRefs", "audioRefs"]);
+
+    const clamped = clampVideoSettings({ model: "muse-video-2", duration: 45, aspect: "21:9", quality: "4K", sound: false });
+    expect(clamped).toEqual({ model: "muse-video-2", duration: 30, aspect: "21:9", quality: "720p", sound: true });
+    expect(clampVideoSettings({ model: "muse-video-2", duration: 2, aspect: "bad", quality: "1080p", sound: false })).toEqual({
+      model: "muse-video-2",
+      duration: 4,
+      aspect: "9:16",
+      quality: "720p",
+      sound: true,
+    });
+
+    expect(videoPrice({ model: "muse-video-2", duration: 6, aspect: "9:16", quality: "720p", sound: true })).toBe(20);
+    expect(videoPrice({ model: "muse-video-2", duration: 10, aspect: "9:16", quality: "720p", sound: true })).toBe(33);
+    expect(videoPrice({ model: "muse-video-2", duration: 30, aspect: "9:16", quality: "720p", sound: true })).toBe(100);
   });
 
   it("длительность и формат из текста запроса", () => {
