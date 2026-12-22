@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Download, EyeOff, Eye, Image as ImageIcon, Send, Trash2 } from "lucide-react";
+import { Download, EyeOff, Eye, Image as ImageIcon, Loader2, Send, Trash2 } from "lucide-react";
 import type { ContentFilter } from "@/lib/content-models";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
 import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
 import { contentModel } from "@/lib/content-models";
 import { withDownloadName } from "@/lib/saved-video";
+import { downloadContentFile } from "@/lib/content-download-client";
 import { YAPPING_RECORDING_MODEL } from "@/lib/yapping-recording";
 import { readYappingPreview, rememberYappingPreview } from "@/lib/yapping-preview-cache";
 import { deleteGeneratedContent, listGeneratedContent, scheduleGeneratedContent, setGeneratedHidden, updateCarousel, type GeneratedItem } from "@/lib/content.functions";
@@ -139,6 +140,7 @@ export function MyContent({
   const [deletedReelIds, setDeletedReelIds] = useState<ReadonlySet<string>>(() => new Set());
   const [deleteTarget, setDeleteTarget] = useState<{ kind: "gen"; item: GeneratedItem } | { kind: "reel"; item: CabinetCalendarItem } | null>(null);
   const [deletingItem, setDeletingItem] = useState(false);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const contentActivity = useMyContentActivity();
 
   const isGenReady = useCallback(
@@ -281,6 +283,23 @@ export function MyContent({
     if (!isYappingRecording(g)) return { href: safeUrl, download: true };
     const name = /\.webm(?:[?#]|$)/i.test(safeUrl) ? "xreels-yapping.webm" : "xreels-yapping.mp4";
     return { href: withDownloadName(safeUrl, name), download: name };
+  };
+  const handleDownloadGenerated = async (g: GeneratedItem, e?: { preventDefault: () => void; stopPropagation: () => void; metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean; altKey?: boolean; button?: number }) => {
+    e?.stopPropagation();
+    if (e && (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (typeof e.button === "number" && e.button !== 0))) return;
+    e?.preventDefault();
+    const props = downloadProps(g);
+    if (!props.href || downloadingId === g.id) return;
+    setDownloadingId(g.id);
+    try {
+      const res = await downloadContentFile({
+        url: props.href,
+        ...(typeof props.download === "string" ? { filename: props.download } : {}),
+      });
+      if (!res.ok) toast.error(c.downloadError);
+    } finally {
+      setDownloadingId((cur) => (cur === g.id ? null : cur));
+    }
   };
   const typeLabel = (g: GeneratedItem) =>
     g.kind === "image" ? c.typeImage : g.kind === "carousel" ? c.typeCarousel : g.kind === "avatar" ? c.typeAvatar : c.typeVideo;
@@ -546,13 +565,21 @@ export function MyContent({
           ) : g.url ? (
             <a
               aria-label={c.download}
+              aria-busy={downloadingId === g.id}
               title={c.download}
               data-testid="content-card-download"
-              onClick={(e) => e.stopPropagation()}
+              onClick={(e) => void handleDownloadGenerated(g, e)}
               {...downloadProps(g)}
-              className="inline-flex size-7 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-sm transition-colors hover:bg-black/85"
+              className={cn(
+                "inline-flex size-7 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-sm transition-colors hover:bg-black/85",
+                downloadingId === g.id && "pointer-events-none opacity-75",
+              )}
             >
-              <Download className="size-3.5" aria-hidden="true" />
+              {downloadingId === g.id ? (
+                <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <Download className="size-3.5" aria-hidden="true" />
+              )}
             </a>
           ) : null}
           {canUseAsRef ? (
@@ -922,6 +949,8 @@ export function MyContent({
         isGenReady={isGenReady}
         isYappingRecording={isYappingRecording}
         downloadProps={downloadProps}
+        downloadingId={downloadingId}
+        onDownloadGen={handleDownloadGenerated}
         reelCard={reelCard}
         nowMs={nowMs}
         views={views}

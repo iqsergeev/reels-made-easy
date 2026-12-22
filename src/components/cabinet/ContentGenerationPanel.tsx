@@ -329,8 +329,11 @@ export function ContentGenerationPanel({
     [modelQuery, modelTab, c.modelDesc, groups],
   );
   const placeholder = model.group === "image" ? c.placeholderImage : model.group === "video" ? c.placeholderVideo : c.placeholderAvatar;
+  const promptLen = prompt.trim().length;
+  const promptMax = model.promptMaxChars;
+  const promptTooLong = promptLen > promptMax;
   const avatarMissingRefs = model.group === "avatar" && (!(refs.speaker?.length) || !(refs.speech?.length));
-  const canGenerate = prompt.trim().length > 0 && !model.later && !avatarMissingRefs;
+  const canGenerate = promptLen > 0 && !promptTooLong && !model.later && !avatarMissingRefs;
   const isBuiltInSound = Boolean(model.builtInSound);
   const frameRefConflict = hasFrameRefConflict(model, refs);
 
@@ -601,6 +604,8 @@ export function ContentGenerationPanel({
                 ? c.insufficientCredits
                 : res.error === "limit"
                   ? c.dailyLimit
+                : res.error === "prompt_too_long"
+                  ? c.promptTooLong((res as { maxChars?: number }).maxChars ?? promptMax)
                 : res.error === "refs"
                   ? c.needAvatarFiles
                   : res.error === "unavailable" || res.error === "not_configured" || res.error === "busy"
@@ -1342,6 +1347,32 @@ export function ContentGenerationPanel({
             className="block w-full min-w-0 resize-none bg-transparent px-1.5 py-1 text-[16px] leading-snug outline-none placeholder:text-muted-foreground max-lg:placeholder:text-white/50 max-lg:min-h-10 max-lg:px-0 max-lg:py-0 max-lg:leading-5"
             data-testid="content-prompt"
           />
+
+          <div className="mt-0.5 flex items-center justify-between gap-2 px-1.5 max-lg:px-0">
+            {promptTooLong ? (
+              <p
+                role="alert"
+                data-testid="content-prompt-too-long"
+                className="min-w-0 flex-1 text-[11px] leading-snug text-foreground max-lg:text-white"
+              >
+                {c.promptTooLong(promptMax)}
+              </p>
+            ) : (
+              <span />
+            )}
+            <span
+              data-testid="content-prompt-counter"
+              aria-live="polite"
+              className={cn(
+                "shrink-0 text-[11px] tabular-nums",
+                promptTooLong
+                  ? "font-semibold text-foreground max-lg:text-white"
+                  : "text-muted-foreground max-lg:text-white/50",
+              )}
+            >
+              {promptLen.toLocaleString(t.locale)} / {promptMax.toLocaleString(t.locale)}
+            </span>
+          </div>
 
           <input
             ref={atFileRef}

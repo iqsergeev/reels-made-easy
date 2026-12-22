@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Download, Eye, Play, Trash2 } from "lucide-react";
+import { Download, Eye, Loader2, Play, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { downloadContentFile } from "@/lib/content-download-client";
 import { calendarDeleteBlock } from "@/lib/calendar-reel-delete";
 import { readableReelName } from "@/lib/saved-video";
 import { resolveBrowserStorageUrl } from "@/integrations/supabase/browser-url";
@@ -73,6 +75,7 @@ export function LibraryGrid({
     setFilter(next);
   }, [initialFilter]);
 
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const counts = useMemo(() => libraryCounts(items, nowMs), [items, nowMs]);
   const filters = LIBRARY_FILTERS.filter(
     (f) =>
@@ -326,15 +329,36 @@ export function LibraryGrid({
                           {(it.downloadUrl || it.url) ? (
                             <a
                               aria-label={t.myContent.download}
+                              aria-busy={downloadingId === it.id}
                               title={t.myContent.download}
                               data-testid="reel-card-download"
                               href={resolveBrowserStorageUrl(it.downloadUrl || it.url)}
                               download={readableReelName(it.hook)}
                               rel="noopener"
-                              onClick={(e) => e.stopPropagation()}
-                              className="inline-flex size-7 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-sm transition-colors hover:bg-black/85"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                                e.preventDefault();
+                                if (downloadingId === it.id) return;
+                                const href = resolveBrowserStorageUrl(it.downloadUrl || it.url);
+                                const filename = readableReelName(it.hook);
+                                setDownloadingId(it.id);
+                                void downloadContentFile({ url: href, filename })
+                                  .then((res) => {
+                                    if (!res.ok) toast.error(t.myContent.downloadError);
+                                  })
+                                  .finally(() => setDownloadingId((cur) => (cur === it.id ? null : cur)));
+                              }}
+                              className={cn(
+                                "inline-flex size-7 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-sm transition-colors hover:bg-black/85",
+                                downloadingId === it.id && "pointer-events-none opacity-75",
+                              )}
                             >
-                              <Download className="size-3.5" aria-hidden="true" />
+                              {downloadingId === it.id ? (
+                                <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                              ) : (
+                                <Download className="size-3.5" aria-hidden="true" />
+                              )}
                             </a>
                           ) : null}
                           {onRequestDeleteReel && !calendarDeleteBlock(it.publishStatus) ? (

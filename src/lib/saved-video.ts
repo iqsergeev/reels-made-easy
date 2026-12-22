@@ -76,7 +76,7 @@ export function canDirectDownload(nav: Nav, hasDownloadAttr = true): boolean {
   return true;
 }
 
-export type SaveVideoResult = "direct" | "shared" | "cancelled" | "opened";
+export type SaveVideoResult = "direct" | "shared" | "cancelled" | "opened" | "failed";
 
 function clickAnchor(href: string, name: string, doc: Document) {
   const a = doc.createElement("a");
@@ -122,6 +122,12 @@ export async function saveVideoFile(
       if (e instanceof Error && e.name === "AbortError") return "cancelled";
     }
   }
+  // На iOS standalone PWA переход по attachment-ссылке заменяет интерфейс белым экраном без кнопки «Назад».
+  const isStandaloneIos =
+    isIosDevice(nav) &&
+    (nav.standalone === true ||
+      (typeof window !== "undefined" && Boolean(window.matchMedia?.("(display-mode: standalone)")?.matches)));
+  if (isStandaloneIos) return "failed";
   clickAnchor(href, p.name, doc);
   return "opened";
 }

@@ -67,7 +67,7 @@ export function buildKieTask(req: KieBuildInput): { ok: true; body: KieTaskBody 
   const kieModel = KIE_MODEL_IDS[req.model];
   const model = contentModel(req.model);
   if (!kieModel || model.id !== req.model || model.later) return { ok: false, error: "unavailable" };
-  const prompt = req.prompt.trim();
+  const prompt = req.prompt.trim().slice(0, model.promptMaxChars);
   const p = req.params;
 
   if (model.group === "image") {
@@ -94,7 +94,7 @@ export function buildKieTask(req: KieBuildInput): { ok: true; body: KieTaskBody 
     const image_url = first(req.refs.speaker);
     const audio_url = first(req.refs.speech);
     if (!image_url || !audio_url) return { ok: false, error: "refs" };
-    return { ok: true, body: { model: kieModel, input: { image_url, audio_url, prompt: prompt.slice(0, 5000) } } };
+    return { ok: true, body: { model: kieModel, input: { image_url, audio_url, prompt: prompt.slice(0, model.promptMaxChars) } } };
   }
 
   // Видео.
@@ -113,11 +113,11 @@ export function buildKieTask(req: KieBuildInput): { ok: true; body: KieTaskBody 
     if (!prompt) return { ok: false, error: "unavailable" };
     const refImages = Array.from(new Set([...(firstFrame ? [firstFrame] : []), ...imageRefs])).slice(0, 20);
     const audioCount = req.refs.audioRefs?.length ?? 0;
-    const baseMusePrompt = withAudioRefHint(prompt, audioCount, "@Audio1", 32000);
+    const baseMusePrompt = withAudioRefHint(prompt, audioCount, "@Audio1", model.promptMaxChars);
     const musePrompt =
       firstFrame && !/@Image1\b/.test(baseMusePrompt)
-        ? `Use @Image1 as the first frame. ${baseMusePrompt}`.slice(0, 32000)
-        : baseMusePrompt.slice(0, 32000);
+        ? `Use @Image1 as the first frame. ${baseMusePrompt}`.slice(0, model.promptMaxChars)
+        : baseMusePrompt.slice(0, model.promptMaxChars);
     const input: Record<string, unknown> = {
       prompt: musePrompt,
       ratio: aspect_ratio,
@@ -145,7 +145,7 @@ export function buildKieTask(req: KieBuildInput): { ok: true; body: KieTaskBody 
     const hasFrames = Boolean(firstFrame || lastFrame);
     const hwAudioCount = hasFrames ? 0 : (req.refs.audioRefs?.length ?? 0);
     const input: Record<string, unknown> = {
-      prompt: withAudioRefHint(prompt, hwAudioCount, "Audio1", 20000),
+      prompt: withAudioRefHint(prompt, hwAudioCount, "Audio1", model.promptMaxChars),
       duration,
       aspect_ratio,
       resolution: hwResolution,
@@ -169,7 +169,7 @@ export function buildKieTask(req: KieBuildInput): { ok: true; body: KieTaskBody 
   const refsAllowed = !firstFrame;
   const sdAudioCount = refsAllowed ? (req.refs.audioRefs?.length ?? 0) : 0;
   const input: Record<string, unknown> = {
-    prompt: withAudioRefHint(prompt, sdAudioCount, "@Audio1", isSeedance26 ? 20480 : 32000),
+    prompt: withAudioRefHint(prompt, sdAudioCount, "@Audio1", model.promptMaxChars),
     duration,
     aspect_ratio,
     resolution,

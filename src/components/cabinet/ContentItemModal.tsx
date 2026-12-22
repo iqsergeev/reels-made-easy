@@ -13,6 +13,7 @@ import {
   Image as ImageIcon,
   Images,
   Layers,
+  Loader2,
   Play,
   Send,
   Trash2,
@@ -71,6 +72,8 @@ export function ContentItemModal({
   isGenReady,
   isYappingRecording,
   downloadProps,
+  downloadingId,
+  onDownloadGen,
   reelCard,
   nowMs,
   views,
@@ -95,6 +98,8 @@ export function ContentItemModal({
   isGenReady: (item: GeneratedItem) => boolean;
   isYappingRecording: (item: GeneratedItem) => boolean;
   downloadProps: (item: GeneratedItem) => { href: string | undefined; download: string | boolean };
+  downloadingId?: string | null;
+  onDownloadGen?: (item: GeneratedItem, e?: { preventDefault: () => void; stopPropagation: () => void; metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean; altKey?: boolean; button?: number }) => void;
   reelCard: (item: CabinetCalendarItem) => ReactNode;
   nowMs: number;
   views: ReadonlyMap<string, number>;
@@ -599,13 +604,19 @@ export function ContentItemModal({
                     ) : null}
                     <a
                       data-testid="content-modal-download"
+                      aria-busy={downloadingId === genItem.id}
+                      onClick={onDownloadGen ? (e) => onDownloadGen(genItem, e) : undefined}
                       {...downloadProps(genItem)}
                       className={cn(
                         "inline-flex h-9 w-full items-center justify-center gap-2 rounded-xl bg-white px-3 text-[13px] font-semibold text-black transition-opacity hover:opacity-90",
-                        !genItem.url && "pointer-events-none opacity-40",
+                        (!genItem.url || downloadingId === genItem.id) && "pointer-events-none opacity-60",
                       )}
                     >
-                      <Download className="size-3.5" aria-hidden="true" />
+                      {downloadingId === genItem.id ? (
+                        <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Download className="size-3.5" aria-hidden="true" />
+                      )}
                       {c.download}
                     </a>
                     {genItem.prompt && onUsePrompt ? (
