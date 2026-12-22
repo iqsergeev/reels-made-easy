@@ -1,0 +1,240 @@
+import { readFileSync } from "node:fs";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MyContent } from "@/components/cabinet/MyContent";
+import type { GeneratedItem } from "@/lib/content.functions";
+import { LangProvider } from "@/lib/i18n";
+
+const mockItems: GeneratedItem[] = [
+  {
+    id: "img-1",
+    kind: "image",
+    model: "nano-banana-pro",
+    prompt: "Портрет эксперта в студии",
+    params: { size: "2K" },
+    status: "ready",
+    url: "https://cdn.example.com/img-1.jpg",
+    live: true,
+    aspect: "4:5",
+    hidden: false,
+    createdAt: "2026-12-22T09:00:00Z",
+  },
+  {
+    id: "vid-1",
+    kind: "video",
+    model: "seedance-2-fast",
+    prompt: "Динамичный пролёт камеры по городу",
+    params: { quality: "720p", duration: 6 },
+    status: "ready",
+    url: "https://cdn.example.com/vid-1.mp4",
+    live: true,
+    aspect: "9:16",
+    hidden: false,
+    createdAt: "2026-12-22T08:30:00Z",
+  },
+];
+
+const listGeneratedContent = vi.fn(async () => ({ ok: true as const, items: mockItems, live: true }));
+const createGeneration = vi.fn(async (arg: { data: { model: string; prompt: string; aspect: string; params: Record<string, unknown> } }) => ({
+  ok: true as const,
+  stub: false,
+  item: {
+    id: "gen-new-1",
+    kind: arg.data.model === "kling-avatar" ? ("avatar" as const) : arg.data.model.startsWith("nano") || arg.data.model.startsWith("gpt") ? ("image" as const) : ("video" as const),
+    model: arg.data.model,
+    prompt: arg.data.prompt,
+    params: arg.data.params,
+    status: "processing" as const,
+    url: null,
+    live: true,
+    aspect: arg.data.aspect,
+    hidden: false,
+    createdAt: "2026-12-22T10:00:00Z",
+  },
+  items: [
+    {
+      id: "gen-new-1",
+      kind: arg.data.model === "kling-avatar" ? ("avatar" as const) : arg.data.model.startsWith("nano") || arg.data.model.startsWith("gpt") ? ("image" as const) : ("video" as const),
+      model: arg.data.model,
+      prompt: arg.data.prompt,
+      params: arg.data.params,
+      status: "processing" as const,
+      url: null,
+      live: true,
+      aspect: arg.data.aspect,
+      hidden: false,
+      createdAt: "2026-12-22T10:00:00Z",
+    },
+  ],
+}));
+const setGeneratedHidden = vi.fn(async () => ({ ok: true as const }));
+const scheduleGeneratedContent = vi.fn(async () => ({ ok: true as const, scheduledFor: null }));
+const uploadChatAttachment = vi.fn(async (file: File) => ({ path: `u1/${file.name}` }));
+
+vi.mock("@/lib/content.functions", () => ({
+  listGeneratedContent: () => listGeneratedContent(),
+  createGeneration: (arg: { data: { model: string; prompt: string; aspect: string; params: Record<string, unknown> } }) => createGeneration(arg),
+  setGeneratedHidden: () => setGeneratedHidden(),
+  scheduleGeneratedContent: () => scheduleGeneratedContent(),
+  updateCarousel: vi.fn(),
+  carouselBackgroundImage: vi.fn(),
+  carouselBackgroundStatus: vi.fn(),
+}));
+
+vi.mock("@/lib/chat-attachments", () => ({
+  uploadChatAttachment: (file: File) => uploadChatAttachment(file),
+  storageRef: (path: string) => `storage://chat-attachments/${path}`,
+}));
+
+vi.mock("@/lib/calendar-reel.functions", () => ({
+  rescheduleCalendarReel: vi.fn(async () => ({ ok: true, scheduledFor: "2026-12-23T09:00:00Z" })),
+}));
+
+vi.mock("@/lib/generated-cache", () => ({
+  readGeneratedCache: () => null,
+  writeGeneratedCache: () => undefined,
+}));
+
+const wrap = () =>
+  render(
+    <LangProvider initialLang="ru" initialSource="saved">
+      <MyContent items={[]} nowMs={Date.parse("2026-12-22T11:00:00Z")} views={new Map()} reelCard={() => null} onOpenDay={() => undefined} />
+    </LangProvider>,
+  );
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  window.localStorage.clear();
+});
+
+afterEach(cleanup);
+
+describe("«Мой контент»: встроенная нижняя плашка генерации", () => {
+  it("показывает закрываемую подсказку про OKI без ссылки ухода в чат и переключает режимы Картинка | Видео | Аватар", async () => {
+    wrap();
+    await screen.findAllByTestId("content-card");
+
+    const banner = screen.getByTestId("content-oki-banner");
+    expect(banner.textContent).toContain("Промпты может написать OKI");
+    expect(banner.textContent).not.toContain("Открыть чат");
+    fireEvent.click(screen.getByTestId("content-oki-banner-close"));
+    expect(screen.queryByTestId("content-oki-banner")).toBeNull();
+
+    // Открываем меню моделей: есть все 3 режима (Картинка, Видео, Аватар), HeyGen скрыт
+    fireEvent.click(screen.getByTestId("content-model"));
+    const modelTabImage = screen.getByRole("tab", { name: "Картинка" });
+    const modelTabVideo = screen.getByRole("tab", { name: "Видео" });
+    const modelTabAvatar = screen.getByRole("tab", { name: "Аватар" });
+    expect([modelTabImage.textContent, modelTabVideo.textContent, modelTabAvatar.textContent]).toEqual(["Картинка", "Видео", "Аватар"]);
+
+    // Переключаемся на Видео -> Muse Video 2.0
+    fireEvent.click(modelTabVideo);
+    fireEvent.click(screen.getByText("Muse Video 2.0"));
+    expect(screen.getByTestId("content-model").textContent).toContain("Muse Video 2.0");
+    expect(screen.getByTestId("content-slot-firstFrame")).toBeTruthy();
+    expect(screen.getByTestId("content-slot-imageRefs")).toBeTruthy();
+    expect(screen.getByTestId("content-slot-videoRefs")).toBeTruthy();
+    expect(screen.getByTestId("content-slot-audioRefs")).toBeTruthy();
+    expect(screen.queryByTestId("content-slot-lastFrame")).toBeNull();
+    expect(screen.getByTestId("content-sound-builtin").textContent).toContain("Звук встроен");
+    expect(screen.getByTestId("content-cost").textContent).toContain("29");
+
+    // Переключаемся на Google Omni Flash -> только firstFrame и imageRefs
+    fireEvent.click(screen.getByTestId("content-model"));
+    fireEvent.click(screen.getByText("Google Omni Flash"));
+    expect(screen.getByTestId("content-slot-firstFrame")).toBeTruthy();
+    expect(screen.getByTestId("content-slot-imageRefs")).toBeTruthy();
+    expect(screen.queryByTestId("content-slot-lastFrame")).toBeNull();
+    expect(screen.queryByTestId("content-slot-audioRefs")).toBeNull();
+    expect(screen.getByTestId("content-cost").textContent).toContain("77");
+
+    // Переключаемся на Аватар -> только Kling Avatar (без HeyGen)
+    fireEvent.click(screen.getByTestId("content-model"));
+    fireEvent.click(screen.getByRole("tab", { name: "Аватар" }));
+    expect(screen.queryByText("HeyGen Avatar")).toBeNull();
+    fireEvent.click(screen.getByText("Kling Avatar"));
+    expect(screen.getByTestId("content-slot-speaker")).toBeTruthy();
+    expect(screen.getByTestId("content-slot-speech")).toBeTruthy();
+    expect(screen.getByTestId("content-avatar-duration").textContent).toContain("5 сек");
+    expect(screen.getByTestId("content-cost").textContent).toContain("32");
+
+    // Без портрета и озвучки кнопка генерации неактивна даже с промптом
+    fireEvent.change(screen.getByTestId("content-prompt"), { target: { value: "Спокойная улыбка" } });
+    expect((screen.getByTestId("content-generate") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("подставляет референс с карточки («Использовать как референс») и из галереи, и запускает генерацию прямо в сетку", async () => {
+    wrap();
+    const cards = await screen.findAllByTestId("content-card");
+    expect(cards).toHaveLength(2);
+
+    // На карточках есть бейдж модели и разрешения
+    const badges = screen.getAllByTestId("content-card-model-badge").map((el) => el.textContent);
+    expect(badges).toEqual(expect.arrayContaining(["Nano Banana Pro · 2K", "Seedance 2.0 Fast · 720p"]));
+
+    // «Использовать как референс» на видео-карточке автоматически переключает на видео-модель и заполняет videoRefs
+    const useRefButtons = screen.getAllByTestId("content-card-use-ref");
+    fireEvent.click(useRefButtons[1]!);
+    await waitFor(() => expect(screen.getByTestId("content-model").textContent).toContain("Seedance 2.0 Fast"));
+    expect(screen.queryByTestId("content-slot-videoRefs")).toBeNull(); // слот заполнен чипом референса
+
+    // Вводим промпт и запускаем генерацию
+    fireEvent.change(screen.getByTestId("content-prompt"), { target: { value: "Ночной проспект под дождём" } });
+    fireEvent.click(screen.getByTestId("content-generate"));
+
+    await waitFor(() => expect(createGeneration).toHaveBeenCalledTimes(1));
+    expect(createGeneration.mock.calls[0]?.[0]).toMatchObject({
+      data: {
+        model: "seedance-2-fast",
+        prompt: "Ночной проспект под дождём",
+        aspect: "9:16",
+        params: expect.objectContaining({
+          duration: 6,
+          quality: "720p",
+          sound: true,
+          ref_videoRefs: "https://cdn.example.com/vid-1.mp4",
+        }),
+      },
+    });
+
+    // Новый элемент сразу появился в сетке «Моего контента»
+    await waitFor(() => expect(screen.getAllByTestId("content-card")).toHaveLength(3));
+  });
+
+  it("выбирает референс из галереи через слот в режиме Картинки", async () => {
+    wrap();
+    await screen.findAllByTestId("content-card");
+
+    fireEvent.click(screen.getByTestId("content-slot-refs"));
+    fireEvent.click(screen.getByTestId("content-slot-gallery"));
+    const item = await screen.findByTestId("content-gallery-item-img-1");
+    fireEvent.click(item);
+
+    // Слот refs теперь заполнен
+    expect(screen.queryByTestId("content-slot-refs")).toBeNull();
+    fireEvent.change(screen.getByTestId("content-prompt"), { target: { value: "Обложка для Reels" } });
+    fireEvent.click(screen.getByTestId("content-generate"));
+
+    await waitFor(() => expect(createGeneration).toHaveBeenCalledTimes(1));
+    expect(createGeneration.mock.calls[0]?.[0]).toMatchObject({
+      data: {
+        model: "nano-banana-pro",
+        prompt: "Обложка для Reels",
+        params: expect.objectContaining({
+          ref_refs: "https://cdn.example.com/img-1.jpg",
+        }),
+      },
+    });
+  });
+
+  it("соблюдает монохромную палитру и копирайт xReels без цветных акцентов и упоминаний сторонних сервисов", () => {
+    for (const file of [
+      "src/components/cabinet/ContentGenerationPanel.tsx",
+      "src/components/cabinet/MyContent.tsx",
+    ]) {
+      const src = readFileSync(file, "utf8");
+      expect(src, file).not.toMatch(/\b(?:bg|text|border|ring|from|to|via)-(?:emerald|green|lime|teal|sky|blue|indigo|violet|purple|fuchsia|yellow|amber|peach)\b/);
+      expect(src, file).not.toMatch(/Virale|ChatPlace|Kie\.ai|Zernio/i);
+    }
+  });
+});

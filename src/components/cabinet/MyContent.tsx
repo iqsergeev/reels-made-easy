@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Download, EyeOff, Eye, Film, Image as ImageIcon, Images, Layers, Send, UserRound } from "lucide-react";
+import { Download, EyeOff, Eye, Film, Image as ImageIcon, ImagePlus, Images, Layers, Send, UserRound } from "lucide-react";
 import type { ContentFilter } from "@/lib/content-models";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
@@ -23,6 +23,7 @@ import { ReadyReelPreview } from "./ReadyReelPreview";
 import { readGeneratedCache, writeGeneratedCache } from "@/lib/generated-cache";
 import { MyContentHeader } from "./MyContentTabs";
 import { OverlayLibrary } from "./OverlayLibrary";
+import { ContentGenerationPanel, type IncomingContentRef } from "./ContentGenerationPanel";
 import { isCarouselBackground, parseDoc, type CarouselDoc } from "@/lib/carousel";
 
 import { CarouselThumb, CarouselViewer, SlideEditDialog, runExport, useCarouselBackgrounds } from "./CarouselParts";
@@ -109,6 +110,8 @@ export function MyContent({
   const [publishTarget, setPublishTarget] = useState<GeneratedItem | null>(null);
   /** Слоты роликов, поставленные отсюда, - сразу видны без перезагрузки. */
   const [reelPlan, setReelPlan] = useState<ReadonlyMap<string, string>>(() => new Map());
+  /** Референс, переданный с карточки или из шторки в нижнюю плашку генерации. */
+  const [incomingRef, setIncomingRef] = useState<IncomingContentRef | null>(null);
 
   useEffect(() => {
     if (initialReelFilter !== "all") setFilter("videos");
@@ -260,6 +263,17 @@ export function MyContent({
     setCarouselModalOpen(false);
   };
 
+  const useItemAsRef = useCallback(
+    (g: GeneratedItem) => {
+      if (!g.url || g.kind === "carousel") return;
+      const kind = g.kind === "image" ? "image" : "video";
+      const name = g.prompt.slice(0, 24) || contentModel(g.model).name;
+      setIncomingRef({ seq: Date.now() + Math.random(), kind, name, ref: g.url });
+      toast(c.refAdded);
+    },
+    [c.refAdded],
+  );
+
   const genCard = (g: GeneratedItem) => {
     const Icon = KindIcon(g);
     const cdoc = carouselOf(g);
@@ -272,8 +286,11 @@ export function MyContent({
       ? [dateText(g.createdAt), c.slidesCount(cdoc.slides.length)].filter(Boolean).join(" · ")
       : [dateText(g.createdAt), isYappingRecording(g) ? "" : modelLabel(g)].filter(Boolean).join(" · ");
 
+    const modelBadgeText = !cdoc && !isYappingRecording(g) ? [modelLabel(g), resolution(g)].filter(Boolean).join(" · ") : "";
+    const canUseAsRef = !cdoc && ready && Boolean(g.url);
+
     return (
-      <li key={g.id} className="relative min-w-0" data-testid="content-card">
+      <li key={g.id} className="group/card relative min-w-0" data-testid="content-card">
         <button
           type="button"
           onClick={() => openItemDrawer(g)}
@@ -310,11 +327,21 @@ export function MyContent({
               />
             )}
 
-            <span className="absolute left-2 top-2 inline-flex h-6 max-w-[calc(100%-3rem)] items-center gap-1.5 rounded-full bg-black/65 px-2.5 text-[11px] font-semibold text-white backdrop-blur-sm">
-              <Icon className="size-3 shrink-0" aria-hidden="true" />
-              <span className="truncate">
-                {cdoc ? `${typeLabel(g)} · ${cdoc.slides.length}` : typeLabel(g)}
+            <span className="absolute left-2 top-2 flex max-w-[calc(100%-6.5rem)] flex-col items-start gap-1">
+              <span className="inline-flex h-6 max-w-full items-center gap-1.5 rounded-full bg-black/65 px-2.5 text-[11px] font-semibold text-white backdrop-blur-sm">
+                <Icon className="size-3 shrink-0" aria-hidden="true" />
+                <span className="truncate">
+                  {cdoc ? `${typeLabel(g)} · ${cdoc.slides.length}` : typeLabel(g)}
+                </span>
               </span>
+              {modelBadgeText ? (
+                <span
+                  className="inline-flex h-5 max-w-full items-center rounded-full bg-[#2E2E2E]/90 px-2 text-[10.5px] font-medium text-white/90 backdrop-blur-sm"
+                  data-testid="content-card-model-badge"
+                >
+                  <span className="truncate">{modelBadgeText}</span>
+                </span>
+              ) : null}
             </span>
 
             <span
@@ -359,16 +386,40 @@ export function MyContent({
           </div>
         ) : null}
 
-        {!cdoc && g.url ? (
-          <a
-            aria-label={c.download}
-            title={c.download}
-            {...downloadProps(g)}
-            className="absolute right-2 top-2 inline-flex size-7 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-sm transition-colors hover:bg-black/85"
+        <div className="absolute right-2 top-2 flex items-center gap-1 opacity-100 transition-opacity lg:opacity-0 lg:group-hover/card:opacity-100 lg:focus-within:opacity-100">
+          {canUseAsRef ? (
+            <button
+              type="button"
+              aria-label={c.useAsRef}
+              title={c.useAsRef}
+              data-testid="content-card-use-ref"
+              onClick={() => useItemAsRef(g)}
+              className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-sm transition-colors hover:bg-black/85"
+            >
+              <ImagePlus className="size-3.5" aria-hidden="true" />
+            </button>
+          ) : null}
+          {!cdoc && g.url ? (
+            <a
+              aria-label={c.download}
+              title={c.download}
+              {...downloadProps(g)}
+              className="inline-flex size-7 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-sm transition-colors hover:bg-black/85"
+            >
+              <Download className="size-3.5" aria-hidden="true" />
+            </a>
+          ) : null}
+          <button
+            type="button"
+            aria-label={g.hidden ? c.unhide : c.hide}
+            title={g.hidden ? c.unhide : c.hide}
+            data-testid="content-card-hide"
+            onClick={() => void toggleHidden(g)}
+            className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-sm transition-colors hover:bg-black/85"
           >
-            <Download className="size-3.5" aria-hidden="true" />
-          </a>
-        ) : null}
+            {g.hidden ? <Eye className="size-3.5" aria-hidden="true" /> : <EyeOff className="size-3.5" aria-hidden="true" />}
+          </button>
+        </div>
       </li>
     );
   };
@@ -422,8 +473,13 @@ export function MyContent({
 
   const openHashtags = open && !openDoc ? extractHashtags(open.prompt) : [];
 
+  const galleryImages = useMemo(
+    () => visibleGen.filter((g) => g.kind === "image" && Boolean(g.url)),
+    [visibleGen],
+  );
+
   return (
-    <div className="mt-6 w-full min-w-0" data-testid="my-content">
+    <div className="mt-6 flex min-h-[calc(100dvh-7rem)] w-full min-w-0 flex-col" data-testid="my-content">
       <MyContentHeader
         active={showOverlays ? "overlays" : filter}
         activeFilter={filter}
@@ -679,25 +735,41 @@ export function MyContent({
                 </div>
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-2">
-                <a
-                  {...downloadProps(open)}
-                  className={cn(
-                    "inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-foreground px-4 text-[14px] font-semibold text-background transition-opacity hover:opacity-90",
-                    !open.url && "pointer-events-none opacity-50",
-                  )}
-                >
-                  <Download className="size-4" aria-hidden="true" />
-                  {c.download}
-                </a>
-                <button
-                  type="button"
-                  onClick={() => void toggleHidden(open)}
-                  className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-[14px] font-semibold text-foreground hover:border-foreground/40"
-                >
-                  {open.hidden ? <Eye className="size-4" aria-hidden="true" /> : <EyeOff className="size-4" aria-hidden="true" />}
-                  {open.hidden ? c.unhide : c.hide}
-                </button>
+              <div className="grid gap-2">
+                {open.url && isGenReady(open) ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      useItemAsRef(open);
+                      setOpen(null);
+                    }}
+                    data-testid="content-detail-use-ref"
+                    className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-border bg-[#2E2E2E] px-4 text-[13.5px] font-semibold text-white transition-opacity hover:opacity-90"
+                  >
+                    <ImagePlus className="size-4" aria-hidden="true" />
+                    {c.useAsRef}
+                  </button>
+                ) : null}
+                <div className="grid grid-cols-2 gap-2">
+                  <a
+                    {...downloadProps(open)}
+                    className={cn(
+                      "inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-foreground px-4 text-[14px] font-semibold text-background transition-opacity hover:opacity-90",
+                      !open.url && "pointer-events-none opacity-50",
+                    )}
+                  >
+                    <Download className="size-4" aria-hidden="true" />
+                    {c.download}
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => void toggleHidden(open)}
+                    className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-[14px] font-semibold text-foreground hover:border-foreground/40"
+                  >
+                    {open.hidden ? <Eye className="size-4" aria-hidden="true" /> : <EyeOff className="size-4" aria-hidden="true" />}
+                    {open.hidden ? c.unhide : c.hide}
+                  </button>
+                </div>
               </div>
             )
           ) : null
@@ -728,6 +800,19 @@ export function MyContent({
           </div>
         ) : null}
       </ContentItemDrawer>
+
+      <ContentGenerationPanel
+        groups={["image", "video", "avatar"]}
+        showBannerLink={false}
+        onOpenChat={onOpenChat ?? (() => undefined)}
+        galleryImages={galleryImages}
+        galleryItems={visibleGen}
+        incomingRef={incomingRef}
+        onCreated={(item) => {
+          setGenerated((list) => [item, ...list.filter((x) => x.id !== item.id)]);
+          setGeneratedLoaded(true);
+        }}
+      />
     </div>
   );
 }

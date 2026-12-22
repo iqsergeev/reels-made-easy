@@ -169,14 +169,17 @@ export const createGeneration = createServerFn({ method: "POST" })
     }
     if (!gen.capAllows(used, want)) return { ok: false as const, error: "limit" as const, cap: gen.GENERATION_DAILY_CAP };
 
-    // Референсы: params.ref_<слот> = storage://... или подписанная ссылка на свою готовую картинку.
+    // Референсы: params.ref_<слот> = storage://... или подписанная ссылка на свою готовую картинку/видео (строка или массив).
     const refs: KieRefs = {};
     for (const [k, v] of Object.entries(data.params)) {
-      if (!k.startsWith("ref_") || typeof v !== "string") continue;
+      if (!k.startsWith("ref_")) continue;
       const slot = k.slice(4) as keyof KieRefs;
       if (!(model.slots as readonly string[]).includes(slot)) continue;
-      const url = await gen.resolveRefUrl(v, context.userId);
-      if (url) refs[slot] = [...(refs[slot] ?? []), url];
+      const list = typeof v === "string" ? [v] : Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+      for (const raw of list) {
+        const url = await gen.resolveRefUrl(raw, context.userId);
+        if (url) refs[slot] = [...(refs[slot] ?? []), url];
+      }
     }
     const built = buildKieTask({ model: model.id, prompt: data.prompt, aspect: data.aspect, params: data.params, refs });
     if (!built.ok) return { ok: false as const, error: built.error };
