@@ -3382,6 +3382,7 @@ function CabinetPage() {
                             yapingAccess={yapingAccess}
                             freeRemaining={plan === "active" || shown.admin ? undefined : demoRemaining}
                             basicPlan={plan === "active" && !legacyProductionAccess && !shown.admin}
+                            admin={Boolean(shown.admin)}
                             onPickKind={(kind: ProductionKind) => {
                               if ((kind === "backing" || isEditorKind(kind)) && isProductionKindOpen(kind, legacyProductionAccess, yapingAccess)) {
                                 setPendingTemplate(null);

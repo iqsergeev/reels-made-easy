@@ -16,9 +16,11 @@ import {
   Loader2,
   Play,
   Send,
+  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
+import { canPublishGenerationAsTemplate, type MyPublishedTemplateStatus } from "@/lib/community-templates";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
 import { parseDoc, type CarouselDoc } from "@/lib/carousel";
@@ -65,6 +67,8 @@ export function ContentItemModal({
   onUsePrompt,
   onEditCarousel,
   onPublishCarousel,
+  templateStatus,
+  onPublishTemplate,
   modelLabel,
   resolution,
   ago,
@@ -91,6 +95,8 @@ export function ContentItemModal({
   onUsePrompt?: (item: GeneratedItem) => void;
   onEditCarousel: (item: GeneratedItem) => void;
   onPublishCarousel: (item: GeneratedItem) => void;
+  templateStatus?: ((item: GeneratedItem) => MyPublishedTemplateStatus | null) | undefined;
+  onPublishTemplate?: ((item: GeneratedItem) => void) | undefined;
   modelLabel: (item: GeneratedItem) => string;
   resolution: (item: GeneratedItem) => string;
   ago: (iso: string) => string;
@@ -619,6 +625,33 @@ export function ContentItemModal({
                       )}
                       {c.download}
                     </a>
+                    {onPublishTemplate && canPublishGenerationAsTemplate(genItem) ? (() => {
+                      const pub = templateStatus?.(genItem) ?? null;
+                      const en = t.locale.startsWith("en");
+                      const label =
+                        pub?.status === "approved"
+                          ? en
+                            ? "In templates"
+                            : "В шаблонах"
+                          : pub?.status === "pending"
+                            ? en
+                              ? "Moderation"
+                              : "На модерации"
+                            : en
+                              ? "Publish to templates"
+                              : "Разместить в шаблонах";
+                      return (
+                        <button
+                          type="button"
+                          data-testid="content-modal-publish-template"
+                          onClick={() => onPublishTemplate(genItem)}
+                          className="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/15 px-3 text-[13px] font-semibold text-white transition-colors hover:bg-white/20"
+                        >
+                          <Sparkles className="size-3.5" aria-hidden="true" />
+                          {label}
+                        </button>
+                      );
+                    })() : null}
                     {genItem.prompt && onUsePrompt ? (
                       <button
                         type="button"

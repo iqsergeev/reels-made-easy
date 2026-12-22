@@ -14,6 +14,12 @@ export type PromptTemplate = {
   posterUrl?: string;
   /** Локальное превью-изображение для галереи картинок (открывается в модалке). */
   imageUrl?: string;
+  /** Идентификатор пользовательского шаблона для ремикса. */
+  communityTemplateId?: string;
+  /** Предпочтительная модель видео-генератора из шаблона. */
+  model?: string;
+  /** Сколько ремиксов уже сделали по этому шаблону. */
+  remixCount?: number;
   title: { ru: string; en: string };
   lead: { ru: string; en: string };
   prompt: { ru: string; en: string };

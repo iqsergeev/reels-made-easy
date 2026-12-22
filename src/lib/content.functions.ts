@@ -166,7 +166,9 @@ export type LiveGenerationDeps = {
     status: "processing";
     aspect: string;
     task_id: string;
+    source_template_id?: string | null;
   }) => Promise<{ data: Row | null; error: { message?: string } | null }>;
+  onRemixRecorded?: (generationId: string, sourceTemplateId: string) => Promise<void>;
   poll: (row: { id: string; user_id: string; kind: string; task_id: string; status: string; created_at: string }) => void;
 };
 
@@ -182,6 +184,7 @@ export async function runLiveContentGeneration(
     aspect: string;
     params: ContentParams;
     want: number;
+    sourceTemplateId?: string | null;
   },
   deps: LiveGenerationDeps,
 ) {
@@ -230,6 +233,7 @@ export async function runLiveContentGeneration(
       status: "processing",
       aspect: input.aspect,
       task_id: task.taskId,
+      ...(input.sourceTemplateId ? { source_template_id: input.sourceTemplateId } : {}),
     });
     if (error || !row) {
       console.error("generated content insert failed", error?.message);
@@ -243,6 +247,9 @@ export async function runLiveContentGeneration(
     }
 
     uncreatedCost -= unitCost;
+    if (input.sourceTemplateId && deps.onRemixRecorded) {
+      await deps.onRemixRecorded(row.id, input.sourceTemplateId).catch(() => undefined);
+    }
     deps.poll({ id: row.id, user_id: input.userId, kind: row.kind, task_id: task.taskId, status: "processing", created_at: row.created_at });
     items.push(toItem(row));
   }
@@ -259,6 +266,7 @@ export const createGeneration = createServerFn({ method: "POST" })
         prompt: z.string().trim().min(1).max(MAX_PROMPT_CHARS),
         aspect: z.string().max(10),
         params: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.array(z.string()).max(10)])),
+        sourceTemplateId: z.string().uuid().optional(),
       })
       .parse(d),
   )
@@ -277,11 +285,24 @@ export const createGeneration = createServerFn({ method: "POST" })
       if (!start.ok) return { ok: false as const, error: "disabled" as const };
       const { data: row, error } = await supabaseAdmin
         .from("generated_content")
-        .insert({ user_id: context.userId, kind: kindOfModel(model), model: model.id, prompt: data.prompt, params: data.params, status: "queued", aspect: data.aspect })
+        .insert({
+          user_id: context.userId,
+          kind: kindOfModel(model),
+          model: model.id,
+          prompt: data.prompt,
+          params: data.params,
+          status: "queued",
+          aspect: data.aspect,
+          ...(data.sourceTemplateId ? { source_template_id: data.sourceTemplateId } : {}),
+        } as never)
         .select(COLS)
         .single();
       if (error || !row) return { ok: false as const, error: "save" as const };
       const item = toItem(row as unknown as Row);
+      if (data.sourceTemplateId) {
+        const { recordTemplateRemix } = await import("./community-templates.server");
+        await recordTemplateRemix({ templateId: data.sourceTemplateId, remixUserId: context.userId, generationId: item.id });
+      }
       return { ok: true as const, item, items: [item], stub: true };
     }
 
@@ -327,8 +348,20 @@ export const createGeneration = createServerFn({ method: "POST" })
 
     const { debitCredits, refundCredits } = await import("./credits.server");
     return runLiveContentGeneration(
-      { userId: context.userId, model, prompt: data.prompt, aspect: data.aspect, params: normalizedParams, want },
       {
+        userId: context.userId,
+        model,
+        prompt: data.prompt,
+        aspect: data.aspect,
+        params: normalizedParams,
+        want,
+        sourceTemplateId: data.sourceTemplateId ?? null,
+      },
+      {
+        onRemixRecorded: async (generationId, templateId) => {
+          const { recordTemplateRemix } = await import("./community-templates.server");
+          await recordTemplateRemix({ templateId, remixUserId: context.userId, generationId });
+        },
         debit: (uid, amount, reason) => debitCredits(supabaseAdmin as never, uid, amount, reason),
         refund: (uid, amount, reason) => refundCredits(supabaseAdmin as never, uid, amount, reason),
         createTask: () => gen.createKieTask(built.body),

@@ -51,11 +51,13 @@ export function ProductionStart({
   yapingAccess = false,
   freeRemaining,
   basicPlan = false,
+  admin = false,
 }: {
   legacyAccess?: boolean;
   yapingAccess?: boolean;
   freeRemaining?: number | undefined;
   basicPlan?: boolean;
+  admin?: boolean;
   /** Сколько подтверждённых роликов в готовом контенте (без генераций). */
   readyItems: number;
   waiting?: number;
@@ -92,6 +94,7 @@ export function ProductionStart({
         legacyAccess={legacyAccess}
         yapingAccess={yapingAccess}
         freeTier={typeof freeRemaining === "number"}
+        admin={admin}
       />
     </div>
   );

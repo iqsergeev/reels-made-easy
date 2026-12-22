@@ -694,6 +694,62 @@
       "when": 1795034000099,
       "tag": "0099_yapping_recordings",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1795034000100,
+      "tag": "0100_support_system",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1795034000101,
+      "tag": "0101_support_tickets_and_attachments",
+      "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1795034000102,
+      "tag": "0101_yaping_daily_plans",
+      "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1795034000103,
+      "tag": "0102_reel_post_covers",
+      "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1795034000104,
+      "tag": "0103_memory_layers",
+      "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1795034000105,
+      "tag": "0104_account_memories",
+      "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1795034000106,
+      "tag": "0105_user_overlays",
+      "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1795034000107,
+      "tag": "0106_community_video_templates",
+      "breakpoints": true
     }
   ]
 }
