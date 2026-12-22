@@ -267,4 +267,43 @@ describe("защита от трат", () => {
     expect(moscowDayStart(Date.parse("2026-12-11T22:30:00Z"))).toBe("2026-12-11T21:00:00.000Z");
     expect(moscowDayStart(Date.parse("2026-12-11T20:30:00Z"))).toBe("2026-12-10T21:00:00.000Z");
   });
+
+  it("Seedance 2.0 Mini/Fast/Pro: первый кадр и референсы взаимоисключающие; Seedance 2.5 до 30/10/10; GPT Image 2 до 16", () => {
+    for (const id of ["seedance-2-mini", "seedance-2-fast", "seedance-2-pro"] as const) {
+      const r = buildKieTask({
+        ...base,
+        model: id,
+        aspect: "9:16",
+        params: { duration: 6, quality: "720p", sound: true },
+        refs: { firstFrame: ["https://x/f.jpg"], imageRefs: ["https://x/r.jpg"], audioRefs: ["https://x/a.mp3"] },
+      });
+      expect(r.ok).toBe(true);
+      if (r.ok) {
+        expect(r.body.input["first_frame_url"]).toBe("https://x/f.jpg");
+        expect(r.body.input["reference_image_urls"]).toBeUndefined();
+        expect(r.body.input["reference_audio_urls"]).toBeUndefined();
+      }
+    }
+    const s25 = buildKieTask({
+      ...base,
+      model: "seedance-2-5",
+      aspect: "9:16",
+      params: { duration: 10, quality: "1080p", sound: true },
+      refs: {
+        imageRefs: Array.from({ length: 35 }, (_, i) => `https://x/i${i}.jpg`),
+        videoRefs: Array.from({ length: 12 }, (_, i) => `https://x/v${i}.mp4`),
+        audioRefs: Array.from({ length: 12 }, (_, i) => `https://x/a${i}.mp3`),
+      },
+    });
+    expect(s25.ok && (s25.body.input["reference_image_urls"] as string[]).length).toBe(30);
+    expect(s25.ok && (s25.body.input["reference_video_urls"] as string[]).length).toBe(10);
+    expect(s25.ok && (s25.body.input["reference_audio_urls"] as string[]).length).toBe(10);
+
+    const gpt16 = buildKieTask({
+      ...base,
+      model: "gpt-image-2",
+      refs: { refs: Array.from({ length: 20 }, (_, i) => `https://x/r${i}.png`) },
+    });
+    expect(gpt16.ok && (gpt16.body.input["input_urls"] as string[]).length).toBe(16);
+  });
 });

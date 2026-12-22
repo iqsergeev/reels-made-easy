@@ -20,6 +20,7 @@ import {
   defaultSettings,
   estimateCost,
   filterModels,
+  hasFrameRefConflict,
   DEFAULT_MODEL_ID,
   type ContentModel,
   type ContentModelGroup,
@@ -27,6 +28,8 @@ import {
   type GenerationSettings,
 } from "@/lib/content-models";
 import { uploadChatAttachment, storageRef } from "@/lib/chat-attachments";
+import { isAudioAttachmentFile } from "@/lib/audio-refs";
+import { uploadAudioAttachment } from "@/lib/audio-upload-client";
 import { createGeneration, type AudioRefItem, type GeneratedItem } from "@/lib/content.functions";
 import { updateLiveCredits } from "@/lib/oki-chat-activity";
 import { writeContentPrompt } from "@/lib/content-prompt.functions";
@@ -324,7 +327,8 @@ export function ContentGenerationPanel({
   const placeholder = model.group === "image" ? c.placeholderImage : model.group === "video" ? c.placeholderVideo : c.placeholderAvatar;
   const avatarMissingRefs = model.group === "avatar" && (!(refs.speaker?.length) || !(refs.speech?.length));
   const canGenerate = prompt.trim().length > 0 && !model.later && !avatarMissingRefs;
-  const isBuiltInSound = model.id === "muse-video-2";
+  const isBuiltInSound = Boolean(model.builtInSound);
+  const frameRefConflict = hasFrameRefConflict(model, refs);
 
   const addRefsToSlot = (slot: ContentSlot, entries: SlotRef[], targetModel: ContentModel = model) => {
     if (!entries.length) return;
@@ -431,12 +435,16 @@ export function ContentGenerationPanel({
     }
   };
 
-  const uploadFilesInOrder = async (files: File[]): Promise<{ uploaded: SlotRef[]; failed: number }> => {
+  const uploadFilesInOrder = async (files: File[], targetSlot?: ContentSlot): Promise<{ uploaded: SlotRef[]; failed: number }> => {
     const results = await Promise.all(
       files.map(async (file) => {
         try {
-          const { path } = await uploadChatAttachment(file);
-          const previewUrl = createPreviewUrl(file);
+          const useAudioEndpoint =
+            targetSlot === "audioRefs" || targetSlot === "speech" || isAudioAttachmentFile(file);
+          const { path } = useAudioEndpoint
+            ? await uploadAudioAttachment(file)
+            : await uploadChatAttachment(file);
+          const previewUrl = useAudioEndpoint ? undefined : createPreviewUrl(file);
           if (previewUrl) objectUrlsRef.current.push(previewUrl);
           return makeSlotRef(file.name, storageRef(path), previewUrl);
         } catch {
@@ -470,7 +478,7 @@ export function ContentGenerationPanel({
     const trimmed = multi && files.length > available;
     setUploading(true);
     try {
-      const { uploaded, failed } = await uploadFilesInOrder(batch);
+      const { uploaded, failed } = await uploadFilesInOrder(batch, slot);
       if (uploaded.length) {
         addRefsToSlot(slot, uploaded);
         if (!explicitSlot) setSlotOpen(null);
@@ -486,9 +494,9 @@ export function ContentGenerationPanel({
   const onDropFilesToPanel = async (fileList: FileList | null) => {
     const files = Array.from(fileList ?? []);
     if (!files.length) return;
-    const imageFiles = files.filter((f) => f.type.startsWith("image/") || !f.type);
-    const videoFiles = files.filter((f) => f.type.startsWith("video/"));
-    const audioFiles = files.filter((f) => f.type.startsWith("audio/"));
+    const audioFiles = files.filter((f) => isAudioAttachmentFile(f));
+    const videoFiles = files.filter((f) => !isAudioAttachmentFile(f) && f.type.startsWith("video/"));
+    const imageFiles = files.filter((f) => !isAudioAttachmentFile(f) && (f.type.startsWith("image/") || !f.type));
 
     if (imageFiles.length) {
       const multiSlot: ContentSlot | null = model.slots.includes("refs")
@@ -750,10 +758,10 @@ export function ContentGenerationPanel({
     const files = Array.from(fileList ?? []);
     if (!files.length) return;
     const firstFile = files[0]!;
-    const mediaKind: "image" | "video" | "audio" = firstFile.type.startsWith("video/")
-      ? "video"
-      : firstFile.type.startsWith("audio/")
-        ? "audio"
+    const mediaKind: "image" | "video" | "audio" = isAudioAttachmentFile(firstFile)
+      ? "audio"
+      : firstFile.type.startsWith("video/")
+        ? "video"
         : "image";
     const multiImageTarget: ContentSlot | null =
       mediaKind === "image" && files.length > 1
@@ -783,7 +791,7 @@ export function ContentGenerationPanel({
     const trimmed = multi && files.length > available;
     setUploading(true);
     try {
-      const { uploaded, failed } = await uploadFilesInOrder(batch);
+      const { uploaded, failed } = await uploadFilesInOrder(batch, targetSlot);
       if (uploaded.length) {
         const nextList = multi ? [...existing, ...uploaded].slice(0, max) : [uploaded[0]!];
         const nextRefs: RefsMap = { ...refs, [targetSlot]: nextList };
@@ -1103,6 +1111,14 @@ export function ContentGenerationPanel({
             );
           })}
         </div>
+        {frameRefConflict ? (
+          <p
+            data-testid="content-frame-ref-conflict"
+            className="mt-1 rounded-xl border border-border bg-muted/60 px-2.5 py-1.5 text-[11.5px] leading-snug text-muted-foreground"
+          >
+            {c.frameRefConflict}
+          </p>
+        ) : null}
         </div>
         </div>
 
@@ -1539,6 +1555,14 @@ export function ContentGenerationPanel({
         >
           <DialogTitle>{slotOpen ? c.slotTitle[slotOpen] : ""}</DialogTitle>
           <DialogDescription>{isAudioSlot ? c.audioOnlyLead : c.slotLead}</DialogDescription>
+          {isAudioSlot ? (
+            <p
+              data-testid="content-slot-audio-hint"
+              className="rounded-xl border border-border bg-muted/50 px-3 py-2 text-[12px] leading-snug text-muted-foreground"
+            >
+              {slotOpen === "speech" ? c.speechSlotHint : c.audioRefHint}
+            </p>
+          ) : null}
           <div className={cn("mt-2 grid gap-2", isAudioSlot ? "grid-cols-1" : "grid-cols-2")}>
             <button
               type="button"
@@ -1601,7 +1625,7 @@ export function ContentGenerationPanel({
             data-testid="content-slot-file-input"
             accept={
               slotOpen === "audioRefs" || slotOpen === "speech"
-                ? "audio/*"
+                ? "audio/*,.ogg,.oga,.opus,.m4a,.mp3,.wav,.aac,.flac,.webm"
                 : slotOpen === "videoRefs"
                   ? "video/mp4,video/quicktime,video/webm"
                   : "image/jpeg,image/png,image/webp,image/heic"
