@@ -22,6 +22,7 @@ import { HoverVideoThumb } from "./hover-video";
 import { ReadyReelPreview } from "./ReadyReelPreview";
 import { readGeneratedCache, writeGeneratedCache } from "@/lib/generated-cache";
 import { MyContentHeader } from "./MyContentTabs";
+import { OverlayLibrary } from "./OverlayLibrary";
 import { isCarouselBackground, parseDoc, type CarouselDoc } from "@/lib/carousel";
 
 import { CarouselThumb, CarouselViewer, SlideEditDialog, runExport, useCarouselBackgrounds } from "./CarouselParts";
@@ -95,6 +96,7 @@ export function MyContent({
     initialFilter ?? (initialReelFilter === "all" ? "all" : "videos"),
   );
   const [readyOnly, setReadyOnly] = useState(false);
+  const [showOverlays, setShowOverlays] = useState(false);
   // Прошлый список из памяти вкладки (переход «Производство» ↔ «Готовый контент»): без него всё грузилось заново и прыгало.
   const [generated, setGenerated] = useState<GeneratedItem[]>(() => readGeneratedCache()?.filter((g) => !isCarouselBackground(g)) ?? []);
   // Список генераций уже загружен: до этого пустую заглушку не показываем, чтобы она не мигала.
@@ -423,7 +425,7 @@ export function MyContent({
   return (
     <div className="mt-6 w-full min-w-0" data-testid="my-content">
       <MyContentHeader
-        active={filter}
+        active={showOverlays ? "overlays" : filter}
         activeFilter={filter}
         counts={counts}
         readyCount={counts.all}
@@ -433,13 +435,21 @@ export function MyContent({
         onCreate={onOpenChat ?? onOpenProduction}
         onPick={(tab) => {
           if (tab === "production") (onOpenChat ?? onOpenProduction)?.();
-          else {
+          else if (tab === "overlays") {
+            setShowOverlays(true);
+          } else {
+            setShowOverlays(false);
             setFilter(tab);
             if (tab === "hidden") setReadyOnly(false);
           }
         }}
         onOpenMediaplan={onOpenMediaplan}
       />
+
+      {showOverlays ? (
+        <OverlayLibrary />
+      ) : (
+      <>
 
       {generatedLoaded && filter === "all" && counts.all === 0 && (onOpenChat ?? onOpenProduction) && (
         <div className="mt-6 max-w-[520px] rounded-2xl border border-border bg-card p-6" data-testid="content-ready-empty">
@@ -508,6 +518,9 @@ export function MyContent({
         >
           {entries.map((e) => (e.type === "gen" ? genCard(e.item) : null))}
         </ul>
+      )}
+
+      </>
       )}
 
       {publishTarget && carouselOf(publishTarget) ? (

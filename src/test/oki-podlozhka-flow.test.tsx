@@ -43,6 +43,9 @@ function mockApi(): Mocked {
     saveTurn: vi.fn(async () => ({ ok: true })),
     playback: vi.fn(async (): Promise<WorkshopPlayback> => ({ state: "pending" })),
     planToMediaPlan: vi.fn(async () => ({ ok: true as const, scheduledFor: "2026-12-20T07:00:00.000Z" })),
+    generateScenarioPackage: vi.fn(async () => ({ ok: false })),
+    getUpsellStatus: vi.fn(async () => ({ ok: false })),
+    toggleAutopilot: vi.fn(async () => ({ ok: true })),
   };
 }
 

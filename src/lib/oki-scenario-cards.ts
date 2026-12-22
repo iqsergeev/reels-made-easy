@@ -90,15 +90,23 @@ export const OKI_SCENARIO_CARDS: readonly OkiScenarioCard[] = [
         customPlaceholder: "Опиши нужный фон...",
       },
       {
-        id: "layers",
-        question: "Что добавить на видео?",
+        id: "text_mode",
+        question: "Какой тип текста сделаем на подложке?",
         options: [
-          { id: "full", label: "Хук + субтитры + музыка", hint: "Полная сборка под удержание", recommended: true },
-          { id: "hook-only", label: "Только хук сверху", hint: "Короткий ролик без озвучки, фокус на первой фразе" },
-          { id: "voice", label: "Хук + озвучка голосом", hint: "Добавим голосовую дорожку по тексту" },
+          {
+            id: "scenario",
+            label: "Сценарный",
+            hint: "200-300 знаков с интригой на экране и 5-актная история в описании (1 400 - 1 950 знаков)",
+            recommended: true,
+          },
+          {
+            id: "simple",
+            label: "Простой",
+            hint: "Короткий хук-заголовок на видео и лаконичное описание",
+          },
         ],
         allowCustom: true,
-        customPlaceholder: "Укажи, что нужно на экране...",
+        customPlaceholder: "Напиши, какой стиль текста нужен...",
       },
       {
         id: "cta",

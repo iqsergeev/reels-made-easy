@@ -1574,6 +1574,7 @@ export const ru = {
     title: "Мой контент",
     filtersAria: "Фильтр контента",
     filters: { all: "Все", images: "Картинки", carousels: "Карусели", videos: "Видео", hidden: "Скрытые" },
+    overlaysTab: "Подложки",
     production: "Контент-завод",
     readyTab: "Мой контент",
     sectionAria: "Раздел студии",
