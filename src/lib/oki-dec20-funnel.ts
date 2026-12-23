@@ -44,10 +44,26 @@ export const DEC20_DEEP_RU = [
   "Какие слова и фразы ты часто говоришь? А какие слова в роликах тебе точно не нравятся?",
 ] as const;
 
-export function newcomerForkText(lang: OkiReplyLang): string {
-  return lang === "en"
-    ? "Let’s look at an account from a link or @handle, without connecting it. Or answer a few questions and I’ll make five free videos. What do you choose?"
-    : "Давай разберём аккаунт по ссылке или @нику, без подключения. Или сначала ответишь на несколько вопросов, и я соберу пять бесплатных видео. Что выберешь?";
+/** paid: активная подписка или админ - никаких демо-офферов. Без подписки - демо со 100 кредитами, без обещания бесплатных роликов. */
+export function newcomerForkText(lang: OkiReplyLang, paid = false): string {
+  if (lang === "en")
+    return paid
+      ? "Let’s look at an account from a link or @handle, without connecting it. Or answer a few questions and I’ll put together your first videos. What do you choose?"
+      : "Let’s look at an account from a link or @handle, without connecting it. Or answer a few questions and I’ll put together your first videos. In demo you have 100 credits to spend on anything. What do you choose?";
+  return paid
+    ? "Давай разберём аккаунт по ссылке или @нику, без подключения. Или сначала ответишь на несколько вопросов, и я соберу первые видео под тебя. Что выберешь?"
+    : "Давай разберём аккаунт по ссылке или @нику, без подключения. Или сначала ответишь на несколько вопросов, и я соберу первые видео под тебя. В демо у тебя 100 кредитов - трать их на что угодно. Что выберешь?";
+}
+
+/** Правило для промпта OKI: знает ли модель, что у человека подписка. */
+export function okiPlanPromptRule(paid: boolean, lang: OkiReplyLang): string {
+  if (lang === "en")
+    return paid
+      ? "The user has an active subscription (or is an admin). Never offer free videos, demo offers or a subscription purchase."
+      : "The user is in demo: they have 100 credits to spend on anything. Never promise free videos or a fixed number of free reels.";
+  return paid
+    ? "У пользователя активная подписка (или он админ). Никогда не предлагай бесплатные ролики, демо-офферы и оформление подписки."
+    : "Пользователь в демо: у него 100 кредитов, их можно тратить на что угодно. Никогда не обещай бесплатные видео и фиксированное число бесплатных роликов.";
 }
 
 export function analysisBranchText(lang: OkiReplyLang, connected: boolean): string {
@@ -79,8 +95,8 @@ export function apiKeyErrorText(lang: OkiReplyLang): string {
     : "Этот ключ не подошёл. Проверь, что вставил его целиком, или напиши - я помогу.";
 }
 
-export function newcomerForkAnswer(lang: OkiReplyLang): Extract<HelpAnswer, { kind: "text" }> {
-  return { kind: "text", text: newcomerForkText(lang) };
+export function newcomerForkAnswer(lang: OkiReplyLang, paid = false): Extract<HelpAnswer, { kind: "text" }> {
+  return { kind: "text", text: newcomerForkText(lang, paid) };
 }
 
 export function detectDec20Choice(text: string): "analysis" | "questions" | null {
@@ -93,5 +109,5 @@ export function detectDec20Choice(text: string): "analysis" | "questions" | null
 }
 
 export function dec20FunnelPromptRule(): string {
-  return "Воронка новичка: сначала выбор - анализ аккаунта или несколько вопросов, перед 5 бесплатными видео с хуками. Анализ: попросить ссылку на профиль Instagram или @ник и разобрать аккаунт по открытым данным, без подключения и без просьбы вставить ключ. Если подключённый аккаунт уже есть, сначала дать выбрать его или новый. Предложить вопросы, если разбирать аккаунт пока не хочет. Вопросы: спросить, чем человек занимается, затем хуки-заголовки и загрузка видео. Онбординг «Быстро» и «Подробно» и дополнительная распаковка идут своими вопросами по одному. Не спрашивай снова, что человек хочет сделать.";
+  return "Воронка новичка: сначала выбор - анализ аккаунта или несколько вопросов, перед первыми видео с хуками. Анализ: попросить ссылку на профиль Instagram или @ник и разобрать аккаунт по открытым данным, без подключения и без просьбы вставить ключ. Если подключённый аккаунт уже есть, сначала дать выбрать его или новый. Предложить вопросы, если разбирать аккаунт пока не хочет. Вопросы: спросить, чем человек занимается, затем хуки-заголовки и загрузка видео. Онбординг «Быстро» и «Подробно» и дополнительная распаковка идут своими вопросами по одному. Не спрашивай снова, что человек хочет сделать.";
 }

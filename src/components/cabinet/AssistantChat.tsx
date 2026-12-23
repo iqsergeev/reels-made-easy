@@ -1752,7 +1752,7 @@ export function AssistantChat({
       } catch {
         // Запрос не дошёл до сервера (связь, устаревшая вкладка): всё равно даём полезные шаги.
         finish(
-          startInChatAnswer(v, activeAccountRef.current) ??
+          startInChatAnswer(v, activeAccountRef.current, plan === "active" || admin) ??
             (smallTalk
               ? { kind: "text", text: smallTalk }
               : { kind: "text", text: okiNetworkErrorText(lang === "en" ? "en" : "ru"), cta: "retry_help" }),

@@ -289,6 +289,7 @@ export function rewriteDirectionToNiche(text: string): string {
 export function startInChatAnswer(
   question: string,
   account?: { platform: string } | null,
+  paid = false,
 ): Extract<HelpAnswer, { kind: "text" }> | null {
   const clean = question.toLowerCase().replace(/[\p{P}\s]+/gu, " ").trim();
   const ru = /^(?:(?:так|ну|привет|приветствую|здравствуйте|здравствуй|подскажи|расскажи|я\s+тут\s+впервые)\s+)*(?:(?:не\s+понимаю|не\s+знаю)\s+)?(?:что\s+(?:мне\s+)?делать(?:\s+(?:в\s+системе|в\s+этом\s+сервисе|в\s+xreels|здесь|тут|дальше))?|с\s+чего\s+(?:мне\s+)?начать|как\s+начать(?:\s+(?:в\s+xreels|здесь|тут))?)$/u;
@@ -296,7 +297,7 @@ export function startInChatAnswer(
   const instagram = account?.platform === "instagram";
   if (ru.test(clean) || en.test(clean)) {
     const lang = ru.test(clean) ? "ru" : "en";
-    return { kind: "text", text: newcomerForkText(lang) };
+    return { kind: "text", text: newcomerForkText(lang, paid) };
   }
   return null;
 }

@@ -143,7 +143,7 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     const feed = screen.getByTestId("assistant-feed").textContent ?? "";
     expect(feed).not.toContain(ru.assistantChat.error);
     expect(feed).not.toContain("Производств");
-    expect(feed).toContain("пять бесплатных видео");
+    expect(feed).toContain("100 кредитов");
     expect(feed).toContain("@нику");
     expect(requestAnalysis).not.toHaveBeenCalled();
     expect(ask).toHaveBeenCalledOnce();
@@ -327,7 +327,7 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
   it("распознаёт точную реплику новичка, не перехватывая конкретные вопросы", () => {
     expect(startInChatAnswer("Привет что делать")?.text).toMatch(/Что выберешь/);
     expect(startInChatAnswer("Так, привет. Что делать в системе?", { platform: "instagram" })?.text).toMatch(/Что выберешь/);
-    expect(startInChatAnswer("Я тут впервые. С чего начать?")?.text).toMatch(/пять бесплатных видео/);
+    expect(startInChatAnswer("Я тут впервые. С чего начать?")?.text).toMatch(/100 кредитов/);
     expect(startInChatAnswer("How do I start?")?.text).toMatch(/What do you choose/);
     expect(startInChatAnswer("Привет")).toBeNull();
     expect(startInChatAnswer("Что делать, если оплата не прошла?")).toBeNull();
@@ -579,7 +579,7 @@ describe("стартовый экран чата", () => {
       const phrase = ru.assistantChat.start.focusedExamples[0]!;
       expect(ru.assistantChat.start.focusedExamples).toEqual([phrase]);
       expect(phrase).toContain("Что выберешь?");
-      expect(phrase).toContain("пять бесплатных видео");
+      expect(phrase).toContain("100 кредитов");
       expect(phrase).toContain("@нику");
       expect(screen.queryByRole("button", { name: "Что ты умеешь?" })).not.toBeInTheDocument();
       expect(screen.queryByText(phrase)).not.toBeInTheDocument();

@@ -21,7 +21,7 @@ describe("воронка 20 декабря", () => {
   it("новичку даёт выбор анализа или вопросов и не называет сторонние сервисы", () => {
     const fork = newcomerForkText("ru");
     expect(fork).toMatch(/Что выберешь/);
-    expect(fork).toMatch(/пять бесплатных видео/);
+    expect(fork).toMatch(/100 кредитов/);
     expect(fork).toMatch(/ссылке или @нику/);
     expect(fork.match(/несколько вопросов/g)?.length).toBe(1);
     expect(fork).not.toMatch(/zernio|тариф|цех|—|подключить аккаунт/i);
