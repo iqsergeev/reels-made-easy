@@ -271,6 +271,7 @@ const CabinetSettingsSheet = lazyNamed(() => import("@/components/cabinet/Cabine
 const KeywordBotsScreen = lazyNamed(() => import("@/components/cabinet/keyword-bots/KeywordBotsScreen"), "KeywordBotsScreen");
 const AutopilotSheet = lazyNamed(() => import("@/components/cabinet/AutopilotSheet"), "AutopilotSheet");
 const AssistantChat = lazyNamed(() => import("@/components/cabinet/AssistantChat"), "AssistantChat");
+const OkiStartGuide = lazyNamed(() => import("@/components/cabinet/OkiStartGuide"), "OkiStartGuide");
 const ConnectAccountPicker = lazyNamed(() => import("@/components/cabinet/ConnectAccountPicker"), "ConnectAccountPicker");
 const ReachStudio = lazyNamed(() => import("@/components/cabinet/ReachStudio"), "ReachStudio");
 const DirectionDialog = lazyNamed(() => import("@/components/cabinet/DirectionDialog"), "DirectionDialog");
@@ -340,6 +341,10 @@ function CabinetPage() {
   const { lang } = useLang();
   // Главный экран кабинета - чат OKI: после входа и регистрации человек попадает туда, а не в убранный «Контент-завод».
   const [screen, setScreen] = useState<Screen>("chat");
+  const [startGuideOpen, setStartGuideOpen] = useState(false);
+  const [showStartGuideBtn, setShowStartGuideBtn] = useState(false);
+  const [guideView, setGuideView] = useState<Extract<import("@/lib/oki-guide.server").GuideViewResult, { ok: true }> | null>(null);
+  const guideLoadedRef = useRef(false);
   // 1.104: на телефоне чат - обычная прокручиваемая страница (шапка и поле - sticky),
   // Safari сам держит поле над клавиатурой. Остальные разделы - окно во весь экран, как раньше.
   useEffect(() => {
@@ -2977,7 +2982,41 @@ function CabinetPage() {
     go("calendar", "ready");
     window.scrollTo({ top: 0 });
   };
+  useEffect(() => {
+    if (!loaded || screen === "onboard" || guideLoadedRef.current) return;
+    guideLoadedRef.current = true;
+    let alive = true;
+    void import("@/lib/oki-guide.functions")
+      .then(({ getOkiGuideStatus, okiGuideAct }) =>
+        getOkiGuideStatus().then((res) => {
+          if (!alive || !res.ok) return;
+          setGuideView(res);
+          setShowStartGuideBtn(res.showButton);
+          if (res.shouldAutoOpen && screen === "chat") {
+            setStartGuideOpen(true);
+            void okiGuideAct({ data: { op: "mark_auto_opened" } })
+              .then((r) => {
+                if (alive && r.ok) {
+                  setGuideView(r);
+                  setShowStartGuideBtn(r.showButton);
+                }
+              })
+              .catch(() => undefined);
+          }
+        }),
+      )
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, [loaded, screen]);
+
+  const openStartGuide = () => {
+    if (screen !== "chat") go("chat");
+    setStartGuideOpen(true);
+    window.scrollTo({ top: 0 });
+  };
+
   const openNewChat = () => {
+    setStartGuideOpen(false);
     // «Новый чат»: новый пустой диалог OKI, прежний остаётся в списке «Твои чаты».
     // Пока диалоги недоступны (миграция не применена) - как раньше: пустой стартовый экран.
     void Promise.resolve()
@@ -3160,12 +3199,16 @@ function CabinetPage() {
                     items={screen === "onboard" || !loaded ? [] : navItems}
                     onBrand={loaded && screen !== "onboard" ? () => openChat() : undefined}
                     onNewChat={loaded && screen !== "onboard" ? () => openNewChat() : undefined}
+                    onStartGuide={loaded && screen !== "onboard" ? () => openStartGuide() : undefined}
+                    showStartGuide={loaded && screen !== "onboard" && showStartGuideBtn}
+                    startGuideActive={screen === "chat" && startGuideOpen}
                     chatList={
                       loaded && screen !== "onboard"
                         ? (after) => (
                             <OkiChatList
                               chatOpen={screen === "chat"}
                               onOpenChat={() => {
+                                setStartGuideOpen(false);
                                 if (screen !== "chat") go("chat");
                               }}
                               activeVideoChatId={isReelsScreen(screen) && productionView === "neural" ? videoChatId : null}
@@ -4004,7 +4047,26 @@ function CabinetPage() {
                         /></Suspense>
                       )}
 
-                      {loaded && screen === "chat" && (
+                      {loaded && screen === "chat" && startGuideOpen && (
+                        <Suspense fallback={<SectionLoading />}><OkiStartGuide
+                          initialView={guideView}
+                          socialAccounts={[
+                            ...socialAccounts,
+                            ...(facebook ? [{ id: "facebook-page", platform: "facebook" as const, username: facebook.pageName }] : []),
+                          ]}
+                          facebookPageName={facebook?.pageName ?? null}
+                          autopostActive={autopostActive}
+                          onConnectSocial={chatConnectSocial}
+                          onPickSubscription={openSubscriptionOverlay}
+                          onViewChange={(v) => {
+                            setGuideView(v);
+                            setShowStartGuideBtn(v.showButton);
+                          }}
+                          onClose={() => setStartGuideOpen(false)}
+                        /></Suspense>
+                      )}
+
+                      {loaded && screen === "chat" && !startGuideOpen && (
                         <Suspense fallback={<SectionLoading />}><AssistantChat
                           onReady={onChatReady}
                           onOpenSection={openChatSection}

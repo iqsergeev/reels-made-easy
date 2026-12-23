@@ -326,3 +326,59 @@ export async function xaiChatStream(p: {
   if (res.status !== 200) throw new XaiHttpError(res.status);
   return full;
 }
+
+
+/** Сообщение для вызова модели с инструментами (гайд OKI «С чего начать»). */
+export type XaiToolMessage =
+  | { role: "system" | "user"; content: string }
+  | { role: "assistant"; content: string | null; tool_calls?: XaiToolCall[] }
+  | { role: "tool"; tool_call_id: string; content: string };
+
+export type XaiToolCall = {
+  id: string;
+  type: "function";
+  function: { name: string; arguments: string };
+};
+
+export type XaiToolDef = {
+  type: "function";
+  function: { name: string; description: string; parameters: Record<string, unknown> };
+};
+
+/**
+ * Один шаг модели с вызовом инструментов (function calling).
+ * По умолчанию requirePaid = false, если вызывающая сторона уже проверила кредиты через okiCreditsGate
+ * (чтобы новые пользователи в демо со 100 кредитами тоже могли проходить гайд).
+ */
+export async function xaiChatTools(p: {
+  userId: string;
+  kind: string;
+  messages: XaiToolMessage[];
+  tools: XaiToolDef[];
+  maxTokens?: number | undefined;
+  timeoutMs?: number | undefined;
+  requirePaid?: boolean | undefined;
+}): Promise<{ text: string; toolCalls: XaiToolCall[] }> {
+  if (!xaiConfigured()) throw new Error("ai not configured");
+  if (p.requirePaid) await assertOkiPaid(p.userId);
+  const model = okiXaiModel();
+  const body: Record<string, unknown> = {
+    model,
+    messages: p.messages,
+    tools: p.tools,
+    tool_choice: "auto",
+    ...(p.maxTokens ? { max_tokens: p.maxTokens } : {}),
+  };
+  const started = Date.now();
+  const res = await (transport ?? nodeTransport)({ body, timeoutMs: p.timeoutMs });
+  const usage = (res.json as { usage?: XaiUsage } | undefined)?.usage;
+  logUsage(p.userId, p.kind, model, Date.now() - started, usage, res.status === 200);
+  if (res.status !== 200) throw new XaiHttpError(res.status);
+  const msg = (
+    res.json as { choices?: Array<{ message?: { content?: string | null; tool_calls?: XaiToolCall[] } }> } | undefined
+  )?.choices?.[0]?.message;
+  return {
+    text: msg?.content ?? "",
+    toolCalls: Array.isArray(msg?.tool_calls) ? msg.tool_calls : [],
+  };
+}
