@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.622",
+    date: "2026-12-23",
+    bullets: {
+      ru: [
+        "Любой ответ OKI в чате теперь стоит ровно 1 кредит - даже если ответ длинный",
+        "В «Моём контенте» понятно, почему генерация нейросетью не стартует без подписки, и есть кнопка оформления",
+      ],
+      en: [
+        "Any OKI answer in chat now costs exactly 1 credit - even a long one",
+        "My content now explains why AI generation needs the Full access subscription, with a button to subscribe",
+      ],
+    },
+  },
+  {
     version: "1.621",
     date: "2026-12-23",
     bullets: {

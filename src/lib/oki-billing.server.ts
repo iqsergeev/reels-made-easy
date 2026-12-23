@@ -11,7 +11,8 @@
  * останавливает заглушка подписки (oki-gate.server.ts). Чат OKI работает строго по кредитам, без дневного лимита вопросов.
  */
 import type { AiUsageCall, UsageScope } from "./ai-usage.server";
-import { AI_CREDIT_MARKUP, creditsForCost, usageCost, usdRubRate } from "./ai-pricing";
+import { AI_CREDIT_MARKUP, usageCost, usdRubRate } from "./ai-pricing";
+import { CREDIT_COSTS } from "./credits";
 import type { DebitResult } from "./credits.server";
 import type { CreditPlan } from "./credits";
 import type { HelpBilling } from "./cabinet-help";
@@ -154,7 +155,10 @@ export function priceUsage(p: {
   // В цену ответа входят все удачные вызовы этого запроса (повтор со схемой, ответ про подписку и т.п.).
   const costUsd = perCall.filter((c) => c.ok).reduce((s, c) => s + c.costUsd, 0);
   const costRub = costUsd * rate;
-  return { billable, credits: billable ? creditsForCost(costRub, markup) : 0, costUsd, costRub, perCall };
+  // Решение владельца 2026-12-23: любой ответ OKI стоит ровно CREDIT_COSTS.okiAnswer, независимо от токенов.
+  // Токены и себестоимость по-прежнему пишутся в журнал для учёта.
+  void markup;
+  return { billable, credits: billable ? CREDIT_COSTS.okiAnswer : 0, costUsd, costRub, perCall };
 }
 
 const round = (n: number, d: number) => Math.round(n * 10 ** d) / 10 ** d;

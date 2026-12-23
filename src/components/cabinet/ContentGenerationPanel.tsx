@@ -60,6 +60,7 @@ import { parseDoc, type CarouselDoc } from "@/lib/carousel";
 import { SlideCanvas } from "./CarouselParts";
 
 import { updateLiveCredits } from "@/lib/oki-chat-activity";
+import { requestOpenPlan } from "@/lib/plan-limit";
 import { writeContentPrompt } from "@/lib/content-prompt.functions";
 
 /** Элемент галереи референсов: refUri - стабильный адрес, который уходит в слот (если отличается от url миниатюры). */
@@ -380,6 +381,7 @@ export function ContentGenerationPanel({
   const [settings, setSettings] = useState<GenerationSettings>(() => defaultSettings(model));
   const [prompt, setPrompt] = useState("");
   const [launching, setLaunching] = useState(false);
+  const [needFullAccess, setNeedFullAccess] = useState(false);
   const launchTimerRef = useRef<number | null>(null);
   useEffect(
     () => () => {
@@ -783,11 +785,13 @@ export function ContentGenerationPanel({
           ...(remix && model.group === "video" ? { sourceTemplateId: remix.id } : {}),
         },
       });
+      if (!res.ok && res.error === "later") {
+        setNeedFullAccess(true);
+        return;
+      }
       if (!res.ok) {
         const msg =
-          res.error === "later"
-            ? c.avatarLater
-            : res.error === "subscription"
+          res.error === "subscription"
               ? c.needSubscription
               : res.error === "insufficient_credits"
                 ? c.insufficientCredits
@@ -1705,6 +1709,30 @@ export function ContentGenerationPanel({
             </div>
           )}
 
+          {needFullAccess ? (
+            <div
+              data-testid="content-full-access-hint"
+              className="mb-2 flex min-w-0 max-w-full flex-wrap items-center gap-2 rounded-2xl border border-border bg-muted px-3 py-2 text-[12px] text-foreground"
+            >
+              <span className="min-w-0 flex-1">Генерация нейросетью открывается в подписке «Полный доступ». Оформи её - и сможешь создавать видео и картинки прямо здесь.</span>
+              <button
+                type="button"
+                data-testid="content-full-access-subscribe"
+                onClick={() => requestOpenPlan()}
+                className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-full bg-foreground px-3 text-[12px] font-semibold text-background hover:opacity-90"
+              >
+                Подписка
+              </button>
+              <button
+                type="button"
+                aria-label="Скрыть подсказку"
+                onClick={() => setNeedFullAccess(false)}
+                className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
+              >
+                ×
+              </button>
+            </div>
+          ) : null}
           {remix ? (
             <div
               data-testid="content-remix-chip"
