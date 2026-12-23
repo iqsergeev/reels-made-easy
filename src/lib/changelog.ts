@@ -17,7 +17,7 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "1.599",
+    version: "1.600",
     date: "2026-12-23",
     bullets: {
       ru: [
@@ -29,6 +29,18 @@ export const CHANGELOG: ChangelogEntry[] = [
         "Updated Yapping in OKI chat: pick 1 script or 3 daily scripts (morning, afternoon, evening), 9:16 or 16:9 format, and an auto-niche topic or your own idea",
         "Launch any ready script directly in the teleprompter or save one or all 3 to drafts for later",
         "Added a Yapping drafts panel right inside the teleprompter with automatic Recorded status after filming",
+      ],
+    },
+  },
+  {
+    version: "1.599",
+    date: "2026-12-23",
+    bullets: {
+      ru: [
+        "Превью 9:16 в сценарном комплекте: текст делится на абзацы-плашки ровно как в готовом ролике, а не одним сплошным блоком",
+      ],
+      en: [
+        "9:16 preview in the scenario kit: text is split into separate paragraph plates exactly like the final reel",
       ],
     },
   },

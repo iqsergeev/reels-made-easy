@@ -1,5 +1,5 @@
 import { humanizeText } from "./humanize-text";
-import { splitScenarioText } from "./scenario-samples";
+import { scenarioScreenParagraphs, splitScenarioText } from "./scenario-samples";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { isCleanFunnelBatch, isFunnelSourcePath } from "./funnel-clean";
 import { z } from "zod";
@@ -271,7 +271,7 @@ export async function handleRenderWorker(
         const paragraphsFor = (index: number) => {
           const raw = approved[index] ?? "";
           if (!scenario && !/\n\s*\n/.test(raw)) return null;
-          const list = splitScenarioText(humanizeText(raw));
+          const list = scenario ? scenarioScreenParagraphs(humanizeText(raw), 3) : splitScenarioText(humanizeText(raw));
           return list.length >= 2 ? list.slice(0, scenario ? 3 : 2) : null;
         };
         const signed = await Promise.all(
