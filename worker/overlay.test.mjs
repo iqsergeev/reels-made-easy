@@ -243,7 +243,7 @@ describe("photo sources", () => {
 
   it("video args force 8-bit yuv420p (so 10-bit HDR iPhone clips decode in browser <video>) plus metadata cleaning", () => {
     expect(buildRenderArgs({ input: "in.mp4", output: "out.mp4", filter: "F" })).toEqual([
-      "-y", "-i", "in.mp4", "-vf", "F,format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac",
+      "-y", "-i", "in.mp4", "-vf", "F,format=yuv420p", "-c:v", "libx264", "-preset", "superfast", "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac",
       "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:v", "+bitexact", "-flags:a", "+bitexact",
       "-movflags", "+faststart", "out.mp4",
     ]);

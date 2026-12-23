@@ -21,5 +21,5 @@ COPY index.mjs overlay.mjs scenario-layout.mjs font-metrics.mjs failure.mjs cont
 # YuNet (OpenCV Zoo, MIT), 227 КБ: детектор лиц для раскладки хука.
 COPY models/face_detection_yunet_2023mar.onnx ./models/
 
-ENV POLL_INTERVAL_MS=15000
+ENV POLL_INTERVAL_MS=2000
 CMD ["node", "index.mjs"]
