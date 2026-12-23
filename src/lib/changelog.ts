@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.638",
+    date: "2026-12-24",
+    bullets: {
+      ru: [
+        "В телесуфлёре текст теперь начинается у самого верха экрана, прямо под фронтальной камерой - взгляд при чтении направлен почти в объектив",
+        "Выбор формата, «Черновики» и остальные кнопки переехали под текст и остаются под рукой",
+      ],
+      en: [
+        "In the teleprompter, the text now starts at the very top of the screen, right under the front camera - your eyes stay close to the lens while reading",
+        "The format switch, Drafts and other controls moved below the text and stay within reach",
+      ],
+    },
+  },
+  {
     version: "1.637",
     date: "2026-12-23",
     bullets: {

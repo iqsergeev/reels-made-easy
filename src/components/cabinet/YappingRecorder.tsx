@@ -9,7 +9,11 @@ import {
   type YappingAspectRatio,
 } from "@/lib/yapping-recording";
 import { saveYappingRecording, YAPPING_RECORDING_MAX_BYTES } from "@/lib/yapping-recording-client";
-import { useYappingRecorder, YAPPING_CONTINUOUS_MAX_SECONDS, YAPPING_RECORDING_MAX_SECONDS } from "@/lib/use-yapping-recorder";
+import {
+  useYappingRecorder,
+  YAPPING_CONTINUOUS_MAX_SECONDS,
+  YAPPING_RECORDING_MAX_SECONDS,
+} from "@/lib/use-yapping-recorder";
 import { scheduleYappingRecordingToMediaplan } from "@/lib/yapping-recording.functions";
 import { formatPlanLabel } from "@/lib/mediaplan-send";
 import type { YappingDraft } from "@/lib/yapping-drafts";
@@ -30,7 +34,8 @@ const copy = {
     recording: "Идёт запись",
     hint: "Камера и микрофон включатся по кнопке. После «Остановить и сохранить» видео попадёт в «Мой контент». До 3 минут.",
     front: "Браузер выбрал не фронтальную камеру. Выбери фронтальную и попробуй ещё раз.",
-    unsupported: "Этот браузер не умеет записывать видео. Попробуй открыть xReels в другом браузере.",
+    unsupported:
+      "Этот браузер не умеет записывать видео. Попробуй открыть xReels в другом браузере.",
     permission: "Нет доступа к камере и микрофону. Разреши их в браузере и попробуй снова.",
     notfound: "Камера или микрофон не найдены. Подключи их и попробуй ещё раз.",
     failed: "Не получилось записать видео. Попробуй ещё раз.",
@@ -61,7 +66,8 @@ const copy = {
     hint: "Camera and microphone start when you press record. Stop and save sends your video to My Content. Up to 3 minutes.",
     front: "The browser selected a different camera. Select the front camera and try again.",
     unsupported: "This browser can't record video. Try opening xReels in another browser.",
-    permission: "Camera and microphone access was denied. Allow both in your browser and try again.",
+    permission:
+      "Camera and microphone access was denied. Allow both in your browser and try again.",
     notfound: "Camera or microphone not found. Connect them and try again.",
     failed: "Couldn't record a video. Try again.",
     empty: "The recording was empty. Try again.",
@@ -127,7 +133,9 @@ export function YappingRecorder({
 }) {
   const t = copy[lang];
   const [activeScript, setActiveScript] = useState(script);
-  const [localAspect, setLocalAspect] = useState<YappingAspectRatio>(initialAspectRatio ?? DEFAULT_YAPPING_ASPECT);
+  const [localAspect, setLocalAspect] = useState<YappingAspectRatio>(
+    initialAspectRatio ?? DEFAULT_YAPPING_ASPECT,
+  );
   const aspect = controlledAspect ?? localAspect;
   const setAspect = useCallback(
     (next: YappingAspectRatio) => {
@@ -211,7 +219,9 @@ export function YappingRecorder({
           try {
             const updated = await markYappingDraftRecorded({ data: { id: activeDraftId } });
             setDrafts((prev) =>
-              prev.map((d) => (d.id === activeDraftId ? { ...d, status: updated?.status ?? "recorded" } : d)),
+              prev.map((d) =>
+                d.id === activeDraftId ? { ...d, status: updated?.status ?? "recorded" } : d,
+              ),
             );
             onDraftRecorded?.(activeDraftId);
           } catch {
@@ -227,15 +237,21 @@ export function YappingRecorder({
     [activeDraftId, onDraftRecorded, autoPublish, caption, onSaved],
   );
 
-  const maxSeconds = continuousMode ? YAPPING_CONTINUOUS_MAX_SECONDS : YAPPING_RECORDING_MAX_SECONDS;
-  const capture = useYappingRecorder((blob, autoSave) => {
-    const takenAspect = aspect;
-    setRecordedAspect(takenAspect);
-    setRecording(blob);
-    setSaveState("ready");
-    setScheduledFor(null);
-    if (autoSave) void save(blob, takenAspect);
-  }, aspect, maxSeconds);
+  const maxSeconds = continuousMode
+    ? YAPPING_CONTINUOUS_MAX_SECONDS
+    : YAPPING_RECORDING_MAX_SECONDS;
+  const capture = useYappingRecorder(
+    (blob, autoSave) => {
+      const takenAspect = aspect;
+      setRecordedAspect(takenAspect);
+      setRecording(blob);
+      setSaveState("ready");
+      setScheduledFor(null);
+      if (autoSave) void save(blob, takenAspect);
+    },
+    aspect,
+    maxSeconds,
+  );
   const active = capture.phase === "recording";
   const waiting = capture.phase === "permission" || capture.phase === "starting";
   const finishing = capture.phase === "finishing";
@@ -286,7 +302,10 @@ export function YappingRecorder({
             ? t.saveError
             : t.unsaved;
     return (
-      <section className="grid min-w-0 gap-4 rounded-[22px] border border-border bg-card p-4 sm:p-6" aria-label={t.videoLabel}>
+      <section
+        className="grid min-w-0 gap-4 rounded-[22px] border border-border bg-card p-4 sm:p-6"
+        aria-label={t.videoLabel}
+      >
         <div className="space-y-1">
           <p role="status" className="flex items-center gap-2 text-sm font-semibold">
             {saveState === "saved" && <Check className="size-4" aria-hidden="true" />}
@@ -331,11 +350,23 @@ export function YappingRecorder({
             </Button>
           )}
           {saveState === "saved" && (
-            <Button asChild variant={onNextReel && nextReelLabel ? "outline" : "default"} className="rounded-full">
+            <Button
+              asChild
+              variant={onNextReel && nextReelLabel ? "outline" : "default"}
+              className="rounded-full"
+            >
               <a
                 href="/cabinet?section=content"
                 onClick={(event) => {
-                  if (!onOpenContent || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                  if (
+                    !onOpenContent ||
+                    event.button ||
+                    event.metaKey ||
+                    event.ctrlKey ||
+                    event.shiftKey ||
+                    event.altKey
+                  )
+                    return;
                   event.preventDefault();
                   onOpenContent();
                 }}
@@ -345,13 +376,22 @@ export function YappingRecorder({
             </Button>
           )}
           {!oversized && saveState !== "saved" && saveState !== "saving" && (
-            <Button type="button" onClick={() => void save(recording, recordedAspect)} className="rounded-full">
+            <Button
+              type="button"
+              onClick={() => void save(recording, recordedAspect)}
+              className="rounded-full"
+            >
               {saveState === "error" ? t.retry : t.save}
             </Button>
           )}
           {url && (
             <Button asChild variant="outline" className="rounded-full">
-              <a href={url} download={recording.type === "video/mp4" ? "xreels-yapping.mp4" : "xreels-yapping.webm"}>
+              <a
+                href={url}
+                download={
+                  recording.type === "video/mp4" ? "xreels-yapping.mp4" : "xreels-yapping.webm"
+                }
+              >
                 <Download className="size-4" aria-hidden="true" />
                 {t.download}
               </a>
@@ -372,59 +412,6 @@ export function YappingRecorder({
 
   return (
     <div className="min-w-0 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2" data-testid="teleprompter-top-bar">
-        <div
-          role="radiogroup"
-          aria-label={t.formatLabel}
-          data-testid="yapping-aspect-switcher"
-          className="flex flex-wrap items-center gap-1.5"
-        >
-          {YAPPING_ASPECT_RATIOS.map((ratio) => {
-            const selected = aspect === ratio;
-            const label = ratio === "16:9" ? t.formatHorizontal : t.formatVertical;
-            return (
-              <button
-                key={ratio}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                disabled={formatLocked}
-                data-testid={ratio === "16:9" ? "yapping-aspect-16-9" : "yapping-aspect-9-16"}
-                onClick={() => setAspect(ratio)}
-                className={
-                  selected
-                    ? "inline-flex h-8 cursor-pointer items-center whitespace-nowrap rounded-full border border-foreground bg-foreground px-3 text-xs font-semibold text-background transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-                    : "inline-flex h-8 cursor-pointer items-center whitespace-nowrap rounded-full border border-border bg-[var(--pill)] px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
-                }
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-
-        <button
-          type="button"
-          data-testid="teleprompter-drafts-btn"
-          aria-expanded={draftsOpen}
-          onClick={() => {
-            const next = !draftsOpen;
-            setDraftsOpen(next);
-            if (next) void refreshDrafts();
-          }}
-          className={cn(
-            "inline-flex h-8 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            draftsOpen
-              ? "border-foreground/50 bg-[var(--pill)] text-foreground"
-              : "border-border bg-card text-foreground hover:border-foreground/30",
-          )}
-        >
-          <span>
-            {t.drafts} ({drafts.length})
-          </span>
-        </button>
-      </div>
-
       <SpeechReader
         script={activeScript}
         lang={lang}
@@ -432,6 +419,62 @@ export function YappingRecorder({
         cameraEnabled={false}
         beforeSettings={
           <>
+            <div
+              className="flex flex-wrap items-center justify-between gap-2"
+              data-testid="teleprompter-top-bar"
+            >
+              <div
+                role="radiogroup"
+                aria-label={t.formatLabel}
+                data-testid="yapping-aspect-switcher"
+                className="flex flex-wrap items-center gap-1.5"
+              >
+                {YAPPING_ASPECT_RATIOS.map((ratio) => {
+                  const selected = aspect === ratio;
+                  const label = ratio === "16:9" ? t.formatHorizontal : t.formatVertical;
+                  return (
+                    <button
+                      key={ratio}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      disabled={formatLocked}
+                      data-testid={ratio === "16:9" ? "yapping-aspect-16-9" : "yapping-aspect-9-16"}
+                      onClick={() => setAspect(ratio)}
+                      className={
+                        selected
+                          ? "inline-flex h-8 cursor-pointer items-center whitespace-nowrap rounded-full border border-foreground bg-foreground px-3 text-xs font-semibold text-background transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                          : "inline-flex h-8 cursor-pointer items-center whitespace-nowrap rounded-full border border-border bg-[var(--pill)] px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+                      }
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                data-testid="teleprompter-drafts-btn"
+                aria-expanded={draftsOpen}
+                onClick={() => {
+                  const next = !draftsOpen;
+                  setDraftsOpen(next);
+                  if (next) void refreshDrafts();
+                }}
+                className={cn(
+                  "inline-flex h-8 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  draftsOpen
+                    ? "border-foreground/50 bg-[var(--pill)] text-foreground"
+                    : "border-border bg-card text-foreground hover:border-foreground/30",
+                )}
+              >
+                <span>
+                  {t.drafts} ({drafts.length})
+                </span>
+              </button>
+            </div>
+
             {draftsOpen && (
               <YappingDraftsSheet
                 lang={lang}
@@ -484,7 +527,11 @@ export function YappingRecorder({
                 disabled={(!active && disabled) || waiting || finishing}
                 onClick={() => (active ? capture.stop(true) : void capture.start())}
               >
-                {active ? <Square className="size-4" aria-hidden="true" /> : <Video className="size-4" aria-hidden="true" />}
+                {active ? (
+                  <Square className="size-4" aria-hidden="true" />
+                ) : (
+                  <Video className="size-4" aria-hidden="true" />
+                )}
                 {active ? t.stop : waiting ? t.waiting : finishing ? t.finishing : t.start}
               </Button>
               {capture.error && (
@@ -492,7 +539,9 @@ export function YappingRecorder({
                   {t[capture.error]}
                 </p>
               )}
-              {!active && !waiting && !finishing && <p className="text-xs text-muted-foreground">{t.hint}</p>}
+              {!active && !waiting && !finishing && (
+                <p className="text-xs text-muted-foreground">{t.hint}</p>
+              )}
             </div>
           ),
         }}
