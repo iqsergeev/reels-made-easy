@@ -39,13 +39,14 @@ function getErrorName(err: unknown): string {
   return err && typeof err === "object" && "name" in err ? String((err as { name: unknown }).name) : "";
 }
 
-async function requestCameraAndMic(): Promise<MediaStream> {
+async function requestCameraAndMic(aspectRatio: "9:16" | "16:9" = "9:16"): Promise<MediaStream> {
+  const isHorizontal = aspectRatio === "16:9";
   try {
     return await navigator.mediaDevices.getUserMedia({
       video: {
         facingMode: { ideal: "user" },
-        width: { ideal: 1080 },
-        height: { ideal: 1920 },
+        width: { ideal: isHorizontal ? 1920 : 1080 },
+        height: { ideal: isHorizontal ? 1080 : 1920 },
         frameRate: { ideal: 30, max: 30 },
       },
       audio: {
@@ -125,7 +126,7 @@ export function useYappingRecorder(onComplete: (blob: Blob, autoSave: boolean) =
     }
   }, [release]);
 
-  const start = useCallback(async () => {
+  const start = useCallback(async (aspectRatio: "9:16" | "16:9" = "9:16") => {
     if (sessionRef.current || requestRef.current !== null) return;
     if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) {
       setError("unsupported");
@@ -139,7 +140,7 @@ export function useYappingRecorder(onComplete: (blob: Blob, autoSave: boolean) =
     setPhase("permission");
     let captured: MediaStream | undefined;
     try {
-      captured = await requestCameraAndMic();
+      captured = await requestCameraAndMic(aspectRatio);
       if (requestRef.current !== request) {
         stopTracks(captured);
         return;

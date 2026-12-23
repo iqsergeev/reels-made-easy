@@ -63,6 +63,8 @@ export default function SpeechReader({
   lang,
   recording,
   beforeSettings,
+  topBar,
+  aspectRatio = "9:16",
 }: {
   script: string;
   lang: "ru" | "en";
@@ -70,6 +72,9 @@ export default function SpeechReader({
   recording?: { stream: MediaStream | null; active: boolean; controls: ReactNode };
   /** Блок под кнопками записи, над ползунками (например, выбор первой фразы). Текст суфлёра всегда сверху, у камеры. */
   beforeSettings?: ReactNode;
+  /** Верхняя панель над окном суфлёра (формат 9:16 / 16:9, черновики). */
+  topBar?: ReactNode;
+  aspectRatio?: "9:16" | "16:9";
 }) {
   const t = copy[lang];
   const cues = useMemo(() => buildSpeechCues(script), [script]);
@@ -345,10 +350,17 @@ export default function SpeechReader({
     }
   };
 
+  const isHorizontal = aspectRatio === "16:9";
+
   return (
-    <section className="min-w-0 space-y-4" data-testid="speech-reader">
+    <section className="min-w-0 space-y-4" data-testid="speech-reader" data-aspect-ratio={aspectRatio}>
+      {topBar}
       <div
-        className="relative isolate h-[38svh] min-h-[260px] max-h-[420px] touch-none overscroll-none [overscroll-behavior:none] select-none overflow-hidden rounded-2xl [-webkit-text-size-adjust:100%] [text-size-adjust:100%] border border-white/15 bg-[#151515] text-white sm:h-[44svh] sm:max-h-[460px]"
+        className={
+          isHorizontal
+            ? "relative isolate aspect-video w-full min-h-[200px] max-h-[340px] touch-none overscroll-none [overscroll-behavior:none] select-none overflow-hidden rounded-2xl [-webkit-text-size-adjust:100%] [text-size-adjust:100%] border border-white/15 bg-[#151515] text-white sm:max-h-[380px]"
+            : "relative isolate h-[38svh] min-h-[260px] max-h-[420px] touch-none overscroll-none [overscroll-behavior:none] select-none overflow-hidden rounded-2xl [-webkit-text-size-adjust:100%] [text-size-adjust:100%] border border-white/15 bg-[#151515] text-white sm:h-[44svh] sm:max-h-[460px]"
+        }
         ref={current}
         tabIndex={-1}
         onPointerDown={handlePointerDown}
@@ -437,6 +449,12 @@ export default function SpeechReader({
           <div ref={progressBarRef} className="h-full bg-peach" />
         </div>
       </div>
+
+      {isHorizontal && (
+        <p className="text-center text-xs text-muted-foreground" data-testid="teleprompter-frame-hint">
+          {lang === "en" ? "Frame 16:9" : "Кадр 16:9"}
+        </p>
+      )}
 
       {recording?.controls}
 

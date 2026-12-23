@@ -169,6 +169,7 @@ import { parseYappingTeleprompterReply } from "@/lib/teleprompter";
 import { ScenarioReaderButton } from "./ScenarioReaderButton";
 import { OkiScenarioCards } from "./OkiScenarioCards";
 import { OkiScenarioFlowCard } from "./OkiScenarioFlowCard";
+import { OkiYappingFlow } from "./OkiYappingFlow";
 import { OkiUnpackSaveCard } from "./OkiUnpackSaveCard";
 import { isExpressUnpackReply } from "@/lib/oki-unpack-kb";
 import { OkiChatTemplates } from "./OkiChatTemplates";
@@ -514,11 +515,13 @@ export function AssistantChat({
   const [funnelAsk, setFunnelAsk] = useState(false);
   const [activeScenario, setActiveScenario] = useState<OkiScenarioCard | null>(null);
   const [overlayFunnelTurns, setOverlayFunnelTurns] = useState<Record<string, boolean>>({});
+  const [yappingFunnelTurns, setYappingFunnelTurns] = useState<Record<string, boolean>>({});
   const startScenarioCard = (card: OkiScenarioCard) => {
     setFocusedReply(null);
     if (card.id === "backing-video") {
       const id = "overlay-funnel-" + Date.now();
       setActiveScenario(null);
+      setYappingFunnelTurns({});
       setOverlayFunnelTurns({ [id]: true });
       setTurns([
         {
@@ -531,7 +534,30 @@ export function AssistantChat({
       ]);
       return;
     }
+    if (card.id === "yapping") {
+      const id = "yapping-funnel-" + Date.now();
+      setActiveScenario(null);
+      setOverlayFunnelTurns({});
+      setYappingFunnelTurns({ [id]: true });
+      setTurns([
+        {
+          id,
+          at: Date.now(),
+          user: card.title,
+          scenarioTitle: card.title,
+          answer: {
+            kind: "text",
+            text:
+              lang === "en"
+                ? "Let's prepare a talking-head script for the teleprompter."
+                : "Сделаем живой разговорный сценарий под телесуфлёр.",
+          },
+        },
+      ]);
+      return;
+    }
     setOverlayFunnelTurns({});
+    setYappingFunnelTurns({});
     setActiveScenario(card);
     setTurns([
       {
@@ -3188,6 +3214,12 @@ export function AssistantChat({
                         podlozhkaApi={podlozhkaApi}
                       />
                     ) : null}
+                    {yappingFunnelTurns[turn.id] ? (
+                      <OkiYappingFlow
+                        lang={lang === "en" ? "en" : "ru"}
+                        onOpenSubscription={() => openLockedSubscriptionInChat("Яппинг", "basic", "Яппинг")}
+                      />
+                    ) : null}
                     {podlozhka[turn.id] ? (
                       <OkiPodlozhkaFlow
                         video={podlozhka[turn.id]!.video}
@@ -3338,7 +3370,7 @@ export function AssistantChat({
                     </button>
                   </>
                 )}
-                {turn.answer && lastTurn?.id === turn.id && !nextBusy && recoverySubOpenTurnId !== turn.id && !activeScenario && !isScenarioTurn(turn) && !podlozhka[turn.id] && !overlayFunnelTurns[turn.id] && !(turn.answer.kind === "text" && turn.answer.cta === "connect_account") && (
+                {turn.answer && lastTurn?.id === turn.id && !nextBusy && recoverySubOpenTurnId !== turn.id && !activeScenario && !isScenarioTurn(turn) && !podlozhka[turn.id] && !overlayFunnelTurns[turn.id] && !yappingFunnelTurns[turn.id] && !(turn.answer.kind === "text" && turn.answer.cta === "connect_account") && (
                   <OkiNextStepChips
                     chips={chipsFor(turn.user, lastAnswerText, false, {
                       kind: turn.answer.kind,
