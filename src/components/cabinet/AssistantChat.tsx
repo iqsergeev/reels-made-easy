@@ -2699,14 +2699,12 @@ export function AssistantChat({
               aria-labelledby="assistant-focused-start-title"
               data-testid="assistant-focused-start"
               className={cn(
-                "relative isolate mx-auto flex w-full min-w-0 max-w-[740px] flex-col items-center px-4 text-center sm:px-6",
+                "relative isolate mx-auto flex w-full min-w-0 max-w-[1200px] flex-col items-stretch px-4 text-left sm:px-6 lg:px-8",
                 // Телефон: сверху ряд под плашку аккаунта и воздух (~72px), чтобы она не ложилась на «Чат с OKI».
                 capabilitiesOpen ? "gap-3 pb-0 pt-[calc(env(safe-area-inset-top,0px)+4.5rem)] lg:pt-4" : "gap-3.5 pb-0 pt-[calc(env(safe-area-inset-top,0px)+4.5rem)] lg:pt-4",
               )}
               style={okiVoiceOpen ? { paddingTop: "max(2rem, var(--oki-bar-space, 0px))" } : undefined}
             >
-              {/* Мягкий монохромный свет сверху за приветствием и полем ввода: только фон, касания не ловит. */}
-              <div aria-hidden="true" data-testid="assistant-start-glow" className="oki-start-glow pointer-events-none absolute inset-x-0 top-0 -z-10" />
               {/* Видимое приветствие убрано по просьбе владельца: заголовок остаётся только для скринридеров. */}
               <h1 ref={startTitleRef} id="assistant-focused-start-title" className="sr-only">
                 {S.focusedGreeting}
@@ -2716,7 +2714,7 @@ export function AssistantChat({
                 data-testid="assistant-composer"
                 data-dock="center"
                 className={cn(
-                  "oki-start-card w-full max-w-[688px] rounded-[26px] border border-zinc-200/90 bg-white p-3 pb-2.5 text-left shadow-[0_12px_32px_rgba(15,23,42,0.08)] dark:border-white/[0.18] dark:bg-[rgba(24,24,27,0.96)] dark:shadow-[0_12px_30px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.07)] motion-reduce:transition-none",
+                  "oki-start-card w-full rounded-[26px] border border-zinc-200/90 bg-white p-3 pb-2.5 text-left shadow-[0_12px_32px_rgba(15,23,42,0.08)] dark:border-white/[0.18] dark:bg-[rgba(24,24,27,0.96)] dark:shadow-[0_12px_30px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.07)] motion-reduce:transition-none",
                   // Карточка уезжает вместе с лентой и гаснет, только когда целиком ушла за верхний край (тогда чат уже внизу).
                   startDockBottom && "pointer-events-none opacity-0",
                 )}
@@ -2748,7 +2746,7 @@ export function AssistantChat({
                 tier={okiTier}
                 lang={lang === "en" ? "en" : "ru"}
                 disabled={analysisBusy}
-                className="w-full pt-5"
+                className="w-full pt-6 sm:pt-8"
               />
               {capabilitiesOpen && (
                 <div
@@ -2781,7 +2779,7 @@ export function AssistantChat({
             </section>
           )}
           {focusedStart && (
-            <div ref={templatesWrapRef} data-testid="oki-chat-templates-anchor" className="mt-5 sm:mt-6">
+            <div ref={templatesWrapRef} data-testid="oki-chat-templates-anchor" className="mt-8 sm:mt-10">
               <OkiChatTemplates
                 lang={lang === "en" ? "en" : "ru"}
                 tier={okiTier}
@@ -2799,7 +2797,7 @@ export function AssistantChat({
               tabIndex={-1}
               role="region"
               aria-label={lang === "en" ? "OKI reply" : "Ответ OKI"}
-              className="mx-auto w-full min-w-0 max-w-[688px] px-4 pb-6 outline-none sm:px-6"
+              className="mx-auto w-full min-w-0 max-w-[1200px] px-4 pb-6 outline-none sm:px-6 lg:px-8"
             >
               <BotBubble>
                 <div className="space-y-3" data-testid="oki-account-choice">
@@ -3444,7 +3442,7 @@ export function AssistantChat({
           aria-hidden={!startDockBottom}
           inert={!startDockBottom}
           className={cn(
-            "pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center px-3 pb-[max(0.625rem,env(safe-area-inset-bottom,0px))] pt-2 motion-reduce:transition-opacity motion-reduce:duration-150 sm:px-6",
+            "pointer-events-none absolute inset-x-0 bottom-0 z-20 mx-auto flex w-full max-w-[1200px] justify-center px-3 lg:px-8 pb-[max(0.625rem,env(safe-area-inset-bottom,0px))] pt-2 motion-reduce:transition-opacity motion-reduce:duration-150 sm:px-6",
             startDockBottom ? "opacity-100" : "opacity-0",
           )}
         >
@@ -3452,7 +3450,7 @@ export function AssistantChat({
             ref={startBottomPanelRef}
             data-testid="oki-start-bottom-dock-panel"
             className={cn(
-              "oki-start-bottom-shell oki-dock-panel w-full max-w-[688px] rounded-[26px] border border-zinc-200/90 bg-white/95 p-0 text-left shadow-[0_8px_24px_rgba(15,23,42,0.10)] backdrop-blur-md dark:border-white/[0.18] dark:bg-[rgba(24,24,27,0.82)] dark:p-1.5 dark:shadow-[0_12px_30px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.07)] dark:backdrop-blur-xl",
+              "oki-start-bottom-shell oki-dock-panel w-full rounded-[26px] border border-zinc-200/90 bg-white/95 p-0 text-left shadow-[0_8px_24px_rgba(15,23,42,0.10)] backdrop-blur-md dark:border-white/[0.18] dark:bg-[rgba(24,24,27,0.82)] dark:p-1.5 dark:shadow-[0_12px_30px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.07)] dark:backdrop-blur-xl",
               startDockBottom && "pointer-events-auto",
             )}
           >
