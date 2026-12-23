@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.610",
+    date: "2026-12-23",
+    bullets: {
+      ru: ["OKI больше не предлагает бесплатные ролики тем, у кого есть подписка", "В демо OKI честно говорит, что у тебя 100 кредитов на что угодно"],
+      en: ["OKI no longer offers free videos to subscribers", "In demo OKI now says you have 100 credits to spend on anything"],
+    },
+  },
+  {
     version: "1.609",
     date: "2026-12-23",
     bullets: {

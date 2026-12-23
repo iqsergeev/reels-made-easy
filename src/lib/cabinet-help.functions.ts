@@ -55,7 +55,7 @@ async function loadNeuralPaid(userId: string): Promise<boolean> {
 }
 import { resolveOkiReplyLang, type OkiReplyLang } from "./oki-reply-lang";
 import { formatPublicInstagramAudit } from "./oki-public-audit";
-import { analysisBranchText, detectDec20Choice, questionsBranchText } from "./oki-dec20-funnel";
+import { analysisBranchText, detectDec20Choice, okiPlanPromptRule, questionsBranchText } from "./oki-dec20-funnel";
 import {
   hasReelIdeaTopic,
   helpRetryAnswer,
@@ -295,7 +295,10 @@ export async function answerHelp(
     // Справочный шаг не вызывает модель и доступен без подписки и подключённой соцсети.
     // Уже идёт конкретная тема или сценарий: короткое продолжение («И что делать?») отвечает модель по истории, без общих заготовок.
     const followUp = data.context.section === "chat" && isActiveTopicFollowUp(data.question, data.context.history);
-    const start = data.context.section === "chat" && !followUp ? startInChatAnswer(data.question, data.context.chatAccount) : null;
+    const start =
+      data.context.section === "chat" && !followUp && startInChatAnswer(data.question)
+        ? startInChatAnswer(data.question, data.context.chatAccount, await loadNeuralPaid(userId))
+        : null;
     if (start) return { ok: true, intent: "help", answer: start };
     const neuralPaid =
       data.context.section === "chat" && isNeuralVideoQuestion(data.question) ? await loadNeuralPaid(userId) : undefined;
@@ -725,8 +728,10 @@ async function connectedAccountsRule(userId: string, question: string, lang: "ru
     loadConnectedAccounts(userId),
     new Promise<null>((r) => setTimeout(() => r(null), 1500)),
   ]);
-  if (accounts === null) return unknownAccountsPromptRule(lang);
-  return connectedAccountsPromptRule(accounts, lang, isConnectAccountQuestion(question));
+  // Подписка или админ (profiles.subscription_status + флаг админа): модель не должна предлагать демо-офферы.
+  const planRule = okiPlanPromptRule(await loadNeuralPaid(userId), lang);
+  if (accounts === null) return [unknownAccountsPromptRule(lang), planRule].filter(Boolean).join("\n");
+  return [connectedAccountsPromptRule(accounts, lang, isConnectAccountQuestion(question)), planRule].filter(Boolean).join("\n");
 }
 
 async function voiceInstructions(userId: string, accountId?: string | null): Promise<string> {
@@ -801,7 +806,10 @@ export async function streamAnswerHelpVoice(
   userId: string,
   emit: (ev: VoiceHelpEvent) => void,
 ): Promise<void> {
-  const start = data.context.section === "chat" ? startInChatAnswer(data.question, data.context.chatAccount) : null;
+  const start =
+    data.context.section === "chat" && startInChatAnswer(data.question)
+      ? startInChatAnswer(data.question, data.context.chatAccount, await loadNeuralPaid(userId))
+      : null;
   if (start) {
     emit({ type: "sentence", text: start.text });
     emit({ type: "done", ok: true, intent: "help", answer: start });
