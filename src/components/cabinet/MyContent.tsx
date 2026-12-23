@@ -824,7 +824,7 @@ export function MyContent({
   );
 
   return (
-    <div className="mt-6 flex min-h-[calc(100dvh-7rem)] w-full min-w-0 flex-col" data-testid="my-content">
+    <div className="mt-6 flex min-h-[calc(100dvh-7rem)] w-full min-w-0 flex-col max-lg:mt-0" data-testid="my-content">
       <MyContentHeader
         active={showTemplates ? "templates" : showOverlays ? "overlays" : filter}
         templatesPending={templatesPending}
