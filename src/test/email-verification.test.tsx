@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 
 const srv = vi.hoisted(() => ({
   status: "unverified" as "verified" | "unverified" | "unavailable",
@@ -94,34 +94,23 @@ describe("email verification helpers", () => {
 });
 
 describe("Аккаунт: почта", () => {
-  it("shows «Не подтверждена» and «Подтвердить», no self-service email change", async () => {
+  it("shows only the email and support line, no «Не подтверждена» or «Подтвердить»", async () => {
     srv.status = "unverified";
     wrap(<CabinetSettingsSheet open onClose={() => undefined} />);
-    expect(await screen.findByText("Не подтверждена")).toBeInTheDocument();
-    expect(screen.queryByText("Сменить почту")).toBeNull();
-    expect(screen.queryByLabelText("Новая почта")).toBeNull();
-    const support = screen.getByText(/Сменить почту можно через поддержку/);
+    const support = await screen.findByText(/Сменить почту можно через поддержку/);
     expect(support.querySelector("a")).toHaveAttribute("href", "https://t.me/xReels_support_bot");
-    fireEvent.click(screen.getByRole("button", { name: "Подтвердить" }));
-    expect(await screen.findByText(/Отправили письмо на a@b\.c/)).toBeInTheDocument();
-    expect(srv.request).toHaveBeenCalledWith({ data: { origin: window.location.origin } });
-  });
-
-  it("confirms the token from the email link and shows «Подтверждена»", async () => {
-    srv.status = "verified";
-    const token = "A".repeat(43);
-    wrap(<CabinetSettingsSheet open onClose={() => undefined} verifyToken={token} />);
-    expect(await screen.findByText("Подтверждена")).toBeInTheDocument();
-    expect(screen.getByText("Готово - почта подтверждена.")).toBeInTheDocument();
-    expect(srv.confirm).toHaveBeenCalledWith({ data: { token } });
-    expect(screen.queryByRole("button", { name: "Подтвердить" })).toBeNull();
-  });
-
-  it("hides the status block until migration 0024 is applied", async () => {
-    srv.status = "unavailable";
-    wrap(<CabinetSettingsSheet open onClose={() => undefined} />);
     await new Promise((r) => setTimeout(r, 0));
     expect(screen.queryByText("Не подтверждена")).toBeNull();
-    expect(screen.getByText(/Сменить почту можно через поддержку/)).toBeInTheDocument();
+    expect(screen.queryByText("Статус:")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Подтвердить" })).toBeNull();
+    expect(srv.request).not.toHaveBeenCalled();
+  });
+
+  it("still confirms the token from an old email link", async () => {
+    const token = "A".repeat(43);
+    wrap(<CabinetSettingsSheet open onClose={() => undefined} verifyToken={token} />);
+    expect(await screen.findByText("Готово - почта подтверждена.")).toBeInTheDocument();
+    expect(srv.confirm).toHaveBeenCalledWith({ data: { token } });
+    expect(screen.queryByRole("button", { name: "Подтвердить" })).toBeNull();
   });
 });
