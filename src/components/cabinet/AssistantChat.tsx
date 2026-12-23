@@ -2676,7 +2676,7 @@ export function AssistantChat({
         data-testid="assistant-feed"
         className={cn(
           "flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain pb-4",
-          empty ? "px-0 pt-0" : "px-4 pt-[calc(env(safe-area-inset-top,0px)+3.75rem)] lg:pt-[3.75rem]",
+          empty ? "px-0 pt-0" : "px-3 [scrollbar-gutter:stable_both-edges] sm:px-4 pt-[calc(env(safe-area-inset-top,0px)+3.75rem)] lg:pt-[3.75rem]",
           // Пустой чат: стартовый блок занимает ровно высоту окна (cqh), приглашения OKI уходят ниже и не сдвигают его.
           empty && "[container-type:size]",
           // Место под нижнюю плавающую панель чата, чтобы последние шаблоны не прятались под ней.
@@ -2908,9 +2908,11 @@ export function AssistantChat({
               </BotBubble>
             </div>
           )}
+          {/* Немного сообщений - лента прилегает к низу, к полю ввода; при переполнении mt-auto не ломает скролл вверх. */}
+          {!empty && <div aria-hidden="true" className="mt-auto" data-testid="assistant-feed-bottom-spacer" />}
           {/* Active first-run steps stay in the conversation; the empty welcome owns its entry actions. */}
         {!booting && !focusedStart && !guided && lang !== "en" && firstRun && (firstRun.step >= 2 || accounts.length > 0) && !unpack.active && (
-          <div className="mx-auto w-full min-w-0 max-w-[640px] px-4 pt-2">
+          <div className="mx-auto w-full min-w-0 max-w-[600px] pt-2">
             <OkiFirstRun
               step={firstRun.step === 1 && accounts.length > 0 ? 2 : firstRun.step}
               onConnect={() => onOpenSection?.("socials")}
@@ -2926,7 +2928,7 @@ export function AssistantChat({
             />
           </div>
           )}
-          <div className="mx-auto w-full min-w-0 max-w-[640px] space-y-4">
+          <div className="mx-auto w-full min-w-0 max-w-[600px] space-y-4" data-testid="assistant-thread">
             {turns.map((turn) => (
               <div key={turn.id} className="space-y-2" data-testid="assistant-turn">
                 <UserBubble scenario={Boolean(turn.scenarioTitle)}>
