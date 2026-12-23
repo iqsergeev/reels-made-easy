@@ -110,6 +110,13 @@ export function AppUpdateNotice() {
     pending?.abort();
   }, []);
   useEffect(() => { if (!shown) action.current?.abort(); }, [shown]);
+  // Пока плашка видна, плавающая мобильная шапка (меню) опускается под неё (styles.css).
+  useEffect(() => {
+    if (!shown) return;
+    const root = document.documentElement;
+    root.setAttribute("data-app-update", "1");
+    return () => { root.removeAttribute("data-app-update"); };
+  }, [shown]);
   if (!notice || !shown) return null;
 
   const apply = async () => {

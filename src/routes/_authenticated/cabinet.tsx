@@ -3227,10 +3227,10 @@ function CabinetPage() {
                         <PaymentBanner state={payment} email={email} onNext={() => go("start")} />
                       </div>
                       {loaded && screen === "chat" && (
-                        // Часть закреплённой верхней области: сразу под шапкой, без зазора, не прокручивается с сообщениями.
+                        // Часть закреплённой верхней области: на телефоне - ниже ряда «меню + аккаунт», не прокручивается с сообщениями.
                         <TelegramChatStrip
                           ready
-                          className="mx-auto w-full max-w-[640px] shrink-0 px-4 pb-1 pt-1.5"
+                          className="mx-auto w-full max-w-[640px] shrink-0 px-4 pb-1 pt-[calc(env(safe-area-inset-top,0px)+3.25rem)] lg:pt-1.5"
                         />
                       )}
                       {connectPick && (

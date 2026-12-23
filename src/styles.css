@@ -1676,3 +1676,10 @@ html[data-oki-voice-open="true"] [data-testid="cabinet-main"] *::after {
     animation: none;
   }
 }
+
+/* Плашка новой версии на телефоне: плавающая шапка OKI-чата (меню) опускается под неё. */
+@media (max-width: 1023.98px) {
+  html[data-app-update="1"] [data-testid="cabinet-mobile-header"][data-oki-chat="true"] {
+    top: 2.75rem;
+  }
+}
