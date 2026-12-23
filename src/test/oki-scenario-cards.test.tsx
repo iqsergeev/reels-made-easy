@@ -83,6 +83,17 @@ describe("Карточки-сценарии нового чата OKI", () => {
     expect(first.querySelector('[data-testid="oki-scenario-card-title"]')).toHaveTextContent("Видео с подложкой");
     expect(first.querySelector('[data-testid="oki-scenario-card-subtitle"]')).toHaveTextContent("Готовый Reels: фоновое видео, хук и описание");
     expect(first.querySelector('[data-testid="oki-scenario-card-steps"]')).toHaveTextContent("4 шага");
+    // «Яппинг»: без бейджа «4 шага», с красной точкой прямого эфира и новым описанием
+    const yapping = screen.getByTestId("oki-scenario-card-yapping");
+    expect(yapping.querySelector('[data-testid="oki-scenario-card-steps"]')).toBeNull();
+    expect(yapping).not.toHaveTextContent("4 шага");
+    const live = yapping.querySelector('[data-testid="oki-scenario-card-live"]');
+    expect(live).not.toBeNull();
+    expect(live?.querySelector(".bg-red-500")).not.toBeNull();
+    expect(live?.querySelector(".bg-red-500")?.className).toContain("animate-ping");
+    expect(yapping.querySelector('[data-testid="oki-scenario-card-subtitle"]')).toHaveTextContent(
+      "Ежедневные разговорные сценарии. Простой онлайн суфлер.",
+    );
     expect(screen.queryByTestId("oki-scenario-card-hooks-30")).not.toBeInTheDocument();
     expect(screen.getByTestId("oki-scenario-heading")).toHaveTextContent("Возможности xReels");
     expect(screen.queryByTestId("oki-scenario-categories")).not.toBeInTheDocument();
