@@ -214,11 +214,11 @@ describe("проверка кредитов до модели и списани�
     expect(bank.rows[0]!.cost_rub).toBeCloseTo(0.4875, 6);
   });
 
-  it("дорогой ответ стоит больше 1 кредита (округление вверх)", async () => {
+  it("длинный ответ всё равно стоит ровно 1 кредит", async () => {
     provider.usage = { promptTokens: 20000, completionTokens: 1000 };
     const res = await answerHelp({ question: "расскажи подробно про медиаплан?", context: ctx }, "u1");
-    // (20000×1.25 + 1000×2.5)/1e6 × 100 × 2 = 5.5 ₽ -> 6 кредитов
-    expect(res.ok && res.answer.billing).toMatchObject({ credits: 6, balance: 4 });
+    expect(res.ok && res.answer.billing).toMatchObject({ credits: 1, balance: 9 });
+    expect(bank.rows[0]!.prompt_tokens).toBe(20000);
   });
 
   it("админ: кредиты списываются наравне со всеми", async () => {
