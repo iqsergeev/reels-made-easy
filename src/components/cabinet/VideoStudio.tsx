@@ -441,8 +441,6 @@ export function VideoStudio({
             ? c.needSubscription
             : res.error === "insufficient_credits"
               ? c.insufficientCredits
-              : res.error === "limit"
-                ? c.dailyLimit
               : res.error === "save" || res.error === "refs"
                 ? c.error
                 : c.unavailable;

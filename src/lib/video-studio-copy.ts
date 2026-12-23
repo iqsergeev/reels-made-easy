@@ -65,7 +65,6 @@ export const videoStudioRu = {
   download: "Скачать",
   needSubscription: "Генерация видео доступна с подпиской",
   insufficientCredits: "Недостаточно кредитов для генерации. Открой раздел «Подписка», чтобы пополнить баланс.",
-  dailyLimit: "На сегодня лимит генераций исчерпан - попробуй завтра",
   unavailable: "Генерация сейчас недоступна, попробуй позже",
   error: "Что-то пошло не так, попробуй ещё раз",
   examples: [
@@ -132,7 +131,6 @@ export const videoStudioEn: VideoStudioCopy = {
   download: "Download",
   needSubscription: "Video generation needs a subscription",
   insufficientCredits: "Not enough credits for this generation. Open «Subscription» to top up your balance.",
-  dailyLimit: "Daily generation limit reached - try tomorrow",
   unavailable: "Generation is unavailable right now, try later",
   error: "Something went wrong, try again",
   examples: ["Morning cafe, steam over a cup, slow camera push-in, 9:16", "A cat watching snow through a window, 6 seconds", "An expert walks through an office smiling at the camera, vertical"],

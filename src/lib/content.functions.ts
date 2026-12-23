@@ -2,7 +2,7 @@
  * «Мой контент» (1.367, реальная генерация с 1.400): список генераций, новая генерация и «Скрыть».
  * Таблица public.generated_content (миграции 0080, 0085): пользователь читает свои строки по RLS,
  * пишет только сервер. Нет таблицы (миграция ещё не применена) - отдаём пустой список.
- * Генерация: подписка (или админ) и не больше GENERATION_DAILY_CAP в сутки - проверка на сервере.
+ * Генерация: подписка (или админ), ограничение только кредитами - проверка на сервере.
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -313,13 +313,6 @@ export const createGeneration = createServerFn({ method: "POST" })
     const block = await gen.checkGenerationAccess(context.userId);
     if (block) return { ok: false as const, error: block };
     const want = model.group === "image" ? Math.min(4, Math.max(1, Number(data.params["count"]) || 1)) : 1;
-    let used: number;
-    try {
-      used = await gen.countGenerationsToday(context.userId);
-    } catch {
-      return { ok: false as const, error: "save" as const };
-    }
-    if (!gen.capAllows(used, want)) return { ok: false as const, error: "limit" as const, cap: gen.GENERATION_DAILY_CAP };
 
     // Референсы: params.ref_<слот> = storage://... или подписанная ссылка на свою готовую картинку/видео (строка или массив).
     const refs: KieRefs = {};

@@ -791,8 +791,6 @@ export function ContentGenerationPanel({
               ? c.needSubscription
               : res.error === "insufficient_credits"
                 ? c.insufficientCredits
-                : res.error === "limit"
-                  ? c.dailyLimit
                   : res.error === "prompt_too_long"
                     ? c.promptTooLong((res as { maxChars?: number }).maxChars ?? promptMax)
                     : res.error === "refs"

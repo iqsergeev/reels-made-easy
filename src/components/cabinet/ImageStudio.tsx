@@ -747,8 +747,6 @@ export function ImageStudio({
             ? c.needSubscription
             : res.error === "insufficient_credits"
               ? c.insufficientCredits
-              : res.error === "limit"
-                ? c.dailyLimit
               : res.error === "unavailable" || res.error === "not_configured" || res.error === "busy" || res.error === "later"
                 ? c.unavailable
                 : c.error;

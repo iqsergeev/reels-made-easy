@@ -11,8 +11,6 @@ function deps(over: Partial<BgJobDeps> = {}): BgJobDeps & { created: unknown[] }
   return {
     created,
     access: async () => null,
-    countToday: async () => 0,
-    cap: 10,
     buildTask: (prompt) => ({ ok: true, body: { model: "nano-banana-2-lite", input: { prompt, aspect_ratio: "4:5" } } }),
     createTask: async (body) => {
       created.push(body);
@@ -29,10 +27,10 @@ describe("фоны от нейросети для карусели (1.443)", () 
     expect(await startBackgroundJobs({ userId: "u", carouselId: "c", doc }, d)).toEqual({ ok: false, error: "subscription" });
     expect(d.created).toHaveLength(0);
   });
-  it("не хватает дневного лимита на все слайды - ничего не запускает", async () => {
-    const d = deps({ countToday: async () => 7 });
-    expect(await startBackgroundJobs({ userId: "u", carouselId: "c", doc }, d)).toMatchObject({ ok: false, error: "limit", cap: 10 });
-    expect(d.created).toHaveLength(0);
+  it("суточного потолка нет - запускает все слайды", async () => {
+    const d = deps({});
+    expect((await startBackgroundJobs({ userId: "u", carouselId: "c", doc }, d)).ok).toBe(true);
+    expect(d.created).toHaveLength(5);
   });
   it("по задаче на слайд, 4:5, самая дешёвая модель, id строк по порядку", async () => {
     const d = deps();

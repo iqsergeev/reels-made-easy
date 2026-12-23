@@ -115,13 +115,6 @@ export async function startExpertVideo(opts: {
   const script = cleanExpertScript(opts.script);
   if (script.length < 20 || script.length > EXPERT_SCRIPT_MAX) return { ok: false, error: "script" };
 
-  let used: number;
-  try {
-    used = await gen.countGenerationsToday(opts.userId);
-  } catch {
-    return { ok: false, error: "save" };
-  }
-  if (!gen.capAllows(used, 1)) return { ok: false, error: "limit", cap: gen.GENERATION_DAILY_CAP };
 
   const photoUrl = await gen.resolveRefUrl(opts.photoRef, opts.userId);
   if (!photoUrl) return { ok: false, error: "photo" };

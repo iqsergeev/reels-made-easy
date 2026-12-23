@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.609",
+    date: "2026-12-23",
+    bullets: {
+      ru: [
+        "Убрали суточный лимит в 10 генераций - теперь генерируешь сколько хочешь, пока хватает кредитов",
+        "В демо-доступе у тебя 100 кредитов - трать их на любые генерации",
+      ],
+      en: [
+        "No more daily cap of 10 generations - generate as much as your credits allow",
+        "Demo access gives you 100 credits to spend on any generations",
+      ],
+    },
+  },
+  {
     version: "1.608",
     date: "2026-12-23",
     bullets: {
