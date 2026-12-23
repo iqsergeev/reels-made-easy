@@ -1241,6 +1241,7 @@ export function OkiPodlozhkaFlow({
 
   return (
     <div className="min-w-0 space-y-3 pl-10" data-testid="oki-podlozhka" data-stage={stage} data-project={draft?.id ?? ""}>
+      {!draft && (
       <div
         className="flex w-full min-w-0 max-w-sm items-center gap-3 rounded-2xl bg-muted p-2.5"
         data-testid="oki-podlozhka-video"
@@ -1256,11 +1257,10 @@ export function OkiPodlozhkaFlow({
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{activeVideo.name}</span>
           <span className="block text-xs text-muted-foreground">
-            {draft ? "Подложка готова - можно собирать ролик" : error ? "Подложка не сохранилась" : "Сохраняю подложку..."}
+            {error ? "Подложка не сохранилась" : "Сохраняю подложку..."}
           </span>
         </span>
-        {draft && <Check className="size-4 shrink-0" aria-hidden="true" />}
-        {!draft && error && (
+        {error && (
           <button
             type="button"
             onClick={() => { setError(""); setStartNonce((n) => n + 1); }}
@@ -1271,6 +1271,7 @@ export function OkiPodlozhkaFlow({
           </button>
         )}
       </div>
+      )}
 
       {videoList.length > 1 && (
         <div
