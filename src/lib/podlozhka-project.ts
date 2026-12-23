@@ -1,3 +1,4 @@
+import { scenarioScreenParagraphs } from "./scenario-samples";
 /**
  * «Подложка» (этап 1): один проект на два входа - раздел «Цех» и чат с OKI.
  * Проект = заготовка workshop_drafts (0054): подложка + тип хука (reel_style simple/scenario)
@@ -86,11 +87,7 @@ export function previewParagraphs(text: string, mode: HookMode): string[] {
   const clean = text.replace(/\r\n?/g, "\n").trim();
   if (!clean) return [];
   if (mode === "simple") return [clean.replace(/\s+/g, " ")];
-  return clean
-    .split(/\n\s*\n/)
-    .map((p) => p.replace(/\s+/g, " ").trim())
-    .filter(Boolean)
-    .slice(0, 3);
+  return scenarioScreenParagraphs(clean, 3);
 }
 
 /** Пример текста для превью, пока своих вариантов ещё нет. */
