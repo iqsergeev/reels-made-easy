@@ -17,6 +17,54 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.594",
+    date: "2026-12-23",
+    bullets: {
+      ru: [
+        "После входа по коду сразу открывается чат OKI",
+        "На старте OKI остались главные сценарии «Видео с подложкой» и «Яппинг» под заголовком «Возможности xReels», лишние блоки убраны, а на телефоне кнопка меню и плашка Telegram стоят на одной линии",
+        "В телесуфлёре бегущий текст поднят в самый верх, ближе к фронтальной камере",
+      ],
+      en: [
+        "After signing in with a code, OKI chat opens right away",
+        "The OKI start screen keeps the main scenarios Video with backdrop and Yapping under the xReels features heading, extra blocks are removed, and on mobile the menu button and the Telegram strip sit on one line",
+        "In the teleprompter, the scrolling text is moved to the very top, closer to the front camera",
+      ],
+    },
+  },
+  {
+    version: "1.593",
+    date: "2026-12-22",
+    bullets: {
+      ru: [
+        "В телесуфлёре снова работает запись видео с камеры и микрофона, а в яппинге появился пресет «Создатель платформы»",
+        "В «Моём контенте» появились склейка роликов с автоматическими субтитрами, витрина шаблонов сообщества с «Ремиксом» прямо в поле ввода, пакеты дополнительных кредитов и ускоренная загрузка видео",
+        "В OKI обновили пошаговый сценарий «Видео с подложкой», а плашка «Вышла новая версия xReels» теперь замечает каждую новую сборку",
+      ],
+      en: [
+        "The teleprompter can record video with camera and microphone again, and Yapping got the Platform creator preset",
+        "My content got video stitching with automatic subtitles, a community template showcase with Remix right in the input field, extra credit packs and faster video loading",
+        "OKI got an updated step-by-step Video with backdrop scenario, and the A new xReels version is out notice now detects every new build",
+      ],
+    },
+  },
+  {
+    version: "1.592",
+    date: "2026-12-21",
+    bullets: {
+      ru: [
+        "Все действия и сценарии OKI теперь проходят прямо в чате, без переходов в другие разделы",
+        "У готового видео в чате OKI появились плеер, «Скачать» и «Копировать ссылку», а под ответами - кнопка «Скопировать текст»",
+        "Если ты уже вошёл, с главной страницы сразу открывается чат OKI",
+      ],
+      en: [
+        "All OKI actions and scenarios now happen right in the chat, without going to other sections",
+        "Finished videos in OKI chat got a player, Download and Copy link, and answers got a Copy text button",
+        "If you are already signed in, the home page takes you straight to OKI chat",
+      ],
+    },
+  },
+  {
     version: "1.591",
     date: "2026-12-20",
     bullets: {
