@@ -127,6 +127,9 @@ export const confirmOverlayUpload = createServerFn({ method: "POST" })
     if (typeof data.duration === "number" && Number.isFinite(data.duration) && data.duration > 0) {
       patch["duration"] = Math.round(data.duration * 100) / 100;
     }
+    // Новая подложка сразу попадает в запас автопилота - счётчик «Подложек осталось» видит её.
+    const { syncOverlaysToAutopilot } = await import("./overlay-autopilot-sync.server");
+    await syncOverlaysToAutopilot(userId, [data.overlayId]);
     if (Object.keys(patch).length === 0) {
       return { ok: true, overlay: await signOverlayItem(db, existing as UserOverlayRow) };
     }

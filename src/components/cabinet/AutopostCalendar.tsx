@@ -173,6 +173,8 @@ export function AutopostCalendar({
   /** Музыка из каталога Instagram в окне «Опубликовать». */
   music?: InstagramMusicApi;
   autopilot?: (AutopilotPanelState & {
+    /** Тот же переключатель, что в AutopilotSheet (кнопка «Выключить автопилот» на плашке). */
+    onToggle?: ((enabled: boolean) => void) | undefined;
     onOpen: () => void;
   }) | undefined;
   /** Кнопка «Автопилот» в шапке «Медиаплана» открывает панель автопилота. Нет панели (не читается состояние) - показываем причину. */
@@ -478,6 +480,7 @@ export function AutopostCalendar({
             pickTab("ready");
           }}
           onBackingsUploaded={(items) => onBackingsUploaded?.(items.length)}
+          onDisableAutopilot={autopilot.onToggle ? () => autopilot.onToggle?.(false) : undefined}
           onOpenChat={onOpenChat}
           onDismiss={() => setSupplyDismissed(true)}
         />

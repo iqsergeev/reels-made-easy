@@ -1409,6 +1409,7 @@ export const en: CabinetDict = {
     autopilotSupplyBoth:
       "0 clips left and no reels ready for tomorrow - add clips or create content in OKI.",
     autopilotAddBackings: "Add clips",
+    autopilotDisable: "Turn off autopilot",
     autopilotCreateInOki: "Create in OKI",
     autopilotDismissWarning: "Dismiss notice",
     autopilotWaitingLabel: "Publishing autopilot is waiting for a subscription",

@@ -1392,6 +1392,7 @@ export const ru = {
     autopilotSupplyBoth:
       "Подложек 0 и на завтра нет готовых роликов - добавь подложки или собери контент в OKI.",
     autopilotAddBackings: "Добавить подложки",
+    autopilotDisable: "Выключить автопилот",
     autopilotCreateInOki: "Собрать в OKI",
     autopilotDismissWarning: "Скрыть уведомление",
     autopilotWaitingLabel: "Автопилот публикации ждёт подписку",

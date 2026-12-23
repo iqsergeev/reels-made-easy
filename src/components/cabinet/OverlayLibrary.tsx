@@ -14,6 +14,7 @@ import {
   uploadFileWithProgress,
   type OverlayUploadProgress,
 } from "@/lib/overlay-upload-client";
+import { notifyBackingsChanged } from "@/lib/backings-events";
 import { runOverlayUploads } from "@/lib/overlay-upload-runner";
 import { requestOpenPlan } from "@/lib/plan-limit";
 import { cn } from "@/lib/utils";
@@ -112,6 +113,7 @@ export function OverlayLibrary({
         onUploaded: (overlay) => setItems((prev) => [overlay, ...prev]),
       });
       if (res.error) setError(res.error);
+      if (res.uploaded.length > 0) notifyBackingsChanged(res.uploaded.length);
       if (res.limitReached) setLimitReached(true);
       const nextStatus = await apiRef.current.status().catch(() => null);
       if (nextStatus) {
