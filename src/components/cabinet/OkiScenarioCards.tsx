@@ -100,7 +100,7 @@ export function OkiScenarioCards({
               <span className="flex items-start justify-between gap-1.5">
                 <span
                   className={cn(
-                    "min-w-0 text-[13px] font-semibold leading-snug",
+                    "min-w-0 break-words text-[13px] font-semibold leading-snug",
                     locked ? "text-foreground/85" : "text-foreground",
                   )}
                   data-testid="oki-scenario-card-title"
@@ -132,7 +132,7 @@ export function OkiScenarioCards({
                 )}
               </span>
               <span
-                className="line-clamp-2 text-[11.5px] leading-[1.35] text-muted-foreground"
+                className="whitespace-normal break-words text-[11.5px] leading-[1.35] text-muted-foreground"
                 data-testid="oki-scenario-card-subtitle"
               >
                 {card.subtitle}
