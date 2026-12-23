@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.615",
+    date: "2026-12-23",
+    bullets: {
+      ru: ["Заголовки разделов в одном стиле, кнопка автопилота рядом с заголовком «Медиаплана»"],
+      en: ["Section headers share one style, the autopilot button sits next to the «Mediaplan» title"],
+    },
+  },
+  {
     version: "1.614",
     date: "2026-12-23",
     bullets: {

@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/cabinet/PageHeader";
 import { Eye, KeyRound, MessageCircle } from "lucide-react";
 import { useT } from "@/lib/cabinet-i18n";
 
@@ -66,10 +67,7 @@ export function StatsPreview() {
   return (
     <div className="w-full min-w-0 max-w-[960px]" data-testid="stats-preview-example">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-[32px] leading-tight">{s.title}</h1>
-          <p className="mt-1 text-[15px] text-muted-foreground">{s.lead}</p>
-        </div>
+        <PageHeader className="sm:w-auto sm:flex-1" title={s.title} lead={s.lead} />
         <div className="flex w-full min-w-0 max-w-full flex-wrap gap-1 rounded-full border border-border bg-card p-1 sm:w-auto">
           {[7, 30, 90].map((p) => (
             <span

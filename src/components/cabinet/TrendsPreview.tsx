@@ -1,5 +1,6 @@
+import { PageHeader } from "@/components/cabinet/PageHeader";
 import { useState, type ReactNode } from "react";
-import { Eye, Flame, Heart, TrendingUp } from "lucide-react";
+import { Eye, Flame, Heart } from "lucide-react";
 import { useT } from "@/lib/cabinet-i18n";
 import { cn } from "@/lib/utils";
 
@@ -243,13 +244,7 @@ export function TrendsPreview() {
       className="w-full min-w-0 max-w-[960px]"
       data-testid="trends-section"
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <TrendingUp className="size-6 shrink-0" aria-hidden="true" />
-        <h1 id="trends-title" className="min-w-0 text-[32px] leading-tight max-lg:text-[22px]">
-          {c.title}
-        </h1>
-      </div>
-      <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{c.lead}</p>
+      <PageHeader id="trends-title" title={c.title} lead={c.lead} />
       <p
         className="mt-3 inline-flex max-w-full rounded-xl border border-dashed border-border px-3 py-1.5 text-[13px] text-muted-foreground"
         data-testid="trends-example-note"

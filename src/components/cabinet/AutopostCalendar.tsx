@@ -1,3 +1,5 @@
+import type React from "react";
+import { PageHeader } from "@/components/cabinet/PageHeader";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ContentFilter } from "@/lib/content-models";
 import { ChevronLeft } from "lucide-react";
@@ -77,6 +79,7 @@ export function AutopostCalendar({
   onOpenStats,
   onCreate,
   onOpenChat,
+  headerRight,
   onAddReels,
   now,
   slots = DEFAULT_SLOT_TIMES,
@@ -136,6 +139,8 @@ export function AutopostCalendar({
   onCreate: () => void;
   /** «Мой контент»: баннер «Промпт может написать OKI» ведёт в «Чат». */
   onOpenChat?: () => void;
+  /** Слот справа на линии заголовка «Медиаплана» (пилюля автопилота). */
+  headerRight?: React.ReactNode;
   /** «Добавить ролики» в пустом дне (сегодня или позже): открыть «Студию». */
   onAddReels?: () => void;
   /** Для скриншотов и тестов; по умолчанию текущий момент. */
@@ -546,10 +551,8 @@ export function AutopostCalendar({
       {/* «Медиаплан» и «Мой контент» (бывшая «Библиотека», 1.367) - отдельные пункты меню. У «Моего контента»
           свой заголовок и вкладки; вышедшие ролики - во вкладке «Видео», старый адрес архива открывает её с фильтром «Вышли». */}
       {tab === "calendar" && (
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <PageHeader title={t.mediaplan.title} lead={t.mediaplan.lead} right={headerRight}>
         <div className="min-w-0">
-          <h1 className="text-[32px] leading-tight">{t.mediaplan.title}</h1>
-          <p className="mt-0.5 text-[14px] text-muted-foreground">{t.mediaplan.lead}</p>
           {/* Аккаунты - только в «Медиаплане»: управление автопилотом открывается по верхней плашке. */}
           {accounts.length ? (
             <AccountHandleList accounts={accounts} />
@@ -557,7 +560,7 @@ export function AutopostCalendar({
             <AccountHandleList accounts={[{ platform: "instagram", username }]} />
           ) : null}
         </div>
-      </div>
+      </PageHeader>
       )}
 
       {tab === "calendar" && autopilot && autopilotWarning && autopilotSupply && !supplyDismissed && (

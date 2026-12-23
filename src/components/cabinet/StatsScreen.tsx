@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/cabinet/PageHeader";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowDownRight,
@@ -87,10 +88,7 @@ export function StatsScreen({
   return (
     <div className="w-full min-w-0 max-w-[960px]" data-testid="stats-screen">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-[32px] leading-tight">{t.stats.title}</h1>
-          <p className="mt-1 text-[15px] text-muted-foreground">{t.stats.lead}</p>
-        </div>
+        <PageHeader className="sm:w-auto sm:flex-1" title={t.stats.title} lead={t.stats.lead} />
         <div
           role="tablist"
           aria-label={t.stats.periodAria}
