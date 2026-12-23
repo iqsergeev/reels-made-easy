@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.608",
+    date: "2026-12-23",
+    bullets: {
+      ru: ["Кредиты за ответы OKI, Яппинг и генерации теперь списываются у всех аккаунтов одинаково, без исключений"],
+      en: ["Credits for OKI replies, Yapping and generations are now charged equally for every account"],
+    },
+  },
+  {
     version: "1.607",
     date: "2026-12-23",
     bullets: {

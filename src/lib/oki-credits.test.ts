@@ -167,11 +167,11 @@ describe("проверка кредитов до модели и списани�
     expect(bank.rows).toEqual([]);
   });
 
-  it("0 кредитов - отказ, админ проходит всегда", async () => {
+  it("0 кредитов - отказ, и у админа тоже", async () => {
     bank.balance = 0;
     expect(await okiCreditsGate("u1")).toMatchObject({ ok: false, reason: "no_credits", balance: 0, info: { credits: 0, balance: 0, plan: "paid", allowance: 2500, periodEnd: PERIOD_END } });
     bank.admin = true;
-    expect((await okiCreditsGate("u1")).ok).toBe(true);
+    expect(await okiCreditsGate("u1")).toMatchObject({ ok: false, reason: "no_credits" });
   });
 
   it("чат при 0 кредитов: модель не зовём, дневной счётчик не трогаем, карточка «Кредиты закончились»", async () => {
@@ -221,14 +221,13 @@ describe("проверка кредитов до модели и списани�
     expect(res.ok && res.answer.billing).toMatchObject({ credits: 6, balance: 4 });
   });
 
-  it("админ: кредиты не списываются, журнал с 0 и пометкой admin", async () => {
+  it("админ: кредиты списываются наравне со всеми", async () => {
     bank.admin = true;
-    bank.balance = 0;
     const res = await answerHelp({ question: "как загрузить подложки?", context: ctx }, "u1");
     expect(res.ok).toBe(true);
-    expect(bank.debits).toEqual([]);
-    expect(res.ok && res.answer.billing).toEqual({ credits: 0, balance: 0, admin: true, plan: "admin", allowance: 2500, periodEnd: PERIOD_END });
-    expect(bank.rows[0]).toMatchObject({ credits_charged: 0, note: "admin" });
+    expect(bank.debits).toEqual([{ amount: 1, reason: "oki_chat" }]);
+    expect(res.ok && res.answer.billing).toEqual({ credits: 1, balance: 9, plan: "paid", allowance: 2500, periodEnd: PERIOD_END });
+    expect(bank.rows[0]).toMatchObject({ credits_charged: 1, balance_after: 9 });
   });
 
   it("ответ без модели (приветствие без ИИ, вопрос о создателе) - бесплатно", async () => {
@@ -334,7 +333,7 @@ describe("сокращённый системный промпт OKI", () => {
 });
 
 describe("MCP generate_hooks: подписка и кредиты", () => {
-  it("без подписки и без кредитов - отказ, админ проходит", async () => {
+  it("без подписки и без кредитов - отказ; админу подписка не нужна, но кредиты проверяются", async () => {
     const deps = (paid: boolean, credits: boolean, admin = false) => ({
       isAdmin: async () => admin,
       isPaid: async () => paid,
@@ -343,7 +342,8 @@ describe("MCP generate_hooks: подписка и кредиты", () => {
     expect(await mcpHooksAccess("u1", deps(false, true))).toEqual({ ok: false, text: MCP_HOOKS_NO_SUBSCRIPTION_TEXT });
     expect(await mcpHooksAccess("u1", deps(true, false))).toEqual({ ok: false, text: MCP_HOOKS_NO_CREDITS_TEXT });
     expect(await mcpHooksAccess("u1", deps(true, true))).toEqual({ ok: true, admin: false });
-    expect(await mcpHooksAccess("u1", deps(false, false, true))).toEqual({ ok: true, admin: true });
+    expect(await mcpHooksAccess("u1", deps(false, true, true))).toEqual({ ok: true, admin: true });
+    expect(await mcpHooksAccess("u1", deps(false, false, true))).toEqual({ ok: false, text: MCP_HOOKS_NO_CREDITS_TEXT });
     expect(MCP_HOOKS_NO_CREDITS_TEXT).not.toMatch(/[—–]/);
   });
 

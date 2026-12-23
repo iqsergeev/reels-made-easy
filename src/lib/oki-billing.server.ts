@@ -122,17 +122,17 @@ export type CreditsGate =
   | { ok: false; reason: "no_credits"; balance: number; account: CreditAccount; info: HelpBilling };
 
 /**
- * Хватает ли кредитов на ответ модели. Админ - всегда да. Остаток не прочитать (сбой базы) -
+ * Хватает ли кредитов на ответ модели. Админ - так же, как все. Остаток не прочитать (сбой базы) -
  * пропускаем: человек не должен остаться без ответа из-за сбоя, списание после ответа попробует снова.
  */
 export async function okiCreditsGate(userId: string): Promise<CreditsGate> {
   const [admin, account] = await Promise.all([deps.isAdmin(userId), deps.account(userId)]);
-  if (admin) return { ok: true, admin: true, balance: account?.balance ?? null, account };
-  if (!account) return { ok: true, admin: false, balance: null, account: null };
+  // Админ проверяется по балансу и платит кредитами как все (решение владельца 2026-12-23).
+  if (!account) return { ok: true, admin, balance: null, account: null };
   if (account.balance < 1) {
     return { ok: false, reason: "no_credits", balance: account.balance, account, info: { credits: 0, balance: account.balance, ...accountInfo(account, false) } };
   }
-  return { ok: true, admin: false, balance: account.balance, account };
+  return { ok: true, admin, balance: account.balance, account };
 }
 
 /** Чистый расчёт: сколько стоит набор вызовов и строки журнала (до списания). */
@@ -200,7 +200,7 @@ export async function chargeAiUsage(p: {
     });
     p.scope?.onLate((call) => {
       const late = priceUsage({ calls: [call], billableKinds: [], rate, markup }).perCall[0]!;
-      void deps.insertLedger([rowFor(late, 0, null, p.admin ? "admin,background" : "background")]).catch(() => undefined);
+      void deps.insertLedger([rowFor(late, 0, null, "background")]).catch(() => undefined);
     });
     if (!priced.perCall.length) return null;
     let info: ChargeInfo | null = null;
@@ -208,11 +208,7 @@ export async function chargeAiUsage(p: {
     let balanceAfter: number | null = null;
     let note: string | null = null;
     if (priced.billable) {
-      if (p.admin) {
-        note = "admin";
-        const acc = p.account ?? (await deps.account(p.userId));
-        info = { credits: 0, balance: acc?.balance ?? null, ...accountInfo(acc, true) };
-      } else {
+      {
         const res = await deps.debit(p.userId, priced.credits, fallbackKind === "mcp_hooks" ? "mcp_hooks" : "oki_chat");
         if (res.ok) {
           charged = priced.credits;
@@ -232,7 +228,7 @@ export async function chargeAiUsage(p: {
     // Списанное - на первой платной строке, остальные вызовы этого ответа - с 0.
     const firstBillable = priced.perCall.findIndex((c) => c.billable);
     const rows = priced.perCall.map((c, i) =>
-      rowFor(c, i === firstBillable ? charged : 0, i === firstBillable ? balanceAfter : null, i === firstBillable || !priced.billable ? note : p.admin ? "admin,included" : "included"),
+      rowFor(c, i === firstBillable ? charged : 0, i === firstBillable ? balanceAfter : null, i === firstBillable || !priced.billable ? note : "included"),
     );
     await deps.insertLedger(rows);
     console.info(

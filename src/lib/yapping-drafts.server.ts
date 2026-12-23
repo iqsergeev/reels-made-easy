@@ -3,7 +3,6 @@ import { callAiModelText } from "./ai-model-call.server";
 import { CREDIT_COSTS } from "./credits";
 import { debitCredits, refundCredits } from "./credits.server";
 import { nicheForPrompt } from "./niche-profile";
-import { loadUserFeatures } from "./user-features";
 import {
   estimateYappingDurationSec,
   normalizeYappingAspectRatio,
@@ -152,15 +151,9 @@ export async function generateOkiYappingScenariosForUser(
   const aspectRatio = normalizeYappingAspectRatio(input.aspectRatio);
   const cost = count * CREDIT_COSTS.okiAnswer;
 
-  let isAdmin = false;
-  try {
-    isAdmin = (await loadUserFeatures(supabaseAdmin, userId)).admin;
-  } catch {
-    isAdmin = false;
-  }
-
+  // Админ платит кредитами наравне со всеми.
   let debited = false;
-  if (!isAdmin) {
+  {
     const debit = await debitCredits(supabaseAdmin, userId, cost, `yapping_scenarios_${count}`);
     if (!debit.ok) {
       return {
