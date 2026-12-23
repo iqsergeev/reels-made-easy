@@ -1,3 +1,4 @@
+import { HELP_ANSWER_TEXT_MAX } from "./chat-help-turns";
 /** Несколько чатов OKI: серверные функции для бокового меню и чата (логика - oki-conversations.server.ts). */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -120,7 +121,7 @@ export const saveOkiPodlozhkaState = createServerFn({ method: "POST" })
       at: z.number().int().positive(),
       user: z.string().trim().min(1).max(500),
       title: z.string().max(200).optional(),
-      answerText: z.string().max(4000).optional(),
+      answerText: z.string().max(HELP_ANSWER_TEXT_MAX).optional(),
       state: z.record(z.string(), z.unknown()),
     }).parse(data),
   )

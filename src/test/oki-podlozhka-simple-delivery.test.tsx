@@ -61,4 +61,16 @@ describe("«Простые» подложки", () => {
   it("подача попадает в промпт хуков", () => {
     expect(buildOverlayHooksPrompt({ request: "x", lang: "ru", delivery: "thought" }).input).toMatch(/жизненная мысль/);
   });
+
+  it("режим «Анекдот» на серьёзную тему («Одиночество») жёстко включает юмор без грусти и драмы", () => {
+    const prompt = buildOverlayHooksPrompt({
+      request: "простой ролик - жизненный анекдот про одиночество",
+      lang: "ru",
+      delivery: "anecdote",
+    });
+    expect(prompt.instructions).toContain("РЕЖИМ ЮМОР / АНЕКДОТ");
+    expect(prompt.instructions).toMatch(/СТРОГО ЗАПРЕЩЕНЫ грусть, драма, тоска, меланхолия/);
+    expect(prompt.input).not.toContain("—");
+    expect(prompt.input).toMatch(/без грусти, драмы и лирики/);
+  });
 });

@@ -46,4 +46,21 @@ describe("chat help turns storage", () => {
     ]);
     expect(collapsed.map((turn) => turn.id)).toEqual(["a", "c", "e"]);
   });
+
+  it("не обрезает длинный ответ OKI (карусель на 10 слайдов > 4000 символов) вместе с финальным CTA", () => {
+    const cta = "Сохрани гайд и напиши в директ слово МАРШРУТ - отправлю чек-лист.";
+    const longCarousel = "Слайд 1-10: ".repeat(500) + "\n\n" + cta;
+    expect(longCarousel.length).toBeGreaterThan(4000);
+    const cleaned = cleanHelpTurn({
+      id: "carousel-10",
+      at: 100,
+      user: "Сделай карусель на 10 слайдов",
+      answer: { kind: "text", text: longCarousel },
+    });
+    expect(cleaned?.answer?.kind).toBe("text");
+    if (cleaned?.answer?.kind === "text") {
+      expect(cleaned.answer.text).toBe(longCarousel);
+      expect(cleaned.answer.text).toContain(cta);
+    }
+  });
 });

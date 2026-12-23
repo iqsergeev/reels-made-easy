@@ -645,6 +645,7 @@ export function formatOverlayStateForPrompt(
       state.selectedHeadline ? "- Selected main headline: " + state.selectedHeadline : "",
       state.extraText ? "- Short extra text: " + state.extraText : "",
       "NEVER ask for the video again if it is already attached. NEVER send the user to another cabinet page.",
+      "If the user asks to redo text, a meme, or a hook, give numbered options and offer: 'Pick a number - I will put this text on your backing video right away'. NEVER switch to 'write a Reels script'.",
     ]
       .filter(Boolean)
       .join("\n");
@@ -656,6 +657,7 @@ export function formatOverlayStateForPrompt(
     state.selectedHeadline ? "- Выбранный основной заголовок: " + state.selectedHeadline : "",
     state.extraText ? "- Короткий дополнительный текст: " + state.extraText : "",
     "НИКОГДА не проси загрузить видео повторно, если оно уже прикреплено. НЕ сбрасывай выбранный заголовок и НЕ отправляй в другие разделы кабинета.",
+    "Если пользователь просит переделать текст, мем или хук - дай пронумерованные варианты и сразу предложи: «Выбери номер - сразу поставлю этот текст на твою подложку». НЕ переводи в «собрать сценарий под Reels».",
   ]
     .filter(Boolean)
     .join("\n");

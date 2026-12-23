@@ -692,7 +692,7 @@ const STREAM_CLASSIFY_MAX_MS = 600_000;
 export function isLongOkiRequest(question: string): boolean {
   const q = question.toLowerCase();
   if (/контент[- ]?план|content[- ]?plan|медиа[- ]?план/.test(q)) return true;
-  const m = q.match(/(\d{2,3})\s*(?:\S+\s+){0,2}?(ролик|видео|рилс|пост|публикац|иде|хук|сценари|карусел|reel|video|post|idea|hook|script)/);
+  const m = q.match(/(\d{2,3})\s*(?:\S+\s+){0,2}?(ролик|видео|рилс|пост|публикац|иде|хук|сценари|карусел|слайд|reel|video|post|idea|hook|script|slide)/);
   return !!m && Number(m[1]) >= 10;
 }
 
