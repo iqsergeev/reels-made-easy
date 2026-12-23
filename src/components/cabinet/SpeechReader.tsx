@@ -468,7 +468,7 @@ export default function SpeechReader({
             autoPlay
             muted
             playsInline
-            className="absolute inset-0 -z-20 size-full -scale-x-100 object-cover opacity-55"
+            className="absolute inset-0 -z-20 size-full -scale-x-100 object-contain opacity-55"
           />
           <div className="pointer-events-none absolute inset-0 -z-10 bg-black/45" aria-hidden="true" />
         </>

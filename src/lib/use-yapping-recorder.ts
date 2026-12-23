@@ -12,6 +12,7 @@ export const YAPPING_RECORDING_MAX_SECONDS = 180;
 /** Лимит непрерывной записи по телесуфлёру за один заход (15 минут). */
 export const YAPPING_CONTINUOUS_MAX_SECONDS = 900;
 
+type WakeLockHandle = { release?: () => Promise<void> };
 type Phase = "idle" | "permission" | "starting" | "recording" | "finishing" | "error";
 type ErrorCode = "unsupported" | "permission" | "notfound" | "failed" | "empty" | "front";
 type Session = {
@@ -24,6 +25,8 @@ type Session = {
   tracksStopped: boolean;
   cleanup?: (() => void) | undefined;
   timer?: ReturnType<typeof setInterval>;
+  stopFallbackTimer?: ReturnType<typeof setTimeout>;
+  wakeLock?: WakeLockHandle | null;
 };
 
 const MIME_TYPES = [
@@ -37,6 +40,8 @@ const MIME_TYPES = [
 const MIME = /^video\/(mp4|webm)(?:;.*)?$/i;
 const PERMISSION_ERRORS = new Set(["NotAllowedError", "SecurityError", "PermissionDeniedError"]);
 const NOT_FOUND_ERRORS = new Set(["NotFoundError", "DevicesNotFoundError"]);
+const CANVAS_FRAME_INTERVAL_MS = 33;
+const STOP_TRACKS_FALLBACK_MS = 3000;
 
 const stopTracks = (stream: MediaStream) => stream.getTracks().forEach((track) => track.stop());
 function stopSessionTracks(session: Session) {
@@ -48,6 +53,35 @@ function stopSessionTracks(session: Session) {
 
 function getErrorName(err: unknown): string {
   return err && typeof err === "object" && "name" in err ? String((err as { name: unknown }).name) : "";
+}
+
+async function resetCameraZoom(videoTrack: MediaStreamTrack | undefined): Promise<void> {
+  if (!videoTrack || typeof videoTrack.getCapabilities !== "function" || typeof videoTrack.applyConstraints !== "function") {
+    return;
+  }
+  try {
+    const caps = videoTrack.getCapabilities() as { zoom?: { min?: number } } | undefined;
+    const minZoom = caps?.zoom?.min;
+    if (typeof minZoom === "number" && Number.isFinite(minZoom) && minZoom >= 1) {
+      await videoTrack.applyConstraints({
+        advanced: [{ zoom: minZoom } as MediaTrackConstraintSet],
+      });
+    }
+  } catch {
+    /* Best effort: some devices advertise zoom without allowing applyConstraints. */
+  }
+}
+
+async function acquireScreenWakeLock(): Promise<WakeLockHandle | null> {
+  try {
+    const nav = navigator as Navigator & {
+      wakeLock?: { request?: (type: "screen") => Promise<WakeLockHandle> };
+    };
+    if (typeof nav.wakeLock?.request !== "function") return null;
+    return await nav.wakeLock.request("screen");
+  } catch {
+    return null;
+  }
 }
 
 async function requestCameraAndMic(aspect: YappingAspectRatio): Promise<MediaStream> {
@@ -93,15 +127,28 @@ async function waitForVideoReady(video: HTMLVideoElement, timeoutMs = 2000): Pro
 }
 
 /**
- * Всегда пишем через canvas строго в выбранном размере (720x1280 для 9:16 или 1280x720 для 16:9) + оригинальный звук.
- * Так итоговый файл гарантированно имеет нужную вертикальную/горизонтальную ориентацию пикселей без багов с
- * горизонтальными веб-камерами и метаданными поворота на мобильных.
+ * Если поток с камеры уже соответствует выбранной ориентации и пропорции (9:16 или 16:9),
+ * пишем его напрямую без промежуточного canvas: это исключает лишний кроп и зависание видео
+ * на мобильных браузерах. Canvas-кроп включаем только когда пропорция/ориентация камеры
+ * не совпадает с выбранным форматом (например, горизонтальная веб-камера при записи 9:16).
  */
 async function prepareRecordingStream(
   captured: MediaStream,
   aspect: YappingAspectRatio,
   isCancelled: () => boolean,
 ): Promise<{ recordStream: MediaStream; cleanup?: () => void }> {
+  const videoTrack = captured.getVideoTracks()[0];
+  const settings = videoTrack?.getSettings?.();
+  const settingsW = typeof settings?.width === "number" ? settings.width : 0;
+  const settingsH = typeof settings?.height === "number" ? settings.height : 0;
+
+  if (settingsW > 0 && settingsH > 0) {
+    const initialCrop = computeYappingCenterCrop(settingsW, settingsH, aspect);
+    if (!initialCrop.needsCrop) {
+      return { recordStream: captured };
+    }
+  }
+
   if (
     typeof document === "undefined" ||
     typeof MediaStream === "undefined" ||
@@ -111,19 +158,16 @@ async function prepareRecordingStream(
     return { recordStream: captured };
   }
 
-  const videoTrack = captured.getVideoTracks()[0];
-  const settings = videoTrack?.getSettings?.();
-  const settingsW = typeof settings?.width === "number" ? settings.width : 0;
-  const settingsH = typeof settings?.height === "number" ? settings.height : 0;
-
   const video = document.createElement("video");
   video.muted = true;
   video.playsInline = true;
   video.autoplay = true;
   video.setAttribute("playsinline", "true");
-  video.style.cssText = "position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;";
+  // Держим <video> внутри видимого viewport с минимальной ненулевой прозрачностью,
+  // чтобы Chrome/Safari не приостанавливали декодирование кадров как у скрытого элемента.
+  video.style.cssText =
+    "position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1;";
   video.srcObject = captured;
-  // Подключаем скрытый <video> к DOM: на Chrome/Safari без DOM элемент часто не декодирует кадры и отдаёт 0x0.
   document.body?.appendChild(video);
 
   const disposeVideo = () => {
@@ -140,6 +184,14 @@ async function prepareRecordingStream(
       return { recordStream: captured };
     }
 
+    let lastW = video.videoWidth || settingsW;
+    let lastH = video.videoHeight || settingsH;
+    let crop = computeYappingCenterCrop(lastW, lastH, aspect);
+    if (lastW > 0 && lastH > 0 && !crop.needsCrop) {
+      disposeVideo();
+      return { recordStream: captured };
+    }
+
     const { width: targetWidth, height: targetHeight } = yappingTargetDimensions(aspect);
     const canvas = document.createElement("canvas");
     canvas.width = targetWidth;
@@ -150,9 +202,6 @@ async function prepareRecordingStream(
       return { recordStream: captured };
     }
 
-    let lastW = video.videoWidth || settingsW;
-    let lastH = video.videoHeight || settingsH;
-    let crop = computeYappingCenterCrop(lastW, lastH, aspect);
     const drawFrame = () => {
       const curW = video.videoWidth || lastW;
       const curH = video.videoHeight || lastH;
@@ -169,19 +218,20 @@ async function prepareRecordingStream(
     drawFrame();
 
     let stopped = false;
-    let rafId = 0;
-    const tick = () => {
+    // Фиксированный таймер 30 fps вместо requestAnimationFrame: не замирает при троттлинге rAF и скролле.
+    const drawInterval = setInterval(() => {
       if (stopped) return;
+      if (video.paused) {
+        void video.play().catch(() => undefined);
+      }
       if (video.readyState >= 2) drawFrame();
-      rafId = requestAnimationFrame(tick);
-    };
-    rafId = requestAnimationFrame(tick);
+    }, CANVAS_FRAME_INTERVAL_MS);
 
     const canvasStream = canvas.captureStream(30);
     const canvasVideoTracks = canvasStream.getVideoTracks();
     if (canvasVideoTracks.length === 0) {
       stopped = true;
-      cancelAnimationFrame(rafId);
+      clearInterval(drawInterval);
       stopTracks(canvasStream);
       disposeVideo();
       return { recordStream: captured };
@@ -191,7 +241,7 @@ async function prepareRecordingStream(
     const cleanup = () => {
       if (stopped) return;
       stopped = true;
-      cancelAnimationFrame(rafId);
+      clearInterval(drawInterval);
       stopTracks(canvasStream);
       disposeVideo();
     };
@@ -246,6 +296,12 @@ export function useYappingRecorder(
 
   const release = useCallback((session: Session) => {
     if (session.timer !== undefined) clearInterval(session.timer);
+    if (session.stopFallbackTimer !== undefined) clearTimeout(session.stopFallbackTimer);
+    if (session.wakeLock) {
+      const lock = session.wakeLock;
+      session.wakeLock = null;
+      void lock.release?.().catch(() => undefined);
+    }
     stopSessionTracks(session);
     if (sessionRef.current === session) sessionRef.current = null;
   }, []);
@@ -263,7 +319,13 @@ export function useYappingRecorder(
     setPhase("finishing");
     try {
       active.recorder.stop();
-      stopSessionTracks(active);
+      // Останавливаем дорожки в обработчике "stop" после сброса буфера рекордера;
+      // таймер-страховка гарантирует освобождение камеры, если браузер не пришлёт "stop".
+      if (sessionRef.current === active && !active.tracksStopped) {
+        active.stopFallbackTimer = setTimeout(() => {
+          if (sessionRef.current === active) stopSessionTracks(active);
+        }, STOP_TRACKS_FALLBACK_MS);
+      }
     } catch {
       release(active);
       setStream(null);
@@ -303,6 +365,11 @@ export function useYappingRecorder(
         setPhase("error");
         return;
       }
+      await resetCameraZoom(videoTrack);
+      if (requestRef.current !== request) {
+        stopTracks(captured);
+        return;
+      }
       const prepared = await prepareRecordingStream(
         captured,
         aspectRef.current,
@@ -324,11 +391,20 @@ export function useYappingRecorder(
         autoSave: false,
         tracksStopped: false,
         cleanup: streamCleanup,
+        wakeLock: null,
       };
       sessionRef.current = session;
       requestRef.current = null;
       setPhase("starting");
       setStream(captured);
+      void acquireScreenWakeLock().then((lock) => {
+        if (!lock) return;
+        if (sessionRef.current === session && !session.tracksStopped) {
+          session.wakeLock = lock;
+        } else {
+          void lock.release?.().catch(() => undefined);
+        }
+      });
       const fail = () => {
         if (sessionRef.current !== session) return;
         release(session);
@@ -370,7 +446,11 @@ export function useYappingRecorder(
         const blob = new Blob(session.chunks, { type: mime.toLowerCase().startsWith("video/mp4") ? "video/mp4" : "video/webm" });
         onCompleteRef.current(blob, session.autoSave && blob.size <= YAPPING_RECORDING_MAX_BYTES);
       });
-      captured.getTracks().forEach((track) => track.addEventListener("ended", () => stop(false), { once: true }));
+      const tracked = new Set<MediaStreamTrack>([
+        ...captured.getTracks(),
+        ...(typeof prepared.recordStream.getTracks === "function" ? prepared.recordStream.getTracks() : []),
+      ]);
+      tracked.forEach((track) => track.addEventListener("ended", () => stop(false), { once: true }));
       try {
         selectedRecorder.start(1000);
       } catch {

@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.636",
+    date: "2026-12-23",
+    bullets: {
+      ru: [
+        "Телесуфлёр в «Яппинге» теперь снимает и показывает естественный угол обзора камеры без лишнего приближения",
+        "Исправили замирание картинки в середине записи - видео идёт плавно и синхронно со звуком до самого конца дубля",
+      ],
+      en: [
+        "The Yapping teleprompter now previews and records with the camera's natural field of view instead of zooming in",
+        "Fixed mid-recording video freezes so video stays smooth and synced with audio through the entire take",
+      ],
+    },
+  },
+  {
     version: "1.635",
     date: "2026-12-23",
     bullets: {
