@@ -2527,7 +2527,7 @@ export function AssistantChat({
               data-testid="assistant-focused-start"
               className={cn(
                 "relative isolate mx-auto flex w-full min-w-0 max-w-[740px] flex-col items-center px-4 text-center sm:px-6",
-                capabilitiesOpen ? "gap-3 pb-5 pt-6 sm:pt-8" : "gap-3.5 pb-6 pt-[max(1.5rem,16svh)] sm:pt-8",
+                capabilitiesOpen ? "gap-3 pb-0 pt-6 sm:pt-8" : "gap-3.5 pb-0 pt-[max(1.5rem,16svh)] sm:pt-8",
               )}
               style={okiVoiceOpen ? { paddingTop: "max(2rem, var(--oki-bar-space, 0px))" } : undefined}
             >
