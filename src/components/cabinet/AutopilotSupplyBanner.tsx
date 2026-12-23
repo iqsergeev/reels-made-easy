@@ -44,6 +44,7 @@ export function AutopilotSupplyBanner({
   onOpenChat,
   onDismiss,
   onBackingsUploaded,
+  onDisableAutopilot,
   uploadApi,
   compact = false,
   className,
@@ -57,6 +58,8 @@ export function AutopilotSupplyBanner({
   onDismiss?: (() => void) | undefined;
   /** Если задан - «Добавить подложки» сразу открывает выбор видео и грузит их прямо из баннера. */
   onBackingsUploaded?: ((items: UserOverlayItem[]) => void) | undefined;
+  /** «Выключить автопилот» - тот же вызов, что и переключатель в AutopilotSheet. */
+  onDisableAutopilot?: (() => Promise<void> | void) | undefined;
   uploadApi?: OverlayUploadRunnerApi | undefined;
   compact?: boolean;
   className?: string;
@@ -68,7 +71,18 @@ export function AutopilotSupplyBanner({
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState<OverlayUploadProgress | null>(null);
   const [uploadError, setUploadError] = useState("");
+  const [disabling, setDisabling] = useState(false);
   const direct = Boolean(onBackingsUploaded);
+
+  const handleDisable = async () => {
+    if (!onDisableAutopilot || disabling) return;
+    setDisabling(true);
+    try {
+      await onDisableAutopilot();
+    } finally {
+      setDisabling(false);
+    }
+  };
 
   const handleAddClick = () => {
     if (uploading) return;
@@ -125,7 +139,7 @@ export function AutopilotSupplyBanner({
             onChange={(e) => void handleFiles(e.target.files)}
           />
         )}
-        {(onAddBackings || onOpenChat || direct) && (
+        {(onAddBackings || onOpenChat || direct || onDisableAutopilot) && (
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {(onAddBackings || direct) && (
               <button
@@ -142,6 +156,19 @@ export function AutopilotSupplyBanner({
                   : uploading
                     ? "Загружаем..."
                     : t.backings.autopilotAddBackings}
+              </button>
+            )}
+            {onDisableAutopilot && (
+              <button
+                type="button"
+                onClick={() => void handleDisable()}
+                disabled={disabling}
+                aria-busy={disabling}
+                data-testid="autopilot-supply-disable"
+                className="inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border bg-[var(--pill)] px-3 text-[12px] font-medium leading-none text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-80"
+              >
+                {disabling && <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />}
+                {disabling ? "Выключаем..." : t.backings.autopilotDisable}
               </button>
             )}
             {onOpenChat && (

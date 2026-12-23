@@ -337,6 +337,9 @@ export async function cabinetStateFor(context: UserScope) {
     const libraryPromise = autopilotColumn
       ? (async () => {
           const { loadAutopilotLibrary } = await import("./gallery-autopilot.server");
+          // Подложки из раздела «Подложки» тоже идут в запас автопилота (копия в user_backings).
+          const { syncOverlaysToAutopilot } = await import("./overlay-autopilot-sync.server");
+          await syncOverlaysToAutopilot(context.userId);
           return loadAutopilotLibrary(db, context.userId);
         })()
       : null;

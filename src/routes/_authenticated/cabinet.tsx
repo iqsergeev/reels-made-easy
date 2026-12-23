@@ -141,6 +141,7 @@ import { StudioTypeTabs } from "@/components/cabinet/StudioTypeTabs";
 import { AutopilotHeaderToggle } from "@/components/cabinet/AutopilotHeaderToggle";
 import { AutopilotSupplyBanner } from "@/components/cabinet/AutopilotSupplyBanner";
 import { evaluateAutopilotSupply } from "@/lib/autopilot-supply";
+import { onBackingsChanged } from "@/lib/backings-events";
 import { SharedBackings, useBackingLibrary } from "@/components/cabinet/SharedBackings";
 import { ReachBuildProgress } from "@/components/cabinet/ReachBuildProgress";
 import { nextReachWaveTotal } from "@/lib/reach-build";
@@ -2377,6 +2378,10 @@ function CabinetPage() {
       })
       .catch(() => undefined);
   };
+  // Подложки загрузили в разделе «Подложки» - сразу пересчитываем запас автопилота.
+  const backingsUploadedRef = useRef(handleAutopilotBackingsUploaded);
+  backingsUploadedRef.current = handleAutopilotBackingsUploaded;
+  useEffect(() => onBackingsChanged((n) => backingsUploadedRef.current(n)), []);
   const openOverlaysFromAutopilot = () => {
     setMyContentOverlays(true);
     setLibraryTab("ready");
@@ -3310,6 +3315,7 @@ function CabinetPage() {
                             tomorrowNeeded={autopilotPanel.tomorrowNeeded}
                             onAddBackings={openOverlaysFromAutopilot}
                             onBackingsUploaded={(items) => handleAutopilotBackingsUploaded(items.length)}
+                            onDisableAutopilot={() => changeAutopilot(false)}
                             onDismiss={() => setAutopilotBannerDismissed(true)}
                           />
                         </div>
