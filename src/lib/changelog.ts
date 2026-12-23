@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.629",
+    date: "2026-12-23",
+    bullets: {
+      ru: [
+        "«Назад» внутри раздела возвращает на предыдущий экран - например, на прошлый день в «Медиаплане» или прошлый шаг в «Модулях»",
+      ],
+      en: [
+        "Back inside a section now returns to the previous screen - for example, the previous day in Media plan or the previous step in Modules",
+      ],
+    },
+  },
+  {
     version: "1.628",
     date: "2026-12-23",
     bullets: {
