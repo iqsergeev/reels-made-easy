@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.621",
+    date: "2026-12-23",
+    bullets: {
+      ru: ["Убрали плашку «Ещё не в плане» с карточек роликов в «Моём контенте»"],
+      en: ["Removed the «Not in the plan yet» badge from video cards in My content"],
+    },
+  },
+  {
     version: "1.620",
     date: "2026-12-23",
     bullets: {

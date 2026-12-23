@@ -101,7 +101,7 @@ describe("«Библиотека»", () => {
     // Вторая строка фильтров статуса и кнопка «Медиаплан» убраны из «Моего контента».
     expect(screen.queryByTestId("library-filters")).toBeNull();
     expect(screen.queryByTestId("library-open-mediaplan")).toBeNull();
-    expect(screen.getAllByText("Ещё не в плане").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Ещё не в плане")).toBeNull();
   });
 
   it("пустой «Мой контент» без плашек «Пока нет подтверждённых роликов» и «Тут пока пусто»", async () => {

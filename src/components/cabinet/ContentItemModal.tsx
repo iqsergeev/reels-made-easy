@@ -168,7 +168,7 @@ export function ContentItemModal({
             ? t.calendar.typeScenario
             : t.calendar.typeRegular;
 
-  const reelStatusOf = (it: CabinetCalendarItem): { text: string; tone: "ready" | "published" | "failed" | "draft" } => {
+  const reelStatusOf = (it: CabinetCalendarItem): { text: string; tone: "ready" | "published" | "failed" | "draft" } | null => {
     const s = planStatus(it, nowMs);
     const day = (iso: string) => formatSlotDay(iso, t.locale);
     if (s === "published") {
@@ -184,7 +184,7 @@ export function ContentItemModal({
     if (s === "planned") {
       return { text: l.statusPlanned(`${day(it.scheduledFor)}, ${formatSlotTime(it.scheduledFor, t.locale)}`), tone: "ready" };
     }
-    if (s === "unplanned") return { text: l.unplanned, tone: "draft" };
+    if (s === "unplanned") return null;
     if (s === "failed") return { text: l.statusFailed, tone: "failed" };
     return { text: l.statusMissed, tone: "failed" };
   };
