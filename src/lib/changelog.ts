@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.612",
+    date: "2026-12-23",
+    bullets: {
+      ru: ["Видео с подложкой: при обрыве связи «Создать видео» повторяет запрос сам и пишет понятную причину", "Хук в сценарном комплекте совпадает с первой плашкой текста на видео", "Пока OKI пишет текст, в карточке видно «Пишу текст...», а описание берёт тему из твоей ниши"],
+      en: ["Video with backing: on a connection drop «Create video» retries by itself and shows a clear reason", "The scenario hook now matches the first on-screen text block", "While OKI writes, the card shows «Writing...», and the caption uses your niche as the topic"],
+    },
+  },
+  {
     version: "1.611",
     date: "2026-12-23",
     bullets: {

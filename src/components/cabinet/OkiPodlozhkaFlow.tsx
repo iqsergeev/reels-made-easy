@@ -38,6 +38,27 @@ import {
 import { generateOverlayPackage, getOverlayUpsellStatus, setOverlayAutopilot } from "@/lib/overlays.functions";
 import type { OverlayUpsellStatus } from "@/lib/overlays.server";
 
+/** Сбой сети/сервера (сайт обновлялся, обрыв связи) - повторяем запрос один раз через паузу. */
+export async function withNetRetry<T>(work: () => Promise<T>, delayMs = 2500): Promise<T> {
+  try {
+    return await work();
+  } catch (err) {
+    console.warn("[OkiPodlozhkaFlow] request failed, retrying once:", err);
+    await new Promise((r) => setTimeout(r, delayMs));
+    return work();
+  }
+}
+
+/** Понятная причина вместо общей фразы: обрыв связи и ошибка проверки данных различаются. */
+export function assembleErrorText(err: unknown, lang: "ru" | "en"): string {
+  const msg = err instanceof Error ? err.message : String(err ?? "");
+  const network = /fetch|network|load failed|failed to|50[234]|timeout|aborted/i.test(msg);
+  if (lang === "en") return network ? "Lost connection to the server. Press «Create video» again." : "Couldn't start the render. Try again.";
+  return network
+    ? "Связь с сервером прервалась - возможно, сайт обновлялся. Нажми «Создать видео» ещё раз."
+    : "Не удалось собрать. Попробуй ещё раз или нажми «Переписать».";
+}
+
 type OpenDraft = (draft: Omit<WorkshopDraftFocus, "accountId">) => void;
 
 /** Подача для «Простых»: по нише, анекдот или простая мысль. */
@@ -872,6 +893,8 @@ export function OkiPodlozhkaFlow({
   // В сценарном режиме пользователь видит и правит scenarioOnScreen (превью 9:16 рендерит именно его).
   // Именно этот текст обязан уйти в сборку - никогда не заглушка stubHookSuggestions.
   const scenarioScreenText = scenarioOnScreen.trim();
+  // Хук в шапке = первая плашка текста, который реально уйдёт в рендер.
+  const scenarioShownHook = scenarioScreenParagraphs(scenarioScreenText, 3)[0] ?? "";
   const activeHeadline = mode === "scenario"
     ? scenarioScreenText
     : customHeadline ?? hooks[picked] ?? hooks[0]!;
@@ -1151,13 +1174,13 @@ export function OkiPodlozhkaFlow({
           : undefined;
       // Один серверный апдейт подтверждает именно показанные хук, режим и описание до очереди.
       // Важно и для простого режима: выбор мог измениться до ответа о создании заготовки.
-      const saved = await apiRef.current.setMode({
+      const saved = await withNetRetry(() => apiRef.current.setMode({
         id: targetDraftId,
         style: targetMode,
         hookText: normalizedScenarioHook,
         ...(targetMode === "simple" ? { extraText: targetExtraText || null } : {}),
         caption: safeCaption,
-      });
+      }));
       if (!saved.ok) {
         if (alive.current) {
           setStage("error");
@@ -1176,11 +1199,11 @@ export function OkiPodlozhkaFlow({
         }
         return;
       }
-      const res = await apiRef.current.build({
+      const res = await withNetRetry(() => apiRef.current.build({
         id: targetDraftId,
         lang: uiLang,
         ...(approvedScenario ? { approvedScenario } : {}),
-      });
+      }));
       if (alive.current) {
         if (res.ok) {
           setProgress((p) => Math.max(p, 60));
@@ -1194,7 +1217,7 @@ export function OkiPodlozhkaFlow({
       console.error("[OkiPodlozhkaFlow] assemble failed:", err);
       if (alive.current) {
         setStage("error");
-        setError(uiLang === "en" ? "Couldn't start the render. Try again." : "Не удалось собрать. Попробуй ещё раз.");
+        setError(assembleErrorText(err, uiLang));
       }
     } finally {
       submitting.current = false;
@@ -1310,14 +1333,14 @@ export function OkiPodlozhkaFlow({
     try {
       const gen = apiRef.current.generateScenarioPackage;
       if (gen) {
-        const res = await gen({ topic: topic || request, variationSeed: nextSeed, lang: lang === "en" ? "en" : "ru" }).catch(() => null);
+        const res = await gen({ topic, variationSeed: nextSeed, lang: lang === "en" ? "en" : "ru" }).catch(() => null);
         if (!alive.current) return;
         if (res?.ok && res.script && res.script.onScreen?.trim()) {
           applyScenario(key, { hook: res.script.hook, onScreen: res.script.onScreen, caption: res.script.caption, seed: nextSeed, edited: true });
           return;
         }
       }
-      const fb = buildFallbackScenarioScript({ topic: topic || request, variationSeed: nextSeed });
+      const fb = buildFallbackScenarioScript({ topic, variationSeed: nextSeed });
       if (alive.current) applyScenario(key, { hook: fb.hook, onScreen: fb.onScreen, caption: fb.caption, seed: nextSeed, edited: false });
     } finally {
       scenarioBusyKeys.current.delete(key);
@@ -1462,11 +1485,13 @@ export function OkiPodlozhkaFlow({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="text-xs font-semibold text-foreground">Сценарный комплект прямо в чате</p>
-              {scenarioHookTitle && (
+              {scenarioBusy && !scenarioScreenText ? (
+                <p className="mt-0.5 text-xs text-muted-foreground" data-testid="oki-scenario-writing">Пишу текст...</p>
+              ) : scenarioShownHook ? (
                 <p className="mt-0.5 truncate text-xs text-muted-foreground" data-testid="oki-scenario-hook-title">
-                  Хук: {scenarioHookTitle}
+                  Хук: {scenarioShownHook}
                 </p>
-              )}
+              ) : null}
             </div>
             <div className="flex items-center gap-1.5">
               <button
