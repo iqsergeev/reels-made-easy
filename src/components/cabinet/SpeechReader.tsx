@@ -12,8 +12,12 @@ import {
   ChevronLeft,
   ChevronRight,
   FlipHorizontal,
+  Maximize2,
+  Minimize2,
+  Minus,
   Pause,
   Play,
+  Plus,
   RotateCcw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,11 +25,11 @@ import { useLockDocumentScroll } from "@/hooks/use-lock-document-scroll";
 import { DEFAULT_YAPPING_ASPECT, type YappingAspectRatio } from "@/lib/yapping-recording";
 import {
   DEFAULT_READING_SPEED,
-  activeCueIndex,
-  advanceSpeechProgress,
   buildSpeechCues,
-  computeCreditsOffset,
-  cueMillis,
+  computeTotalTrackDistance,
+  cueIndexForFraction,
+  fractionForCueIndex,
+  totalSpeechMillis,
 } from "@/lib/teleprompter";
 
 const copy = {
@@ -39,9 +43,16 @@ const copy = {
     next: "Дальше",
     reset: "С начала",
     speed: "Темп, слов в минуту",
+    speedShort: "сл/мин",
     size: "Размер текста",
     cameraPreview: "Предпросмотр с фронтальной камеры",
     mirror: "Зеркало",
+    fullscreen: "На весь экран",
+    exitFullscreen: "Свернуть",
+    smallerText: "Уменьшить текст",
+    largerText: "Увеличить текст",
+    slower: "Медленнее",
+    faster: "Быстрее",
   },
   en: {
     step: "Cue",
@@ -53,11 +64,22 @@ const copy = {
     next: "Next",
     reset: "Restart",
     speed: "Speed, words per minute",
+    speedShort: "wpm",
     size: "Text size",
     cameraPreview: "Front camera preview",
     mirror: "Mirror",
+    fullscreen: "Full screen",
+    exitFullscreen: "Exit full screen",
+    smallerText: "Smaller text",
+    largerText: "Larger text",
+    slower: "Slower",
+    faster: "Faster",
   },
 } as const;
+
+const FULLSCREEN_MIN_TEXT_SIZE = 44;
+const MAX_TEXT_SIZE = 64;
+const MIN_TEXT_SIZE = 18;
 
 export default function SpeechReader({
   script,
@@ -78,27 +100,36 @@ export default function SpeechReader({
   const cues = useMemo(() => buildSpeechCues(script), [script]);
   const length = cues.length;
   const [mirrored, setMirrored] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [wpm, setWpm] = useState(DEFAULT_READING_SPEED);
   const [size, setSize] = useState(28);
+  const [fullscreenSize, setFullscreenSize] = useState(48);
+
+  const effectiveSize = fullscreen ? fullscreenSize : size;
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const current = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const progressBarRef = useRef<HTMLDivElement>(null);
   const cueRefs = useRef<(HTMLParagraphElement | null)[]>([]);
-  const metricsRef = useRef<{ offsets: number[]; heights: number[] }>({ offsets: [], heights: [] });
+  const metricsRef = useRef<{ offsets: number[]; heights: number[]; totalPx: number }>({
+    offsets: [],
+    heights: [],
+    totalPx: 0,
+  });
 
-  const progressRef = useRef(0);
+  /** Позиция прокрутки строго в долях [0..1] от полной длины дорожки - скорость px/с постоянна от начала до конца. */
+  const fractionRef = useRef(0);
   const indexRef = useRef(0);
   const wpmRef = useRef(wpm);
-  const sizeRef = useRef(size);
+  const sizeRef = useRef(effectiveSize);
   const lastFrameRef = useRef<number | null>(null);
   const dragRef = useRef<{ pointerId: number; lastY: number; wasPlaying: boolean } | null>(null);
 
   wpmRef.current = wpm;
-  sizeRef.current = size;
+  sizeRef.current = effectiveSize;
 
   const isRecording = recording?.active;
   const recordingStream = recording?.stream ?? null;
@@ -112,41 +143,39 @@ export default function SpeechReader({
       offsets.push(el ? el.offsetTop : 0);
       heights.push(el ? el.offsetHeight : 0);
     }
-    metricsRef.current = { offsets, heights };
+    const fallbackStep = Math.round(sizeRef.current * 1.45 + 20);
+    const totalPx = computeTotalTrackDistance(offsets, heights, fallbackStep);
+    metricsRef.current = { offsets, heights, totalPx };
   }, [length]);
 
-  const applyVisualPosition = useCallback(
-    (progress: number) => {
-      const fallbackStep = Math.round(sizeRef.current * 1.45 + 20);
-      const offsetPx = computeCreditsOffset(
-        progress,
-        metricsRef.current.offsets,
-        metricsRef.current.heights,
-        fallbackStep,
-      );
-      if (trackRef.current) {
-        trackRef.current.style.transform = `translate3d(0, ${-offsetPx.toFixed(2)}px, 0)`;
-      }
-      if (progressBarRef.current) {
-        const pct = length > 0 ? Math.min(100, Math.max(0, (progress / length) * 100)) : 0;
-        progressBarRef.current.style.width = `${pct.toFixed(2)}%`;
-      }
-    },
-    [length],
-  );
+  const applyVisualPosition = useCallback((fraction: number) => {
+    const clamped = Math.min(1, Math.max(0, fraction));
+    const offsetPx = clamped * metricsRef.current.totalPx;
+    if (trackRef.current) {
+      trackRef.current.style.transform = `translate3d(0, ${-offsetPx.toFixed(2)}px, 0)`;
+    }
+    if (progressBarRef.current) {
+      progressBarRef.current.style.width = `${(clamped * 100).toFixed(2)}%`;
+    }
+  }, []);
 
-  const setProgressImmediate = useCallback(
-    (nextProgress: number) => {
-      const clamped = Math.min(length, Math.max(0, nextProgress));
-      progressRef.current = clamped;
+  const setFractionImmediate = useCallback(
+    (nextFraction: number) => {
+      const clamped = Math.min(1, Math.max(0, nextFraction));
+      fractionRef.current = clamped;
       applyVisualPosition(clamped);
-      const nextIndex = activeCueIndex(clamped, length);
+      const nextIndex = cueIndexForFraction(
+        clamped,
+        cues,
+        metricsRef.current.offsets,
+        metricsRef.current.totalPx,
+      );
       if (nextIndex !== indexRef.current) {
         indexRef.current = nextIndex;
         setIndex(nextIndex);
       }
     },
-    [applyVisualPosition, length],
+    [applyVisualPosition, cues],
   );
 
   const flushProgress = useCallback(
@@ -155,20 +184,26 @@ export default function SpeechReader({
       const dt = Math.min(250, Math.max(0, now - lastFrameRef.current));
       lastFrameRef.current = now;
       if (dt <= 0) return;
-      const next = advanceSpeechProgress(progressRef.current, dt, cues, wpmRef.current);
-      setProgressImmediate(next);
-      if (next >= length) {
+      const totalMs = totalSpeechMillis(cues, wpmRef.current);
+      if (totalMs <= 0) {
+        lastFrameRef.current = null;
+        setPlaying(false);
+        return;
+      }
+      const next = Math.min(1, fractionRef.current + dt / totalMs);
+      setFractionImmediate(next);
+      if (next >= 1) {
         lastFrameRef.current = null;
         setPlaying(false);
       }
     },
-    [cues, length, setProgressImmediate],
+    [cues, setFractionImmediate],
   );
 
   // Reset position when script changes
   useEffect(() => {
     lastFrameRef.current = null;
-    progressRef.current = 0;
+    fractionRef.current = 0;
     indexRef.current = 0;
     setIndex(0);
     setPlaying(false);
@@ -176,57 +211,115 @@ export default function SpeechReader({
     applyVisualPosition(0);
   }, [script, measureCues, applyVisualPosition]);
 
-  // Re-measure cue heights whenever text size, script, or container width changes
+  // Re-measure cue heights whenever text size, fullscreen, or script changes (keeping reading position)
   useLayoutEffect(() => {
     measureCues();
-    applyVisualPosition(progressRef.current);
-  }, [size, script, measureCues, applyVisualPosition]);
+    applyVisualPosition(fractionRef.current);
+  }, [effectiveSize, fullscreen, script, measureCues, applyVisualPosition]);
 
   useEffect(() => {
     const stage = current.current;
     if (!stage || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(() => {
       measureCues();
-      applyVisualPosition(progressRef.current);
+      applyVisualPosition(fractionRef.current);
     });
     ro.observe(stage);
     return () => ro.disconnect();
-  }, [measureCues, applyVisualPosition]);
+  }, [measureCues, applyVisualPosition, fullscreen]);
 
   useEffect(() => {
     if (isRecording === undefined) return;
     if (isRecording) {
       lastFrameRef.current = null;
-      setProgressImmediate(0);
+      setFractionImmediate(0);
     }
     setPlaying(isRecording);
-  }, [isRecording, setProgressImmediate]);
+  }, [isRecording, setFractionImmediate]);
 
   useEffect(() => {
     current.current?.focus();
   }, []);
 
-  // Continuous 60fps upward credits scroll while playing
+  // Выход из полноэкранного режима по Escape и синхронизация с нативным Fullscreen API
+  useEffect(() => {
+    if (!fullscreen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setFullscreen(false);
+      }
+    };
+    const onFsChange = () => {
+      if (typeof document !== "undefined" && !document.fullscreenElement) {
+        /* Пользователь вышел из нативного fullscreen - закрываем оверлей тоже. */
+        setFullscreen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    document.addEventListener("fullscreenchange", onFsChange);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("fullscreenchange", onFsChange);
+    };
+  }, [fullscreen]);
+
+  const enterFullscreen = useCallback(() => {
+    setFullscreenSize((prev) => Math.max(prev, size, FULLSCREEN_MIN_TEXT_SIZE));
+    setFullscreen(true);
+    try {
+      const el = document.documentElement;
+      if (el && typeof el.requestFullscreen === "function" && !document.fullscreenElement) {
+        void el.requestFullscreen().catch(() => undefined);
+      }
+    } catch {
+      /* На iOS Safari и при ограничениях браузера работает CSS-оверлей fixed inset-0. */
+    }
+  }, [size]);
+
+  const exitFullscreen = useCallback(() => {
+    setFullscreen(false);
+    try {
+      if (typeof document !== "undefined" && document.fullscreenElement && typeof document.exitFullscreen === "function") {
+        void document.exitFullscreen().catch(() => undefined);
+      }
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  // Continuous 60fps upward credits scroll at strictly constant speed (px/s = totalPx / totalMs)
   useEffect(() => {
     if (!playing || length === 0) {
       lastFrameRef.current = null;
       return;
     }
-    if (progressRef.current >= length) {
-      setProgressImmediate(0);
+    if (fractionRef.current >= 1) {
+      setFractionImmediate(0);
     }
     measureCues();
-    applyVisualPosition(progressRef.current);
+    applyVisualPosition(fractionRef.current);
     lastFrameRef.current = performance.now();
     let rafId = 0;
     let boundaryTimer: number | null = null;
 
     const scheduleBoundary = () => {
       if (boundaryTimer !== null) window.clearTimeout(boundaryTimer);
-      if (lastFrameRef.current === null || progressRef.current >= length) return;
-      const idx = Math.min(length - 1, Math.floor(progressRef.current));
-      const fracLeft = Math.floor(progressRef.current) + 1 - progressRef.current;
-      const waitMs = Math.max(1, Math.ceil(fracLeft * cueMillis(cues[idx]!, wpmRef.current)));
+      if (lastFrameRef.current === null || fractionRef.current >= 1) return;
+      const totalMs = totalSpeechMillis(cues, wpmRef.current);
+      if (totalMs <= 0) return;
+      const curIdx = cueIndexForFraction(
+        fractionRef.current,
+        cues,
+        metricsRef.current.offsets,
+        metricsRef.current.totalPx,
+      );
+      const nextFrac =
+        curIdx + 1 < length
+          ? fractionForCueIndex(curIdx + 1, cues, metricsRef.current.offsets, metricsRef.current.totalPx)
+          : 1;
+      const deltaFrac = Math.max(1e-4, nextFrac - fractionRef.current);
+      const waitMs = Math.max(1, Math.ceil(deltaFrac * totalMs));
       boundaryTimer = window.setTimeout(() => {
         boundaryTimer = null;
         flushProgress(performance.now());
@@ -248,7 +341,7 @@ export default function SpeechReader({
       if (boundaryTimer !== null) window.clearTimeout(boundaryTimer);
       lastFrameRef.current = null;
     };
-  }, [playing, wpm, cues, length, measureCues, applyVisualPosition, flushProgress, setProgressImmediate]);
+  }, [playing, wpm, cues, length, measureCues, applyVisualPosition, flushProgress, setFractionImmediate]);
 
   useEffect(() => {
     function hide() {
@@ -273,20 +366,20 @@ export default function SpeechReader({
     if (recordingStream) {
       void el.play?.()?.catch?.(() => {});
     }
-  }, [recordingStream]);
+  }, [recordingStream, fullscreen]);
 
   const jump = (to: number) => {
     lastFrameRef.current = null;
     setPlaying(false);
-    setProgressImmediate(Math.min(Math.max(0, length - 1), Math.max(0, to)));
+    const targetIdx = Math.min(Math.max(0, length - 1), Math.max(0, to));
+    const frac = fractionForCueIndex(targetIdx, cues, metricsRef.current.offsets, metricsRef.current.totalPx);
+    setFractionImmediate(frac);
   };
 
   const nudgeByPixels = (deltaPx: number) => {
     if (length === 0) return;
-    const idx = activeCueIndex(progressRef.current, length);
-    const measuredHeight = metricsRef.current.heights[idx] ?? 0;
-    const stepPx = measuredHeight > 0 ? measuredHeight + 20 : Math.round(sizeRef.current * 1.45 + 20);
-    setProgressImmediate(progressRef.current + deltaPx / Math.max(24, stepPx));
+    const totalPx = Math.max(24, metricsRef.current.totalPx);
+    setFractionImmediate(fractionRef.current + deltaPx / totalPx);
   };
 
   const wheelRef = useRef<(e: WheelEvent) => void>(() => {});
@@ -315,10 +408,10 @@ export default function SpeechReader({
       stage.removeEventListener("wheel", onWheel);
       stage.removeEventListener("touchmove", onTouch);
     };
-  }, []);
+  }, [fullscreen]);
 
-  // While the prompter is scrolling (or dragged / recording) the page itself stays still
-  useLockDocumentScroll(playing || Boolean(isRecording));
+  // While the prompter is scrolling (or dragged / recording / fullscreen) the page itself stays still
+  useLockDocumentScroll(playing || Boolean(isRecording) || fullscreen);
 
   const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (length === 0 || e.button !== 0) return;
@@ -343,10 +436,220 @@ export default function SpeechReader({
     if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
-    if (drag.wasPlaying && progressRef.current < length) {
+    if (drag.wasPlaying && fractionRef.current < 1) {
       setPlaying(true);
     }
   };
+
+  const adjustWpm = (delta: number) => {
+    const nextWpm = Math.max(60, Math.min(210, wpm + delta));
+    if (nextWpm !== wpm && playing) flushProgress();
+    wpmRef.current = nextWpm;
+    setWpm(nextWpm);
+  };
+
+  const togglePlaying = () => {
+    if (playing) {
+      flushProgress();
+      setPlaying(false);
+    } else {
+      if (fractionRef.current >= 1) setFractionImmediate(0);
+      setPlaying(true);
+    }
+  };
+
+  const viewportContent = (
+    <>
+      {cameraVisible && (
+        <>
+          <video
+            ref={videoRef}
+            aria-label={t.cameraPreview}
+            autoPlay
+            muted
+            playsInline
+            className="absolute inset-0 -z-20 size-full -scale-x-100 object-cover opacity-55"
+          />
+          <div className="pointer-events-none absolute inset-0 -z-10 bg-black/45" aria-hidden="true" />
+        </>
+      )}
+
+      {fullscreen ? (
+        <div className="absolute inset-x-0 top-3 z-30 flex items-center justify-between gap-2 px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2">
+            <p className="rounded-full border border-white/15 bg-black/70 px-3 py-1 text-xs font-medium text-white/85 backdrop-blur-sm tabular-nums">
+              {t.step} {Math.min(length, index + 1)} / {length}
+            </p>
+            <p className="hidden rounded-full border border-white/15 bg-black/70 px-3 py-1 text-xs font-medium text-white/75 backdrop-blur-sm tabular-nums sm:block">
+              {wpm} {t.speedShort}
+            </p>
+          </div>
+          <button
+            type="button"
+            data-testid="teleprompter-fullscreen-exit"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={exitFullscreen}
+            aria-label={t.exitFullscreen}
+            className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-white/25 bg-black/80 px-4 text-sm font-medium text-white backdrop-blur-sm transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+          >
+            <Minimize2 className="size-4" aria-hidden="true" />
+            <span>{t.exitFullscreen}</span>
+          </button>
+        </div>
+      ) : (
+        <div className="pointer-events-none absolute inset-x-0 top-2.5 z-20 flex justify-center px-3">
+          <p className="rounded-full bg-black/55 px-3 py-0.5 text-[11px] font-medium text-white/80 backdrop-blur-sm tabular-nums">
+            {t.step} {Math.min(length, index + 1)} / {length}
+          </p>
+        </div>
+      )}
+
+      {/* Eye-line guide near camera */}
+      <div
+        className={
+          fullscreen
+            ? "pointer-events-none absolute inset-x-6 top-[116px] z-10 h-px bg-white/15 sm:inset-x-10 sm:top-[136px]"
+            : "pointer-events-none absolute inset-x-4 top-[72px] z-10 h-px bg-white/15 sm:top-[92px]"
+        }
+        aria-hidden="true"
+      />
+
+      <div className={mirrored ? "h-full w-full -scale-x-100" : "h-full w-full"} data-testid="speech-text">
+        <div
+          ref={trackRef}
+          data-testid="speech-track"
+          className={
+            fullscreen
+              ? "mx-auto flex w-full max-w-[34ch] flex-col gap-6 px-5 pt-[124px] pb-[45dvh] text-center will-change-transform [-webkit-text-size-adjust:100%] [text-size-adjust:100%] sm:px-10 sm:pt-[144px]"
+              : "mx-auto flex w-full max-w-[52ch] flex-col gap-5 px-6 pt-[76px] pb-[260px] text-center will-change-transform [-webkit-text-size-adjust:100%] [text-size-adjust:100%] sm:px-8 sm:pt-[96px] sm:pb-[320px]"
+          }
+        >
+          {cues.map((item, i) => (
+            <p
+              key={i}
+              ref={(el) => {
+                cueRefs.current[i] = el;
+              }}
+              data-testid={i === index ? "speech-current" : undefined}
+              data-cue-index={i}
+              className={
+                i === index
+                  ? "font-semibold leading-snug text-white transition-colors duration-200 whitespace-normal break-words [hyphens:none] [text-wrap:pretty]"
+                  : i < index
+                    ? "font-semibold leading-snug text-white/35 transition-colors duration-200 whitespace-normal break-words [hyphens:none] [text-wrap:pretty]"
+                    : "font-semibold leading-snug text-white/75 transition-colors duration-200 whitespace-normal break-words [hyphens:none] [text-wrap:pretty]"
+              }
+              style={{ fontSize: effectiveSize, lineHeight: 1.375, WebkitTextSizeAdjust: "100%", textSizeAdjust: "100%" }}
+            >
+              {item.text}
+            </p>
+          ))}
+        </div>
+      </div>
+
+      <div className="absolute inset-x-0 bottom-0 z-20 h-1 bg-white/10">
+        <div ref={progressBarRef} className="h-full bg-peach" />
+      </div>
+    </>
+  );
+
+  if (fullscreen) {
+    return (
+      <section
+        className="fixed inset-0 z-50 flex h-[100dvh] w-full max-w-full flex-col overflow-hidden bg-black text-white"
+        data-testid="speech-reader"
+        data-fullscreen="true"
+        data-aspect-ratio={aspect}
+      >
+        <div
+          data-testid="speech-viewport"
+          data-aspect={aspect}
+          className="relative isolate min-h-0 flex-1 w-full max-w-full touch-none overscroll-none [overscroll-behavior:none] select-none overflow-hidden [-webkit-text-size-adjust:100%] [text-size-adjust:100%] bg-black text-white"
+          ref={current}
+          tabIndex={-1}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerEnd}
+          onPointerCancel={handlePointerEnd}
+        >
+          {viewportContent}
+        </div>
+
+        <div className="z-30 flex w-full max-w-full flex-wrap items-center justify-center gap-2 border-t border-white/15 bg-black/90 px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm">
+          <button
+            type="button"
+            onClick={togglePlaying}
+            className="inline-flex h-11 min-w-[132px] cursor-pointer items-center justify-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-black transition-opacity hover:opacity-90"
+          >
+            {playing ? <Pause className="size-4" aria-hidden="true" /> : <Play className="size-4" aria-hidden="true" />}
+            {recording?.active ? (playing ? t.pauseText : t.resumeText) : playing ? t.pause : t.play}
+          </button>
+          <button
+            type="button"
+            aria-label={t.reset}
+            title={t.reset}
+            onClick={() => jump(0)}
+            className="inline-flex size-11 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-white/10 text-white transition-colors hover:bg-white/20"
+          >
+            <RotateCcw className="size-4" aria-hidden="true" />
+          </button>
+          <div className="inline-flex h-11 items-center gap-1 rounded-full border border-white/20 bg-white/10 px-1.5">
+            <button
+              type="button"
+              aria-label={t.slower}
+              onClick={() => adjustWpm(-10)}
+              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-white hover:bg-white/15"
+            >
+              <Minus className="size-4" aria-hidden="true" />
+            </button>
+            <span className="px-1.5 text-xs font-medium text-white tabular-nums">
+              {wpm} {t.speedShort}
+            </span>
+            <button
+              type="button"
+              aria-label={t.faster}
+              onClick={() => adjustWpm(10)}
+              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-white hover:bg-white/15"
+            >
+              <Plus className="size-4" aria-hidden="true" />
+            </button>
+          </div>
+          <div className="inline-flex h-11 items-center gap-1 rounded-full border border-white/20 bg-white/10 px-1.5">
+            <button
+              type="button"
+              aria-label={t.smallerText}
+              onClick={() => setFullscreenSize((s) => Math.max(24, s - 4))}
+              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-white hover:bg-white/15"
+            >
+              <Minus className="size-4" aria-hidden="true" />
+            </button>
+            <span className="px-1.5 text-xs font-medium text-white tabular-nums">{effectiveSize}px</span>
+            <button
+              type="button"
+              aria-label={t.largerText}
+              onClick={() => setFullscreenSize((s) => Math.min(MAX_TEXT_SIZE, s + 4))}
+              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-white hover:bg-white/15"
+            >
+              <Plus className="size-4" aria-hidden="true" />
+            </button>
+          </div>
+          <button
+            type="button"
+            aria-pressed={mirrored}
+            onClick={() => setMirrored(!mirrored)}
+            className={
+              mirrored
+                ? "inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-full bg-white px-4 text-sm font-medium text-black"
+                : "inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-4 text-sm font-medium text-white hover:bg-white/20"
+            }
+          >
+            <FlipHorizontal className="size-4" aria-hidden="true" />
+            <span>{t.mirror}</span>
+          </button>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="min-w-0 space-y-4" data-testid="speech-reader" data-aspect-ratio={aspect}>
@@ -365,90 +668,7 @@ export default function SpeechReader({
         onPointerUp={handlePointerEnd}
         onPointerCancel={handlePointerEnd}
       >
-        {cameraVisible && (
-          <>
-            <video
-              ref={videoRef}
-              aria-label={t.cameraPreview}
-              autoPlay
-              muted
-              playsInline
-              className="absolute inset-0 -z-20 size-full -scale-x-100 object-cover opacity-55"
-            />
-            <div className="pointer-events-none absolute inset-0 -z-10 bg-black/45" aria-hidden="true" />
-          </>
-        )}
-
-        <div className="pointer-events-none absolute inset-x-0 top-2.5 z-20 flex justify-center px-3">
-          <p className="rounded-full bg-black/55 px-3 py-0.5 text-[11px] font-medium text-white/80 backdrop-blur-sm tabular-nums">
-            {t.step} {Math.min(length, index + 1)} / {length}
-          </p>
-        </div>
-
-        {/* Eye-line guide near camera */}
-        <div
-          className={
-            aspect === "16:9"
-              ? "pointer-events-none absolute inset-x-2.5 top-[68px] z-10 flex items-center justify-between sm:inset-x-4 sm:top-[88px]"
-              : "pointer-events-none absolute inset-x-2.5 top-[88px] z-10 flex items-center justify-between sm:inset-x-4 sm:top-[108px]"
-          }
-          aria-hidden="true"
-        >
-          <span className="h-5 w-1 rounded-full bg-peach/90" />
-          <span className="mx-2 h-px flex-1 bg-white/[0.07]" />
-          <span className="h-5 w-1 rounded-full bg-peach/90" />
-        </div>
-
-        {/* Top & bottom movie-credits fade masks */}
-        <div
-          className={
-            cameraVisible
-              ? "pointer-events-none absolute inset-x-0 top-0 z-10 h-16 bg-gradient-to-b from-black/85 via-black/45 to-transparent"
-              : "pointer-events-none absolute inset-x-0 top-0 z-10 h-16 bg-gradient-to-b from-[#151515] via-[#151515]/80 to-transparent"
-          }
-          aria-hidden="true"
-        />
-        <div
-          className={
-            cameraVisible
-              ? "pointer-events-none absolute inset-x-0 bottom-0 z-10 h-20 bg-gradient-to-t from-black/85 via-black/50 to-transparent"
-              : "pointer-events-none absolute inset-x-0 bottom-0 z-10 h-20 bg-gradient-to-t from-[#151515] via-[#151515]/85 to-transparent"
-          }
-          aria-hidden="true"
-        />
-
-        <div className={mirrored ? "h-full w-full -scale-x-100" : "h-full w-full"} data-testid="speech-text">
-          <div
-            ref={trackRef}
-            data-testid="speech-track"
-            className="mx-auto flex w-full max-w-[52ch] flex-col gap-5 px-6 pt-[76px] pb-[260px] text-center will-change-transform [-webkit-text-size-adjust:100%] [text-size-adjust:100%] sm:px-8 sm:pt-[96px] sm:pb-[320px]"
-          >
-            {cues.map((item, i) => (
-              <p
-                key={i}
-                ref={(el) => {
-                  cueRefs.current[i] = el;
-                }}
-                data-testid={i === index ? "speech-current" : undefined}
-                data-cue-index={i}
-                className={
-                  i === index
-                    ? "font-semibold leading-snug text-white transition-colors duration-200 whitespace-normal break-words [hyphens:none] [text-wrap:pretty]"
-                    : i < index
-                      ? "font-semibold leading-snug text-white/35 transition-colors duration-200 whitespace-normal break-words [hyphens:none] [text-wrap:pretty]"
-                      : "font-semibold leading-snug text-white/75 transition-colors duration-200 whitespace-normal break-words [hyphens:none] [text-wrap:pretty]"
-                }
-                style={{ fontSize: size, lineHeight: 1.375, WebkitTextSizeAdjust: "100%", textSizeAdjust: "100%" }}
-              >
-                {item.text}
-              </p>
-            ))}
-          </div>
-        </div>
-
-        <div className="absolute inset-x-0 bottom-0 z-20 h-1 bg-white/10">
-          <div ref={progressBarRef} className="h-full bg-peach" />
-        </div>
+        {viewportContent}
       </div>
 
       {aspect === "16:9" && (
@@ -477,15 +697,7 @@ export default function SpeechReader({
               ? "h-11 max-w-60 flex-1 rounded-full border border-border bg-card px-2 text-foreground hover:bg-muted"
               : "h-11 max-w-60 flex-1 rounded-full bg-peach px-2 font-semibold text-peach-foreground hover:bg-peach hover:brightness-105"
           }
-          onClick={() => {
-            if (playing) {
-              flushProgress();
-              setPlaying(false);
-            } else {
-              if (progressRef.current >= length) setProgressImmediate(0);
-              setPlaying(true);
-            }
-          }}
+          onClick={togglePlaying}
         >
           {playing ? <Pause aria-hidden /> : <Play aria-hidden />}
           {recording?.active ? (playing ? t.pauseText : t.resumeText) : playing ? t.pause : t.play}
@@ -541,7 +753,7 @@ export default function SpeechReader({
           <input
             className="h-6 w-full min-w-0 cursor-pointer accent-brand"
             type="range"
-            min={18}
+            min={MIN_TEXT_SIZE}
             max={44}
             step={2}
             value={size}
@@ -550,7 +762,7 @@ export default function SpeechReader({
         </label>
       </div>
 
-      <div className="flex justify-center">
+      <div className="flex flex-wrap items-center justify-center gap-2">
         <Button
           type="button"
           variant={mirrored ? "secondary" : "outline"}
@@ -559,6 +771,16 @@ export default function SpeechReader({
           onClick={() => setMirrored(!mirrored)}
         >
           <FlipHorizontal aria-hidden /> {t.mirror}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 rounded-full px-5"
+          data-testid="teleprompter-fullscreen-btn"
+          aria-pressed={fullscreen}
+          onClick={enterFullscreen}
+        >
+          <Maximize2 aria-hidden /> {t.fullscreen}
         </Button>
       </div>
     </section>

@@ -105,6 +105,86 @@ export function activeCueIndex(progress: number, length: number): number {
   return Math.min(length - 1, Math.max(0, Math.floor(progress + 1e-6)));
 }
 
+/** Общая длительность чтения всего текста строго по заданному числу слов в минуту (без замедления к концу). */
+export function totalSpeechMillis(cues: readonly SpeechCue[], wordsPerMinute: number): number {
+  const wpm = Number.isFinite(wordsPerMinute)
+    ? Math.max(60, Math.min(210, wordsPerMinute))
+    : DEFAULT_READING_SPEED;
+  const totalWords = cues.reduce((sum, cue) => sum + Math.max(1, speechWords(cue.text)), 0);
+  return totalWords > 0 ? (totalWords * 60_000) / wpm : 0;
+}
+
+/** Полная вертикальная дистанция дорожки титров (px), по которой текст едет с постоянной скоростью. */
+export function computeTotalTrackDistance(
+  cueOffsets: readonly number[],
+  cueHeights: readonly number[],
+  fallbackStepPx: number,
+): number {
+  const length = cueOffsets.length;
+  if (length === 0) return 0;
+  const step = Math.max(24, fallbackStepPx);
+  const base = cueOffsets[0] ?? 0;
+  const measured = length > 1 && (cueOffsets[length - 1] ?? 0) > base;
+  if (!measured) return length * step;
+  const lastOffset = (cueOffsets[length - 1] ?? base) - base;
+  const lastHeight = cueHeights[length - 1] ?? 0;
+  return Math.max(step, lastOffset + (lastHeight > 0 ? lastHeight + 20 : step));
+}
+
+/** Смещение (в долях [0..1]) начала заданной реплики на дорожке с постоянной скоростью. */
+export function fractionForCueIndex(
+  index: number,
+  cues: readonly SpeechCue[],
+  cueOffsets: readonly number[],
+  totalPx: number,
+): number {
+  const length = cues.length;
+  if (length === 0 || index <= 0) return 0;
+  if (index >= length) return 1;
+  const base = cueOffsets[0] ?? 0;
+  const measured = length > 1 && (cueOffsets[length - 1] ?? 0) > base && totalPx > 0;
+  if (measured) {
+    return Math.min(1, Math.max(0, ((cueOffsets[index] ?? base) - base) / totalPx));
+  }
+  const totalWords = cues.reduce((sum, cue) => sum + Math.max(1, speechWords(cue.text)), 0);
+  if (totalWords <= 0) return index / length;
+  let before = 0;
+  for (let i = 0; i < index; i++) before += Math.max(1, speechWords(cues[i]!.text));
+  return Math.min(1, Math.max(0, before / totalWords));
+}
+
+/** Индекс активной реплики по текущей доле прокрутки [0..1]. */
+export function cueIndexForFraction(
+  fraction: number,
+  cues: readonly SpeechCue[],
+  cueOffsets: readonly number[],
+  totalPx: number,
+): number {
+  const length = cues.length;
+  if (length <= 0) return 0;
+  const clamped = Math.min(1, Math.max(0, fraction));
+  const base = cueOffsets[0] ?? 0;
+  const measured = length > 1 && (cueOffsets[length - 1] ?? 0) > base && totalPx > 0;
+  if (measured) {
+    const offsetPx = clamped * totalPx;
+    let active = 0;
+    for (let i = 1; i < length; i++) {
+      if ((cueOffsets[i] ?? base) - base <= offsetPx + 1) active = i;
+      else break;
+    }
+    return active;
+  }
+  const totalWords = cues.reduce((sum, cue) => sum + Math.max(1, speechWords(cue.text)), 0);
+  if (totalWords <= 0) return Math.min(length - 1, Math.floor(clamped * length + 1e-6));
+  const targetWord = clamped * totalWords + 1e-6;
+  let acc = 0;
+  for (let i = 0; i < length; i++) {
+    acc += Math.max(1, speechWords(cues[i]!.text));
+    if (targetWord < acc) return i;
+  }
+  return length - 1;
+}
+
 /** Вычисляет вертикальное смещение дорожки титров (в px) для плавной прокрутки вверх. */
 export function computeCreditsOffset(
   progress: number,
