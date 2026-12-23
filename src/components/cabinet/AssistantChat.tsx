@@ -1,3 +1,4 @@
+import { peekReturnOkiChat, rememberReturnOkiChat } from "@/lib/cabinet-back";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
   ArrowDown,
@@ -693,6 +694,7 @@ export function AssistantChat({
   }, [setConversationId]);
   useEffect(() => {
     return () => {
+      rememberReturnOkiChat(historyConversationIdRef.current);
       setActiveOkiChat(null);
     };
   }, []);
@@ -1175,7 +1177,7 @@ export function AssistantChat({
     let alive = true;
     const gen = convGenRef.current;
     void Promise.resolve()
-      .then(() => getChatHelpTurns())
+      .then(() => { const back = peekReturnOkiChat(); return getChatHelpTurns(back ? { data: { conversationId: back } } : undefined); })
       .then((res) => {
         if (!alive) return;
         // Пока грузилась первая лента, диалог сменился: прежняя лента в новый диалог не подмешивается.
