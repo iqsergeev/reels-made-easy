@@ -2546,12 +2546,14 @@ export function AssistantChat({
                   showCompactHeader && "pointer-events-none opacity-0",
                 )}
               >
-                <div data-testid="assistant-start-dock-header" className="mx-0.5 mb-2 flex min-w-0 items-center gap-1.5 text-[12.5px]">
-                  <span aria-hidden="true" className="inline-flex size-[18px] shrink-0 items-center justify-center rounded-full bg-white">
-                    <span className="flex gap-[2px]"><span className="h-[6px] w-[2.5px] rounded-full bg-black" /><span className="h-[6px] w-[2.5px] rounded-full bg-black" /></span>
+                <div data-testid="assistant-start-dock-header" className="mx-0.5 mb-2.5 flex min-w-0 items-center gap-3">
+                  <span aria-hidden="true" className="oki-dock-float inline-flex shrink-0 motion-reduce:animate-none">
+                    <OkiFace state="idle" size={34} label="OKI" testId="assistant-start-dock-oki" />
                   </span>
-                  <b className="font-semibold text-white">{lang === "en" ? "Chat with OKI" : "Чат с OKI"}</b>
-                  <span className="truncate text-[12px] text-zinc-400">{lang === "en" ? "- describe your task in your own words" : "- напиши задачу своими словами"}</span>
+                  <span className="flex min-w-0 flex-col leading-tight">
+                    <b className="truncate text-[17px] font-semibold text-white sm:text-[18px]">{lang === "en" ? "Chat with OKI" : "Чат с OKI"}</b>
+                    <span className="truncate text-[13px] text-zinc-400">{lang === "en" ? "describe your task in your own words" : "напиши задачу своими словами"}</span>
+                  </span>
                 </div>
                 {composer(true)}
               </div>
@@ -2594,7 +2596,7 @@ export function AssistantChat({
             </section>
           )}
           {focusedStart && (
-            <div ref={templatesWrapRef} data-testid="oki-chat-templates-anchor">
+            <div ref={templatesWrapRef} data-testid="oki-chat-templates-anchor" className="mt-5 sm:mt-6">
               <OkiChatTemplates
                 lang={lang === "en" ? "en" : "ru"}
                 tier={okiTier}

@@ -38,7 +38,7 @@ export function OkiScenarioCards({
       data-subscription-tier={tier}
     >
       <h2
-        className="text-center text-[15px] font-semibold leading-snug text-foreground"
+        className="text-center text-[19px] font-semibold leading-snug tracking-tight text-foreground sm:text-[20px]"
         data-testid="oki-scenario-heading"
       >
         Возможности xReels
