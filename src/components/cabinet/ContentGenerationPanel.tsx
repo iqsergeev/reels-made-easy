@@ -1330,7 +1330,7 @@ export function ContentGenerationPanel({
                     disabled={okiBusy}
                     aria-busy={okiBusy}
                     data-testid="content-oki-write"
-                    className="inline-flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 truncate text-left font-semibold hover:text-foreground disabled:cursor-wait max-lg:font-normal"
+                    className="inline-flex min-w-0 max-w-full shrink cursor-pointer items-center gap-1.5 truncate rounded-full border border-white/20 bg-white/[0.08] px-3 py-1.5 text-left text-[13px] font-semibold text-foreground shadow-sm transition-colors hover:border-white/35 hover:bg-white/[0.14] active:scale-[0.98] active:bg-white/[0.16] disabled:cursor-wait disabled:opacity-80 max-lg:text-[12px]"
                   >
                     {okiBusy ? (
                       <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden="true" />
@@ -1338,6 +1338,7 @@ export function ContentGenerationPanel({
                       <Sparkles className="size-3.5 shrink-0" aria-hidden="true" />
                     )}
                     <span className="truncate">{okiBusy ? c.okiWriting : c.bannerNoLink}</span>
+                    <ChevronRight className="size-3.5 shrink-0 text-foreground/70" aria-hidden="true" />
                   </button>
                 )}
                 {showBannerLink ? (
@@ -1354,7 +1355,7 @@ export function ContentGenerationPanel({
                   onClick={hideBanner}
                   aria-label={c.bannerHide}
                   data-testid="content-oki-banner-close"
-                  className="shrink-0 cursor-pointer text-muted-foreground hover:text-foreground"
+                  className="ml-auto shrink-0 cursor-pointer text-muted-foreground hover:text-foreground"
                 >
                   <X className="size-3.5" aria-hidden="true" />
                 </button>
