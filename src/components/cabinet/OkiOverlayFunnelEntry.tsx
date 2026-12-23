@@ -149,8 +149,8 @@ export function OkiOverlayFunnelEntry({
   const [dragOver, setDragOver] = useState(false);
   const [error, setError] = useState("");
   const [limitReached, setLimitReached] = useState(false);
-  const [textMode, setTextMode] = useState<HookMode>(init?.textMode ?? "scenario");
-  const [delivery, setDelivery] = useState<SimpleDelivery>(init?.delivery ?? "niche");
+  const [textMode] = useState<HookMode>("scenario");
+  const [delivery] = useState<SimpleDelivery>(init?.delivery ?? "niche");
   const [topic, setTopic] = useState(init?.topic ?? "");
   const flowSnapRef = useRef<PodlozhkaFlowSnapshot | null>(init?.flow ?? null);
   const onStateRef = useRef(onStateChange);
@@ -644,67 +644,20 @@ export function OkiOverlayFunnelEntry({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label={T("Тип текста", "Text type")}>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={textMode === "simple"}
-              onClick={() => setTextMode("simple")}
-              data-testid="overlay-funnel-mode-simple"
-              className={cn(
-                "cursor-pointer rounded-xl border p-3 text-left transition-colors",
-                textMode === "simple" ? "border-foreground bg-muted" : "border-border bg-card hover:border-foreground/40",
+          <div
+            role="status"
+            aria-label={T("Формат текста", "Text format")}
+            data-testid="overlay-funnel-mode-scenario"
+            className="rounded-xl border border-foreground bg-muted p-3 text-left"
+          >
+            <p className="text-sm font-semibold text-foreground">{T("Сценарный формат", "Scenario format")}</p>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              {T(
+                "Тексты строятся на основе глубокого анализа твоего профиля: интрига на экране (200-300 знаков) и 5-актная история в описании.",
+                "Texts are built on deep analysis of your profile: on-screen intrigue (200-300 chars) and a 5-act story in the caption.",
               )}
-            >
-              <p className="text-sm font-semibold text-foreground">{T("Простой", "Simple")}</p>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                {T("Короткий хук-заголовок на видео и лаконичное описание.", "A short hook headline on the video and a concise caption.")}
-              </p>
-            </button>
-
-            <button
-              type="button"
-              role="radio"
-              aria-checked={textMode === "scenario"}
-              onClick={() => setTextMode("scenario")}
-              data-testid="overlay-funnel-mode-scenario"
-              className={cn(
-                "cursor-pointer rounded-xl border p-3 text-left transition-colors",
-                textMode === "scenario" ? "border-foreground bg-muted" : "border-border bg-card hover:border-foreground/40",
-              )}
-            >
-              <p className="text-sm font-semibold text-foreground">{T("Сценарный", "Scenario")}</p>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                {T("200-300 знаков с интригой на экране и 5-актная история в описании (1 400 - 1 950 знаков).", "200-300 characters of intrigue on screen and a 5-act story in the caption (1,400 - 1,950 characters).")}
-              </p>
-            </button>
+            </p>
           </div>
-
-          {textMode === "simple" && (
-            <div className="min-w-0 space-y-1.5" data-testid="overlay-funnel-delivery">
-              <p className="text-xs text-muted-foreground">{T("Какую подачу хочешь?", "Which angle do you want?")}</p>
-              <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={T("Подача", "Angle")}>
-                {SIMPLE_DELIVERY_OPTIONS.map((o) => (
-                  <button
-                    key={o.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={delivery === o.id}
-                    onClick={() => setDelivery(o.id)}
-                    data-testid={`overlay-funnel-delivery-${o.id}`}
-                    className={cn(
-                      "cursor-pointer rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
-                      delivery === o.id
-                        ? "border-foreground bg-foreground text-background"
-                        : "border-border bg-card text-muted-foreground hover:border-foreground/40 hover:text-foreground",
-                    )}
-                  >
-                    {en ? ({ niche: "Your niche", anecdote: "Joke", thought: "Simple thought" } as Record<string, string>)[o.id] ?? o.label : o.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
 
           <input
             type="text"

@@ -228,3 +228,94 @@ export async function saveYappingPoster(ownerId: string, id: string, dataUrl: st
     return { ok: false };
   }
 }
+
+/** Выбирает ближайший свободный слот публикации (МСК) по расписанию пользователя, не пересекаясь с занятыми. */
+export function pickNextYappingSlot(
+  postingSlots: readonly string[],
+  occupiedIso: ReadonlySet<string>,
+  now: Date = new Date(),
+): string {
+  const slots = postingSlots.length > 0 ? [...postingSlots].sort() : ["12:00", "16:00", "20:00"];
+  const minMs = now.getTime() + 10 * 60 * 1000;
+  const MSK_OFFSET_MS = 3 * 60 * 60 * 1000;
+
+  for (let dayOffset = 0; dayOffset < 30; dayOffset++) {
+    const dayDate = new Date(now.getTime() + MSK_OFFSET_MS + dayOffset * 86_400_000).toISOString().slice(0, 10);
+    for (const slot of slots) {
+      if (!/^\d{2}:\d{2}$/.test(slot)) continue;
+      const candidateMs = Date.parse(`${dayDate}T${slot}:00+03:00`);
+      if (!Number.isFinite(candidateMs) || candidateMs < minMs) continue;
+      const iso = new Date(candidateMs).toISOString();
+      if (!occupiedIso.has(iso)) return iso;
+    }
+  }
+  return new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString();
+}
+
+/**
+ * Автоматически ставит сохранённый ролик Яппинга в ближайший свободный слот Медиаплана
+ * для ежедневной автопубликации (params.mediaplan_at + params.yapping_autopublish = true).
+ */
+export async function autoScheduleYappingRecording(
+  ownerId: string,
+  recordingId: string,
+  caption?: string,
+): Promise<{ ok: true; scheduledFor: string } | { ok: false; error: string }> {
+  try {
+    const [{ supabaseAdmin }, { parsePostingSlots }] = await Promise.all([
+      import("@/integrations/supabase/client.server"),
+      import("./calendar-slots"),
+    ]);
+    const [{ data: row, error: rowErr }, { data: profile }, { data: existing }] = await Promise.all([
+      supabaseAdmin
+        .from("generated_content")
+        .select("id, params")
+        .eq("id", recordingId)
+        .eq("user_id", ownerId)
+        .maybeSingle(),
+      supabaseAdmin
+        .from("profiles")
+        .select("posting_slots")
+        .eq("user_id", ownerId)
+        .maybeSingle(),
+      supabaseAdmin
+        .from("generated_content")
+        .select("params")
+        .eq("user_id", ownerId)
+        .eq("status", "ready")
+        .order("created_at", { ascending: false })
+        .limit(60),
+    ]);
+    if (rowErr || !row) return { ok: false, error: "Запись Яппинга не найдена." };
+
+    const occupied = new Set<string>();
+    for (const item of (existing ?? []) as { params?: Record<string, unknown> | null }[]) {
+      const at = item.params?.["mediaplan_at"];
+      if (typeof at === "string" && !Number.isNaN(Date.parse(at))) {
+        occupied.add(new Date(at).toISOString());
+      }
+    }
+    const postingSlots = parsePostingSlots((profile as { posting_slots?: unknown } | null)?.posting_slots);
+    const scheduledFor = pickNextYappingSlot(postingSlots, occupied);
+
+    const prevParams =
+      row.params && typeof row.params === "object" && !Array.isArray(row.params)
+        ? { ...(row.params as Record<string, unknown>) }
+        : {};
+    prevParams["mediaplan_at"] = scheduledFor;
+    prevParams["yapping_autopublish"] = true;
+    if (caption && caption.trim()) {
+      prevParams["title"] = caption.trim().slice(0, 140);
+    }
+
+    const { error: updErr } = await supabaseAdmin
+      .from("generated_content")
+      .update({ params: prevParams } as never)
+      .eq("id", recordingId)
+      .eq("user_id", ownerId);
+    if (updErr) return { ok: false, error: "Не удалось поставить ролик в расписание." };
+    return { ok: true, scheduledFor };
+  } catch {
+    return { ok: false, error: "Не удалось поставить ролик в расписание." };
+  }
+}

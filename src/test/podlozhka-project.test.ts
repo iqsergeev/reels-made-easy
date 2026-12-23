@@ -46,8 +46,8 @@ describe("hook switch", () => {
     expect(resolveHookMode("scenario", false)).toBe("simple");
     expect(resolveHookMode("scenario", true)).toBe("scenario");
   });
-  it("detects mode from the request, simple by default", () => {
-    expect(detectHookMode("сделай ролик из этого видео")).toBe("simple");
+  it("always defaults to unified scenario mode for backing requests", () => {
+    expect(detectHookMode("сделай ролик из этого видео")).toBe("scenario");
     expect(detectHookMode("сделай сценарный")).toBe("scenario");
     expect(detectHookMode("хочу историю")).toBe("scenario");
   });

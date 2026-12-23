@@ -19,7 +19,9 @@ export interface YapingDailyPlan {
 }
 
 export const DAILY_PLAN_MIN_CARDS = 3;
-export const DAILY_PLAN_MAX_CARDS = 5;
+export const DAILY_PLAN_MAX_CARDS = 30;
+export const DAILY_PLAN_TARGET_REELS = 3;
+export const DAILY_PLAN_BATCH_CARDS = 30;
 export const DAILY_PLAN_MAX_TOPIC = 140;
 export const DAILY_PLAN_MAX_HOOK = 220;
 export const DAILY_PLAN_MAX_TIMING = 32;
@@ -185,4 +187,26 @@ export function writeLocalDailyPlan(dateKey: string, cards: readonly YapingDaily
   } catch {
     // ignore quota / privacy mode errors
   }
+}
+
+/**
+ * Собирает несколько сценариев Яппинга в единый непрерывный текст для телесуфлёра
+ * за один заход (читать можно с оговорками и паузами - просто повтори фразу и иди дальше).
+ */
+export function buildContinuousTeleprompterScript(
+  cards: readonly YapingDailyCard[],
+  lang: YapingDailyLang = "ru",
+): string {
+  const active = cards.filter((c) => !c.done);
+  const list = active.length > 0 ? active : [...cards];
+  if (list.length === 0) return "";
+  return list
+    .map((card, idx) => {
+      const header =
+        lang === "en"
+          ? `--- Reel ${idx + 1} of ${list.length}: ${card.topic} ---`
+          : `--- Ролик ${idx + 1} из ${list.length}: ${card.topic} ---`;
+      return `${header}\n\n${card.script}`;
+    })
+    .join("\n\n\n");
 }

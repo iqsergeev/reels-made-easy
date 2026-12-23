@@ -147,11 +147,10 @@ describe("OkiOverlayFunnelEntry - direct Step 1 entry without 4-question brief",
     fireEvent.click(screen.getByTestId("overlay-funnel-pick-ov-1"));
     fireEvent.click(screen.getByTestId("overlay-funnel-next-mode"));
 
-    // Step 2: choose Simple or Scenario text
+    // Step 2: unified scenario-only format (no simple template choice)
     expect(screen.getByTestId("oki-overlay-funnel-step-2")).toBeInTheDocument();
-    expect(screen.getByTestId("overlay-funnel-mode-simple")).toBeInTheDocument();
+    expect(screen.queryByTestId("overlay-funnel-mode-simple")).toBeNull();
     expect(screen.getByTestId("overlay-funnel-mode-scenario")).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId("overlay-funnel-mode-scenario"));
     fireEvent.click(screen.getByTestId("overlay-funnel-start-generation"));
 
     // Step 3: OkiPodlozhkaFlow starts with overlay://ov-1 and shows scenario card

@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.634",
+    date: "2026-12-23",
+    bullets: {
+      ru: [
+        "Подложки переведены на единый сценарный формат на основе глубокого анализа профиля: шаблонные тексты убраны, а загруженные видео автоматически выходят по расписанию каждый день",
+        "В «Мой контент» - «Подложки» заработала массовая загрузка до 100 видео сразу с телефона и с компьютера с очередью, прогрессом и повтором ошибок, плюс напоминания в чате OKI и Telegram, когда запас подложек заканчивается",
+        "В «Яппинге» появилась цель дня на 3 ролика подряд с автопубликацией по расписанию, генерация сразу 30 сценариев на день и непрерывная запись по телесуфлёру одним дублем",
+      ],
+      en: [
+        "Backing videos now use a unified scenario format built on deep profile analysis: text templates are removed, and uploaded videos auto-publish daily on your schedule",
+        "My Content - Backings now supports bulk upload of up to 100 videos at once from phone or desktop with a queue, progress bar, and error retry, plus low-queue reminders in OKI chat and Telegram",
+        "Yapping now includes a 3-reels-in-a-row daily auto-publish flow, batch generation of 30 scripts per day, and continuous one-take teleprompter recording",
+      ],
+    },
+  },
+  {
     version: "1.633",
     date: "2026-12-23",
     bullets: {

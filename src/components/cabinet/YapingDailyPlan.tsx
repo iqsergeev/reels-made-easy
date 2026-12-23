@@ -73,6 +73,10 @@ export interface YapingDailyPlanProps {
   busyCardId: string | null;
   disabled: boolean;
   onRefreshPlan: () => void;
+  onGenerate30?: (() => void) | undefined;
+  onStartContinuous?: (() => void) | undefined;
+  autoPublish?: boolean | undefined;
+  onToggleAutoPublish?: ((next: boolean) => void) | undefined;
   onSendToPrompter: (card: YapingDailyCard) => void;
   onToggleDone: (cardId: string) => void;
   onSaveCard: (card: YapingDailyCard) => void;
@@ -88,6 +92,10 @@ export function YapingDailyPlan({
   busyCardId,
   disabled,
   onRefreshPlan,
+  onGenerate30,
+  onStartContinuous,
+  autoPublish = true,
+  onToggleAutoPublish,
   onSendToPrompter,
   onToggleDone,
   onSaveCard,
@@ -167,17 +175,48 @@ export function YapingDailyPlan({
               {t.subtitle}
             </p>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={busyPlan || disabled}
-            onClick={onRefreshPlan}
-            className="h-9 rounded-full border-border bg-[var(--pill)] px-3.5 text-xs font-medium text-foreground hover:bg-muted"
-          >
-            <RotateCcw className="size-3.5" aria-hidden="true" />
-            {busyPlan ? t.refreshing : t.refreshPlan}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {onGenerate30 && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={busyPlan || disabled}
+                onClick={onGenerate30}
+                data-testid="yaping-generate-30"
+                className="h-9 rounded-full border-border bg-[var(--pill)] px-3.5 text-xs font-medium text-foreground hover:bg-muted"
+              >
+                {busyPlan
+                  ? t.refreshing
+                  : lang === "en"
+                    ? "30 scripts"
+                    : "30 сценариев"}
+              </Button>
+            )}
+            {onStartContinuous && cards.length > 0 && (
+              <Button
+                type="button"
+                size="sm"
+                disabled={busyPlan || disabled}
+                onClick={onStartContinuous}
+                data-testid="yaping-continuous-mode"
+                className="h-9 rounded-full bg-foreground px-3.5 text-xs font-semibold text-background hover:opacity-90"
+              >
+                {lang === "en" ? "Record all in one take" : "Записать подряд одним дублем"}
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={busyPlan || disabled}
+              onClick={onRefreshPlan}
+              className="h-9 rounded-full border-border bg-[var(--pill)] px-3.5 text-xs font-medium text-foreground hover:bg-muted"
+            >
+              <RotateCcw className="size-3.5" aria-hidden="true" />
+              {busyPlan ? t.refreshing : t.refreshPlan}
+            </Button>
+          </div>
         </div>
 
         <div
@@ -191,6 +230,32 @@ export function YapingDailyPlan({
             className="h-full rounded-full bg-foreground transition-[width] duration-300"
             style={{ width: `${progressPct}%` }}
           />
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3 text-xs">
+          <span className="text-muted-foreground" data-testid="yaping-daily-goal">
+            {lang === "en"
+              ? `Daily goal: ${Math.min(doneCount, 3)} of 3 reels in a row`
+              : `Цель дня: ${Math.min(doneCount, 3)} из 3 роликов подряд`}
+          </span>
+          {onToggleAutoPublish && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={autoPublish}
+              onClick={() => onToggleAutoPublish(!autoPublish)}
+              data-testid="yaping-autopublish-toggle"
+              className={
+                autoPublish
+                  ? "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border border-foreground bg-foreground px-3 text-[11px] font-semibold text-background"
+                  : "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-background px-3 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+              }
+            >
+              {lang === "en"
+                ? autoPublish ? "Auto-publish: ON" : "Auto-publish: OFF"
+                : autoPublish ? "Автопубликация: ВКЛ" : "Автопубликация: ВЫКЛ"}
+            </button>
+          )}
         </div>
       </div>
 

@@ -206,11 +206,21 @@ export const saveYapingDailyPlan = createServerFn({ method: "POST" })
 
 export const createYapingDailyPlan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((value: unknown) => z.object({ lang: z.enum(["ru", "en"]), preset: z.enum(YAPING_PRESETS).optional() }).strict().parse(value))
+  .inputValidator((value: unknown) =>
+    z
+      .object({
+        lang: z.enum(["ru", "en"]),
+        preset: z.enum(YAPING_PRESETS).optional(),
+        count: z.number().int().min(3).max(DAILY_PLAN_MAX_CARDS).optional(),
+      })
+      .strict()
+      .parse(value),
+  )
   .handler(async ({ data, context }): Promise<DailyPlanResult> => {
-    const deps = await buildDeps(context, 1800, "yaping-daily");
+    const maxTokens = data.count && data.count > 10 ? 3600 : 1800;
+    const deps = await buildDeps(context, maxTokens, "yaping-daily");
     const { generateDailyPlan } = await import("./yaping-daily.server");
-    return generateDailyPlan(data.lang, deps, data.preset ?? "default");
+    return generateDailyPlan(data.lang, deps, data.preset ?? "default", data.count);
   });
 
 export const replaceYapingDailyCard = createServerFn({ method: "POST" })

@@ -23,7 +23,6 @@ import {
   type UserOverlayRow,
 } from "./overlays.server";
 import type { ScenarioScriptPackage, ScenarioValidationResult } from "./scenario-script-template";
-import { fallbackPodlozhkaCaption } from "./podlozhka-caption";
 
 async function admin(): Promise<SupabaseClient> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -92,6 +91,7 @@ const confirmSchema = z.object({
   overlayId: z.string().uuid(),
   duration: z.number().min(0).max(OVERLAY_MAX_DURATION_SEC * 2).nullable().optional(),
   previewDataUrl: z.string().max(400_000).nullable().optional(),
+  deferAutopilot: z.boolean().optional(),
 });
 
 export const confirmOverlayUpload = createServerFn({ method: "POST" })
@@ -127,18 +127,24 @@ export const confirmOverlayUpload = createServerFn({ method: "POST" })
     if (typeof data.duration === "number" && Number.isFinite(data.duration) && data.duration > 0) {
       patch["duration"] = Math.round(data.duration * 100) / 100;
     }
-    // Новая подложка сразу попадает в запас автопилота - счётчик «Подложек осталось» видит её.
-    const { syncOverlaysToAutopilot } = await import("./overlay-autopilot-sync.server");
-    await syncOverlaysToAutopilot(userId, [data.overlayId]);
-    // Если автопилот включён и буфер не полон - сразу запускаем сборку, не дожидаясь тика воркера.
-    try {
-      const { loadUnassembledAutopilotItems, runGalleryAutopilot } = await import("./gallery-autopilot.server");
-      const items = await loadUnassembledAutopilotItems(db as never, userId);
-      if (items.length) {
-        await runGalleryAutopilot({ db: db as never, userId, items, lang: "ru", resume: true });
+    if (!data.deferAutopilot) {
+      // Новая подложка сразу попадает в запас автопилота - счётчик «Подложек осталось» видит её.
+      const { syncOverlaysToAutopilot } = await import("./overlay-autopilot-sync.server");
+      await syncOverlaysToAutopilot(userId, [data.overlayId]);
+      // Если автопилот включён и буфер не полон - сразу запускаем сборку и постановку в расписание.
+      try {
+        const [{ loadUnassembledAutopilotItems, runGalleryAutopilot }, { placeAutopilotReadyOutputs }] = await Promise.all([
+          import("./gallery-autopilot.server"),
+          import("./autopilot-refill.server"),
+        ]);
+        const items = await loadUnassembledAutopilotItems(db as never, userId);
+        if (items.length) {
+          await runGalleryAutopilot({ db: db as never, userId, items, lang: "ru", resume: true });
+        }
+        await placeAutopilotReadyOutputs(userId);
+      } catch (e) {
+        console.error("[overlays] autopilot trigger failed:", e instanceof Error ? e.message : e);
       }
-    } catch (e) {
-      console.error("[overlays] autopilot trigger failed:", e instanceof Error ? e.message : e);
     }
     if (Object.keys(patch).length === 0) {
       return { ok: true, overlay: await signOverlayItem(db, existing as UserOverlayRow) };
@@ -160,6 +166,42 @@ export const confirmOverlayUpload = createServerFn({ method: "POST" })
     return { ok: true, overlay: await signOverlayItem(db, updated as UserOverlayRow) };
   });
 
+const bulkFinalizeSchema = z.object({
+  overlayIds: z.array(z.string().uuid()).min(1).max(150),
+});
+
+/**
+ * Завершение массовой загрузки подложек: один раз копируем всю партию в запас автопилота
+ * и запускаем ежедневную автосборку и расстановку по слотам без лишних действий.
+ */
+export const finalizeBulkOverlayUpload = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => bulkFinalizeSchema.parse(d))
+  .handler(async ({ data, context }): Promise<{ ok: true; synced: number; queued: number; scheduled: number }> => {
+    const userId = context.userId;
+    const db = await admin();
+    const { syncOverlaysToAutopilot } = await import("./overlay-autopilot-sync.server");
+    const synced = await syncOverlaysToAutopilot(userId, data.overlayIds);
+    let queued = 0;
+    let scheduled = 0;
+    try {
+      const [{ loadUnassembledAutopilotItems, runGalleryAutopilot }, { placeAutopilotReadyOutputs }] = await Promise.all([
+        import("./gallery-autopilot.server"),
+        import("./autopilot-refill.server"),
+      ]);
+      const items = await loadUnassembledAutopilotItems(db as never, userId);
+      if (items.length) {
+        const run = await runGalleryAutopilot({ db: db as never, userId, items, lang: "ru", resume: true });
+        queued = run.queued;
+      }
+      const placed = await placeAutopilotReadyOutputs(userId);
+      scheduled = placed.scheduled;
+    } catch (e) {
+      console.error("[overlays] bulk autopilot trigger failed:", e instanceof Error ? e.message : e);
+    }
+    return { ok: true, synced, queued, scheduled };
+  });
+
 export const listOverlays = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<{ ok: true; items: UserOverlayItem[] }> => {
@@ -171,7 +213,7 @@ export const listOverlays = createServerFn({ method: "GET" })
       .eq("user_id", userId)
       .is("deleted_at", null)
       .order("created_at", { ascending: false })
-      .limit(100);
+      .limit(200);
     let rows = (data ?? []) as UserOverlayRow[];
     // Старые подложки без длительности: определяем её на сервере через ffprobe и сохраняем.
     if (rows.some((r) => r.duration === null || r.duration === undefined)) {
@@ -270,30 +312,20 @@ export const generateOverlayPackage = createServerFn({ method: "POST" })
     const userId = context.userId;
     const db = await admin();
     const author = await loadScenarioAuthorContext(db, userId);
-    if (data.mode === "scenario") {
-      const res = await generateScenarioScriptForUser({
-        userId,
-        topic: data.topic,
-        author,
-        variationSeed: data.variationSeed,
-        lang: data.lang,
-      });
-      return {
-        ok: true,
-        mode: "scenario",
-        script: res.script,
-        validation: res.validation,
-        usedFallback: res.usedFallback,
-      };
-    }
-    const hook = data.topic.trim()
-      ? `${data.topic.trim().slice(0, 70)} - короткий разбор без воды`
-      : "Главная ошибка, из-за которой ты теряешь охваты в Reels";
-    const caption = fallbackPodlozhkaCaption(hook, data.topic, data.lang);
+    // Единый сценарный формат на основе глубокого анализа (шаблонные тексты убраны).
+    const res = await generateScenarioScriptForUser({
+      userId,
+      topic: data.topic,
+      author,
+      variationSeed: data.variationSeed,
+      lang: data.lang,
+    });
     return {
       ok: true,
-      mode: "simple",
-      script: { hook, onScreen: hook, caption },
+      mode: "scenario",
+      script: res.script,
+      validation: res.validation,
+      usedFallback: res.usedFallback,
     };
   });
 

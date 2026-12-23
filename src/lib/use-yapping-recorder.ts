@@ -9,6 +9,8 @@ import {
 import { YAPPING_RECORDING_MAX_BYTES } from "@/lib/yapping-recording-client";
 
 export const YAPPING_RECORDING_MAX_SECONDS = 180;
+/** Лимит непрерывной записи по телесуфлёру за один заход (15 минут). */
+export const YAPPING_CONTINUOUS_MAX_SECONDS = 900;
 
 type Phase = "idle" | "permission" | "starting" | "recording" | "finishing" | "error";
 type ErrorCode = "unsupported" | "permission" | "notfound" | "failed" | "empty" | "front";
@@ -226,6 +228,7 @@ function createMediaRecorder(stream: MediaStream): MediaRecorder {
 export function useYappingRecorder(
   onComplete: (blob: Blob, autoSave: boolean) => void,
   aspect: YappingAspectRatio = DEFAULT_YAPPING_ASPECT,
+  maxSeconds: number = YAPPING_RECORDING_MAX_SECONDS,
 ) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState<ErrorCode | null>(null);
@@ -237,6 +240,8 @@ export function useYappingRecorder(
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
   const aspectRef = useRef<YappingAspectRatio>(aspect);
+  const maxSecRef = useRef<number>(maxSeconds);
+  maxSecRef.current = Math.max(30, maxSeconds);
   aspectRef.current = aspect;
 
   const release = useCallback((session: Session) => {
@@ -337,8 +342,9 @@ export function useYappingRecorder(
         setPhase("recording");
         session.timer = setInterval(() => {
           const elapsed = Math.floor((Date.now() - session.startedAt) / 1000);
-          setSeconds(Math.min(elapsed, YAPPING_RECORDING_MAX_SECONDS));
-          if (elapsed >= YAPPING_RECORDING_MAX_SECONDS) stop(false);
+          const limit = maxSecRef.current;
+          setSeconds(Math.min(elapsed, limit));
+          if (elapsed >= limit) stop(false);
         }, 250);
       });
       selectedRecorder.addEventListener("dataavailable", (event) => {

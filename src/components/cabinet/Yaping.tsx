@@ -6,6 +6,9 @@ import { speechSeconds } from "@/lib/teleprompter";
 import { prepareYapingScript } from "@/lib/yaping.functions";
 import { YAPING_PRESETS, YAPING_PRESET_LABELS, type YapingPreset } from "@/lib/yaping-presets";
 import {
+  buildContinuousTeleprompterScript,
+  DAILY_PLAN_BATCH_CARDS,
+  DAILY_PLAN_TARGET_REELS,
   readLocalDailyPlan,
   todayPlanDateKey,
   writeLocalDailyPlan,
@@ -121,9 +124,10 @@ export function Yaping({
   const recorderAnchorRef = useRef<HTMLDivElement | null>(null);
   const dateKey = todayPlanDateKey();
 
-  const [script, setScript] = useState<{ text: string; id: number; cardId?: string | null } | null>(
+  const [script, setScript] = useState<{ text: string; id: number; cardId?: string | null; continuous?: boolean; continuousCount?: number; topic?: string } | null>(
     () => (initialScript ? { text: initialScript, id: 0, cardId: null } : lastScript),
   );
+  const [autoPublish, setAutoPublish] = useState(true);
   const [dailyCards, setDailyCards] = useState<YapingDailyCard[] | null>(() => {
     if (initialDailyPlan) return initialDailyPlan;
     if (initialScript) return null;
@@ -193,14 +197,14 @@ export function Yaping({
     }
   }
 
-  async function generateDaily() {
+  async function generateDaily(count?: number) {
     if (dailyInFlight.current || recordingBusy) return;
     dailyInFlight.current = true;
     setDailyPending(true);
     setMessage("");
     setDemoLimitReached(false);
     try {
-      const result = await withTimeout(createYapingDailyPlan({ data: { lang, preset } }), timeoutMs);
+      const result = await withTimeout(createYapingDailyPlan({ data: { lang, preset, ...(count ? { count } : {}) } }), count && count > 10 ? Math.max(timeoutMs, 90_000) : timeoutMs);
       if (!mounted.current) return;
       if (result.ok) {
         setDailyCards(result.plan.cards);
@@ -289,6 +293,39 @@ export function Yaping({
     }
   }
 
+
+  function startContinuousMode() {
+    if (!dailyCards || dailyCards.length === 0 || recordingBusy) return;
+    const text = buildContinuousTeleprompterScript(dailyCards, lang);
+    if (!text) return;
+    const activeCount = dailyCards.filter((c) => !c.done).length || dailyCards.length;
+    const nextScript = {
+      text,
+      id: Date.now() + ++sequence.current,
+      cardId: null,
+      continuous: true,
+      continuousCount: activeCount,
+      topic: lang === "en" ? `Continuous session (${activeCount} reels)` : `Непрерывная запись (${activeCount} роликов)`,
+    };
+    lastScript = nextScript;
+    setScript(nextScript);
+    recorderAnchorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function handleReelSaved() {
+    if (!dailyCards || !script?.cardId) return;
+    const updated = dailyCards.map((c) => (c.id === script.cardId ? { ...c, done: true } : c));
+    persistCards(updated);
+  }
+
+  const nextUndoneCard = dailyCards?.find((c) => !c.done && c.id !== script?.cardId) ?? null;
+  const doneTodayCount = dailyCards ? dailyCards.filter((c) => c.done).length : 0;
+  const nextReelLabel = nextUndoneCard
+    ? lang === "en"
+      ? `Next reel (${Math.min(doneTodayCount + 1, DAILY_PLAN_TARGET_REELS)}/${DAILY_PLAN_TARGET_REELS})`
+      : `Следующий ролик (${Math.min(doneTodayCount + 1, DAILY_PLAN_TARGET_REELS)}/${DAILY_PLAN_TARGET_REELS})`
+    : null;
+
   return (
     <section className="mx-auto grid w-full max-w-[740px] min-w-0 gap-4" aria-label={t.title}>
       <div ref={recorderAnchorRef} />
@@ -298,7 +335,23 @@ export function Yaping({
             <p className="font-semibold">{t.ready}</p>
             <span className="rounded-full border border-border bg-card px-3 py-1 text-xs text-muted-foreground tabular-nums">≈ {speechSeconds(script.text)} {t.seconds}</span>
           </div>
-          <YappingRecorder key={script.id} script={script.text} lang={lang} aspect={aspect} onAspectChange={setAspect} disabled={pending} onBusyChange={setRecordingBusy} onOpenContent={onOpenContent} />
+          <YappingRecorder
+            key={script.id}
+            script={script.text}
+            lang={lang}
+            aspect={aspect}
+            onAspectChange={setAspect}
+            disabled={pending}
+            onBusyChange={setRecordingBusy}
+            onOpenContent={onOpenContent}
+            autoPublish={autoPublish}
+            caption={script.topic}
+            continuousMode={Boolean(script.continuous)}
+            continuousCount={script.continuousCount}
+            onSaved={handleReelSaved}
+            nextReelLabel={nextReelLabel}
+            onNextReel={nextUndoneCard ? () => sendCardToPrompter(nextUndoneCard) : undefined}
+          />
           <details className="rounded-2xl border border-border bg-card">
             <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">
               <FileText className="mr-2 inline size-4" aria-hidden="true" />{t.allText}
@@ -365,6 +418,16 @@ export function Yaping({
             >
               <CalendarDays className="size-4" aria-hidden="true" />{dailyPending ? t.dailyPending : t.dailyStart}
             </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void generateDaily(DAILY_PLAN_BATCH_CARDS)}
+              disabled={dailyPending || pending}
+              data-testid="yaping-start-30"
+              className="h-12 w-full rounded-full border-border bg-card text-base font-semibold text-foreground hover:bg-muted sm:w-auto sm:px-6"
+            >
+              {dailyPending ? t.dailyPending : lang === "en" ? "30 scripts at once" : "30 сценариев на день"}
+            </Button>
           </div>
           <p className="mt-3 text-xs text-muted-foreground">{t.hint}</p>
         </div>
@@ -396,6 +459,10 @@ export function Yaping({
           busyCardId={busyCardId}
           disabled={recordingBusy}
           onRefreshPlan={() => void generateDaily()}
+          onGenerate30={() => void generateDaily(DAILY_PLAN_BATCH_CARDS)}
+          onStartContinuous={startContinuousMode}
+          autoPublish={autoPublish}
+          onToggleAutoPublish={setAutoPublish}
           onSendToPrompter={sendCardToPrompter}
           onToggleDone={toggleCardDone}
           onSaveCard={saveEditedCard}

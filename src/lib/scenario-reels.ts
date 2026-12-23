@@ -13,7 +13,7 @@ import { humanizeCaption, humanizeHook } from "./humanize-text";
 
 export const REEL_STYLES = ["simple", "scenario"] as const;
 export type ReelStyle = (typeof REEL_STYLES)[number];
-export const DEFAULT_REEL_STYLE: ReelStyle = "simple";
+export const DEFAULT_REEL_STYLE: ReelStyle = "scenario";
 
 export function parseReelStyle(value: unknown): ReelStyle {
   return value === "scenario" ? "scenario" : "simple";

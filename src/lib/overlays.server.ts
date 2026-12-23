@@ -153,22 +153,91 @@ export async function countTodayAutogenRuns(db: SupabaseClient, userId: string, 
   return count ?? 0;
 }
 
+function strVal(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const t = v.trim();
+  return t ? t : null;
+}
+
+function listVal(v: unknown, max = 4): string[] {
+  if (!Array.isArray(v)) return [];
+  return v
+    .map((x) => (typeof x === "string" ? x.trim() : ""))
+    .filter(Boolean)
+    .slice(0, max);
+}
+
+/**
+ * Загружает контекст глубокого анализа для сценарных подложек из трёх источников:
+ * 1) profiles (ниша, бриф, продукт, аудитория, о себе),
+ * 2) author_profiles (подтверждённая распаковка + memory_portrait),
+ * 3) account_analyses (последний завершённый глубокий разбор аккаунта).
+ */
 export async function loadScenarioAuthorContext(db: SupabaseClient, userId: string): Promise<ScenarioAuthorContext> {
-  const { data } = await db
-    .from("author_profiles")
-    .select("niche, niche_subtype, brief_product, brief_audience, brief_tone, about, memory_voice, memory_facts")
-    .eq("user_id", userId)
-    .maybeSingle();
-  const row = data as Record<string, string | null> | null;
-  if (!row) return {};
-  const toneParts = [row["memory_voice"], row["brief_tone"] === "vy" ? "уважительный стиль" : "на ты, живой разговорный"].filter(Boolean);
+  const [profileRes, authorRes, analysisRes] = await Promise.all([
+    db
+      .from("profiles")
+      .select("niche, niche_subtype, brief_product, brief_audience, brief_tone, about")
+      .eq("user_id", userId)
+      .maybeSingle()
+      .then((r) => r.data as Record<string, unknown> | null, () => null),
+    db
+      .from("author_profiles")
+      .select("profile, memory_portrait, status")
+      .eq("user_id", userId)
+      .maybeSingle()
+      .then((r) => r.data as Record<string, unknown> | null, () => null),
+    db
+      .from("account_analyses")
+      .select("brand_profile, analyzed_at")
+      .eq("user_id", userId)
+      .eq("status", "completed")
+      .order("analyzed_at", { ascending: false })
+      .limit(1)
+      .maybeSingle()
+      .then((r) => r.data as Record<string, unknown> | null, () => null),
+  ]);
+
+  const unpack = (authorRes?.["profile"] && typeof authorRes["profile"] === "object"
+    ? authorRes["profile"]
+    : null) as Record<string, unknown> | null;
+  const brand = (analysisRes?.["brand_profile"] && typeof analysisRes["brand_profile"] === "object"
+    ? analysisRes["brand_profile"]
+    : null) as Record<string, unknown> | null;
+
+  const niche = strVal(profileRes?.["niche"]) ?? strVal(unpack?.["niche"]) ?? strVal(brand?.["niche"]);
+  const subtype = strVal(profileRes?.["niche_subtype"]) ?? strVal(unpack?.["subtype"]);
+  const product = strVal(profileRes?.["brief_product"]) ?? strVal(unpack?.["product"]) ?? strVal(brand?.["offer"]);
+  const audience =
+    strVal(profileRes?.["brief_audience"]) ??
+    strVal(unpack?.["audience"]) ??
+    strVal(brand?.["targetAudience"]) ??
+    strVal(brand?.["audience"]);
+
+  const toneParts = [
+    strVal(unpack?.["toneOfVoice"]) ?? strVal(unpack?.["voice"]) ?? strVal(brand?.["toneOfVoice"]),
+    profileRes?.["brief_tone"] === "vy" ? "уважительный стиль" : "на ты, живой разговорный",
+  ].filter(Boolean);
+
+  const deepParts: string[] = [];
+  const about = strVal(profileRes?.["about"]);
+  if (about) deepParts.push(about);
+  const portrait = strVal(authorRes?.["memory_portrait"]);
+  if (portrait) deepParts.push(portrait);
+  const pains = listVal(unpack?.["pains"] ?? brand?.["pains"]);
+  if (pains.length) deepParts.push("Боли аудитории: " + pains.join("; "));
+  const themes = listVal(unpack?.["themes"] ?? brand?.["themes"] ?? brand?.["contentPillars"]);
+  if (themes.length) deepParts.push("Ключевые темы: " + themes.join("; "));
+  const positioning = strVal(brand?.["positioning"]) ?? strVal(brand?.["summary"]) ?? strVal(unpack?.["positioning"]);
+  if (positioning) deepParts.push("Позиционирование: " + positioning);
+
   return {
-    niche: row["niche"] ?? null,
-    subtype: row["niche_subtype"] ?? null,
-    product: row["brief_product"] ?? null,
-    audience: row["brief_audience"] ?? null,
+    niche,
+    subtype,
+    product,
+    audience,
     toneOfVoice: toneParts.join("; ") || null,
-    memoryFacts: [row["about"], row["memory_facts"]].filter(Boolean).join("\n").slice(0, 600) || null,
+    memoryFacts: deepParts.join("\n").slice(0, 1200) || null,
   };
 }
 

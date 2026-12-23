@@ -31,3 +31,22 @@ export const saveYappingRecordingPoster = createServerFn({ method: "POST" })
   }).strict().parse(input))
   .handler(async ({ context, data }) =>
     (await import("./yapping-recording.server")).saveYappingPoster(context.userId, data.id, data.dataUrl));
+
+export const scheduleYappingRecordingToMediaplan = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        caption: z.string().max(300).optional(),
+      })
+      .strict()
+      .parse(input),
+  )
+  .handler(async ({ context, data }) =>
+    (await import("./yapping-recording.server")).autoScheduleYappingRecording(
+      context.userId,
+      data.id,
+      data.caption,
+    ),
+  );
