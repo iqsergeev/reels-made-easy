@@ -1084,7 +1084,7 @@ export function NativeBackingWizard({
             : { background: DEFAULT_WIZARD_BG, align: "center" };
     return (
       <div
-        className={cn("min-w-0 rounded-2xl border border-border bg-background p-2", review ? "flex items-center gap-3 sm:flex-col" : "hidden sm:block")}
+        className={cn("min-w-0 rounded-2xl border border-border bg-background p-2", review ? "flex items-center gap-3 sm:flex-col" : "flex flex-col items-center")}
         data-testid="native-backing-preview"
       >
         <PodlozhkaPreview
@@ -1093,7 +1093,7 @@ export function NativeBackingWizard({
           textStyle={resolvedStyle}
           text={text}
           mode={style}
-          className={review ? "w-24 min-w-24 shrink-0 sm:w-full" : "mx-auto max-w-48"}
+          className={review ? "w-24 min-w-24 shrink-0 sm:w-full" : "mx-auto w-full max-w-[200px] sm:max-w-48"}
         />
         <p className="py-1 text-xs font-medium text-muted-foreground">{t("Предпросмотр текста на видео", "Video text preview")}</p>
       </div>

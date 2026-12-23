@@ -257,6 +257,7 @@ export function WorkshopDrafts({
   const [reviewNote, setReviewNote] = useState(0);
   const [preparedReview, setPreparedReview] = useState(false);
   const [storyIdea, setStoryIdea] = useState<WorkshopStoryIdea>(WORKSHOP_STORY_IDEAS[0]);
+  const [previewIdx, setPreviewIdx] = useState(0);
   const fillTries = useRef(0);
   /** Сколько роликов собрать за один раз: null - все отмеченные (в пределах лимита). */
   const [wantedCount, setWantedCount] = useState<number | null>(null);
@@ -959,13 +960,17 @@ export function WorkshopDrafts({
   const sheetOpen = active && (focusing || (draftsOpen && sheetDrafts.length > 0));
   const waitReason = (id: string): string | undefined =>
     making ? f.waitMaking : building !== null && !building.includes(id) ? f.waitSending : undefined;
-  // Живое превью: выбранный вариант хука первой подложки, пока вариантов нет - пример текста.
-  const firstChoice = currentHookChoices?.find((c) => c.path === selected[0]?.path);
+  // Живое превью: выбранный/редактируемый хук активной подложки, пока вариантов нет - пример текста.
+  const activePreviewIdx = selected.length > 0 ? Math.min(previewIdx, selected.length - 1) : 0;
+  const previewBacking = selected[activePreviewIdx] ?? selected[0];
+  const firstChoice =
+    currentHookChoices?.find((c) => c.path === previewBacking?.path) ??
+    currentHookChoices?.find((c) => c.path === selected[0]?.path);
   const previewText = scenarioPicked
     ? manualScenario && preparedStoryMode
       ? joinBlocks(workshopStoryIdea(storyIdea, lang).paragraphs)
       : samplePreviewText("scenario")
-    : activeMemoryHooks ? hookForVideo(activeMemoryHooks.texts[0] ?? "")
+    : activeMemoryHooks ? hookForVideo(activeMemoryHooks.texts[activePreviewIdx] ?? activeMemoryHooks.texts[0] ?? "")
       : firstChoice?.variants[firstChoice.picked] ?? samplePreviewText("simple");
   // Текст на превью - ровно тот, что уйдёт в ролик (addDrafts пишет hookForVideo).
   const awaitingPick = Boolean(currentHookChoices?.length) && !scenarioPicked && !activeMemoryHooks;
@@ -1324,8 +1329,8 @@ export function WorkshopDrafts({
             <div className="order-1 mx-auto w-full max-w-[200px] min-w-0 md:order-2 md:max-w-[300px]">
               <div className="relative">
               <PodlozhkaPreview
-                videoUrl={selected[0]?.url}
-                posterUrl={selected[0]?.posterUrl ?? selected[0]?.fallbackPosterUrl}
+                videoUrl={previewBacking?.url}
+                posterUrl={previewBacking?.posterUrl ?? previewBacking?.fallbackPosterUrl}
                 text={previewText}
                 mode={scenarioPicked ? "scenario" : "simple"}
                 textStyle={textStyles[scenarioPicked ? "scenario" : "simple"]}
@@ -1371,6 +1376,33 @@ export function WorkshopDrafts({
                   }}
                 />
               )}
+              {selected.length > 1 && (
+                <div
+                  className="mt-2 flex flex-wrap justify-center gap-1"
+                  role="radiogroup"
+                  aria-label={lang === "en" ? "Preview video" : "Видео на превью"}
+                  data-testid="workshop-preview-switcher"
+                >
+                  {selected.map((b, idx) => (
+                    <button
+                      key={b.path}
+                      type="button"
+                      role="radio"
+                      aria-checked={idx === activePreviewIdx}
+                      onClick={() => setPreviewIdx(idx)}
+                      data-testid={`workshop-preview-pick-${idx}`}
+                      className={cn(
+                        "inline-flex h-7 min-w-7 cursor-pointer items-center justify-center rounded-full border px-2 text-xs font-medium transition-colors",
+                        idx === activePreviewIdx
+                          ? "border-foreground bg-foreground text-background"
+                          : "border-border bg-[var(--pill)] text-foreground hover:border-foreground/40",
+                      )}
+                    >
+                      {idx + 1}
+                    </button>
+                  ))}
+                </div>
+              )}
               {guided && selected.length > 0 && !awaitingPick && !activeMemoryHooks && (
                 <p className="text-center text-xs text-muted-foreground">
                   {lang === "en" ? "Sample layout" : "Пример оформления"}
@@ -1399,8 +1431,10 @@ export function WorkshopDrafts({
                     maxLength={HOOK_TEXT_MAX}
                     disabled={making || building !== null}
                     data-testid="workshop-memory-headline"
+                    onFocus={() => setPreviewIdx(i)}
                     onChange={(event) => {
                       const next = event.target.value;
+                      setPreviewIdx(i);
                       setMemoryHooks((current) => current && current === activeMemoryHooks
                         ? { ...current, texts: current.texts.map((saved, j) => j === i ? next : saved) }
                         : current);
@@ -1415,11 +1449,13 @@ export function WorkshopDrafts({
               choices={currentHookChoices}
               backings={selected}
               disabled={making}
-              onPick={(path, index) =>
+              onPick={(path, index) => {
+                const idx = selected.findIndex((b) => b.path === path);
+                if (idx >= 0) setPreviewIdx(idx);
                 setHookChoices((cur) =>
                   cur ? cur.map((c) => (c.path === path ? { ...c, picked: index } : c)) : cur,
-                )
-              }
+                );
+              }}
             />
           ) : null}
           <p className="text-xs text-muted-foreground">
