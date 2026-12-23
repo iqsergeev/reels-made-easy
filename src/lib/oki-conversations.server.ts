@@ -37,6 +37,8 @@ export type OkiConversationItem = {
   active: boolean;
   updatedAt: number;
   kind?: OkiConversationKind;
+  /** В диалоге ещё нет ни одного сообщения. */
+  empty?: boolean;
 };
 
 export type OkiConversationsList = {
@@ -429,6 +431,8 @@ function toList(rows: ConvRow[] | null): OkiConversationsList {
         active: !isVideo && r.is_active,
         updatedAt: Date.parse(r.updated_at) || 0,
         ...(isVideo ? { kind: "video" as const } : {}),
+        // Ещё не начатый чат (без сообщений): в «Мои чаты» его не показываем, данные не трогаем.
+        ...(!isVideo && parseHelpTurns(r.turns).length === 0 ? { empty: true } : {}),
       };
     }),
   };
