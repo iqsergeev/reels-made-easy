@@ -17,18 +17,42 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.599",
+    date: "2026-12-23",
+    bullets: {
+      ru: [
+        "Обновили Яппинг в чате OKI: можно сразу выбрать 1 сценарий или 3 сценария на день (утро, день, вечер), формат 9:16 или 16:9 и тему по твоей нише или свою мысль",
+        "Готовые сценарии можно сразу запустить в телесуфлёре или отложить в черновики по одному и сразу все 3",
+        "В телесуфлёре появилась панель «Черновики яппинга» со статусом «Записан / Не записан» - после записи ролик автоматически отмечается как записанный",
+      ],
+      en: [
+        "Updated Yapping in OKI chat: pick 1 script or 3 daily scripts (morning, afternoon, evening), 9:16 or 16:9 format, and an auto-niche topic or your own idea",
+        "Launch any ready script directly in the teleprompter or save one or all 3 to drafts for later",
+        "Added a Yapping drafts panel right inside the teleprompter with automatic Recorded status after filming",
+      ],
+    },
+  },
+  {
+    version: "1.598",
+    date: "2026-12-23",
+    bullets: {
+      ru: [
+        "Видео с подложкой в чате OKI: в ролик теперь уходит ровно тот сценарный текст, который ты выбрал или отредактировал и видел на превью, а не шаблонный",
+      ],
+      en: [
+        "Backing videos in OKI chat: the reel now uses exactly the scenario text you picked or edited and saw in the preview, never a template",
+      ],
+    },
+  },
+  {
     version: "1.597",
     date: "2026-12-23",
     bullets: {
       ru: [
-        "Обновили Яппинг в чате OKI: теперь можно сразу выбрать 1 сценарий или 3 сценария на день (утро, день, вечер), формат видео 9:16 или 16:9 и тему по своей нише или свою мысль",
-        "Готовые сценарии можно сразу запустить в телесуфлёре или отложить в черновики по одному и сразу все 3",
-        "В телесуфлёре появились переключение 9:16 / 16:9 и панель «Черновики яппинга» со статусом «Записан / Не записан» - после записи ролик автоматически отмечается как записанный",
+        "В «Яппинге» теперь можно выбирать формат записи - вертикальный 9:16 или горизонтальный 16:9: камера, телесуфлёр, предпросмотр и субтитры подстраиваются под выбранную ориентацию",
       ],
       en: [
-        "Updated Yapping in OKI chat: pick 1 script or 3 daily scripts (morning, afternoon, evening), 9:16 or 16:9 format, and either an auto-niche topic or your own idea",
-        "Launch any ready script directly in the teleprompter or save one or all 3 to drafts for later",
-        "Added 9:16 / 16:9 toggle and a Yapping drafts drawer right inside the teleprompter with automatic Recorded status after filming",
+        "Yapping now supports both vertical 9:16 and horizontal 16:9 recording: the camera, teleprompter, preview, and subtitles adapt to the chosen orientation",
       ],
     },
   },

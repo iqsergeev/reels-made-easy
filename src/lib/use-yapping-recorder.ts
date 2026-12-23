@@ -1,4 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  DEFAULT_YAPPING_ASPECT,
+  yappingVideoConstraints,
+  type YappingAspectRatio,
+} from "@/lib/yapping-recording";
 import { YAPPING_RECORDING_MAX_BYTES } from "@/lib/yapping-recording-client";
 
 export const YAPPING_RECORDING_MAX_SECONDS = 180;
@@ -39,16 +44,10 @@ function getErrorName(err: unknown): string {
   return err && typeof err === "object" && "name" in err ? String((err as { name: unknown }).name) : "";
 }
 
-async function requestCameraAndMic(aspectRatio: "9:16" | "16:9" = "9:16"): Promise<MediaStream> {
-  const isHorizontal = aspectRatio === "16:9";
+async function requestCameraAndMic(aspect: YappingAspectRatio): Promise<MediaStream> {
   try {
     return await navigator.mediaDevices.getUserMedia({
-      video: {
-        facingMode: { ideal: "user" },
-        width: { ideal: isHorizontal ? 1920 : 1080 },
-        height: { ideal: isHorizontal ? 1080 : 1920 },
-        frameRate: { ideal: 30, max: 30 },
-      },
+      video: yappingVideoConstraints(aspect),
       audio: {
         echoCancellation: true,
         noiseSuppression: true,
@@ -87,7 +86,10 @@ function createMediaRecorder(stream: MediaStream): MediaRecorder {
   return new MediaRecorder(stream);
 }
 
-export function useYappingRecorder(onComplete: (blob: Blob, autoSave: boolean) => void) {
+export function useYappingRecorder(
+  onComplete: (blob: Blob, autoSave: boolean) => void,
+  aspect: YappingAspectRatio = DEFAULT_YAPPING_ASPECT,
+) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState<ErrorCode | null>(null);
   const [seconds, setSeconds] = useState(0);
@@ -97,6 +99,8 @@ export function useYappingRecorder(onComplete: (blob: Blob, autoSave: boolean) =
   const sequence = useRef(0);
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
+  const aspectRef = useRef<YappingAspectRatio>(aspect);
+  aspectRef.current = aspect;
 
   const release = useCallback((session: Session) => {
     if (session.timer !== undefined) clearInterval(session.timer);
@@ -126,7 +130,7 @@ export function useYappingRecorder(onComplete: (blob: Blob, autoSave: boolean) =
     }
   }, [release]);
 
-  const start = useCallback(async (aspectRatio: "9:16" | "16:9" = "9:16") => {
+  const start = useCallback(async () => {
     if (sessionRef.current || requestRef.current !== null) return;
     if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) {
       setError("unsupported");
@@ -140,7 +144,7 @@ export function useYappingRecorder(onComplete: (blob: Blob, autoSave: boolean) =
     setPhase("permission");
     let captured: MediaStream | undefined;
     try {
-      captured = await requestCameraAndMic(aspectRatio);
+      captured = await requestCameraAndMic(aspectRef.current);
       if (requestRef.current !== request) {
         stopTracks(captured);
         return;

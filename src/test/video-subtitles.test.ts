@@ -122,6 +122,21 @@ describe("findActiveSubtitleCue", () => {
     expect(edited?.activeWordIndex).toBe(1);
     expect(findActiveSubtitleCue(segs, 5)).toBeNull();
   });
+  it("adapts ASS safe zone and chunking for horizontal 16:9 videos", () => {
+    const longSeg: SubtitleSegment[] = [
+      { id: "s1", startSec: 0, endSec: 4, text: "Один два три четыре пять шесть семь" },
+    ];
+    const landscapeAss = buildAssSubtitles(longSeg, "classic", { playResX: 1920, playResY: 1080 });
+    const portraitAss = buildAssSubtitles(longSeg, "classic", { playResX: 1080, playResY: 1920 });
+    expect(landscapeAss).toContain("PlayResX: 1920");
+    expect(landscapeAss).toContain("PlayResY: 1080");
+    expect(landscapeAss).toContain(",76,1");
+    expect(portraitAss).toContain(",270,1");
+
+    const cueLandscape = findActiveSubtitleCue(longSeg, 0.2, "classic", { isLandscape: true });
+    const cuePortrait = findActiveSubtitleCue(longSeg, 0.2, "classic", { isLandscape: false });
+    expect(cueLandscape?.words.length).toBeGreaterThan(cuePortrait?.words.length ?? 0);
+  });
 });
 
 describe("VideoStitchSubtitlesModal UI", () => {
@@ -224,9 +239,10 @@ describe("VideoStitchSubtitlesModal UI", () => {
 
   it("complies with xReels UI copy and strict monochrome rules", () => {
     const src = readFileSync(join(__dirname, "..", "components", "cabinet", "VideoStitchSubtitlesModal.tsx"), "utf8");
+    const uiSrc = src.replace(/^import\s+.*$/gm, "");
     expect(src).not.toMatch(/#2[Ee]2[Ee]2[Ee]/);
     expect(src).not.toMatch(/emerald|green|purple|violet|yellow|amber|indigo|blue-/i);
-    expect(src).not.toMatch(/FFmpeg|Whisper|ElevenLabs|Supabase/i);
+    expect(uiSrc).not.toMatch(/FFmpeg|Whisper|ElevenLabs|Supabase/i);
     expect(src).not.toMatch(/тариф/i);
     expect(src).not.toContain("—");
   });

@@ -1,8 +1,8 @@
 import { POSTER_BUCKET, parsePosterDataUrl } from "./reel-poster";
 import {
-  isYappingRecordingPath, looksLikeYappingRecording, validYappingRecordingSize, yappingPosterPath,
+  isYappingRecordingPath, looksLikeYappingRecording, normalizeYappingAspect, validYappingRecordingSize, yappingPosterPath,
   yappingPosterPathFromParams, yappingRecordingMime, yappingRecordingPath, YAPPING_RECORDING_BUCKET,
-  YAPPING_RECORDING_MODEL, type YappingRecordingMime,
+  YAPPING_RECORDING_MODEL, type YappingAspectRatio, type YappingRecordingMime,
 } from "./yapping-recording";
 
 type ErrorCode = "invalid" | "locked" | "limit" | "expired" | "not_uploaded" | "unavailable";
@@ -26,6 +26,7 @@ export type YappingRecordingDeps = {
   objectInfo: (path: string) => Promise<{ size: number; mime: string } | null>;
   readHeader: (path: string) => Promise<Uint8Array | null>;
   commit: (ownerId: string, id: string) => Promise<string | null>;
+  setAspect?: (ownerId: string, id: string, aspect: YappingAspectRatio) => Promise<void>;
 };
 
 const real: YappingRecordingDeps = {
@@ -99,6 +100,13 @@ const real: YappingRecordingDeps = {
     const { data, error } = await supabaseAdmin.rpc("commit_yapping_recording", { p_user_id: ownerId, p_recording_id: id });
     return error ? null : data;
   },
+  setAspect: async (ownerId, id, aspect) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.from("generated_content")
+      .update({ aspect })
+      .eq("id", id)
+      .eq("user_id", ownerId);
+  },
 };
 
 export async function beginYappingRecording(ownerId: string, input: Request, deps = real): Promise<Saved | Pending | Failure> {
@@ -116,7 +124,12 @@ export async function beginYappingRecording(ownerId: string, input: Request, dep
   }
 }
 
-export async function finalizeYappingRecording(ownerId: string, id: string, deps = real): Promise<Saved | Failure> {
+export async function finalizeYappingRecording(
+  ownerId: string,
+  id: string,
+  deps = real,
+  aspect?: YappingAspectRatio,
+): Promise<Saved | Failure> {
   if (!yappingRecordingPath(ownerId, id, "video/mp4")) return fail("invalid");
   try {
     if (!(await deps.allowed(ownerId))) return fail("locked");
@@ -133,7 +146,11 @@ export async function finalizeYappingRecording(ownerId: string, id: string, deps
     const header = await deps.readHeader(path);
     if (!header || !looksLikeYappingRecording(header, mime)) return fail("invalid");
     const result = await deps.commit(ownerId, id);
-    return result === "ready" ? ready(id) : fail(decodeError(result));
+    if (result !== "ready") return fail(decodeError(result));
+    if (deps.setAspect) {
+      await deps.setAspect(ownerId, id, normalizeYappingAspect(aspect)).catch(() => undefined);
+    }
+    return ready(id);
   } catch {
     return fail("unavailable");
   }

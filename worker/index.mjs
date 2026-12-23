@@ -20,7 +20,8 @@ import { analyzeReachSource, pickBackingAsset, renderReachReel, runFfprobe, segm
 import { CutError, checkInfo, clipCount, clipRenderArgs, downloadSource, fetchInfo, heatmapPerSecond, loudnessPerSecond, pickHighlights, scoreSeconds, speechPerSecond, transcriptFor } from "./video-cuts.mjs";
 
 const execute = promisify(execFile);
-const pollMs = Number(process.env.POLL_INTERVAL_MS ?? 15000);
+const pollMs = Number(process.env.POLL_INTERVAL_MS ?? 2000);
+const renderConcurrency = Math.max(1, Math.min(4, Math.floor(Number(process.env.RENDER_CONCURRENCY ?? 2) || 2)));
 const refillMs = Number(process.env.AUTOPILOT_REFILL_MS ?? 20 * 60 * 1000);
 let lastAutopilotRefill = 0;
 // Образцы «Сценарных роликов» (1.168): раз в 10 минут спрашиваем сайт, что собрать (таблицу он перечитывает раз в сутки).
@@ -420,6 +421,7 @@ async function processBatch(claimed) {
       renderOne,
       (asset, index) => asset.sequence ?? index + 1,
       (message) => console.error(`Batch ${batch.id}: ${message}`),
+      { concurrency: renderConcurrency },
     );
     await api("/complete", { batch_id: batch.id, outputs, ...(skipped.length ? { skipped } : {}) });
     console.log(`Batch ${batch.id} is ready${skipped.length ? `, skipped ${skipped.length} broken source(s)` : ""}.`);
@@ -578,6 +580,6 @@ async function tick() {
   }
 }
 
-console.log(`Reels worker started. Polling every ${pollMs} ms.`);
+console.log(`Reels worker started. Polling every ${pollMs} ms (concurrency ${renderConcurrency}).`);
 setInterval(() => void tick().catch((error) => console.error("Worker tick failed", error)), pollMs);
 void tick().catch((error) => console.error("Worker tick failed", error));

@@ -428,6 +428,17 @@ function resizeComposerInput(el: HTMLTextAreaElement | null, max = 128) {
   el.style.height = `${Math.min(el.scrollHeight, max)}px`;
 }
 
+/** Карточка сценария, чьё приветствие стоит в этом ходе (кроме «Видео с подложкой» со своей воронкой). */
+function scenarioCardForIntroTurn(turn: { scenarioTitle?: string; answer?: { kind: string; text?: string } }): OkiScenarioCard | null {
+  if (!turn.scenarioTitle || turn.answer?.kind !== "text") return null;
+  const text = turn.answer.text ?? "";
+  return (
+    OKI_SCENARIO_CARDS.find(
+      (c) => c.id !== "backing-video" && c.title === turn.scenarioTitle && (c.introReply === text || c.demoIntroReply === text),
+    ) ?? null
+  );
+}
+
 function isScenarioTurn(turn: { scenarioTitle?: string; user: string }): boolean {
   return Boolean(turn.scenarioTitle) || /^\s*Сценарий:\s/i.test(turn.user);
 }
@@ -514,6 +525,8 @@ export function AssistantChat({
   const [publicHandleNote, setPublicHandleNote] = useState("");
   const [funnelAsk, setFunnelAsk] = useState(false);
   const [activeScenario, setActiveScenario] = useState<OkiScenarioCard | null>(null);
+  /** Ходы-приветствия сценария, у которых пользователь закрыл карточку вопросов. */
+  const [closedScenarioTurns, setClosedScenarioTurns] = useState<Record<string, boolean>>({});
   const [overlayFunnelTurns, setOverlayFunnelTurns] = useState<Record<string, boolean>>({});
   const [yappingFunnelTurns, setYappingFunnelTurns] = useState<Record<string, boolean>>({});
   const startScenarioCard = (card: OkiScenarioCard) => {
@@ -2702,7 +2715,7 @@ export function AssistantChat({
         data-testid="assistant-feed"
         className={cn(
           "flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain pb-4",
-          empty ? "px-0 pt-0" : "px-4 pt-[calc(env(safe-area-inset-top,0px)+3.75rem)] lg:pt-[3.75rem]",
+          empty ? "px-0 pt-0" : "px-3 [scrollbar-gutter:stable_both-edges] sm:px-4 pt-[calc(env(safe-area-inset-top,0px)+3.75rem)] lg:pt-[3.75rem]",
           // Пустой чат: стартовый блок занимает ровно высоту окна (cqh), приглашения OKI уходят ниже и не сдвигают его.
           empty && "[container-type:size]",
           // Место под нижнюю плавающую панель чата, чтобы последние шаблоны не прятались под ней.
@@ -2934,9 +2947,11 @@ export function AssistantChat({
               </BotBubble>
             </div>
           )}
+          {/* Немного сообщений - лента прилегает к низу, к полю ввода; при переполнении mt-auto не ломает скролл вверх. */}
+          {!empty && <div aria-hidden="true" className="mt-auto" data-testid="assistant-feed-bottom-spacer" />}
           {/* Active first-run steps stay in the conversation; the empty welcome owns its entry actions. */}
         {!booting && !focusedStart && !guided && lang !== "en" && firstRun && (firstRun.step >= 2 || accounts.length > 0) && !unpack.active && (
-          <div className="mx-auto w-full min-w-0 max-w-[640px] px-4 pt-2">
+          <div className="mx-auto w-full min-w-0 max-w-[600px] pt-2">
             <OkiFirstRun
               step={firstRun.step === 1 && accounts.length > 0 ? 2 : firstRun.step}
               onConnect={() => onOpenSection?.("socials")}
@@ -2952,7 +2967,7 @@ export function AssistantChat({
             />
           </div>
           )}
-          <div className="mx-auto w-full min-w-0 max-w-[640px] space-y-4">
+          <div className="mx-auto w-full min-w-0 max-w-[600px] space-y-4" data-testid="assistant-thread">
             {turns.map((turn) => (
               <div key={turn.id} className="space-y-2" data-testid="assistant-turn">
                 <UserBubble scenario={Boolean(turn.scenarioTitle)}>
@@ -3005,6 +3020,30 @@ export function AssistantChat({
                             onOpen={onOpenSection}
                           />
                         </BotBubble>
+                        {(() => {
+                          // Вопросы сценария - прямо под приветствием OKI в ленте, а не в поле ввода:
+                          // карточка выводится из самого хода и не теряется при сбросе состояния.
+                          if (lastTurn?.id !== turn.id || closedScenarioTurns[turn.id]) return null;
+                          const card = scenarioCardForIntroTurn(turn) ?? (activeScenario && turn.scenarioTitle === activeScenario.title ? activeScenario : null);
+                          if (!card || card.steps.length === 0) return null;
+                          return (
+                            <div className="ml-5 mr-1 pt-1" data-testid="oki-scenario-flow-inline">
+                              <OkiScenarioFlowCard
+                                key={turn.id}
+                                scenario={card}
+                                onClose={() => {
+                                  setActiveScenario(null);
+                                  setClosedScenarioTurns((cur) => ({ ...cur, [turn.id]: true }));
+                                }}
+                                onSubmit={(summaryText) => {
+                                  setActiveScenario(null);
+                                  setClosedScenarioTurns((cur) => ({ ...cur, [turn.id]: true }));
+                                  send(summaryText);
+                                }}
+                              />
+                            </div>
+                          );
+                        })()}
                         {turn.answer.kind === "text" &&
                           !isDailyLimitMessage(turn.answer.text) &&
                           parseScenarioBriefCard(turn.user)?.id === "yapping" && (() => {
@@ -3582,17 +3621,6 @@ export function AssistantChat({
             </button>
           )}
           <div className="mx-auto w-full max-w-[600px]" data-testid="assistant-composer-inner">
-            {activeScenario ? (
-              <OkiScenarioFlowCard
-                key={activeScenario.id}
-                scenario={activeScenario}
-                onClose={() => setActiveScenario(null)}
-                onSubmit={(summaryText) => {
-                  setActiveScenario(null);
-                  send(summaryText);
-                }}
-              />
-            ) : null}
             {composer(empty)}
           </div>
         </div>

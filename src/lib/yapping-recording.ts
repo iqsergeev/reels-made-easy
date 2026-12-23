@@ -3,6 +3,32 @@ export const YAPPING_RECORDING_BUCKET = "yapping-recordings";
 export const YAPPING_RECORDING_MODEL = "yapping-recording";
 export const YAPPING_RECORDING_MIMES = ["video/mp4", "video/webm"] as const;
 export type YappingRecordingMime = (typeof YAPPING_RECORDING_MIMES)[number];
+export const YAPPING_ASPECT_RATIOS = ["9:16", "16:9"] as const;
+export type YappingAspectRatio = (typeof YAPPING_ASPECT_RATIOS)[number];
+export const DEFAULT_YAPPING_ASPECT: YappingAspectRatio = "9:16";
+
+export function normalizeYappingAspect(value: unknown): YappingAspectRatio {
+  return value === "16:9" ? "16:9" : "9:16";
+}
+
+export function yappingVideoConstraints(aspect: YappingAspectRatio): MediaTrackConstraints {
+  if (aspect === "16:9") {
+    return {
+      facingMode: { ideal: "user" },
+      aspectRatio: { ideal: 16 / 9 },
+      width: { ideal: 1920 },
+      height: { ideal: 1080 },
+      frameRate: { ideal: 30, max: 30 },
+    };
+  }
+  return {
+    facingMode: { ideal: "user" },
+    aspectRatio: { ideal: 9 / 16 },
+    width: { ideal: 1080 },
+    height: { ideal: 1920 },
+    frameRate: { ideal: 30, max: 30 },
+  };
+}
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 

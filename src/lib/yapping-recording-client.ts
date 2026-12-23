@@ -3,7 +3,13 @@ import { clearGeneratedCache } from "./generated-cache";
 import { captureVideoPoster } from "./video-preview";
 import { rememberYappingPreview } from "./yapping-preview-cache";
 import { beginYappingRecordingUpload, finishYappingRecordingUpload, saveYappingRecordingPoster } from "./yapping-recording.functions";
-import { validYappingRecordingSize, yappingRecordingMime, YAPPING_RECORDING_BUCKET } from "./yapping-recording";
+import {
+  normalizeYappingAspect,
+  validYappingRecordingSize,
+  yappingRecordingMime,
+  YAPPING_RECORDING_BUCKET,
+  type YappingAspectRatio,
+} from "./yapping-recording";
 export { YAPPING_RECORDING_MAX_BYTES } from "./yapping-recording";
 
 const sessions = new WeakMap<Blob, { id: string; pending?: Promise<{ id: string }> }>();
@@ -18,7 +24,7 @@ async function keepLocalPreview(id: string, file: Blob, poster: string | null) {
 }
 
 /** Uploads directly to the owner's private slot, then saves to My Content; the same Blob can retry safely. */
-export function saveYappingRecording(file: Blob): Promise<{ id: string }> {
+export function saveYappingRecording(file: Blob, options?: { aspect?: YappingAspectRatio }): Promise<{ id: string }> {
   const mime = yappingRecordingMime(file.type);
   if (!mime || !validYappingRecordingSize(file.size)) return Promise.reject(new Error("invalid"));
   let session = sessions.get(file);
@@ -48,7 +54,8 @@ export function saveYappingRecording(file: Blob): Promise<{ id: string }> {
     } catch {
       failed = true;
     }
-    const result = await finishYappingRecordingUpload({ data: { id } });
+    const aspect = options?.aspect ? normalizeYappingAspect(options.aspect) : undefined;
+    const result = await finishYappingRecordingUpload({ data: aspect ? { id, aspect } : { id } });
     if (!result.ok) throw new Error(failed && result.error === "not_uploaded" ? "upload" : result.error);
     await keepLocalPreview(id, file, await posterTask);
     clearGeneratedCache();

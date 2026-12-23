@@ -171,7 +171,11 @@ export function PodlozhkaProgress({ lang, progress }: { lang: string; progress: 
   );
 }
 
-function ReadyPlayback({ url, lang, hookText }: { url: string; lang: string; hookText?: string | null | undefined }) {
+function ReadyPlayback({ url, lang, hookText, caption, captionCopied, onCopyCaption }: {
+  url: string; lang: string; hookText?: string | null | undefined;
+  caption?: string; captionCopied?: boolean; onCopyCaption?: () => void;
+}) {
+  const hasCaption = !!caption?.trim();
   const [linkCopied, setLinkCopied] = useState(false);
   useEffect(() => {
     if (!linkCopied) return;
@@ -185,13 +189,18 @@ function ReadyPlayback({ url, lang, hookText }: { url: string; lang: string; hoo
   return (
     <>
       <OkiLine>{lang === "en" ? "Your reel is ready." : "Ролик готов. Посмотри, как читается хук."}</OkiLine>
+      <div
+        className={"flex min-w-0 max-w-full flex-col gap-3 overflow-hidden rounded-2xl border border-border bg-[#141414] p-3 md:flex-row " + (hasCaption ? "md:max-w-3xl" : "w-fit")}
+        data-testid="oki-podlozhka-ready-card"
+      >
+      <div className="flex min-w-0 shrink-0 flex-col gap-2 md:w-[240px]">
       <video
         src={url}
         controls
         playsInline
         preload="metadata"
         aria-label={lang === "en" ? "Finished reel" : "Готовый ролик"}
-        className="aspect-[9/16] w-full max-w-[240px] rounded-2xl bg-black object-contain"
+        className="mx-auto aspect-[9/16] w-full max-w-[240px] rounded-xl bg-black object-contain"
         data-testid="oki-podlozhka-playback"
       />
       <div className="flex min-w-0 max-w-full flex-wrap gap-2">
@@ -214,6 +223,24 @@ function ReadyPlayback({ url, lang, hookText }: { url: string; lang: string; hoo
           {linkCopied ? <Check className="size-4 shrink-0" aria-hidden="true" /> : <Link2 className="size-4 shrink-0" aria-hidden="true" />}
           {linkCopied ? (lang === "en" ? "Copied" : "Скопировано") : (lang === "en" ? "Copy link" : "Копировать ссылку")}
         </button>
+      </div>
+      </div>
+      {hasCaption && (
+        <div className="flex min-w-0 flex-1 flex-col gap-2 border-t border-border pt-3 md:border-l md:border-t-0 md:pl-3 md:pt-0" data-testid="oki-podlozhka-caption">
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <p className="text-xs font-medium text-muted-foreground">{lang === "en" ? "Caption" : "Описание к ролику"}</p>
+            <button
+              type="button"
+              data-testid="oki-podlozhka-caption-copy"
+              onClick={onCopyCaption}
+              className="min-h-9 shrink-0 cursor-pointer rounded-full border border-border px-3 text-sm font-medium hover:bg-muted"
+            >
+              {captionCopied ? (lang === "en" ? "Copied" : "Скопировано") : (lang === "en" ? "Copy" : "Копировать")}
+            </button>
+          </div>
+          <p className="max-h-64 min-w-0 overflow-y-auto whitespace-pre-line pr-1 text-sm [overflow-wrap:anywhere] md:max-h-[427px]">{caption}</p>
+        </div>
+      )}
       </div>
     </>
   );
@@ -768,7 +795,12 @@ export function OkiPodlozhkaFlow({
   }, [conversationId]);
   const modeRef = useRef<HookMode>(mode);
   modeRef.current = mode;
-  const activeHeadline = customHeadline ?? hooks[picked] ?? hooks[0]!;
+  // В сценарном режиме пользователь видит и правит scenarioOnScreen (превью 9:16 рендерит именно его).
+  // Именно этот текст обязан уйти в сборку - никогда не заглушка stubHookSuggestions.
+  const scenarioScreenText = scenarioOnScreen.trim();
+  const activeHeadline = mode === "scenario"
+    ? scenarioScreenText
+    : customHeadline ?? hooks[picked] ?? hooks[0]!;
   const activeExtraText = mode === "simple" ? sanitizeOverlayExtraText(extraText) : "";
   const text = mode === "simple" && activeExtraText ? composeOverlayHookText(activeHeadline, activeExtraText) : activeHeadline;
 
@@ -994,6 +1026,7 @@ export function OkiPodlozhkaFlow({
   };
   const assemble = async () => {
     if (!draft || submitting.current || (stage !== "draft" && stage !== "error")) return;
+    if (mode === "scenario" && !scenarioScreenText) return;
     // This is the exact manual text displayed at the moment of confirmation, not
     // a new AI completion or a caption regenerated after the user clicked Build.
     // Захватываем параметры до async-шагов: если пользователь переключится в другой чат
@@ -1208,8 +1241,9 @@ export function OkiPodlozhkaFlow({
 
   return (
     <div className="min-w-0 space-y-3 pl-10" data-testid="oki-podlozhka" data-stage={stage} data-project={draft?.id ?? ""}>
+      {!draft && (
       <div
-        className="flex min-w-0 items-center gap-3 rounded-2xl bg-muted p-2.5"
+        className="flex w-full min-w-0 max-w-sm items-center gap-3 rounded-2xl bg-muted p-2.5"
         data-testid="oki-podlozhka-video"
         data-video-name={activeVideo.name}
       >
@@ -1223,11 +1257,10 @@ export function OkiPodlozhkaFlow({
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{activeVideo.name}</span>
           <span className="block text-xs text-muted-foreground">
-            {draft ? "Подложка готова - можно собирать ролик" : error ? "Подложка не сохранилась" : "Сохраняю подложку..."}
+            {error ? "Подложка не сохранилась" : "Сохраняю подложку..."}
           </span>
         </span>
-        {draft && <Check className="size-4 shrink-0" aria-hidden="true" />}
-        {!draft && error && (
+        {error && (
           <button
             type="button"
             onClick={() => { setError(""); setStartNonce((n) => n + 1); }}
@@ -1238,6 +1271,7 @@ export function OkiPodlozhkaFlow({
           </button>
         )}
       </div>
+      )}
 
       {videoList.length > 1 && (
         <div
@@ -1387,23 +1421,16 @@ export function OkiPodlozhkaFlow({
         <div className="min-w-0 space-y-2" data-testid="oki-podlozhka-done" aria-live="polite">
           {stage === "ready" && finishedUrl ? (
             <>
-              <ReadyPlayback url={finishedUrl} lang={lang} hookText={text} />
-              {caption && (
-                <div className="min-w-0 max-w-md space-y-2 rounded-2xl bg-muted p-3" data-testid="oki-podlozhka-caption">
-                  <p className="text-xs font-medium text-muted-foreground">{lang === "en" ? "Caption" : "Описание к ролику"}</p>
-                  <p className="whitespace-pre-line text-sm [overflow-wrap:anywhere]">{caption}</p>
-                  <button
-                    type="button"
-                    data-testid="oki-podlozhka-caption-copy"
-                    onClick={() => {
-                      void navigator.clipboard?.writeText(caption).then(() => setCopied(true)).catch(() => undefined);
-                    }}
-                    className="min-h-9 rounded-full border border-border px-3 text-sm font-medium hover:bg-background"
-                  >
-                    {copied ? (lang === "en" ? "Copied" : "Скопировано") : (lang === "en" ? "Copy" : "Скопировать")}
-                  </button>
-                </div>
-              )}
+              <ReadyPlayback
+                url={finishedUrl}
+                lang={lang}
+                hookText={text}
+                caption={caption}
+                captionCopied={copied}
+                onCopyCaption={() => {
+                  void navigator.clipboard?.writeText(caption).then(() => setCopied(true)).catch(() => undefined);
+                }}
+              />
               <ReadyReelNextSteps
                 lang={lang}
                 outputId={readyOutputId}
