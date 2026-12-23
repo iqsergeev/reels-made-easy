@@ -25,6 +25,7 @@ import {
 import { requestOpenPlan } from "@/lib/plan-limit";
 import type { HookMode } from "@/lib/podlozhka-project";
 import { cn } from "@/lib/utils";
+import { useLang } from "@/lib/i18n";
 import { OkiPodlozhkaFlow, type PodlozhkaApi, type PodlozhkaFlowSnapshot, type PodlozhkaVideo, type SimpleDelivery } from "./OkiPodlozhkaFlow";
 
 export const OVERLAY_REF_PREFIX = "overlay://";
@@ -135,6 +136,9 @@ export function OkiOverlayFunnelEntry({
 
   const init = useRef(initialState ?? null).current;
   const [step, setStep] = useState<"upload" | "mode" | "generate">(init?.step ?? "upload");
+  const { lang } = useLang();
+  const en = lang === "en";
+  const T = (ru: string, enText: string) => (en ? enText : ru);
   const [overlays, setOverlays] = useState<UserOverlayItem[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>(() => [...(init?.selectedIds ?? [])]);
   const [detectedDurations, setDetectedDurations] = useState<Record<string, number>>({});
@@ -226,7 +230,7 @@ export function OkiOverlayFunnelEntry({
         });
         if (!okPut) {
           await apiRef.current.cleanup?.({ overlayId: init.overlayId }).catch(() => undefined);
-          setError("Не получилось загрузить видео. Проверь соединение и попробуй ещё раз.");
+          setError(T("Не получилось загрузить видео. Проверь соединение и попробуй ещё раз.", "Couldn't upload the video. Check your connection and try again."));
           break;
         }
 
@@ -251,7 +255,7 @@ export function OkiOverlayFunnelEntry({
       }
       await refreshStatus();
     } catch {
-      setError("Не получилось загрузить видео. Попробуй ещё раз.");
+      setError(T("Не получилось загрузить видео. Попробуй ещё раз.", "Couldn't upload the video. Try again."));
     } finally {
       setUploading(false);
       setUploadProgress(null);
@@ -272,7 +276,7 @@ export function OkiOverlayFunnelEntry({
       const res = await apiRef.current.listGeneratedVideos();
       setContentVideos(res.items);
     } catch {
-      setError("Не удалось загрузить видео из Моего контента.");
+      setError(T("Не удалось загрузить видео из Моего контента.", "Couldn't load videos from My content."));
     } finally {
       setContentLoading(false);
     }
@@ -294,7 +298,7 @@ export function OkiOverlayFunnelEntry({
       setContentPickerOpen(false);
       await refreshStatus();
     } catch {
-      setError("Не удалось добавить видео в подложки. Попробуй ещё раз.");
+      setError(T("Не удалось добавить видео в подложки. Попробуй ещё раз.", "Couldn't add the video to backings. Try again."));
     } finally {
       setImportingContentId(null);
     }
@@ -330,7 +334,7 @@ export function OkiOverlayFunnelEntry({
             onClick={() => setStep("mode")}
             className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
           >
-            ← Изменить подложки или тип текста
+            {T("← Изменить подложки или тип текста", "← Change backings or text type")}
           </button>
         </div>
         <OkiPodlozhkaFlow
@@ -362,12 +366,12 @@ export function OkiOverlayFunnelEntry({
         <div className="min-w-0 space-y-3 rounded-2xl border border-border bg-card p-4" data-testid="oki-overlay-funnel-step-1">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center rounded-full bg-[var(--pill)] px-2.5 py-0.5 text-[11px] font-medium text-foreground">
-              Шаг 1 из 4 · Загрузка подложек
+              {T("Шаг 1 из 4 · Загрузка подложек", "Step 1 of 4 · Upload backings")}
             </span>
             <span className="text-xs text-muted-foreground" data-testid="overlay-funnel-quota">
               {status?.uploadsLimit != null
-                ? `Загружено ${overlays.length} из ${status.uploadsLimit} в демо-доступе`
-                : "Хранение без лимита по подписке"}
+                ? (en ? `Uploaded ${overlays.length} of ${status.uploadsLimit} in demo access` : `Загружено ${overlays.length} из ${status.uploadsLimit} в демо-доступе`)
+                : T("Хранение без лимита по подписке", "Unlimited storage with your subscription")}
             </span>
           </div>
 
@@ -390,10 +394,10 @@ export function OkiOverlayFunnelEntry({
           >
             <Upload className="size-5 text-muted-foreground" aria-hidden="true" />
             <p className="text-sm font-medium text-foreground">
-              Перетащи видео-подложки сюда или выбери с устройства
+              {T("Перетащи видео-подложки сюда или выбери с устройства", "Drag backing videos here or pick them from your device")}
             </p>
             <p className="text-xs text-muted-foreground">
-              MP4 / MOV до 60 сек. Лучше всего работают спокойные лайфстайл-фоны 5-7 сек без речи.
+              {T("MP4 / MOV до 60 сек. Лучше всего работают спокойные лайфстайл-фоны 5-7 сек без речи.", "MP4 / MOV up to 60 s. Calm 5-7 s lifestyle clips without speech work best.")}
             </p>
             <input
               ref={fileInputRef}
@@ -411,7 +415,7 @@ export function OkiOverlayFunnelEntry({
                 data-testid="overlay-funnel-subscribe"
                 className="mt-1 inline-flex h-10 cursor-pointer items-center rounded-full bg-foreground px-4 text-xs font-semibold text-background hover:opacity-90"
               >
-                Подписка
+                {T("Подписка", "Subscription")}
               </button>
             ) : (
               <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
@@ -423,7 +427,7 @@ export function OkiOverlayFunnelEntry({
                   className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-foreground px-4 text-xs font-semibold text-background hover:opacity-90 disabled:opacity-50"
                 >
                   {uploading ? <LoaderCircle className="size-3.5 animate-spin" /> : <Upload className="size-3.5" />}
-                  {uploading && uploadProgress ? formatOverlayUploadProgress(uploadProgress) : uploading ? "Загружаю..." : "Выбрать видео"}
+                  {uploading && uploadProgress ? formatOverlayUploadProgress(uploadProgress) : uploading ? T("Загружаю...", "Uploading...") : T("Выбрать видео", "Choose video")}
                 </button>
                 {apiRef.current.listGeneratedVideos && apiRef.current.importFromContent && (
                   <button
@@ -434,7 +438,7 @@ export function OkiOverlayFunnelEntry({
                     className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-4 text-xs font-semibold text-foreground hover:border-foreground/40 disabled:opacity-50"
                   >
                     <FolderOpen className="size-3.5" aria-hidden="true" />
-                    Выбрать из Моего контента
+                    {T("Выбрать из Моего контента", "Pick from My content")}
                   </button>
                 )}
               </div>
@@ -470,11 +474,11 @@ export function OkiOverlayFunnelEntry({
               data-testid="overlay-funnel-content-picker"
             >
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold text-foreground">Твои готовые видео из Моего контента</p>
+                <p className="text-xs font-semibold text-foreground">{T("Твои готовые видео из Моего контента", "Your videos from My content")}</p>
                 <button
                   type="button"
                   onClick={() => setContentPickerOpen(false)}
-                  aria-label="Закрыть выбор из Моего контента"
+                  aria-label={T("Закрыть выбор из Моего контента", "Close My content picker")}
                   className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
                 >
                   <X className="size-3.5" />
@@ -483,11 +487,11 @@ export function OkiOverlayFunnelEntry({
               {contentLoading ? (
                 <div className="flex items-center gap-2 py-4 text-xs text-muted-foreground">
                   <LoaderCircle className="size-3.5 animate-spin" />
-                  Загружаю твои ролики...
+                  {T("Загружаю твои ролики...", "Loading your videos...")}
                 </div>
               ) : contentVideos.length === 0 ? (
                 <p className="py-2 text-xs text-muted-foreground">
-                  Готовых видео в Моём контенте пока нет - загрузи файл с устройства.
+                  {T("Готовых видео в Моём контенте пока нет - загрузи файл с устройства.", "No videos in My content yet - upload a file from your device.")}
                 </p>
               ) : (
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
@@ -551,7 +555,7 @@ export function OkiOverlayFunnelEntry({
           {!loading && overlays.length > 0 && (
             <div className="space-y-2">
               <p className="text-xs font-medium text-muted-foreground">
-                Или выбери из уже загруженных ({overlays.length}):
+                {en ? `Or pick from uploaded (${overlays.length}):` : `Или выбери из уже загруженных (${overlays.length}):`}
               </p>
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4" data-testid="overlay-funnel-existing-grid">
                 {overlays.map((item) => {
@@ -612,7 +616,7 @@ export function OkiOverlayFunnelEntry({
 
           <div className="flex items-center justify-between gap-2 pt-1">
             <span className="text-xs text-muted-foreground">
-              {selectedIds.length > 0 ? `Выбрано подложек: ${selectedIds.length}` : "Загрузи или выбери хотя бы одну подложку"}
+              {selectedIds.length > 0 ? (en ? `Backings selected: ${selectedIds.length}` : `Выбрано подложек: ${selectedIds.length}`) : T("Загрузи или выбери хотя бы одну подложку", "Upload or pick at least one backing")}
             </span>
             <button
               type="button"
@@ -621,7 +625,7 @@ export function OkiOverlayFunnelEntry({
               data-testid="overlay-funnel-next-mode"
               className="inline-flex h-10 cursor-pointer items-center rounded-full bg-foreground px-4 text-xs font-semibold text-background hover:opacity-90 disabled:opacity-40"
             >
-              Дальше
+              {T("Дальше", "Next")}
             </button>
           </div>
         </div>
@@ -629,18 +633,18 @@ export function OkiOverlayFunnelEntry({
         <div className="min-w-0 space-y-3 rounded-2xl border border-border bg-card p-4" data-testid="oki-overlay-funnel-step-2">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center rounded-full bg-[var(--pill)] px-2.5 py-0.5 text-[11px] font-medium text-foreground">
-              Шаг 2 из 4 · Тип текста
+              {T("Шаг 2 из 4 · Тип текста", "Step 2 of 4 · Text type")}
             </span>
             <button
               type="button"
               onClick={() => setStep("upload")}
               className="text-xs text-muted-foreground hover:text-foreground"
             >
-              ← Назад к подложкам
+              {T("← Назад к подложкам", "← Back to backings")}
             </button>
           </div>
 
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Тип текста">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label={T("Тип текста", "Text type")}>
             <button
               type="button"
               role="radio"
@@ -652,9 +656,9 @@ export function OkiOverlayFunnelEntry({
                 textMode === "simple" ? "border-foreground bg-muted" : "border-border bg-card hover:border-foreground/40",
               )}
             >
-              <p className="text-sm font-semibold text-foreground">Простой</p>
+              <p className="text-sm font-semibold text-foreground">{T("Простой", "Simple")}</p>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                Короткий хук-заголовок на видео и лаконичное описание.
+                {T("Короткий хук-заголовок на видео и лаконичное описание.", "A short hook headline on the video and a concise caption.")}
               </p>
             </button>
 
@@ -669,17 +673,17 @@ export function OkiOverlayFunnelEntry({
                 textMode === "scenario" ? "border-foreground bg-muted" : "border-border bg-card hover:border-foreground/40",
               )}
             >
-              <p className="text-sm font-semibold text-foreground">Сценарный</p>
+              <p className="text-sm font-semibold text-foreground">{T("Сценарный", "Scenario")}</p>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                200-300 знаков с интригой на экране и 5-актная история в описании (1 400 - 1 950 знаков).
+                {T("200-300 знаков с интригой на экране и 5-актная история в описании (1 400 - 1 950 знаков).", "200-300 characters of intrigue on screen and a 5-act story in the caption (1,400 - 1,950 characters).")}
               </p>
             </button>
           </div>
 
           {textMode === "simple" && (
             <div className="min-w-0 space-y-1.5" data-testid="overlay-funnel-delivery">
-              <p className="text-xs text-muted-foreground">Какую подачу хочешь?</p>
-              <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Подача">
+              <p className="text-xs text-muted-foreground">{T("Какую подачу хочешь?", "Which angle do you want?")}</p>
+              <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={T("Подача", "Angle")}>
                 {SIMPLE_DELIVERY_OPTIONS.map((o) => (
                   <button
                     key={o.id}
@@ -695,7 +699,7 @@ export function OkiOverlayFunnelEntry({
                         : "border-border bg-card text-muted-foreground hover:border-foreground/40 hover:text-foreground",
                     )}
                   >
-                    {o.label}
+                    {en ? ({ niche: "Your niche", anecdote: "Joke", thought: "Simple thought" } as Record<string, string>)[o.id] ?? o.label : o.label}
                   </button>
                 ))}
               </div>
@@ -706,7 +710,7 @@ export function OkiOverlayFunnelEntry({
             type="text"
             value={topic}
             onChange={(e) => setTopic(e.target.value)}
-            placeholder="Тема ролика (опционально - иначе возьму из памяти аккаунта)"
+            placeholder={T("Тема ролика (опционально - иначе возьму из памяти аккаунта)", "Reel topic (optional - otherwise I'll use your account memory)")}
             data-testid="overlay-funnel-topic"
             className="w-full min-w-0 rounded-xl border border-border bg-muted px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-foreground focus:outline-none"
           />
@@ -718,7 +722,7 @@ export function OkiOverlayFunnelEntry({
               data-testid="overlay-funnel-start-generation"
               className="inline-flex h-10 cursor-pointer items-center rounded-full bg-foreground px-4 text-xs font-semibold text-background hover:opacity-90"
             >
-              Подготовить тексты
+              {T("Подготовить тексты", "Prepare texts")}
             </button>
           </div>
         </div>

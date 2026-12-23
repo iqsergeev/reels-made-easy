@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.623",
+    date: "2026-12-23",
+    bullets: {
+      ru: ["Мастер «Видео с подложкой» теперь полностью на английском, если кабинет открыт на английском, и тексты для роликов OKI пишет тоже на нём"],
+      en: ["The Backing video wizard is now fully in English when your cabinet is in English, and OKI writes the reel texts in English too"],
+    },
+  },
+  {
     version: "1.622",
     date: "2026-12-23",
     bullets: {

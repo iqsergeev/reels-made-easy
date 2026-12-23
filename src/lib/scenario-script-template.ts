@@ -133,6 +133,7 @@ export function buildScenarioScriptPrompt(opts: {
   author?: ScenarioAuthorContext | undefined;
   variationSeed?: number | undefined;
   retryErrors?: ScenarioValidationCode[] | undefined;
+  lang?: "ru" | "en" | undefined;
 }): { instructions: string; input: string } {
   const a = opts.author ?? {};
   const niche = [a.niche, a.subtype].filter(Boolean).join(" / ") || "личный блог и бизнес";
@@ -180,6 +181,12 @@ export function buildScenarioScriptPrompt(opts: {
     retryNote,
   ].filter(Boolean).join("\n");
 
+  if (opts.lang === "en") {
+    return {
+      instructions: instructions + "\nLANGUAGE: write hook, onScreen and caption entirely in natural spoken English (address the viewer as you). Keep the same structure, the same JSON keys and the same character lengths.",
+      input,
+    };
+  }
   return { instructions, input };
 }
 
