@@ -504,6 +504,15 @@ export function AssistantChat({
   /** «Пройти распаковку» прямо в чате: те же вопросы и сохранение, что в разделе «Распаковка». */
   const unpack = useChatUnpack(lang === "en" ? "en" : "ru");
   const [allTurns, setTurns] = useState<AssistantTurn[]>(initialTurns ?? []);
+  // Пустой чат не в «Мои чаты»: как только в диалоге появилось сообщение - перечитать список.
+  const turnsCountRef = useRef(allTurns.length);
+  useEffect(() => {
+    const grew = allTurns.length > turnsCountRef.current;
+    turnsCountRef.current = allTurns.length;
+    if (!grew) return;
+    const t = window.setTimeout(() => notifyOkiConversationsListChanged(), 2500);
+    return () => window.clearTimeout(t);
+  }, [allTurns.length]);
   const [hookCards, setHookCards] = useState<
     Record<
       string,

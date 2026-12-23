@@ -47,6 +47,11 @@ export function uniqueById(list: OkiConversationItem[]): OkiConversationItem[] {
   return list.filter((x) => (seen.has(x.id) ? false : (seen.add(x.id), true)));
 }
 
+/** «Мои чаты»: без дублей и без пустых, ещё не начатых чатов. */
+export function visibleChats(list: OkiConversationItem[]): OkiConversationItem[] {
+  return uniqueById(list).filter((x) => !x.empty);
+}
+
 type ActionsMenuState = {
   item: OkiConversationItem;
   top: number;
@@ -108,7 +113,7 @@ export function OkiChatList({
       .then((res) => {
         if (seq !== loadSeq.current) return;
         setAvailable(Boolean(res?.available));
-        setItems(uniqueById(res?.items ?? []));
+        setItems(visibleChats(res?.items ?? []));
       })
       .catch(() => {});
   }, []);
@@ -242,7 +247,7 @@ export function OkiChatList({
           return;
         }
         loadSeq.current += 1;
-        setItems(uniqueById(res.items ?? []));
+        setItems(visibleChats(res.items ?? []));
         setEditingId(null);
         setEditValue("");
         setRenameError(null);
@@ -267,7 +272,7 @@ export function OkiChatList({
       .then((res) => {
         if (res?.available) {
           loadSeq.current += 1;
-          setItems(uniqueById(res.items ?? []));
+          setItems(visibleChats(res.items ?? []));
           onOpenChat();
           notifyOkiConversationChanged({ id: res.activeId });
         }
@@ -294,7 +299,7 @@ export function OkiChatList({
         }
         forgetChatScroll(target.id);
         loadSeq.current += 1;
-        setItems(uniqueById(res.items ?? []));
+        setItems(visibleChats(res.items ?? []));
         setConfirmItem(null);
         if (target.kind === "video") onDeletedVideoChat?.(target.id);
         if (target.active) notifyOkiConversationChanged({ id: res.activeId });

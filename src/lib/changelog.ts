@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.617",
+    date: "2026-12-23",
+    bullets: {
+      ru: ["Пустой новый чат больше не появляется в «Мои чаты», пока ты не начал диалог"],
+      en: ["An empty new chat no longer shows up in «My chats» until you start the conversation"],
+    },
+  },
+  {
     version: "1.616",
     date: "2026-12-23",
     bullets: {
