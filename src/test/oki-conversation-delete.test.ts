@@ -90,6 +90,8 @@ import {
   loadOkiHistoryFor,
   openOkiConversationFor,
   saveOkiWorkshopTurnFor,
+  saveOkiWorkshopTurnWithChatFor,
+  listOkiConversationsFor as listChatsForPodlozhka,
   saveOkiAnalysisTurnFor,
   syncActiveConversation,
 } from "@/lib/oki-conversations.server";
@@ -205,6 +207,34 @@ describe("ролик в истории конкретного диалога", (
     expect(await saveOkiWorkshopTurnFor("changing", payload)).toBe(false);
     expect((await loadOkiHistoryFor("changing", newId)).helpTurns).toEqual([]);
     expect((await loadOkiHistoryFor("changing", oldId)).helpTurns.length).toBeGreaterThan(0);
+  });
+});
+
+describe("чат «Видео с подложкой» в «Мои чаты»", () => {
+  const draftId = "5f0c6a3e-2b7d-4a51-9a0e-6b1f0c2d9e11";
+  it("без открытого чата создаёт чат с заголовком и ролик открывается из списка", async () => {
+    await setup("podl");
+    tables["workshop_drafts"]!.push({ user_id: "podl", id: draftId });
+    const res = await saveOkiWorkshopTurnWithChatFor("podl", {
+      conversationId: null, draftId, id: "overlay-funnel-1-5f0c6a3e", at: 5000,
+      user: "Видео с подложкой · юбилей компании", title: "Видео с подложкой · юбилей компании",
+    });
+    expect(res.ok).toBe(true);
+    expect(res.created).toBe(true);
+    const list = await listChatsForPodlozhka("podl");
+    expect(list.items.find((i) => i.id === res.conversationId)?.title).toBe("Видео с подложкой · юбилей компании");
+    const history = await loadOkiHistoryFor("podl", res.conversationId!);
+    expect(history.helpTurns).toEqual([expect.objectContaining({ workshopDraftId: draftId })]);
+  });
+  it("в открытом чате привязывает ролик к нему, без дубля", async () => {
+    const { newId } = await setup("podl2");
+    tables["workshop_drafts"]!.push({ user_id: "podl2", id: draftId });
+    const before = (await listChatsForPodlozhka("podl2")).items.length;
+    const res = await saveOkiWorkshopTurnWithChatFor("podl2", {
+      conversationId: newId, draftId, id: "media-2", at: 6000, user: "Видео с подложкой", title: "Видео с подложкой",
+    });
+    expect(res).toEqual({ ok: true, conversationId: newId, created: false });
+    expect((await listChatsForPodlozhka("podl2")).items.length).toBe(before);
   });
 });
 

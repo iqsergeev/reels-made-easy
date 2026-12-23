@@ -10,7 +10,8 @@ import {
   openOkiConversationFor,
   RENAME_TITLE_MAX,
   renameOkiConversationFor,
-  saveOkiWorkshopTurnFor,
+  saveOkiWorkshopTurnWithChatFor,
+  type OkiWorkshopTurnResult,
   saveVideoStudioConversationFor,
   type LoadVideoStudioConversationResult,
   type OkiConversationsList,
@@ -72,16 +73,16 @@ export const saveOkiWorkshopTurn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) =>
     z.object({
-      conversationId: z.string().uuid(),
+      conversationId: z.string().uuid().nullish(),
+      title: z.string().max(200).optional(),
       draftId: z.string().uuid(),
       id: z.string().regex(/^[A-Za-z0-9_-]{1,80}$/),
       at: z.number().int().positive(),
       user: z.string().trim().min(1).max(500),
     }).parse(data),
   )
-  .handler(async ({ data, context }): Promise<{ ok: boolean }> => ({
-    ok: await saveOkiWorkshopTurnFor(context.userId, data),
-  }));
+  .handler(async ({ data, context }): Promise<OkiWorkshopTurnResult> =>
+    saveOkiWorkshopTurnWithChatFor(context.userId, data));
 
 const videoSlotRefSchema = z.object({
   name: z.string().max(200),

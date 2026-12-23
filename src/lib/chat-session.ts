@@ -31,3 +31,10 @@ export function conversationDetail(e: Event): OkiConversationDetail {
   const d = (e as CustomEvent<OkiConversationDetail | null>).detail;
   return d && typeof d === "object" ? d : {};
 }
+
+/** Список «Мои чаты» изменился без смены открытого диалога (например, сохранён чат «Видео с подложкой»). */
+export const OKI_CONVERSATIONS_LIST_EVENT = "xreels:oki-conversations-list";
+
+export function notifyOkiConversationsListChanged(): void {
+  window.dispatchEvent(new Event(OKI_CONVERSATIONS_LIST_EVENT));
+}

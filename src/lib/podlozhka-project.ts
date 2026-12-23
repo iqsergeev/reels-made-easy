@@ -121,3 +121,12 @@ export function currentProject(
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   return live.find(isChatProject) ?? live[0] ?? null;
 }
+
+/** Заголовок чата «Видео с подложкой» в «Мои чаты»: «Видео с подложкой · короткая тема». */
+export function podlozhkaChatTitle(topic: string, lang: "ru" | "en" = "ru"): string {
+  const base = lang === "en" ? "Backing video" : "Видео с подложкой";
+  const clean = topic.replace(/\s+/g, " ").replace(/[—–]/g, "-").trim();
+  if (!clean || clean === base) return base;
+  const short = clean.length > 48 ? clean.slice(0, 47).trimEnd() + "…" : clean;
+  return base + " · " + short;
+}

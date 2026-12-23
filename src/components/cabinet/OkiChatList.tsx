@@ -20,7 +20,7 @@ import {
 } from "@/lib/oki-conversations.functions";
 import { forgetChatScroll } from "@/lib/chat-scroll";
 import type { OkiConversationItem } from "@/lib/oki-conversations.functions";
-import { notifyOkiConversationChanged, OKI_CONVERSATION_EVENT } from "@/lib/chat-session";
+import { notifyOkiConversationChanged, OKI_CONVERSATION_EVENT, OKI_CONVERSATIONS_LIST_EVENT } from "@/lib/chat-session";
 import {
   clearChatUnreadReady,
   hasChatUnreadReady,
@@ -118,9 +118,11 @@ export function OkiChatList({
     load();
     const onChange = () => load();
     window.addEventListener(OKI_CONVERSATION_EVENT, onChange);
+    window.addEventListener(OKI_CONVERSATIONS_LIST_EVENT, onChange);
     window.addEventListener("focus", onChange);
     return () => {
       window.removeEventListener(OKI_CONVERSATION_EVENT, onChange);
+      window.removeEventListener(OKI_CONVERSATIONS_LIST_EVENT, onChange);
       window.removeEventListener("focus", onChange);
     };
   }, [load]);

@@ -90,7 +90,10 @@ export function OkiOverlayFunnelEntry({
   onOpenSubscription,
   onSuggestPrompt,
   chatBusy,
+  onPersist,
 }: {
+  /** Сохранить собранный ролик в чат «Мои чаты» (тема - для заголовка «Видео с подложкой · тема»). */
+  onPersist?: ((draftId: string, topic: string) => Promise<boolean>) | undefined;
   api?: OverlayFunnelApi | undefined;
   podlozhkaApi?: PodlozhkaApi | undefined;
   conversationId?: string | null | undefined;
@@ -300,6 +303,7 @@ export function OkiOverlayFunnelEntry({
           onOpenSubscription={onOpenSubscription}
           onSuggestPrompt={onSuggestPrompt}
           chatBusy={chatBusy}
+          onPersist={onPersist ? (draftId: string) => onPersist(draftId, requestText) : undefined}
           api={podlozhkaApi}
         />
       </div>

@@ -194,7 +194,10 @@ export function saveOkiAnalysisTurnFor(
 }
 
 export type OkiWorkshopTurn = {
-  conversationId: string;
+  /** Нет id - создаём новый чат в «Мои чаты» (поток «Видео с подложкой» из нового чата). */
+  conversationId?: string | null | undefined;
+  /** Заголовок для нового или безымянного чата, например «Видео с подложкой · тема». */
+  title?: string | undefined;
   draftId: string;
   id: string;
   at: number;
@@ -202,47 +205,74 @@ export type OkiWorkshopTurn = {
 };
 
 /** Сохраняем заготовку только в явно указанном диалоге. Без записи в зеркало, ИИ и Telegram. */
+export type OkiWorkshopTurnResult = { ok: boolean; conversationId: string | null; created: boolean };
+
 export function saveOkiWorkshopTurnFor(userId: string, input: OkiWorkshopTurn): Promise<boolean> {
-  if (input.id.startsWith("analysis-")) return Promise.resolve(false);
+  return saveOkiWorkshopTurnWithChatFor(userId, input).then((r) => r.ok);
+}
+
+/** Сохраняем заготовку в явно указанном диалоге или в новом чате «Мои чаты». Без записи в зеркало, ИИ и Telegram. */
+export function saveOkiWorkshopTurnWithChatFor(userId: string, input: OkiWorkshopTurn): Promise<OkiWorkshopTurnResult> {
+  const fail: OkiWorkshopTurnResult = { ok: false, conversationId: input.conversationId ?? null, created: false };
+  if (input.id.startsWith("analysis-")) return Promise.resolve(fail);
   return withKeyLock(lockKey(userId), async () => {
     try {
       const db = await adminDb();
-      const { data: row, error } = await db
-        .from(TABLE as never)
-        .select("id,turns,title")
-        .eq("user_id", userId)
-        .eq("id", input.conversationId)
-        .maybeSingle();
-      if (error || !row) return false;
-      const owner = row as Pick<ConvRow, "id" | "turns" | "title">;
       const { data: draft, error: draftError } = await db
         .from("workshop_drafts")
         .select("id")
         .eq("user_id", userId)
         .eq("id", input.draftId)
         .maybeSingle();
-      if (draftError || !draft) return false;
-      const current = parseHelpTurns(owner.turns);
-      const old = current.find((turn) => turn.id === input.id);
-      if (old) return old.workshopDraftId === input.draftId;
-      const turns = upsertHelpTurn(current, {
+      if (draftError || !draft) return fail;
+      const wantedTitle = (input.title ?? "").replace(/\s+/g, " ").trim().slice(0, TITLE_MAX);
+      const turn: StoredHelpTurn = {
         id: input.id,
         at: input.at,
         user: input.user,
         section: "chat",
         answer: { kind: "text", text: "Видео для ролика" },
         workshopDraftId: input.draftId,
-      });
+      };
+      if (!input.conversationId) {
+        const turns = upsertHelpTurn([], turn);
+        const { data: created, error: ins } = await db
+          .from(TABLE as never)
+          .insert({
+            user_id: userId,
+            title: wantedTitle || conversationTitle(turns),
+            turns,
+            is_default: false,
+            is_active: false,
+            updated_at: new Date().toISOString(),
+          } as never)
+          .select("id")
+          .maybeSingle();
+        const id = (created as { id?: string } | null)?.id;
+        return !ins && id ? { ok: true, conversationId: id, created: true } : fail;
+      }
+      const { data: row, error } = await db
+        .from(TABLE as never)
+        .select("id,turns,title")
+        .eq("user_id", userId)
+        .eq("id", input.conversationId)
+        .maybeSingle();
+      if (error || !row) return fail;
+      const owner = row as Pick<ConvRow, "id" | "turns" | "title">;
+      const current = parseHelpTurns(owner.turns);
+      const old = current.find((t) => t.id === input.id);
+      if (old) return { ...fail, ok: old.workshopDraftId === input.draftId };
+      const turns = upsertHelpTurn(current, turn);
       const { data: saved, error: writeError } = await db
         .from(TABLE as never)
-        .update({ turns, title: owner.title || conversationTitle(turns), updated_at: new Date().toISOString() } as never)
+        .update({ turns, title: owner.title || wantedTitle || conversationTitle(turns), updated_at: new Date().toISOString() } as never)
         .eq("user_id", userId)
         .eq("id", input.conversationId)
         .select("id")
         .maybeSingle();
-      return !writeError && Boolean(saved);
+      return !writeError && saved ? { ok: true, conversationId: owner.id, created: false } : fail;
     } catch {
-      return false;
+      return fail;
     }
   });
 }
