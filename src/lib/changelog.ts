@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.613",
+    date: "2026-12-23",
+    bullets: {
+      ru: ["На страницах «Статистика» и «В тренде» больше нет кнопки автопилота в шапке"],
+      en: ["The autopilot button is no longer shown in the header on «Statistics» and «Trends»"],
+    },
+  },
+  {
     version: "1.612",
     date: "2026-12-23",
     bullets: {
