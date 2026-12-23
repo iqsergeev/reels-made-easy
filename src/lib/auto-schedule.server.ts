@@ -148,6 +148,36 @@ export async function autopilotAllowsPublishing(admin: SupabaseClient, userId: s
   return flag.available && flag.enabled && flag.autoPublish === true;
 }
 
+/**
+ * Генерировать ли обложку автоматически в автопилоте:
+ * только если у ролика ещё нет своей/сгенерированной обложки И включён тумблер «Генерировать обложку».
+ */
+export function shouldAutopilotGenerateCover(p: {
+  existingCoverPath?: string | null | undefined;
+  autopilotGenerateCover: boolean;
+}): boolean {
+  if (p.existingCoverPath && p.existingCoverPath.trim()) return false;
+  return p.autopilotGenerateCover === true;
+}
+
+/** Читает настройку profiles.autopilot_generate_cover. Нет колонки или ошибка - выключено (false). */
+async function loadAutopilotGenerateCover(admin: SupabaseClient, userId: string): Promise<boolean> {
+  try {
+    const { data, error } = await admin
+      .from("profiles")
+      .select("autopilot_generate_cover")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) {
+      if (!isMissingColumn(error)) console.error("autopilot generate cover read failed", error.message);
+      return false;
+    }
+    return (data as { autopilot_generate_cover?: boolean | null } | null)?.autopilot_generate_cover === true;
+  } catch {
+    return false;
+  }
+}
+
 /** Владелец или админ (user_features.is_admin): подписка для автопубликации не нужна. Не смогли проверить - нет. */
 async function isAdminUser(admin: SupabaseClient, userId: string): Promise<boolean> {
   try {
@@ -295,6 +325,7 @@ export async function autoScheduleFreshOutputs(p: {
   const { loadAutopilotMusic, resolveAutopilotPublishMusic } = await import("./autopilot-music.server");
   const musicSetting = (await loadAutopilotMusic(p.admin, p.userId)).setting;
   const publishTone = profile?.brief_tone === "vy" ? ("vy" as const) : ("ty" as const);
+  const autopilotGenerateCover = await loadAutopilotGenerateCover(p.admin, p.userId);
   // Разнообразие музыки (0050): помним последние треки человека, не повторяем их подряд.
   const anyTrending =
     musicSetting.mode === "trending" ||
@@ -321,19 +352,6 @@ export async function autoScheduleFreshOutputs(p: {
       continue;
     }
     const { data: signed, error: signError } = await p.admin.storage.from("reel-ready-videos").createSignedUrl(row.object_path, ttl);
-    let signedCoverUrl: string | undefined;
-    const { data: coverRow, error: coverErr } = await p.admin
-      .from("reel_batch_outputs")
-      .select("cover_path")
-      .eq("id", row.id)
-      .maybeSingle();
-    if (!coverErr && (coverRow as { cover_path?: string | null } | null)?.cover_path) {
-      const { COVER_BUCKET } = await import("./reel-cover");
-      const { data: signedCover } = await p.admin.storage
-        .from(COVER_BUCKET)
-        .createSignedUrl((coverRow as { cover_path: string }).cover_path, ttl);
-      if (signedCover?.signedUrl) signedCoverUrl = signedCover.signedUrl;
-    }
     if (!signed?.signedUrl) {
       console.error("auto-schedule signed url failed", row.id, signError?.message ?? "no url");
       await writeScheduleError({
@@ -385,6 +403,39 @@ export async function autoScheduleFreshOutputs(p: {
         assetRewardAt(batchAssets, row.sequence ?? 1),
         reelCaptionFallback(batch?.kind, row.hook_text),
       );
+      // Обложка: если человек уже сгенерировал/загрузил её заранее - используем её.
+      // Автоматически генерируем обложку ТОЛЬКО в автопилоте при включённом тумблере «Генерировать обложку».
+      let signedCoverUrl: string | undefined;
+      const { data: coverRow, error: coverErr } = await p.admin
+        .from("reel_batch_outputs")
+        .select("cover_path")
+        .eq("id", row.id)
+        .maybeSingle();
+      const existingCoverPath = !coverErr
+        ? ((coverRow as { cover_path?: string | null } | null)?.cover_path ?? null)
+        : null;
+      if (existingCoverPath) {
+        const { COVER_BUCKET } = await import("./reel-cover");
+        const { data: signedCover } = await p.admin.storage
+          .from(COVER_BUCKET)
+          .createSignedUrl(existingCoverPath, ttl);
+        if (signedCover?.signedUrl) signedCoverUrl = signedCover.signedUrl;
+      } else if (!coverErr && shouldAutopilotGenerateCover({ existingCoverPath, autopilotGenerateCover })) {
+        const { buildDefaultCoverPrompt } = await import("./reel-cover");
+        const { generateAndSaveReelCover } = await import("./reel-cover.server");
+        const generated = await generateAndSaveReelCover({
+          admin: p.admin,
+          userId: p.userId,
+          outputId: row.id,
+          prompt: buildDefaultCoverPrompt(caption, row.hook_text),
+          signedTtl: ttl,
+        });
+        if (generated.ok) {
+          signedCoverUrl = generated.coverUrl;
+        } else {
+          console.warn("auto-schedule cover generation skipped", row.id, generated.error);
+        }
+      }
       let rowPubs = byOutput.get(row.id) ?? [];
       let anyOk = false;
       // В одном посте Zernio - не больше одного аккаунта каждой сети (статистика по аккаунтам).

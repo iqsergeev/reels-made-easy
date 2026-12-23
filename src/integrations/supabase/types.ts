@@ -906,6 +906,7 @@ export type Database = {
           autopilot_accept_backings: boolean
           autopilot_plan_only: boolean
           autopilot_auto_publish: boolean
+          autopilot_generate_cover: boolean
           autopilot_music_artist: string | null
           autopilot_music_audio_id: string | null
           autopilot_music_keep_video_sound: boolean
@@ -963,6 +964,7 @@ export type Database = {
           autopilot_accept_backings?: boolean
           autopilot_plan_only?: boolean
           autopilot_auto_publish?: boolean
+          autopilot_generate_cover?: boolean
           autopilot_music_artist?: string | null
           autopilot_music_audio_id?: string | null
           autopilot_music_keep_video_sound?: boolean
@@ -1019,6 +1021,7 @@ export type Database = {
           autopilot_accept_backings?: boolean
           autopilot_plan_only?: boolean
           autopilot_auto_publish?: boolean
+          autopilot_generate_cover?: boolean
           autopilot_music_artist?: string | null
           autopilot_music_audio_id?: string | null
           autopilot_music_keep_video_sound?: boolean

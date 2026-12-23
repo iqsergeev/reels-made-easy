@@ -1442,6 +1442,13 @@ export const ru = {
       addon: "Публикация в подключённый аккаунт не оплачена. Оформи подписку - и ролики начнут выходить сами.",
     },
     autopilotPublishConnect: "Подключи аккаунт",
+    autopilotGenerateCover: "Генерировать обложку",
+    autopilotGenerateCoverAria: (on: boolean): string =>
+      on ? "Генерировать обложку: включено" : "Генерировать обложку: выключено",
+    autopilotGenerateCoverOnHint: "Если у ролика ещё нет обложки, автопилот сам сгенерирует её перед публикацией.",
+    autopilotGenerateCoverOffHint:
+      "Автопилот не создаёт обложку сам - ролик выйдет с обложкой, только если ты уже сделал её заранее.",
+    autopilotGenerateCoverError: "Не удалось сохранить настройку обложки. Попробуй ещё раз.",
     autopilotAutoPublish: "Автоматически выкладывать в календарь и соцсеть без подтверждения",
     autopilotMenuAria: "Настройки автопилота",
     autopilotInfoTitle: "Что такое автопилот",

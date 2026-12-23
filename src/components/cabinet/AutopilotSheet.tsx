@@ -19,6 +19,7 @@ export function AutopilotSheet({
   onOpenChat,
   onOpenPlan,
   onTogglePublish,
+  onToggleGenerateCover,
   onConnectAccount,
 }: {
   open: boolean;
@@ -30,6 +31,7 @@ export function AutopilotSheet({
   onOpenChat?: (() => void) | undefined;
   onOpenPlan?: (() => void) | undefined;
   onTogglePublish?: ((publish: boolean) => void) | undefined;
+  onToggleGenerateCover?: ((enabled: boolean) => void) | undefined;
   onConnectAccount?: (() => void) | undefined;
 }) {
   const t = useT();
@@ -205,6 +207,7 @@ export function AutopilotSheet({
               onOpenChat={onOpenChat}
               onOpenPlan={onOpenPlan}
               onTogglePublish={onTogglePublish}
+              onToggleGenerateCover={onToggleGenerateCover}
               onConnectAccount={onConnectAccount}
             />
           </section>
