@@ -39,3 +39,50 @@ export function rememberReturnOkiChat(id: string | null | undefined): void {
 export function peekReturnOkiChat(): string | null {
   return returnChatId;
 }
+
+
+/** Путь внутри кабинета (сам кабинет и его подстраницы). */
+function inCabinet(url: string | URL | null | undefined): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const u = new URL(url == null ? window.location.href : String(url), window.location.href);
+    return u.origin === window.location.origin && /^\/cabinet(\/|$)/.test(u.pathname);
+  } catch {
+    return false;
+  }
+}
+
+/** Состояние для записи истории с учётом глубины кабинета (чистая функция для тестов). */
+export function withCabinetDepth(
+  current: unknown,
+  next: unknown,
+  mode: "push" | "replace",
+): unknown {
+  const base = next && typeof next === "object" ? (next as Record<string, unknown>) : {};
+  const depth = mode === "push" ? cabinetDepth(current) + 1 : cabinetDepth(current);
+  if (depth <= 0 && mode === "replace") return next;
+  if (next !== null && next !== undefined && typeof next !== "object") return next;
+  return { ...base, [CABINET_DEPTH_KEY]: depth };
+}
+
+let patched = false;
+/**
+ * Любой переход внутри кабинета (смена раздела, день в «Медиаплане», подэкран «Модулей») - шаг истории кабинета:
+ * push углубляет историю, replace сохраняет глубину. Так «Назад» ведёт на предыдущий подэкран, а не в чат.
+ */
+export function installCabinetHistoryDepth(): void {
+  if (patched || typeof window === "undefined") return;
+  patched = true;
+  const h = window.history;
+  const push = h.pushState.bind(h);
+  const replace = h.replaceState.bind(h);
+  h.pushState = (data: unknown, unused: string, url?: string | URL | null) => {
+    const ok = inCabinet(null) && inCabinet(url);
+    push(ok ? withCabinetDepth(h.state, data, "push") : data, unused, url);
+  };
+  h.replaceState = (data: unknown, unused: string, url?: string | URL | null) => {
+    const ok = inCabinet(null) && inCabinet(url);
+    replace(ok ? withCabinetDepth(h.state, data, "replace") : data, unused, url);
+  };
+}
+

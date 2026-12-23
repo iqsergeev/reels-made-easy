@@ -208,7 +208,7 @@ import {
 } from "@/lib/new-user-funnel";
 import { hasLegacyProductionAccess } from "@/lib/production-launch";
 import { getYapingProductionAccess } from "@/lib/yaping-entitlement.functions";
-import { nextCabinetState } from "@/lib/cabinet-back";
+import { installCabinetHistoryDepth, nextCabinetState } from "@/lib/cabinet-back";
 import { CabinetBackButton } from "@/components/cabinet/CabinetBackButton";
 import { currentPlan, DEMO_REELS, SUBSCRIPTION_PRICE, type Plan } from "@/lib/plan";
 import { startAddonCheckout } from "@/lib/account-addons.functions";
@@ -295,6 +295,7 @@ function preloadCabinetSections() {
   for (const c of LAZY_SECTIONS) void c.preload();
 }
 
+installCabinetHistoryDepth();
 export const Route = createFileRoute("/_authenticated/cabinet")({
   head: () => ({
     meta: [
