@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.598",
+    date: "2026-12-23",
+    bullets: {
+      ru: [
+        "Видео с подложкой в чате OKI: в ролик теперь уходит ровно тот сценарный текст, который ты выбрал или отредактировал и видел на превью, а не шаблонный",
+      ],
+      en: [
+        "Backing videos in OKI chat: the reel now uses exactly the scenario text you picked or edited and saw in the preview, never a template",
+      ],
+    },
+  },
+  {
     version: "1.597",
     date: "2026-12-23",
     bullets: {
