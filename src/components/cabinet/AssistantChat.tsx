@@ -177,6 +177,8 @@ import { OkiUnpackSaveCard } from "./OkiUnpackSaveCard";
 import { isExpressUnpackReply } from "@/lib/oki-unpack-kb";
 import { OkiCarouselCard } from "./OkiCarouselCard";
 import { parseOkiCarouselScript } from "@/lib/oki-carousel-script";
+import { OkiStoryboardCard } from "./OkiStoryboardCard";
+import { detectOkiStoryboardScript } from "@/lib/oki-storyboard";
 import { OkiChatTemplates } from "./OkiChatTemplates";
 import { OkiChatSubscriptionCard, buildLockedSubscriptionReplyText } from "./OkiChatSubscriptionCard";
 import { OkiAccountConnectCard, type OkiSocialConnectResult } from "./OkiAccountConnectCard";
@@ -3193,6 +3195,24 @@ export function AssistantChat({
                                 script={carouselScript}
                                 lang={lang === "en" ? "en" : "ru"}
                                 username={activeAccount?.username ? "@" + activeAccount.username.replace(/^@/, "") : ""}
+                                defaultExpanded={lastTurn?.id === turn.id}
+                              />
+                            );
+                          })()}
+                        {turn.answer.kind === "text" &&
+                          !isDailyLimitMessage(turn.answer.text) &&
+                          !scenarioCardForIntroTurn(turn) &&
+                          (() => {
+                            const cleanAnswer = stripOkiNextMarkup(turn.answer.text);
+                            const storyboardScript = detectOkiStoryboardScript(turn.user, cleanAnswer);
+                            if (!storyboardScript) return null;
+                            return (
+                              <OkiStoryboardCard
+                                key={"storyboard-" + turn.id}
+                                chatId={currentChatId}
+                                messageId={turn.id}
+                                initialScript={storyboardScript}
+                                lang={lang === "en" ? "en" : "ru"}
                                 defaultExpanded={lastTurn?.id === turn.id}
                               />
                             );
