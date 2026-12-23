@@ -1458,6 +1458,12 @@ export const en: CabinetDict = {
       addon: "Publishing to the connected account is not paid. Get a subscription and reels will start going out.",
     },
     autopilotPublishConnect: "Connect an account",
+    autopilotGenerateCover: "Generate cover",
+    autopilotGenerateCoverAria: (on: boolean): string => (on ? "Generate cover: on" : "Generate cover: off"),
+    autopilotGenerateCoverOnHint: "If a reel has no cover yet, autopilot generates one automatically before publishing.",
+    autopilotGenerateCoverOffHint:
+      "Autopilot does not generate a cover on its own - a reel publishes with a cover only if you already made one.",
+    autopilotGenerateCoverError: "Could not save cover setting. Try again.",
     autopilotAutoPublish: "Automatically add to the calendar and socials without confirmation",
     autopilotMenuAria: "Autopilot settings",
     autopilotInfoTitle: "What autopilot is",

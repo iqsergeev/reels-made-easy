@@ -8,20 +8,42 @@ import { DEFAULT_AUTOPILOT_PUBLISH, type AutopilotPublishState } from "./autopil
 export const getAutopilotFlags = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<AutopilotFlags> => {
-    const { data, error } = await context.supabase
+    const first = await context.supabase
       .from("profiles")
-      .select("autopilot_accept_backings, autopilot_auto_publish")
+      .select("autopilot_accept_backings, autopilot_auto_publish, autopilot_generate_cover")
       .eq("user_id", context.userId)
       .maybeSingle();
-    if (error) {
-      if (!isMissingColumn(error)) console.error("autopilot flags read failed", error.message);
-      return { ...DEFAULT_AUTOPILOT_FLAGS };
+    if (!first.error) {
+      const row = first.data as {
+        autopilot_accept_backings?: boolean;
+        autopilot_auto_publish?: boolean;
+        autopilot_generate_cover?: boolean;
+      } | null;
+      return {
+        acceptBackings: row?.['autopilot_accept_backings'] === true,
+        autoPublish: row?.['autopilot_auto_publish'] === true,
+        generateCover: row?.['autopilot_generate_cover'] === true,
+      };
     }
-    const row = data as { autopilot_accept_backings?: boolean; autopilot_auto_publish?: boolean } | null;
-    return {
-      acceptBackings: row?.['autopilot_accept_backings'] === true,
-      autoPublish: row?.['autopilot_auto_publish'] === true,
-    };
+    if (isMissingColumn(first.error)) {
+      const fallback = await context.supabase
+        .from("profiles")
+        .select("autopilot_accept_backings, autopilot_auto_publish")
+        .eq("user_id", context.userId)
+        .maybeSingle();
+      if (fallback.error) {
+        if (!isMissingColumn(fallback.error)) console.error("autopilot flags read failed", fallback.error.message);
+        return { ...DEFAULT_AUTOPILOT_FLAGS };
+      }
+      const row = fallback.data as { autopilot_accept_backings?: boolean; autopilot_auto_publish?: boolean } | null;
+      return {
+        acceptBackings: row?.['autopilot_accept_backings'] === true,
+        autoPublish: row?.['autopilot_auto_publish'] === true,
+        generateCover: false,
+      };
+    }
+    console.error("autopilot flags read failed", first.error.message);
+    return { ...DEFAULT_AUTOPILOT_FLAGS };
   });
 
 export const setAutopilotFlags = createServerFn({ method: "POST" })
@@ -31,6 +53,7 @@ export const setAutopilotFlags = createServerFn({ method: "POST" })
       .object({
         acceptBackings: z.boolean().optional(),
         autoPublish: z.boolean().optional(),
+        generateCover: z.boolean().optional(),
       })
       .parse(d),
   )
@@ -38,6 +61,7 @@ export const setAutopilotFlags = createServerFn({ method: "POST" })
     const patch: Record<string, boolean> = {};
     if (data.acceptBackings !== undefined) patch['autopilot_accept_backings'] = data.acceptBackings;
     if (data.autoPublish !== undefined) patch['autopilot_auto_publish'] = data.autoPublish;
+    if (data.generateCover !== undefined) patch['autopilot_generate_cover'] = data.generateCover;
     if (!Object.keys(patch).length) {
       return { ok: true, ...DEFAULT_AUTOPILOT_FLAGS };
     }
@@ -46,18 +70,28 @@ export const setAutopilotFlags = createServerFn({ method: "POST" })
     const { error } = await supabaseAdmin.from("profiles").update(patch as never).eq("user_id", context.userId);
     if (error) {
       if (!isMissingColumn(error)) console.error("autopilot flags save failed", error.message);
-      return { ok: false, acceptBackings: data.acceptBackings === true, autoPublish: data.autoPublish === true };
+      return {
+        ok: false,
+        acceptBackings: data.acceptBackings === true,
+        autoPublish: data.autoPublish === true,
+        generateCover: data.generateCover === true,
+      };
     }
-    const { data: row } = await context.supabase
+    const readBack = await context.supabase
       .from("profiles")
-      .select("autopilot_accept_backings, autopilot_auto_publish")
+      .select("autopilot_accept_backings, autopilot_auto_publish, autopilot_generate_cover")
       .eq("user_id", context.userId)
       .maybeSingle();
-    const next = row as { autopilot_accept_backings?: boolean; autopilot_auto_publish?: boolean } | null;
+    const next = readBack.data as {
+      autopilot_accept_backings?: boolean;
+      autopilot_auto_publish?: boolean;
+      autopilot_generate_cover?: boolean;
+    } | null;
     return {
       ok: true,
       acceptBackings: next?.['autopilot_accept_backings'] === true,
       autoPublish: next?.['autopilot_auto_publish'] === true,
+      generateCover: next?.['autopilot_generate_cover'] === true,
     };
   });
 

@@ -31,6 +31,9 @@ export type AutopilotPanelState = {
   /** Чего не хватает для публикации (подписка, автопостинг, аккаунт). null - всё готово. */
   publishMissing?: AutopilotPublishMissing;
   publishBusy?: boolean;
+  /** «Генерировать обложку» (profiles.autopilot_generate_cover): по умолчанию выключен. */
+  generateCover?: boolean;
+  generateCoverBusy?: boolean;
 };
 
 /**
@@ -46,10 +49,13 @@ export function AutopilotPanel({
   className,
   planOnly = false,
   onTogglePublish,
+  onToggleGenerateCover,
   onConnectAccount,
 }: {
   /** Тумблер «Публиковать сам» (только в панели из «Медиаплана»). Включение - после подтверждения. */
   onTogglePublish?: ((publish: boolean) => void) | undefined;
+  /** Тумблер «Генерировать обложку» в настройках автопилота (по умолчанию выключен). */
+  onToggleGenerateCover?: ((enabled: boolean) => void) | undefined;
   /** «Подключи аккаунт» - экран подключения аккаунта. */
   onConnectAccount?: (() => void) | undefined;
   /** Панель из кнопки «Автопилот» в «Медиаплане»: тексты про сборку и медиаплан, без публикации. */
@@ -240,6 +246,27 @@ export function AutopilotPanel({
               )}
             </div>
           )}
+        </div>
+      )}
+      {onToggleGenerateCover && !locked && (
+        <div className="mt-4 min-w-0 border-t border-border pt-4" data-testid="autopilot-generate-cover">
+          <div className="flex min-w-0 items-center gap-2">
+            <p className="text-[13px] font-semibold leading-tight">{t.backings.autopilotGenerateCover}</p>
+            <Switch
+              checked={Boolean(state.generateCover)}
+              disabled={state.busy || state.generateCoverBusy}
+              onCheckedChange={onToggleGenerateCover}
+              aria-label={t.backings.autopilotGenerateCoverAria(Boolean(state.generateCover))}
+              data-testid="autopilot-generate-cover-switch"
+              className="data-[state=checked]:bg-brand"
+            />
+            <span className="text-[13px] text-muted-foreground" aria-live="polite">
+              {state.generateCover ? t.backings.autopilotOnState : t.backings.autopilotOffState}
+            </span>
+          </div>
+          <p className="mt-1 text-[13px] leading-snug text-muted-foreground">
+            {state.generateCover ? t.backings.autopilotGenerateCoverOnHint : t.backings.autopilotGenerateCoverOffHint}
+          </p>
         </div>
       )}
       {/* Режим Reels и музыка автопилота убраны из интерфейса: сохранённые значения и дефолты остаются в базе. */}

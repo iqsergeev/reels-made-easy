@@ -1287,6 +1287,7 @@ export const publishOutputs = createServerFn({ method: "POST" })
       // The link must stay valid until the scheduled publish time.
       const ttl = when ? Math.ceil((Date.parse(when) - Date.now()) / 1000) + 86400 : 3600;
       const { data: signed } = await supabaseAdmin.storage.from("reel-ready-videos").createSignedUrl(row.object_path, ttl);
+      // Ручная и отложенная публикация: обложку перед выкладкой не генерируем - берём только уже созданную пользователем.
       let signedCoverUrl: string | undefined;
       const { data: coverRow, error: coverRowErr } = await supabaseAdmin
         .from("reel_batch_outputs")

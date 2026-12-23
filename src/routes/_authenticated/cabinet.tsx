@@ -673,6 +673,7 @@ function CabinetPage() {
   const writeAutopilotPublish = useServerFn(setAutopilotPublish);
   const [autopilotPublish, setAutopilotPublishState] = useState<AutopilotPublishState>(DEFAULT_AUTOPILOT_PUBLISH);
   const [autopilotPublishBusy, setAutopilotPublishBusy] = useState(false);
+  const [autopilotGenerateCoverBusy, setAutopilotGenerateCoverBusy] = useState(false);
   const [autoBackingsBusy, setAutoBackingsBusy] = useState(false);
   const writeAutopilotFlags = useServerFn(setAutopilotFlags);
   const resumeAutopilot = useServerFn(resumeGalleryAutopilot);
@@ -808,6 +809,21 @@ function CabinetPage() {
       })
       .finally(() => setAutopilotPublishBusy(false));
   };
+  const changeAutopilotGenerateCover = (next: boolean) => {
+    const prev = autopilotFlags.generateCover;
+    setAutopilotGenerateCoverBusy(true);
+    setAutopilotFlagsState((f) => ({ ...f, generateCover: next }));
+    void writeAutopilotFlags({ data: { generateCover: next } })
+      .then((res) => {
+        if (!res.ok) throw new Error("save failed");
+        setAutopilotFlagsState((f) => ({ ...f, generateCover: res.generateCover }));
+      })
+      .catch(() => {
+        setAutopilotFlagsState((f) => ({ ...f, generateCover: prev }));
+        toast.error(t.backings.autopilotGenerateCoverError);
+      })
+      .finally(() => setAutopilotGenerateCoverBusy(false));
+  };
 
   /** «Делать все подложки на автопилоте»: запоминаем в профиле и сразу включаем «Сделать со всеми подложками». Сборку не запускает. */
   const changeAutoBackings = (next: boolean) => {
@@ -851,6 +867,8 @@ function CabinetPage() {
         publish: autopilotPublish.publish,
         publishMissing: autopilotPublish.missing,
         publishBusy: autopilotPublishBusy,
+        generateCover: autopilotFlags.generateCover,
+        generateCoverBusy: autopilotGenerateCoverBusy,
         onToggle: (enabled: boolean) => void changeAutopilot(enabled),
       }
     : undefined;
@@ -3175,7 +3193,7 @@ function CabinetPage() {
                               setAutopilotFlagsState(next);
                               void writeAutopilotFlags({ data: next })
                                 .then((res) => {
-                                  if (res.ok) setAutopilotFlagsState({ acceptBackings: res.acceptBackings, autoPublish: res.autoPublish });
+                                  if (res.ok) setAutopilotFlagsState({ acceptBackings: res.acceptBackings, autoPublish: res.autoPublish, generateCover: res.generateCover });
                                 })
                                 .catch(() => undefined);
                             }}
@@ -4211,6 +4229,7 @@ function CabinetPage() {
                         }}
                         onOpenPlan={openSubscription}
                         onTogglePublish={changeAutopilotPublish}
+                        onToggleGenerateCover={changeAutopilotGenerateCover}
                         onConnectAccount={() => {
                           setAutopilotSheet(false);
                           openChatSection("socials");
