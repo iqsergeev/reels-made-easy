@@ -79,6 +79,7 @@ export function LibraryGrid({
   const counts = useMemo(() => libraryCounts(items, nowMs), [items, nowMs]);
   const filters = LIBRARY_FILTERS.filter(
     (f) =>
+      f !== "unplanned" &&
       (f !== "cuts" || YOUTUBE_CUTS_ENABLED) &&
       (!OPTIONAL_LIBRARY_FILTERS.includes(f) || counts[f] > 0 || f === filter),
   );
@@ -164,7 +165,7 @@ export function LibraryGrid({
   };
 
   /** Короткий статус на плитке: только день, как «Вышел 8 нояб.». */
-  const shortStatus = (it: CabinetCalendarItem): string => {
+  const shortStatus = (it: CabinetCalendarItem): string | null => {
     const s = planStatus(it, nowMs);
     const day = (iso: string) => formatSlotDay(iso, t.locale).replace(/^[^,]+,\s*/, "");
     if (s === "published") {
@@ -174,7 +175,7 @@ export function LibraryGrid({
         : l.statusPublishedNoDate;
     }
     if (s === "queued" || s === "planned") return l.statusPlanned(day(it.scheduledFor));
-    if (s === "unplanned") return l.unplanned;
+    if (s === "unplanned") return null;
     return s === "failed" ? l.filterFailed : l.statusMissedShort;
   };
 
@@ -294,13 +295,15 @@ export function LibraryGrid({
                             <span className="truncate">{kindLabel(it)}</span>
                           </span>
 
-                          <span
-                            className="absolute bottom-2 left-2 inline-flex h-6 max-w-[calc(100%-1rem)] items-center gap-1.5 rounded-full bg-black/65 px-2.5 text-[11px] font-semibold text-white backdrop-blur-sm"
-                            title={st.text}
-                          >
-                            <span className={cn("size-1.5 shrink-0 rounded-full", dotClass(st.tone))} aria-hidden="true" />
-                            <span className="truncate" title={st.text}>{short}</span>
-                          </span>
+                          {short ? (
+                            <span
+                              className="absolute bottom-2 left-2 inline-flex h-6 max-w-[calc(100%-1rem)] items-center gap-1.5 rounded-full bg-black/65 px-2.5 text-[11px] font-semibold text-white backdrop-blur-sm"
+                              title={st.text}
+                            >
+                              <span className={cn("size-1.5 shrink-0 rounded-full", dotClass(st.tone))} aria-hidden="true" />
+                              <span className="truncate" title={st.text}>{short}</span>
+                            </span>
+                          ) : null}
                         </span>
 
                         <span className="block px-0.5 pt-2">
