@@ -25,7 +25,7 @@ import {
 import { requestOpenPlan } from "@/lib/plan-limit";
 import type { HookMode } from "@/lib/podlozhka-project";
 import { cn } from "@/lib/utils";
-import { OkiPodlozhkaFlow, type PodlozhkaApi, type PodlozhkaVideo } from "./OkiPodlozhkaFlow";
+import { OkiPodlozhkaFlow, type PodlozhkaApi, type PodlozhkaVideo, type SimpleDelivery } from "./OkiPodlozhkaFlow";
 
 export const OVERLAY_REF_PREFIX = "overlay://";
 
@@ -82,6 +82,17 @@ function formatDuration(sec: number | null): string {
  * Шаг 2 - выбор типа текста («Простой» или «Сценарный»).
  * Шаг 3-4 - генерация комплекта на каждую подложку, «Создать видео», готовый ролик и апселл.
  */
+const SIMPLE_DELIVERY_OPTIONS: { id: SimpleDelivery; label: string }[] = [
+  { id: "niche", label: "По твоей нише" },
+  { id: "anecdote", label: "Анекдот" },
+  { id: "thought", label: "Простая мысль" },
+];
+const SIMPLE_DELIVERY_REQUEST: Record<SimpleDelivery, string> = {
+  niche: " по моей нише",
+  anecdote: " - жизненный анекдот",
+  thought: " - простая жизненная мысль",
+};
+
 export function OkiOverlayFunnelEntry({
   api: injectedApi,
   podlozhkaApi,
@@ -118,6 +129,7 @@ export function OkiOverlayFunnelEntry({
   const [error, setError] = useState("");
   const [limitReached, setLimitReached] = useState(false);
   const [textMode, setTextMode] = useState<HookMode>("scenario");
+  const [delivery, setDelivery] = useState<SimpleDelivery>("niche");
   const [topic, setTopic] = useState("");
   const [contentPickerOpen, setContentPickerOpen] = useState(false);
   const [contentVideos, setContentVideos] = useState<GeneratedVideoForOverlay[]>([]);
@@ -282,7 +294,7 @@ export function OkiOverlayFunnelEntry({
     const requestText =
       textMode === "scenario"
         ? `сценарный ролик${topic.trim() ? ` про ${topic.trim()}` : ""}`
-        : `простой ролик${topic.trim() ? ` про ${topic.trim()}` : ""}`;
+        : `простой ролик${SIMPLE_DELIVERY_REQUEST[delivery]}${topic.trim() ? ` про ${topic.trim()}` : ""}`;
     return (
       <div className="min-w-0 space-y-3" data-testid="oki-overlay-funnel-generate">
         <div className="pl-10">
@@ -298,6 +310,8 @@ export function OkiOverlayFunnelEntry({
           video={podlozhkaVideos[0]!}
           videos={podlozhkaVideos}
           request={requestText}
+          initialMode={textMode}
+          delivery={textMode === "simple" ? delivery : undefined}
           conversationId={conversationId}
           onOpenMediaPlan={onOpenMediaPlan}
           onOpenSubscription={onOpenSubscription}
@@ -629,6 +643,32 @@ export function OkiOverlayFunnelEntry({
               </p>
             </button>
           </div>
+
+          {textMode === "simple" && (
+            <div className="min-w-0 space-y-1.5" data-testid="overlay-funnel-delivery">
+              <p className="text-xs text-muted-foreground">Какую подачу хочешь?</p>
+              <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Подача">
+                {SIMPLE_DELIVERY_OPTIONS.map((o) => (
+                  <button
+                    key={o.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={delivery === o.id}
+                    onClick={() => setDelivery(o.id)}
+                    data-testid={`overlay-funnel-delivery-${o.id}`}
+                    className={cn(
+                      "cursor-pointer rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
+                      delivery === o.id
+                        ? "border-foreground bg-foreground text-background"
+                        : "border-border bg-card text-muted-foreground hover:border-foreground/40 hover:text-foreground",
+                    )}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           <input
             type="text"

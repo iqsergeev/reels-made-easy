@@ -106,9 +106,17 @@ export const startPodlozhkaFromOverlay = createServerFn({ method: "POST" })
     const file = await db.storage.from(OVERLAYS_BUCKET).download(overlay.file_path);
     if (file.error || !file.data) return { ok: false, error: "Не получилось взять подложку. Попробуй загрузить ещё раз." };
     const path = chatBackingPath(userId, overlay.file_name || "video.mp4", Date.now(), Math.random().toString(36).slice(2, 8));
-    const up = await db.storage
+    let up = await db.storage
       .from(REACH_SOURCE_BUCKET)
       .upload(path, file.data, { contentType: overlay.content_type || "video/mp4", upsert: false });
+    if (up.error) {
+      // Запасной путь: серверная копия между бакетами без повторной загрузки тела файла.
+      const copied = await db.storage
+        .from(OVERLAYS_BUCKET)
+        .copy(overlay.file_path, path, { destinationBucket: REACH_SOURCE_BUCKET });
+      if (!copied.error) up = { data: { id: "", path, fullPath: path }, error: null } as unknown as typeof up;
+      else console.error("[podlozhka] overlay backing upload failed", up.error.message, copied.error.message);
+    }
     if (up.error) return { ok: false, error: "Не получилось подготовить подложку к сборке." };
 
     const { data: row, error } = await db

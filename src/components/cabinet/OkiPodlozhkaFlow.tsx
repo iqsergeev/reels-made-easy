@@ -40,13 +40,16 @@ import type { OverlayUpsellStatus } from "@/lib/overlays.server";
 
 type OpenDraft = (draft: Omit<WorkshopDraftFocus, "accountId">) => void;
 
+/** Подача для «Простых»: по нише, анекдот или простая мысль. */
+export type SimpleDelivery = "niche" | "anecdote" | "thought";
+
 export type PodlozhkaVideo = { name: string; url: string | null; directVideoUrl?: string | null | undefined; posterUrl?: string | null | undefined };
 
 /** Сеть флоу: по умолчанию серверные функции, в тестах и на макете - подмена. */
 export type PodlozhkaApi = {
   start: (d: { chatPath: string; name: string; hookText: string; extraText?: string | null; style: HookMode }) => Promise<PodlozhkaResult>;
   setMode: (d: { id: string; style: HookMode; hookText: string; extraText?: string | null; caption?: string }) => Promise<PodlozhkaResult>;
-  generateHooks?: (d: { request: string; feedback?: string; exclude?: string[]; lang: "ru" | "en" }) => Promise<{ ok: boolean; hooks?: string[] }>;
+  generateHooks?: (d: { request: string; feedback?: string; exclude?: string[]; lang: "ru" | "en"; delivery?: SimpleDelivery }) => Promise<{ ok: boolean; hooks?: string[] }>;
   setHook: (d: { id: string; hookText: string }) => Promise<{ ok: boolean }>;
   setCaption?: (d: { id: string; caption: string }) => Promise<PodlozhkaResult>;
   build: (d: {
@@ -673,6 +676,8 @@ export function OkiPodlozhkaFlow({
   videos,
   request,
   allowBuild,
+  initialMode,
+  delivery,
   externalHooks,
   externalHeadline,
   externalExtraText,
@@ -698,6 +703,8 @@ export function OkiPodlozhkaFlow({
   allowBuild?: boolean | undefined;
   /** Синхронизация из текстового диалога OKI: варианты хуков, выбранный заголовок, короткий доп. текст и команда сборки. */
   externalHooks?: readonly string[] | null | undefined;
+  initialMode?: HookMode | undefined;
+  delivery?: SimpleDelivery | undefined;
   externalHeadline?: string | null | undefined;
   externalExtraText?: string | null | undefined;
   buildSignal?: number | undefined;
@@ -719,7 +726,7 @@ export function OkiPodlozhkaFlow({
   const api = injected ?? fallback;
   const apiRef = useRef(api);
   apiRef.current = api;
-  const [mode, setMode] = useState<HookMode>("scenario");
+  const [mode, setMode] = useState<HookMode>(initialMode ?? "scenario");
   const topic = hookTopic(request);
   const [aiSimpleHooks, setAiSimpleHooks] = useState<string[] | null>(null);
   const [customHeadline, setCustomHeadline] = useState<string | null>(() =>
@@ -830,7 +837,7 @@ export function OkiPodlozhkaFlow({
     if (!gen) return;
     hooksRequestedRef.current = true;
     const uiLang: "ru" | "en" = lang === "en" ? "en" : "ru";
-    void gen({ request, lang: uiLang })
+    void gen({ request, lang: uiLang, ...(delivery ? { delivery } : {}) })
       .then((res) => {
         if (!alive.current || !res.ok || !res.hooks?.length) return;
         setAiSimpleHooks(res.hooks);
@@ -843,7 +850,7 @@ export function OkiPodlozhkaFlow({
         }
       })
       .catch(() => undefined);
-  }, [mode, request, lang, externalHooks]);
+  }, [mode, request, lang, externalHooks, delivery]);
 
   // Синхронизация выбранного заголовка из текстового чата OKI (например «2» / «Беру второй вариант» / свой текст)
   useEffect(() => {
