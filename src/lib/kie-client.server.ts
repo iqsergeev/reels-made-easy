@@ -6,7 +6,7 @@
  *  - списания кредитов нет: цена в интерфейсе - только оценка.
  */
 import { prepareVideoSpeechPrompt } from "./video-speech-prep";
-import { contentModel, videoAspects, videoQualities } from "./content-models";
+import { contentModel, maxSlotItems, videoAspects, videoQualities } from "./content-models";
 
 /** Главный выключатель. false - генерация как раньше: строка «в очереди», сеть не трогаем. */
 export const CONTENT_GENERATION_LIVE = true;
@@ -72,7 +72,7 @@ export function buildKieTask(req: KieBuildInput): { ok: true; body: KieTaskBody 
 
   if (model.group === "image") {
     const size = model.sizes?.includes(str(p["size"], "1K")) ? str(p["size"], "1K") : "1K";
-    const refsLimit = model.id === "nano-banana-pro" ? 8 : model.id === "gpt-image-2" ? 16 : 10;
+    const refsLimit = maxSlotItems(model, "refs");
     const refs = (req.refs.refs ?? []).slice(0, refsLimit);
     if (model.id === "nano-banana-2-lite") {
       return { ok: true, body: { model: kieModel, input: { prompt, aspect_ratio: req.aspect || "auto", ...(refs.length ? { image_urls: refs } : {}) } } };
@@ -111,7 +111,7 @@ export function buildKieTask(req: KieBuildInput): { ok: true; body: KieTaskBody 
 
   if (model.id === "muse-video-2") {
     if (!prompt) return { ok: false, error: "unavailable" };
-    const refImages = Array.from(new Set([...(firstFrame ? [firstFrame] : []), ...imageRefs])).slice(0, 20);
+    const refImages = Array.from(new Set([...(firstFrame ? [firstFrame] : []), ...imageRefs])).slice(0, maxSlotItems(model, "imageRefs"));
     const audioCount = req.refs.audioRefs?.length ?? 0;
     const baseMusePrompt = withAudioRefHint(prompt, audioCount, "@Audio1", model.promptMaxChars);
     const musePrompt =
@@ -125,8 +125,8 @@ export function buildKieTask(req: KieBuildInput): { ok: true; body: KieTaskBody 
       resolution: "720p",
     };
     if (refImages.length) input["reference_images"] = refImages;
-    if (req.refs.videoRefs?.length) input["reference_videos"] = req.refs.videoRefs.slice(0, 5);
-    if (req.refs.audioRefs?.length) input["reference_audios"] = req.refs.audioRefs.slice(0, 5);
+    if (req.refs.videoRefs?.length) input["reference_videos"] = req.refs.videoRefs.slice(0, maxSlotItems(model, "videoRefs"));
+    if (req.refs.audioRefs?.length) input["reference_audios"] = req.refs.audioRefs.slice(0, maxSlotItems(model, "audioRefs"));
     input["prompt"] = prepareVideoSpeechPrompt(musePrompt);
     const prevVideo = typeof p["previous_video"] === "string" ? p["previous_video"].trim() : "";
     if (/^https?:\/\//.test(prevVideo)) input["previous_video"] = prevVideo;
@@ -136,7 +136,7 @@ export function buildKieTask(req: KieBuildInput): { ok: true; body: KieTaskBody 
   if (model.id === "google-omni-flash") {
     const input: Record<string, unknown> = { prompt: prepareVideoSpeechPrompt(prompt), duration, aspect_ratio, resolution };
     if (firstFrame) input["first_frame_url"] = firstFrame;
-    else if (imageRefs.length) input["image_urls"] = imageRefs.slice(0, 6);
+    else if (imageRefs.length) input["image_urls"] = imageRefs.slice(0, maxSlotItems(model, "imageRefs"));
     return { ok: true, body: { model: kieModel, input } };
   }
 
@@ -156,15 +156,13 @@ export function buildKieTask(req: KieBuildInput): { ok: true; body: KieTaskBody 
       if (firstFrame) input["first_frame_url"] = firstFrame;
       if (lastFrame) input["last_frame_url"] = lastFrame;
     } else {
-      if (imageRefs.length) input["reference_image_urls"] = imageRefs.slice(0, 50);
-      if (req.refs.videoRefs?.length) input["reference_video_urls"] = req.refs.videoRefs.slice(0, 10);
-      if (hwAudioCount > 0) input["reference_audio_urls"] = req.refs.audioRefs!.slice(0, 10);
+      if (imageRefs.length) input["reference_image_urls"] = imageRefs.slice(0, maxSlotItems(model, "imageRefs"));
+      if (req.refs.videoRefs?.length) input["reference_video_urls"] = req.refs.videoRefs.slice(0, maxSlotItems(model, "videoRefs"));
+      if (hwAudioCount > 0) input["reference_audio_urls"] = req.refs.audioRefs!.slice(0, maxSlotItems(model, "audioRefs"));
     }
     return { ok: true, body: { model: kieModel, input } };
   }
 
-  const isSeedance26 = model.id === "seedance-2-6";
-  const isLargeSeedance = model.id === "seedance-2-5" || isSeedance26;
   // Seedance 2.0/2.5/2.6: первый/последний кадр взаимоисключающие с референсами - кадр важнее.
   const refsAllowed = !firstFrame;
   const sdAudioCount = refsAllowed ? (req.refs.audioRefs?.length ?? 0) : 0;
@@ -181,9 +179,9 @@ export function buildKieTask(req: KieBuildInput): { ok: true; body: KieTaskBody 
     if (lastFrame) input["last_frame_url"] = lastFrame;
   }
   if (refsAllowed) {
-    if (imageRefs.length) input["reference_image_urls"] = imageRefs.slice(0, isLargeSeedance ? 30 : 9);
-    if (req.refs.videoRefs?.length) input["reference_video_urls"] = req.refs.videoRefs.slice(0, isLargeSeedance ? 10 : 3);
-    if (sdAudioCount > 0) input["reference_audio_urls"] = req.refs.audioRefs!.slice(0, isLargeSeedance ? 10 : 3);
+    if (imageRefs.length) input["reference_image_urls"] = imageRefs.slice(0, maxSlotItems(model, "imageRefs"));
+    if (req.refs.videoRefs?.length) input["reference_video_urls"] = req.refs.videoRefs.slice(0, maxSlotItems(model, "videoRefs"));
+    if (sdAudioCount > 0) input["reference_audio_urls"] = req.refs.audioRefs!.slice(0, maxSlotItems(model, "audioRefs"));
   }
   return { ok: true, body: { model: kieModel, input } };
 }

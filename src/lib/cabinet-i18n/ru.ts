@@ -1796,6 +1796,8 @@ export const ru = {
     moveRefRight: "Переместить вправо",
     addMoreRef: "Добавить ещё",
     uploadMultiHint: "можно выбрать сразу несколько",
+    slotUpTo: (max: number) => "до " + max,
+    uploadMultiLimitHint: (max: number) => "можно выбрать до " + max + " файлов",
     dropFilesHint: "Отпусти файлы, чтобы добавить в референсы",
     refLimitPartial: (max: number, added: number) => "Максимум " + max + " - добавили первые " + added,
     size: "Размер",

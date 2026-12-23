@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.631",
+    date: "2026-12-23",
+    bullets: {
+      ru: [
+        "Мультиреференсы в генерации видео теперь работают по реальным лимитам каждой модели: HappyWan и HappyWan Prime принимают до 50 фото, 10 видео и 10 аудио; Seedance 2.5 и 2.6 - до 30 фото, 10 видео и 10 аудио; Seedance 2.0 - до 9 фото, 3 видео и 3 аудио; Muse Video 2.0 - до 20 фото, 5 видео и 5 аудио",
+        "Для референсов фото, видео и аудио доступна пакетная загрузка и изменение порядка кадров стрелками или перетаскиванием - порядок уходит в генерацию ровно как на экране",
+        "На кнопках референсов теперь сразу виден лимит файлов выбранной модели, а слот раскадровки вынесен первым",
+      ],
+      en: [
+        "Video generation multi-references now match each model’s real limits: HappyWan and HappyWan Prime accept up to 50 images, 10 videos, and 10 audio files; Seedance 2.5 and 2.6 accept up to 30 images, 10 videos, and 10 audio files; Seedance 2.0 accepts up to 9 images, 3 videos, and 3 audio files; Muse Video 2.0 accepts up to 20 images, 5 videos, and 5 audio files",
+        "Image, video, and audio reference slots all support batch upload and reordering via arrows or drag-and-drop, preserving exact frame order",
+        "Reference slot buttons now display the selected model’s file limit right away, with storyboard image references shown first",
+      ],
+    },
+  },
+  {
     version: "1.630",
     date: "2026-12-23",
     bullets: {
