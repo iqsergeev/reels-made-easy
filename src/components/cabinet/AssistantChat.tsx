@@ -2546,15 +2546,28 @@ export function AssistantChat({
                 </span>
                 {S.focusedGreeting}
               </h1>
+              <p
+                data-testid="assistant-start-subtitle"
+                className={cn("-mt-1.5 text-[14px] leading-snug text-muted-foreground transition-opacity duration-200", showCompactHeader && "opacity-0")}
+              >
+                {lang === "en" ? "Pick a scenario or just type your task" : "Выбери сценарий или просто напиши задачу"}
+              </p>
               <div
                 ref={composerBoxRef}
                 data-testid="assistant-composer"
                 data-dock="center"
                 className={cn(
-                  "w-full max-w-[688px] bg-transparent transition-opacity duration-200 motion-reduce:transition-none",
+                  "w-full max-w-[688px] rounded-[26px] border border-white/[0.18] bg-[rgba(24,24,27,0.96)] p-3 pb-2.5 text-left shadow-[0_12px_30px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.07)] transition-opacity duration-200 motion-reduce:transition-none",
                   showCompactHeader && "pointer-events-none opacity-0",
                 )}
               >
+                <div data-testid="assistant-start-dock-header" className="mx-0.5 mb-2 flex min-w-0 items-center gap-1.5 text-[12.5px]">
+                  <span aria-hidden="true" className="inline-flex size-[18px] shrink-0 items-center justify-center rounded-full bg-white">
+                    <span className="flex gap-[2px]"><span className="h-[6px] w-[2.5px] rounded-full bg-black" /><span className="h-[6px] w-[2.5px] rounded-full bg-black" /></span>
+                  </span>
+                  <b className="font-semibold text-white">{lang === "en" ? "Chat with OKI" : "Чат с OKI"}</b>
+                  <span className="truncate text-[12px] text-zinc-400">{lang === "en" ? "- describe your task in your own words" : "- напиши задачу своими словами"}</span>
+                </div>
                 {composer(true)}
               </div>
               <OkiScenarioCards
