@@ -69,10 +69,10 @@ export function OkiScenarioCards({
               className={cn(
                 "group relative flex min-h-[150px] min-w-0 cursor-pointer flex-col gap-1.5 overflow-hidden rounded-[20px] border px-3.5 py-3 text-left shadow-sm transition-[border-color,box-shadow,transform,background-color,opacity] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
                 light
-                  ? cn("border-transparent bg-zinc-100 text-zinc-950 shadow-[0_8px_24px_rgba(15,23,42,0.07)] dark:shadow-[0_16px_36px_rgba(0,0,0,0.5)] hover:-translate-y-0.5 hover:bg-white active:translate-y-0 active:scale-[0.99]", locked && "opacity-75")
+                  ? cn("border-black/15 bg-white text-zinc-950 shadow-[0_6px_20px_rgba(0,0,0,0.08),0_1px_3px_rgba(0,0,0,0.06)] hover:-translate-y-0.5 hover:border-black/25 hover:bg-white dark:border-transparent dark:bg-zinc-100 dark:shadow-[0_16px_36px_rgba(0,0,0,0.5)] dark:hover:bg-white active:translate-y-0 active:scale-[0.99]", locked && "opacity-75")
                   : locked
                   ? "border-border/70 bg-card/65 opacity-65 hover:border-foreground/30 hover:bg-card/85 hover:opacity-85 active:scale-[0.99]"
-                  : "border-white/[0.16] bg-[#16161A] text-white shadow-[0_8px_24px_rgba(15,23,42,0.07)] hover:-translate-y-0.5 hover:border-white/40 hover:bg-zinc-900 hover:shadow-md dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] dark:hover:border-foreground/40 dark:hover:bg-muted/40 active:translate-y-0 active:scale-[0.99]",
+                  : "border-black/80 bg-[#16161A] text-white shadow-[0_6px_20px_rgba(0,0,0,0.12),0_1px_3px_rgba(0,0,0,0.08)] dark:border-white/[0.16] hover:-translate-y-0.5 hover:border-white/40 hover:bg-zinc-900 hover:shadow-md dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] dark:hover:border-foreground/40 dark:hover:bg-muted/40 active:translate-y-0 active:scale-[0.99]",
               )}
             >
               <span className="flex flex-col-reverse items-start gap-2">
@@ -110,7 +110,7 @@ export function OkiScenarioCards({
                 )}
               </span>
               <span
-                className={cn("whitespace-normal break-words text-[12px] leading-[1.36]", light ? "text-zinc-600" : "text-zinc-400")}
+                className={cn("whitespace-normal break-words text-[12px] leading-[1.36]", light ? "text-zinc-600" : "text-white/80 dark:text-zinc-400")}
                 data-testid="oki-scenario-card-subtitle"
               >
                 {card.subtitle}
@@ -134,7 +134,7 @@ export function OkiScenarioCards({
                   </span>
                 ) : (
                   <span
-                    className={cn("inline-flex w-fit items-center gap-1 rounded-full px-3 py-1.5 text-[12.5px] font-semibold transition-colors duration-200", light ? "bg-zinc-950 text-white" : "bg-white text-zinc-950")}
+                    className={cn("inline-flex w-fit items-center gap-1 rounded-full px-3 py-1.5 text-[12.5px] font-semibold shadow-[0_2px_6px_rgba(0,0,0,0.15)] transition-colors duration-200", light ? "bg-zinc-950 text-white" : "bg-white text-zinc-950")}
                     data-testid="oki-scenario-card-cta"
                   >
                     <span>Начать</span>
