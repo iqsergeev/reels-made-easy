@@ -57,7 +57,7 @@ export function MyContentHeader({
   return (
     <div className="w-full min-w-0" data-testid="my-content-header">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="min-w-0 text-[32px] leading-tight max-lg:text-[22px]">{production ? c.production : c.readyTab}</h1>
+        <h1 className="min-w-0 break-words text-[32px] leading-tight max-lg:text-[24px]">{production ? c.production : c.readyTab}</h1>
         <div className="flex shrink-0 items-center gap-2">
           {!production && onOpenStitchSubtitles ? (
             <button
