@@ -38,12 +38,12 @@ export function OkiScenarioCards({
       data-subscription-tier={tier}
     >
       <h2
-        className="text-center text-[19px] font-semibold leading-snug tracking-tight text-foreground sm:text-[20px]"
+        className="text-left text-[19px] font-semibold leading-snug tracking-tight text-foreground sm:text-[20px]"
         data-testid="oki-scenario-heading"
       >
         Возможности xReels
       </h2>
-      <div className="grid grid-cols-2 gap-2.5" data-testid="oki-scenario-grid">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4" data-testid="oki-scenario-grid">
         {visibleCards.map((card) => {
           const lockedTier = getOkiScenarioLockedTier(card.id, tier);
           const locked = lockedTier !== null;

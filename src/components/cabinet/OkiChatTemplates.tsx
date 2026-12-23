@@ -42,7 +42,7 @@ export function OkiChatTemplates({
       data-testid="oki-chat-templates"
       data-subscription-tier={tier}
       className={cn(
-        "mx-auto w-full min-w-0 max-w-[920px] px-4 pb-10 pt-0 text-left sm:px-6",
+        "mx-auto w-full min-w-0 max-w-[1200px] px-4 pb-10 pt-0 text-left sm:px-6 lg:px-8",
         className,
       )}
     >
