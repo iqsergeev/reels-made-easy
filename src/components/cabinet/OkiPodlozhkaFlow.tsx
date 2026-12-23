@@ -1209,7 +1209,7 @@ export function OkiPodlozhkaFlow({
   return (
     <div className="min-w-0 space-y-3 pl-10" data-testid="oki-podlozhka" data-stage={stage} data-project={draft?.id ?? ""}>
       <div
-        className="flex min-w-0 items-center gap-3 rounded-2xl bg-muted p-2.5"
+        className="flex w-full min-w-0 max-w-sm items-center gap-3 rounded-2xl bg-muted p-2.5"
         data-testid="oki-podlozhka-video"
         data-video-name={activeVideo.name}
       >
