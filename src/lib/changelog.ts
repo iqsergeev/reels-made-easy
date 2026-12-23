@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.632",
+    date: "2026-12-23",
+    bullets: {
+      ru: [
+        "В чате OKI появилась «Раскадровка»: напиши сценарий фильма, сюжета или рекламы, выбери 12, 16, 20 или 30 кадров - и получи всю историю сеткой прямо в диалоге",
+        "У каждого кадра можно поправить промт и перегенерировать только его, а потом отметить нужные кадры галочками и собрать видео в Happy One или другой видеомодели",
+        "Все готовые кадры сохраняются в «Мой контент» - «Картинки», а итоговое видео - в «Видео»",
+      ],
+      en: [
+        "OKI chat now has Storyboards: share a film, story, or ad script, pick 12, 16, 20, or 30 frames, and get the full visual grid right in the chat",
+        "Edit and regenerate any individual frame's prompt, check the frames you want, and generate a video with Happy One or another video model",
+        "All generated frames are saved to My Content - Images, and the final video to Videos",
+      ],
+    },
+  },
+  {
     version: "1.631",
     date: "2026-12-23",
     bullets: {
