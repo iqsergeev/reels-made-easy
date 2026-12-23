@@ -279,4 +279,79 @@ describe("Яппинг: запись видео в телесуфлёре", () =
     expect(preview).toHaveAttribute("data-aspect", "16:9");
     expect(preview.className).toContain("aspect-video");
   });
+
+  it("crops landscape desktop camera stream to 720x1280 via canvas when recording 9:16", async () => {
+    const cameraTrack = Object.assign(new EventTarget(), {
+      stop: vi.fn(),
+      getSettings: () => ({ width: 1280, height: 720 }),
+    });
+    const micTrack = Object.assign(new EventTarget(), { stop: vi.fn() });
+    const rawStream = {
+      getVideoTracks: () => [cameraTrack],
+      getAudioTracks: () => [micTrack],
+      getTracks: () => [cameraTrack, micTrack],
+    };
+    setup({ camera: cameraTrack, mic: micTrack, stream: rawStream });
+    save.mockResolvedValue({ id: "saved-9x16" });
+
+    const canvasTrack = Object.assign(new EventTarget(), { stop: vi.fn() });
+    const canvasStream = {
+      getVideoTracks: () => [canvasTrack],
+      getAudioTracks: () => [],
+      getTracks: () => [canvasTrack],
+    };
+    const drawImage = vi.fn();
+    const captureStream = vi.fn(() => canvasStream);
+    const createdStreams: unknown[][] = [];
+    vi.stubGlobal("MediaStream", class FakeMediaStream {
+      tracks: unknown[];
+      constructor(list: unknown[]) {
+        this.tracks = list;
+        createdStreams.push(list);
+      }
+      getTracks() { return this.tracks; }
+    });
+    const origCreate = document.createElement.bind(document);
+    const createSpy = vi.spyOn(document, "createElement").mockImplementation((tag: string) => {
+      const el = origCreate(tag);
+      if (tag === "video") {
+        Object.defineProperty(el, "videoWidth", { value: 1280, configurable: true });
+        Object.defineProperty(el, "videoHeight", { value: 720, configurable: true });
+        Object.defineProperty(el, "readyState", { value: 4, configurable: true });
+        el.play = vi.fn(async () => undefined);
+        el.pause = vi.fn();
+      }
+      if (tag === "canvas") {
+        (el as HTMLCanvasElement).getContext = vi.fn(() => ({ drawImage }) as unknown as CanvasRenderingContext2D);
+        (el as unknown as { captureStream: typeof captureStream }).captureStream = captureStream;
+      }
+      return el;
+    });
+    const origProtoCapture = (HTMLCanvasElement.prototype as unknown as { captureStream?: unknown }).captureStream;
+    (HTMLCanvasElement.prototype as unknown as { captureStream?: unknown }).captureStream = captureStream;
+
+    try {
+      render(<YappingRecorder script={script} lang="ru" />);
+      fireEvent.click(screen.getByRole("button", { name: "Начать запись" }));
+      await screen.findByLabelText("Предпросмотр с фронтальной камеры");
+      await act(async () => Recorder.latest.confirmStart());
+      expect(captureStream).toHaveBeenCalledWith(30);
+      expect(drawImage).toHaveBeenCalledWith(expect.anything(), 438, 0, 405, 720, 0, 0, 720, 1280);
+      expect(createdStreams[0]).toEqual([canvasTrack, micTrack]);
+
+      fireEvent.click(screen.getByRole("button", { name: "Остановить и сохранить" }));
+      await screen.findByText("Видео сохранено в «Мой контент»");
+      expect(canvasTrack.stop).toHaveBeenCalledOnce();
+      expect(cameraTrack.stop).toHaveBeenCalledOnce();
+      expect(micTrack.stop).toHaveBeenCalledOnce();
+      expect(save).toHaveBeenCalledWith(expect.any(Blob), { aspect: "9:16" });
+    } finally {
+      createSpy.mockRestore();
+      if (origProtoCapture === undefined) {
+        Reflect.deleteProperty(HTMLCanvasElement.prototype, "captureStream");
+      } else {
+        (HTMLCanvasElement.prototype as unknown as { captureStream?: unknown }).captureStream = origProtoCapture;
+      }
+    }
+  });
 });

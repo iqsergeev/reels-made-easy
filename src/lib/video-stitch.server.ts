@@ -120,6 +120,22 @@ function aspectFromSize(width: number, height: number): string {
   return "9:16";
 }
 
+export function resolveStitchTargetSize(
+  aspect: string | null | undefined,
+  probe: { width: number; height: number },
+): { width: number; height: number; aspect: string } {
+  if (aspect === "9:16") return { width: 1080, height: 1920, aspect: "9:16" };
+  if (aspect === "16:9") return { width: 1920, height: 1080, aspect: "16:9" };
+  const detected = aspectFromSize(probe.width, probe.height);
+  if (detected === "16:9") return { width: 1920, height: 1080, aspect: "16:9" };
+  if (detected === "1:1") return { width: 1080, height: 1080, aspect: "1:1" };
+  return { width: 1080, height: 1920, aspect: "9:16" };
+}
+
+export function buildStitchVideoFilter(inputIndex: number, targetWidth: number, targetHeight: number): string {
+  return `[${inputIndex}:v]scale=${targetWidth}:${targetHeight}:force_original_aspect_ratio=increase,crop=${targetWidth}:${targetHeight},setsar=1,fps=30,format=yuv420p[v${inputIndex}]`;
+}
+
 async function downloadToFile(url: string, destPath: string): Promise<void> {
   const res = await fetch(url, { signal: AbortSignal.timeout(120_000) });
   if (!res.ok) throw new Error(`download_failed_${res.status}`);
@@ -128,21 +144,25 @@ async function downloadToFile(url: string, destPath: string): Promise<void> {
 }
 
 /**
- * Склеивает 1..5 видеофайлов в единый MP4 с приведением разрешения, 30fps и единой аудиодорожкой.
+ * Склеивает 1..5 видеофайлов в единый MP4 с приведением разрешения (center-crop без чёрных полос), 30fps и единой аудиодорожкой.
  * Если у какого-то ролика нет аудио - подкладывает тишину anullsrc, чтобы concat никогда не падал.
  */
-async function stitchVideoFiles(inputPaths: string[], outPath: string): Promise<VideoProbe> {
+async function stitchVideoFiles(inputPaths: string[], outPath: string, targetAspect?: string | null): Promise<VideoProbe> {
   if (inputPaths.length === 1) {
     const single = inputPaths[0]!;
     const probe = await probeVideo(single);
-    if (single.toLowerCase().endsWith(".mp4")) {
+    const target = resolveStitchTargetSize(targetAspect, probe);
+    const aspectMatches = aspectFromSize(probe.width, probe.height) === target.aspect;
+    if (single.toLowerCase().endsWith(".mp4") && aspectMatches) {
       await fs.copyFile(single, outPath);
       return probe;
     }
+    const vf = `scale=${target.width}:${target.height}:force_original_aspect_ratio=increase,crop=${target.width}:${target.height},setsar=1,fps=30,format=yuv420p`;
     await runCmd("ffmpeg", [
       "-y",
       "-i",
       single,
+      ...(aspectMatches ? [] : ["-vf", vf]),
       "-c:v",
       "libx264",
       "-preset",
@@ -163,8 +183,9 @@ async function stitchVideoFiles(inputPaths: string[], outPath: string): Promise<
   }
 
   const probes = await Promise.all(inputPaths.map((p) => probeVideo(p)));
-  const targetW = probes[0]?.width ?? 1080;
-  const targetH = probes[0]?.height ?? 1920;
+  const target = resolveStitchTargetSize(targetAspect, probes[0] ?? { width: 1080, height: 1920 });
+  const targetW = target.width;
+  const targetH = target.height;
 
   const args: string[] = ["-y"];
   const filterParts: string[] = [];
@@ -177,9 +198,7 @@ async function stitchVideoFiles(inputPaths: string[], outPath: string): Promise<
 
   for (let i = 0; i < inputPaths.length; i++) {
     const p = probes[i]!;
-    filterParts.push(
-      `[${i}:v]scale=${targetW}:${targetH}:force_original_aspect_ratio=decrease,pad=${targetW}:${targetH}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,fps=30,format=yuv420p[v${i}]`,
-    );
+    filterParts.push(buildStitchVideoFilter(i, targetW, targetH));
     if (p.hasAudio) {
       filterParts.push(`[${i}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo[a${i}]`);
     } else {
@@ -435,7 +454,7 @@ export async function stitchAndTranscribeVideos(input: {
     }
 
     const stitchedPath = path.join(tmpDir, "stitched.mp4");
-    const stitchedProbe = await stitchVideoFiles(localInputs, stitchedPath);
+    const stitchedProbe = await stitchVideoFiles(localInputs, stitchedPath, orderedRows[0]?.aspect);
 
     const draftId = randomUUID();
     const draftStoragePath = `${input.userId}/${DRAFT_PREFIX}/${draftId}.mp4`;

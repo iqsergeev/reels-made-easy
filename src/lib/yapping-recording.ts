@@ -30,6 +30,48 @@ export function yappingVideoConstraints(aspect: YappingAspectRatio): MediaTrackC
   };
 }
 
+export type YappingCropRect = {
+  sx: number;
+  sy: number;
+  sw: number;
+  sh: number;
+  targetWidth: number;
+  targetHeight: number;
+  needsCrop: boolean;
+};
+
+export function yappingTargetDimensions(aspect: YappingAspectRatio): { width: number; height: number } {
+  return aspect === "16:9" ? { width: 1280, height: 720 } : { width: 720, height: 1280 };
+}
+
+/**
+ * Рассчитывает center-crop для записи с камеры в выбранный формат (9:16 или 16:9).
+ * На десктопных веб-камерах поток обычно горизонтальный (16:9 / 4:3) даже при запросе 9:16.
+ */
+export function computeYappingCenterCrop(
+  srcWidth: number,
+  srcHeight: number,
+  aspect: YappingAspectRatio,
+): YappingCropRect {
+  const { width: targetWidth, height: targetHeight } = yappingTargetDimensions(aspect);
+  if (!Number.isFinite(srcWidth) || !Number.isFinite(srcHeight) || srcWidth <= 0 || srcHeight <= 0) {
+    return { sx: 0, sy: 0, sw: 0, sh: 0, targetWidth, targetHeight, needsCrop: false };
+  }
+  const srcRatio = srcWidth / srcHeight;
+  const targetRatio = targetWidth / targetHeight;
+  const needsCrop = Math.abs(srcRatio - targetRatio) / targetRatio > 0.12;
+  if (srcRatio > targetRatio) {
+    const sh = srcHeight;
+    const sw = Math.max(1, Math.min(srcWidth, Math.round(srcHeight * targetRatio)));
+    const sx = Math.max(0, Math.round((srcWidth - sw) / 2));
+    return { sx, sy: 0, sw, sh, targetWidth, targetHeight, needsCrop };
+  }
+  const sw = srcWidth;
+  const sh = Math.max(1, Math.min(srcHeight, Math.round(srcWidth / targetRatio)));
+  const sy = Math.max(0, Math.round((srcHeight - sh) / 2));
+  return { sx: 0, sy, sw, sh, targetWidth, targetHeight, needsCrop };
+}
+
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export function yappingRecordingMime(value: string): YappingRecordingMime | null {

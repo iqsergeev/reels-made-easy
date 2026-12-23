@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.607",
+    date: "2026-12-23",
+    bullets: {
+      ru: [
+        "Починили вертикальную запись 9:16 в Яппинге с компьютера: видео теперь сразу сохраняется и собирается в вертикальном формате 9:16 без чёрных полос",
+      ],
+      en: [
+        "Fixed vertical 9:16 Yapping recording on desktop webcams: videos are now saved and assembled in true 9:16 portrait format without black bars",
+      ],
+    },
+  },
+  {
     version: "1.606",
     date: "2026-12-23",
     bullets: {

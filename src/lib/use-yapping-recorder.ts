@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  computeYappingCenterCrop,
   DEFAULT_YAPPING_ASPECT,
   yappingVideoConstraints,
   type YappingAspectRatio,
@@ -18,6 +19,7 @@ type Session = {
   startedAt: number;
   autoSave: boolean;
   tracksStopped: boolean;
+  cleanup?: (() => void) | undefined;
   timer?: ReturnType<typeof setInterval>;
 };
 
@@ -37,6 +39,7 @@ const stopTracks = (stream: MediaStream) => stream.getTracks().forEach((track) =
 function stopSessionTracks(session: Session) {
   if (session.tracksStopped) return;
   session.tracksStopped = true;
+  session.cleanup?.();
   stopTracks(session.stream);
 }
 
@@ -60,6 +63,143 @@ async function requestCameraAndMic(aspect: YappingAspectRatio): Promise<MediaStr
       throw err;
     }
     return await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+  }
+}
+
+async function waitForVideoDimensions(video: HTMLVideoElement, timeoutMs = 1500): Promise<boolean> {
+  if (video.videoWidth > 0 && video.videoHeight > 0) return true;
+  return await new Promise<boolean>((resolve) => {
+    let settled = false;
+    const finish = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      video.removeEventListener("loadedmetadata", onReady);
+      video.removeEventListener("loadeddata", onReady);
+      resolve(ok);
+    };
+    const onReady = () => {
+      if (video.videoWidth > 0 && video.videoHeight > 0) finish(true);
+    };
+    const timer = setTimeout(() => finish(video.videoWidth > 0 && video.videoHeight > 0), timeoutMs);
+    video.addEventListener("loadedmetadata", onReady);
+    video.addEventListener("loadeddata", onReady);
+  });
+}
+
+/**
+ * Если камера отдаёт ориентацию, не совпадающую с выбранным форматом (например, 16:9 с MacBook при записи 9:16),
+ * пишем через canvas с center-crop в нужное соотношение сторон + оригинальный звук с микрофона.
+ */
+async function prepareRecordingStream(
+  captured: MediaStream,
+  aspect: YappingAspectRatio,
+  isCancelled: () => boolean,
+): Promise<{ recordStream: MediaStream; cleanup?: () => void }> {
+  const videoTrack = captured.getVideoTracks()[0];
+  const settings = videoTrack?.getSettings?.();
+  const settingsW = typeof settings?.width === "number" ? settings.width : 0;
+  const settingsH = typeof settings?.height === "number" ? settings.height : 0;
+
+  if (settingsW > 0 && settingsH > 0 && !computeYappingCenterCrop(settingsW, settingsH, aspect).needsCrop) {
+    return { recordStream: captured };
+  }
+
+  if (
+    typeof document === "undefined" ||
+    typeof MediaStream === "undefined" ||
+    typeof HTMLCanvasElement === "undefined" ||
+    typeof HTMLCanvasElement.prototype.captureStream !== "function"
+  ) {
+    return { recordStream: captured };
+  }
+
+  const video = document.createElement("video");
+  video.muted = true;
+  video.playsInline = true;
+  video.autoplay = true;
+  video.srcObject = captured;
+
+  const disposeVideo = () => {
+    try { video.pause(); } catch { /* ignore */ }
+    video.srcObject = null;
+  };
+
+  try {
+    await video.play().catch(() => undefined);
+    if (video.videoWidth === 0 || video.videoHeight === 0) {
+      await waitForVideoDimensions(video, 1500);
+    }
+    if (isCancelled()) {
+      disposeVideo();
+      return { recordStream: captured };
+    }
+
+    const srcW = video.videoWidth || settingsW;
+    const srcH = video.videoHeight || settingsH;
+    let crop = computeYappingCenterCrop(srcW, srcH, aspect);
+    if (!crop.needsCrop) {
+      disposeVideo();
+      return { recordStream: captured };
+    }
+
+    const canvas = document.createElement("canvas");
+    canvas.width = crop.targetWidth;
+    canvas.height = crop.targetHeight;
+    const ctx = canvas.getContext("2d");
+    if (!ctx || typeof canvas.captureStream !== "function") {
+      disposeVideo();
+      return { recordStream: captured };
+    }
+
+    let lastW = srcW;
+    let lastH = srcH;
+    const drawFrame = () => {
+      const curW = video.videoWidth || lastW;
+      const curH = video.videoHeight || lastH;
+      if (curW > 0 && curH > 0 && (curW !== lastW || curH !== lastH)) {
+        lastW = curW;
+        lastH = curH;
+        crop = computeYappingCenterCrop(curW, curH, aspect);
+      }
+      if (crop.sw > 0 && crop.sh > 0) {
+        ctx.drawImage(video, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, crop.targetWidth, crop.targetHeight);
+      }
+    };
+
+    drawFrame();
+
+    let stopped = false;
+    let rafId = 0;
+    const tick = () => {
+      if (stopped) return;
+      if (video.readyState >= 2) drawFrame();
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+
+    const canvasStream = canvas.captureStream(30);
+    const canvasVideoTracks = canvasStream.getVideoTracks();
+    if (canvasVideoTracks.length === 0) {
+      stopped = true;
+      cancelAnimationFrame(rafId);
+      stopTracks(canvasStream);
+      disposeVideo();
+      return { recordStream: captured };
+    }
+
+    const recordStream = new MediaStream([...canvasVideoTracks, ...captured.getAudioTracks()]);
+    const cleanup = () => {
+      if (stopped) return;
+      stopped = true;
+      cancelAnimationFrame(rafId);
+      stopTracks(canvasStream);
+      disposeVideo();
+    };
+    return { recordStream, cleanup };
+  } catch {
+    disposeVideo();
+    return { recordStream: captured };
   }
 }
 
@@ -143,6 +283,7 @@ export function useYappingRecorder(
     setError(null);
     setPhase("permission");
     let captured: MediaStream | undefined;
+    let streamCleanup: (() => void) | undefined;
     try {
       captured = await requestCameraAndMic(aspectRef.current);
       if (requestRef.current !== request) {
@@ -160,8 +301,28 @@ export function useYappingRecorder(
         setPhase("error");
         return;
       }
-      const selectedRecorder = createMediaRecorder(captured);
-      const session: Session = { stream: captured, recorder: selectedRecorder, chunks: [], bytes: 0, startedAt: 0, autoSave: false, tracksStopped: false };
+      const prepared = await prepareRecordingStream(
+        captured,
+        aspectRef.current,
+        () => requestRef.current !== request,
+      );
+      streamCleanup = prepared.cleanup;
+      if (requestRef.current !== request) {
+        streamCleanup?.();
+        stopTracks(captured);
+        return;
+      }
+      const selectedRecorder = createMediaRecorder(prepared.recordStream);
+      const session: Session = {
+        stream: captured,
+        recorder: selectedRecorder,
+        chunks: [],
+        bytes: 0,
+        startedAt: 0,
+        autoSave: false,
+        tracksStopped: false,
+        cleanup: streamCleanup,
+      };
       sessionRef.current = session;
       requestRef.current = null;
       setPhase("starting");
@@ -213,6 +374,7 @@ export function useYappingRecorder(
         fail();
       }
     } catch (err) {
+      streamCleanup?.();
       if (captured) stopTracks(captured);
       if (requestRef.current !== request) return;
       requestRef.current = null;

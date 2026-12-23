@@ -191,3 +191,54 @@ describe("reservation and finalization", () => {
     expect(setAspect).toHaveBeenCalledExactlyOnceWith(owner, id, "16:9");
   });
 });
+
+describe("yapping center-crop & stitch aspect", () => {
+  it("computes 9:16 center-crop for landscape desktop webcam 1280x720", async () => {
+    const { computeYappingCenterCrop } = await import("@/lib/yapping-recording");
+    const crop = computeYappingCenterCrop(1280, 720, "9:16");
+    expect(crop.needsCrop).toBe(true);
+    expect(crop.targetWidth).toBe(720);
+    expect(crop.targetHeight).toBe(1280);
+    expect(crop.sh).toBe(720);
+    expect(crop.sw).toBe(405);
+    expect(crop.sx).toBe(438);
+    expect(crop.sy).toBe(0);
+  });
+
+  it("skips crop when native stream already matches 9:16", async () => {
+    const { computeYappingCenterCrop } = await import("@/lib/yapping-recording");
+    const crop = computeYappingCenterCrop(1080, 1920, "9:16");
+    expect(crop.needsCrop).toBe(false);
+    expect(crop.targetWidth).toBe(720);
+    expect(crop.targetHeight).toBe(1280);
+  });
+
+  it("computes 16:9 center-crop for portrait phone stream 720x1280", async () => {
+    const { computeYappingCenterCrop } = await import("@/lib/yapping-recording");
+    const crop = computeYappingCenterCrop(720, 1280, "16:9");
+    expect(crop.needsCrop).toBe(true);
+    expect(crop.targetWidth).toBe(1280);
+    expect(crop.targetHeight).toBe(720);
+    expect(crop.sw).toBe(720);
+    expect(crop.sh).toBe(405);
+    expect(crop.sx).toBe(0);
+    expect(crop.sy).toBe(438);
+  });
+
+  it("resolves stitch target size from saved aspect and uses center-crop filter without black bars", async () => {
+    const { buildStitchVideoFilter, resolveStitchTargetSize } = await import("@/lib/video-stitch.server");
+    expect(resolveStitchTargetSize("9:16", { width: 1280, height: 720 })).toEqual({
+      width: 1080,
+      height: 1920,
+      aspect: "9:16",
+    });
+    expect(resolveStitchTargetSize("16:9", { width: 720, height: 1280 })).toEqual({
+      width: 1920,
+      height: 1080,
+      aspect: "16:9",
+    });
+    const filter = buildStitchVideoFilter(0, 1080, 1920);
+    expect(filter).toContain("scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920");
+    expect(filter).not.toContain("pad=");
+  });
+});
