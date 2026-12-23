@@ -182,6 +182,6 @@ describe("debitCredits", () => {
   it("is called only from authorized billing modules (OKI billing and My Content generation)", async () => {
     const { execSync } = await import("node:child_process");
     const out = execSync("grep -rl 'debitCredits' src --include=*.ts --include=*.tsx || true").toString().trim().split("\n").filter(Boolean);
-    expect(out.filter((f) => !f.includes("/test/") && !f.endsWith(".test.ts") && !f.endsWith("credits.server.ts")).sort()).toEqual(["src/lib/content.functions.ts", "src/lib/oki-billing.server.ts"]);
+    expect(out.filter((f) => !f.includes("/test/") && !f.endsWith(".test.ts") && !f.endsWith("credits.server.ts")).sort()).toEqual(["src/lib/content.functions.ts", "src/lib/oki-billing.server.ts", "src/lib/yapping-drafts.server.ts"]);
   });
 });

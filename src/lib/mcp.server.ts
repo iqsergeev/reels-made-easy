@@ -89,10 +89,11 @@ export async function mcpHooksAccess(
   userId: string,
   deps: McpHooksAccessDeps = hooksAccessDeps,
 ): Promise<{ ok: true; admin: boolean } | { ok: false; text: string }> {
-  if (await deps.isAdmin(userId)) return { ok: true, admin: true };
-  if (!(await deps.isPaid(userId))) return { ok: false, text: MCP_HOOKS_NO_SUBSCRIPTION_TEXT };
+  const admin = await deps.isAdmin(userId);
+  if (!admin && !(await deps.isPaid(userId))) return { ok: false, text: MCP_HOOKS_NO_SUBSCRIPTION_TEXT };
+  // Кредиты проверяем и у админа: списания для всех одинаковые.
   if (!(await deps.credits(userId)).ok) return { ok: false, text: MCP_HOOKS_NO_CREDITS_TEXT };
-  return { ok: true, admin: false };
+  return { ok: true, admin };
 }
 
 function ok(payload: unknown): ToolResult {
