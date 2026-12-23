@@ -3152,17 +3152,7 @@ function CabinetPage() {
                         ) : null}
                         {/* «ИИ-лимит»: баланс кредитов этого пользователя, по нажатию - окно с балансом (1.402). */}
                         {loaded && screen !== "onboard" && plan === "active" ? <CreditsBalance onOpenSubscription={openSubscription} /> : null}
-                        {/* Статус: без подписки - «Подписка не оплачена» + «Оформить»; с подпиской - автопилот включён/выключен (1.468). */}
-                        {loaded && screen !== "onboard" ? (
-                          <SubscriptionStatus
-                            active={plan === "active"}
-                            tier={effectiveSubscriptionTier}
-                            expiresAt={subscriptionExpiresAt}
-                            autopilotOn={menuAutopilotOn}
-                            onSubscribe={openSubscription}
-                            onOpenAutopilot={openMediaplanFromMenu}
-                          />
-                        ) : null}
+                        {/* Статус автопилота/подписки в подвале бокового меню убран по просьбе владельца (23.12). */}
                       </>
                     }
                     {...(screen === "chat"
