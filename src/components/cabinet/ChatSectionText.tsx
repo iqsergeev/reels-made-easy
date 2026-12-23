@@ -1,3 +1,4 @@
+import { hideRemovedFactoryName } from "@/lib/cabinet-chat-links";
 import type { ChatSectionId } from "@/lib/cabinet-chat-links";
 import { ChatMarkdown } from "@/lib/chat-markdown";
 import { stripOkiNextMarkup } from "@/lib/oki-next-steps";
@@ -10,5 +11,5 @@ export function ChatSectionText({
   text: string;
   onOpen?: ((id: ChatSectionId) => void) | undefined;
 }) {
-  return <ChatMarkdown text={stripOkiNextMarkup(text)} onOpen={onOpen} />;
+  return <ChatMarkdown text={hideRemovedFactoryName(stripOkiNextMarkup(text))} onOpen={onOpen} />;
 }

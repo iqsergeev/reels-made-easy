@@ -413,14 +413,16 @@ describe("«Чат» - проактивные подсказки", () => {
 
   const existingTurn = [{ id: "existing", at: Date.now(), user: "Старый вопрос", answer: { kind: "text" as const, text: "Старый ответ" } }];
 
-  it("по состоянию показывает подсказку с чипами, чип раздела открывает раздел и прячет подсказку", async () => {
+  it("по состоянию показывает подсказку с чипами, чип не уводит из чата и прячет подсказку", async () => {
     const onOpenSection = vi.fn();
+    ask.mockResolvedValue({ ok: true, intent: "help", answer: { kind: "text", text: "Подойдут видео, где ты в кадре." } });
     wrap({ initialTurns: existingTurn, initialProactive: { userId: "u1", facts }, onOpenSection });
     const card = await screen.findByTestId("assistant-proactive");
     expect(card.getAttribute("data-hint")).toBe("backings");
     expect(card.textContent).toContain("подложки");
-    fireEvent.click(screen.getByText("Загрузить подложки"));
-    expect(onOpenSection).toHaveBeenCalledWith("studio");
+    expect(card.textContent).not.toMatch(/контент-завод/i);
+    fireEvent.click(screen.getByText("Какие видео подойдут?"));
+    expect(onOpenSection).not.toHaveBeenCalled();
     expect(screen.queryByTestId("assistant-proactive")).toBeNull();
     const saved = JSON.parse(window.localStorage.getItem("xreels:chat-hints:u1") ?? "{}");
     expect(saved.dismissed).toContain("backings");

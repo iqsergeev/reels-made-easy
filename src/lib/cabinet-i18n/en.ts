@@ -637,7 +637,7 @@ export const en: CabinetDict = {
 
   assistantChat: {
     greeting:
-      "I am the xReels assistant. Ask anything about the platform - I'll show where things are and what to do next. Reels are built in the [Workshop](cabinet:studio).",
+      "I am the xReels assistant. Ask anything about the platform - I'll show where things are and what to do next. Reels are built right in this chat: attach a video via «+».",
     suggestionsLabel: "Common questions",
     suggestions: [
       "I don't know what to do",

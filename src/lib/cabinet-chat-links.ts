@@ -117,3 +117,18 @@ export function stripCabinetNavLinks(text: string): string {
     .map((p) => (p.type === "link" ? "[" + p.label + "](cabinet:" + p.id + ")" : p.value))
     .join("");
 }
+
+/**
+ * Раздела «Контент-завод» больше нет: в ответах OKI (в том числе сохранённых ранее)
+ * его название не показываем и заменяем на «чат».
+ */
+export function hideRemovedFactoryName(text: string): string {
+  if (!/контент-завод|content factory/i.test(text)) return text;
+  return text
+    .replace(/[Кк]онтент-завод(?:е|а|у|ом)?/g, (m) => {
+      const tail = m.slice("Контент-завод".length).toLowerCase();
+      const word = tail === "е" ? "чате" : tail === "а" ? "чата" : tail === "у" ? "чату" : tail === "ом" ? "чатом" : "чат";
+      return /^[К]/.test(m) ? word[0]!.toUpperCase() + word.slice(1) : word;
+    })
+    .replace(/\b(?:[Tt]he )?[Cc]ontent [Ff]actory\b/g, "OKI chat");
+}
