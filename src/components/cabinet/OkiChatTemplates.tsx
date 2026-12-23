@@ -42,11 +42,11 @@ export function OkiChatTemplates({
       data-testid="oki-chat-templates"
       data-subscription-tier={tier}
       className={cn(
-        "mx-auto w-full min-w-0 max-w-[920px] px-4 pb-10 pt-2 text-left sm:px-6",
+        "mx-auto w-full min-w-0 max-w-[920px] px-4 pb-10 pt-0 text-left sm:px-6",
         className,
       )}
     >
-      <div className="pt-4">
+      <div className="pt-4 [&>[data-testid=production-hub-galleries]]:mt-0 [&>[data-testid=production-hub-galleries]]:lg:mt-0">
         <h2 id="oki-chat-templates-title" className="sr-only">
           {en ? "Templates" : "Шаблоны"}
         </h2>
