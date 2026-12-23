@@ -130,6 +130,16 @@ export const confirmOverlayUpload = createServerFn({ method: "POST" })
     // Новая подложка сразу попадает в запас автопилота - счётчик «Подложек осталось» видит её.
     const { syncOverlaysToAutopilot } = await import("./overlay-autopilot-sync.server");
     await syncOverlaysToAutopilot(userId, [data.overlayId]);
+    // Если автопилот включён и буфер не полон - сразу запускаем сборку, не дожидаясь тика воркера.
+    try {
+      const { loadUnassembledAutopilotItems, runGalleryAutopilot } = await import("./gallery-autopilot.server");
+      const items = await loadUnassembledAutopilotItems(db as never, userId);
+      if (items.length) {
+        await runGalleryAutopilot({ db: db as never, userId, items, lang: "ru", resume: true });
+      }
+    } catch (e) {
+      console.error("[overlays] autopilot trigger failed:", e instanceof Error ? e.message : e);
+    }
     if (Object.keys(patch).length === 0) {
       return { ok: true, overlay: await signOverlayItem(db, existing as UserOverlayRow) };
     }

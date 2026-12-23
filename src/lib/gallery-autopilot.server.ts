@@ -150,11 +150,14 @@ export async function loadTomorrowBuffer(
   }
   const { data: batches, error: batchError } = await db
     .from("reel_batches")
-    .select("id, source_count, status")
+    .select("id, source_count, status, kind")
     .eq("user_id", userId);
   if (batchError) console.error("autopilot buffer batches failed", batchError.message);
   const list = batches ?? [];
-  const inWork = list.filter((row) => row.status === "queued" || row.status === "processing");
+  const cutsBatches = new Set(list.filter((row) => row.kind === "cuts").map((row) => row.id));
+  const inWork = list.filter(
+    (row) => !cutsBatches.has(row.id) && (row.status === "queued" || row.status === "processing"),
+  );
   const pipelineFromWork = inWork.reduce((sum, row) => sum + (row.source_count ?? 0), 0);
   const ids = list.map((row) => row.id);
   let scheduledFor: (string | null)[] = [];
@@ -162,11 +165,20 @@ export async function loadTomorrowBuffer(
   if (ids.length) {
     const { data: outputs, error } = await db
       .from("reel_batch_outputs")
-      .select("scheduled_for, batch_id")
+      .select("id, scheduled_for, batch_id")
       .in("batch_id", ids);
     if (error) console.error("autopilot buffer outputs failed", error.message);
     scheduledFor = (outputs ?? []).map((row) => row.scheduled_for);
-    unscheduledReady = (outputs ?? []).filter((row) => !row.scheduled_for).length;
+    // Считаем в буфере только подтверждённые готовые ролики (и не клипы «Нарезки»),
+    // иначе неподтверждённые ролики намертво блокируют сборку автопилота (assemble = 0).
+    const unscheduledCandidateIds = (outputs ?? [])
+      .filter((row) => !row.scheduled_for && !cutsBatches.has(row.batch_id))
+      .map((row) => row.id);
+    if (unscheduledCandidateIds.length) {
+      const { filterApprovedOutputIds } = await import("./reel-approval");
+      const approved = await filterApprovedOutputIds(db, unscheduledCandidateIds);
+      unscheduledReady = approved.length;
+    }
   }
   return tomorrowBuffer({
     slotsPerDay: slots.length,

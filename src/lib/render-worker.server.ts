@@ -104,6 +104,8 @@ export interface WorkerStore {
   fail(id: string): Promise<boolean>;
   /** Сценарные ролики: переносит подписи подложек в готовые ролики (caption пустой). Возвращает число записанных. */
   applyScenarioCaptions?(id: string): Promise<number>;
+  /** Партия автопилота: ставит approved_at готовым роликам, чтобы placeAutopilotReadyOutputs поставил их в медиаплан. */
+  approveAutopilotBatch?(id: string): Promise<number>;
   /** Сколько видео воркер пропустил (битый файл) в готовой сборке: кабинет покажет плашку. Без миграции 0022 бросает ошибку. */
   markSkipped?(id: string, count: number): Promise<void>;
   /** Пометить исходники, которые воркер признал битыми, чтобы автопилот их больше не брал. */
@@ -380,6 +382,15 @@ export async function handleRenderWorker(
           }
         } catch {
           (deps.log ?? console.error)(`Render batch ${batch.id}: could not mark broken sources`);
+        }
+      }
+      // Ролики, собранные автопилотом, сразу подтверждаем, чтобы они встали в медиаплан
+      // даже если в профиле выключен auto_approve.
+      if (store.approveAutopilotBatch) {
+        try {
+          await store.approveAutopilotBatch(batch.id);
+        } catch {
+          (deps.log ?? console.error)(`Render batch ${batch.id}: autopilot approve failed`);
         }
       }
       // Слоты и отложенная публикация - без открытия кабинета, если автопилот включён.
