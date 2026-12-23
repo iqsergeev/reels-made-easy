@@ -19,3 +19,20 @@ describe("cabinet back button", () => {
     expect(peekReturnOkiChat()).toBeNull();
   });
 });
+
+import { withCabinetDepth } from "@/lib/cabinet-back";
+describe("cabinet history depth inside sections", () => {
+  it("push of a calendar day deepens history", () => {
+    const s = withCabinetDepth({ cabDepth: 1, screen: "calendar" }, { calendarDay: "2026-12-24" }, "push");
+    expect(cabinetDepth(s)).toBe(2);
+    expect(cabinetBackAction(s)).toBe("history");
+  });
+  it("first screen after direct link + modules subscreen goes back, not to chat", () => {
+    const s = withCabinetDepth(null, null, "push");
+    expect(cabinetBackAction(s)).toBe("history");
+  });
+  it("replace keeps depth", () => {
+    expect(cabinetDepth(withCabinetDepth({ cabDepth: 3 }, {}, "replace"))).toBe(3);
+    expect(withCabinetDepth(null, { a: 1 }, "replace")).toEqual({ a: 1 });
+  });
+});
