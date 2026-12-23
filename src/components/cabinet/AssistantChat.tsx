@@ -2583,7 +2583,7 @@ export function AssistantChat({
                 data-testid="assistant-composer"
                 data-dock="center"
                 className={cn(
-                  "w-full max-w-[688px] rounded-[26px] border border-white/[0.18] bg-[rgba(24,24,27,0.96)] p-3 pb-2.5 text-left shadow-[0_12px_30px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.07)] transition-opacity duration-200 motion-reduce:transition-none",
+                  "oki-start-card w-full max-w-[688px] rounded-[26px] border border-zinc-200/90 bg-white p-3 pb-2.5 text-left shadow-[0_12px_32px_rgba(15,23,42,0.08)] transition-opacity dark:border-white/[0.18] dark:bg-[rgba(24,24,27,0.96)] dark:shadow-[0_12px_30px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.07)] duration-200 motion-reduce:transition-none",
                   // Карточка уезжает вместе с лентой и гаснет, только когда целиком ушла за верхний край (тогда чат уже внизу).
                   startDockBottom && "pointer-events-none opacity-0",
                 )}
@@ -2594,8 +2594,8 @@ export function AssistantChat({
                     <OkiFace state="idle" size={34} label="OKI" testId="assistant-start-dock-oki" />
                   </span>
                   <span className="flex min-w-0 flex-col leading-tight">
-                    <b className="truncate text-[17px] font-semibold text-white sm:text-[18px]">{lang === "en" ? "Chat with OKI" : "Чат с OKI"}</b>
-                    <span className="truncate text-[13px] text-zinc-400">{lang === "en" ? "describe your task in your own words" : "напиши задачу своими словами"}</span>
+                    <b className="truncate text-[17px] font-semibold text-zinc-950 dark:text-white sm:text-[18px]">{lang === "en" ? "Chat with OKI" : "Чат с OKI"}</b>
+                    <span className="truncate text-[13px] text-zinc-500 dark:text-zinc-400">{lang === "en" ? "describe your task in your own words" : "напиши задачу своими словами"}</span>
                   </span>
                 </div>
                 {startDockBottom ? (
@@ -3317,7 +3317,7 @@ export function AssistantChat({
         >
           <div
             className={cn(
-              "w-full max-w-[688px] rounded-[26px] border border-white/[0.18] bg-[rgba(24,24,27,0.82)] p-1.5 text-left shadow-[0_12px_30px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.07)] backdrop-blur-xl",
+              "oki-start-bottom-shell w-full max-w-[688px] rounded-[26px] border border-zinc-200/90 bg-white/95 p-0 text-left shadow-[0_8px_24px_rgba(15,23,42,0.10)] backdrop-blur-md dark:border-white/[0.18] dark:bg-[rgba(24,24,27,0.82)] dark:p-1.5 dark:shadow-[0_12px_30px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.07)] dark:backdrop-blur-xl",
               startDockBottom && "pointer-events-auto",
             )}
           >

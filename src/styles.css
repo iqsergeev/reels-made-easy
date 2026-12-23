@@ -1687,3 +1687,8 @@ html[data-oki-voice-open="true"] [data-testid="cabinet-main"] *::after {
 @keyframes oki-dock-float { 0%,100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-2px) rotate(-4deg); } }
 .oki-dock-float { animation: oki-dock-float 3.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .oki-dock-float { animation: none; } }
+
+/* Светлая тема: поле ввода внутри белой карточки «Чат с OKI» */
+:root[data-theme="light"] .oki-start-card .chat-capsule { background-color: #fafafa; border-color: rgba(228, 228, 231, 0.9); }
+/* Светлая тема: нижняя плавающая панель - одна чистая светлая пилюля без двойной рамки */
+:root[data-theme="light"] .oki-start-bottom-shell [data-testid="assistant-start-bottom-form"] { background-color: transparent; border-color: transparent; box-shadow: none; }

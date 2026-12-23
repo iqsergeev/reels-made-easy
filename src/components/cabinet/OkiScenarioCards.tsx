@@ -69,10 +69,10 @@ export function OkiScenarioCards({
               className={cn(
                 "group relative flex min-h-[150px] min-w-0 cursor-pointer flex-col gap-1.5 overflow-hidden rounded-[20px] border px-3.5 py-3 text-left shadow-sm transition-[border-color,box-shadow,transform,background-color,opacity] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
                 light
-                  ? cn("border-transparent bg-zinc-100 text-zinc-950 shadow-[0_16px_36px_rgba(0,0,0,0.5)] hover:-translate-y-0.5 hover:bg-white active:translate-y-0 active:scale-[0.99]", locked && "opacity-75")
+                  ? cn("border-transparent bg-zinc-100 text-zinc-950 shadow-[0_8px_24px_rgba(15,23,42,0.07)] dark:shadow-[0_16px_36px_rgba(0,0,0,0.5)] hover:-translate-y-0.5 hover:bg-white active:translate-y-0 active:scale-[0.99]", locked && "opacity-75")
                   : locked
                   ? "border-border/70 bg-card/65 opacity-65 hover:border-foreground/30 hover:bg-card/85 hover:opacity-85 active:scale-[0.99]"
-                  : "border-white/[0.16] bg-[#16161A] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] hover:-translate-y-0.5 hover:border-foreground/40 hover:bg-muted/40 hover:shadow-md active:translate-y-0 active:scale-[0.99]",
+                  : "border-white/[0.16] bg-[#16161A] text-white shadow-[0_8px_24px_rgba(15,23,42,0.07)] hover:-translate-y-0.5 hover:border-white/40 hover:bg-zinc-900 hover:shadow-md dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] dark:hover:border-foreground/40 dark:hover:bg-muted/40 active:translate-y-0 active:scale-[0.99]",
               )}
             >
               <span className="flex flex-col-reverse items-start gap-2">
@@ -87,7 +87,7 @@ export function OkiScenarioCards({
                 </span>
                 {locked ? (
                   <span
-                    className={cn("inline-flex size-5 shrink-0 items-center justify-center rounded-full", light ? "bg-zinc-950 text-white" : "bg-[var(--pill)] text-zinc-300")}
+                    className={cn("inline-flex size-5 shrink-0 items-center justify-center rounded-full", light ? "bg-zinc-950 text-white" : "bg-white/[0.14] text-zinc-200 dark:bg-[var(--pill)] dark:text-zinc-300")}
                     data-testid="oki-scenario-card-lock"
                     aria-hidden="true"
                   >
@@ -102,7 +102,7 @@ export function OkiScenarioCards({
                   </span>
                 ) : (
                   <span
-                    className={cn("shrink-0 rounded-full px-2 py-1 text-[11px] font-bold leading-none", light ? "bg-zinc-950 text-white" : "bg-[var(--pill)] text-white")}
+                    className={cn("shrink-0 rounded-full px-2 py-1 text-[11px] font-bold leading-none", light ? "bg-zinc-950 text-white" : "bg-white/[0.14] text-white dark:bg-[var(--pill)]")}
                     data-testid="oki-scenario-card-steps"
                   >
                     {card.steps.length} шага
@@ -118,7 +118,7 @@ export function OkiScenarioCards({
               <span className="mt-auto pt-2">
                 {locked ? (
                   <span
-                    className={cn("inline-flex w-fit items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-medium", light ? "bg-zinc-950 text-white" : "bg-[var(--pill)] text-zinc-300")}
+                    className={cn("inline-flex w-fit items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-medium", light ? "bg-zinc-950 text-white" : "bg-white/[0.14] text-zinc-200 dark:bg-[var(--pill)] dark:text-zinc-300")}
                     data-testid="oki-scenario-card-cta"
                   >
                     <Lock className="size-2.5 shrink-0" aria-hidden="true" />
