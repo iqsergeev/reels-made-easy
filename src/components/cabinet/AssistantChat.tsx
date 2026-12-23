@@ -2527,31 +2527,16 @@ export function AssistantChat({
               data-testid="assistant-focused-start"
               className={cn(
                 "relative isolate mx-auto flex w-full min-w-0 max-w-[740px] flex-col items-center px-4 text-center sm:px-6",
-                capabilitiesOpen ? "gap-3 pb-0 pt-6 sm:pt-8" : "gap-3.5 pb-0 pt-[max(1.5rem,16svh)] sm:pt-8",
+                capabilitiesOpen ? "gap-3 pb-0 pt-2 sm:pt-4" : "gap-3.5 pb-0 pt-2 sm:pt-4",
               )}
               style={okiVoiceOpen ? { paddingTop: "max(2rem, var(--oki-bar-space, 0px))" } : undefined}
             >
               {/* Мягкий монохромный свет сверху за приветствием и полем ввода: только фон, касания не ловит. */}
               <div aria-hidden="true" data-testid="assistant-start-glow" className="oki-start-glow pointer-events-none absolute inset-x-0 top-0 -z-10" />
-              <h1
-                ref={startTitleRef}
-                id="assistant-focused-start-title"
-                className={cn(
-                  "flex items-center justify-center gap-2.5 text-balance font-display text-[28px] font-semibold leading-tight tracking-tight transition-all duration-200 motion-reduce:transition-none sm:text-[38px]",
-                  showCompactHeader && "scale-95 opacity-0",
-                )}
-              >
-                <span aria-hidden="true" className="shrink-0">
-                  <OkiFace state={pillState} size={plan === "demo" && !admin ? 48 : 30} testId="assistant-start-face" pulse="live" levelSource={readOkiVoiceLevel} />
-                </span>
+              {/* Видимое приветствие убрано по просьбе владельца: заголовок остаётся только для скринридеров. */}
+              <h1 ref={startTitleRef} id="assistant-focused-start-title" className="sr-only">
                 {S.focusedGreeting}
               </h1>
-              <p
-                data-testid="assistant-start-subtitle"
-                className={cn("-mt-1.5 text-[14px] leading-snug text-muted-foreground transition-opacity duration-200", showCompactHeader && "opacity-0")}
-              >
-                {lang === "en" ? "Pick a scenario or just type your task" : "Выбери сценарий или просто напиши задачу"}
-              </p>
               <div
                 ref={composerBoxRef}
                 data-testid="assistant-composer"

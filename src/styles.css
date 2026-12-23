@@ -1640,7 +1640,7 @@ html[data-oki-voice-open="true"] [data-testid="cabinet-main"] *::after {
 
 /* Стартовый экран OKI: мягкий радиальный свет сверху до нижней границы поля ввода (монохром). */
 .oki-start-glow {
-  height: calc(max(1.5rem, 16svh) + 15rem);
+  height: 15.5rem;
   background: radial-gradient(130% 100% at 50% 0%, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.04) 55%, rgba(255, 255, 255, 0) 100%);
 }
 @media (min-width: 640px) {
