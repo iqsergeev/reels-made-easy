@@ -154,3 +154,29 @@ describe("AutopilotSupplyBanner & AutopilotPanel", () => {
     expect(onChat).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("AutopilotSupplyBanner direct backing upload", () => {
+  it("opens the file picker synchronously on tap and uploads with progress", async () => {
+    const supply = evaluateAutopilotSupply({ enabled: true, backingsCount: 2, tomorrowReady: 3, tomorrowNeeded: 3 });
+    const onUploaded = vi.fn();
+    const onAdd = vi.fn();
+    const api = {
+      uploadInit: vi.fn(async () => ({ ok: true as const, overlayId: "o1", filePath: "p", uploadUrl: "u", token: "t" })),
+      uploadFile: vi.fn(async (_u: string, _f: File, onP?: (p: number) => void) => { onP?.(45); return true; }),
+      confirm: vi.fn(async () => ({ ok: true as const, overlay: { id: "o1" } as never })),
+      remove: vi.fn(async () => ({ ok: true })),
+    };
+    wrap(<AutopilotSupplyBanner supply={supply} onAddBackings={onAdd} onBackingsUploaded={onUploaded} uploadApi={api} />);
+    const input = screen.getByTestId("autopilot-supply-file-input") as HTMLInputElement;
+    expect(input.accept).toBe("video/*");
+    expect(input.multiple).toBe(true);
+    const clickSpy = vi.spyOn(input, "click");
+    fireEvent.click(screen.getByTestId("autopilot-supply-add-backings"));
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(onAdd).not.toHaveBeenCalled();
+    const file = new File(["x"], "a.mp4", { type: "video/mp4" });
+    fireEvent.change(input, { target: { files: [file] } });
+    await vi.waitFor(() => expect(onUploaded).toHaveBeenCalledTimes(1), { timeout: 8000 });
+    expect(api.uploadInit).toHaveBeenCalledTimes(1);
+  });
+});

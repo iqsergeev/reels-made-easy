@@ -2369,6 +2369,14 @@ function CabinetPage() {
     autopilotSupply?.missingBackings || autopilotSupply?.lowBackings
       ? t.subStatus.autopilotWarningBackings
       : t.subStatus.autopilotWarningContent;
+  const handleAutopilotBackingsUploaded = (count: number) => {
+    setAutopilotBackingsCount((prev) => (prev ?? 0) + count);
+    void loadState()
+      .then((st) => {
+        if (typeof st.autopilotBackingsCount === "number") setAutopilotBackingsCount(st.autopilotBackingsCount);
+      })
+      .catch(() => undefined);
+  };
   const openOverlaysFromAutopilot = () => {
     setMyContentOverlays(true);
     setLibraryTab("ready");
@@ -3289,6 +3297,7 @@ function CabinetPage() {
                             tomorrowReady={autopilotPanel.tomorrowReady}
                             tomorrowNeeded={autopilotPanel.tomorrowNeeded}
                             onAddBackings={openOverlaysFromAutopilot}
+                            onBackingsUploaded={(items) => handleAutopilotBackingsUploaded(items.length)}
                             onDismiss={() => setAutopilotBannerDismissed(true)}
                           />
                         </div>
@@ -3945,6 +3954,7 @@ function CabinetPage() {
                           music={musicApi}
                           initialOverlays={myContentOverlays}
                           onOpenOverlays={openOverlaysFromAutopilot}
+                          onBackingsUploaded={handleAutopilotBackingsUploaded}
                           {...(autopilotPanel
                             ? {
                                 autopilot: {

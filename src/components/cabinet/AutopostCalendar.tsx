@@ -89,6 +89,7 @@ export function AutopostCalendar({
   contentFilter,
   initialOverlays = false,
   onOpenOverlays,
+  onBackingsUploaded,
   onOpenProduction,
   connected,
   onPublish,
@@ -155,6 +156,7 @@ export function AutopostCalendar({
   initialOverlays?: boolean | undefined;
   /** Перейти к загрузке подложек. */
   onOpenOverlays?: (() => void) | undefined;
+  onBackingsUploaded?: ((count: number) => void) | undefined;
   /** Вкладка «Производство» в «Моём контенте» (бывший «Цех»). */
   onOpenProduction?: (() => void) | undefined;
   connected?: ConnectedNetworks;
@@ -475,6 +477,7 @@ export function AutopostCalendar({
             setOpenOverlaysLocal(true);
             pickTab("ready");
           }}
+          onBackingsUploaded={(items) => onBackingsUploaded?.(items.length)}
           onOpenChat={onOpenChat}
           onDismiss={() => setSupplyDismissed(true)}
         />
