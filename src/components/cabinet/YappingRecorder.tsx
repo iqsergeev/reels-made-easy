@@ -268,7 +268,7 @@ export function YappingRecorder({
             className={
               recordedAspect === "16:9"
                 ? "mx-auto aspect-video max-h-[58dvh] w-full max-w-full rounded-2xl bg-[#151515] object-contain"
-                : "mx-auto max-h-[58dvh] w-full max-w-[360px] rounded-2xl bg-[#151515] object-contain"
+                : "mx-auto aspect-[9/16] max-h-[58dvh] max-w-[360px] rounded-2xl bg-[#151515] object-contain"
             }
             aria-label={t.videoLabel}
           />
