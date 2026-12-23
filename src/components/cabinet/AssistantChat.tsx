@@ -116,7 +116,8 @@ import {
   typewriterFollowTarget,
   chatKey,
 } from "@/lib/chat-scroll";
-import { listOkiConversations, saveOkiWorkshopTurn } from "@/lib/oki-conversations.functions";
+import { listOkiConversations, saveOkiPodlozhkaState, saveOkiWorkshopTurn } from "@/lib/oki-conversations.functions";
+import { readPodlozhkaState } from "@/lib/chat-help-turns";
 import { startOkiConversation } from "@/lib/oki-new-chat";
 import { ChatUnpackFeed, useChatUnpack } from "./ChatUnpack";
 import { okiBlockFromText, okiBlockText, type OkiBlock } from "@/lib/oki-gate";
@@ -148,8 +149,8 @@ import { planLimitReason } from "@/lib/plan-limit";
 import { isDailyLimitMessage } from "@/lib/daily-limit";
 import { useLang } from "@/lib/i18n";
 import type { CapabilityRoute } from "@/lib/capabilities";
-import { OkiPodlozhkaFlow, OkiRestoredPodlozhka, type PodlozhkaApi, type PodlozhkaVideo } from "./OkiPodlozhkaFlow";
-import { OkiOverlayFunnelEntry } from "./OkiOverlayFunnelEntry";
+import { OkiPodlozhkaFlow, OkiRestoredPodlozhka, type PodlozhkaApi, type PodlozhkaFlowSnapshot, type PodlozhkaVideo } from "./OkiPodlozhkaFlow";
+import { OkiOverlayFunnelEntry, type OverlayFunnelSnapshot } from "./OkiOverlayFunnelEntry";
 import { hookTopic, podlozhkaChatTitle, type WorkshopDraftFocus } from "@/lib/podlozhka-project";
 import { generatePodlozhkaHooks } from "@/lib/oki-overlay-hooks.functions";
 import { adaptLibraryHooksFallback } from "@/lib/oki-overlay-hooks";
@@ -201,6 +202,8 @@ export type AssistantTurn = {
   user: string;
   answer?: HelpAnswer;
   workshopDraftId?: string;
+  /** Снимок шага «Видео с подложкой» (JSON): при возврате в чат поток встаёт на тот же шаг. */
+  podlozhkaState?: string;
   pending?: boolean;
   /** OKI не ответил моделью: нет подписки или не настроен ИИ (заглушка с кнопками). */
   blocked?: OkiBlock;
@@ -618,6 +621,52 @@ export function AssistantChat({
   }, []);
   const podlozhkaApiRef = useRef(podlozhkaApi);
   podlozhkaApiRef.current = podlozhkaApi;
+  /** Сохранение шага «Видео с подложкой» в чат «Мои чаты»: по ходу, с паузой, по очереди. */
+  const podlozhkaSaveRef = useRef<{ timers: Record<string, ReturnType<typeof setTimeout>>; last: Record<string, string>; chain: Promise<unknown> }>({
+    timers: {}, last: {}, chain: Promise.resolve(),
+  });
+  const persistPodlozhkaState = useCallback((turn: AssistantTurn, state: Record<string, unknown>, title: string) => {
+    const json = JSON.stringify(state);
+    const box = podlozhkaSaveRef.current;
+    if (box.last[turn.id] === json) return;
+    clearTimeout(box.timers[turn.id]);
+    const gen = convGenRef.current;
+    box.timers[turn.id] = setTimeout(() => {
+      box.chain = box.chain.then(async () => {
+        if (gen !== convGenRef.current) return;
+        const answerText = turn.answer?.kind === "text" ? turn.answer.text.slice(0, 4000) : "";
+        const res = await saveOkiPodlozhkaState({
+          data: {
+            conversationId: historyConversationIdRef.current,
+            id: turn.id,
+            at: turn.at,
+            user: turn.user.trim().slice(0, 500) || title,
+            title,
+            ...(answerText ? { answerText } : {}),
+            state,
+          },
+        }).catch(() => null);
+        if (!res?.ok) return;
+        box.last[turn.id] = json;
+        if (res.conversationId && gen === convGenRef.current && res.conversationId !== historyConversationIdRef.current) {
+          setConversationId(res.conversationId);
+          chatKeyRef.current = chatKey(res.conversationId);
+          saveActiveChatKey(res.conversationId);
+        }
+        notifyOkiConversationsListChanged();
+      });
+    }, 700);
+  }, [setConversationId]);
+  const podlozhkaStateCache = useRef(new Map<string, ReturnType<typeof readPodlozhkaState>>());
+  const turnPodlozhkaState = (raw: string | undefined) => {
+    if (!raw) return null;
+    const cache = podlozhkaStateCache.current;
+    if (!cache.has(raw)) {
+      if (cache.size > 40) cache.clear();
+      cache.set(raw, readPodlozhkaState(raw));
+    }
+    return cache.get(raw) ?? null;
+  };
   /** Привязать ролик «Видео с подложкой» к открытому чату или создать чат в «Мои чаты», если его ещё нет. */
   const persistPodlozhkaTurn = useCallback(async (input: { id: string; at: number; user: string; draftId: string; title: string }) => {
     const conversationId = historyConversationIdRef.current;
@@ -1137,6 +1186,7 @@ export function AssistantChat({
           user: x.user,
           ...(x.answer ? { answer: x.answer } : {}),
           ...(x.workshopDraftId ? { workshopDraftId: x.workshopDraftId } : {}),
+          ...(x.podlozhkaState ? { podlozhkaState: x.podlozhkaState } : {}),
           ...(!x.answer && now - x.at < HELP_TURN_PENDING_MS ? { pending: true } : {}),
         }));
         setTurns((cur) =>
@@ -2177,6 +2227,8 @@ export function AssistantChat({
                 user: x.user,
                 ...(x.answer ? { answer: x.answer } : {}),
                 ...(x.workshopDraftId ? { workshopDraftId: x.workshopDraftId } : {}),
+                ...(x.podlozhkaState ? { podlozhkaState: x.podlozhkaState } : {}),
+          ...(x.podlozhkaState ? { podlozhkaState: x.podlozhkaState } : {}),
                 ...(!x.answer && now - x.at < HELP_TURN_PENDING_MS ? { pending: true } : {}),
               }))
               .sort((a, b) => a.at - b.at),
@@ -3261,24 +3313,18 @@ export function AssistantChat({
                         ) : null}
                       </>
                     )}
-                    {overlayFunnelTurns[turn.id] ? (
+                    {overlayFunnelTurns[turn.id] || turnPodlozhkaState(turn.podlozhkaState)?.kind === "funnel" ? (
                       <OkiOverlayFunnelEntry
+                        initialState={turnPodlozhkaState(turn.podlozhkaState)?.kind === "funnel"
+                          ? (turnPodlozhkaState(turn.podlozhkaState) as unknown as OverlayFunnelSnapshot)
+                          : undefined}
+                        onStateChange={(st) => persistPodlozhkaState(turn, st, podlozhkaChatTitle(st.topic, lang === "en" ? "en" : "ru"))}
                         conversationId={currentChatId}
                         onOpenMediaPlan={onOpenCalendarDay ?? (onOpenSection ? () => onOpenSection("mediaplan") : undefined)}
                         onOpenSubscription={() => openLockedSubscriptionInChat("Видео с подложкой", "basic", "Видео с подложкой")}
                         onSuggestPrompt={(prompt) => send(prompt)}
                         chatBusy={busy}
                         podlozhkaApi={podlozhkaApi}
-                        onPersist={(draftId, topic) => {
-                          const title = podlozhkaChatTitle(topic, lang === "en" ? "en" : "ru");
-                          return persistPodlozhkaTurn({
-                            id: (turn.id + "-" + draftId.slice(0, 8)).slice(0, 80),
-                            at: Date.now(),
-                            user: title,
-                            draftId,
-                            title,
-                          });
-                        }}
                       />
                     ) : null}
                     {yappingFunnelTurns[turn.id] ? (
@@ -3296,6 +3342,15 @@ export function AssistantChat({
                         externalHeadline={podlozhka[turn.id]!.externalHeadline}
                         externalExtraText={podlozhka[turn.id]!.externalExtraText}
                         buildSignal={podlozhka[turn.id]!.buildSignal}
+                        onSnapshot={(snap) => {
+                          const entry = podlozhka[turn.id];
+                          if (!entry) return;
+                          persistPodlozhkaState(
+                            turn,
+                            { kind: "flow", video: entry.video, request: entry.request, flow: snap },
+                            podlozhkaChatTitle(entry.request, lang === "en" ? "en" : "ru"),
+                          );
+                        }}
                         onHooksReady={(freshHooks) => {
                           const cur = overlaySessionRef.current;
                           if (cur && cur.turnId === turn.id && cur.stage === "hooks_offered") {
@@ -3341,7 +3396,26 @@ export function AssistantChat({
                         })()}
                         api={podlozhkaApi}
                       />
-                    ) : turn.workshopDraftId ? (
+                    ) : turnPodlozhkaState(turn.podlozhkaState)?.kind === "flow" ? (() => {
+                      const st = turnPodlozhkaState(turn.podlozhkaState) as unknown as { kind: "flow"; video: PodlozhkaVideo; request: string; flow: PodlozhkaFlowSnapshot | null };
+                      return (
+                        <OkiPodlozhkaFlow
+                          video={st.video}
+                          request={st.request}
+                          conversationId={currentChatId}
+                          initialSnapshot={st.flow}
+                          onSnapshot={(snap) => persistPodlozhkaState(
+                            turn,
+                            { ...st, flow: snap },
+                            podlozhkaChatTitle(st.request, lang === "en" ? "en" : "ru"),
+                          )}
+                          onOpenMediaPlan={onOpenCalendarDay ?? (onOpenSection ? () => onOpenSection("mediaplan") : undefined)}
+                          onSuggestPrompt={(prompt) => send(prompt)}
+                          chatBusy={busy}
+                          api={podlozhkaApi}
+                        />
+                      );
+                    })() : turn.workshopDraftId ? (
                       <OkiRestoredPodlozhka
                         draftId={turn.workshopDraftId}
                         topic={hookTopic(turn.user)}

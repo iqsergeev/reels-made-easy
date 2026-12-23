@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.604",
+    date: "2026-12-23",
+    bullets: {
+      ru: [
+        "Чат «Видео с подложкой» запоминает шаг: вернись в него из «Моих чатов» - подложки, текст, описание, сборка или готовые ролики будут на том же месте",
+      ],
+      en: [
+        "Backing video chats remember their step: reopen one from My chats to find the same backings, text, caption, render progress, or ready reels",
+      ],
+    },
+  },
+  {
     version: "1.603",
     date: "2026-12-23",
     bullets: {

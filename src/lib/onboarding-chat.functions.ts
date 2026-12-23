@@ -194,6 +194,7 @@ export async function saveHelpTurnFor(userId: string, raw: unknown): Promise<boo
   if (!turn || turn.id.startsWith("analysis-") || (turn.answer?.kind === "text" && turn.answer.cta === "product_reel")) return false;
   // Ссылку на заготовку нельзя добавить общим методом и случайно отправить в Telegram.
   delete turn.workshopDraftId;
+  delete turn.podlozhkaState;
   try {
     const db = await admin();
     const { data: row, error } = await db

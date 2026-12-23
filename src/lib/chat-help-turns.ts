@@ -18,7 +18,30 @@ export type StoredHelpTurn = {
   workshopDraftId?: string;
   /** Снимок разбора собирает только сервер. Не отправляем его в зеркало обычных сообщений. */
   analysisAccountId?: string;
+  /** Шаг чата «Видео с подложкой» (воронка или поток): только в истории своего диалога. */
+  podlozhkaState?: string;
 };
+
+const PODLOZHKA_STATE_MAX = 60_000;
+/** Снимок шага хранится JSON-строкой: воронка («funnel») или поток («flow»). */
+function cleanPodlozhkaState(raw: unknown): string | null {
+  try {
+    const json = typeof raw === "string" ? raw : raw && typeof raw === "object" ? JSON.stringify(raw) : "";
+    if (!json || json.length > PODLOZHKA_STATE_MAX) return null;
+    const parsed = JSON.parse(json) as unknown;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    const kind = (parsed as Record<string, unknown>)["kind"];
+    return kind === "funnel" || kind === "flow" ? json : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Разобрать сохранённый снимок шага «Видео с подложкой». */
+export function readPodlozhkaState(raw: string | undefined): { kind: "funnel" | "flow"; [k: string]: unknown } | null {
+  const json = raw ? cleanPodlozhkaState(raw) : null;
+  return json ? (JSON.parse(json) as { kind: "funnel" | "flow" }) : null;
+}
 
 /** Сколько последних ходов храним. */
 export const HELP_TURNS_KEPT = 60;
@@ -145,8 +168,10 @@ export function cleanHelpTurn(raw: unknown): StoredHelpTurn | null {
   const analysisAccountId = id.startsWith("analysis-") && !workshopDraftId &&
     answer?.kind === "text" && answer.cta === "product_reel" &&
     typeof account === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(account) ? account : null;
+  const podlozhkaState = cleanPodlozhkaState(r["podlozhkaState"]);
   return { id, at, user, ...(section ? { section } : {}), ...(answer ? { answer } : {}),
-    ...(workshopDraftId ? { workshopDraftId } : {}), ...(analysisAccountId ? { analysisAccountId } : {}) };
+    ...(workshopDraftId ? { workshopDraftId } : {}), ...(analysisAccountId ? { analysisAccountId } : {}),
+    ...(podlozhkaState ? { podlozhkaState } : {}) };
 }
 
 export function parseHelpTurns(raw: unknown): StoredHelpTurn[] {

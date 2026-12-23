@@ -128,9 +128,11 @@ async function listRows(db: Db, userId: string): Promise<ConvRow[] | null> {
 
 /** Видео и разборы живут только в своём диалоге, не в общем зеркале и не в Telegram. */
 function withConversationTurns(text: StoredHelpTurn[], saved: unknown): StoredHelpTurn[] {
+  const own = parseHelpTurns(saved).filter((turn) => turn.workshopDraftId || turn.analysisAccountId || turn.podlozhkaState);
+  const ownIds = new Set(own.map((turn) => turn.id));
   return parseHelpTurns([
-    ...text.filter((turn) => !turn.workshopDraftId && !turn.analysisAccountId),
-    ...parseHelpTurns(saved).filter((turn) => turn.workshopDraftId || turn.analysisAccountId),
+    ...text.filter((turn) => !turn.workshopDraftId && !turn.analysisAccountId && !turn.podlozhkaState && !ownIds.has(turn.id)),
+    ...own,
   ]);
 }
 
@@ -266,6 +268,81 @@ export function saveOkiWorkshopTurnWithChatFor(userId: string, input: OkiWorksho
       const { data: saved, error: writeError } = await db
         .from(TABLE as never)
         .update({ turns, title: owner.title || wantedTitle || conversationTitle(turns), updated_at: new Date().toISOString() } as never)
+        .eq("user_id", userId)
+        .eq("id", input.conversationId)
+        .select("id")
+        .maybeSingle();
+      return !writeError && saved ? { ok: true, conversationId: owner.id, created: false } : fail;
+    } catch {
+      return fail;
+    }
+  });
+}
+
+/** Общий заголовок «Видео с подложкой» уточняем темой, свой заголовок пользователя не трогаем. */
+function nextPodlozhkaTitle(current: string | null | undefined, wanted: string): string {
+  const cur = (current ?? "").trim();
+  if (!cur) return wanted;
+  if (wanted && (cur === "Видео с подложкой" || cur === "Backing video") && wanted.startsWith(cur)) return wanted;
+  return cur;
+}
+
+export type OkiPodlozhkaStateInput = {
+  conversationId?: string | null | undefined;
+  id: string;
+  at: number;
+  user: string;
+  title?: string | undefined;
+  answerText?: string | undefined;
+  state: Record<string, unknown>;
+};
+
+/** Сохранить шаг чата «Видео с подложкой»: в открытом диалоге или в новом чате «Мои чаты». */
+export function saveOkiPodlozhkaStateFor(userId: string, input: OkiPodlozhkaStateInput): Promise<OkiWorkshopTurnResult> {
+  const fail: OkiWorkshopTurnResult = { ok: false, conversationId: input.conversationId ?? null, created: false };
+  return withKeyLock(lockKey(userId), async () => {
+    try {
+      const db = await adminDb();
+      const clean = parseHelpTurns([{
+        id: input.id,
+        at: input.at,
+        user: input.user,
+        section: "chat",
+        ...(input.answerText ? { answer: { kind: "text", text: input.answerText } } : {}),
+        podlozhkaState: input.state,
+      }])[0];
+      if (!clean?.podlozhkaState) return fail;
+      const wantedTitle = (input.title ?? "").replace(/\s+/g, " ").trim().slice(0, TITLE_MAX);
+      const now = new Date().toISOString();
+      if (!input.conversationId) {
+        const turns = [clean];
+        const { data: created, error: ins } = await db
+          .from(TABLE as never)
+          .insert({ user_id: userId, title: wantedTitle || conversationTitle(turns), turns, is_default: false, is_active: false, updated_at: now } as never)
+          .select("id")
+          .maybeSingle();
+        const id = (created as { id?: string } | null)?.id;
+        return !ins && id ? { ok: true, conversationId: id, created: true } : fail;
+      }
+      const { data: row, error } = await db
+        .from(TABLE as never)
+        .select("id,turns,title")
+        .eq("user_id", userId)
+        .eq("id", input.conversationId)
+        .maybeSingle();
+      if (error || !row) return fail;
+      const owner = row as Pick<ConvRow, "id" | "turns" | "title">;
+      const current = parseHelpTurns(owner.turns);
+      const prev = current.find((t) => t.id === clean.id);
+      const merged: StoredHelpTurn = {
+        ...clean,
+        ...(prev?.workshopDraftId ? { workshopDraftId: prev.workshopDraftId } : {}),
+        ...(!clean.answer && prev?.answer ? { answer: prev.answer } : {}),
+      };
+      const turns = upsertHelpTurn(current, merged);
+      const { data: saved, error: writeError } = await db
+        .from(TABLE as never)
+        .update({ turns, title: nextPodlozhkaTitle(owner.title, wantedTitle) || conversationTitle(turns), updated_at: now } as never)
         .eq("user_id", userId)
         .eq("id", input.conversationId)
         .select("id")

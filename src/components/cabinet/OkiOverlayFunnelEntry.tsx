@@ -25,7 +25,7 @@ import {
 import { requestOpenPlan } from "@/lib/plan-limit";
 import type { HookMode } from "@/lib/podlozhka-project";
 import { cn } from "@/lib/utils";
-import { OkiPodlozhkaFlow, type PodlozhkaApi, type PodlozhkaVideo, type SimpleDelivery } from "./OkiPodlozhkaFlow";
+import { OkiPodlozhkaFlow, type PodlozhkaApi, type PodlozhkaFlowSnapshot, type PodlozhkaVideo, type SimpleDelivery } from "./OkiPodlozhkaFlow";
 
 export const OVERLAY_REF_PREFIX = "overlay://";
 
@@ -93,6 +93,17 @@ const SIMPLE_DELIVERY_REQUEST: Record<SimpleDelivery, string> = {
   thought: " - простая жизненная мысль",
 };
 
+/** Снимок воронки «Видео с подложкой» для сохранённого чата. */
+export type OverlayFunnelSnapshot = {
+  kind: "funnel";
+  step: "upload" | "mode" | "generate";
+  selectedIds: string[];
+  textMode: HookMode;
+  delivery: SimpleDelivery;
+  topic: string;
+  flow: PodlozhkaFlowSnapshot | null;
+};
+
 export function OkiOverlayFunnelEntry({
   api: injectedApi,
   podlozhkaApi,
@@ -102,7 +113,12 @@ export function OkiOverlayFunnelEntry({
   onSuggestPrompt,
   chatBusy,
   onPersist,
+  initialState,
+  onStateChange,
 }: {
+  /** Сохранённый шаг воронки (возврат в чат из «Мои чаты»). */
+  initialState?: OverlayFunnelSnapshot | null | undefined;
+  onStateChange?: ((state: OverlayFunnelSnapshot) => void) | undefined;
   /** Сохранить собранный ролик в чат «Мои чаты» (тема - для заголовка «Видео с подложкой · тема»). */
   onPersist?: ((draftId: string, topic: string) => Promise<boolean>) | undefined;
   api?: OverlayFunnelApi | undefined;
@@ -117,9 +133,10 @@ export function OkiOverlayFunnelEntry({
   const apiRef = useRef<OverlayFunnelApi>(injectedApi ?? fallbackApi);
   apiRef.current = injectedApi ?? fallbackApi;
 
-  const [step, setStep] = useState<"upload" | "mode" | "generate">("upload");
+  const init = useRef(initialState ?? null).current;
+  const [step, setStep] = useState<"upload" | "mode" | "generate">(init?.step ?? "upload");
   const [overlays, setOverlays] = useState<UserOverlayItem[]>([]);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => [...(init?.selectedIds ?? [])]);
   const [detectedDurations, setDetectedDurations] = useState<Record<string, number>>({});
   const [status, setStatus] = useState<OverlayUpsellStatus | null>(null);
   const [loading, setLoading] = useState(true);
@@ -128,9 +145,19 @@ export function OkiOverlayFunnelEntry({
   const [dragOver, setDragOver] = useState(false);
   const [error, setError] = useState("");
   const [limitReached, setLimitReached] = useState(false);
-  const [textMode, setTextMode] = useState<HookMode>("scenario");
-  const [delivery, setDelivery] = useState<SimpleDelivery>("niche");
-  const [topic, setTopic] = useState("");
+  const [textMode, setTextMode] = useState<HookMode>(init?.textMode ?? "scenario");
+  const [delivery, setDelivery] = useState<SimpleDelivery>(init?.delivery ?? "niche");
+  const [topic, setTopic] = useState(init?.topic ?? "");
+  const flowSnapRef = useRef<PodlozhkaFlowSnapshot | null>(init?.flow ?? null);
+  const onStateRef = useRef(onStateChange);
+  onStateRef.current = onStateChange;
+  const emitState = () => onStateRef.current?.({
+    kind: "funnel", step, selectedIds, textMode, delivery, topic, flow: flowSnapRef.current,
+  });
+  useEffect(() => {
+    emitState();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, selectedIds, textMode, delivery, topic]);
   const [contentPickerOpen, setContentPickerOpen] = useState(false);
   const [contentVideos, setContentVideos] = useState<GeneratedVideoForOverlay[]>([]);
   const [contentLoading, setContentLoading] = useState(false);
@@ -318,6 +345,11 @@ export function OkiOverlayFunnelEntry({
           onSuggestPrompt={onSuggestPrompt}
           chatBusy={chatBusy}
           onPersist={onPersist ? (draftId: string) => onPersist(draftId, requestText) : undefined}
+          initialSnapshot={flowSnapRef.current}
+          onSnapshot={(snap) => {
+            flowSnapRef.current = snap;
+            emitState();
+          }}
           api={podlozhkaApi}
         />
       </div>

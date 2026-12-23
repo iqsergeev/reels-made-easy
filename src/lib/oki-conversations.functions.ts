@@ -11,6 +11,7 @@ import {
   RENAME_TITLE_MAX,
   renameOkiConversationFor,
   saveOkiWorkshopTurnWithChatFor,
+  saveOkiPodlozhkaStateFor,
   type OkiWorkshopTurnResult,
   saveVideoStudioConversationFor,
   type LoadVideoStudioConversationResult,
@@ -108,6 +109,22 @@ const videoChatEntrySchema = z.object({
   status: z.enum(["queued", "processing", "ready", "failed"]).optional(),
   error: z.string().max(300).optional(),
 });
+
+/** Сохранить шаг чата «Видео с подложкой» (создаёт чат в «Мои чаты», если его ещё нет). */
+export const saveOkiPodlozhkaState = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z.object({
+      conversationId: z.string().uuid().nullish(),
+      id: z.string().regex(/^[A-Za-z0-9_-]{1,80}$/),
+      at: z.number().int().positive(),
+      user: z.string().trim().min(1).max(500),
+      title: z.string().max(200).optional(),
+      answerText: z.string().max(4000).optional(),
+      state: z.record(z.string(), z.unknown()),
+    }).parse(data),
+  )
+  .handler(async ({ data, context }): Promise<OkiWorkshopTurnResult> => saveOkiPodlozhkaStateFor(context.userId, data));
 
 /** Сохранить или обновить чат «Видео с нейросетями» в общем списке чатов. */
 export const saveVideoStudioConversation = createServerFn({ method: "POST" })
