@@ -90,9 +90,8 @@ describe("Карточки-сценарии нового чата OKI", () => {
     // Анимация при наведении и призыв «Начать» со стрелкой
     expect(first.className).toContain("group");
     expect(first.className).toContain("hover:-translate-y-0.5");
-    expect(first.className).toContain("hover:border-foreground/40");
-    expect(first.className).toContain("hover:bg-muted/40");
-    expect(first.className).toContain("hover:shadow-md");
+    expect(first.className).toContain("bg-zinc-100");
+    expect(first.className).toContain("text-zinc-950");
     expect(first.className).toContain("active:scale-[0.99]");
     const cta = first.querySelector('[data-testid="oki-scenario-card-cta"]');
     expect(cta).not.toBeNull();
