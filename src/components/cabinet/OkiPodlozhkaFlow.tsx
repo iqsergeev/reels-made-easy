@@ -127,6 +127,23 @@ function useDefaultApi(): PodlozhkaApi {
 
 type Stage = "draft" | "building" | "queued" | "ready" | "checking-ended" | "error";
 
+export type PodlozhkaReadyResult = { url: string; outputId?: string | undefined; scheduledFor: string | null; caption: string };
+export type PodlozhkaScenarioState = { hook: string; onScreen: string; caption: string; seed: number; edited: boolean };
+/** Снимок шага «Видео с подложкой» для сохранённого чата: черновики, тексты, готовые ролики по каждой подложке. */
+export type PodlozhkaFlowSnapshot = {
+  v: 1;
+  mode: HookMode;
+  selectedVideoIdx: number;
+  drafts: Record<string, WorkshopDraft>;
+  scenarios: Record<string, PodlozhkaScenarioState>;
+  ready: Record<string, PodlozhkaReadyResult>;
+  customHeadline: string | null;
+  extraText: string;
+  caption: string;
+  stage: "draft" | "queued" | "ready";
+  readyKey: string | null;
+};
+
 function OkiLine({ children, testId }: { children: React.ReactNode; testId?: string }) {
   return (
     <p className="min-w-0 text-[15px] leading-relaxed text-foreground" data-testid={testId}>
@@ -511,6 +528,10 @@ export function OkiRestoredPodlozhka({
         setProgress(25);
         setState({ phase: "building", timedOut: false });
         setPollRun((n) => n + 1);
+      } else if ((res as { reason?: string }).reason === "nothing_to_build") {
+        // Черновик уже ушёл в сборку или изменился: просто перепроверяем статус, без красной ошибки.
+        setState({ phase: "checking" });
+        setPollRun((n) => n + 1);
       } else {
         setBuildError(
           res.error ||
@@ -693,8 +714,14 @@ export function OkiPodlozhkaFlow({
   chatBusy,
   onPersist,
   conversationId,
+  initialSnapshot,
+  onSnapshot,
   api: injected,
 }: {
+  /** Снимок шага из сохранённого чата: при возврате поток встаёт ровно туда же. */
+  initialSnapshot?: PodlozhkaFlowSnapshot | null | undefined;
+  /** Каждое изменение шага - снимок для сохранения в чате «Мои чаты». */
+  onSnapshot?: ((snap: PodlozhkaFlowSnapshot) => void) | undefined;
   video: PodlozhkaVideo;
   /** Все загруженные видео (если их несколько): переключение режима «Простой / Сценарный» сохраняет выбранный ролик. */
   videos?: readonly PodlozhkaVideo[] | undefined;
@@ -726,14 +753,15 @@ export function OkiPodlozhkaFlow({
   const api = injected ?? fallback;
   const apiRef = useRef(api);
   apiRef.current = api;
-  const [mode, setMode] = useState<HookMode>(initialMode ?? "scenario");
+  const snap0 = useRef(initialSnapshot ?? null).current;
+  const [mode, setMode] = useState<HookMode>(snap0?.mode ?? initialMode ?? "scenario");
   const topic = hookTopic(request);
   const [aiSimpleHooks, setAiSimpleHooks] = useState<string[] | null>(null);
   const [customHeadline, setCustomHeadline] = useState<string | null>(() =>
-    externalHeadline ? sanitizeOverlayHeadline(externalHeadline) : null,
+    snap0 ? snap0.customHeadline : externalHeadline ? sanitizeOverlayHeadline(externalHeadline) : null,
   );
   const [extraText, setExtraText] = useState<string>(() =>
-    externalExtraText ? sanitizeOverlayExtraText(externalExtraText) : "",
+    snap0 ? snap0.extraText : externalExtraText ? sanitizeOverlayExtraText(externalExtraText) : "",
   );
   const baseExamples =
     mode === "simple" && externalHooks && externalHooks.length > 0
@@ -742,9 +770,9 @@ export function OkiPodlozhkaFlow({
         ? aiSimpleHooks
         : stubHookSuggestions(topic, mode);
   const hooks = mode === "scenario" ? baseExamples.map(cleanScenarioText) : baseExamples;
-  const userTouchedRef = useRef(Boolean(externalHeadline));
+  const userTouchedRef = useRef(Boolean(externalHeadline) || Boolean(snap0?.customHeadline));
   const hooksRequestedRef = useRef(false);
-  const [caption, setCaption] = useState("");
+  const [caption, setCaption] = useState(snap0?.caption ?? "");
   const captionRef = useRef("");
   captionRef.current = caption;
   const [scenarioHookTitle, setScenarioHookTitle] = useState("");
@@ -768,15 +796,17 @@ export function OkiPodlozhkaFlow({
     return () => { alive.current = false; };
   }, []);
   const videoList: readonly PodlozhkaVideo[] = videos && videos.length > 0 ? videos : [video];
-  const [selectedVideoIdx, setSelectedVideoIdx] = useState(0);
+  const [selectedVideoIdx, setSelectedVideoIdx] = useState(() =>
+    snap0 && snap0.selectedVideoIdx >= 0 && snap0.selectedVideoIdx < videoList.length ? snap0.selectedVideoIdx : 0,
+  );
   const [startNonce, setStartNonce] = useState(0);
   const activeVideo = videoList[selectedVideoIdx] ?? videoList[0] ?? video;
   const activeVideoKey = activeVideo.url ?? `name:${activeVideo.name}:${selectedVideoIdx}`;
   const [picked, setPicked] = useState(0);
-  const [draft, setDraft] = useState<WorkshopDraft | null>(null);
-  const storedDraft = useRef<WorkshopDraft | null>(null);
-  const draftsByVideo = useRef<Record<string, WorkshopDraft>>({});
-  const startedKeys = useRef<Set<string>>(new Set());
+  const [draft, setDraft] = useState<WorkshopDraft | null>(() => snap0?.drafts[activeVideoKey] ?? null);
+  const storedDraft = useRef<WorkshopDraft | null>(snap0?.drafts[activeVideoKey] ?? null);
+  const draftsByVideo = useRef<Record<string, WorkshopDraft>>({ ...(snap0?.drafts ?? {}) });
+  const startedKeys = useRef<Set<string>>(new Set(Object.keys(snap0?.drafts ?? {})));
   const resolvedUrlsByVideo = useRef<Record<string, string | null>>({});
   const activeVideoKeyRef = useRef(activeVideoKey);
   activeVideoKeyRef.current = activeVideoKey;
@@ -789,14 +819,16 @@ export function OkiPodlozhkaFlow({
   };
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const canBuild = allowBuild ?? !isVideoAnalysisOnlyRequest(request);
-  const [finishedUrl, setFinishedUrl] = useState<string | null>(null);
-  const [readyOutputId, setReadyOutputId] = useState<string | undefined>(undefined);
-  const [readyScheduledFor, setReadyScheduledFor] = useState<string | null>(null);
-  const [stage, setStage] = useState<Stage>("draft");
-  type ReadyResult = { url: string; outputId?: string | undefined; scheduledFor: string | null; caption: string };
+  const ready0 = snap0?.ready[activeVideoKey];
+  const [finishedUrl, setFinishedUrl] = useState<string | null>(ready0?.url ?? null);
+  const [readyOutputId, setReadyOutputId] = useState<string | undefined>(ready0?.outputId);
+  const [readyScheduledFor, setReadyScheduledFor] = useState<string | null>(ready0?.scheduledFor ?? null);
+  const [stage, setStage] = useState<Stage>(() =>
+    snap0?.stage === "queued" && snap0.drafts[activeVideoKey] ? "queued" : ready0 ? "ready" : "draft",
+  );
   // Готовые ролики хранятся по каждой подложке отдельно - переключатель «Видео 1 / Видео 2» показывает свой ролик.
-  const readyByVideo = useRef<Record<string, ReadyResult>>({});
-  const readyKeyRef = useRef<string | null>(null);
+  const readyByVideo = useRef<Record<string, PodlozhkaReadyResult>>({ ...(snap0?.ready ?? {}) });
+  const readyKeyRef = useRef<string | null>(snap0?.readyKey ?? null);
   const [error, setError] = useState("");
   const assemblyTaskIdRef = useRef(`assembly-${Math.random().toString(36).slice(2, 8)}`);
   const assemblyActiveRef = useRef(false);
@@ -1214,10 +1246,29 @@ export function OkiPodlozhkaFlow({
     return () => clearInterval(id);
   }, [stage]);
 
-  type ScenarioState = { hook: string; onScreen: string; caption: string; seed: number; edited: boolean };
-  const scenarioByVideo = useRef<Record<string, ScenarioState>>({});
+  type ScenarioState = PodlozhkaScenarioState;
+  const scenarioByVideo = useRef<Record<string, ScenarioState>>({ ...(snap0?.scenarios ?? {}) });
   const scenarioBusyKeys = useRef<Set<string>>(new Set());
-  const scenarioRequested = useRef<Set<string>>(new Set());
+  const scenarioRequested = useRef<Set<string>>(new Set(Object.keys(snap0?.scenarios ?? {})));
+  const onSnapshotRef = useRef(onSnapshot);
+  onSnapshotRef.current = onSnapshot;
+  useEffect(() => {
+    const emit = onSnapshotRef.current;
+    if (!emit) return;
+    emit({
+      v: 1,
+      mode,
+      selectedVideoIdx,
+      drafts: { ...draftsByVideo.current },
+      scenarios: { ...scenarioByVideo.current },
+      ready: { ...readyByVideo.current },
+      customHeadline,
+      extraText,
+      caption,
+      stage: stage === "building" || stage === "queued" ? "queued" : stage === "ready" ? "ready" : "draft",
+      readyKey: readyKeyRef.current,
+    });
+  }, [mode, selectedVideoIdx, draft, scenarioHookTitle, scenarioOnScreen, scenarioCaption, scenarioEdited, customHeadline, extraText, caption, stage, finishedUrl]);
   const applyScenario = (key: string, st: ScenarioState) => {
     scenarioByVideo.current[key] = st;
     if (activeVideoKeyRef.current !== key) return;
