@@ -69,7 +69,7 @@ describe("Карточки-сценарии нового чата OKI", () => {
     expect(brief).not.toMatch(/[—–]/);
   });
 
-  it("в новом чате OKI показывает карточки, фильтрует категории и ведёт пошагово после клика", async () => {
+  it("в новом чате OKI показывает 2 карточки «Возможности xReels» и ведёт пошагово после клика", async () => {
     render(
       <LangProvider initialLang="ru" initialSource="saved">
         <AssistantChat initialTurns={[]} />
@@ -83,7 +83,9 @@ describe("Карточки-сценарии нового чата OKI", () => {
     expect(first.querySelector('[data-testid="oki-scenario-card-title"]')).toHaveTextContent("Видео с подложкой");
     expect(first.querySelector('[data-testid="oki-scenario-card-subtitle"]')).toHaveTextContent("Готовый Reels: фоновое видео, хук и субтитры");
     expect(first.querySelector('[data-testid="oki-scenario-card-steps"]')).toHaveTextContent("4 шага");
-    expect(screen.getByTestId("oki-scenario-card-hooks-30")).toHaveTextContent("3 шага");
+    expect(screen.queryByTestId("oki-scenario-card-hooks-30")).not.toBeInTheDocument();
+    expect(screen.getByTestId("oki-scenario-heading")).toHaveTextContent("Возможности xReels");
+    expect(screen.queryByTestId("oki-scenario-categories")).not.toBeInTheDocument();
     expect(first.querySelector("img")).toBeNull();
     // Анимация при наведении и призыв «Начать» со стрелкой
     expect(first.className).toContain("group");
@@ -98,9 +100,9 @@ describe("Карточки-сценарии нового чата OKI", () => {
     const ctaArrow = cta?.querySelector("svg");
     expect(ctaArrow).not.toBeNull();
     expect(ctaArrow?.getAttribute("class") ?? "").toContain("group-hover:translate-x-0.5");
-    // Все 12 карточек показывают призыв «Начать» и остаются без картинок
+    // На старте только 2 карточки показывают призыв «Начать» и остаются без картинок
     const allCards = screen.getByTestId("oki-scenario-grid").querySelectorAll("button");
-    expect(allCards).toHaveLength(12);
+    expect(allCards).toHaveLength(2);
     for (const btn of allCards) {
       expect(btn.querySelector("img")).toBeNull();
       expect(btn.querySelector('[data-testid="oki-scenario-card-cta"]')).toHaveTextContent("Начать");
@@ -112,9 +114,6 @@ describe("Карточки-сценарии нового чата OKI", () => {
     const textarea = screen.getByRole("textbox");
     expect(textarea).toHaveAttribute("rows", "2");
 
-    // Фильтр по категории «Видео» показывает ровно 5 карточек
-    fireEvent.click(screen.getByTestId("oki-scenario-tab-video"));
-    expect(screen.getByTestId("oki-scenario-grid").querySelectorAll("button")).toHaveLength(5);
 
     // Клик по карточке «Видео с подложкой» сразу открывает Шаг 1 (загрузка подложек) БЕЗ 4-вопросного брифа
     fireEvent.click(screen.getByTestId("oki-scenario-card-backing-video"));

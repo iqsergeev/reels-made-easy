@@ -1,11 +1,8 @@
-import { useState } from "react";
 import { ArrowRight, Lock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
-  OKI_SCENARIO_CATEGORIES,
   filterScenarioCards,
   type OkiScenarioCard,
-  type OkiScenarioCategory,
 } from "@/lib/oki-scenario-cards";
 import {
   getOkiScenarioLockedTier,
@@ -13,6 +10,9 @@ import {
   okiRequiredTierBadge,
   type OkiSubscriptionTier,
 } from "@/lib/oki-plan-access";
+
+/** На стартовом экране OKI показываем только эти сценарии; остальные остаются доступны через чат. */
+const OKI_START_SCREEN_CARD_IDS: readonly string[] = ["backing-video", "yapping"];
 
 /** Компактные карточки-сценарии нового чата OKI: название, описание, счётчик шагов и призыв «Начать», без картинок. Токены темы из styles.css. */
 export function OkiScenarioCards({
@@ -30,43 +30,20 @@ export function OkiScenarioCards({
   disabled?: boolean;
   className?: string;
 }) {
-  const [category, setCategory] = useState<OkiScenarioCategory>("all");
-  const visibleCards = filterScenarioCards(category);
+  const visibleCards = filterScenarioCards("all").filter((card) => OKI_START_SCREEN_CARD_IDS.includes(card.id));
   return (
     <div
       className={cn("w-full min-w-0 space-y-2.5 text-left", className)}
       data-testid="oki-scenario-cards"
       data-subscription-tier={tier}
     >
-      <div
-        className="flex flex-wrap items-center justify-center gap-1.5"
-        role="tablist"
-        aria-label="Категории сценариев"
-        data-testid="oki-scenario-categories"
+      <h2
+        className="text-center text-[15px] font-semibold leading-snug text-foreground"
+        data-testid="oki-scenario-heading"
       >
-        {OKI_SCENARIO_CATEGORIES.map((tab) => {
-          const active = tab.id === category;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              data-testid={`oki-scenario-tab-${tab.id}`}
-              onClick={() => setCategory(tab.id)}
-              className={cn(
-                "cursor-pointer rounded-full px-2.5 py-1 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                active
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-[var(--pill)] text-muted-foreground hover:bg-accent hover:text-foreground",
-              )}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
-      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3" data-testid="oki-scenario-grid">
+        Возможности xReels
+      </h2>
+      <div className="grid grid-cols-2 gap-1.5" data-testid="oki-scenario-grid">
         {visibleCards.map((card) => {
           const lockedTier = getOkiScenarioLockedTier(card.id, tier);
           const locked = lockedTier !== null;
