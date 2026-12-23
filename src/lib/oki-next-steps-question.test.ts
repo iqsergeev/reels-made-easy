@@ -20,12 +20,12 @@ describe("подсказки после вопроса OKI", () => {
     const chips = okiChatSuggestionChips("ru", "Собрать контент-план", { ...base, lastAnswer: "Какая у тебя ниша? [[oki-next:hooks,script]]" });
     expect(chips).toEqual([]);
   });
-  it("выбранный шаг не повторяется в подсказках этапа", () => {
+  it("выбранный сценарий ведём до конца - без кнопок на другие задачи", () => {
     const answer = "Вот контент-план на неделю: рубрики, хуки и темы.";
     for (const [user, id] of [["Собрать контент-план", "plan"], ["Придумать хуки", "hooks"], ["Написать сценарий", "script"]] as const) {
       const ids = okiChatSuggestionChips("ru", user, { ...base, lastAnswer: answer }).map((c) => c.id);
       expect(ids).not.toContain(id);
-      expect(ids.length).toBeGreaterThanOrEqual(2);
+      expect(ids).toEqual([]);
     }
   });
   it("разбор вариантов и выбора", () => {

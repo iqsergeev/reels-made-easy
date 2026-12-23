@@ -121,7 +121,7 @@ describe("Одобренные 6 правил обучения OKI (2026-12-21)"
     expect(isShortContentPlanRequest("Собери контент-план для моего блога про ремонт квартир")).toBe(false);
 
     const text = contentPlanNeedNicheText("ru");
-    expect(text).toContain("Напиши в 1 строке, о чём блог и кого привлекаем - сразу соберу план на 7 дней прямо здесь");
+    expect(text).toContain("Собираю тебе план на 7 дней прямо здесь. Напиши в 1 строке: о чём блог и кого хочешь привлечь?");
     expect(text).not.toContain("—");
     expect(text).not.toMatch(/подложк|видео/i);
 
