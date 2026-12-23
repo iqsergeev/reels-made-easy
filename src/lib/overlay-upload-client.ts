@@ -9,21 +9,30 @@
 export const OVERLAY_UPLOAD_TIMEOUT_MS = 120_000;
 export const OVERLAY_META_TIMEOUT_MS = 3_500;
 export const OVERLAY_CLIENT_MAX_BYTES = 150 * 1024 * 1024;
+/** Максимум подложек в одной массовой загрузке (с телефона и с компьютера). */
+export const OVERLAY_BULK_MAX_FILES = 100;
 const ALLOWED_MIMES = new Set(["video/mp4", "video/quicktime", "video/webm"]);
 
 export type OverlayUploadProgress = {
   index: number;
   total: number;
   percent: number;
-  phase: "uploading" | "saving";
+  phase: "uploading" | "saving" | "syncing";
+  completed?: number;
+  failed?: number;
+  queued?: number;
+  fileName?: string;
 };
 
 export function resolveOverlayMime(file: Pick<File, "name" | "type">): string {
   const raw = (file.type || "").split(";")[0]?.trim().toLowerCase() ?? "";
-  if (raw) return raw;
+  if (ALLOWED_MIMES.has(raw)) return raw;
+  if (raw === "video/x-m4v" || raw === "video/m4v" || raw === "video/3gpp") return "video/mp4";
   const ext = /\.([a-z0-9]{2,5})$/i.exec((file.name || "").trim())?.[1]?.toLowerCase() ?? "";
   if (ext === "mov") return "video/quicktime";
   if (ext === "webm") return "video/webm";
+  if (ext === "mp4" || ext === "m4v") return "video/mp4";
+  if (raw) return raw;
   return "video/mp4";
 }
 
@@ -43,6 +52,9 @@ export function validateOverlayFileBeforeUpload(
 
 export function formatOverlayUploadProgress(p: OverlayUploadProgress): string {
   const pct = Math.max(0, Math.min(100, Math.round(p.percent)));
+  if (p.phase === "syncing") {
+    return "Ставлю в расписание...";
+  }
   if (p.phase === "saving") {
     return p.total > 1 ? `Сохраняю ${p.index} из ${p.total}...` : "Сохраняю...";
   }

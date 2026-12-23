@@ -29,49 +29,29 @@ function renderSetting(patch: Partial<AutopilotReelTypeApi> = {}) {
 }
 
 describe("autopilot reel type", () => {
-  it("defaults to alternate and parses unknown values to the default", () => {
-    expect(DEFAULT_AUTOPILOT_REEL_TYPE).toBe("alternate");
+  it("defaults to scenario and parses unknown values to scenario", () => {
+    expect(DEFAULT_AUTOPILOT_REEL_TYPE).toBe("scenario");
     expect(parseAutopilotReelType("scenario")).toBe("scenario");
     expect(parseAutopilotReelType("simple")).toBe("simple");
-    expect(parseAutopilotReelType("x")).toBe("alternate");
-    expect(parseAutopilotReelType(null)).toBe("alternate");
+    expect(parseAutopilotReelType("x")).toBe("scenario");
+    expect(parseAutopilotReelType(null)).toBe("scenario");
   });
 
-  it("picks the next batch style round-robin for alternate", () => {
-    expect(nextAutopilotReelStyle("simple", "simple")).toBe("simple");
+  it("always picks scenario style for autopilot batches", () => {
+    expect(nextAutopilotReelStyle("simple", "simple")).toBe("scenario");
     expect(nextAutopilotReelStyle("scenario", "scenario")).toBe("scenario");
     expect(nextAutopilotReelStyle("alternate", null)).toBe("scenario");
-    expect(nextAutopilotReelStyle("alternate", "scenario")).toBe("simple");
+    expect(nextAutopilotReelStyle("alternate", "scenario")).toBe("scenario");
     expect(nextAutopilotReelStyle("alternate", "simple")).toBe("scenario");
   });
 
-  it("shows three choices and saves immediately", async () => {
-    const save = renderSetting();
+  it("shows unified scenario format without template simple toggle", () => {
+    renderSetting();
     expect(screen.getByText(ru.backings.autopilotReelType.title)).toBeInTheDocument();
-    expect(screen.getByTestId("autopilot-reel-type-alternate")).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
-    expect(screen.getByText(ru.backings.autopilotReelType.alternateHint)).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId("autopilot-reel-type-scenario"));
-    await waitFor(() => expect(save).toHaveBeenCalledWith("scenario"));
-    expect(screen.getByTestId("autopilot-reel-type-scenario")).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
-  });
-
-  it("rolls back and shows an error when saving fails", async () => {
-    const save = vi.fn(async () => ({ ok: false }));
-    renderSetting({ value: "simple", save });
-    fireEvent.click(screen.getByTestId("autopilot-reel-type-alternate"));
-    await waitFor(() =>
-      expect(screen.getByText(ru.backings.autopilotSaveError)).toBeInTheDocument(),
-    );
-    expect(screen.getByTestId("autopilot-reel-type-simple")).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
+    expect(screen.getByTestId("autopilot-reel-type-scenario")).toBeInTheDocument();
+    expect(screen.queryByTestId("autopilot-reel-type-simple")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("autopilot-reel-type-alternate")).not.toBeInTheDocument();
+    expect(screen.getByText(ru.backings.autopilotReelType.scenarioHint)).toBeInTheDocument();
   });
 
   it("is hidden without the migration", () => {

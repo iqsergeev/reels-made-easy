@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Film, LoaderCircle, Plus, Trash2 } from "lucide-react";
+import { Film, LoaderCircle, Plus, RotateCcw, Trash2, Upload, X } from "lucide-react";
 import {
   confirmOverlayUpload,
   deleteOverlay,
+  finalizeBulkOverlayUpload,
   getOverlayUpsellStatus,
   listOverlays,
   uploadOverlay,
@@ -11,11 +12,12 @@ import {
 import type { OverlayUpsellStatus, UserOverlayItem } from "@/lib/overlays.server";
 import {
   formatOverlayUploadProgress,
+  OVERLAY_BULK_MAX_FILES,
   uploadFileWithProgress,
   type OverlayUploadProgress,
 } from "@/lib/overlay-upload-client";
 import { notifyBackingsChanged } from "@/lib/backings-events";
-import { runOverlayUploads } from "@/lib/overlay-upload-runner";
+import { runOverlayUploads, type FailedOverlayUpload } from "@/lib/overlay-upload-runner";
 import { requestOpenPlan } from "@/lib/plan-limit";
 import { cn } from "@/lib/utils";
 import { OverlayThumb } from "./OverlayThumb";
@@ -28,10 +30,14 @@ export type OverlayLibraryApi = {
     | { ok: false; error: string; limitReached?: boolean }
   >;
   uploadFile: (uploadUrl: string, file: File, onProgress?: (percent: number) => void) => Promise<boolean>;
-  confirm: (d: { overlayId: string; duration?: number | null; previewDataUrl?: string | null }) => Promise<
-    { ok: true; overlay: UserOverlayItem } | { ok: false; error: string }
-  >;
+  confirm: (d: {
+    overlayId: string;
+    duration?: number | null;
+    previewDataUrl?: string | null;
+    deferAutopilot?: boolean;
+  }) => Promise<{ ok: true; overlay: UserOverlayItem } | { ok: false; error: string }>;
   remove: (d: { overlayId: string }) => Promise<{ ok: boolean; error?: string }>;
+  finalizeBulk?: (d: { overlayIds: string[] }) => Promise<{ ok: true; synced: number; queued: number; scheduled: number }>;
 };
 
 export function useDefaultOverlayApi(): OverlayLibraryApi {
@@ -40,6 +46,7 @@ export function useDefaultOverlayApi(): OverlayLibraryApi {
   const uploadFn = useServerFn(uploadOverlay);
   const confirmFn = useServerFn(confirmOverlayUpload);
   const deleteFn = useServerFn(deleteOverlay);
+  const finalizeBulkFn = useServerFn(finalizeBulkOverlayUpload);
   return {
     list: () => listFn(),
     status: () => statusFn(),
@@ -50,12 +57,18 @@ export function useDefaultOverlayApi(): OverlayLibraryApi {
     },
     confirm: (data) => confirmFn({ data }),
     remove: (data) => deleteFn({ data }),
+    finalizeBulk: (data) => finalizeBulkFn({ data }),
   };
 }
 
 function formatDuration(sec: number | null): string {
   if (sec === null || !Number.isFinite(sec) || sec <= 0) return "-";
   return `${sec.toFixed(1).replace(/\.0$/, "")} сек`;
+}
+
+function pickBulkConcurrency(): number {
+  if (typeof window === "undefined") return 3;
+  return window.innerWidth < 640 ? 2 : 3;
 }
 
 export function OverlayLibrary({
@@ -77,11 +90,14 @@ export function OverlayLibrary({
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<OverlayUploadProgress | null>(null);
+  const [failedUploads, setFailedUploads] = useState<FailedOverlayUpload[]>([]);
+  const [dragActive, setDragActive] = useState(false);
   const [error, setError] = useState("");
   const [limitReached, setLimitReached] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -102,17 +118,23 @@ export function OverlayLibrary({
     void load();
   }, [load]);
 
-  const handleFiles = async (files: FileList | null) => {
-    if (!files || files.length === 0) return;
-    const list = Array.from(files);
+  const runBatch = async (list: File[]) => {
+    if (list.length === 0) return;
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
     setUploading(true);
     setError("");
+    setFailedUploads([]);
     try {
       const res = await runOverlayUploads(apiRef.current, list, {
         onProgress: setUploadProgress,
         onUploaded: (overlay) => setItems((prev) => [overlay, ...prev]),
+        concurrency: list.length > 1 ? pickBulkConcurrency() : 1,
+        signal: ctrl.signal,
+        maxFiles: OVERLAY_BULK_MAX_FILES,
       });
       if (res.error) setError(res.error);
+      if (res.failed.length > 0) setFailedUploads(res.failed);
       if (res.uploaded.length > 0) notifyBackingsChanged(res.uploaded.length);
       if (res.limitReached) setLimitReached(true);
       const nextStatus = await apiRef.current.status().catch(() => null);
@@ -123,10 +145,26 @@ export function OverlayLibrary({
     } catch {
       setError("Не получилось загрузить файл. Попробуй ещё раз.");
     } finally {
+      abortRef.current = null;
       setUploading(false);
       setUploadProgress(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
+  };
+
+  const handleFiles = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    await runBatch(Array.from(files));
+  };
+
+  const retryFailed = async () => {
+    if (uploading || failedUploads.length === 0) return;
+    const toRetry = failedUploads.map((f) => f.file);
+    await runBatch(toRetry);
+  };
+
+  const cancelUpload = () => {
+    abortRef.current?.abort();
   };
 
   const confirmDelete = async (overlayId: string) => {
@@ -152,7 +190,24 @@ export function OverlayLibrary({
 
   return (
     <section className={cn("w-full min-w-0", compact ? "space-y-3" : "mt-5 space-y-4 pb-40")} data-testid="overlay-library">
-      <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
+      <div
+        className={cn(
+          "space-y-3 rounded-2xl border bg-card p-4 transition-colors",
+          dragActive ? "border-foreground bg-muted/60" : "border-border",
+        )}
+        onDragOver={(e) => {
+          if (limitReached || uploading) return;
+          e.preventDefault();
+          setDragActive(true);
+        }}
+        onDragLeave={() => setDragActive(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragActive(false);
+          if (limitReached || uploading) return;
+          if (e.dataTransfer?.files?.length) void handleFiles(e.dataTransfer.files);
+        }}
+      >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 space-y-0.5">
             <h2 className="text-base font-semibold text-foreground">Твои подложки</h2>
@@ -161,12 +216,15 @@ export function OverlayLibrary({
                 ? `Загружено ${items.length} из ${status.uploadsLimit} в демо-доступе`
                 : `Загружено ${items.length} - хранение без лимита по подписке`}
             </p>
+            <p className="text-[11px] text-muted-foreground" data-testid="overlay-library-autopublish-note">
+              Подложки собираются только со сценарными текстами по глубокому анализу и выходят каждый день по расписанию. Можно выбрать до {OVERLAY_BULK_MAX_FILES} видео сразу с телефона или компьютера.
+            </p>
           </div>
           <div className="flex items-center gap-2">
             <input
               ref={fileInputRef}
               type="file"
-              accept="video/mp4,video/quicktime,video/webm"
+              accept="video/mp4,video/quicktime,video/webm,video/*"
               multiple
               className="hidden"
               data-testid="overlay-library-file-input"
@@ -182,16 +240,34 @@ export function OverlayLibrary({
                 Подписка
               </button>
             ) : (
-              <button
-                type="button"
-                disabled={uploading}
-                onClick={() => fileInputRef.current?.click()}
-                data-testid="overlay-library-upload"
-                className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-foreground px-4 text-xs font-semibold text-background hover:opacity-90 disabled:opacity-50"
-              >
-                {uploading ? <LoaderCircle className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
-                {uploading && uploadProgress ? formatOverlayUploadProgress(uploadProgress) : uploading ? "Загружаю..." : "Догрузить"}
-              </button>
+              <>
+                <button
+                  type="button"
+                  disabled={uploading}
+                  onClick={() => fileInputRef.current?.click()}
+                  data-testid="overlay-library-upload"
+                  className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-foreground px-4 text-xs font-semibold text-background hover:opacity-90 disabled:opacity-50"
+                >
+                  {uploading ? <LoaderCircle className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
+                  {uploading && uploadProgress
+                    ? formatOverlayUploadProgress(uploadProgress)
+                    : uploading
+                      ? "Загружаю..."
+                      : "Догрузить"}
+                </button>
+                {uploading && (
+                  <button
+                    type="button"
+                    onClick={cancelUpload}
+                    data-testid="overlay-library-cancel"
+                    aria-label="Остановить загрузку"
+                    className="inline-flex h-10 cursor-pointer items-center gap-1 rounded-full border border-border px-3 text-xs font-medium text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="size-3.5" aria-hidden="true" />
+                    <span>Стоп</span>
+                  </button>
+                )}
+              </>
             )}
           </div>
         </div>
@@ -206,9 +282,13 @@ export function OverlayLibrary({
             aria-valuenow={uploadProgress.percent}
             aria-label={formatOverlayUploadProgress(uploadProgress)}
           >
-            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
               <span>{formatOverlayUploadProgress(uploadProgress)}</span>
-              <span>{uploadProgress.percent}%</span>
+              <span>
+                {uploadProgress.total > 1
+                  ? `Готово ${uploadProgress.completed ?? 0} · в очереди ${uploadProgress.queued ?? 0}${(uploadProgress.failed ?? 0) > 0 ? ` · ошибок ${uploadProgress.failed}` : ""} · ${uploadProgress.percent}%`
+                  : `${uploadProgress.percent}%`}
+              </span>
             </div>
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
               <div
@@ -218,11 +298,33 @@ export function OverlayLibrary({
             </div>
           </div>
         )}
+
+        {!uploading && !limitReached && !compact && (
+          <div className="hidden items-center justify-center gap-2 rounded-xl border border-dashed border-border px-3 py-2 text-[11px] text-muted-foreground sm:flex">
+            <Upload className="size-3.5" aria-hidden="true" />
+            <span>Перетащи сюда до {OVERLAY_BULK_MAX_FILES} видео сразу (MP4, MOV, WebM)</span>
+          </div>
+        )}
       </div>
 
       {error && (
-        <div role="alert" data-testid="overlay-library-error" className="rounded-xl border border-border bg-muted px-3.5 py-2.5 text-xs text-foreground">
-          {error}
+        <div
+          role="alert"
+          data-testid="overlay-library-error"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted px-3.5 py-2.5 text-xs text-foreground"
+        >
+          <span>{error}</span>
+          {failedUploads.length > 0 && !uploading && (
+            <button
+              type="button"
+              onClick={() => void retryFailed()}
+              data-testid="overlay-library-retry-failed"
+              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full bg-foreground px-3 text-[11px] font-semibold text-background hover:opacity-90"
+            >
+              <RotateCcw className="size-3" aria-hidden="true" />
+              <span>Повторить ({failedUploads.length})</span>
+            </button>
+          )}
         </div>
       )}
 
@@ -237,7 +339,7 @@ export function OverlayLibrary({
           <Film className="mx-auto size-7 text-muted-foreground" aria-hidden="true" />
           <p className="mt-2 text-sm font-medium text-foreground">Подложек пока нет</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Загрузи короткие вертикальные видео 5-7 секунд без речи - OKI будет собирать из них ролики.
+            Загрузи короткие вертикальные видео 5-7 секунд без речи - OKI будет собирать из них сценарные ролики и публиковать каждый день.
           </p>
         </div>
       ) : (

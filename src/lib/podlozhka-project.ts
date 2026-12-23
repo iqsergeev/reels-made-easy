@@ -19,7 +19,7 @@ export type WorkshopDraftFocus = {
   previewUrl?: string | null;
 };
 
-export const DEFAULT_HOOK_MODE: HookMode = "simple";
+export const DEFAULT_HOOK_MODE: HookMode = "scenario";
 
 /** Подложки из чата лежат в своей папке: по пути отличаем проекты, начатые в чате. */
 export const CHAT_BACKING_DIR = "oki-chat";
@@ -50,8 +50,8 @@ export function resolveHookMode(wanted: HookMode, scenarioAvailable: boolean): H
 }
 
 /** OKI не спрашивает тип: «история» или «сценарный» в просьбе - сценарный, иначе простой. */
-export function detectHookMode(text: string): HookMode {
-  return /сценарн|сценари[йия]|истори|scenario|story/i.test(text) ? "scenario" : "simple";
+export function detectHookMode(_text: string): HookMode {
+  return "scenario";
 }
 
 /** Тема хука из просьбы: «…с хуком про утро без кофе» - «утро без кофе». */

@@ -9,7 +9,9 @@ import {
   type YappingAspectRatio,
 } from "@/lib/yapping-recording";
 import { saveYappingRecording, YAPPING_RECORDING_MAX_BYTES } from "@/lib/yapping-recording-client";
-import { useYappingRecorder, YAPPING_RECORDING_MAX_SECONDS } from "@/lib/use-yapping-recorder";
+import { useYappingRecorder, YAPPING_CONTINUOUS_MAX_SECONDS, YAPPING_RECORDING_MAX_SECONDS } from "@/lib/use-yapping-recorder";
+import { scheduleYappingRecordingToMediaplan } from "@/lib/yapping-recording.functions";
+import { formatPlanLabel } from "@/lib/mediaplan-send";
 import type { YappingDraft } from "@/lib/yapping-drafts";
 import {
   deleteYappingDraft,
@@ -96,8 +98,22 @@ export function YappingRecorder({
   beforeSettings,
   draftId = null,
   onDraftRecorded,
+  autoPublish = false,
+  caption,
+  continuousMode = false,
+  continuousCount,
+  onSaved,
+  nextReelLabel,
+  onNextReel,
 }: {
   beforeSettings?: ReactNode;
+  autoPublish?: boolean;
+  caption?: string | undefined;
+  continuousMode?: boolean;
+  continuousCount?: number | undefined;
+  onSaved?: ((recordingId: string, scheduledFor: string | null) => void) | undefined;
+  nextReelLabel?: string | null | undefined;
+  onNextReel?: (() => void) | undefined;
   script: string;
   lang: "ru" | "en";
   aspect?: YappingAspectRatio;
@@ -130,6 +146,7 @@ export function YappingRecorder({
   const [recording, setRecording] = useState<Blob | null>(null);
   const [recordedAspect, setRecordedAspect] = useState<YappingAspectRatio>(aspect);
   const [saveState, setSaveState] = useState<SaveState>("ready");
+  const [scheduledFor, setScheduledFor] = useState<string | null>(null);
   const [url, setUrl] = useState("");
   const saving = useRef(false);
 
@@ -173,8 +190,23 @@ export function YappingRecorder({
       saving.current = true;
       setSaveState("saving");
       try {
-        await saveYappingRecording(blob, { aspect: targetAspect });
+        const saved = await saveYappingRecording(blob, { aspect: targetAspect });
         setSaveState("saved");
+        let slot: string | null = null;
+        if (autoPublish && saved?.id) {
+          try {
+            const sched = await scheduleYappingRecordingToMediaplan({
+              data: { id: saved.id, ...(caption ? { caption } : {}) },
+            });
+            if (sched.ok) {
+              slot = sched.scheduledFor;
+              setScheduledFor(slot);
+            }
+          } catch {
+            /* Do not fail video save if auto-scheduling fails. */
+          }
+        }
+        if (saved?.id) onSaved?.(saved.id, slot);
         if (activeDraftId) {
           try {
             const updated = await markYappingDraftRecorded({ data: { id: activeDraftId } });
@@ -192,16 +224,18 @@ export function YappingRecorder({
         saving.current = false;
       }
     },
-    [activeDraftId, onDraftRecorded],
+    [activeDraftId, onDraftRecorded, autoPublish, caption, onSaved],
   );
 
+  const maxSeconds = continuousMode ? YAPPING_CONTINUOUS_MAX_SECONDS : YAPPING_RECORDING_MAX_SECONDS;
   const capture = useYappingRecorder((blob, autoSave) => {
     const takenAspect = aspect;
     setRecordedAspect(takenAspect);
     setRecording(blob);
     setSaveState("ready");
+    setScheduledFor(null);
     if (autoSave) void save(blob, takenAspect);
-  }, aspect);
+  }, aspect, maxSeconds);
   const active = capture.phase === "recording";
   const waiting = capture.phase === "permission" || capture.phase === "starting";
   const finishing = capture.phase === "finishing";
@@ -253,10 +287,19 @@ export function YappingRecorder({
             : t.unsaved;
     return (
       <section className="grid min-w-0 gap-4 rounded-[22px] border border-border bg-card p-4 sm:p-6" aria-label={t.videoLabel}>
-        <p role="status" className="flex items-center gap-2 text-sm font-semibold">
-          {saveState === "saved" && <Check className="size-4" aria-hidden="true" />}
-          {status}
-        </p>
+        <div className="space-y-1">
+          <p role="status" className="flex items-center gap-2 text-sm font-semibold">
+            {saveState === "saved" && <Check className="size-4" aria-hidden="true" />}
+            {status}
+          </p>
+          {saveState === "saved" && scheduledFor && (
+            <p className="text-xs text-muted-foreground" data-testid="yapping-autoscheduled-note">
+              {lang === "en"
+                ? `Auto-publish scheduled: ${formatPlanLabel(scheduledFor, "en-US")} (MSK)`
+                : `Поставлено в автопубликацию: ${formatPlanLabel(scheduledFor, "ru-RU")} (МСК)`}
+            </p>
+          )}
+        </div>
         {url && (
           <video
             src={url}
@@ -274,8 +317,21 @@ export function YappingRecorder({
           />
         )}
         <div className="flex flex-wrap items-center gap-2">
+          {saveState === "saved" && onNextReel && nextReelLabel && (
+            <Button
+              type="button"
+              onClick={() => {
+                dismiss();
+                onNextReel();
+              }}
+              data-testid="yapping-next-reel"
+              className="rounded-full bg-foreground text-background hover:opacity-90"
+            >
+              {nextReelLabel}
+            </Button>
+          )}
           {saveState === "saved" && (
-            <Button asChild className="rounded-full">
+            <Button asChild variant={onNextReel && nextReelLabel ? "outline" : "default"} className="rounded-full">
               <a
                 href="/cabinet?section=content"
                 onClick={(event) => {
@@ -388,6 +444,23 @@ export function YappingRecorder({
                 onClose={() => setDraftsOpen(false)}
               />
             )}
+            {continuousMode && (
+              <div
+                data-testid="yapping-continuous-banner"
+                className="rounded-xl border border-border bg-muted px-3.5 py-2.5 text-xs text-foreground"
+              >
+                <p className="font-semibold">
+                  {lang === "en"
+                    ? `Continuous teleprompter (${continuousCount ?? ""} scripts in one take)`
+                    : `Непрерывная запись одним дублем${continuousCount ? ` (${continuousCount} сценариев)` : ""}`}
+                </p>
+                <p className="mt-0.5 text-muted-foreground">
+                  {lang === "en"
+                    ? "Read straight through without stopping - slips and pauses are fine, just repeat the line and keep going."
+                    : "Читай подряд без остановки - оговорки и паузы не страшны, просто повтори фразу и иди дальше."}
+                </p>
+              </div>
+            )}
             {beforeSettings}
           </>
         }
@@ -401,7 +474,7 @@ export function YappingRecorder({
                   <span className="size-2.5 rounded-full bg-red-500" aria-hidden="true" />
                   <span role="status">{t.recording}</span>
                   <span>
-                    · {clock} / {YAPPING_RECORDING_MAX_SECONDS / 60}:00
+                    · {clock} / {Math.round(maxSeconds / 60)}:00
                   </span>
                 </p>
               )}

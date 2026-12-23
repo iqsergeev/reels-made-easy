@@ -48,7 +48,7 @@ export async function syncOverlaysToAutopilot(userId: string, overlayIds?: reado
       .eq("user_id", userId)
       .is("deleted_at", null)
       .order("created_at", { ascending: true })
-      .limit(100);
+      .limit(200);
     if (overlayIds?.length) q = q.in("id", [...overlayIds]);
     const { data: overlays, error } = await q;
     if (error || !overlays?.length) return 0;
