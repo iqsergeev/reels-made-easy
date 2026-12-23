@@ -21,11 +21,11 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-23",
     bullets: {
       ru: [
-        "Пакеты кредитов: 500, 1 000, 2 500, 5 000 и 10 000 со скидкой до 20%",
+        "Открыли покупку пакетов кредитов: 500, 1 000, 2 500, 5 000 и 10 000 со скидкой до 20%",
         "Докупленные кредиты не сгорают",
       ],
       en: [
-        "Credit packs: 500, 1,000, 2,500, 5,000 and 10,000 with up to 20% off",
+        "Credit packs are on sale: 500, 1,000, 2,500, 5,000 and 10,000 with up to 20% off",
         "Purchased credits never expire",
       ],
     },
