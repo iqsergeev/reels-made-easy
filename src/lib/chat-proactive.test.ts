@@ -32,7 +32,8 @@ describe("проактивные подсказки чата: выбор по с
     expect(hintCandidates({ ...ok, direction: false })[0]).toBe("direction");
     expect(hintCandidates({ ...ok, backings: 0 })[0]).toBe("backings");
     expect(hintCandidates({ ...ok, reels: 0 })[0]).toBe("build");
-    expect(hintCandidates({ ...ok, awaiting: 2 })[0]).toBe("approve");
+    // Подсказки с уводом в «Контент-завод» больше нет: ждущие проверки ролики подсказку не вызывают.
+    expect(hintCandidates({ ...ok, awaiting: 2 })).toEqual([]);
     expect(hintCandidates({ ...ok, socials: 0 })[0]).toBe("socials");
     expect(hintCandidates({ ...ok, keywordBots: 0 })[0]).toBe("keywords");
   });
@@ -48,7 +49,7 @@ describe("проактивные подсказки чата: выбор по с
     };
     expect(hintCandidates(all)).toEqual(["direction", "backings", "socials"]);
     expect(hintCandidates({ ...all, direction: true, backings: 2, reels: 3, awaiting: 3 })).toEqual(
-      ["approve", "socials"],
+      ["socials"],
     );
   });
 
@@ -105,8 +106,8 @@ describe("проактивные подсказки чата: частота и 
     expect(
       pickProactiveHint({ ...ok, awaiting: 1 }, mem, T0 + HINT_INTERVAL_MS - 1).hint,
     ).toBeNull();
-    expect(pickProactiveHint({ ...ok, awaiting: 1 }, mem, T0 + HINT_INTERVAL_MS + 1).hint?.id).toBe(
-      "approve",
+    expect(pickProactiveHint({ ...ok, socials: 0, awaiting: 1 }, mem, T0 + HINT_INTERVAL_MS + 1).hint?.id).toBe(
+      "socials",
     );
   });
 
@@ -159,13 +160,24 @@ describe("проактивные подсказки чата: тексты и ч
   });
 });
 
-describe("approve hint follows «Цех» 2.0", () => {
-  it("points to Цех: «Подтвердить» sends reels to the library, not to publishing", async () => {
+describe("в подсказках чата нет «Контент-завода» и увода в другие разделы", () => {
+  it("ни одного упоминания «Контент-завода» и ни одного чипа в раздел studio", async () => {
     const { PROACTIVE_HINTS } = await import("./chat-proactive");
-    const hint = PROACTIVE_HINTS.approve;
-    expect(hint.text).toContain("ждут проверки");
-    expect(hint.text).toContain("«Мой контент»");
-    expect(hint.text).not.toMatch(/вышли по расписанию/);
-    expect(hint.chips[0]).toMatchObject({ kind: "section", section: "studio" });
+    for (const h of Object.values(PROACTIVE_HINTS)) {
+      expect(h.text).not.toMatch(/контент-завод/i);
+      for (const c of h.chips) {
+        expect(c.label).not.toMatch(/контент-завод/i);
+        if (c.kind === "section") expect(c.section).not.toBe("studio");
+      }
+    }
+    expect(Object.keys(PROACTIVE_HINTS)).not.toContain("approve");
+  });
+
+  it("старая память с подсказкой approve из localStorage не показывает её", () => {
+    const mem = parseHintMemory(
+      JSON.stringify({ current: { id: "approve", at: T0 }, lastShownAt: T0, dismissed: [], done: [] }),
+    );
+    expect(mem.current).toBeNull();
+    expect(pickProactiveHint({ ...ok, awaiting: 3 }, mem, T0 + 60_000).hint).toBeNull();
   });
 });

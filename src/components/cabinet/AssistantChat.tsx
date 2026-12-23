@@ -30,7 +30,6 @@ import {
 } from "@/lib/chat-proactive";
 import {
   BACKINGS_NUDGE_RU,
-  BACKINGS_NUDGE_SECTION,
   EMPTY_NUDGE_MEMORY,
   nudgeStorageKey,
   parseNudgeMemory,
@@ -3230,7 +3229,8 @@ export function AssistantChat({
               <BackingsNudgeCard
                 onAdd={() => {
                   closeNudge(false);
-                  onOpenSection?.(BACKINGS_NUDGE_SECTION);
+                  // Из чата OKI никуда не уводим: фокус в поле ввода, видео прикрепляется через «+».
+                  inputRef.current?.focus();
                 }}
                 onClose={() => closeNudge(true)}
               />

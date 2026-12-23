@@ -38,7 +38,7 @@ describe("OKI section names", () => {
   it("no «Производство» in OKI copy", () => {
     for (const f of ["cabinet-help.ts", "cabinet-help.server.ts", "oki-act.ts", "chat-greeting.ts", "next-step.ts", "chat-proactive.ts", "oki-feedback.ts"])
       expect(readFileSync("src/lib/" + f, "utf8").replace(/\/\/.*|\/\*[\s\S]*?\*\//g, "")).not.toMatch(/Производств/);
-    expect(HELP_SECTION_LABEL.studio.ru).toBe("Контент-завод");
+    expect(HELP_SECTION_LABEL.studio.ru).not.toBe("Контент-завод");
   });
   it("neural video never points to MCP or «Производство»", () => {
     for (const paid of [true, false]) {

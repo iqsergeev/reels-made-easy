@@ -158,9 +158,6 @@ export const askCabinetHelp = createServerFn({ method: "POST" })
     );
   });
 
-const HOOKS_IN_STUDIO =
-  "Хуки и заголовки подбираются в [Контент-заводе](cabinet:studio): выбери подложки, и к каждой будет свой хук. Чтобы хуки были точнее, пройди [База знаний о тебе](cabinet:unpack): OKI задаст несколько вопросов о тебе и твоих клиентах.";
-
 
 async function resolveOkiAction(
   userId: string,

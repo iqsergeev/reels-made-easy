@@ -26,7 +26,7 @@ export type ProactiveFacts = {
 };
 
 export type ProactiveHintId =
-  "direction" | "backings" | "build" | "approve" | "socials" | "keywords";
+  "direction" | "backings" | "build" | "socials" | "keywords";
 
 export type ProactiveChip =
   | { kind: "section"; label: string; section: ChatSectionId }
@@ -50,33 +50,17 @@ export const PROACTIVE_HINTS: Record<ProactiveHintId, Omit<ProactiveHint, "id">>
   backings: {
     text: "Для первого ролика прикрепи видео через «+» прямо в чате. Если хочешь собрать сразу несколько, можно выбрать подложки отдельно.",
     chips: [
-      { kind: "section", label: "Загрузить подложки", section: "studio" },
-      {
-        kind: "ask",
-        label: "Какие видео подойдут?",
-        question: "Какие видео подойдут для подложек?",
-      },
+      { kind: "ask", label: "Какие видео подойдут?", question: "Какие видео подойдут для подложек?" },
     ],
   },
   build: {
     text: "У тебя уже есть подложки. Можем придумать идею для Reels здесь или собрать несколько роликов из подборки.",
     chips: [
-      { kind: "section", label: "Собрать ролики в «Контент-заводе»", section: "studio" },
+      { kind: "ask", label: "Собрать ролик здесь", question: "Давай соберём ролик прямо здесь" },
       {
         kind: "ask",
         label: "Что такое сценарные ролики?",
         question: "Что такое сценарные ролики?",
-      },
-    ],
-  },
-  approve: {
-    text: "В «Контент-заводе» есть ролики, которые ждут проверки - посмотри их, поправь описание и нажми «Подтвердить»: они уйдут в «Мой контент». Выложить их можно потом в «Медиаплане».",
-    chips: [
-      { kind: "section", label: "Подтвердить в «Контент-заводе»", section: "studio" },
-      {
-        kind: "ask",
-        label: "Как подтвердить ролик?",
-        question: "Как подтвердить готовый ролик в «Контент-заводе»?",
       },
     ],
   },
@@ -106,7 +90,7 @@ export function hintCandidates(f: ProactiveFacts): ProactiveHintId[] {
   if (!f.direction) out.push("direction");
   if (f.backings === 0) out.push("backings");
   else if (f.reels === 0) out.push("build");
-  if (f.awaiting > 0) out.push("approve");
+  // Подсказки «approve» с уводом из чата больше нет: ролики разбираем прямо в чате.
   if (f.socials === 0) out.push("socials");
   // Кодовые слова работают через подключённый Instagram - без соцсетей не предлагаем.
   else if (f.keywordBots === 0 && f.reels > 0) out.push("keywords");

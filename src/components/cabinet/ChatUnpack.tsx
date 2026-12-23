@@ -248,6 +248,16 @@ const quick =
 const quickMain =
   "inline-flex min-h-10 max-w-full cursor-pointer items-center gap-2 rounded-full bg-foreground px-3.5 py-1.5 text-left text-[15px] font-medium text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40";
 
+/** Тексты после базы знаний в чате OKI: без отправки в другие разделы. */
+const CHAT_NEXT_RU = {
+  text: "Профиль готов. Следующий шаг - прикрепи через «+» короткое видео, где ты в кадре, и я соберу ролик прямо здесь.",
+  button: "Собрать ролик здесь",
+} as const;
+const CHAT_NEXT_EN = {
+  text: "Your profile is ready. Next step - attach a short video with you in frame via «+», and I'll build a Reel right here.",
+  button: "Build a Reel here",
+} as const;
+
 export function ChatUnpackFeed({
   u,
   onFillInput,
@@ -412,12 +422,22 @@ export function ChatUnpackFeed({
           {state.draft && !state.canFull && (
             <PlanLimitCard reason="plan" {...(onOpenSubscription ? { onOpenPlan: onOpenSubscription } : {})} />
           )}
+          {/* Из чата OKI никуда не уводим: следующий шаг - прикрепить видео через «+» прямо здесь. */}
           <OkiCard>
-            {state.backings === 0 ? t.nextNoBackings : state.backings === null ? t.nextUnknown : t.nextHasBackings}
+            {u.lang === "en" ? CHAT_NEXT_EN.text : CHAT_NEXT_RU.text}
           </OkiCard>
           <div className="flex pl-1">
-            <button type="button" className={quickMain} onClick={() => onOpenSection?.("studio")} data-testid="chat-unpack-studio">
-              {state.backings === 0 ? t.nextAddBackings : t.toStudio}
+            <button
+              type="button"
+              className={quickMain}
+              onClick={() =>
+                onFillInput(
+                  u.lang === "en" ? "Let's make a Reel right here" : "Давай соберём ролик прямо здесь",
+                )
+              }
+              data-testid="chat-unpack-studio"
+            >
+              {u.lang === "en" ? CHAT_NEXT_EN.button : CHAT_NEXT_RU.button}
             </button>
           </div>
         </div>

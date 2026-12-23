@@ -171,8 +171,8 @@ export async function loadDerivedMemory(userId: string, db?: Db): Promise<string
       const scenario = b.filter((x) => x.kind === "scenario").length;
       out.push(
         scenario
-          ? `Собирал ролики в «Контент-заводе»: ${b.length} сборок, из них сценарных - ${scenario}`
-          : `Собирал ролики в «Контент-заводе»: ${b.length} сборок с хуками-заголовками`,
+          ? `Собирал ролики: ${b.length} сборок, из них сценарных - ${scenario}`
+          : `Собирал ролики: ${b.length} сборок с хуками-заголовками`,
       );
       const outs = (await client
         .from("reel_batch_outputs")

@@ -2,7 +2,7 @@
  * Тексты и кнопки для Telegram: те же ответы, что в чате кабинета, только простым текстом.
  * Ссылки помощника [Подписка](cabinet:subscription) превращаются в кнопки под сообщением.
  */
-import { splitChatSectionLinks, type ChatSectionId } from "../cabinet-chat-links";
+import { hideRemovedFactoryName, splitChatSectionLinks, type ChatSectionId } from "../cabinet-chat-links";
 import { CABINET_SECTION_VALUES } from "../cabinet-section";
 import type { HelpAnswer } from "../cabinet-help";
 import type { CabinetDict } from "../cabinet-i18n";
@@ -26,7 +26,7 @@ export function cabinetUrl(section?: ChatSectionId | null): string {
 
 /** Текст помощника: ссылки на разделы - подписью в тексте и кнопками под сообщением. */
 export function assistantMessage(text: string): TgMessage {
-  const parts = splitChatSectionLinks(text);
+  const parts = splitChatSectionLinks(hideRemovedFactoryName(text));
   const seen = new Set<string>();
   const buttons: TgButton[][] = [];
   const out = parts
