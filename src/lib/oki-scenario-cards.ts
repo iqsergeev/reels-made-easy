@@ -61,7 +61,7 @@ export const OKI_SCENARIO_CARDS: readonly OkiScenarioCard[] = [
     id: "backing-video",
     category: "video",
     title: "Видео с подложкой",
-    subtitle: "Готовый Reels: фоновое видео, хук и субтитры",
+    subtitle: "Готовый Reels: фоновое видео, хук и описание",
     starterPrompt: "Собери видео с подложкой и хуком для Reels",
     introReply: "Загрузи видео-подложки или выбери из уже загруженных - дальше выберем тип текста («Простой» или «Сценарный») и соберём ролик прямо здесь.",
     demoIntroReply:
