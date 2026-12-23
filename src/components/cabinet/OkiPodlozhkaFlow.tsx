@@ -122,6 +122,7 @@ function useDefaultApi(): PodlozhkaApi {
     setHook: (d) => update({ data: d }),
     setCaption: (d) => update({ data: d }),
     generateCaption: (d) => genCaption({ data: d }),
+    generateScenarioPackage: (d) => genScenarioPkg({ data: { topic: d.topic.slice(0, 300), mode: "scenario", variationSeed: Math.min(1000, Math.max(0, Math.floor(d.variationSeed))), lang: d.lang } }),
     approveOutput: (outputId) => approve({ data: { outputId } }),
     build: async (d) => {
       const res = await build({ data: {
