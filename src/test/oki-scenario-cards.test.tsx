@@ -81,7 +81,7 @@ describe("Карточки-сценарии нового чата OKI", () => {
     // Карточка: название, описание и счётчик шагов, без картинки
     const first = screen.getByTestId("oki-scenario-card-backing-video");
     expect(first.querySelector('[data-testid="oki-scenario-card-title"]')).toHaveTextContent("Видео с подложкой");
-    expect(first.querySelector('[data-testid="oki-scenario-card-subtitle"]')).toHaveTextContent("Готовый Reels: фоновое видео, хук и субтитры");
+    expect(first.querySelector('[data-testid="oki-scenario-card-subtitle"]')).toHaveTextContent("Готовый Reels: фоновое видео, хук и описание");
     expect(first.querySelector('[data-testid="oki-scenario-card-steps"]')).toHaveTextContent("4 шага");
     expect(screen.queryByTestId("oki-scenario-card-hooks-30")).not.toBeInTheDocument();
     expect(screen.getByTestId("oki-scenario-heading")).toHaveTextContent("Возможности xReels");

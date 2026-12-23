@@ -2527,8 +2527,8 @@ export function AssistantChat({
               data-testid="assistant-focused-start"
               className={cn(
                 "relative isolate mx-auto flex w-full min-w-0 max-w-[740px] flex-col items-center px-4 text-center sm:px-6",
-                // Телефон: сверху ряд под плашку аккаунта (~52px), чтобы она не ложилась на «Чат с OKI».
-                capabilitiesOpen ? "gap-3 pb-0 pt-[calc(env(safe-area-inset-top,0px)+3.25rem)] lg:pt-4" : "gap-3.5 pb-0 pt-[calc(env(safe-area-inset-top,0px)+3.25rem)] lg:pt-4",
+                // Телефон: сверху ряд под плашку аккаунта и воздух (~72px), чтобы она не ложилась на «Чат с OKI».
+                capabilitiesOpen ? "gap-3 pb-0 pt-[calc(env(safe-area-inset-top,0px)+4.5rem)] lg:pt-4" : "gap-3.5 pb-0 pt-[calc(env(safe-area-inset-top,0px)+4.5rem)] lg:pt-4",
               )}
               style={okiVoiceOpen ? { paddingTop: "max(2rem, var(--oki-bar-space, 0px))" } : undefined}
             >
