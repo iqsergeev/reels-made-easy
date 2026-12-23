@@ -36,11 +36,11 @@ describe("credit topup packs config", () => {
   it("defines all 5 approved packs with progressive discounts", () => {
     expect(CREDIT_TOPUP_PACKS).toHaveLength(5);
     expect(CREDIT_TOPUP_PACKS.map((p) => [p.id, p.credits, p.priceRub, p.badge])).toEqual([
-      ["pack_500", 500, 1190, null],
-      ["pack_1000", 1000, 2261, "-5%"],
-      ["pack_2500", 2500, 5355, "-10%"],
-      ["pack_5000", 5000, 10115, "-15%"],
-      ["pack_10000", 10000, 19040, "-20%"],
+      ["pack_500", 500, 595, null],
+      ["pack_1000", 1000, 1131, "-5%"],
+      ["pack_2500", 2500, 2678, "-10%"],
+      ["pack_5000", 5000, 5058, "-15%"],
+      ["pack_10000", 10000, 9520, "-20%"],
     ]);
     expect(creditTopupPackById("pack_2500")?.envKey).toBe("LAVA_CREDITS_2500_OFFER_ID");
     expect(creditTopupPackById("unknown")).toBeNull();
@@ -56,10 +56,10 @@ describe("credit topup packs config", () => {
 
   it("validates receipt price and RUB currency", () => {
     const pack = creditTopupPackById("pack_1000")!;
-    expect(creditTopupInvoiceMatchesPrice(pack, { amount: 2261, currency: "RUB" })).toBe(true);
-    expect(creditTopupInvoiceMatchesPrice(pack, { amount: "2261.00", currency: "rub" })).toBe(true);
-    expect(creditTopupInvoiceMatchesPrice(pack, { amount: 1190, currency: "RUB" })).toBe(false);
-    expect(creditTopupInvoiceMatchesPrice(pack, { amount: 2261, currency: "USD" })).toBe(false);
+    expect(creditTopupInvoiceMatchesPrice(pack, { amount: 1131, currency: "RUB" })).toBe(true);
+    expect(creditTopupInvoiceMatchesPrice(pack, { amount: "1131.00", currency: "rub" })).toBe(true);
+    expect(creditTopupInvoiceMatchesPrice(pack, { amount: 595, currency: "RUB" })).toBe(false);
+    expect(creditTopupInvoiceMatchesPrice(pack, { amount: 1131, currency: "USD" })).toBe(false);
     expect(creditTopupInvoiceMatchesPrice(pack, null)).toBe(true);
   });
 
@@ -122,7 +122,7 @@ describe("handleLavaWebhook ONE_TIME credit topup", () => {
         status: "COMPLETED",
         buyer: { email: "buyer@example.com" },
         product: { offer: "xReels - 1000 кредитов" },
-        receipt: { amount: 2261, currency: "RUB" },
+        receipt: { amount: 1131, currency: "RUB" },
       }),
     );
 
@@ -153,7 +153,7 @@ describe("handleLavaWebhook ONE_TIME credit topup", () => {
       offerName: "xReels - 1000 кредитов",
       packId: "pack_1000",
       credits: 1000,
-      amountRub: 2261,
+      amountRub: 1131,
       currency: "RUB",
     });
   });
@@ -174,7 +174,7 @@ describe("handleLavaWebhook ONE_TIME credit topup", () => {
           status: "COMPLETED",
           buyer: { email: "buyer@example.com" },
           product: { offer: "xReels - 500 кредитов" },
-          receipt: { amount: 1190, currency: "RUB" },
+          receipt: { amount: 595, currency: "RUB" },
         }),
       ),
     );

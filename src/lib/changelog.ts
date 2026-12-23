@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.619",
+    date: "2026-12-23",
+    bullets: {
+      ru: ["Пакеты кредитов стали в 2 раза дешевле: от 595 ₽ за 500 кредитов"],
+      en: ["Credit packs are now 2x cheaper: from 595 ₽ for 500 credits"],
+    },
+  },
+  {
     version: "1.618",
     date: "2026-12-23",
     bullets: {
