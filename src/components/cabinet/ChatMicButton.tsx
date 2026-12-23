@@ -13,15 +13,11 @@ import { useComposerBrowserDictation } from "@/lib/use-composer-browser-dictatio
 const COPY = {
   ru: {
     browser: "Диктовать в браузере",
-    browserNote: "Слова появятся по мере распознавания. Браузер может использовать свой сервис.",
-    afterStop: "Текст появится после остановки записи.",
     useRecorder: "Браузер не смог распознать речь. Нажми ещё раз: текст появится после остановки.",
     permission: "Жду доступа к микрофону…",
   },
   en: {
     browser: "Dictate in the browser",
-    browserNote: "Words appear as they’re recognized. Your browser may use its own speech service.",
-    afterStop: "Text appears after you stop recording.",
     useRecorder: "Browser dictation is unavailable. Tap again to transcribe after recording.",
     permission: "Waiting for microphone access…",
   },
@@ -271,7 +267,7 @@ export function ChatMicButton({
   const processing = currentPhase === "processing";
   const starting = currentPhase === "starting";
   const capturing = recording || starting;
-  const hint = recording ? (browserActive ? copy.browserNote : copy.afterStop) : null;
+  const hint: string | null = null; // no informational popup while recording
   const browserNotice =
     browser.notice === "unavailable"
       ? copy.useRecorder
@@ -349,7 +345,7 @@ export function ChatMicButton({
         title={
           locked
             ? (lockHint ?? "Записывать голосовые можно в платной версии")
-            : capturing ? t.chatFlow.voiceStop : browser.available ? copy.browserNote : copy.afterStop
+            : capturing ? t.chatFlow.voiceStop : browser.available ? copy.browser : t.chatFlow.voiceStart
         }
         className={cn(
           COMPOSER_BTN,

@@ -229,9 +229,7 @@ describe("браузерная диктовка в том же поле OKI", ()
     fireEvent.click(mic);
     await waitFor(() => expect(mic).toHaveAttribute("data-phase", "recording"));
     expect(screen.getByTestId("field")).toHaveValue("");
-    expect(screen.getByTestId("chat-mic-notice")).toHaveTextContent(
-      "Текст появится после остановки",
-    );
+    expect(screen.queryByTestId("chat-mic-notice")).toBeNull();
     fireEvent.click(mic);
     await waitFor(() => expect(screen.getByTestId("field")).toHaveValue("резерв"));
     expect(stt).toHaveBeenCalledOnce();
