@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Download, Video, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -67,7 +68,9 @@ export function YappingRecorder({
   onBusyChange,
   disabled = false,
   onOpenContent,
+  beforeSettings,
 }: {
+  beforeSettings?: ReactNode;
   script: string;
   lang: "ru" | "en";
   onBusyChange?: (busy: boolean) => void;
@@ -157,7 +160,7 @@ export function YappingRecorder({
   }
 
   const clock = `${Math.floor(capture.seconds / 60)}:${String(capture.seconds % 60).padStart(2, "0")}`;
-  return <SpeechReader script={script} lang={lang} cameraEnabled={false} recording={{
+  return <SpeechReader script={script} lang={lang} cameraEnabled={false} beforeSettings={beforeSettings} recording={{
     active,
     stream: capture.stream,
     controls: (
