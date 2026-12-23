@@ -1683,3 +1683,7 @@ html[data-oki-voice-open="true"] [data-testid="cabinet-main"] *::after {
     top: 2.75rem;
   }
 }
+
+@keyframes oki-dock-float { 0%,100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-2px) rotate(-4deg); } }
+.oki-dock-float { animation: oki-dock-float 3.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .oki-dock-float { animation: none; } }
