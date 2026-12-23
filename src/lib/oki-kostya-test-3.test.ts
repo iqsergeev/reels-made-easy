@@ -23,9 +23,10 @@ describe("OKI - правки по тесту Кости", () => {
   it("неизвестный статус - не утверждаем подключение", () => {
     expect(unknownAccountsPromptRule()).toContain("не утверждай, что аккаунт подключён");
   });
-  it("перед подложкой уточняем цель и наличие видео", () => {
+  it("сначала результат, про свои видео спрашиваем только на этапе сборки", () => {
     for (const p of [appGuideRu(), voiceGuideRu()]) {
-      expect(p).toContain("есть ли у него свои видео");
+      expect(p).toContain("Не устраивай анкету");
+      expect(p).toContain("только когда дошли до сборки");
       expect(p).not.toContain("cabinet:studio");
     }
   });
@@ -35,6 +36,20 @@ describe("OKI - правки по тесту Кости", () => {
       expect(p).toContain("другими форматами контента");
       expect(p).toContain("контент-процесса");
       expect(p).not.toContain("—");
+    }
+  });
+});
+
+describe("OKI - живой стиль и автономный агент", () => {
+  it("в полном промпте есть живой стиль, запрет фраз-паразитов и автономность", async () => {
+    const m = await import("./cabinet-help");
+    expect(m.OKI_LIVE_DIALOGUE_RULE_RU).toContain("Сначала результат");
+    expect(m.OKI_LIVE_DIALOGUE_RULE_RU).toContain("Юзер: «Бобры»");
+    expect(m.OKI_LIVE_DIALOGUE_RULE_RU).toContain("«Если хочешь, могу...»");
+    expect(m.OKI_AUTONOMOUS_AGENT_RULE_RU).toContain("ПОЛНОЦЕННЫЙ ИИ-АГЕНТ");
+    for (const t of [m.OKI_LIVE_DIALOGUE_RULE_RU, m.OKI_AUTONOMOUS_AGENT_RULE_RU]) {
+      expect(t).not.toContain("—");
+      expect(t).not.toMatch(/Контент-завод|Zernio|Kie|HeyGen|Supabase|ElevenLabs/i);
     }
   });
 });
