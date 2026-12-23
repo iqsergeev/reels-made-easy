@@ -46,7 +46,9 @@ export function readPodlozhkaState(raw: string | undefined): { kind: "funnel" | 
 /** Сколько последних ходов храним. */
 export const HELP_TURNS_KEPT = 60;
 const USER_MAX = 500;
-const TEXT_MAX = 4000;
+/** Потолок длины сохранённого ответа OKI (достаточно для 10-слайдных каруселей и длинных контент-планов без обрезки). */
+export const HELP_ANSWER_TEXT_MAX = 24_000;
+const TEXT_MAX = HELP_ANSWER_TEXT_MAX;
 
 function str(v: unknown, max: number): string | null {
   return typeof v === "string" ? v.slice(0, max) : null;

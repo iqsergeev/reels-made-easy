@@ -249,9 +249,12 @@ export function extractOverlayTopic(request: string): string {
 
 type OverlayMood = "humor" | "lifestyle" | "expert" | "personal" | "general";
 
-function detectOverlayMood(request: string, feedback?: string): OverlayMood {
+export type OverlaySimpleDelivery = "niche" | "anecdote" | "thought";
+
+function detectOverlayMood(request: string, feedback?: string, delivery?: OverlaySimpleDelivery): OverlayMood {
+  if (delivery === "anecdote") return "humor";
   const combined = (request + " " + (feedback ?? "")).toLowerCase();
-  if (/смешн|юмор|мем|прикол|ирон|шут|угар|поржат|весел|отдых|отпуск|вечерин|шампан|выходн|funny|meme|humor/u.test(combined)) {
+  if (/смешн|юмор|мем|прикол|ирон|шут|анекдот|анек|угар|поржат|весел|отдых|отпуск|вечерин|шампан|выходн|funny|meme|humor|joke/u.test(combined)) {
     return "humor";
   }
   if (/эксперт|разбор|ошибк|продаж|бизнес|клиент|квартир|недвиж|доход|маркетинг|сетев|business|expert/u.test(combined)) {
@@ -270,8 +273,9 @@ function detectOverlayMood(request: string, feedback?: string): OverlayMood {
 export function selectLibraryMechanics(
   request: string,
   feedback?: string,
+  delivery?: OverlaySimpleDelivery,
 ): OverlayHookMechanic[] {
-  const mood = detectOverlayMood(request, feedback);
+  const mood = detectOverlayMood(request, feedback, delivery);
   const matching = SUCCESSFUL_HOOK_MECHANICS.filter((m) => m.moods.includes(mood));
   const rest = SUCCESSFUL_HOOK_MECHANICS.filter((m) => !m.moods.includes(mood));
   return [...matching, ...rest].slice(0, 4);
@@ -286,11 +290,14 @@ export function adaptLibraryHooksFallback(
   lang: "ru" | "en" = "ru",
   feedback?: string,
   exclude: readonly string[] = [],
+  delivery?: OverlaySimpleDelivery,
 ): string[] {
   const topic = extractOverlayTopic(request);
-  const mood = detectOverlayMood(request, feedback);
+  const mood = detectOverlayMood(request, feedback, delivery);
   const shorter = /короч|кратк|2-3|shorter|short/iu.test(feedback ?? "");
-  const funnier = /смешн|весел|ирон|мем|funn|humor/iu.test(feedback ?? "");
+  const funnier =
+    delivery === "anecdote" ||
+    /смешн|весел|ирон|мем|анекдот|шут|funn|humor|joke/iu.test((feedback ?? "") + " " + request);
   const excludeNorm = new Set(exclude.map((x) => sanitizeOverlayHeadline(x).toLowerCase().replace(/ё/g, "е")));
 
   const pool: string[] = [];
@@ -395,7 +402,7 @@ export function adaptLibraryHooksFallback(
     if (result.length === 3) break;
   }
   if (result.length < 3) {
-    const mechanics = selectLibraryMechanics(request, feedback);
+    const mechanics = selectLibraryMechanics(request, feedback, delivery);
     for (const mech of mechanics) {
       const examples = lang === "en" ? mech.examplesEn : mech.examplesRu;
       for (const ex of examples) {
@@ -424,6 +431,7 @@ export function filterAndNormalizeOverlayHooks(
   lang: "ru" | "en" = "ru",
   feedback?: string,
   exclude: readonly string[] = [],
+  delivery?: OverlaySimpleDelivery,
 ): string[] {
   const seen = new Set(exclude.map((x) => sanitizeOverlayHeadline(x).toLowerCase().replace(/ё/g, "е")));
   const out: string[] = [];
@@ -435,7 +443,7 @@ export function filterAndNormalizeOverlayHooks(
     out.push(clean);
     if (out.length === 3) return out;
   }
-  const fallback = adaptLibraryHooksFallback(request, lang, feedback, [...exclude, ...out]);
+  const fallback = adaptLibraryHooksFallback(request, lang, feedback, [...exclude, ...out], delivery);
   for (const item of fallback) {
     const key = item.toLowerCase().replace(/ё/g, "е");
     if (seen.has(key)) continue;
@@ -454,7 +462,9 @@ export function buildOverlayHooksPrompt(opts: {
   exclude?: readonly string[] | undefined;
   delivery?: "niche" | "anecdote" | "thought" | undefined;
 }): { instructions: string; input: string } {
-  const mechanics = selectLibraryMechanics(opts.request, opts.feedback);
+  const mood = detectOverlayMood(opts.request, opts.feedback, opts.delivery);
+  const isHumor = opts.delivery === "anecdote" || mood === "humor";
+  const mechanics = selectLibraryMechanics(opts.request, opts.feedback, opts.delivery);
   const libBlock = mechanics
     .map((m) => {
       const name = opts.lang === "en" ? m.nameEn : m.nameRu;
@@ -476,6 +486,11 @@ export function buildOverlayHooksPrompt(opts: {
           "2. NEVER invent facts, events, numbers or details about what is inside the video that the user did not provide.",
           "3. STRICTLY FORBIDDEN generic empty lines like 'The main detail in this video', 'Short breakdown:', 'One simple step'.",
           "4. Use only short hyphen '-', never em-dash '—'. No hashtags, no CTA, no numbering.",
+          ...(isHumor
+            ? [
+                "5. HUMOR / JOKE MODE (mandatory): all 3 options must be genuinely funny - a short relatable life joke, self-ironic meme, or punchline twist. Even on a serious topic (e.g. loneliness, burnout), sadness, drama, melancholy, or lyricism are STRICTLY FORBIDDEN. Keep the tone light, self-ironic, and funny.",
+              ]
+            : []),
           'Return JSON: {"hooks":["...","...","..."]}.',
         ].join("\n")
       : [
@@ -490,6 +505,11 @@ export function buildOverlayHooksPrompt(opts: {
           "4. ЖЁСТКИЙ ЗАПРЕТ НА ВЫДУМКИ: нельзя придумывать события, цифры, детали кадра или факты, которых пользователь не давал.",
           "5. ЖЁСТКИЙ ЗАПРЕТ НА ШАБЛОННЫЕ ПУСТЫШКИ: никогда не пиши «Главная деталь в этом видео…», «Короткий разбор:…», «Один простой шаг…», «То, что многие упускают…», «Что важно знать про…».",
           "6. Только короткое тире (-), НИКОГДА длинное (—). Без хештегов, без CTA, без нумерации и кавычек.",
+          ...(isHumor
+            ? [
+                "7. РЕЖИМ ЮМОР / АНЕКДОТ (обязательно): каждый из 3 вариантов обязан быть реально смешным - короткий жизненный анекдот, самоироничный мем или узнаваемая шутка с неожиданным поворотом. Даже если тема серьёзная (например, «Одиночество», выгорание, возраст), СТРОГО ЗАПРЕЩЕНЫ грусть, драма, тоска, меланхолия, пустота и философская лирика. Тон только лёгкий, самоироничный и смешной.",
+              ]
+            : []),
           'Верни строго JSON: {"hooks":["...","...","..."]}.',
         ].join("\n");
 
@@ -508,11 +528,11 @@ export function buildOverlayHooksPrompt(opts: {
 /** Подача «Простых» роликов: строка для промпта генерации хуков и описания. */
 export function overlayDeliveryLine(delivery: "niche" | "anecdote" | "thought", lang: "ru" | "en"): string {
   if (lang === "en") {
-    if (delivery === "anecdote") return "Delivery: a short relatable life anecdote or joke with a punchline, light and kind.";
+    if (delivery === "anecdote") return "Delivery: a genuinely funny short relatable life anecdote, self-ironic meme, or joke with a punchline. Even on a serious topic - light humor only, strictly no sadness, drama, or lyricism.";
     if (delivery === "thought") return "Delivery: a simple light life observation or thought, calm and human, no selling.";
     return "Delivery: simple hooks tied to the user's niche and audience.";
   }
-  if (delivery === "anecdote") return "Подача: короткий жизненный анекдот или шутка с неожиданной концовкой, по-доброму и узнаваемо.";
+  if (delivery === "anecdote") return "Подача: короткий смешной жизненный анекдот, самоироничный мем или шутка с неожиданной концовкой. Даже на серьёзную тему - только лёгкий самоироничный юмор, строго без грусти, драмы и лирики.";
   if (delivery === "thought") return "Подача: простая лёгкая жизненная мысль или наблюдение, спокойно и по-человечески, без продажи.";
   return "Подача: простые хуки по нише и аудитории пользователя.";
 }

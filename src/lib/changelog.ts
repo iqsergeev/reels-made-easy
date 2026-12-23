@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.633",
+    date: "2026-12-23",
+    bullets: {
+      ru: [
+        "Длинные ответы OKI (включая карусели на 10 слайдов) больше не обрываются на 4 000 символах - приходят и сохраняются целиком вместе с финальным призывом к действию",
+        "В «Видео с подложкой» режим «Анекдот» теперь стабильно выдаёт смешные и самоироничные тексты даже на серьёзные темы - без грусти и драмы",
+        "Если ты уже загрузил видео в чат с подложкой и просишь переделать текст или мем, OKI держит контекст ролика и сразу предлагает поставить выбранный вариант на твою подложку",
+      ],
+      en: [
+        "Long OKI answers (including 10-slide carousels) are no longer cut off at 4,000 characters - they arrive and save in full with the final call to action",
+        "In Overlay Video, Joke mode now consistently produces funny, self-ironic lines even on serious topics - no sadness or drama",
+        "When you already uploaded a video in the overlay chat and ask to redo a text or meme, OKI keeps your video context and offers to put the chosen option right onto your backing video",
+      ],
+    },
+  },
+  {
     version: "1.632",
     date: "2026-12-23",
     bullets: {

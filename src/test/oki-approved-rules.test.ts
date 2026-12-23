@@ -144,4 +144,22 @@ describe("Одобренные 6 правил обучения OKI (2026-12-21)"
     expect(rule).toContain("Подключаем сейчас или сначала сделаем первый ролик без подключения?");
     expect(rule).not.toContain("—");
   });
+
+  it("правила 10-12 (23 дек): загруженная подложка, юмор на серьёзную тему, компактные слайды карусели", async () => {
+    expect(OKI_APPROVED_DIALOGUE_RULES_RU).toContain("Выбери номер - сразу поставлю этот текст на твою подложку");
+    expect(OKI_APPROVED_DIALOGUE_RULES_RU).toContain("собрать сценарий под Reels");
+    expect(OKI_APPROVED_DIALOGUE_RULES_RU).toContain("самоироничный тон");
+    expect(OKI_APPROVED_DIALOGUE_RULES_RU).toContain("2-3 короткие строки");
+    expect(OKI_APPROVED_DIALOGUE_RULES_EN).toContain("Pick a number - I will put this text on your backing video right away");
+    expect(OKI_APPROVED_DIALOGUE_RULES_EN).toContain("self-ironic tone");
+    expect(OKI_APPROVED_DIALOGUE_RULES_EN).toContain("2-3 short lines");
+
+    const attachedRu = attachedVideoContextPromptRule("ru");
+    expect(attachedRu).toContain("Выбери номер - сразу поставлю этот текст на твою подложку");
+    expect(attachedRu).not.toContain("—");
+
+    const { isLongOkiRequest } = await import("@/lib/cabinet-help.functions");
+    expect(isLongOkiRequest("Сделай карусель на 10 слайдов про путешествие")).toBe(true);
+    expect(isLongOkiRequest("Create a 10 slides carousel")).toBe(true);
+  });
 });

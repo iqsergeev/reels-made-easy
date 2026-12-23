@@ -68,6 +68,6 @@ export const generatePodlozhkaHooks = createServerFn({ method: "POST" })
     } catch {
       console.warn("Podlozhka hook generation unavailable, using library mechanics fallback");
     }
-    const hooks = filterAndNormalizeOverlayHooks(rawHooks, data.request, data.lang, data.feedback, data.exclude);
+    const hooks = filterAndNormalizeOverlayHooks(rawHooks, data.request, data.lang, data.feedback, data.exclude, data.delivery);
     return { ok: true, hooks, source };
   });

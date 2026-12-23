@@ -118,7 +118,7 @@ import {
   chatKey,
 } from "@/lib/chat-scroll";
 import { listOkiConversations, saveOkiPodlozhkaState, saveOkiWorkshopTurn } from "@/lib/oki-conversations.functions";
-import { readPodlozhkaState } from "@/lib/chat-help-turns";
+import { HELP_ANSWER_TEXT_MAX, readPodlozhkaState } from "@/lib/chat-help-turns";
 import { startOkiConversation } from "@/lib/oki-new-chat";
 import { ChatUnpackFeed, useChatUnpack } from "./ChatUnpack";
 import { okiBlockFromText, okiBlockText, type OkiBlock } from "@/lib/oki-gate";
@@ -648,7 +648,7 @@ export function AssistantChat({
     box.timers[turn.id] = setTimeout(() => {
       box.chain = box.chain.then(async () => {
         if (gen !== convGenRef.current) return;
-        const answerText = turn.answer?.kind === "text" ? turn.answer.text.slice(0, 4000) : "";
+        const answerText = turn.answer?.kind === "text" ? turn.answer.text.slice(0, HELP_ANSWER_TEXT_MAX) : "";
         const res = await saveOkiPodlozhkaState({
           data: {
             conversationId: historyConversationIdRef.current,
@@ -780,9 +780,58 @@ export function AssistantChat({
   >({});
   const [overlaySession, setOverlaySession] = useState<OkiOverlaySessionState | null>(null);
   const overlaySessionRef = useRef<OkiOverlaySessionState | null>(null);
+  const podlozhkaFunnelRef = useRef<OverlayFunnelSnapshot | null>(null);
   const syncOverlaySession = (next: OkiOverlaySessionState | null) => {
     overlaySessionRef.current = next;
+    if (!next) podlozhkaFunnelRef.current = null;
     setOverlaySession(next);
+  };
+  const resolveActiveOverlayState = () => {
+    if (overlaySessionRef.current) {
+      return {
+        stage: overlaySessionRef.current.stage,
+        videoName: overlaySessionRef.current.video?.name ?? null,
+        selectedHeadline: overlaySessionRef.current.selectedHeadline,
+        extraText: overlaySessionRef.current.extraText,
+      };
+    }
+    const funnel = podlozhkaFunnelRef.current;
+    if (funnel && funnel.selectedIds.length > 0) {
+      return {
+        stage: "hooks_offered" as const,
+        videoName: funnel.topic?.trim() ? `подложка (${funnel.topic.trim()})` : "загруженная подложка",
+        selectedHeadline: null,
+        extraText: null,
+      };
+    }
+    const turnsList = historyTurnsRef.current;
+    for (let i = turnsList.length - 1; i >= 0; i--) {
+      const parsed = readPodlozhkaState(turnsList[i]?.podlozhkaState);
+      if (!parsed) continue;
+      if (parsed.kind === "funnel") {
+        const ids = Array.isArray(parsed["selectedIds"]) ? parsed["selectedIds"] : [];
+        if (ids.length > 0) {
+          const topicStr = typeof parsed["topic"] === "string" ? parsed["topic"].trim() : "";
+          return {
+            stage: "hooks_offered" as const,
+            videoName: topicStr ? `подложка (${topicStr})` : "загруженная подложка",
+            selectedHeadline: null,
+            extraText: null,
+          };
+        }
+      } else if (parsed.kind === "flow") {
+        const vid = parsed["video"] as { name?: unknown } | undefined;
+        if (vid && typeof vid.name === "string" && vid.name.trim()) {
+          return {
+            stage: "hooks_offered" as const,
+            videoName: vid.name.trim(),
+            selectedHeadline: null,
+            extraText: null,
+          };
+        }
+      }
+    }
+    return null;
   };
   const [busy, setBusy] = useState(false);
   /** Синхронный замок: два быстрых нажатия до перерисовки не должны создать два одинаковых хода. */
@@ -1754,14 +1803,7 @@ export function AssistantChat({
                   username: activeAccountRef.current.username,
                 }
               : null,
-            overlayState: overlaySessionRef.current
-              ? {
-                  stage: overlaySessionRef.current.stage,
-                  videoName: overlaySessionRef.current.video?.name ?? null,
-                  selectedHeadline: overlaySessionRef.current.selectedHeadline,
-                  extraText: overlaySessionRef.current.extraText,
-                }
-              : null,
+            overlayState: resolveActiveOverlayState(),
           },
           turn: { id, at, section: "chat", keep: true },
           voice,
@@ -3396,7 +3438,10 @@ export function AssistantChat({
                         initialState={turnPodlozhkaState(turn.podlozhkaState)?.kind === "funnel"
                           ? (turnPodlozhkaState(turn.podlozhkaState) as unknown as OverlayFunnelSnapshot)
                           : undefined}
-                        onStateChange={(st) => persistPodlozhkaState(turn, st, podlozhkaChatTitle(st.topic, lang === "en" ? "en" : "ru"))}
+                        onStateChange={(st) => {
+                          podlozhkaFunnelRef.current = st;
+                          persistPodlozhkaState(turn, st, podlozhkaChatTitle(st.topic, lang === "en" ? "en" : "ru"));
+                        }}
                         conversationId={currentChatId}
                         onOpenMediaPlan={onOpenCalendarDay ?? (onOpenSection ? () => onOpenSection("mediaplan") : undefined)}
                         onOpenSubscription={() => openLockedSubscriptionInChat("Видео с подложкой", "basic", "Видео с подложкой")}
