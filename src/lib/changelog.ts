@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.605",
+    date: "2026-12-23",
+    bullets: {
+      ru: [
+        "Подсказка в поле промпта «Моего контента» один раз печатается при входе и дальше стоит полностью - начни печатать, и она сразу уступит место твоему тексту",
+      ],
+      en: [
+        "The My content prompt hint types itself out once when you open the page and then stays put",
+      ],
+    },
+  },
+  {
     version: "1.604",
     date: "2026-12-23",
     bullets: {
