@@ -1756,3 +1756,19 @@ html[data-oki-voice-open="true"] [data-testid="cabinet-main"] *::after {
     opacity: 0;
   }
 }
+
+/* Телесуфлёр (1.639): окно текста стоит у самого верха, поэтому крестик закрытия лежит поверх него - светлый на тёмной подложке. */
+[data-teleprompter-dialog] > button.absolute {
+  z-index: 40;
+  top: max(0.625rem, env(safe-area-inset-top, 0px));
+  right: 0.625rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 9999px;
+  background: rgb(0 0 0 / 0.6);
+  color: #fff;
+  opacity: 0.9;
+}

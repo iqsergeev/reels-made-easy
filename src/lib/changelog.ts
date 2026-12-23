@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.639",
+    date: "2026-12-24",
+    bullets: {
+      ru: [
+        "В телесуфлёре снова хорошо виден крестик закрытия - он лежит поверх окна с текстом на тёмной подложке",
+      ],
+      en: [
+        "The teleprompter close button is clearly visible again - it sits on top of the text window on a dark background",
+      ],
+    },
+  },
+  {
     version: "1.638",
     date: "2026-12-24",
     bullets: {
