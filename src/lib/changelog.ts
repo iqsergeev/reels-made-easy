@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.599",
+    date: "2026-12-23",
+    bullets: {
+      ru: [
+        "Превью 9:16 в сценарном комплекте: текст делится на абзацы-плашки ровно как в готовом ролике, а не одним сплошным блоком",
+      ],
+      en: [
+        "9:16 preview in the scenario kit: text is split into separate paragraph plates exactly like the final reel",
+      ],
+    },
+  },
+  {
     version: "1.598",
     date: "2026-12-23",
     bullets: {

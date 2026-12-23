@@ -456,6 +456,32 @@ export function splitScenarioText(text: string | null | undefined): string[] {
     .filter(Boolean);
 }
 
+/**
+ * Абзацы сценарного текста на кадре - одна логика для превью 9:16 и сборки.
+ * Есть пустые строки - режем по ним; иначе по одиночным переносам; сплошной текст - по предложениям.
+ * Не больше max абзацев: лишние склеиваются в последний.
+ */
+export function scenarioScreenParagraphs(text: string | null | undefined, max = 3): string[] {
+  const clean = String(text ?? "").replace(/\r\n?/g, "\n").trim();
+  if (!clean) return [];
+  let parts = splitScenarioText(clean);
+  if (parts.length < 2 && clean.includes("\n")) {
+    parts = clean.split("\n").map((p) => p.replace(/\s+/g, " ").trim()).filter(Boolean);
+  }
+  if (parts.length < 2) {
+    const flat = clean.replace(/\s+/g, " ");
+    const sentences = flat.match(/[^.!?…]+(?:[.!?…]+|$)/g)?.map((x) => x.trim()).filter(Boolean) ?? [flat];
+    if (sentences.length >= 2) {
+      const n = Math.min(max, sentences.length);
+      const size = Math.ceil(sentences.length / n);
+      parts = [];
+      for (let i = 0; i < sentences.length; i += size) parts.push(sentences.slice(i, i + size).join(" "));
+    } else parts = [flat];
+  }
+  if (parts.length > max) parts = [...parts.slice(0, max - 1), parts.slice(max - 1).join(" ")];
+  return parts;
+}
+
 /** Текст сценарной заготовки: абзацы через пустую строку, короткие тире, в пределах лимита. */
 export function cleanScenarioText(raw: string | null | undefined): string {
   return joinScenarioText(
