@@ -795,7 +795,12 @@ export function OkiPodlozhkaFlow({
   }, [conversationId]);
   const modeRef = useRef<HookMode>(mode);
   modeRef.current = mode;
-  const activeHeadline = customHeadline ?? hooks[picked] ?? hooks[0]!;
+  // В сценарном режиме пользователь видит и правит scenarioOnScreen (превью 9:16 рендерит именно его).
+  // Именно этот текст обязан уйти в сборку - никогда не заглушка stubHookSuggestions.
+  const scenarioScreenText = scenarioOnScreen.trim();
+  const activeHeadline = mode === "scenario"
+    ? scenarioScreenText
+    : customHeadline ?? hooks[picked] ?? hooks[0]!;
   const activeExtraText = mode === "simple" ? sanitizeOverlayExtraText(extraText) : "";
   const text = mode === "simple" && activeExtraText ? composeOverlayHookText(activeHeadline, activeExtraText) : activeHeadline;
 
@@ -1021,6 +1026,7 @@ export function OkiPodlozhkaFlow({
   };
   const assemble = async () => {
     if (!draft || submitting.current || (stage !== "draft" && stage !== "error")) return;
+    if (mode === "scenario" && !scenarioScreenText) return;
     // This is the exact manual text displayed at the moment of confirmation, not
     // a new AI completion or a caption regenerated after the user clicked Build.
     // Захватываем параметры до async-шагов: если пользователь переключится в другой чат
