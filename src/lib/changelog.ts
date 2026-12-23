@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.627",
+    date: "2026-12-23",
+    bullets: {
+      ru: [
+        "В телесуфлёре «Яппинга» запись в вертикальном формате теперь всегда сохраняется строго 9:16 - на компьютере и телефоне",
+        "Прокрутка текста в телесуфлёре идёт с постоянной скоростью по заданным словам в минуту и больше не замедляется к концу",
+        "Появилась кнопка «На весь экран» - крупный текст удобно читать издалека, выйти можно кнопкой «Свернуть» или Escape",
+      ],
+      en: [
+        "Yapping teleprompter recordings in vertical mode now always save strictly in 9:16 - on both desktop and mobile",
+        "Teleprompter scrolling now keeps a constant speed at your chosen words per minute without slowing down at the end",
+        "Added a Full screen button with large text easy to read from afar, plus Exit full screen and Escape support",
+      ],
+    },
+  },
+  {
     version: "1.626",
     date: "2026-12-23",
     bullets: {

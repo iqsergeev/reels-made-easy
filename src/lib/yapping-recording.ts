@@ -59,7 +59,7 @@ export function computeYappingCenterCrop(
   }
   const srcRatio = srcWidth / srcHeight;
   const targetRatio = targetWidth / targetHeight;
-  const needsCrop = Math.abs(srcRatio - targetRatio) / targetRatio > 0.12;
+  const needsCrop = Math.abs(srcRatio - targetRatio) / targetRatio > 0.02;
   if (srcRatio > targetRatio) {
     const sh = srcHeight;
     const sw = Math.max(1, Math.min(srcWidth, Math.round(srcHeight * targetRatio)));

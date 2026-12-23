@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   computeYappingCenterCrop,
   DEFAULT_YAPPING_ASPECT,
+  yappingTargetDimensions,
   yappingVideoConstraints,
   type YappingAspectRatio,
 } from "@/lib/yapping-recording";
@@ -66,8 +67,8 @@ async function requestCameraAndMic(aspect: YappingAspectRatio): Promise<MediaStr
   }
 }
 
-async function waitForVideoDimensions(video: HTMLVideoElement, timeoutMs = 1500): Promise<boolean> {
-  if (video.videoWidth > 0 && video.videoHeight > 0) return true;
+async function waitForVideoReady(video: HTMLVideoElement, timeoutMs = 2000): Promise<boolean> {
+  if (video.videoWidth > 0 && video.videoHeight > 0 && video.readyState >= 2) return true;
   return await new Promise<boolean>((resolve) => {
     let settled = false;
     const finish = (ok: boolean) => {
@@ -76,35 +77,29 @@ async function waitForVideoDimensions(video: HTMLVideoElement, timeoutMs = 1500)
       clearTimeout(timer);
       video.removeEventListener("loadedmetadata", onReady);
       video.removeEventListener("loadeddata", onReady);
+      video.removeEventListener("canplay", onReady);
       resolve(ok);
     };
     const onReady = () => {
-      if (video.videoWidth > 0 && video.videoHeight > 0) finish(true);
+      if (video.videoWidth > 0 && video.videoHeight > 0 && video.readyState >= 2) finish(true);
     };
     const timer = setTimeout(() => finish(video.videoWidth > 0 && video.videoHeight > 0), timeoutMs);
     video.addEventListener("loadedmetadata", onReady);
     video.addEventListener("loadeddata", onReady);
+    video.addEventListener("canplay", onReady);
   });
 }
 
 /**
- * Если камера отдаёт ориентацию, не совпадающую с выбранным форматом (например, 16:9 с MacBook при записи 9:16),
- * пишем через canvas с center-crop в нужное соотношение сторон + оригинальный звук с микрофона.
+ * Всегда пишем через canvas строго в выбранном размере (720x1280 для 9:16 или 1280x720 для 16:9) + оригинальный звук.
+ * Так итоговый файл гарантированно имеет нужную вертикальную/горизонтальную ориентацию пикселей без багов с
+ * горизонтальными веб-камерами и метаданными поворота на мобильных.
  */
 async function prepareRecordingStream(
   captured: MediaStream,
   aspect: YappingAspectRatio,
   isCancelled: () => boolean,
 ): Promise<{ recordStream: MediaStream; cleanup?: () => void }> {
-  const videoTrack = captured.getVideoTracks()[0];
-  const settings = videoTrack?.getSettings?.();
-  const settingsW = typeof settings?.width === "number" ? settings.width : 0;
-  const settingsH = typeof settings?.height === "number" ? settings.height : 0;
-
-  if (settingsW > 0 && settingsH > 0 && !computeYappingCenterCrop(settingsW, settingsH, aspect).needsCrop) {
-    return { recordStream: captured };
-  }
-
   if (
     typeof document === "undefined" ||
     typeof MediaStream === "undefined" ||
@@ -114,46 +109,48 @@ async function prepareRecordingStream(
     return { recordStream: captured };
   }
 
+  const videoTrack = captured.getVideoTracks()[0];
+  const settings = videoTrack?.getSettings?.();
+  const settingsW = typeof settings?.width === "number" ? settings.width : 0;
+  const settingsH = typeof settings?.height === "number" ? settings.height : 0;
+
   const video = document.createElement("video");
   video.muted = true;
   video.playsInline = true;
   video.autoplay = true;
+  video.setAttribute("playsinline", "true");
+  video.style.cssText = "position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;";
   video.srcObject = captured;
+  // Подключаем скрытый <video> к DOM: на Chrome/Safari без DOM элемент часто не декодирует кадры и отдаёт 0x0.
+  document.body?.appendChild(video);
 
   const disposeVideo = () => {
     try { video.pause(); } catch { /* ignore */ }
     video.srcObject = null;
+    video.remove();
   };
 
   try {
     await video.play().catch(() => undefined);
-    if (video.videoWidth === 0 || video.videoHeight === 0) {
-      await waitForVideoDimensions(video, 1500);
-    }
+    await waitForVideoReady(video, 2000);
     if (isCancelled()) {
       disposeVideo();
       return { recordStream: captured };
     }
 
-    const srcW = video.videoWidth || settingsW;
-    const srcH = video.videoHeight || settingsH;
-    let crop = computeYappingCenterCrop(srcW, srcH, aspect);
-    if (!crop.needsCrop) {
-      disposeVideo();
-      return { recordStream: captured };
-    }
-
+    const { width: targetWidth, height: targetHeight } = yappingTargetDimensions(aspect);
     const canvas = document.createElement("canvas");
-    canvas.width = crop.targetWidth;
-    canvas.height = crop.targetHeight;
+    canvas.width = targetWidth;
+    canvas.height = targetHeight;
     const ctx = canvas.getContext("2d");
     if (!ctx || typeof canvas.captureStream !== "function") {
       disposeVideo();
       return { recordStream: captured };
     }
 
-    let lastW = srcW;
-    let lastH = srcH;
+    let lastW = video.videoWidth || settingsW;
+    let lastH = video.videoHeight || settingsH;
+    let crop = computeYappingCenterCrop(lastW, lastH, aspect);
     const drawFrame = () => {
       const curW = video.videoWidth || lastW;
       const curH = video.videoHeight || lastH;
@@ -163,7 +160,7 @@ async function prepareRecordingStream(
         crop = computeYappingCenterCrop(curW, curH, aspect);
       }
       if (crop.sw > 0 && crop.sh > 0) {
-        ctx.drawImage(video, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, crop.targetWidth, crop.targetHeight);
+        ctx.drawImage(video, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, targetWidth, targetHeight);
       }
     };
 
