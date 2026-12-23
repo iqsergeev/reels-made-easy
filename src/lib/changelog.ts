@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.626",
+    date: "2026-12-23",
+    bullets: {
+      ru: [
+        "Ответы OKI в чате теперь появляются сразу по мере написания - не нужно ждать, пока соберётся весь текст",
+        "Длинные ответы вроде контент-плана на 30 роликов больше не обрываются по таймауту",
+      ],
+      en: [
+        "OKI replies in chat now stream in as they are written - no need to wait for the full text",
+        "Long replies like a 30-reel content plan no longer time out",
+      ],
+    },
+  },
+  {
     version: "1.625",
     date: "2026-12-23",
     bullets: {

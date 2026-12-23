@@ -2,6 +2,7 @@ import { askCabinetHelp } from "@/lib/cabinet-help.functions";
 import type { HelpAnswer, HelpBilling } from "@/lib/cabinet-help";
 import { cleanBilling } from "@/lib/chat-help-turns";
 import { okiBlockText, type OkiBlock } from "@/lib/oki-gate";
+import { okiNetworkErrorText } from "@/lib/oki-reply-lang";
 import { firstReadySentence, isUsableUtterance } from "./oki-voice";
 import { authHeaders, getOkiVoiceEpoch, markOkiAutoplayToken, speakOkiText, trackOkiAbort } from "./oki-voice-client";
 import { okiLatencyMark, okiLatencyServer } from "./oki-latency";
@@ -33,6 +34,8 @@ type AskArgs = {
   speak?: boolean;
   /** Модель ИИ из поля ввода «Чата» (ai-models.ts). */
   model?: string;
+  /** Потоковый вывод текстового ответа: вызывается на каждый новый кусок текста. */
+  onDelta?: (delta: string, full: string) => void;
 };
 
 /**
@@ -88,6 +91,8 @@ export async function askCabinetHelpMaybeVoice(args: AskArgs): Promise<HelpRes> 
 }
 
 const TEXT_HELP_TIMEOUT_MS = 95_000;
+/** Пауза без единого байта от сервера (даже keepalive-пинга) - считаем поток оборванным. */
+const STREAM_IDLE_TIMEOUT_MS = 120_000;
 const VOICE_HELP_TIMEOUT_MS = 50_000;
 
 function withClientTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
@@ -103,6 +108,10 @@ function withClientTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
 }
 
 async function askTextHelp(args: AskArgs): Promise<HelpRes> {
+  if (typeof fetch === "function") {
+    const streamed = await streamTextHelp(args);
+    if (streamed !== "fallback") return streamed;
+  }
   const run = () =>
     askCabinetHelp({
       data: { question: args.question, context: args.context as never, turn: args.turn, ...(args.model ? { model: args.model } : {}) },
@@ -111,6 +120,82 @@ async function askTextHelp(args: AskArgs): Promise<HelpRes> {
     return await withClientTimeout(run(), TEXT_HELP_TIMEOUT_MS);
   } catch {
     return await withClientTimeout(run(), TEXT_HELP_TIMEOUT_MS);
+  }
+}
+
+async function streamTextHelp(args: AskArgs): Promise<HelpRes | "fallback"> {
+  const lang = args.context.lang === "en" ? "en" : "ru";
+  let gotDelta = false;
+  const controller = new AbortController();
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+  const bumpIdle = () => {
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => controller.abort(), STREAM_IDLE_TIMEOUT_MS);
+  };
+  try {
+    const headers = await authHeaders();
+    bumpIdle();
+    const res = await fetch("/api/oki-chat-stream", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", Accept: "text/event-stream", ...headers },
+      signal: controller.signal,
+      body: JSON.stringify({
+        question: args.question,
+        context: args.context,
+        turn: args.turn,
+        ...(args.model ? { model: args.model } : {}),
+      }),
+    });
+    if (!res.ok || !res.body) return "fallback";
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = "";
+    let done: HelpRes | null = null;
+    for (;;) {
+      const { value, done: eof } = await reader.read();
+      bumpIdle();
+      if (eof) break;
+      buf += decoder.decode(value, { stream: true });
+      const lines = buf.split("\n");
+      buf = lines.pop() ?? "";
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line || line.startsWith(":")) continue;
+        const jsonPart = line.startsWith("data:") ? line.slice(5).trim() : line;
+        const ev = parseEvent(jsonPart);
+        if (!ev) continue;
+        const typ = ev["type"];
+        if (typ === "delta" && typeof ev["text"] === "string") {
+          gotDelta = true;
+          args.onDelta?.(typeof ev["delta"] === "string" ? ev["delta"] : "", ev["text"]);
+        } else if (typ === "done") {
+          if (ev["ok"] && ev["answer"]) {
+            done = {
+              ok: true,
+              intent: ev["intent"] === "hooks" ? "hooks" : "help",
+              answer: ev["answer"] as HelpAnswer,
+            };
+          } else {
+            done = {
+              ok: false,
+              error: typeof ev["error"] === "string" ? ev["error"] : "unavailable",
+              ...(ev["blocked"] === "subscription" || ev["blocked"] === "not_configured" || ev["blocked"] === "no_credits"
+                ? { blocked: ev["blocked"] as OkiBlock }
+                : {}),
+              ...(cleanBilling(ev["account"]) ? { account: cleanBilling(ev["account"])! } : {}),
+            };
+          }
+        }
+      }
+    }
+    if (done) return done;
+    return { ok: false, error: okiNetworkErrorText(lang) };
+  } catch {
+    if (!gotDelta) return "fallback";
+    return { ok: false, error: okiNetworkErrorText(lang) };
+  } finally {
+    if (idleTimer) clearTimeout(idleTimer);
   }
 }
 

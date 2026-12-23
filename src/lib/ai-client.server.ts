@@ -279,6 +279,7 @@ export async function xaiChatStream(p: {
   userId: string | null | undefined;
   kind: string;
   messages: XaiMessage[];
+  json?: { name: string; schema: Record<string, unknown> } | undefined;
   maxTokens?: number | undefined;
   onDelta: (delta: string, full: string) => void | Promise<void>;
   requirePaid?: boolean | undefined;
@@ -302,6 +303,7 @@ export async function xaiChatStream(p: {
       stream: true,
       stream_options: { include_usage: true },
       ...(p.maxTokens ? { max_tokens: p.maxTokens } : {}),
+      ...(p.json ? { response_format: { type: "json_schema", json_schema: { name: p.json.name, strict: true, schema: p.json.schema } } } : {}),
     },
     timeoutMs: p.timeoutMs,
     signal: p.signal,

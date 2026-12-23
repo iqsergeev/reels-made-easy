@@ -179,3 +179,84 @@ export async function callAiModelText(p: {
   const text = textFromResponses(res);
   return p.json ? stripJsonFence(text) : text;
 }
+
+/** Потоковый вызов модели ИИ для «Чата»: отдаёт дельты по мере генерации и возвращает полный текст. */
+export async function callAiModelTextStream(p: {
+  call: GatewayCall;
+  instructions: string;
+  input: string;
+  images?: string[];
+  json?: JsonSchema;
+  maxOutputTokens?: number;
+  signal?: AbortSignal;
+  timeoutMs?: number;
+  userId?: string | null | undefined;
+  kind?: string;
+  preferOpenAi?: boolean;
+  requirePaid?: boolean | undefined;
+  onDelta: (delta: string) => void | Promise<void>;
+}): Promise<string> {
+  const ai = await import("./ai-client.server");
+  let gotAnyDelta = false;
+  const wrappedOnDelta = (delta: string) => {
+    gotAnyDelta = true;
+    return p.onDelta(delta);
+  };
+  if (p.preferOpenAi) {
+    const openai = await import("./openai-client.server");
+    if (openai.openaiConfigured()) {
+      try {
+        const text = await openai.openaiResponsesStream({
+          model: p.call.model,
+          instructions: p.instructions,
+          input: p.input,
+          images: p.images,
+          json: p.json,
+          maxOutputTokens: p.maxOutputTokens,
+          signal: p.signal,
+          timeoutMs: p.timeoutMs ?? 90_000,
+          userId: p.userId,
+          kind: p.kind ?? "chat",
+          onDelta: (delta) => wrappedOnDelta(delta),
+          ...(p.requirePaid === false ? { requirePaid: false } : {}),
+        });
+        return p.json ? stripJsonFence(text) : text;
+      } catch (err) {
+        const isNotPaid = err instanceof ai.OkiNotPaidError;
+        const isAbort = err instanceof Error && err.name === "AbortError";
+        const isClient4xx =
+          err instanceof openai.OpenAiHttpError &&
+          err.status >= 400 &&
+          err.status < 500 &&
+          err.status !== 401 &&
+          err.status !== 403 &&
+          err.status !== 429;
+        // Если уже начали отдавать дельты, на запасного провайдера не прыгаем, чтобы не смешать два ответа.
+        if (gotAnyDelta || isNotPaid || isAbort || isClient4xx || !ai.useXai()) {
+          throw err;
+        }
+        console.warn("[oki-ai] openai stream fallback to xai", err instanceof Error ? err.message : "error");
+      }
+    }
+  }
+  if (ai.useXai()) {
+    const text = await ai.xaiChatStream({
+      userId: p.userId,
+      kind: p.kind ?? "chat",
+      messages: [
+        { role: "system", content: p.instructions },
+        { role: "user", content: userParts(p.input, p.images) },
+      ],
+      json: p.json,
+      maxTokens: p.maxOutputTokens,
+      signal: p.signal,
+      timeoutMs: p.timeoutMs ?? 90_000,
+      onDelta: (delta) => wrappedOnDelta(delta),
+      ...(p.requirePaid === false ? { requirePaid: false } : {}),
+    });
+    return p.json ? stripJsonFence(text) : text;
+  }
+  const text = await callAiModelText(p);
+  if (text) await wrappedOnDelta(text);
+  return text;
+}
