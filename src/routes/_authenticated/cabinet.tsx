@@ -3240,8 +3240,9 @@ function CabinetPage() {
                     {loaded && screen !== "onboard" && screen !== "chat" ? (
                       <div
                         data-testid="cabinet-desktop-header-account"
-                        className="hidden shrink-0 items-center justify-end px-6 pt-4 lg:flex"
+                        className="pointer-events-none absolute inset-x-0 top-0 z-30 hidden items-center justify-end bg-transparent px-6 pt-4 lg:flex"
                       >
+                        <div className="pointer-events-auto">
                         <SubscriptionStatus
                           compact
                           active={plan === "active"}
@@ -3253,6 +3254,7 @@ function CabinetPage() {
                           onSubscribe={openSubscription}
                           onOpenAutopilot={openAutopilotModal}
                         />
+                        </div>
                       </div>
                     ) : null}
                     <main
@@ -3266,8 +3268,8 @@ function CabinetPage() {
                               // На остальных экранах контент идёт до низа, с учётом safe-area.
                               // «Мой контент» на телефоне: без лишней полосы под шапкой меню, заголовок сразу под ней (~10px).
                               onMyContentScreen
-                                ? "mx-auto w-full min-w-0 max-w-[1080px] overflow-x-hidden px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-2.5 sm:px-6 max-lg:pt-[calc(env(safe-area-inset-top,0px)+4.125rem)] lg:pt-8"
-                                : "mx-auto w-full min-w-0 max-w-[1080px] overflow-x-hidden px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-8 sm:px-6 max-lg:pt-[calc(env(safe-area-inset-top,0px)+5.5rem)]",
+                                ? "mx-auto w-full min-w-0 max-w-[1080px] overflow-x-hidden px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-2.5 sm:px-6 max-lg:pt-[calc(env(safe-area-inset-top,0px)+4.125rem)] lg:pt-[4.75rem]"
+                                : "mx-auto w-full min-w-0 max-w-[1080px] overflow-x-hidden px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-8 sm:px-6 max-lg:pt-[calc(env(safe-area-inset-top,0px)+5.5rem)] lg:pt-[4.75rem]",
                             ),
                         screen !== "chat" && screen !== "unpack" && "min-h-0 flex-1 overflow-y-auto",
                       )}
