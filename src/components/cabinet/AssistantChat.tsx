@@ -100,6 +100,7 @@ import {
   NEW_CHAT_EVENT,
   notifyOkiConversationChanged,
   OKI_CONVERSATION_EVENT,
+  notifyOkiConversationsListChanged,
   SINCE_KEY,
 } from "@/lib/chat-session";
 import { collectTypedIds } from "@/lib/chat-typed";
@@ -149,7 +150,7 @@ import { useLang } from "@/lib/i18n";
 import type { CapabilityRoute } from "@/lib/capabilities";
 import { OkiPodlozhkaFlow, OkiRestoredPodlozhka, type PodlozhkaApi, type PodlozhkaVideo } from "./OkiPodlozhkaFlow";
 import { OkiOverlayFunnelEntry } from "./OkiOverlayFunnelEntry";
-import { hookTopic, type WorkshopDraftFocus } from "@/lib/podlozhka-project";
+import { hookTopic, podlozhkaChatTitle, type WorkshopDraftFocus } from "@/lib/podlozhka-project";
 import { generatePodlozhkaHooks } from "@/lib/oki-overlay-hooks.functions";
 import { adaptLibraryHooksFallback } from "@/lib/oki-overlay-hooks";
 import {
@@ -615,6 +616,23 @@ export function AssistantChat({
     setCurrentChatId(id);
     setActiveOkiChat(id);
   }, []);
+  const podlozhkaApiRef = useRef(podlozhkaApi);
+  podlozhkaApiRef.current = podlozhkaApi;
+  /** Привязать ролик «Видео с подложкой» к открытому чату или создать чат в «Мои чаты», если его ещё нет. */
+  const persistPodlozhkaTurn = useCallback(async (input: { id: string; at: number; user: string; draftId: string; title: string }) => {
+    const conversationId = historyConversationIdRef.current;
+    const data = { conversationId, draftId: input.draftId, id: input.id, at: input.at, user: input.user, title: input.title };
+    const res: { ok: boolean; conversationId?: string | null } = podlozhkaApiRef.current?.saveTurn
+      ? await podlozhkaApiRef.current.saveTurn(data)
+      : await saveOkiWorkshopTurn({ data });
+    if (res.ok && res.conversationId && res.conversationId !== historyConversationIdRef.current) {
+      setConversationId(res.conversationId);
+      chatKeyRef.current = chatKey(res.conversationId);
+      saveActiveChatKey(res.conversationId);
+    }
+    if (res.ok) notifyOkiConversationsListChanged();
+    return res.ok;
+  }, [setConversationId]);
   useEffect(() => {
     return () => {
       setActiveOkiChat(null);
@@ -3251,6 +3269,16 @@ export function AssistantChat({
                         onSuggestPrompt={(prompt) => send(prompt)}
                         chatBusy={busy}
                         podlozhkaApi={podlozhkaApi}
+                        onPersist={(draftId, topic) => {
+                          const title = podlozhkaChatTitle(topic, lang === "en" ? "en" : "ru");
+                          return persistPodlozhkaTurn({
+                            id: (turn.id + "-" + draftId.slice(0, 8)).slice(0, 80),
+                            at: Date.now(),
+                            user: title,
+                            draftId,
+                            title,
+                          });
+                        }}
                       />
                     ) : null}
                     {yappingFunnelTurns[turn.id] ? (
@@ -3301,23 +3329,16 @@ export function AssistantChat({
                         onOpenMediaPlan={onOpenCalendarDay ?? (onOpenSection ? () => onOpenSection("mediaplan") : undefined)}
                         onSuggestPrompt={(prompt) => send(prompt)}
                         chatBusy={busy}
-                        onPersist={podlozhka[turn.id]!.conversationId ? (() => {
-                          const persistedConvId = podlozhka[turn.id]!.conversationId!;
+                        onPersist={(() => {
                           const persistedReq = podlozhka[turn.id]!.request.slice(0, 500) || (lang === "en" ? "Reel video" : "Видео для ролика");
-                          return async (draftId: string) => {
-                          const data = {
-                            conversationId: persistedConvId,
-                            draftId,
+                          return (draftId: string) => persistPodlozhkaTurn({
                             id: turn.id,
                             at: turn.at,
                             user: persistedReq,
-                          };
-                          const res = podlozhkaApi?.saveTurn
-                            ? await podlozhkaApi.saveTurn(data)
-                            : await saveOkiWorkshopTurn({ data });
-                          return res.ok;
-                          };
-                        })() : undefined}
+                            draftId,
+                            title: podlozhkaChatTitle(persistedReq, lang === "en" ? "en" : "ru"),
+                          });
+                        })()}
                         api={podlozhkaApi}
                       />
                     ) : turn.workshopDraftId ? (
