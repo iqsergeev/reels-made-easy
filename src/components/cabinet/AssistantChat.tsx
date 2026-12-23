@@ -103,7 +103,7 @@ import {
   notifyOkiConversationsListChanged,
   SINCE_KEY,
 } from "@/lib/chat-session";
-import { collectTypedIds } from "@/lib/chat-typed";
+import { collectTypedIds, markTyped } from "@/lib/chat-typed";
 import {
   TYPEWRITER_BOTTOM_MARGIN_PX,
   distanceFromEnd,
@@ -782,6 +782,7 @@ export function AssistantChat({
   /** Синхронный замок: два быстрых нажатия до перерисовки не должны создать два одинаковых хода. */
   const sendLockRef = useRef(false);
   const [waitingTurnId, setWaitingTurnId] = useState<string | null>(null);
+  const [streamingText, setStreamingText] = useState<Record<string, string>>({});
   const feedRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const readyRef = useRef(false);
@@ -1703,15 +1704,38 @@ export function AssistantChat({
       (requestChatId !== null && historyConversationIdRef.current === requestChatId);
     beginChatTask(requestChatId, id, "reply");
     let markUnreadOnFinish = true;
+    const clearStream = () =>
+      setStreamingText((cur) => {
+        if (!(id in cur)) return cur;
+        const next = { ...cur };
+        delete next[id];
+        return next;
+      });
     const finish = (answer: HelpAnswer) => {
+      clearStream();
       if (answer.billing) updateLiveCreditsFromBilling(answer.billing);
       if (isStillSameChat()) {
         setTurns((cur) => cur.map((x) => (x.id === id ? { id, at, user: v, answer } : x)));
       }
     };
+    let gotStreamDelta = false;
     void (async () => {
       try {
         const res = await askCabinetHelpMaybeVoice({
+          onDelta: (_delta, full) => {
+            if (!isStillSameChat()) return;
+            if (!gotStreamDelta) {
+              gotStreamDelta = true;
+              markTyped(id);
+            }
+            setStreamingText((cur) => (cur[id] === full ? cur : { ...cur, [id]: full }));
+            if (stickToEndRef.current) {
+              requestAnimationFrame(() => {
+                const el = feedRef.current;
+                if (el && stickToEndRef.current) el.scrollTop = el.scrollHeight;
+              });
+            }
+          },
           question: v,
           context: {
             section: "chat",
@@ -1767,6 +1791,7 @@ export function AssistantChat({
               : { kind: "text", text: okiNetworkErrorText(lang === "en" ? "en" : "ru"), cta: "retry_help" }),
         );
       } finally {
+        clearStream();
         finishChatTask(requestChatId, id, { markUnreadIfInactive: markUnreadOnFinish });
         if (convGenRef.current === requestGen) {
           sendLockRef.current = false;
@@ -3498,7 +3523,19 @@ export function AssistantChat({
                     )}
                   </>
                 ) : turn.pending ? (
-                  waitingTurnId === turn.id && <ChatWorking label={A.working} />
+                  streamingText[turn.id] ? (
+                    <BotBubble>
+                      <div className="min-w-0 max-w-full break-words" data-testid="oki-streaming-answer">
+                        <ChatSectionText text={streamingText[turn.id]!} onOpen={onOpenSection} />
+                        <span
+                          aria-hidden="true"
+                          className="ml-0.5 inline-block h-[1em] w-[2px] translate-y-[2px] animate-pulse bg-foreground/60 align-baseline"
+                        />
+                      </div>
+                    </BotBubble>
+                  ) : (
+                    waitingTurnId === turn.id && <ChatWorking label={A.working} />
+                  )
                 ) : (
                   <>
                     <BotBubble>{okiNetworkErrorText(lang === "en" ? "en" : "ru")}</BotBubble>

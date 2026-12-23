@@ -69,7 +69,7 @@ import {
 const POSTER_BUCKET = "reel-posters";
 const SIGNED_URL_TTL = 3600;
 
-const contextSchema = z.object({
+export const contextSchema = z.object({
   section: z.string().refine(isHelpSection),
   calendarDay: z.string().nullable().optional(),
   scheduledCount: z.number().optional(),
@@ -286,6 +286,7 @@ export async function answerHelp(
   data: { question: string; context: z.infer<typeof contextSchema>; voice?: boolean | undefined; model?: string | undefined },
   userId: string,
   turnId?: string | null,
+  onDelta?: ((delta: string, full: string) => void) | undefined,
 ): Promise<{ ok: true; intent: "hooks" | "help"; answer: HelpAnswer } | { ok: false; error: string; blocked?: OkiBlock; account?: HelpBilling }> {
   const lang = helpLang(data);
   // Структурированный бриф пошагового сценария («Сценарий: ...») всегда идёт напрямую в генерацию результата,
@@ -372,7 +373,7 @@ export async function answerHelp(
   }
   const ref: CreditsRef = { admin: false };
   return withCharge(userId, turnId, ref, async () => {
-    const res = data.voice ? await answerHelpVoice(data, userId, ref) : await answerHelpPaid(data, userId, ref);
+    const res = data.voice ? await answerHelpVoice(data, userId, ref) : await answerHelpPaid(data, userId, ref, onDelta);
     // Память: после ответа - фоном достать факты о человеке из его сообщения (только платным, проверка внутри).
     // Вызов внутри сбора: если модель памяти ответит позже, он попадёт в журнал с 0 кредитов.
     const accountId = data.context.chatAccount?.id ?? null;
@@ -405,6 +406,7 @@ async function answerHelpPaid(
   data: { question: string; context: z.infer<typeof contextSchema>; voice?: boolean | undefined; model?: string | undefined },
   userId: string,
   ref: CreditsRef = { admin: false },
+  onDelta?: ((delta: string, full: string) => void) | undefined,
 ): Promise<{ ok: true; intent: "hooks" | "help"; answer: HelpAnswer } | { ok: false; error: string; blocked?: OkiBlock; account?: HelpBilling }> {
   const context = { userId };
   {
@@ -541,21 +543,40 @@ async function answerHelpPaid(
           .filter(Boolean)
           .join("\n") || null;
       const longAnswer = isLongOkiRequest(data.question);
-      const classifyTimeoutMs = longAnswer
-        ? LONG_CLASSIFY_TIMEOUT_MS
-        : hasVideos
-        ? CLASSIFY_TIMEOUT_MS + 25_000
-        : allImages.length || scenarioCard
-          ? CLASSIFY_TIMEOUT_MS + 15_000
-          : CLASSIFY_TIMEOUT_MS;
+      const forceHelp = Boolean(
+        scenarioCard ||
+        hasVideoInChatContext(data.question, data.context.history, data.context.overlayState?.videoName) ||
+        shouldBypassOkiHookWidget(data.question) ||
+        isExistingPhoneVideosRequest(data.question),
+      );
+      const classifyTimeoutMs = onDelta
+        ? STREAM_CLASSIFY_MAX_MS
+        : longAnswer
+          ? LONG_CLASSIFY_TIMEOUT_MS
+          : hasVideos
+            ? CLASSIFY_TIMEOUT_MS + 25_000
+            : allImages.length || scenarioCard
+              ? CLASSIFY_TIMEOUT_MS + 15_000
+              : CLASSIFY_TIMEOUT_MS;
+      let streamedAny = false;
+      const streamOpt = onDelta
+        ? {
+            forceHelp,
+            onAnswerDelta: (delta: string, full: string) => {
+              streamedAny = true;
+              onDelta(delta, full);
+            },
+          }
+        : undefined;
       const ask = (question: string, imgs: string[]) =>
         classifyHelpWithRetry(
           () =>
             withAbortTimeout(
               (signal) =>
-                classifyHelp(question, data.context as HelpContext, stateText, data.model, context.userId, memory, imgs, lang, extraRule, signal, longAnswer),
+                classifyHelp(question, data.context as HelpContext, stateText, data.model, context.userId, memory, imgs, lang, extraRule, signal, longAnswer, streamOpt),
               classifyTimeoutMs,
             ),
+          () => !streamedAny,
         );
       if (!prepared.imageCount && !hasVideos) {
         classified = await ask(data.question, []);
@@ -664,6 +685,8 @@ function isOkiNotPaidError(e: unknown): boolean {
 const CLASSIFY_TIMEOUT_MS = 60_000;
 /** Долгий ответ: чуть больше, чем ждёт сама модель (OKI_CHAT_LONG_TIMEOUT_MS). */
 const LONG_CLASSIFY_TIMEOUT_MS = 240_000;
+/** Предохранительный потолок для потокового ответа (пока идут чанки, транспорт держит idle-таймаут 90 с). */
+const STREAM_CLASSIFY_MAX_MS = 600_000;
 
 /** Запрос на большой объём: контент-план или 10+ роликов/постов/идей. Такой ответ модель пишет дольше минуты. */
 export function isLongOkiRequest(question: string): boolean {
@@ -686,10 +709,11 @@ function withAbortTimeout<T>(run: (signal: AbortSignal) => Promise<T>, ms: numbe
 }
 
 /** Обрыв связи с моделью повторяем один раз. Долгий таймаут не дублируем, чтобы не сжигать двойные токены. */
-async function classifyHelpWithRetry<T>(run: () => Promise<T>): Promise<T> {
+async function classifyHelpWithRetry<T>(run: () => Promise<T>, canRetry: () => boolean = () => true): Promise<T> {
   try {
     return await run();
   } catch (e) {
+    if (!canRetry()) throw e;
     if (e instanceof Error && e.message === "timeout") throw e;
     const { isTransientAiError } = await import("./author-unpack.server");
     if (!isTransientAiError(e)) throw e;

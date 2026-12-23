@@ -37,6 +37,7 @@ export type OpenAiTransport = (req: {
   path: string;
   body: Record<string, unknown>;
   signal?: AbortSignal | undefined;
+  onSse?: ((data: string) => void) | undefined;
   timeoutMs?: number | undefined;
 }) => Promise<{ status: number; json?: unknown }>;
 
@@ -101,7 +102,7 @@ function logUsage(
 }
 
 /** Реальный транспорт: node:https, при OPENAI_PROXY или OKI_XAI_PROXY - через CONNECT-туннель. */
-const nodeTransport: OpenAiTransport = async ({ path, body, signal, timeoutMs }) => {
+const nodeTransport: OpenAiTransport = async ({ path, body, signal, onSse, timeoutMs }) => {
   const https = await import("node:https");
   const tls = await import("node:tls");
   const payload = JSON.stringify(body);
@@ -150,13 +151,28 @@ const nodeTransport: OpenAiTransport = async ({ path, body, signal, timeoutMs })
           Authorization: `Bearer ${key}`,
           "Content-Type": "application/json",
           "Content-Length": Buffer.byteLength(payload),
-          Accept: "application/json",
+          Accept: onSse ? "text/event-stream" : "application/json",
         },
         ...(socket ? { createConnection: () => socket } : {}),
       },
       (res) => {
         const status = res.statusCode ?? 0;
         res.setEncoding("utf8");
+        if (onSse && status === 200) {
+          let buf = "";
+          res.on("data", (chunk: string) => {
+            buf += chunk;
+            let i: number;
+            while ((i = buf.indexOf("\n")) >= 0) {
+              const line = buf.slice(0, i).trim();
+              buf = buf.slice(i + 1);
+              if (line.startsWith("data:")) onSse(line.slice(5).trim());
+            }
+          });
+          res.on("end", () => resolve({ status }));
+          res.on("error", reject);
+          return;
+        }
         let text = "";
         res.on("data", (c: string) => (text += c));
         res.on("end", () => {
@@ -235,4 +251,91 @@ export async function openaiResponsesText(p: {
   logUsage(p.userId ?? null, p.kind ?? "chat", model, Date.now() - started, usage, res.status === 200);
   if (res.status !== 200) throw new OpenAiHttpError(res.status);
   return extractText(res.json);
+}
+
+/** Потоковый ответ OpenAI Responses API: onDelta на каждый кусок, в конце - полный текст и учёт токенов. */
+export async function openaiResponsesStream(p: {
+  model: string;
+  instructions: string;
+  input: string;
+  images?: string[] | undefined;
+  json?: { name: string; schema: Record<string, unknown> } | undefined;
+  maxOutputTokens?: number | undefined;
+  onDelta: (delta: string, full: string) => void | Promise<void>;
+  signal?: AbortSignal | undefined;
+  timeoutMs?: number | undefined;
+  userId?: string | null | undefined;
+  kind?: string | undefined;
+  requirePaid?: boolean | undefined;
+}): Promise<string> {
+  if (!openaiConfigured()) throw new Error("openai not configured");
+  if (p.requirePaid !== false) await assertOkiPaid(p.userId);
+  const model = normalizeOpenAiModel(p.model);
+  const body: Record<string, unknown> = {
+    model,
+    instructions: p.instructions,
+    input: p.images?.length
+      ? [
+          {
+            role: "user",
+            content: [
+              { type: "input_text", text: p.input },
+              ...p.images.map((url) => ({ type: "input_image", image_url: url })),
+            ],
+          },
+        ]
+      : p.input,
+    stream: true,
+    ...(model.startsWith("gpt-6") ? { reasoning: { effort: "low" } } : {}),
+    ...(p.json
+      ? {
+          text: {
+            format: { type: "json_schema", name: p.json.name, strict: true, schema: p.json.schema },
+          },
+        }
+      : {}),
+    ...(p.maxOutputTokens ? { max_output_tokens: p.maxOutputTokens } : {}),
+  };
+  const started = Date.now();
+  let full = "";
+  let completedText = "";
+  let usage = { promptTokens: 0, completionTokens: 0 };
+  let streamError: string | null = null;
+  let chain: Promise<void> = Promise.resolve();
+  const res = await (transport ?? nodeTransport)({
+    path: "/v1/responses",
+    body,
+    signal: p.signal,
+    timeoutMs: p.timeoutMs ?? 90_000,
+    onSse: (data) => {
+      if (!data || data === "[DONE]") return;
+      try {
+        const ev = JSON.parse(data) as {
+          type?: string;
+          delta?: string;
+          response?: unknown;
+          error?: { message?: string };
+        };
+        if (ev.type === "response.output_text.delta" && typeof ev.delta === "string" && ev.delta) {
+          full += ev.delta;
+          const snap = full;
+          chain = chain.then(() => p.onDelta(ev.delta!, snap)).catch(() => undefined);
+        } else if (ev.type === "response.completed" || ev.type === "response.incomplete") {
+          const u = extractUsage(ev.response ?? ev);
+          if (u.promptTokens || u.completionTokens) usage = u;
+          if (!full && ev.response) completedText = extractText(ev.response);
+        } else if (ev.type === "response.failed" || ev.type === "error") {
+          streamError = ev.error?.message || ev.type;
+        }
+      } catch {
+        /* битый кусок потока пропускаем */
+      }
+    },
+  });
+  await chain;
+  const ok = res.status === 200 && !streamError;
+  logUsage(p.userId ?? null, p.kind ?? "chat", model, Date.now() - started, usage, ok);
+  if (res.status !== 200) throw new OpenAiHttpError(res.status);
+  if (streamError) throw new Error(streamError);
+  return full || completedText;
 }

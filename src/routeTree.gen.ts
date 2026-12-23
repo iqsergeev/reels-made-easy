@@ -24,6 +24,7 @@ import { Route as ShowcaseRouteImport } from './routes/showcase'
 import { Route as DotwellKnownSplatRouteImport } from './routes/[.]well-known/$'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedCabinetRouteImport } from './routes/_authenticated/cabinet'
+import { Route as ApiOkiChatStreamRouteImport } from './routes/api/oki-chat-stream'
 import { Route as ApiOkiSpeechRouteImport } from './routes/api/oki-speech'
 import { Route as ApiOkiSttRouteImport } from './routes/api/oki-stt'
 import { Route as ApiOkiVoiceAnswerRouteImport } from './routes/api/oki-voice-answer'
@@ -144,6 +145,11 @@ const AuthenticatedCabinetRoute = AuthenticatedCabinetRouteImport.update({
   id: '/cabinet',
   path: '/cabinet',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const ApiOkiChatStreamRoute = ApiOkiChatStreamRouteImport.update({
+  id: '/api/oki-chat-stream',
+  path: '/api/oki-chat-stream',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiOkiSpeechRoute = ApiOkiSpeechRouteImport.update({
   id: '/api/oki-speech',
@@ -403,6 +409,7 @@ export interface FileRoutesByFullPath {
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/cabinet': typeof AuthenticatedCabinetRoute
+  '/api/oki-chat-stream': typeof ApiOkiChatStreamRoute
   '/api/oki-speech': typeof ApiOkiSpeechRoute
   '/api/oki-stt': typeof ApiOkiSttRoute
   '/api/oki-voice-answer': typeof ApiOkiVoiceAnswerRoute
@@ -465,6 +472,7 @@ export interface FileRoutesByTo {
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/cabinet': typeof AuthenticatedCabinetRoute
+  '/api/oki-chat-stream': typeof ApiOkiChatStreamRoute
   '/api/oki-speech': typeof ApiOkiSpeechRoute
   '/api/oki-stt': typeof ApiOkiSttRoute
   '/api/oki-voice-answer': typeof ApiOkiVoiceAnswerRoute
@@ -529,6 +537,7 @@ export interface FileRoutesById {
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/cabinet': typeof AuthenticatedCabinetRoute
+  '/api/oki-chat-stream': typeof ApiOkiChatStreamRoute
   '/api/oki-speech': typeof ApiOkiSpeechRoute
   '/api/oki-stt': typeof ApiOkiSttRoute
   '/api/oki-voice-answer': typeof ApiOkiVoiceAnswerRoute
@@ -593,6 +602,7 @@ export interface FileRouteTypes {
     | '/.well-known/$'
     | '/admin'
     | '/cabinet'
+    | '/api/oki-chat-stream'
     | '/api/oki-speech'
     | '/api/oki-stt'
     | '/api/oki-voice-answer'
@@ -655,6 +665,7 @@ export interface FileRouteTypes {
     | '/.well-known/$'
     | '/admin'
     | '/cabinet'
+    | '/api/oki-chat-stream'
     | '/api/oki-speech'
     | '/api/oki-stt'
     | '/api/oki-voice-answer'
@@ -718,6 +729,7 @@ export interface FileRouteTypes {
     | '/.well-known/$'
     | '/_authenticated/admin'
     | '/_authenticated/cabinet'
+    | '/api/oki-chat-stream'
     | '/api/oki-speech'
     | '/api/oki-stt'
     | '/api/oki-voice-answer'
@@ -780,6 +792,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   ShowcaseRoute: typeof ShowcaseRoute
   DotwellKnownSplatRoute: typeof DotwellKnownSplatRoute
+  ApiOkiChatStreamRoute: typeof ApiOkiChatStreamRoute
   ApiOkiSpeechRoute: typeof ApiOkiSpeechRoute
   ApiOkiSttRoute: typeof ApiOkiSttRoute
   ApiOkiVoiceAnswerRoute: typeof ApiOkiVoiceAnswerRoute
@@ -934,6 +947,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/cabinet'
       preLoaderRoute: typeof AuthenticatedCabinetRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/oki-chat-stream': {
+      id: '/api/oki-chat-stream'
+      path: '/api/oki-chat-stream'
+      fullPath: '/api/oki-chat-stream'
+      preLoaderRoute: typeof ApiOkiChatStreamRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/oki-speech': {
       id: '/api/oki-speech'
@@ -1287,6 +1307,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   ShowcaseRoute: ShowcaseRoute,
   DotwellKnownSplatRoute: DotwellKnownSplatRoute,
+  ApiOkiChatStreamRoute: ApiOkiChatStreamRoute,
   ApiOkiSpeechRoute: ApiOkiSpeechRoute,
   ApiOkiSttRoute: ApiOkiSttRoute,
   ApiOkiVoiceAnswerRoute: ApiOkiVoiceAnswerRoute,
@@ -1340,13 +1361,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

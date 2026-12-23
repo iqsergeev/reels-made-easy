@@ -13,7 +13,8 @@ import {
 } from "./cabinet-help";
 import { resolveGatewayCall, type GatewayCall } from "./ai-models";
 import { parseOkiNextMarkup, stripOkiNextMarkup } from "./oki-next-steps";
-import { callAiModelText } from "./ai-model-call.server";
+import { callAiModelText, callAiModelTextStream } from "./ai-model-call.server";
+import { createHelpJsonAnswerStreamer } from "./oki-stream-json";
 export { stripJsonFence } from "./ai-model-call.server";
 
 const MODEL = "openai/gpt-6-astra";
@@ -47,13 +48,14 @@ async function askJson(
   images?: string[],
   signal?: AbortSignal,
   long = false,
+  stream?: { onAnswerDelta: (delta: string, full: string) => void; forceHelp?: boolean },
 ): Promise<{
   intent: HelpIntent;
   day: string | null;
   period: "today" | "tomorrow" | "week" | null;
   answer: string | null;
 }> {
-  const text = await callAiModelText({
+  const common = {
     call,
     instructions,
     input,
@@ -61,7 +63,6 @@ async function askJson(
     ...(signal ? { signal } : {}),
     json: { name: "cabinet_help", schema: HELP_JSON_SCHEMA },
     maxOutputTokens: long ? OKI_CHAT_LONG_MAX_OUTPUT_TOKENS : OKI_CHAT_MAX_OUTPUT_TOKENS,
-    ...(long ? { timeoutMs: OKI_CHAT_LONG_TIMEOUT_MS } : {}),
     userId,
     kind: "chat-help",
     preferOpenAi: true,
@@ -69,7 +70,23 @@ async function askJson(
     // checkOkiAccess, кредиты и лимит демо-вопросов в cabinet-help.functions.ts - второй гейт
     // по платной подписке здесь отказывал любому демо-сообщению (в т.ч. «Видео с подложкой»).
     requirePaid: false,
-  });
+  };
+  const text = stream
+    ? await (() => {
+        const extractor = createHelpJsonAnswerStreamer({ forceHelp: stream.forceHelp });
+        return callAiModelTextStream({
+          ...common,
+          timeoutMs: 90_000,
+          onDelta: (chunk) => {
+            const delta = extractor.push(chunk);
+            if (delta) stream.onAnswerDelta(delta, extractor.visibleText());
+          },
+        });
+      })()
+    : await callAiModelText({
+        ...common,
+        ...(long ? { timeoutMs: OKI_CHAT_LONG_TIMEOUT_MS } : {}),
+      });
   const parsed = JSON.parse(text) as {
     intent?: HelpIntent;
     day?: string | null;
@@ -111,6 +128,7 @@ export async function classifyHelp(
   extraRule?: string | null,
   signal?: AbortSignal,
   long = false,
+  stream?: { onAnswerDelta: (delta: string, full: string) => void; forceHelp?: boolean },
 ): Promise<{
   intent: HelpIntent;
   day: string | null;
@@ -149,7 +167,7 @@ export async function classifyHelp(
     HUMANIZER_SYSTEM_PROMPT_RU,
     buildOkiHumanWritingPrompt({ lang }),
   ].join("\n");
-  return askJson(instructions, question, resolveGatewayCall(modelChoice, question), userId, images, signal, long);
+  return askJson(instructions, question, resolveGatewayCall(modelChoice, question), userId, images, signal, long, stream);
 }
 
 export function resolveDay(
