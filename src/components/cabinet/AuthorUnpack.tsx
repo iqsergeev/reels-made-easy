@@ -538,7 +538,7 @@ export function AuthorUnpack({
       <OkiVoiceBar />
       <div
         className={cn(
-          "min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pt-8 sm:px-6",
+          "min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pt-8 sm:px-6 max-lg:pt-[calc(env(safe-area-inset-top,0px)+5.5rem)]",
           interviewing ? "pb-4" : "pb-[max(1rem,env(safe-area-inset-bottom))]",
         )}
       >

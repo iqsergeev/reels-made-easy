@@ -998,6 +998,17 @@ html[data-oki-voice-open="true"] [data-testid="cabinet-main"] *::after {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
+  /* Плавающая шапка разделов (не чат OKI): без полосы, прозрачная, лента прокручивается под кнопками. */
+  [data-testid="cabinet-mobile-header"]:not([data-oki-chat="true"]) {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    pointer-events: none;
+  }
+  html[data-app-update="1"] [data-testid="cabinet-mobile-header"]:not([data-oki-chat="true"]) {
+    top: 2.75rem;
+  }
   [data-testid="cabinet-mobile-header"][data-oki-chat="true"] {
     position: absolute;
     top: 0;

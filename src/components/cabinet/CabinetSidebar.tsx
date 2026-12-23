@@ -459,7 +459,9 @@ export function CabinetSidebar({
           "z-40 flex items-center gap-2 bg-transparent px-3 lg:hidden",
           okiChatHeader
             ? "pointer-events-none absolute left-0 top-0 border-b-0 pt-[calc(env(safe-area-inset-top)+0.5rem)]"
-            : "sticky top-0 min-h-14 shrink-0 border-b-0 pt-[env(safe-area-inset-top)]",
+            : // Остальные разделы на телефоне: кнопки ≡ и «Автопилот» плавают поверх ленты без полосы-подложки,
+              // контент при прокрутке уходит под них, а не обрезается нижней границей шапки.
+              "pointer-events-none absolute inset-x-0 top-0 min-h-14 border-b-0 pt-[env(safe-area-inset-top)]",
         )}
       >
         <button
@@ -488,7 +490,7 @@ export function CabinetSidebar({
         </button>
         {okiChatHeader ? null : (
           <>
-            {headerAccount ? <div className="ml-auto flex shrink-0 items-center" data-testid="header-account">{headerAccount}</div> : null}
+            {headerAccount ? <div className="pointer-events-auto ml-auto flex shrink-0 items-center" data-testid="header-account">{headerAccount}</div> : null}
           </>
         )}
       </div>
