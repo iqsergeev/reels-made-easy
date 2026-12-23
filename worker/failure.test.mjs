@@ -46,6 +46,29 @@ describe("renderEachSkippingBroken (битое видео не роняет па
     expect(log[0]).toMatch(/Reel 2 skipped/);
   });
 
+  it("renders concurrently up to concurrency limit and preserves output/skipped order", async () => {
+    let active = 0;
+    let peak = 0;
+    const delays = [40, 10, 30, 5];
+    const { outputs, skipped } = await renderEachSkippingBroken(
+      ["a", "bad", "c", "d"],
+      async (item, i) => {
+        active += 1;
+        peak = Math.max(peak, active);
+        await new Promise((r) => setTimeout(r, delays[i]));
+        active -= 1;
+        if (item === "bad") throw new Error("corrupt frame");
+        return { sequence: i + 1, object_path: `p/reel-${i + 1}.mp4`, hook_text: item };
+      },
+      seq,
+      () => {},
+      { concurrency: 2 },
+    );
+    expect(peak).toBe(2);
+    expect(outputs.map((o) => o.sequence)).toEqual([1, 3, 4]);
+    expect(skipped.map((s) => s.sequence)).toEqual([2]);
+  });
+
   it("fails the batch when nothing rendered", async () => {
     await expect(
       renderEachSkippingBroken(["bad"], async () => { throw new Error("broken"); }, seq, () => {}),
