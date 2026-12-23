@@ -231,4 +231,52 @@ describe("Яппинг: запись видео в телесуфлёре", () =
     expect(mock.mic.stop).toHaveBeenCalledOnce();
     expect(save).not.toHaveBeenCalled();
   });
+
+  it("supports switching between vertical 9:16 and horizontal 16:9 for camera, preview, and saving", async () => {
+    const mock = setup();
+    save.mockResolvedValue({ id: "landscape-id" });
+    render(<YappingRecorder script={script} lang="ru" />);
+
+    const verticalBtn = screen.getByTestId("yapping-aspect-9-16");
+    const horizontalBtn = screen.getByTestId("yapping-aspect-16-9");
+    const viewport = screen.getByTestId("speech-viewport");
+
+    expect(verticalBtn).toHaveAttribute("aria-checked", "true");
+    expect(horizontalBtn).toHaveAttribute("aria-checked", "false");
+    expect(viewport).toHaveAttribute("data-aspect", "9:16");
+    expect(viewport.className).toContain("overscroll-none");
+    expect(viewport.className).toContain("touch-none");
+
+    fireEvent.click(horizontalBtn);
+    expect(horizontalBtn).toHaveAttribute("aria-checked", "true");
+    expect(verticalBtn).toHaveAttribute("aria-checked", "false");
+    expect(viewport).toHaveAttribute("data-aspect", "16:9");
+    expect(viewport.className).toContain("aspect-video");
+    expect(viewport.className).toContain("overscroll-none");
+
+    fireEvent.click(screen.getByRole("button", { name: "Начать запись" }));
+    await screen.findByLabelText("Предпросмотр с фронтальной камеры");
+    await act(async () => Recorder.latest.confirmStart());
+
+    expect(mock.getUserMedia).toHaveBeenCalledWith(
+      expect.objectContaining({
+        video: expect.objectContaining({
+          facingMode: { ideal: "user" },
+          aspectRatio: { ideal: 16 / 9 },
+          width: { ideal: 1920 },
+          height: { ideal: 1080 },
+        }),
+      }),
+    );
+    expect(verticalBtn).toBeDisabled();
+    expect(horizontalBtn).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Остановить и сохранить" }));
+    expect(await screen.findByText("Видео сохранено в «Мой контент»")).toBeInTheDocument();
+    expect(save).toHaveBeenCalledWith(expect.any(Blob), { aspect: "16:9" });
+
+    const preview = screen.getByTestId("yapping-recorded-preview");
+    expect(preview).toHaveAttribute("data-aspect", "16:9");
+    expect(preview.className).toContain("aspect-video");
+  });
 });

@@ -50,6 +50,7 @@ export type StitchTranscribeResult =
       draftId: string;
       stitchedVideoUrl: string;
       durationSec: number;
+      aspect: string;
       segments: SubtitleSegment[];
       noSpeech: boolean;
     }
@@ -77,14 +78,27 @@ async function probeVideo(filePath: string): Promise<VideoProbe> {
       30_000,
     );
     const parsed = JSON.parse(stdout) as {
-      streams?: Array<{ codec_type?: string; width?: number; height?: number; duration?: string }>;
+      streams?: Array<{
+        codec_type?: string;
+        width?: number;
+        height?: number;
+        duration?: string;
+        tags?: { rotate?: string };
+        side_data_list?: Array<{ rotation?: number }>;
+      }>;
       format?: { duration?: string };
     };
     const streams = parsed.streams ?? [];
     const videoStream = streams.find((s) => s.codec_type === "video");
     const hasAudio = streams.some((s) => s.codec_type === "audio");
-    const rawW = Number(videoStream?.width ?? 1080);
-    const rawH = Number(videoStream?.height ?? 1920);
+    const tagRot = Number(videoStream?.tags?.rotate ?? 0);
+    const sideRot = Number(videoStream?.side_data_list?.find((d) => typeof d.rotation === "number")?.rotation ?? 0);
+    const rotDeg = Math.abs(Math.round(sideRot || tagRot)) % 360;
+    const swapped = rotDeg === 90 || rotDeg === 270;
+    const codedW = Number(videoStream?.width ?? 1080);
+    const codedH = Number(videoStream?.height ?? 1920);
+    const rawW = swapped ? codedH : codedW;
+    const rawH = swapped ? codedW : codedH;
     const width = Math.max(320, rawW - (rawW % 2));
     const height = Math.max(320, rawH - (rawH % 2));
     const dur = Number(parsed.format?.duration ?? videoStream?.duration ?? 0);
@@ -466,6 +480,7 @@ export async function stitchAndTranscribeVideos(input: {
       draftId,
       stitchedVideoUrl: signedDraft.signedUrl,
       durationSec: stitchedProbe.durationSec,
+      aspect: aspectFromSize(stitchedProbe.width, stitchedProbe.height),
       segments,
       noSpeech,
     };

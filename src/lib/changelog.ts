@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.597",
+    date: "2026-12-23",
+    bullets: {
+      ru: [
+        "В «Яппинге» теперь можно выбирать формат записи - вертикальный 9:16 или горизонтальный 16:9: камера, телесуфлёр, предпросмотр и субтитры подстраиваются под выбранную ориентацию",
+      ],
+      en: [
+        "Yapping now supports both vertical 9:16 and horizontal 16:9 recording: the camera, teleprompter, preview, and subtitles adapt to the chosen orientation",
+      ],
+    },
+  },
+  {
     version: "1.596",
     date: "2026-12-23",
     bullets: {

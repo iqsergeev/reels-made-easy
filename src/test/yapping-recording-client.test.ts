@@ -59,4 +59,10 @@ describe("save to My Content", () => {
     expect(readYappingPreview(saved.id)?.poster).toBe(jpeg);
     expect(readYappingPreview(saved.id)?.videoUrl).toMatch(/^blob:/);
   });
+  it("forwards selected 16:9 aspect ratio when finalizing the upload", async () => {
+    await expect(saveYappingRecording(file(), { aspect: "16:9" })).resolves.toEqual({ id: expect.any(String) });
+    expect(stubs.finish).toHaveBeenCalledWith({
+      data: { id: expect.any(String), aspect: "16:9" },
+    });
+  });
 });

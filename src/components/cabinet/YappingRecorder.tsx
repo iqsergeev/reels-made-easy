@@ -2,6 +2,11 @@ import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Download, Video, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  DEFAULT_YAPPING_ASPECT,
+  YAPPING_ASPECT_RATIOS,
+  type YappingAspectRatio,
+} from "@/lib/yapping-recording";
 import { saveYappingRecording, YAPPING_RECORDING_MAX_BYTES } from "@/lib/yapping-recording-client";
 import { useYappingRecorder, YAPPING_RECORDING_MAX_SECONDS } from "@/lib/use-yapping-recorder";
 import SpeechReader from "./SpeechReader";
@@ -32,6 +37,9 @@ const copy = {
     repeat: "Записать ещё",
     open: "Открыть «Мой контент»",
     discard: "Отбросить дубль",
+    formatLabel: "Формат видео",
+    formatVertical: "Вертикально 9:16",
+    formatHorizontal: "Горизонтально 16:9",
   },
   en: {
     start: "Start recording",
@@ -58,6 +66,9 @@ const copy = {
     repeat: "Record again",
     open: "Open My Content",
     discard: "Discard take",
+    formatLabel: "Video format",
+    formatVertical: "Vertical 9:16",
+    formatHorizontal: "Horizontal 16:9",
   },
 } as const;
 
@@ -65,6 +76,8 @@ type SaveState = "ready" | "saving" | "saved" | "error";
 export function YappingRecorder({
   script,
   lang,
+  aspect: controlledAspect,
+  onAspectChange,
   onBusyChange,
   disabled = false,
   onOpenContent,
@@ -73,21 +86,33 @@ export function YappingRecorder({
   beforeSettings?: ReactNode;
   script: string;
   lang: "ru" | "en";
+  aspect?: YappingAspectRatio;
+  onAspectChange?: (aspect: YappingAspectRatio) => void;
   onBusyChange?: (busy: boolean) => void;
   disabled?: boolean;
   onOpenContent?: (() => void) | undefined;
 }) {
   const t = copy[lang];
+  const [localAspect, setLocalAspect] = useState<YappingAspectRatio>(DEFAULT_YAPPING_ASPECT);
+  const aspect = controlledAspect ?? localAspect;
+  const setAspect = useCallback(
+    (next: YappingAspectRatio) => {
+      if (controlledAspect === undefined) setLocalAspect(next);
+      onAspectChange?.(next);
+    },
+    [controlledAspect, onAspectChange],
+  );
   const [recording, setRecording] = useState<Blob | null>(null);
+  const [recordedAspect, setRecordedAspect] = useState<YappingAspectRatio>(aspect);
   const [saveState, setSaveState] = useState<SaveState>("ready");
   const [url, setUrl] = useState("");
   const saving = useRef(false);
-  const save = useCallback(async (blob: Blob) => {
+  const save = useCallback(async (blob: Blob, targetAspect: YappingAspectRatio) => {
     if (saving.current || blob.size > YAPPING_RECORDING_MAX_BYTES) return;
     saving.current = true;
     setSaveState("saving");
     try {
-      await saveYappingRecording(blob);
+      await saveYappingRecording(blob, { aspect: targetAspect });
       setSaveState("saved");
     } catch {
       setSaveState("error");
@@ -96,10 +121,12 @@ export function YappingRecorder({
     }
   }, []);
   const capture = useYappingRecorder((blob, autoSave) => {
+    const takenAspect = aspect;
+    setRecordedAspect(takenAspect);
     setRecording(blob);
     setSaveState("ready");
-    if (autoSave) void save(blob);
-  });
+    if (autoSave) void save(blob, takenAspect);
+  }, aspect);
   const active = capture.phase === "recording";
   const waiting = capture.phase === "permission" || capture.phase === "starting";
   const finishing = capture.phase === "finishing";
@@ -126,7 +153,22 @@ export function YappingRecorder({
         <p role="status" className="flex items-center gap-2 text-sm font-semibold">
           {saveState === "saved" && <Check className="size-4" aria-hidden="true" />}{status}
         </p>
-        {url && <video src={url} controls playsInline preload="auto" className="mx-auto max-h-[58dvh] w-full max-w-[360px] rounded-2xl bg-[#151515]" aria-label={t.videoLabel} />}
+        {url && (
+          <video
+            src={url}
+            controls
+            playsInline
+            preload="auto"
+            data-testid="yapping-recorded-preview"
+            data-aspect={recordedAspect}
+            className={
+              recordedAspect === "16:9"
+                ? "mx-auto aspect-video max-h-[58dvh] w-full max-w-full rounded-2xl bg-[#151515] object-contain"
+                : "mx-auto max-h-[58dvh] w-full max-w-[360px] rounded-2xl bg-[#151515] object-contain"
+            }
+            aria-label={t.videoLabel}
+          />
+        )}
         <div className="flex flex-wrap items-center gap-2">
           {saveState === "saved" && (
             <Button asChild className="rounded-full">
@@ -138,7 +180,7 @@ export function YappingRecorder({
             </Button>
           )}
           {!oversized && saveState !== "saved" && saveState !== "saving" && (
-            <Button type="button" onClick={() => void save(recording)} className="rounded-full">
+            <Button type="button" onClick={() => void save(recording, recordedAspect)} className="rounded-full">
               {saveState === "error" ? t.retry : t.save}
             </Button>
           )}
@@ -160,7 +202,39 @@ export function YappingRecorder({
   }
 
   const clock = `${Math.floor(capture.seconds / 60)}:${String(capture.seconds % 60).padStart(2, "0")}`;
-  return <SpeechReader script={script} lang={lang} cameraEnabled={false} beforeSettings={beforeSettings} recording={{
+  const formatLocked = active || waiting || finishing;
+  return (
+    <div className="min-w-0 space-y-3">
+      <div
+        role="radiogroup"
+        aria-label={t.formatLabel}
+        data-testid="yapping-aspect-switcher"
+        className="flex flex-wrap items-center gap-1.5"
+      >
+        {YAPPING_ASPECT_RATIOS.map((ratio) => {
+          const selected = aspect === ratio;
+          const label = ratio === "16:9" ? t.formatHorizontal : t.formatVertical;
+          return (
+            <button
+              key={ratio}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              disabled={formatLocked}
+              data-testid={ratio === "16:9" ? "yapping-aspect-16-9" : "yapping-aspect-9-16"}
+              onClick={() => setAspect(ratio)}
+              className={
+                selected
+                  ? "inline-flex h-8 cursor-pointer items-center rounded-full border border-foreground bg-foreground px-3 text-xs font-semibold text-background transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                  : "inline-flex h-8 cursor-pointer items-center rounded-full border border-border bg-[var(--pill)] px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+              }
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+      <SpeechReader script={script} lang={lang} aspect={aspect} cameraEnabled={false} beforeSettings={beforeSettings} recording={{
     active,
     stream: capture.stream,
     controls: (
@@ -181,5 +255,7 @@ export function YappingRecorder({
         {!active && !waiting && !finishing && <p className="text-xs text-muted-foreground">{t.hint}</p>}
       </div>
     ),
-  }} />;
+  }} />
+    </div>
+  );
 }
