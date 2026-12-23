@@ -17,6 +17,38 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.596",
+    date: "2026-12-23",
+    bullets: {
+      ru: [
+        "Перед созданием ролика в чате OKI видно живое вертикальное превью: хук ложится поверх выбранной подложки так же, как в готовом видео, и на телефоне тоже",
+        "«Медиаплан» стал единым: картинки, карусели и видео сразу попадают в общую ленту «Выходы по дням» и в календарь, без отдельного блока снизу",
+        "В телесуфлёре на телефоне больше нет двойной прокрутки: при свайпе и записи двигается только текст",
+      ],
+      en: [
+        "Before creating a reel in OKI chat you see a live vertical preview: the hook sits on top of the chosen backdrop exactly as in the final video, on mobile too",
+        "Mediaplan is now unified: images, carousels and videos go straight into the shared Posts by day feed and the calendar, without a separate block below",
+        "The teleprompter on mobile no longer scrolls twice: swiping and recording move only the text",
+      ],
+    },
+  },
+  {
+    version: "1.595",
+    date: "2026-12-23",
+    bullets: {
+      ru: [
+        "На карточках с ошибкой генерации в «Моём контенте» теперь написана понятная причина",
+        "Создание роликов с подложкой в чате OKI стало проще, а автопилот стабильнее берёт новые подложки и сам ставит их в медиаплан",
+        "Витрины шаблонов на главном экране выровнены по краям чата, а в нижней панели обновлён порядок кнопок",
+      ],
+      en: [
+        "Cards with a generation error in My content now show a clear reason",
+        "Creating backdrop reels in OKI chat is simpler, and autopilot picks up new backdrops more reliably and adds them to the mediaplan itself",
+        "Template showcases on the home screen are aligned with the chat edges, and the bottom bar buttons have a new order",
+      ],
+    },
+  },
+  {
     version: "1.594",
     date: "2026-12-23",
     bullets: {
