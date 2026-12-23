@@ -733,6 +733,7 @@ export async function cabinetStateFor(context: UserScope) {
     let tomorrowReady = 0;
     let tomorrowNeeded = 0;
     let autopilotShortage = 0;
+    let autopilotBackingsCount: number | undefined;
     /** Подложек для автопилота нет, но есть подложки из воронки: они уже собраны, автопилоту нужны новые. */
     let autopilotFunnelOnly = false;
     const { data: autopilotRow, error: autopilotError } = parts.autopilot;
@@ -750,6 +751,7 @@ export async function cabinetStateFor(context: UserScope) {
       ]);
       tomorrowReady = buffer.tomorrowReady;
       tomorrowNeeded = buffer.slotsPerDay;
+      autopilotBackingsCount = library.length;
       autopilotShortage = galleryAutopilot && library.length === 0 ? 1 : 0;
       autopilotFunnelOnly = library.length === 0 && funnelCount > 0;
       if (galleryAutopilot) {
@@ -838,6 +840,7 @@ export async function cabinetStateFor(context: UserScope) {
       tomorrowReady,
       tomorrowNeeded,
       autopilotShortage,
+      autopilotBackingsCount,
       autopilotFunnelOnly,
       /** Самая свежая партия (любой статус). */
       batch: latest ? toBatch(latest) : null,

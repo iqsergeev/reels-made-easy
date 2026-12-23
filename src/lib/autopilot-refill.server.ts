@@ -198,6 +198,13 @@ export async function refillAutopilotUser(userId: string): Promise<AutopilotUser
     leftover = run.leftover;
     paymentRequired = run.paymentRequired;
     error = run.error;
+  } else if (buffer.assemble > 0 && usable.length === 0) {
+    const { notifyAutopilotLowSupply } = await import("./telegram/notify.server");
+    await notifyAutopilotLowSupply(userId, {
+      backingsCount: 0,
+      tomorrowReady: buffer.tomorrowReady,
+      tomorrowNeeded: buffer.slotsPerDay,
+    });
   }
   const placed = await placeAutopilotReadyOutputs(userId);
   // Слоты, которые уже стоят в календаре, но в Zernio не ушли (сбой постановки

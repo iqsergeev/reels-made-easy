@@ -23,7 +23,9 @@ import type { InstagramReelsSetting } from "@/lib/instagram-trial";
 import { PostingSlotsEditor } from "./PostingSlotsEditor";
 import { type AutopilotPanelState } from "./AutopilotPanel";
 import { AutopilotStatusIndicator } from "./AutopilotStatusIndicator";
+import { evaluateAutopilotSupply } from "@/lib/autopilot-supply";
 import { AutopilotDot } from "./AutopilotDot";
+import { AutopilotSupplyBanner } from "./AutopilotSupplyBanner";
 import { ProfileGate } from "./ProfileGate";
 import type { ProfileTarget } from "@/lib/profile-sections";
 import { subscriptionDaysLeft, subscriptionRenewSoon } from "@/lib/subscription";
@@ -87,6 +89,8 @@ export function AutopostCalendar({
   tab: tabProp,
   onTab,
   contentFilter,
+  initialOverlays = false,
+  onOpenOverlays,
   onOpenProduction,
   connected,
   onPublish,
@@ -150,6 +154,10 @@ export function AutopostCalendar({
   onTab?: (tab: LibraryTab) => void;
   /** С какой вкладки «Моего контента» открыть готовый контент. */
   contentFilter?: ContentFilter | undefined;
+  /** Открыть «Мой контент» сразу на вкладке «Подложки». */
+  initialOverlays?: boolean | undefined;
+  /** Перейти к загрузке подложек. */
+  onOpenOverlays?: (() => void) | undefined;
   /** Вкладка «Производство» в «Моём контенте» (бывший «Цех»). */
   onOpenProduction?: (() => void) | undefined;
   connected?: ConnectedNetworks;
@@ -173,6 +181,10 @@ export function AutopostCalendar({
 }) {
   const t = useT();
   const [autopilotNote, setAutopilotNote] = useState(false);
+  const [supplyDismissed, setSupplyDismissed] = useState(false);
+  const [openOverlaysLocal, setOpenOverlaysLocal] = useState(false);
+  const autopilotSupply = autopilot ? evaluateAutopilotSupply(autopilot) : null;
+  const autopilotWarning = Boolean(autopilot && autopilot.enabled && !autopilot.locked && autopilotSupply?.warning);
   const saveCaption = useServerFn(saveCalendarReelCaption);
   const nowMs = now?.getTime() ?? Date.now();
   const today = moscowDateKey(now);
@@ -465,27 +477,40 @@ export function AutopostCalendar({
                 onClick={() => (onOpenAutopilot ? onOpenAutopilot() : setAutopilotNote((v) => !v))}
               >
                 <Zap className="size-4" aria-hidden="true" /> {t.mediaplan.autopilotButton}
-                {autopilot ? <AutopilotDot on={autopilot.enabled && !autopilot.locked} className="ml-0.5" /> : null}
+                {autopilot ? (
+                  <AutopilotDot
+                    on={autopilot.enabled && !autopilot.locked}
+                    warning={autopilotWarning}
+                    className="ml-0.5"
+                  />
+                ) : null}
               </Button>
               {autopilot ? (
                 <span
                   role="status"
                   data-testid="mediaplan-autopilot-status"
                   data-on={autopilot.enabled && !autopilot.locked ? "true" : "false"}
+                  data-warning={autopilotWarning ? "true" : "false"}
                   data-publish={autopilot.publish ? "true" : "false"}
                   className={
                     "inline-flex min-h-9 items-center gap-2 rounded-full border px-3 text-[13px] font-semibold " +
-                    (autopilot.enabled && !autopilot.locked
-                      ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                      : "border-border text-muted-foreground")
+                    (autopilotWarning
+                      ? "border-amber-400/60 bg-amber-400/15 text-amber-700 dark:text-amber-300"
+                      : autopilot.enabled && !autopilot.locked
+                        ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                        : "border-border text-muted-foreground")
                   }
                 >
-                  <AutopilotDot on={autopilot.enabled && !autopilot.locked} />
-                  {autopilot.enabled && !autopilot.locked
-                    ? autopilot.publish
-                      ? t.mediaplan.autopilotStatusPublishing
-                      : t.mediaplan.autopilotStatusOn
-                    : t.mediaplan.autopilotStatusOff}
+                  <AutopilotDot on={autopilot.enabled && !autopilot.locked} warning={autopilotWarning} />
+                  {autopilotWarning
+                    ? autopilotSupply?.missingBackings || autopilotSupply?.lowBackings
+                      ? t.mediaplan.autopilotStatusWarningBackings
+                      : t.mediaplan.autopilotStatusWarningContent
+                    : autopilot.enabled && !autopilot.locked
+                      ? autopilot.publish
+                        ? t.mediaplan.autopilotStatusPublishing
+                        : t.mediaplan.autopilotStatusOn
+                      : t.mediaplan.autopilotStatusOff}
                 </span>
               ) : null}
               <span id="mediaplan-autopilot-hint" className="sr-only">
@@ -521,6 +546,26 @@ export function AutopostCalendar({
 
       {/* Простое «включён/выключен» уже видно на лампочке у кнопки «Автопилот» (1.468) - строку ниже
           показываем только с подробностями: закрыт, ждёт подписку или запас роликов на завтра. */}
+      {tab === "calendar" && autopilot && autopilotWarning && autopilotSupply && !supplyDismissed && (
+        <AutopilotSupplyBanner
+          className="mt-4"
+          supply={autopilotSupply}
+          funnelOnly={autopilot.funnelOnly}
+          tomorrowReady={autopilot.tomorrowReady}
+          tomorrowNeeded={autopilot.tomorrowNeeded}
+          onAddBackings={() => {
+            if (onOpenOverlays) {
+              onOpenOverlays();
+              return;
+            }
+            setOpenOverlaysLocal(true);
+            pickTab("ready");
+          }}
+          onOpenChat={onOpenChat}
+          onDismiss={() => setSupplyDismissed(true)}
+        />
+      )}
+
       {tab === "calendar" &&
         autopilot &&
         (autopilot.locked || (autopilot.enabled && (autopilot.waitingForPlan || autopilot.tomorrowNeeded > 0))) && (
@@ -564,6 +609,7 @@ export function AutopostCalendar({
           onOpenChat={onOpenChat}
           onOpenMediaplan={() => pickTab("calendar")}
           initialFilter={contentFilter}
+          initialOverlays={Boolean(initialOverlays || openOverlaysLocal)}
           onOpenProduction={onOpenProduction}
           onDeleteReel={onDeleteReel}
           admin={admin}

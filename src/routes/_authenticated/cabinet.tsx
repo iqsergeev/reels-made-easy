@@ -139,6 +139,8 @@ import { BatchQueued } from "@/components/cabinet/BatchQueued";
 import { MagicStep } from "@/components/cabinet/MagicStep";
 import { StudioTypeTabs } from "@/components/cabinet/StudioTypeTabs";
 import { AutopilotHeaderToggle } from "@/components/cabinet/AutopilotHeaderToggle";
+import { AutopilotSupplyBanner } from "@/components/cabinet/AutopilotSupplyBanner";
+import { evaluateAutopilotSupply } from "@/lib/autopilot-supply";
 import { SharedBackings, useBackingLibrary } from "@/components/cabinet/SharedBackings";
 import { ReachBuildProgress } from "@/components/cabinet/ReachBuildProgress";
 import { nextReachWaveTotal } from "@/lib/reach-build";
@@ -380,6 +382,9 @@ function CabinetPage() {
   const [tomorrowReady, setTomorrowReady] = useState(0);
   const [tomorrowNeeded, setTomorrowNeeded] = useState(0);
   const [autopilotShortage, setAutopilotShortage] = useState(false);
+  const [autopilotBackingsCount, setAutopilotBackingsCount] = useState<number | undefined>(undefined);
+  const [autopilotBannerDismissed, setAutopilotBannerDismissed] = useState(false);
+  const [myContentOverlays, setMyContentOverlays] = useState(false);
   /** Подложки есть только из воронки: автопилот их не берёт, ему нужны новые. */
   const [autopilotFunnelOnly, setAutopilotFunnelOnly] = useState(false);
   const [autopilotBusy, setAutopilotBusy] = useState(false);
@@ -835,6 +840,7 @@ function CabinetPage() {
         tomorrowReady,
         tomorrowNeeded,
         shortage: autopilotShortage,
+        backingsCount: autopilotBackingsCount,
         funnelOnly: autopilotFunnelOnly,
         // Демо израсходовано: автопилот включён, но собирать не будет, пока нет подписки.
         waitingForPlan: paymentRequired && plan !== "active",
@@ -1795,6 +1801,7 @@ function CabinetPage() {
         setTomorrowReady(st.tomorrowReady ?? 0);
         setTomorrowNeeded(st.tomorrowNeeded ?? 0);
         setAutopilotShortage((st.autopilotShortage ?? 0) > 0);
+        setAutopilotBackingsCount(typeof st.autopilotBackingsCount === "number" ? st.autopilotBackingsCount : undefined);
         setAutopilotFunnelOnly(Boolean(st.autopilotFunnelOnly));
         setAutopilotPending(Boolean(st.autopilotPending));
         setLoadError(false);
@@ -2356,6 +2363,18 @@ function CabinetPage() {
 
   /** Статус в меню рядом с профилем: то же состояние автопилота, что и в «Медиаплане» (не пункт меню). */
   const menuAutopilotOn = Boolean(autopilotPanel?.enabled && !autopilotPanel?.locked);
+  const autopilotSupply = autopilotPanel ? evaluateAutopilotSupply(autopilotPanel) : null;
+  const menuAutopilotWarning = Boolean(menuAutopilotOn && autopilotSupply?.warning);
+  const menuAutopilotWarningLabel =
+    autopilotSupply?.missingBackings || autopilotSupply?.lowBackings
+      ? t.subStatus.autopilotWarningBackings
+      : t.subStatus.autopilotWarningContent;
+  const openOverlaysFromAutopilot = () => {
+    setMyContentOverlays(true);
+    setLibraryTab("ready");
+    go("calendar", "ready");
+    window.scrollTo({ top: 0 });
+  };
   const openMediaplanFromMenu = () => {
     setLibraryTab("calendar");
     go("calendar", "calendar");
@@ -3175,6 +3194,8 @@ function CabinetPage() {
                                 tier={effectiveSubscriptionTier}
                                 expiresAt={subscriptionExpiresAt}
                                 autopilotOn={menuAutopilotOn}
+                                autopilotWarning={menuAutopilotWarning}
+                                autopilotWarningLabel={menuAutopilotWarningLabel}
                                 onSubscribe={openSubscription}
                                 onOpenAutopilot={openMediaplanFromMenu}
                               />
@@ -3233,6 +3254,19 @@ function CabinetPage() {
                           ready
                           className="mx-auto w-full max-w-[640px] shrink-0 pb-1 pl-[3.75rem] pr-3 pt-[calc(env(safe-area-inset-top,0px)+0.5rem)] lg:px-4 lg:pt-1.5"
                         />
+                      )}
+                      {loaded && screen === "chat" && autopilotPanel && autopilotSupply?.warning && !autopilotBannerDismissed && (
+                        <div className="mx-auto w-full max-w-[640px] shrink-0 px-3 pb-1.5 lg:px-4">
+                          <AutopilotSupplyBanner
+                            compact
+                            supply={autopilotSupply}
+                            funnelOnly={autopilotPanel.funnelOnly}
+                            tomorrowReady={autopilotPanel.tomorrowReady}
+                            tomorrowNeeded={autopilotPanel.tomorrowNeeded}
+                            onAddBackings={openOverlaysFromAutopilot}
+                            onDismiss={() => setAutopilotBannerDismissed(true)}
+                          />
+                        </div>
                       )}
                       {connectPick && (
                         <Suspense fallback={null}><ConnectAccountPicker
@@ -3884,6 +3918,8 @@ function CabinetPage() {
                             facebook: facebook ? { username: facebook.pageName } : null,
                           }}
                           music={musicApi}
+                          initialOverlays={myContentOverlays}
+                          onOpenOverlays={openOverlaysFromAutopilot}
                           {...(autopilotPanel
                             ? {
                                 autopilot: {
@@ -4108,10 +4144,12 @@ function CabinetPage() {
                         }}
                         onToggle={(enabled: boolean) => void changeAutopilot(enabled, true)}
                         onUploadMore={() => {
-                          changeStudioKind(DEFAULT_STUDIO_KIND);
-                          setProductionView("backing");
-                          openSection("start");
                           setAutopilotSheet(false);
+                          openOverlaysFromAutopilot();
+                        }}
+                        onOpenChat={() => {
+                          setAutopilotSheet(false);
+                          go("chat");
                         }}
                         onOpenPlan={openSubscription}
                         onTogglePublish={changeAutopilotPublish}
