@@ -20,6 +20,7 @@ import {
 } from "@/lib/yaping-daily.functions";
 import { PlanLimitCard } from "./PlanLimitCard";
 import { YapingDailyPlan } from "./YapingDailyPlan";
+import { DEFAULT_YAPPING_ASPECT, type YappingAspectRatio } from "@/lib/yapping-recording";
 import { YappingRecorder } from "./YappingRecorder";
 
 /** Последний сценарий живёт только в памяти вкладки: если экран пересоберётся, суфлёр откроется снова. */
@@ -137,6 +138,7 @@ export function Yaping({
   const setMessage = (text: string, action: ErrorBanner["action"] = null, retryable = false) =>
     setError(text ? { text, action, retryable } : null);
   const [recordingBusy, setRecordingBusy] = useState(false);
+  const [aspect, setAspect] = useState<YappingAspectRatio>(DEFAULT_YAPPING_ASPECT);
 
   useEffect(() => {
     if (initialDailyPlan || initialScript) return;
@@ -296,7 +298,7 @@ export function Yaping({
             <p className="font-semibold">{t.ready}</p>
             <span className="rounded-full border border-border bg-card px-3 py-1 text-xs text-muted-foreground tabular-nums">≈ {speechSeconds(script.text)} {t.seconds}</span>
           </div>
-          <YappingRecorder key={script.id} script={script.text} lang={lang} disabled={pending} onBusyChange={setRecordingBusy} onOpenContent={onOpenContent} />
+          <YappingRecorder key={script.id} script={script.text} lang={lang} aspect={aspect} onAspectChange={setAspect} disabled={pending} onBusyChange={setRecordingBusy} onOpenContent={onOpenContent} />
           <details className="rounded-2xl border border-border bg-card">
             <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">
               <FileText className="mr-2 inline size-4" aria-hidden="true" />{t.allText}

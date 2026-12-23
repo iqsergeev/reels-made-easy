@@ -65,6 +65,7 @@ export function VideoStitchSubtitlesModal({
 
   const [draftId, setDraftId] = useState<string | null>(null);
   const [stitchedVideoUrl, setStitchedVideoUrl] = useState<string | null>(null);
+  const [stitchedAspect, setStitchedAspect] = useState<string>("9:16");
   const [durationSec, setDurationSec] = useState(0);
   const [segments, setSegments] = useState<SubtitleSegment[]>([]);
   const [noSpeech, setNoSpeech] = useState(false);
@@ -88,7 +89,11 @@ export function VideoStitchSubtitlesModal({
     rafRef.current = requestAnimationFrame(tick);
   };
   useEffect(() => stopRaf, []);
-  const liveCue = useMemo(() => findActiveSubtitleCue(segments, currentTime, styleId), [segments, currentTime, styleId]);
+  const isLandscapePreview = stitchedAspect === "16:9";
+  const liveCue = useMemo(
+    () => findActiveSubtitleCue(segments, currentTime, styleId, { isLandscape: isLandscapePreview }),
+    [segments, currentTime, styleId, isLandscapePreview],
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -98,6 +103,7 @@ export function VideoStitchSubtitlesModal({
     setError(null);
     setDraftId(null);
     setStitchedVideoUrl(null);
+    setStitchedAspect("9:16");
     setDurationSec(0);
     setSegments([]);
     setNoSpeech(false);
@@ -149,6 +155,7 @@ export function VideoStitchSubtitlesModal({
       }
       setDraftId(res.draftId);
       setStitchedVideoUrl(res.stitchedVideoUrl);
+      setStitchedAspect(res.aspect || selectedVideos[0]?.aspect || "9:16");
       setDurationSec(res.durationSec);
       setSegments(res.segments);
       setNoSpeech(res.noSpeech);
@@ -356,7 +363,7 @@ export function VideoStitchSubtitlesModal({
                             <img
                               src={v.posterUrl}
                               alt=""
-                              className="size-full object-cover"
+                              className={v.aspect === "16:9" ? "size-full object-contain" : "size-full object-cover"}
                             />
                           ) : v.url ? (
                             <video
@@ -364,7 +371,7 @@ export function VideoStitchSubtitlesModal({
                               muted
                               playsInline
                               preload="metadata"
-                              className="size-full object-cover"
+                              className={v.aspect === "16:9" ? "size-full object-contain" : "size-full object-cover"}
                             />
                           ) : (
                             <div className="flex size-full items-center justify-center text-muted-foreground">
@@ -394,7 +401,13 @@ export function VideoStitchSubtitlesModal({
               )}
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-[240px_1fr]">
+            <div
+              className={
+                isLandscapePreview
+                  ? "grid grid-cols-1 gap-5 md:grid-cols-[320px_1fr]"
+                  : "grid grid-cols-1 gap-5 md:grid-cols-[240px_1fr]"
+              }
+            >
               {/* Левая колонка - превью и название */}
               <div className="space-y-3">
                 <div className="relative overflow-hidden rounded-2xl border border-border bg-black">
@@ -413,13 +426,18 @@ export function VideoStitchSubtitlesModal({
                         syncTime();
                       }}
                       onEnded={stopRaf}
-                      className="aspect-[9/16] w-full object-contain"
+                      className={isLandscapePreview ? "aspect-video w-full object-contain" : "aspect-[9/16] w-full object-contain"}
+                      data-aspect={stitchedAspect}
                       data-testid="video-stitch-preview"
                     />
                   ) : null}
                   {includeSubtitles && liveCue ? (
                     <div
-                      className="pointer-events-none absolute inset-x-3 bottom-[18%] flex justify-center text-center"
+                      className={
+                        isLandscapePreview
+                          ? "pointer-events-none absolute inset-x-3 bottom-[10%] flex justify-center text-center"
+                          : "pointer-events-none absolute inset-x-3 bottom-[18%] flex justify-center text-center"
+                      }
                       data-testid="video-stitch-live-subtitles"
                       data-style={styleId}
                     >

@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLockDocumentScroll } from "@/hooks/use-lock-document-scroll";
+import { DEFAULT_YAPPING_ASPECT, type YappingAspectRatio } from "@/lib/yapping-recording";
 import {
   DEFAULT_READING_SPEED,
   activeCueIndex,
@@ -61,11 +62,13 @@ const copy = {
 export default function SpeechReader({
   script,
   lang,
+  aspect = DEFAULT_YAPPING_ASPECT,
   recording,
   beforeSettings,
 }: {
   script: string;
   lang: "ru" | "en";
+  aspect?: YappingAspectRatio;
   cameraEnabled?: boolean;
   recording?: { stream: MediaStream | null; active: boolean; controls: ReactNode };
   /** Блок под кнопками записи, над ползунками (например, выбор первой фразы). Текст суфлёра всегда сверху, у камеры. */
@@ -348,7 +351,13 @@ export default function SpeechReader({
   return (
     <section className="min-w-0 space-y-4" data-testid="speech-reader">
       <div
-        className="relative isolate h-[38svh] min-h-[260px] max-h-[420px] touch-none overscroll-none [overscroll-behavior:none] select-none overflow-hidden rounded-2xl [-webkit-text-size-adjust:100%] [text-size-adjust:100%] border border-white/15 bg-[#151515] text-white sm:h-[44svh] sm:max-h-[460px]"
+        data-testid="speech-viewport"
+        data-aspect={aspect}
+        className={
+          aspect === "16:9"
+            ? "relative isolate aspect-video w-full min-h-[210px] max-h-[420px] touch-none overscroll-none [overscroll-behavior:none] select-none overflow-hidden rounded-2xl [-webkit-text-size-adjust:100%] [text-size-adjust:100%] border border-white/15 bg-[#151515] text-white sm:max-h-[460px]"
+            : "relative isolate h-[38svh] min-h-[260px] max-h-[420px] touch-none overscroll-none [overscroll-behavior:none] select-none overflow-hidden rounded-2xl [-webkit-text-size-adjust:100%] [text-size-adjust:100%] border border-white/15 bg-[#151515] text-white sm:h-[44svh] sm:max-h-[460px]"
+        }
         ref={current}
         tabIndex={-1}
         onPointerDown={handlePointerDown}
@@ -378,7 +387,11 @@ export default function SpeechReader({
 
         {/* Eye-line guide near camera */}
         <div
-          className="pointer-events-none absolute inset-x-2.5 top-[88px] z-10 flex items-center justify-between sm:inset-x-4 sm:top-[108px]"
+          className={
+            aspect === "16:9"
+              ? "pointer-events-none absolute inset-x-2.5 top-[68px] z-10 flex items-center justify-between sm:inset-x-4 sm:top-[88px]"
+              : "pointer-events-none absolute inset-x-2.5 top-[88px] z-10 flex items-center justify-between sm:inset-x-4 sm:top-[108px]"
+          }
           aria-hidden="true"
         >
           <span className="h-5 w-1 rounded-full bg-peach/90" />

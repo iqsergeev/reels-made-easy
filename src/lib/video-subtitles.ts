@@ -187,48 +187,49 @@ type AssStyleConfig = {
   maxChars: number;
 };
 
-function styleConfigFor(styleId: SubtitleStyleId, playResY: number): AssStyleConfig {
-  const scale = playResY / 1920;
+function styleConfigFor(styleId: SubtitleStyleId, playResX: number, playResY: number): AssStyleConfig {
+  const isLandscape = playResX > playResY;
+  const scale = isLandscape ? playResY / 1080 : playResY / 1920;
   const px = (n: number) => Math.max(16, Math.round(n * scale));
 
   switch (styleId) {
     case "pill":
       return {
-        fontSize: px(58),
+        fontSize: px(isLandscape ? 48 : 58),
         bold: -1,
         primary: "&H00D8D8D8",
         outlineColour: "&H78000000",
         backColour: "&H78000000",
         borderStyle: 3,
-        outline: Math.max(8, px(14)),
+        outline: Math.max(8, px(isLandscape ? 12 : 14)),
         shadow: 0,
-        marginV: px(270),
+        marginV: px(isLandscape ? 76 : 270),
         activeOverride: "{\\c&H00FFFFFF&\\b1\\fscx106\\fscy106}",
         inactiveOverride: "{\\c&H00C8C8C8&\\b0\\fscx100\\fscy100}",
         uppercase: false,
-        maxWords: 4,
-        maxChars: 26,
+        maxWords: isLandscape ? 6 : 4,
+        maxChars: isLandscape ? 42 : 26,
       };
     case "bold":
       return {
-        fontSize: px(72),
+        fontSize: px(isLandscape ? 58 : 72),
         bold: -1,
         primary: "&H00E0E0E0",
         outlineColour: "&H00000000",
         backColour: "&H80000000",
         borderStyle: 1,
-        outline: Math.max(3, px(6)),
+        outline: Math.max(3, px(isLandscape ? 5 : 6)),
         shadow: Math.max(1, px(3)),
-        marginV: px(320),
-        activeOverride: "{\\c&H00FFFFFF&\\b1\\fscx110\\fscy110\\bord" + Math.max(4, px(8)) + "}",
-        inactiveOverride: "{\\c&H00B8B8B8&\\b1\\fscx100\\fscy100\\bord" + Math.max(3, px(6)) + "}",
+        marginV: px(isLandscape ? 88 : 320),
+        activeOverride: "{\\c&H00FFFFFF&\\b1\\fscx110\\fscy110\\bord" + Math.max(4, px(isLandscape ? 7 : 8)) + "}",
+        inactiveOverride: "{\\c&H00B8B8B8&\\b1\\fscx100\\fscy100\\bord" + Math.max(3, px(isLandscape ? 5 : 6)) + "}",
         uppercase: true,
-        maxWords: 3,
-        maxChars: 20,
+        maxWords: isLandscape ? 5 : 3,
+        maxChars: isLandscape ? 34 : 20,
       };
     case "minimal":
       return {
-        fontSize: px(48),
+        fontSize: px(isLandscape ? 42 : 48),
         bold: 0,
         primary: "&H00E6E6E6",
         outlineColour: "&H40000000",
@@ -236,17 +237,17 @@ function styleConfigFor(styleId: SubtitleStyleId, playResY: number): AssStyleCon
         borderStyle: 1,
         outline: Math.max(2, px(3)),
         shadow: Math.max(1, px(2)),
-        marginV: px(230),
+        marginV: px(isLandscape ? 64 : 230),
         activeOverride: "{\\c&H00FFFFFF&\\b1}",
         inactiveOverride: "{\\c&H00C0C0C0&\\b0}",
         uppercase: false,
-        maxWords: 5,
-        maxChars: 34,
+        maxWords: isLandscape ? 7 : 5,
+        maxChars: isLandscape ? 48 : 34,
       };
     case "classic":
     default:
       return {
-        fontSize: px(62),
+        fontSize: px(isLandscape ? 52 : 62),
         bold: -1,
         primary: "&H00DCDCDC",
         outlineColour: "&H00000000",
@@ -254,12 +255,12 @@ function styleConfigFor(styleId: SubtitleStyleId, playResY: number): AssStyleCon
         borderStyle: 1,
         outline: Math.max(3, px(5)),
         shadow: Math.max(1, px(2)),
-        marginV: px(270),
+        marginV: px(isLandscape ? 76 : 270),
         activeOverride: "{\\c&H00FFFFFF&\\b1\\fscx108\\fscy108}",
         inactiveOverride: "{\\c&H00CCCCCC&\\b0\\fscx100\\fscy100}",
         uppercase: false,
-        maxWords: 4,
-        maxChars: 28,
+        maxWords: isLandscape ? 6 : 4,
+        maxChars: isLandscape ? 42 : 28,
       };
   }
 }
@@ -275,7 +276,7 @@ export function buildAssSubtitles(
 ): string {
   const playResX = Math.max(320, Math.round(options?.playResX ?? 1080));
   const playResY = Math.max(320, Math.round(options?.playResY ?? 1920));
-  const cfg = styleConfigFor(styleId, playResY);
+  const cfg = styleConfigFor(styleId, playResX, playResY);
   const marginX = Math.max(36, Math.round(playResX * 0.065));
 
   const lines: string[] = [
@@ -341,8 +342,11 @@ export function findActiveSubtitleCue(
   segments: readonly SubtitleSegment[],
   currentTimeSec: number,
   styleId: SubtitleStyleId = DEFAULT_SUBTITLE_STYLE,
+  options?: { isLandscape?: boolean },
 ): ActiveSubtitleCue | null {
-  const cfg = styleConfigFor(styleId, 1920);
+  const cfg = options?.isLandscape
+    ? styleConfigFor(styleId, 1920, 1080)
+    : styleConfigFor(styleId, 1080, 1920);
   const t = Number.isFinite(currentTimeSec) && currentTimeSec > 0 ? currentTimeSec : 0;
   const sorted = [...segments].filter((s) => s.text.trim().length > 0).sort((a, b) => a.startSec - b.startSec);
   let first: ActiveSubtitleCue | null = null;

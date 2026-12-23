@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { POSTER_MAX_BYTES } from "./reel-poster";
-import { YAPPING_RECORDING_MAX_BYTES, YAPPING_RECORDING_MIMES } from "./yapping-recording";
+import { YAPPING_ASPECT_RATIOS, YAPPING_RECORDING_MAX_BYTES, YAPPING_RECORDING_MIMES } from "./yapping-recording";
 
 export const beginYappingRecordingUpload = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -16,9 +16,12 @@ export const beginYappingRecordingUpload = createServerFn({ method: "POST" })
 
 export const finishYappingRecordingUpload = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).strict().parse(input))
+  .inputValidator((input: unknown) => z.object({
+    id: z.string().uuid(),
+    aspect: z.enum(YAPPING_ASPECT_RATIOS).optional(),
+  }).strict().parse(input))
   .handler(async ({ context, data }) =>
-    (await import("./yapping-recording.server")).finalizeYappingRecording(context.userId, data.id));
+    (await import("./yapping-recording.server")).finalizeYappingRecording(context.userId, data.id, undefined, data.aspect));
 
 export const saveYappingRecordingPoster = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

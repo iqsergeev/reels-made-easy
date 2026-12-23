@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import {
   isYappingRecordingPath, looksLikeYappingRecording, validYappingRecordingSize, yappingPosterPath,
   yappingPosterPathFromParams, yappingRecordingMime, yappingRecordingPath, YAPPING_RECORDING_MAX_BYTES,
+  normalizeYappingAspect,
+  yappingVideoConstraints,
 } from "@/lib/yapping-recording";
 import { beginYappingRecording, finalizeYappingRecording, signYappingPosters, signYappingRecordings, type YappingRecordingDeps } from "@/lib/yapping-recording.server";
 
@@ -157,5 +159,35 @@ describe("reservation and finalization", () => {
     ], sign);
     expect(sign).toHaveBeenCalledExactlyOnceWith([poster]);
     expect([...urls]).toEqual([[id, "poster-link"]]);
+  });
+  it("builds ideal camera constraints for 9:16 and 16:9 and persists aspect on finalize", async () => {
+    expect(normalizeYappingAspect("16:9")).toBe("16:9");
+    expect(normalizeYappingAspect("9:16")).toBe("9:16");
+    expect(normalizeYappingAspect("unexpected")).toBe("9:16");
+    expect(yappingVideoConstraints("9:16")).toMatchObject({
+      facingMode: { ideal: "user" },
+      aspectRatio: { ideal: 9 / 16 },
+      width: { ideal: 1080 },
+      height: { ideal: 1920 },
+    });
+    expect(yappingVideoConstraints("16:9")).toMatchObject({
+      facingMode: { ideal: "user" },
+      aspectRatio: { ideal: 16 / 9 },
+      width: { ideal: 1920 },
+      height: { ideal: 1080 },
+    });
+    const setAspect = vi.fn(async () => undefined);
+    const deps: YappingRecordingDeps = {
+      allowed: vi.fn(async () => true),
+      reserve: vi.fn(async () => "upload"),
+      signedUpload: vi.fn(async () => "tok"),
+      load: vi.fn(async () => ({ userId: owner, mime: "video/mp4", byteSize: 32, finalized: false, createdAt: new Date().toISOString() })),
+      objectInfo: vi.fn(async () => ({ size: 32, mime: "video/mp4" })),
+      readHeader: vi.fn(async () => new Uint8Array([0, 0, 0, 20, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d, 0, 0, 0, 0, 0, 0, 0, 0])),
+      commit: vi.fn(async () => "ready"),
+      setAspect,
+    };
+    await expect(finalizeYappingRecording(owner, id, deps, "16:9")).resolves.toEqual({ ok: true, id, state: "ready" });
+    expect(setAspect).toHaveBeenCalledExactlyOnceWith(owner, id, "16:9");
   });
 });
