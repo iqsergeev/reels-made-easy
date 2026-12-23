@@ -20,8 +20,8 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.613",
     date: "2026-12-23",
     bullets: {
-      ru: ["На страницах «Статистика» и «В тренде» больше нет кнопки автопилота в шапке"],
-      en: ["The autopilot button is no longer shown in the header on «Statistics» and «Trends»"],
+      ru: ["Кнопка автопилота в шапке теперь только в «Медиаплане», на остальных страницах её нет"],
+      en: ["The autopilot button in the header is now shown only in «Mediaplan»"],
     },
   },
   {

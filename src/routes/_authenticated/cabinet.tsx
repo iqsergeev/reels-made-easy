@@ -3225,7 +3225,7 @@ function CabinetPage() {
                         }
                       : {
                           headerAccount:
-                            loaded && screen !== "onboard" && screen !== "stats" && screen !== "trends" ? (
+                            loaded && screen !== "onboard" && screen === "calendar" && libraryTab === "calendar" ? (
                               <SubscriptionStatus
                                 compact
                                 active={plan === "active"}
@@ -3260,7 +3260,7 @@ function CabinetPage() {
                     <AppUpdateNotice />
                     {/* Слот панели разговора с OKI: плавает поверх ленты, под шапкой, не сдвигает рабочий чат. */}
                     <div id="oki-voice-bar-slot" data-testid="oki-voice-bar-slot" className="pointer-events-none h-0 overflow-visible" />
-                    {loaded && screen !== "onboard" && screen !== "chat" && screen !== "stats" && screen !== "trends" ? (
+                    {loaded && screen !== "onboard" && screen !== "chat" && screen === "calendar" && libraryTab === "calendar" ? (
                       <div
                         data-testid="cabinet-desktop-header-account"
                         className="pointer-events-none absolute inset-x-0 top-0 z-30 hidden items-center justify-end bg-transparent px-6 pt-4 lg:flex"
