@@ -31,6 +31,7 @@ export type GeneratedItem = {
   aspect: string | null;
   hidden: boolean;
   createdAt: string;
+  error?: string | null;
 };
 
 // «*»: колонки миграции 0085 (task_id, error, finished_at) читаем, если они есть.
@@ -50,6 +51,7 @@ type Row = {
   created_at: string;
   user_id?: string;
   task_id?: string | null;
+  error?: string | null;
 };
 
 function toItem(
@@ -77,6 +79,7 @@ function toItem(
     aspect: r.aspect,
     hidden: r.hidden,
     createdAt: r.created_at,
+    error: r.status === "failed" ? (r.error ?? null) : null,
   };
 }
 
