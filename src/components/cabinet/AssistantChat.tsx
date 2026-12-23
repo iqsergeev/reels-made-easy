@@ -678,6 +678,10 @@ export function AssistantChat({
   const startTitleRef = useRef<HTMLHeadingElement>(null);
   const [showTemplatesScrollHint, setShowTemplatesScrollHint] = useState(false);
   const [showCompactHeader, setShowCompactHeader] = useState(false);
+  // Стартовый экран: верхняя карточка «Чат с OKI» ушла вверх за край ленты - внизу появляется плавающая панель чата.
+  const [startDockBottom, setStartDockBottom] = useState(false);
+  const startDockBottomRef = useRef(false);
+  const startFormHeightRef = useRef<number | null>(null);
   const okiTier = resolveOkiSubscriptionTier({ plan, admin, legacyProductionAccess });
   const openSubscription = () => (onPickSubscription ? onPickSubscription() : onOpenSection?.("subscription"));
   const openLockedSubscriptionInChat = (
@@ -764,6 +768,34 @@ export function AssistantChat({
       }),
     );
   }, []);
+  const updateStartDockBottom = useCallback(() => {
+    const apply = (next: boolean) => {
+      if (next === startDockBottomRef.current) return;
+      startDockBottomRef.current = next;
+      setStartDockBottom(next);
+    };
+    const feed = feedRef.current;
+    const card = composerBoxRef.current;
+    if (!feed || !card) {
+      apply(false);
+      return;
+    }
+    if (!startDockBottomRef.current) {
+      const form = card.querySelector<HTMLElement>("form");
+      const h = form?.getBoundingClientRect().height ?? 0;
+      if (h > 0) startFormHeightRef.current = Math.round(h);
+    }
+    const feedRect = feed.getBoundingClientRect();
+    const cardRect = card.getBoundingClientRect();
+    if (feed.scrollTop <= 0 || feedRect.height <= 0 || cardRect.height <= 0) {
+      apply(false);
+      return;
+    }
+    // Низ карточки относительно верхнего края видимой части ленты.
+    const cardBottom = cardRect.bottom - feedRect.top;
+    // Гистерезис: панель появляется, когда карточка целиком ушла вверх, и прячется, когда она вернулась хотя бы на 28px.
+    apply(startDockBottomRef.current ? cardBottom < 28 : cardBottom <= 0);
+  }, []);
   const scrollToStartTop = () => {
     const el = feedRef.current;
     if (!el) return;
@@ -786,6 +818,7 @@ export function AssistantChat({
     setScrolledUp(el.scrollHeight - el.scrollTop - el.clientHeight > 160);
     updateTemplatesScrollHint();
     updateCompactHeader();
+    updateStartDockBottom();
     // Позиция в диалоге (1.479): запоминаем с небольшой паузой, чтобы не писать хранилище на каждый кадр.
     if (!initialScrollDoneRef.current || turnsRef.current === 0) return;
     window.clearTimeout(saveTimerRef.current);
@@ -2396,7 +2429,12 @@ export function AssistantChat({
     const sync = () => {
       updateTemplatesScrollHint();
       updateCompactHeader();
+      updateStartDockBottom();
     };
+    if (!focusedStart) {
+      startDockBottomRef.current = false;
+      setStartDockBottom(false);
+    }
     sync();
     const raf = window.requestAnimationFrame(sync);
     window.addEventListener("resize", sync);
@@ -2408,7 +2446,7 @@ export function AssistantChat({
       window.removeEventListener("resize", sync);
       ro?.disconnect();
     };
-  }, [focusedStart, booting, updateTemplatesScrollHint, updateCompactHeader]);
+  }, [focusedStart, booting, updateTemplatesScrollHint, updateCompactHeader, updateStartDockBottom]);
 
   const compactHeaderVisible = !booting && (!focusedStart || showCompactHeader);
   const lastTurn = turns[turns.length - 1];
@@ -2508,6 +2546,8 @@ export function AssistantChat({
           empty ? "px-0 pt-0" : "px-4 pt-[calc(env(safe-area-inset-top,0px)+3.75rem)] lg:pt-[3.75rem]",
           // Пустой чат: стартовый блок занимает ровно высоту окна (cqh), приглашения OKI уходят ниже и не сдвигают его.
           empty && "[container-type:size]",
+          // Место под нижнюю плавающую панель чата, чтобы последние шаблоны не прятались под ней.
+          focusedStart && startDockBottom && "pb-[calc(env(safe-area-inset-bottom,0px)+7rem)]",
           // Затухание краёв - отдельными слоями поверх ленты (ниже), а не mask-image на самой ленте:
           // смена mask-image на прокручиваемом блоке посреди инерции в iOS Safari обрывает прокрутку (стопор у шаблонов).
         )}
@@ -2544,8 +2584,10 @@ export function AssistantChat({
                 data-dock="center"
                 className={cn(
                   "w-full max-w-[688px] rounded-[26px] border border-white/[0.18] bg-[rgba(24,24,27,0.96)] p-3 pb-2.5 text-left shadow-[0_12px_30px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.07)] transition-opacity duration-200 motion-reduce:transition-none",
-                  showCompactHeader && "pointer-events-none opacity-0",
+                  // Карточка уезжает вместе с лентой и гаснет, только когда целиком ушла за верхний край (тогда чат уже внизу).
+                  startDockBottom && "pointer-events-none opacity-0",
                 )}
+                data-docked-bottom={startDockBottom ? "true" : undefined}
               >
                 <div data-testid="assistant-start-dock-header" className="mx-0.5 mb-2.5 flex min-w-0 items-center gap-3">
                   <span aria-hidden="true" className="oki-dock-float inline-flex shrink-0 motion-reduce:animate-none">
@@ -2556,7 +2598,16 @@ export function AssistantChat({
                     <span className="truncate text-[13px] text-zinc-400">{lang === "en" ? "describe your task in your own words" : "напиши задачу своими словами"}</span>
                   </span>
                 </div>
-                {composer(true)}
+                {startDockBottom ? (
+                  // Поле ввода переехало в нижнюю панель: держим ту же высоту, чтобы лента не прыгала.
+                  <div
+                    aria-hidden="true"
+                    data-testid="assistant-start-form-placeholder"
+                    style={{ height: startFormHeightRef.current ?? 96 }}
+                  />
+                ) : (
+                  composer(true)
+                )}
               </div>
               <OkiScenarioCards
                 onSelect={startScenarioCard}
@@ -3253,7 +3304,83 @@ export function AssistantChat({
           </div>
         </div>
       </div>
-      {focusedStart && !booting && showTemplatesScrollHint && (
+      {focusedStart && !booting && (
+        <div
+          data-testid="oki-start-bottom-dock"
+          data-visible={startDockBottom ? "true" : "false"}
+          aria-hidden={!startDockBottom}
+          inert={!startDockBottom}
+          className={cn(
+            "pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center px-3 pb-[max(0.625rem,env(safe-area-inset-bottom,0px))] pt-2 transition-[opacity,transform] duration-300 ease-out motion-reduce:transition-none sm:px-6",
+            startDockBottom ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0",
+          )}
+        >
+          <div
+            className={cn(
+              "w-full max-w-[688px] rounded-[26px] border border-white/[0.18] bg-[rgba(24,24,27,0.82)] p-1.5 text-left shadow-[0_12px_30px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.07)] backdrop-blur-xl",
+              startDockBottom && "pointer-events-auto",
+            )}
+          >
+            {startDockBottom ? (
+              <form
+                data-testid="assistant-start-bottom-form"
+                className="chat-capsule relative flex min-h-[44px] min-w-0 flex-wrap items-center gap-1 px-1 py-0.5 text-left"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!composing) send();
+                }}
+              >
+                {attachStrip}
+                <span aria-hidden="true" className="oki-dock-float ml-1 inline-flex shrink-0 motion-reduce:animate-none">
+                  <OkiFace state="idle" size={26} label="OKI" testId="oki-start-bottom-dock-face" />
+                </span>
+                <ChatAttachMenu
+                  labels={A.attach}
+                  chatId={currentChatId}
+                  onInsert={insertLine}
+                  buttonClassName="chat-round-btn !size-9"
+                  testId="assistant-start-plus"
+                />
+                <div className="relative min-w-0 flex-1 self-center">
+                  <textarea
+                    {...textareaProps}
+                    placeholder={lang === "en" ? "Chat with OKI" : "Чат с OKI"}
+                    rows={1}
+                    className={textareaClass}
+                  />
+                </div>
+                <div className="flex shrink-0 items-center gap-0.5">
+                  <ChatMicButton
+                    value={text}
+                    onChange={(v) => setText(v.slice(0, MAX_LEN))}
+                    onInserted={() =>
+                      requestAnimationFrame(() => {
+                        resizeComposerInput(inputRef.current);
+                        inputRef.current?.focus();
+                      })
+                    }
+                    disabled={busy}
+                    locked={plan === "demo" && !canOkiVoice({ active: false, admin })}
+                    lockHint={okiVoiceLockHint(lang === "en" ? "en" : "ru")}
+                    className="chat-icon-btn !bg-transparent !size-9"
+                  />
+                  <button
+                    type="submit"
+                    aria-label={A.send}
+                    title={A.send}
+                    data-testid="assistant-send"
+                    disabled={!hasText || busy || uploadingAttachment || text.length > MAX_LEN}
+                    className="chat-send-grey inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <ArrowUp className="size-[18px]" aria-hidden="true" />
+                  </button>
+                </div>
+              </form>
+            ) : null}
+          </div>
+        </div>
+      )}
+      {focusedStart && !booting && !startDockBottom && showTemplatesScrollHint && (
         <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex items-center justify-center bg-transparent px-4 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] sm:hidden">
           <button
             type="button"

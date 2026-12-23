@@ -892,7 +892,7 @@ export function ProductionHubGalleries({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-[17px] font-bold leading-tight text-foreground lg:text-[20px]">
-                {en ? "Templates: AI video" : "Шаблоны: Видео с нейросетями"}
+                {en ? "AI video" : "Видео с нейросетями"}
               </h3>
               {neuralLocked ? lockBadge("neural") : null}
             </div>
@@ -955,7 +955,7 @@ export function ProductionHubGalleries({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-[17px] font-bold leading-tight text-foreground lg:text-[20px]">
-                {en ? "Templates: Carousels" : "Шаблоны: Карусели"}
+                {en ? "Carousels" : "Карусели"}
               </h3>
               {carouselsLocked ? lockBadge("carousels") : null}
             </div>
@@ -1007,7 +1007,7 @@ export function ProductionHubGalleries({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-[17px] font-bold leading-tight text-foreground lg:text-[20px]">
-                {en ? "Templates: Images" : "Шаблоны: Картинки"}
+                {en ? "Images" : "Картинки"}
               </h3>
               {imagesLocked ? lockBadge("images") : null}
             </div>
