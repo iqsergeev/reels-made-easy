@@ -100,6 +100,19 @@ export function OkiScenarioCards({
                   >
                     Начни с этого
                   </span>
+                ) : card.id === "yapping" ? (
+                  // «Яппинг»: вместо счётчика шагов - пульсирующая красная точка прямого эфира в той же строке (высота строки сохраняется)
+                  <span
+                    className="flex h-[19px] shrink-0 items-center"
+                    data-testid="oki-scenario-card-live"
+                    role="img"
+                    aria-label="Прямой эфир"
+                  >
+                    <span className="relative flex size-2.5" aria-hidden="true">
+                      <span className="absolute inline-flex size-full rounded-full bg-red-500 opacity-75 motion-safe:animate-ping" />
+                      <span className="relative inline-flex size-2.5 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.7)]" />
+                    </span>
+                  </span>
                 ) : (
                   <span
                     className={cn("shrink-0 rounded-full px-2 py-1 text-[11px] font-bold leading-none", light ? "bg-zinc-950 text-white" : "bg-white/[0.14] text-white dark:bg-[var(--pill)]")}
