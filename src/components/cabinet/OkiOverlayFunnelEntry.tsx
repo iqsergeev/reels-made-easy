@@ -272,6 +272,7 @@ export function OkiOverlayFunnelEntry({
     name: o.fileName,
     url: `${OVERLAY_REF_PREFIX}${o.id}`,
     directVideoUrl: o.videoUrl,
+    posterUrl: o.previewUrl,
   }));
 
   if (step === "generate" && podlozhkaVideos.length > 0) {

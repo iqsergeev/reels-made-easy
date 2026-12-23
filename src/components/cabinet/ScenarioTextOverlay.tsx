@@ -7,6 +7,7 @@ import {
 } from "@/lib/scenario-overlay-layout";
 import {
   plateColor,
+  plateTextColor,
   plateX,
   resolveTextStyle,
   textGlow,
@@ -44,10 +45,11 @@ export function ScenarioTextOverlay({
       {placed.blocks.map((block, i) => (
         <div
           key={i}
-          className="absolute box-border font-semibold text-black"
+          className="absolute box-border font-semibold"
           style={{
             top: `${(block.y / FRAME_HEIGHT) * 100}%`,
             left: `${((align === "center" ? plateX(block.w, "center") : block.x) / FRAME_WIDTH) * 100}%`,
+            color: plateTextColor(style.background),
             backgroundColor: plateColor(style.background),
             width: `${(block.w / FRAME_WIDTH) * 100}%`,
             // Высота - не меньше расчётной, но текст не обрезаем (1.305): строки переносятся по словам.

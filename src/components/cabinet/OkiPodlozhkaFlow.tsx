@@ -41,7 +41,7 @@ import type { OverlayUpsellStatus } from "@/lib/overlays.server";
 
 type OpenDraft = (draft: Omit<WorkshopDraftFocus, "accountId">) => void;
 
-export type PodlozhkaVideo = { name: string; url: string | null; directVideoUrl?: string | null | undefined };
+export type PodlozhkaVideo = { name: string; url: string | null; directVideoUrl?: string | null | undefined; posterUrl?: string | null | undefined };
 
 /** Сеть флоу: по умолчанию серверные функции, в тестах и на макете - подмена. */
 export type PodlozhkaApi = {
@@ -1282,7 +1282,11 @@ export function OkiPodlozhkaFlow({
         data-video-name={activeVideo.name}
       >
         <span className="flex aspect-[9/16] w-10 shrink-0 items-center justify-center overflow-hidden rounded-md bg-[#1f1f1f]">
-          <Film className="size-4 text-muted-foreground" aria-hidden="true" />
+          {activeVideo.posterUrl ? (
+            <img src={activeVideo.posterUrl} alt="" className="size-full object-cover" />
+          ) : (
+            <Film className="size-4 text-muted-foreground" aria-hidden="true" />
+          )}
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{activeVideo.name}</span>
@@ -1369,39 +1373,60 @@ export function OkiPodlozhkaFlow({
             </div>
           </div>
 
-          <div className="space-y-1">
-            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-              <span>Текст на видео (200-300 знаков, обрыв на «...» или «:»)</span>
-              <span data-testid="oki-scenario-onscreen-count">{scenarioOnScreen.length} зн.</span>
-            </div>
-            <textarea
-              value={scenarioOnScreen}
-              disabled={locked || scenarioBusy}
-              placeholder={scenarioBusy ? "Пишу текст..." : undefined}
-              rows={4}
-              onChange={(e) => setScenarioOnScreen(e.target.value)}
-              data-testid="oki-scenario-onscreen"
-              className="w-full min-w-0 rounded-xl border border-border bg-muted px-3 py-2 text-xs leading-relaxed text-foreground focus:border-foreground focus:outline-none disabled:opacity-60"
-            />
-          </div>
+          <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_196px] sm:items-start">
+            <div className="min-w-0 space-y-3">
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                  <span>Текст на видео (200-300 знаков, обрыв на «...» или «:»)</span>
+                  <span data-testid="oki-scenario-onscreen-count">{scenarioOnScreen.length} зн.</span>
+                </div>
+                <textarea
+                  value={scenarioOnScreen}
+                  disabled={locked || scenarioBusy}
+                  placeholder={scenarioBusy ? "Пишу текст..." : undefined}
+                  rows={4}
+                  onChange={(e) => setScenarioOnScreen(e.target.value)}
+                  data-testid="oki-scenario-onscreen"
+                  className="w-full min-w-0 rounded-xl border border-border bg-muted px-3 py-2 text-xs leading-relaxed text-foreground focus:border-foreground focus:outline-none disabled:opacity-60"
+                />
+              </div>
 
-          <div className="space-y-1">
-            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-              <span>Описание (1 400 - 1 950 знаков, 5 актов, CTA, без хэштегов)</span>
-              <span data-testid="oki-scenario-caption-count">{scenarioCaption.length} зн.</span>
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                  <span>Описание (1 400 - 1 950 знаков, 5 актов, CTA, без хэштегов)</span>
+                  <span data-testid="oki-scenario-caption-count">{scenarioCaption.length} зн.</span>
+                </div>
+                <textarea
+                  value={scenarioCaption}
+                  disabled={locked || scenarioBusy}
+                  placeholder={scenarioBusy ? "Пишу текст..." : undefined}
+                  rows={6}
+                  onChange={(e) => {
+                    setScenarioCaption(e.target.value);
+                    setScenarioEdited(true);
+                  }}
+                  data-testid="oki-scenario-description"
+                  className="w-full min-w-0 rounded-xl border border-border bg-muted px-3 py-2 text-xs leading-relaxed text-foreground focus:border-foreground focus:outline-none disabled:opacity-60"
+                />
+              </div>
             </div>
-            <textarea
-              value={scenarioCaption}
-              disabled={locked || scenarioBusy}
-              placeholder={scenarioBusy ? "Пишу текст..." : undefined}
-              rows={6}
-              onChange={(e) => {
-                setScenarioCaption(e.target.value);
-                setScenarioEdited(true);
-              }}
-              data-testid="oki-scenario-description"
-              className="w-full min-w-0 rounded-xl border border-border bg-muted px-3 py-2 text-xs leading-relaxed text-foreground focus:border-foreground focus:outline-none disabled:opacity-60"
-            />
+
+            <div
+              className="order-first mx-auto w-full max-w-[200px] min-w-0 space-y-1.5 sm:order-last sm:mx-0 sm:max-w-[196px]"
+              data-testid="oki-podlozhka-preview-wrap"
+            >
+              <PodlozhkaPreview
+                videoUrl={videoUrl}
+                posterUrl={activeVideo.posterUrl}
+                text={scenarioOnScreen}
+                mode="scenario"
+                emptyLabel="Превью кадра 9:16"
+                testId="oki-podlozhka-preview"
+              />
+              <p className="text-center text-[11px] leading-snug text-muted-foreground">
+                Превью 9:16 - так текст ляжет на кадр
+              </p>
+            </div>
           </div>
 
           {scenarioValidation && !scenarioValidation.ok && (

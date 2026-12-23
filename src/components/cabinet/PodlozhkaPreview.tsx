@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { Film } from "lucide-react";
+import { resolveBrowserStorageUrl, resolveBrowserVideoUrl } from "@/integrations/supabase/browser-url";
 import { cn } from "@/lib/utils";
 import { previewParagraphs, type HookMode } from "@/lib/podlozhka-project";
 import { plateColor, plateTextColor, resolveTextStyle, textGlow, type TextStyle } from "@/lib/text-style";
@@ -46,6 +48,14 @@ export function PodlozhkaPreview({
   const extraClean = extraText?.trim() ?? "";
   const extraLines = mode === "simple" && extraClean ? wrapPlateLines(hookForVideo(extraClean)) : [];
   const position = style.position ?? "center";
+  const resolvedVideoUrl = videoUrl ? resolveBrowserVideoUrl(videoUrl) : null;
+  const resolvedPosterUrl = posterUrl ? resolveBrowserStorageUrl(posterUrl) : null;
+  const [videoFailed, setVideoFailed] = useState(false);
+  const [posterFailed, setPosterFailed] = useState(false);
+  useEffect(() => { setVideoFailed(false); }, [resolvedVideoUrl]);
+  useEffect(() => { setPosterFailed(false); }, [resolvedPosterUrl]);
+  const showVideo = Boolean(resolvedVideoUrl && !videoFailed);
+  const showPoster = Boolean(resolvedPosterUrl && !posterFailed);
   return (
     <div
       className={cn(
@@ -58,21 +68,33 @@ export function PodlozhkaPreview({
       data-testid={testId}
       data-mode={mode}
     >
-      {videoUrl ? (
+      {showPoster && (
+        <img
+          src={resolvedPosterUrl!}
+          alt=""
+          className="absolute inset-0 size-full object-cover"
+          onError={() => setPosterFailed(true)}
+        />
+      )}
+      {showVideo ? (
         <video
-          key={videoUrl}
-          src={videoUrl}
-          poster={posterUrl ?? undefined}
+          key={resolvedVideoUrl!}
+          src={resolvedVideoUrl!}
+          poster={showPoster ? resolvedPosterUrl! : undefined}
           className="absolute inset-0 size-full object-cover"
           muted
           loop
           playsInline
           autoPlay
           preload="metadata"
+          onError={() => setVideoFailed(true)}
+          onLoadedMetadata={(e) => {
+            if (!showPoster && e.currentTarget.currentTime === 0) {
+              try { e.currentTarget.currentTime = 0.001; } catch { /* noop */ }
+            }
+          }}
         />
-      ) : posterUrl ? (
-        <img src={posterUrl} alt="" className="absolute inset-0 size-full object-cover" />
-      ) : (
+      ) : showPoster ? null : (
         <span
           className={cn(
             "absolute inset-0 flex flex-col items-center gap-2 px-4 text-center text-sm text-muted-foreground",
