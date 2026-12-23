@@ -682,6 +682,15 @@ export function AssistantChat({
   const [startDockBottom, setStartDockBottom] = useState(false);
   const startDockBottomRef = useRef(false);
   const startFormHeightRef = useRef<number | null>(null);
+  const startBottomPanelRef = useRef<HTMLDivElement>(null);
+  const startGlideFromRef = useRef<{
+    direction: "down" | "up";
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+    feedTop: number;
+  } | null>(null);
   const okiTier = resolveOkiSubscriptionTier({ plan, admin, legacyProductionAccess });
   const openSubscription = () => (onPickSubscription ? onPickSubscription() : onOpenSection?.("subscription"));
   const openLockedSubscriptionInChat = (
@@ -769,13 +778,25 @@ export function AssistantChat({
     );
   }, []);
   const updateStartDockBottom = useCallback(() => {
-    const apply = (next: boolean) => {
+    const feed = feedRef.current;
+    const card = composerBoxRef.current;
+    const apply = (next: boolean, sourceRect?: DOMRect | null, feedTop = 0) => {
       if (next === startDockBottomRef.current) return;
+      if (sourceRect && sourceRect.width > 0 && sourceRect.height > 0) {
+        startGlideFromRef.current = {
+          direction: next ? "down" : "up",
+          left: sourceRect.left,
+          top: sourceRect.top,
+          width: sourceRect.width,
+          height: sourceRect.height,
+          feedTop,
+        };
+      } else {
+        startGlideFromRef.current = null;
+      }
       startDockBottomRef.current = next;
       setStartDockBottom(next);
     };
-    const feed = feedRef.current;
-    const card = composerBoxRef.current;
     if (!feed || !card) {
       apply(false);
       return;
@@ -788,13 +809,16 @@ export function AssistantChat({
     const feedRect = feed.getBoundingClientRect();
     const cardRect = card.getBoundingClientRect();
     if (feed.scrollTop <= 0 || feedRect.height <= 0 || cardRect.height <= 0) {
-      apply(false);
+      const panelRect = startDockBottomRef.current ? startBottomPanelRef.current?.getBoundingClientRect() : null;
+      apply(false, panelRect, feedRect.top);
       return;
     }
     // Низ карточки относительно верхнего края видимой части ленты.
     const cardBottom = cardRect.bottom - feedRect.top;
     // Гистерезис: панель появляется, когда карточка целиком ушла вверх, и прячется, когда она вернулась хотя бы на 28px.
-    apply(startDockBottomRef.current ? cardBottom < 28 : cardBottom <= 0);
+    const next = startDockBottomRef.current ? cardBottom < 28 : cardBottom <= 0;
+    const sourceRect = next ? cardRect : startBottomPanelRef.current?.getBoundingClientRect();
+    apply(next, sourceRect, feedRect.top);
   }, []);
   const scrollToStartTop = () => {
     const el = feedRef.current;
@@ -2422,6 +2446,9 @@ export function AssistantChat({
       return;
     }
     if (!focusedStart) {
+      startGlideFromRef.current = null;
+      startDockBottomRef.current = false;
+      setStartDockBottom(false);
       setShowTemplatesScrollHint(false);
       setShowCompactHeader(true);
       return;
@@ -2431,10 +2458,6 @@ export function AssistantChat({
       updateCompactHeader();
       updateStartDockBottom();
     };
-    if (!focusedStart) {
-      startDockBottomRef.current = false;
-      setStartDockBottom(false);
-    }
     sync();
     const raf = window.requestAnimationFrame(sync);
     window.addEventListener("resize", sync);
@@ -2447,6 +2470,116 @@ export function AssistantChat({
       ro?.disconnect();
     };
   }, [focusedStart, booting, updateTemplatesScrollHint, updateCompactHeader, updateStartDockBottom]);
+
+  // FLIP-анимация перелёта карточки «Чат с OKI» между верхом ленты и нижней плавающей панелью.
+  useLayoutEffect(() => {
+    const glide = startGlideFromRef.current;
+    startGlideFromRef.current = null;
+    if (!focusedStart || booting || !glide) return;
+    if (
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+
+    const target =
+      glide.direction === "down" && startDockBottom
+        ? startBottomPanelRef.current
+        : glide.direction === "up" && !startDockBottom
+          ? composerBoxRef.current
+          : null;
+    if (!target) return;
+
+    // Сбрасываем возможную предыдущую незавершённую анимацию перед замером финальной позиции.
+    target.classList.remove("oki-dock-landed");
+    target.style.transition = "";
+    target.style.transform = "";
+    target.style.opacity = "";
+    target.style.willChange = "";
+    delete target.dataset["glide"];
+
+    const to = target.getBoundingClientRect();
+    if (to.width <= 0 || to.height <= 0) return;
+
+    const viewportH = typeof window !== "undefined" && window.innerHeight > 0 ? window.innerHeight : 900;
+    const fromTop =
+      glide.direction === "down"
+        ? Math.max(glide.top, glide.feedTop - Math.min(glide.height * 0.35, 56))
+        : glide.top;
+    const dx = glide.left + glide.width / 2 - (to.left + to.width / 2);
+    const rawDy = fromTop + glide.height / 2 - (to.top + to.height / 2);
+    const dy =
+      glide.direction === "down"
+        ? Math.max(-viewportH, Math.min(0, rawDy))
+        : Math.min(viewportH, Math.max(0, rawDy));
+
+    if (Math.abs(dy) < 12 && Math.abs(dx) < 12) return;
+
+    const widthRatio = glide.width / to.width;
+    const clampedScale = Math.min(1.06, Math.max(0.92, widthRatio));
+    const startScale = Math.abs(clampedScale - 1) < 0.01 ? (glide.direction === "down" ? 0.95 : 0.96) : clampedScale;
+    const durationMs = glide.direction === "down" ? 460 : 440;
+
+    target.style.transition = "none";
+    target.style.willChange = "transform, opacity";
+    target.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${startScale.toFixed(3)})`;
+    target.style.opacity = glide.direction === "down" ? "0.9" : "0.92";
+    target.dataset["glide"] = glide.direction;
+    // Фиксируем стартовый кадр до запуска перехода.
+    void target.offsetWidth;
+
+    let finished = false;
+    let rafId = 0;
+    let finishTimer = 0;
+    let landStartTimer = 0;
+    let landEndTimer = 0;
+
+    const clearInline = () => {
+      if (finished) return;
+      finished = true;
+      window.clearTimeout(finishTimer);
+      target.removeEventListener("transitionend", onTransitionEnd);
+      target.style.transition = "";
+      target.style.transform = "";
+      target.style.opacity = "";
+      target.style.willChange = "";
+      delete target.dataset["glide"];
+    };
+
+    const onTransitionEnd = (e: TransitionEvent) => {
+      if (e.target !== target || e.propertyName !== "transform") return;
+      clearInline();
+    };
+
+    target.addEventListener("transitionend", onTransitionEnd);
+    rafId = window.requestAnimationFrame(() => {
+      target.style.transition = `transform ${durationMs}ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease-out`;
+      target.style.transform = "translate3d(0px, 0px, 0) scale(1)";
+      target.style.opacity = "1";
+    });
+
+    if (glide.direction === "down") {
+      landStartTimer = window.setTimeout(() => {
+        target.classList.add("oki-dock-landed");
+        landEndTimer = window.setTimeout(() => {
+          target.classList.remove("oki-dock-landed");
+        }, 560);
+      }, 300);
+    }
+
+    finishTimer = window.setTimeout(clearInline, durationMs + 80);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(finishTimer);
+      window.clearTimeout(landStartTimer);
+      window.clearTimeout(landEndTimer);
+      target.classList.remove("oki-dock-landed");
+      clearInline();
+    };
+  }, [startDockBottom, focusedStart, booting]);
 
   const compactHeaderVisible = !booting && (!focusedStart || showCompactHeader);
   const lastTurn = turns[turns.length - 1];
@@ -2583,7 +2716,7 @@ export function AssistantChat({
                 data-testid="assistant-composer"
                 data-dock="center"
                 className={cn(
-                  "oki-start-card w-full max-w-[688px] rounded-[26px] border border-zinc-200/90 bg-white p-3 pb-2.5 text-left shadow-[0_12px_32px_rgba(15,23,42,0.08)] transition-opacity dark:border-white/[0.18] dark:bg-[rgba(24,24,27,0.96)] dark:shadow-[0_12px_30px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.07)] duration-200 motion-reduce:transition-none",
+                  "oki-start-card w-full max-w-[688px] rounded-[26px] border border-zinc-200/90 bg-white p-3 pb-2.5 text-left shadow-[0_12px_32px_rgba(15,23,42,0.08)] dark:border-white/[0.18] dark:bg-[rgba(24,24,27,0.96)] dark:shadow-[0_12px_30px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.07)] motion-reduce:transition-none",
                   // Карточка уезжает вместе с лентой и гаснет, только когда целиком ушла за верхний край (тогда чат уже внизу).
                   startDockBottom && "pointer-events-none opacity-0",
                 )}
@@ -3311,13 +3444,15 @@ export function AssistantChat({
           aria-hidden={!startDockBottom}
           inert={!startDockBottom}
           className={cn(
-            "pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center px-3 pb-[max(0.625rem,env(safe-area-inset-bottom,0px))] pt-2 transition-[opacity,transform] duration-300 ease-out motion-reduce:transition-none sm:px-6",
-            startDockBottom ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0",
+            "pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center px-3 pb-[max(0.625rem,env(safe-area-inset-bottom,0px))] pt-2 motion-reduce:transition-opacity motion-reduce:duration-150 sm:px-6",
+            startDockBottom ? "opacity-100" : "opacity-0",
           )}
         >
           <div
+            ref={startBottomPanelRef}
+            data-testid="oki-start-bottom-dock-panel"
             className={cn(
-              "oki-start-bottom-shell w-full max-w-[688px] rounded-[26px] border border-zinc-200/90 bg-white/95 p-0 text-left shadow-[0_8px_24px_rgba(15,23,42,0.10)] backdrop-blur-md dark:border-white/[0.18] dark:bg-[rgba(24,24,27,0.82)] dark:p-1.5 dark:shadow-[0_12px_30px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.07)] dark:backdrop-blur-xl",
+              "oki-start-bottom-shell oki-dock-panel w-full max-w-[688px] rounded-[26px] border border-zinc-200/90 bg-white/95 p-0 text-left shadow-[0_8px_24px_rgba(15,23,42,0.10)] backdrop-blur-md dark:border-white/[0.18] dark:bg-[rgba(24,24,27,0.82)] dark:p-1.5 dark:shadow-[0_12px_30px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.07)] dark:backdrop-blur-xl",
               startDockBottom && "pointer-events-auto",
             )}
           >
