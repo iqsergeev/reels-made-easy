@@ -81,8 +81,8 @@ describe("buildReadyReelSuggestions", () => {
   });
 });
 
-describe("OKI ready reel media plan action and suggestions", () => {
-  it("offers media plan placement and suggestions when a reel finishes in OkiPodlozhkaFlow", async () => {
+describe("OKI ready reel media plan action", () => {
+  it("places reel in media plan right inside chat without leaving, without extra suggestions or upsell card", async () => {
     let finish!: (v: WorkshopPlayback) => void;
     const api = makeApi({
       playback: vi.fn(() => new Promise<WorkshopPlayback>((resolve) => { finish = resolve; })),
@@ -116,31 +116,29 @@ describe("OKI ready reel media plan action and suggestions", () => {
       }),
     );
 
-    expect(await screen.findByTestId("oki-podlozhka-mediaplan-offer")).toBeTruthy();
+    const offer = await screen.findByTestId("oki-podlozhka-mediaplan-offer");
+    expect(offer.textContent).not.toContain("без автопубликации");
     expect(screen.getByTestId("oki-podlozhka-add-mediaplan").textContent).toContain("Разместить в медиаплане");
     expect(screen.queryByTestId("oki-podlozhka-open-workshop")).toBeNull();
-    expect(screen.getByTestId("oki-podlozhka-suggestion-caption")).toBeTruthy();
-    expect(screen.getByTestId("oki-podlozhka-suggestion-alt-hooks")).toBeTruthy();
-    expect(screen.getByTestId("oki-podlozhka-suggestion-next-reel")).toBeTruthy();
-    expect(screen.getByTestId("oki-podlozhka-suggestion-open-mediaplan")).toBeTruthy();
-
-    fireEvent.click(screen.getByTestId("oki-podlozhka-suggestion-caption"));
-    expect(onSuggestPrompt).toHaveBeenCalledTimes(1);
-    expect(onSuggestPrompt.mock.calls[0]![0]).toContain("Напиши описание и призыв к действию");
+    expect(screen.queryByTestId("oki-podlozhka-suggestions")).toBeNull();
+    expect(screen.queryByText(/Выбрать подписку/)).toBeNull();
+    expect(screen.queryByText(/1 690/)).toBeNull();
 
     fireEvent.click(screen.getByTestId("oki-podlozhka-add-mediaplan"));
     await waitFor(() => expect(api.planToMediaPlan).toHaveBeenCalledWith("22222222-2222-4222-8222-222222222222"));
 
     const status = await screen.findByTestId("oki-podlozhka-mediaplan-status");
-    expect(status.textContent).toContain("Ролик в медиаплане");
+    expect(status.textContent).toContain("В медиаплане");
     expect(status.textContent).toContain("10:00");
     expect(status.textContent).toContain("МСК");
+    expect(status.textContent).not.toContain("В соцсети сам не уйдёт");
+    expect(status.className).toContain("bg-transparent");
+    expect(status.className).toContain("border");
 
-    expect(screen.getByTestId("oki-podlozhka-suggestion-week-plan")).toBeTruthy();
-    expect(screen.queryByTestId("oki-podlozhka-suggestion-open-mediaplan")).toBeNull();
-
-    fireEvent.click(screen.getByTestId("oki-podlozhka-open-mediaplan"));
-    expect(onOpenMediaPlan).toHaveBeenCalledWith("2026-12-20");
+    expect(screen.queryByTestId("oki-podlozhka-mediaplan-offer")).toBeNull();
+    expect(screen.queryByTestId("oki-podlozhka-open-mediaplan")).toBeNull();
+    expect(screen.queryByTestId("oki-podlozhka-suggestions")).toBeNull();
+    expect(onOpenMediaPlan).not.toHaveBeenCalled();
   });
 
   it("shows a friendly error when all media plan slots are full", async () => {
@@ -171,7 +169,7 @@ describe("OKI ready reel media plan action and suggestions", () => {
     expect(err.textContent).toContain("нет свободных слотов");
   });
 
-  it("renders already-scheduled state on restored ready reel", async () => {
+  it("renders already-scheduled state on restored ready reel as a hollow pill without leaving chat", async () => {
     const onOpenMediaPlan = vi.fn();
     const api = makeApi({
       playback: vi.fn(async (): Promise<WorkshopPlayback> => ({
@@ -194,39 +192,12 @@ describe("OKI ready reel media plan action and suggestions", () => {
     );
 
     const status = await screen.findByTestId("oki-podlozhka-mediaplan-status");
+    expect(status.textContent).toContain("В медиаплане");
     expect(status.textContent).toContain("18:00");
+    expect(status.textContent).not.toContain("В соцсети сам не уйдёт");
+    expect(status.className).toContain("bg-transparent");
     expect(screen.queryByTestId("oki-podlozhka-add-mediaplan")).toBeNull();
-    fireEvent.click(screen.getByTestId("oki-podlozhka-open-mediaplan"));
-    expect(onOpenMediaPlan).toHaveBeenCalledWith("2026-12-21");
-  });
-
-  it("passes hookText from restored playback into caption suggestion prompt when topic is empty", async () => {
-    const onSuggestPrompt = vi.fn();
-    const api = makeApi({
-      playback: vi.fn(async (): Promise<WorkshopPlayback> => ({
-        state: "ready",
-        url: "https://media.example.test/rendered.mp4",
-        outputId: "55555555-5555-4555-8555-555555555555",
-        scheduledFor: null,
-        hookText: "Три ошибки, из-за которых Reels не досматривают",
-      })),
-    });
-
-    render(
-      <OkiRestoredPodlozhka
-        draftId="11111111-1111-4111-8111-111111111111"
-        topic=""
-        api={api as unknown as PodlozhkaApi}
-        onOpenWorkshop={vi.fn()}
-        onOpenMediaPlan={vi.fn()}
-        onSuggestPrompt={onSuggestPrompt}
-      />,
-    );
-
-    const captionBtn = await screen.findByTestId("oki-podlozhka-suggestion-caption");
-    fireEvent.click(captionBtn);
-    expect(onSuggestPrompt).toHaveBeenCalledWith(
-      "Напиши описание и призыв к действию для готового ролика с хуком: «Три ошибки, из-за которых Reels не досматривают»",
-    );
+    expect(screen.queryByTestId("oki-podlozhka-open-mediaplan")).toBeNull();
+    expect(screen.queryByTestId("oki-podlozhka-suggestions")).toBeNull();
   });
 });

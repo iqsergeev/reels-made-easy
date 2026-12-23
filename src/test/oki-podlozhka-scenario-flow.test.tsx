@@ -90,16 +90,14 @@ describe("OKI «Видео с подложкой» scenario funnel & upsell", ()
     expect(onScreen.value.length).toBeGreaterThanOrEqual(200);
     expect(caption.value.length).toBeGreaterThanOrEqual(1400);
 
-    // Step 4: create video -> ready reel + upsell card
+    // Step 4: create video -> ready reel without legacy upsell card
     await waitFor(() => expect(screen.getByTestId("oki-scenario-create-video")).toBeEnabled());
     fireEvent.click(screen.getByTestId("oki-scenario-create-video"));
 
-    const upsell = await screen.findByTestId("oki-overlay-upsell-card");
-    expect(upsell).toHaveTextContent("1 690 ₽");
-    expect(upsell).toHaveTextContent("3 автосоздания в день");
-    expect(upsell).toHaveTextContent("4 990 ₽");
-    expect(upsell).toHaveTextContent("10 автосозданий в день");
-    fireEvent.click(screen.getByTestId("oki-overlay-upsell-cta"));
-    expect(onOpenSubscription).toHaveBeenCalledTimes(1);
+    await screen.findByTestId("oki-podlozhka-playback");
+    expect(screen.queryByTestId("oki-overlay-upsell-card")).toBeNull();
+    expect(screen.queryByText(/1 690/)).toBeNull();
+    expect(screen.queryByText(/Выбрать подписку/)).toBeNull();
+    expect(onOpenSubscription).not.toHaveBeenCalled();
   });
 });
