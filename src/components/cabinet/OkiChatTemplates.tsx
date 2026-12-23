@@ -46,7 +46,7 @@ export function OkiChatTemplates({
         className,
       )}
     >
-      <div className="border-t border-border/70 pt-4">
+      <div className="pt-4">
         <h2 id="oki-chat-templates-title" className="sr-only">
           {en ? "Templates" : "Шаблоны"}
         </h2>

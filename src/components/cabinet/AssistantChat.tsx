@@ -2564,7 +2564,7 @@ export function AssistantChat({
                 tier={okiTier}
                 lang={lang === "en" ? "en" : "ru"}
                 disabled={analysisBusy}
-                className="w-full pt-1"
+                className="w-full pt-5"
               />
               {capabilitiesOpen && (
                 <div
