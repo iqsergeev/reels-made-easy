@@ -540,7 +540,10 @@ async function answerHelpPaid(
         ]
           .filter(Boolean)
           .join("\n") || null;
-      const classifyTimeoutMs = hasVideos
+      const longAnswer = isLongOkiRequest(data.question);
+      const classifyTimeoutMs = longAnswer
+        ? LONG_CLASSIFY_TIMEOUT_MS
+        : hasVideos
         ? CLASSIFY_TIMEOUT_MS + 25_000
         : allImages.length || scenarioCard
           ? CLASSIFY_TIMEOUT_MS + 15_000
@@ -550,7 +553,7 @@ async function answerHelpPaid(
           () =>
             withAbortTimeout(
               (signal) =>
-                classifyHelp(question, data.context as HelpContext, stateText, data.model, context.userId, memory, imgs, lang, extraRule, signal),
+                classifyHelp(question, data.context as HelpContext, stateText, data.model, context.userId, memory, imgs, lang, extraRule, signal, longAnswer),
               classifyTimeoutMs,
             ),
         );
@@ -659,6 +662,16 @@ function isOkiNotPaidError(e: unknown): boolean {
 }
 
 const CLASSIFY_TIMEOUT_MS = 60_000;
+/** Долгий ответ: чуть больше, чем ждёт сама модель (OKI_CHAT_LONG_TIMEOUT_MS). */
+const LONG_CLASSIFY_TIMEOUT_MS = 240_000;
+
+/** Запрос на большой объём: контент-план или 10+ роликов/постов/идей. Такой ответ модель пишет дольше минуты. */
+export function isLongOkiRequest(question: string): boolean {
+  const q = question.toLowerCase();
+  if (/контент[- ]?план|content[- ]?plan|медиа[- ]?план/.test(q)) return true;
+  const m = q.match(/(\d{2,3})\s*(?:\S+\s+){0,2}?(ролик|видео|рилс|пост|публикац|иде|хук|сценари|карусел|reel|video|post|idea|hook|script)/);
+  return !!m && Number(m[1]) >= 10;
+}
 
 function withAbortTimeout<T>(run: (signal: AbortSignal) => Promise<T>, ms: number): Promise<T> {
   const controller = new AbortController();

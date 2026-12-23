@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.625",
+    date: "2026-12-23",
+    bullets: {
+      ru: [
+        "OKI спокойно справляется с большими запросами вроде контент-плана на 30 роликов - ответ приходит целиком прямо в чат",
+        "В мастере «Видео с подложкой» длительность видео на английском теперь тоже по-английски",
+      ],
+      en: [
+        "OKI now handles big requests like a 30-reel content plan - the full answer arrives right in the chat",
+        "In the Backing video wizard the video length is now shown in English too",
+      ],
+    },
+  },
+  {
     version: "1.624",
     date: "2026-12-23",
     bullets: {

@@ -35,6 +35,10 @@ const HELP_JSON_SCHEMA = {
   required: ["intent", "day", "period", "answer"],
 };
 
+/** Длинный ответ (контент-план на 30 роликов и т.п.): больше токенов и дольше ждём модель. */
+export const OKI_CHAT_LONG_MAX_OUTPUT_TOKENS = 14_000;
+export const OKI_CHAT_LONG_TIMEOUT_MS = 230_000;
+
 async function askJson(
   instructions: string,
   input: string,
@@ -42,6 +46,7 @@ async function askJson(
   userId?: string | null,
   images?: string[],
   signal?: AbortSignal,
+  long = false,
 ): Promise<{
   intent: HelpIntent;
   day: string | null;
@@ -55,7 +60,8 @@ async function askJson(
     ...(images?.length ? { images } : {}),
     ...(signal ? { signal } : {}),
     json: { name: "cabinet_help", schema: HELP_JSON_SCHEMA },
-    maxOutputTokens: OKI_CHAT_MAX_OUTPUT_TOKENS,
+    maxOutputTokens: long ? OKI_CHAT_LONG_MAX_OUTPUT_TOKENS : OKI_CHAT_MAX_OUTPUT_TOKENS,
+    ...(long ? { timeoutMs: OKI_CHAT_LONG_TIMEOUT_MS } : {}),
     userId,
     kind: "chat-help",
     preferOpenAi: true,
@@ -104,6 +110,7 @@ export async function classifyHelp(
   lang: "ru" | "en" = "ru",
   extraRule?: string | null,
   signal?: AbortSignal,
+  long = false,
 ): Promise<{
   intent: HelpIntent;
   day: string | null;
@@ -142,7 +149,7 @@ export async function classifyHelp(
     HUMANIZER_SYSTEM_PROMPT_RU,
     buildOkiHumanWritingPrompt({ lang }),
   ].join("\n");
-  return askJson(instructions, question, resolveGatewayCall(modelChoice, question), userId, images, signal);
+  return askJson(instructions, question, resolveGatewayCall(modelChoice, question), userId, images, signal, long);
 }
 
 export function resolveDay(
