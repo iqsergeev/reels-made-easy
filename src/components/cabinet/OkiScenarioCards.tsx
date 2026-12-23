@@ -1,4 +1,4 @@
-import { ArrowRight, Lock } from "lucide-react";
+import { ArrowRight, Lock, Mic } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   filterScenarioCards,
@@ -15,6 +15,46 @@ import {
 const OKI_START_SCREEN_CARD_IDS: readonly string[] = ["backing-video", "yapping"];
 
 /** Компактные карточки-сценарии нового чата OKI: название, описание, счётчик шагов и призыв «Начать», без картинок. Токены темы из styles.css. */
+/** Декоративные иллюстрации справа на карточках сценариев (только sm+). */
+function OkiScenarioArt({ id }: { id: string }) {
+  if (id === "backing-video") {
+    return (
+      <span
+        className="pointer-events-none absolute right-3 top-1/2 hidden h-[118px] w-[104px] -translate-y-1/2 sm:block lg:right-4 lg:h-[132px] lg:w-[116px]"
+        data-testid="oki-scenario-card-art"
+        aria-hidden="true"
+      >
+        <span className="absolute left-0 top-3 h-[86%] w-[62%] -rotate-[10deg] rounded-[12px] bg-gradient-to-b from-zinc-400 to-zinc-600 shadow-md" />
+        <span className="absolute right-0 top-0 flex h-full w-[74%] rotate-[6deg] flex-col overflow-hidden rounded-[12px] border-2 border-white bg-gradient-to-b from-zinc-700 via-amber-200/70 to-zinc-800 shadow-[0_8px_20px_rgba(0,0,0,0.25)]">
+          <span className="mx-1.5 mt-[34%] rounded-[4px] bg-white px-1 py-0.5 text-center text-[7.5px] font-bold leading-tight text-zinc-950 lg:text-[8.5px]">
+            Как всё успевать и не выгорать
+          </span>
+        </span>
+      </span>
+    );
+  }
+  if (id === "yapping") {
+    return (
+      <span
+        className="pointer-events-none absolute right-3 top-1/2 hidden h-[110px] w-[112px] -translate-y-1/2 sm:block lg:right-4 lg:w-[124px]"
+        data-testid="oki-scenario-card-art"
+        aria-hidden="true"
+      >
+        <span className="absolute left-0 top-5 h-[44px] w-[60px] rounded-[12px] bg-white/[0.08]" />
+        <span className="absolute right-1 top-0 flex size-8 items-center justify-center rounded-full bg-white text-zinc-950 shadow-md">
+          <Mic className="size-4" />
+        </span>
+        <span className="absolute bottom-1 right-0 flex h-[60px] w-[86%] flex-col justify-center gap-1.5 rounded-[12px] bg-white px-2.5 shadow-[0_8px_20px_rgba(0,0,0,0.3)]">
+          <span className="h-[4px] w-full rounded-full bg-zinc-900" />
+          <span className="h-[4px] w-[80%] rounded-full bg-zinc-400" />
+          <span className="h-[4px] w-[60%] rounded-full bg-zinc-300" />
+        </span>
+      </span>
+    );
+  }
+  return null;
+}
+
 export function OkiScenarioCards({
   onSelect,
   onLockedSelect,
@@ -75,7 +115,8 @@ export function OkiScenarioCards({
                   : "border-black/80 bg-[#16161A] text-white shadow-[0_6px_20px_rgba(0,0,0,0.12),0_1px_3px_rgba(0,0,0,0.08)] dark:border-white/[0.16] hover:-translate-y-0.5 hover:border-white/40 hover:bg-zinc-900 hover:shadow-md dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] dark:hover:border-foreground/40 dark:hover:bg-muted/40 active:translate-y-0 active:scale-[0.99]",
               )}
             >
-              <span className="flex flex-col items-start gap-2">
+              <OkiScenarioArt id={card.id} />
+              <span className="relative flex flex-col items-start gap-2 sm:pr-[118px] lg:pr-[132px]">
                 {locked ? (
                   <span
                     className={cn("inline-flex size-5 shrink-0 items-center justify-center rounded-full", light ? "bg-zinc-950 text-white" : "bg-white/[0.14] text-zinc-200 dark:bg-[var(--pill)] dark:text-zinc-300")}
@@ -119,12 +160,12 @@ export function OkiScenarioCards({
                 </span>
               </span>
               <span
-                className={cn("whitespace-normal break-words text-[12px] leading-[1.36]", light ? "text-zinc-600" : "text-white/80 dark:text-zinc-400")}
+                className={cn("relative whitespace-normal break-words text-[12px] leading-[1.36] sm:pr-[118px] lg:pr-[132px]", light ? "text-zinc-600" : "text-white/80 dark:text-zinc-400")}
                 data-testid="oki-scenario-card-subtitle"
               >
                 {card.subtitle}
               </span>
-              <span className="mt-auto pt-2">
+              <span className="relative mt-auto pt-2">
                 {locked ? (
                   <span
                     className={cn("inline-flex w-fit items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-medium", light ? "bg-zinc-950 text-white" : "bg-white/[0.14] text-zinc-200 dark:bg-[var(--pill)] dark:text-zinc-300")}
