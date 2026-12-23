@@ -10,6 +10,7 @@ import { withDownloadName } from "@/lib/saved-video";
 import { downloadContentFile } from "@/lib/content-download-client";
 import { YAPPING_RECORDING_MODEL } from "@/lib/yapping-recording";
 import { readYappingPreview, rememberYappingPreview } from "@/lib/yapping-preview-cache";
+import { formatGenerationFailureReason } from "@/lib/generation-failure-reason";
 import { deleteGeneratedContent, listGeneratedContent, scheduleGeneratedContent, setGeneratedHidden, updateCarousel, type GeneratedItem } from "@/lib/content.functions";
 import { getMyCredits } from "@/lib/credits.functions";
 import { updateLiveCredits } from "@/lib/oki-chat-activity";
@@ -278,7 +279,9 @@ export function MyContent({
     };
   }, [pending, isGenReady, c.imageReadyToast, c.videoReadyToast]);
 
-  const statusText = (g: GeneratedItem) => (g.status === "failed" ? c.failed : g.live ? c.generating : c.queued);
+  const failLang = t.locale.startsWith("en") ? "en" : "ru";
+  const failReason = (g: GeneratedItem) => formatGenerationFailureReason(g.error, failLang);
+  const statusText = (g: GeneratedItem) => (g.status === "failed" ? failReason(g) : g.live ? c.generating : c.queued);
 
   const visibleGen = useMemo(() => generated.filter((g) => !g.hidden), [generated]);
   const counts: Record<ContentFilter, number> = {
@@ -468,7 +471,7 @@ export function MyContent({
     const bottomBadgeText = cdoc
       ? c.slidesCount(cdoc.slides.length)
       : g.status === "failed"
-        ? c.failed
+        ? failReason(g)
         : isYappingRecording(g)
           ? c.typeVideo
           : [modelLabel(g), resolution(g)].filter(Boolean).join(" ");
@@ -518,10 +521,14 @@ export function MyContent({
 
             {bottomBadgeText ? (
               <span
-                className="absolute bottom-2 left-2 inline-flex h-6 max-w-[calc(100%-1rem)] items-center rounded-full bg-black/65 px-2.5 text-[11px] font-medium text-white backdrop-blur-sm"
+                className={
+                  g.status === "failed" && !cdoc
+                    ? "absolute bottom-2 left-2 inline-flex max-w-[calc(100%-1rem)] items-center rounded-xl bg-black/75 px-2.5 py-1 text-[11px] font-medium leading-snug text-white backdrop-blur-sm"
+                    : "absolute bottom-2 left-2 inline-flex h-6 max-w-[calc(100%-1rem)] items-center rounded-full bg-black/65 px-2.5 text-[11px] font-medium text-white backdrop-blur-sm"
+                }
                 data-testid="content-card-model-badge"
               >
-                <span className="truncate">{bottomBadgeText}</span>
+                <span className={g.status === "failed" && !cdoc ? "line-clamp-2 break-words" : "truncate"}>{bottomBadgeText}</span>
               </span>
             ) : null}
 
