@@ -175,6 +175,8 @@ import { OkiScenarioFlowCard } from "./OkiScenarioFlowCard";
 import { OkiYappingFlow } from "./OkiYappingFlow";
 import { OkiUnpackSaveCard } from "./OkiUnpackSaveCard";
 import { isExpressUnpackReply } from "@/lib/oki-unpack-kb";
+import { OkiCarouselCard } from "./OkiCarouselCard";
+import { parseOkiCarouselScript } from "@/lib/oki-carousel-script";
 import { OkiChatTemplates } from "./OkiChatTemplates";
 import { OkiChatSubscriptionCard, buildLockedSubscriptionReplyText } from "./OkiChatSubscriptionCard";
 import { OkiAccountConnectCard, type OkiSocialConnectResult } from "./OkiAccountConnectCard";
@@ -3175,6 +3177,26 @@ export function AssistantChat({
                               onOpenKnowledgeBase={onOpenSection ? () => onOpenSection("unpack") : undefined}
                             />
                           )}
+                        {turn.answer.kind === "text" &&
+                          !isDailyLimitMessage(turn.answer.text) &&
+                          !scenarioCardForIntroTurn(turn) &&
+                          (() => {
+                            const carouselScript = parseOkiCarouselScript(
+                              turn.user,
+                              stripOkiNextMarkup(turn.answer.text),
+                            );
+                            if (!carouselScript) return null;
+                            return (
+                              <OkiCarouselCard
+                                key={"carousel-" + turn.id}
+                                userPrompt={turn.user}
+                                script={carouselScript}
+                                lang={lang === "en" ? "en" : "ru"}
+                                username={activeAccount?.username ? "@" + activeAccount.username.replace(/^@/, "") : ""}
+                                defaultExpanded={lastTurn?.id === turn.id}
+                              />
+                            );
+                          })()}
                         {turn.analysisCheckAccountId && activeAccount?.platform === "instagram" && turn.analysisCheckAccountId === activeAccount.id && (
                           <button
                             type="button"

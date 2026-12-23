@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.630",
+    date: "2026-12-23",
+    bullets: {
+      ru: [
+        "Карусель теперь можно создать прямо в чате OKI под готовым сценарием - без копирования текста и переходов в другие разделы",
+        "Сценарий подставляется в форму сам, по умолчанию выбран формат «Пост (4:5)», можно выбрать инструмент, стиль, загрузить своё фото и прикрепить референс или шаблон из «Моего контента»",
+        "Готовая карусель сразу открывается в чате и сохраняется в «Мой контент» - раздел «Карусели»",
+      ],
+      en: [
+        "You can now create a carousel right inside OKI chat under any slide script - no copying text or switching sections",
+        "The script fills in automatically with Post (4:5) selected by default, plus tool, style, your own photo upload, and reference or template picker from My Content",
+        "The finished carousel appears directly in chat and saves to My Content - Carousels",
+      ],
+    },
+  },
+  {
     version: "1.629",
     date: "2026-12-23",
     bullets: {
