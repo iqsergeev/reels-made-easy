@@ -424,3 +424,104 @@ export const rewriteCarouselSlide = createServerFn({ method: "POST" })
       return { ok: false as const, error: "failed" as const };
     }
   });
+
+const createFromChatSchema = z.object({
+  doc: z.unknown(),
+  aspect: z.enum(["4:5", "1:1"]).default("4:5"),
+  tool: z.enum(["designer", "ai"]).default("designer"),
+  photoRef: z.string().max(500).optional(),
+  referenceRef: z.string().max(500).optional(),
+  referenceLabel: z.string().max(120).optional(),
+  sourceTemplateId: z.string().uuid().optional(),
+});
+
+/**
+ * Создание карусели прямо из чата OKI (без ухода со страницы).
+ * Списывает 10 кредитов (CREDIT_COSTS.carousel) со всех аккаунтов, включая is_admin.
+ * Сохраняет карусель в generated_content (kind = carousel), чтобы она сразу была в «Моём контенте».
+ */
+export const createCarouselFromChat = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => createFromChatSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const parsed = normalizeDoc(data.doc);
+    if (!parsed) return { ok: false as const, error: "invalid" as const };
+    const baseDoc: CarouselDoc = { ...parsed, format: "designer", bgIds: [] };
+    const [{ supabaseAdmin }, { CREDIT_COSTS }, { debitCredits, ensureUserCredits, refundCredits }] = await Promise.all([
+      import("@/integrations/supabase/client.server"),
+      import("./credits"),
+      import("./credits.server"),
+    ]);
+    const cost = CREDIT_COSTS.carousel;
+    const debit = await debitCredits(supabaseAdmin as never, context.userId, cost, "carousel");
+    if (!debit.ok) {
+      if (debit.reason === "insufficient") {
+        const summary = await ensureUserCredits(supabaseAdmin as never, context.userId).catch(() => null);
+        return { ok: false as const, error: "no_credits" as const, balance: summary?.balance ?? 0, cost };
+      }
+      return { ok: false as const, error: "save" as const };
+    }
+    const extraParams: Record<string, unknown> = {
+      carousel: JSON.stringify(baseDoc),
+      slides: baseDoc.slides.length,
+      format: "designer",
+      aspect: data.aspect,
+      source: "oki_chat",
+      ...(data.photoRef ? { photo_ref: data.photoRef } : {}),
+      ...(data.referenceRef ? { reference_ref: data.referenceRef } : {}),
+      ...(data.referenceLabel ? { reference_label: data.referenceLabel } : {}),
+    };
+    const { data: row, error } = await supabaseAdmin
+      .from("generated_content")
+      .insert({
+        user_id: context.userId,
+        kind: "carousel",
+        model: CAROUSEL_MODEL_ID,
+        prompt: baseDoc.slides[0]?.title || baseDoc.topic,
+        params: extraParams,
+        status: "ready",
+        aspect: data.aspect,
+        ...(data.sourceTemplateId ? { source_template_id: data.sourceTemplateId } : {}),
+      } as never)
+      .select("id, created_at")
+      .single();
+    if (error || !row) {
+      console.error("carousel chat create failed", error?.message);
+      await refundCredits(supabaseAdmin as never, context.userId, cost, "carousel_refund").catch(() => undefined);
+      return { ok: false as const, error: "save" as const };
+    }
+    const id = (row as { id: string }).id;
+    let finalDoc = baseDoc;
+    let bgFallback = false;
+    if (data.tool === "ai") {
+      const bg = await import("./carousel-bg.server");
+      const bgRes = await bg
+        .startBackgroundJobs({ userId: context.userId, carouselId: id, doc: baseDoc }, await bg.realBgDeps())
+        .catch(() => ({ ok: false as const, error: "unavailable" as const }));
+      if (bgRes.ok) {
+        finalDoc = { ...baseDoc, format: "ai", bgIds: bgRes.bgIds };
+        await supabaseAdmin
+          .from("generated_content")
+          .update({
+            params: {
+              ...extraParams,
+              carousel: JSON.stringify(finalDoc),
+              format: "ai",
+            },
+          })
+          .eq("id", id)
+          .eq("user_id", context.userId);
+      } else {
+        bgFallback = true;
+      }
+    }
+    return {
+      ok: true as const,
+      id,
+      doc: finalDoc,
+      aspect: data.aspect,
+      creditsCharged: cost,
+      creditsBalance: debit.balance,
+      bgFallback,
+    };
+  });
