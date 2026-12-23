@@ -332,7 +332,7 @@ export function CabinetSidebar({
   // Отдельная строка над прокруткой: «Твои чаты» может прокрутить к первому диалогу, не закрывая его кнопкой.
   const newChatButton = (compact: boolean, after?: () => void) =>
     onNewChat ? (
-      <div className={cn("mb-3 flex shrink-0 items-center gap-2", compact ? "flex-col" : "w-full")}>
+      <div data-testid="sidebar-new-chat-row" className={cn("mb-3 flex shrink-0 items-center gap-2", compact ? "flex-col" : "w-full")}>
         <button
           type="button"
           data-testid="sidebar-new-chat"
@@ -363,13 +363,13 @@ export function CabinetSidebar({
               after?.();
             }}
             className={cn(
-              "inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-2xl border text-[var(--side-text)] transition-colors hover:bg-[var(--side-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border p-0 leading-none text-[var(--side-text)] transition-colors hover:bg-[var(--side-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               startGuideActive
                 ? "border-foreground/50 bg-[var(--side-active)]"
                 : "border-[var(--side-pill-border)] bg-[var(--side-bg)]",
             )}
           >
-            <HelpCircle className="size-[18px]" strokeWidth={2} aria-hidden="true" />
+            <HelpCircle className="block size-[18px] shrink-0" strokeWidth={2} aria-hidden="true" />
           </button>
         ) : null}
       </div>
