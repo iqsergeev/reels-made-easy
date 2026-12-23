@@ -170,7 +170,7 @@ describe("Test #7: OKI multi-video upload analysis & staging", () => {
     await waitFor(() => expect(api.start).toHaveBeenCalledTimes(1));
     // Select Video 2
     fireEvent.click(screen.getByTestId("oki-podlozhka-video-pick-1"));
-    await waitFor(() => expect(screen.getByTestId("oki-podlozhka-video").getAttribute("data-video-name")).toBe("clip2.mp4"));
+    await waitFor(() => expect(screen.getByTestId("oki-podlozhka-preview").querySelector("video")?.getAttribute("src")).toBe("https://cdn.example/clip2.mp4"));
     await waitFor(() => expect(api.start).toHaveBeenCalledTimes(2));
 
     const videoElBefore = screen.getByTestId("oki-podlozhka-preview").querySelector("video");
@@ -178,12 +178,10 @@ describe("Test #7: OKI multi-video upload analysis & staging", () => {
 
     // Toggle Simple -> Scenario -> Simple
     fireEvent.click(screen.getByTestId("oki-podlozhka-mode-scenario"));
-    expect(screen.getByTestId("oki-podlozhka-video").getAttribute("data-video-name")).toBe("clip2.mp4");
     expect(screen.getByTestId("oki-podlozhka-preview").querySelector("video")?.getAttribute("src")).toBe("https://cdn.example/clip2.mp4");
     await waitFor(() => expect(setMode).toHaveBeenCalledWith(expect.objectContaining({ id: idByName["clip2.mp4"], style: "scenario" })));
 
     fireEvent.click(screen.getByTestId("oki-podlozhka-mode-simple"));
-    expect(screen.getByTestId("oki-podlozhka-video").getAttribute("data-video-name")).toBe("clip2.mp4");
     expect(screen.getByTestId("oki-podlozhka-preview").querySelector("video")?.getAttribute("src")).toBe("https://cdn.example/clip2.mp4");
     await waitFor(() => expect(setMode).toHaveBeenCalledWith(expect.objectContaining({ id: idByName["clip2.mp4"], style: "simple" })));
 
