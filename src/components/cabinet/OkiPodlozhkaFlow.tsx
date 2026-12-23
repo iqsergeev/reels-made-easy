@@ -7,9 +7,9 @@ import { absoluteUrl, copyTextToClipboard } from "@/lib/copy-link";
 import { SaveVideoLink } from "./SaveVideoLink";
 import { cn } from "@/lib/utils";
 import { useLang } from "@/lib/i18n";
-import { formatSlotStamp, moscowDateKey } from "@/lib/calendar-slots";
+import { formatSlotStamp } from "@/lib/calendar-slots";
 import { STORAGE_REF_PREFIX, resolveAttachmentUrl } from "@/lib/chat-attachments";
-import { buildReadyReelSuggestions, formatReadyReelPlanError } from "@/lib/oki-ready-reel-suggestions";
+import { formatReadyReelPlanError } from "@/lib/oki-ready-reel-suggestions";
 import { isVideoAnalysisOnlyRequest } from "@/lib/oki-video-analysis";
 import {
   detectHookMode,
@@ -30,7 +30,6 @@ import { SCENARIO_CAPTION_MAX } from "@/lib/scenario-reels";
 import { cleanScenarioText } from "@/lib/scenario-samples";
 import { HookModeSwitch } from "./HookModeSwitch";
 import { PodlozhkaPreview } from "./PodlozhkaPreview";
-import { OkiOverlayUpsellCard, type OverlayUpsellPlan } from "./OkiOverlayUpsellCard";
 import {
   buildFallbackScenarioScript,
   validateScenarioScript,
@@ -226,19 +225,16 @@ const readyPrimaryBtn =
 const readySecondaryBtn =
   "inline-flex min-h-10 max-w-full cursor-pointer items-center rounded-full border border-border px-4 py-2 text-left text-[15px] font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50";
 
-const readySuggestionChip =
-  "inline-flex min-h-10 max-w-full min-w-0 cursor-pointer items-center rounded-full border border-[var(--chat-capsule-border)] px-3.5 py-2 text-left text-[15px] font-medium text-muted-foreground transition-colors hover:bg-[var(--chat-btn)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
-
 function ReadyReelNextSteps({
   lang,
   outputId,
   initialScheduledFor,
-  hookText,
+  hookText: _hookText,
   planToMediaPlan,
-  onOpenMediaPlan,
+  onOpenMediaPlan: _onOpenMediaPlan,
   onOpenWorkshop: _onOpenWorkshop,
-  onSuggestPrompt,
-  chatBusy,
+  onSuggestPrompt: _onSuggestPrompt,
+  chatBusy: _chatBusy,
 }: {
   lang: string;
   outputId?: string | undefined;
@@ -281,47 +277,41 @@ function ReadyReelNextSteps({
   };
 
   const canPlanNow = Boolean(outputId && planToMediaPlan);
-  const plannedDay = scheduledFor ? moscowDateKey(new Date(scheduledFor)) : null;
   const stamp = scheduledFor
     ? formatSlotStamp(scheduledFor, uiLang === "en" ? "en-US" : "ru-RU")
     : null;
-  const suggestions = buildReadyReelSuggestions({
-    lang: uiLang,
-    planned: Boolean(scheduledFor),
-    hookText,
-    canOpenMediaPlan: Boolean(onOpenMediaPlan),
-  }).filter((item) => (item.kind === "prompt" ? Boolean(onSuggestPrompt) : Boolean(onOpenMediaPlan)));
+
+  if (!scheduledFor && !canPlanNow) return null;
 
   return (
     <div className="min-w-0 space-y-2.5 pt-1" data-testid="oki-podlozhka-next-steps">
-      {scheduledFor && stamp ? (
-        <OkiLine testId="oki-podlozhka-mediaplan-status">
-          {uiLang === "en"
-            ? `Added to your media plan - ${stamp} MSK. It won't auto-publish.`
-            : `Ролик в медиаплане - ${stamp} МСК. В соцсети сам не уйдёт.`}
-        </OkiLine>
-      ) : (canPlanNow || onOpenMediaPlan) ? (
+      {!scheduledFor && canPlanNow ? (
         <OkiLine testId="oki-podlozhka-mediaplan-offer">
           {uiLang === "en"
-            ? "We can place this reel in your media plan - it will take the nearest free slot without auto-publishing."
-            : "Можем сразу разместить ролик в медиаплане - он встанет на ближайший свободный слот без автопубликации."}
+            ? "We can place this reel in your media plan - it will take the nearest free slot."
+            : "Можем сразу разместить ролик в медиаплане - он встанет на ближайший свободный слот."}
         </OkiLine>
       ) : null}
 
       <div className="flex min-w-0 flex-wrap gap-2">
         {scheduledFor ? (
-          onOpenMediaPlan ? (
-            <button
-              type="button"
-              onClick={() => onOpenMediaPlan(plannedDay)}
-              className={readyPrimaryBtn}
-              data-testid="oki-podlozhka-open-mediaplan"
-            >
-              <Check className="size-4 shrink-0" aria-hidden="true" />
-              {uiLang === "en" ? "Open media plan" : "Открыть медиаплан"}
-            </button>
-          ) : null
-        ) : canPlanNow ? (
+          <div
+            role="status"
+            className="inline-flex min-h-10 max-w-full items-center gap-1.5 rounded-full border border-border bg-transparent px-4 py-2 text-left text-[15px] font-medium text-foreground"
+            data-testid="oki-podlozhka-mediaplan-status"
+          >
+            <Check className="size-4 shrink-0" aria-hidden="true" />
+            <span>
+              {stamp
+                ? uiLang === "en"
+                  ? `In media plan - ${stamp} MSK`
+                  : `В медиаплане - ${stamp} МСК`
+                : uiLang === "en"
+                  ? "In media plan"
+                  : "В медиаплане"}
+            </span>
+          </div>
+        ) : (
           <button
             type="button"
             disabled={planning}
@@ -339,55 +329,13 @@ function ReadyReelNextSteps({
               ? uiLang === "en" ? "Adding to media plan…" : "Добавляю в медиаплан…"
               : uiLang === "en" ? "Add to media plan" : "Разместить в медиаплане"}
           </button>
-        ) : onOpenMediaPlan ? (
-          <button
-            type="button"
-            onClick={() => onOpenMediaPlan(null)}
-            className={readyPrimaryBtn}
-            data-testid="oki-podlozhka-open-mediaplan"
-          >
-            <CalendarPlus className="size-4 shrink-0" aria-hidden="true" />
-            {uiLang === "en" ? "Open media plan" : "Открыть медиаплан"}
-          </button>
-        ) : null}
-
-
+        )}
       </div>
 
       {planError && (
         <p role="alert" className="text-[15px] text-destructive" data-testid="oki-podlozhka-mediaplan-error">
           {planError}
         </p>
-      )}
-
-      {suggestions.length > 0 && (
-        <div className="min-w-0 space-y-1.5 pt-0.5">
-          <p className="text-[12px] text-muted-foreground">
-            {uiLang === "en" ? "Next steps:" : "Дальше можно:"}
-          </p>
-          <div
-            className="flex min-w-0 flex-wrap gap-2"
-            role="group"
-            aria-label={uiLang === "en" ? "Suggested next actions" : "Подсказки следующих действий"}
-            data-testid="oki-podlozhka-suggestions"
-          >
-            {suggestions.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                disabled={item.kind === "prompt" ? Boolean(chatBusy) : false}
-                onClick={() => {
-                  if (item.kind === "prompt") onSuggestPrompt?.(item.prompt);
-                  else onOpenMediaPlan?.(plannedDay);
-                }}
-                className={readySuggestionChip}
-                data-testid={`oki-podlozhka-suggestion-${item.id}`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        </div>
       )}
     </div>
   );
@@ -408,7 +356,7 @@ export function OkiRestoredPodlozhka({
   onOpenWorkshop: _onOpenWorkshop,
   onOpenDraft: _onOpenDraft,
   onOpenMediaPlan,
-  onOpenSubscription,
+  onOpenSubscription: _onOpenSubscription,
   onSuggestPrompt,
   chatBusy,
   pollIntervalMs = 4000,
@@ -695,7 +643,7 @@ export function OkiPodlozhkaFlow({
   onOpenWorkshop: _onOpenWorkshop,
   onOpenDraft,
   onOpenMediaPlan,
-  onOpenSubscription,
+  onOpenSubscription: _onOpenSubscription,
   onSuggestPrompt,
   chatBusy,
   onPersist,
@@ -757,8 +705,6 @@ export function OkiPodlozhkaFlow({
   const [scenarioEditing, setScenarioEditing] = useState(false);
   const [scenarioSeed, setScenarioSeed] = useState(0);
   const [scenarioBusy, setScenarioBusy] = useState(false);
-  const [upsellPlan, setUpsellPlan] = useState<OverlayUpsellPlan>("demo");
-  const [autopilotOn, setAutopilotOn] = useState(false);
   const scenarioValidation = scenarioOnScreen && scenarioCaption
     ? validateScenarioScript({ hook: scenarioHookTitle, onScreen: scenarioOnScreen, caption: scenarioCaption })
     : null;
@@ -1258,20 +1204,6 @@ export function OkiPodlozhkaFlow({
     if (!scenarioRequested.current.has(key)) void loadScenarioPackage(selectedVideoIdx * 100 + 1, key);
   }, [mode, activeVideoKey]);
 
-  useEffect(() => {
-    if (stage !== "ready") return;
-    const fn = apiRef.current.getUpsellStatus;
-    if (!fn) return;
-    void fn()
-      .then((res) => {
-        if (alive.current && res?.ok && res.status) {
-          setUpsellPlan(res.status.plan);
-          setAutopilotOn(res.status.autopilotOn);
-        }
-      })
-      .catch(() => undefined);
-  }, [stage]);
-
   const locked = openingDraft || (stage !== "draft" && stage !== "error");
 
   return (
@@ -1456,15 +1388,6 @@ export function OkiPodlozhkaFlow({
                 onOpenMediaPlan={onOpenMediaPlan}
                 onSuggestPrompt={onSuggestPrompt}
                 chatBusy={chatBusy}
-              />
-              <OkiOverlayUpsellCard
-                plan={upsellPlan}
-                autopilotOn={autopilotOn}
-                onOpenSubscription={onOpenSubscription}
-                onToggleAutopilot={async (next) => {
-                  const res = await apiRef.current.toggleAutopilot?.(next);
-                  if (res?.ok && alive.current) setAutopilotOn(next);
-                }}
               />
             </>
           ) : (

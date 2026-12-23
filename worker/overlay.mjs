@@ -439,8 +439,8 @@ export function isImageSource(asset, head) {
  * площадок не принимает ролик). Всё из опций ffmpeg 5.1.
  */
 export function buildRenderArgs({ input, output, filter, image = false, seconds = PHOTO_SECONDS }) {
-  const encode = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-c:a", "aac", ...CLEAN_METADATA_ARGS, "-movflags", "+faststart"];
-  if (!image) return ["-y", "-i", input, "-vf", filter, ...encode, output];
+  const encode = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac", ...CLEAN_METADATA_ARGS, "-movflags", "+faststart"];
+  if (!image) return ["-y", "-i", input, "-vf", `${filter},format=yuv420p`, ...encode, output];
   return [
     "-y",
     "-loop", "1", "-framerate", String(PHOTO_FPS), "-t", String(seconds), "-i", input,
