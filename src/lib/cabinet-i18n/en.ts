@@ -1439,6 +1439,7 @@ export const en: CabinetDict = {
     autopilotPlanOn:
       "Autopilot builds reels from your backings, puts them into the media plan and, if «Publish by itself» is on, publishes them.",
     autopilotPlanOff: "Reels are built and placed into the media plan only when you start them yourself.",
+    autopilotScriptedOnly: "Autopilot publishes scripted reels only",
     autopilotPlanOnLabel: "Autopilot is on - reels go into the media plan, you publish",
     autopilotPlanOnPublishLabel: "Autopilot is on - reels from the media plan go out by themselves",
     autopilotPublish: "Publish by itself",

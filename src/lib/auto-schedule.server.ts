@@ -6,6 +6,7 @@ import { publishIdempotencyKey, type PublishNetwork } from "./publish-targets";
 import { canAutoScheduleOutput, publicationsFromZernioPost, replacePublications, shortPublishError, unlinkedScheduledPostIds } from "./publish-status";
 import { splitIntoPosts } from "./social-accounts";
 import { isMissingColumn } from "./reel-batches.functions";
+import { isAutopilotScriptedOutput } from "./gallery-autopilot";
 import { hasActiveSubscription } from "./subscription";
 import { effectiveMode, instagramPlan, musicSettingFor, planKeyPart } from "./video-mode";
 import { accountCovered } from "./account-addons";
@@ -249,10 +250,17 @@ export async function autoScheduleFreshOutputs(p: {
   if (!eligible.length) return { scheduled, skipped };
 
   const batchIds = [...new Set(eligible.map((row) => row.batch_id))];
-  const { data: batches } = await p.admin.from("reel_batches").select("id, lang, kind").in("id", batchIds);
+  const { data: batches } = await p.admin.from("reel_batches").select("id, lang, kind, reel_style").in("id", batchIds);
   const batchById = new Map((batches ?? []).map((batch) => [batch.id as string, batch]));
-  // Клипы из «Нарезки видео» (0042) автопилот не публикует: только по нажатию человека.
-  const autoEligible = eligible.filter((row) => batchById.get(row.batch_id)?.kind !== "cuts");
+  // Автопилот публикует только сценарные ролики с описанием (не простые и не «Нарезку»).
+  const autoEligible = eligible.filter((row) => {
+    const b = batchById.get(row.batch_id);
+    return isAutopilotScriptedOutput({
+      kind: b?.kind as string | null | undefined,
+      reelStyle: b?.reel_style as string | null | undefined,
+      caption: captionColumn ? row.caption ?? null : null,
+    });
+  });
   skipped += eligible.length - autoEligible.length;
   if (!autoEligible.length) return { scheduled, skipped };
 

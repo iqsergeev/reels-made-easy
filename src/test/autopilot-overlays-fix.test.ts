@@ -5,8 +5,8 @@ import { resolve } from "node:path";
 
 function makeDb(opts: {
   slots?: string[] | null;
-  batches: { id: string; source_count: number; status: string; kind?: string | null }[];
-  outputs: { id: string; batch_id: string; scheduled_for: string | null; approved_at: string | null }[];
+  batches: { id: string; source_count: number; status: string; kind?: string | null; reel_style?: string | null }[];
+  outputs: { id: string; batch_id: string; scheduled_for: string | null; approved_at: string | null; caption?: string | null }[];
 }) {
   return {
     from(table: string) {
@@ -42,7 +42,7 @@ function makeDb(opts: {
               return {
                 data: opts.outputs
                   .filter((o) => idSet.has(o.batch_id))
-                  .map((o) => ({ id: o.id, batch_id: o.batch_id, scheduled_for: o.scheduled_for })),
+                  .map((o) => ({ id: o.id, batch_id: o.batch_id, scheduled_for: o.scheduled_for, caption: o.caption ?? null })),
                 error: null,
               };
             },
@@ -75,15 +75,15 @@ describe("loadTomorrowBuffer: неподтверждённые ролики и �
     expect(buf.tomorrowReady).toBe(0);
   });
 
-  it("учитывает подтверждённые готовые ролики без слота в буфере", async () => {
+  it("учитывает подтверждённые готовые сценарные ролики без слота в буфере", async () => {
     const db = makeDb({
       slots: ["12:00", "18:00"],
-      batches: [{ id: "b1", source_count: 4, status: "ready", kind: "standard" }],
+      batches: [{ id: "b1", source_count: 4, status: "ready", kind: "standard", reel_style: "scenario" }],
       outputs: [
-        { id: "o1", batch_id: "b1", scheduled_for: null, approved_at: "2026-12-23T01:00:00Z" },
-        { id: "o2", batch_id: "b1", scheduled_for: null, approved_at: "2026-12-23T01:00:00Z" },
-        { id: "o3", batch_id: "b1", scheduled_for: null, approved_at: "2026-12-23T01:00:00Z" },
-        { id: "o4", batch_id: "b1", scheduled_for: null, approved_at: "2026-12-23T01:00:00Z" },
+        { id: "o1", batch_id: "b1", scheduled_for: null, approved_at: "2026-12-23T01:00:00Z", caption: "История 1" },
+        { id: "o2", batch_id: "b1", scheduled_for: null, approved_at: "2026-12-23T01:00:00Z", caption: "История 2" },
+        { id: "o3", batch_id: "b1", scheduled_for: null, approved_at: "2026-12-23T01:00:00Z", caption: "История 3" },
+        { id: "o4", batch_id: "b1", scheduled_for: null, approved_at: "2026-12-23T01:00:00Z", caption: "История 4" },
       ],
     });
     const buf = await loadTomorrowBuffer(db as never, "u1", ["12:00", "18:00"]);

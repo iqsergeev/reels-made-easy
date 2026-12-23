@@ -307,3 +307,30 @@ export function backingShortage(libraryCount: number): number {
   return Math.max(0, libraryCount) === 0 ? 1 : 0;
 }
 
+/**
+ * В автопилот идут только сценарные ролики: партия `reel_style === "scenario"`
+ * (не «Нарезка видео» `kind === "cuts"`).
+ */
+export function isAutopilotScriptedBatch(batch: {
+  kind?: string | null | undefined;
+  reel_style?: string | null | undefined;
+}): boolean {
+  return batch.kind !== "cuts" && batch.reel_style === "scenario";
+}
+
+/**
+ * Готовый ролик допускается в автопилот только если он из сценарной партии
+ * и имеет непустое описание (`caption`).
+ */
+export function isAutopilotScriptedOutput(args: {
+  kind?: string | null | undefined;
+  reelStyle?: string | null | undefined;
+  caption?: string | null | undefined;
+}): boolean {
+  return (
+    args.kind !== "cuts" &&
+    args.reelStyle === "scenario" &&
+    typeof args.caption === "string" &&
+    args.caption.trim().length > 0
+  );
+}
