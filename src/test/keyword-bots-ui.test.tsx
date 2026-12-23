@@ -122,7 +122,7 @@ describe("«Кодовые слова»: список ботов", () => {
     wrap(<KeywordBotsScreen onBack={() => {}} api={a} />);
     await screen.findByTestId("keyword-bot-item");
     openMenu();
-    for (const label of ["Выключить", "Редактировать", "Аналитика", "Контакты", "Ссылка на бота", "Дублировать", "Настройки", "Удалить автоматизацию"]) {
+    for (const label of ["Выключить", "Редактировать", "Аналитика", "Контакты", "Ссылка на автоматизацию", "Дублировать", "Настройки", "Удалить автоматизацию"]) {
       expect(await screen.findByRole("menuitem", { name: new RegExp(label) })).toBeTruthy();
     }
     fireEvent.click(screen.getByTestId("keyword-bot-delete"));
@@ -171,10 +171,10 @@ describe("«Кодовые слова»: мастер", () => {
     const fb = vi.fn();
     wrap(<KeywordBotsScreen onBack={() => {}} api={api({}, [], [])} onConnectInstagram={ig} onConnectFacebook={fb} />);
     await screen.findByTestId("keyword-bots-connect-step");
-    // Без аккаунта конструктор и кнопка «Создать бота» не показываются.
+    // Без аккаунта конструктор и кнопка «Создать автоматизацию» не показываются.
     expect(screen.queryByTestId("keyword-bot-create")).toBeNull();
     expect(screen.queryByTestId("keyword-bot-wizard")).toBeNull();
-    expect(screen.queryByText("Ботов пока нет. Создай первого - это пара минут.")).toBeNull();
+    expect(screen.queryByText("Автоматизаций пока нет. Создай первую - это пара минут.")).toBeNull();
     fireEvent.click(screen.getByText("Продолжить с Instagram"));
     fireEvent.click(screen.getByText("Продолжить с Facebook"));
     expect(ig).toHaveBeenCalled();
