@@ -7,7 +7,6 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
-  type WheelEvent as ReactWheelEvent,
 } from "react";
 import {
   ChevronLeft,
@@ -18,6 +17,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useLockDocumentScroll } from "@/hooks/use-lock-document-scroll";
 import {
   DEFAULT_READING_SPEED,
   activeCueIndex,
@@ -286,12 +286,36 @@ export default function SpeechReader({
     setProgressImmediate(progressRef.current + deltaPx / Math.max(24, stepPx));
   };
 
-  const handleWheel = (e: ReactWheelEvent<HTMLDivElement>) => {
+  const wheelRef = useRef<(e: WheelEvent) => void>(() => {});
+  wheelRef.current = (e: WheelEvent) => {
     if (length === 0 || Math.abs(e.deltaY) < 0.5) return;
-    e.preventDefault();
     if (playing) flushProgress();
     nudgeByPixels(e.deltaY);
   };
+
+  // Native non-passive listeners: swipes/wheel on the prompter never scroll the page (iOS Safari, Android Chrome)
+  useEffect(() => {
+    const stage = current.current;
+    if (!stage) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      wheelRef.current(e);
+    };
+    const onTouch = (e: TouchEvent) => {
+      if (e.cancelable) e.preventDefault();
+      e.stopPropagation();
+    };
+    stage.addEventListener("wheel", onWheel, { passive: false });
+    stage.addEventListener("touchmove", onTouch, { passive: false });
+    return () => {
+      stage.removeEventListener("wheel", onWheel);
+      stage.removeEventListener("touchmove", onTouch);
+    };
+  }, []);
+
+  // While the prompter is scrolling (or dragged / recording) the page itself stays still
+  useLockDocumentScroll(playing || Boolean(isRecording));
 
   const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (length === 0 || e.button !== 0) return;
@@ -324,10 +348,9 @@ export default function SpeechReader({
   return (
     <section className="min-w-0 space-y-4" data-testid="speech-reader">
       <div
-        className="relative isolate h-[38svh] min-h-[260px] max-h-[420px] touch-none select-none overflow-hidden rounded-2xl [-webkit-text-size-adjust:100%] [text-size-adjust:100%] border border-white/15 bg-[#151515] text-white sm:h-[44svh] sm:max-h-[460px]"
+        className="relative isolate h-[38svh] min-h-[260px] max-h-[420px] touch-none overscroll-none [overscroll-behavior:none] select-none overflow-hidden rounded-2xl [-webkit-text-size-adjust:100%] [text-size-adjust:100%] border border-white/15 bg-[#151515] text-white sm:h-[44svh] sm:max-h-[460px]"
         ref={current}
         tabIndex={-1}
-        onWheel={handleWheel}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerEnd}
