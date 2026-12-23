@@ -705,7 +705,7 @@ export default function SpeechReader({
         data-testid="speech-viewport"
         data-aspect={aspect}
         className={
-          "sticky top-0 z-20 isolate " +
+          "sticky top-0 isolate " +
           (aspect === "16:9"
             ? "aspect-video w-full min-h-[210px] max-h-[420px] touch-none overscroll-none [overscroll-behavior:none] select-none overflow-hidden rounded-2xl [-webkit-text-size-adjust:100%] [text-size-adjust:100%] border border-white/15 bg-[#151515] text-white sm:max-h-[460px]"
             : "h-[38svh] min-h-[260px] max-h-[420px] touch-none overscroll-none [overscroll-behavior:none] select-none overflow-hidden rounded-2xl [-webkit-text-size-adjust:100%] [text-size-adjust:100%] border border-white/15 bg-[#151515] text-white sm:h-[44svh] sm:max-h-[460px]")
