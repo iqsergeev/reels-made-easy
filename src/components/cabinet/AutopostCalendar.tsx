@@ -37,7 +37,7 @@ import { generatedPlannedAt, mskIso, mskParts } from "@/lib/mediaplan-send";
 import { GENERATED_ITEM_ID_PREFIX, generatedToCalendarItem, type MediaplanCalendarItem } from "@/lib/mediaplan-generated-item";
 import { GeneratedPlanCard } from "./GeneratedPlanCard";
 import { ReelVideoOptionsRow, type SaveReelVideoOptions } from "./ReelVideoOptionsRow";
-import { UnplannedReels, type PlanReels } from "./UnplannedReels";
+import type { PlanReels } from "./UnplannedReels";
 import type { VideoOptions } from "@/lib/video-mode";
 import type { ReelViewsResult } from "@/lib/reel-views.functions";
 import { planStatus, publishedPostKeys, viewsKey, type PlanPlatform } from "@/lib/mediaplan";
@@ -102,12 +102,12 @@ export function AutopostCalendar({
   loadViews,
   onVideoOptionsSaved,
   saveVideoOptions,
-  onPlan,
+  onPlan: _onPlan,
   onMoveReel,
   generatedItems,
 }: {
   admin?: boolean;
-  /** «В план» для подтверждённых роликов без слота (planReels). Без него блока «Ещё не в плане» нет. */
+  /** «В план» для подтверждённых роликов без слота (planReels). Блок «Ещё не в плане» в «Медиаплане» убран; проп оставлен для совместимости. */
   onPlan?: PlanReels;
   /** Перенос ролика на другой день недели в «Медиаплане» (drag-and-drop или кнопки переноса). */
   onMoveReel?: (id: string, targetDayKey: string) => Promise<{ ok: true } | { ok: false; error?: string }>;
@@ -296,10 +296,6 @@ export function AutopostCalendar({
   const planItems = useMemo<MediaplanCalendarItem[]>(
     () => [...reelPlanItems, ...generatedPlanItems],
     [reelPlanItems, generatedPlanItems],
-  );
-  const unplannedItems = useMemo(
-    () => items.filter((it) => !it.scheduledFor && it.publishStatus !== "published" && Boolean(it.url)),
-    [items],
   );
 
   const byDate = useMemo(() => {
@@ -652,7 +648,6 @@ export function AutopostCalendar({
         </div>
       ) : (
         <>
-        {onPlan && <UnplannedReels items={unplannedItems} slots={slots} onPlan={onPlan} />}
         <MediaPlan
           items={planItems}
           nowMs={nowMs}

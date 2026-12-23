@@ -1,4 +1,3 @@
-import { useTypewriterOnce } from "@/hooks/use-typewriter-once";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -461,8 +460,6 @@ export function ContentGenerationPanel({
       : model.group === "video"
         ? c.placeholderVideo
         : c.placeholderAvatar;
-  const [promptFocused, setPromptFocused] = useState(false);
-  const typedPlaceholder = useTypewriterOnce(placeholder, promptFocused || prompt.length > 0);
   const promptLen = prompt.trim().length;
   const promptMax = model.promptMaxChars;
   const promptTooLong = promptLen > promptMax;
@@ -1766,8 +1763,7 @@ export function ContentGenerationPanel({
                 void submit();
               }
             }}
-            placeholder={typedPlaceholder}
-            onFocus={() => setPromptFocused(true)}
+            placeholder={placeholder}
             rows={2}
             className="block w-full min-w-0 resize-none bg-transparent px-1.5 py-1 text-[16px] leading-snug outline-none placeholder:text-muted-foreground max-lg:placeholder:text-white/50 max-lg:min-h-10 max-lg:px-0 max-lg:py-0 max-lg:leading-5"
             data-testid="content-prompt"
