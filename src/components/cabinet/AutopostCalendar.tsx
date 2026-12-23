@@ -31,7 +31,11 @@ import { AccountHandleList, type HandleAccount } from "./AccountHandle";
 import { MediaPlan } from "./MediaPlan";
 import { AutopilotHoldNote, type AutopilotHold } from "./AutopilotHoldNote";
 import { MyContent } from "./MyContent";
-import { MediaplanGenerated } from "./MediaplanGenerated";
+import { listGeneratedContent, scheduleGeneratedContent, type GeneratedItem } from "@/lib/content.functions";
+import { readGeneratedCache, writeGeneratedCache } from "@/lib/generated-cache";
+import { generatedPlannedAt, mskIso, mskParts } from "@/lib/mediaplan-send";
+import { GENERATED_ITEM_ID_PREFIX, generatedToCalendarItem, type MediaplanCalendarItem } from "@/lib/mediaplan-generated-item";
+import { GeneratedPlanCard } from "./GeneratedPlanCard";
 import { ReelVideoOptionsRow, type SaveReelVideoOptions } from "./ReelVideoOptionsRow";
 import { UnplannedReels, type PlanReels } from "./UnplannedReels";
 import type { VideoOptions } from "@/lib/video-mode";
@@ -100,12 +104,15 @@ export function AutopostCalendar({
   saveVideoOptions,
   onPlan,
   onMoveReel,
+  generatedItems,
 }: {
   admin?: boolean;
   /** «В план» для подтверждённых роликов без слота (planReels). Без него блока «Ещё не в плане» нет. */
   onPlan?: PlanReels;
   /** Перенос ролика на другой день недели в «Медиаплане» (drag-and-drop или кнопки переноса). */
   onMoveReel?: (id: string, targetDayKey: string) => Promise<{ ok: true } | { ok: false; error?: string }>;
+  /** Опциональный список генераций (для тестов); без него грузится из кэша и сервера. */
+  generatedItems?: GeneratedItem[];
   /** setReelVideoOptions: «Как выложить» у ролика в медиаплане. */
   saveVideoOptions?: SaveReelVideoOptions;
   /** Режим и музыка ролика сохранены в «Медиаплане» - родитель обновляет ролик в списке. */
@@ -207,15 +214,96 @@ export function AutopostCalendar({
     [items, coverOverrides],
   );
 
-  /** Медиаплан - только ролики со слотом. В «Моём контенте» видны и подтверждённые без слота («Ещё не в плане»). */
-  const planItems = useMemo(() => itemsWithCovers.filter((it) => Boolean(it.scheduledFor)), [itemsWithCovers]);
+  const [genItems, setGenItems] = useState<GeneratedItem[]>(() => generatedItems ?? readGeneratedCache() ?? []);
+  useEffect(() => {
+    if (generatedItems) {
+      setGenItems(generatedItems);
+      return;
+    }
+    let alive = true;
+    listGeneratedContent()
+      .then((res) => {
+        if (alive && res?.ok) {
+          setGenItems(res.items);
+          writeGeneratedCache(res.items);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [generatedItems]);
+
+  const generatedPlanItems = useMemo<MediaplanCalendarItem[]>(() => {
+    const out: MediaplanCalendarItem[] = [];
+    for (const g of genItems) {
+      const mapped = generatedToCalendarItem(g);
+      if (mapped) out.push(mapped);
+    }
+    return out;
+  }, [genItems]);
+
+  const updateGenItems = (updater: (prev: GeneratedItem[]) => GeneratedItem[]) => {
+    setGenItems((prev) => {
+      const next = updater(prev);
+      writeGeneratedCache(next);
+      return next;
+    });
+  };
+
+  const handleRemoveGeneratedFromPlan = async (g: GeneratedItem) => {
+    const res = await scheduleGeneratedContent({ data: { id: g.id, scheduledFor: null } });
+    if (!res?.ok) return;
+    updateGenItems((prev) =>
+      prev.map((item) => {
+        if (item.id !== g.id) return item;
+        const nextParams = { ...item.params };
+        delete nextParams["mediaplan_at"];
+        return { ...item, params: nextParams };
+      }),
+    );
+  };
+
+  const handleUpdateGenerated = (updated: GeneratedItem) => {
+    updateGenItems((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+  };
+
+  const handleMovePlanItem = onMoveReel
+    ? async (id: string, targetDayKey: string): Promise<{ ok: true } | { ok: false; error?: string }> => {
+        if (!id.startsWith(GENERATED_ITEM_ID_PREFIX)) {
+          return onMoveReel(id, targetDayKey);
+        }
+        const rawId = id.slice(GENERATED_ITEM_ID_PREFIX.length);
+        const gen = genItems.find((g) => g.id === rawId);
+        const oldAt = gen ? generatedPlannedAt(gen.params) : null;
+        if (!gen || !oldAt) return { ok: false, error: "notFound" };
+        const nextIso = mskIso(targetDayKey, mskParts(oldAt).time);
+        if (!nextIso) return { ok: false, error: "invalidDate" };
+        const res = await scheduleGeneratedContent({ data: { id: gen.id, scheduledFor: nextIso } });
+        if (!res?.ok) return { ok: false, error: res?.error };
+        const savedIso = res.scheduledFor ?? nextIso;
+        updateGenItems((prev) =>
+          prev.map((item) =>
+            item.id === gen.id ? { ...item, params: { ...item.params, mediaplan_at: savedIso } } : item,
+          ),
+        );
+        return { ok: true };
+      }
+    : undefined;
+
+  /** Медиаплан - ролики со слотом + запланированные картинки, карусели и видео из «Моего контента». */
+  const reelPlanItems = useMemo(() => itemsWithCovers.filter((it) => Boolean(it.scheduledFor)), [itemsWithCovers]);
+  const planItems = useMemo<MediaplanCalendarItem[]>(
+    () => [...reelPlanItems, ...generatedPlanItems],
+    [reelPlanItems, generatedPlanItems],
+  );
   const unplannedItems = useMemo(
     () => items.filter((it) => !it.scheduledFor && it.publishStatus !== "published" && Boolean(it.url)),
     [items],
   );
 
   const byDate = useMemo(() => {
-    const map = new Map<string, CabinetCalendarItem[]>();
+    const map = new Map<string, MediaplanCalendarItem[]>();
     for (const day of groupSlotsByDay(planItems)) map.set(day.date, day.items);
     return map;
   }, [planItems]);
@@ -337,7 +425,19 @@ export function AutopostCalendar({
     }
   };
 
-  const reelCard = (item: CabinetCalendarItem, mode: "day" | "plan" | "library" = "day") => {
+  const reelCard = (item: MediaplanCalendarItem, mode: "day" | "plan" | "library" = "day") => {
+        if (item.generated) {
+          return (
+            <GeneratedPlanCard
+              key={item.id}
+              item={item}
+              locale={t.locale}
+              nowMs={nowMs}
+              onRemoveFromPlan={handleRemoveGeneratedFromPlan}
+              onUpdated={handleUpdateGenerated}
+            />
+          );
+        }
         const withDay = mode === "library";
         const unplanned = !item.scheduledFor;
         const past = !unplanned && Date.parse(item.scheduledFor) <= nowMs;
@@ -544,16 +644,14 @@ export function AutopostCalendar({
               {formatSlotDay(`${openDay}T12:00:00+03:00`, t.locale)}
             </h2>
             {autopilotHold &&
-              (byDate.get(openDay) ?? []).some((it) => planStatus(it, nowMs) === "planned") && (
+              (byDate.get(openDay) ?? []).some((it) => !it.generated && planStatus(it, nowMs) === "planned") && (
                 <AutopilotHoldNote hold={autopilotHold} />
               )}
           </div>
           {dayList(openDay)}
-          <MediaplanGenerated locale={t.locale} nowMs={nowMs} day={openDay} />
         </div>
       ) : (
         <>
-        <MediaplanGenerated locale={t.locale} nowMs={nowMs} onOpenDay={openDayScreen} />
         {onPlan && <UnplannedReels items={unplannedItems} slots={slots} onPlan={onPlan} />}
         <MediaPlan
           items={planItems}
@@ -568,7 +666,7 @@ export function AutopostCalendar({
           {...(onOpenStats ? { onOpenStats } : {})}
           onCreate={onCreate}
           autopilotHold={autopilotHold}
-          {...(onMoveReel ? { onMoveReel } : {})}
+          {...(handleMovePlanItem ? { onMoveReel: handleMovePlanItem } : {})}
         />
         </>
       )}

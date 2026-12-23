@@ -3,7 +3,9 @@ import { ChevronLeft, ChevronRight, GripVertical, Play, Plus } from "lucide-reac
 import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
-import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
+import type { MediaplanCalendarItem } from "@/lib/mediaplan-generated-item";
+import { GeneratedPreview } from "./MediaplanGenerated";
+import { generatedKindIcon } from "./GeneratedPlanCard";
 import { formatSlotDay, formatSlotTime, shiftMoscowDateKey } from "@/lib/calendar-slots";
 import {
   PLAN_PLATFORMS,
@@ -127,8 +129,16 @@ function StatusPill({
   );
 }
 
-function ReelThumb916({ item, className }: { item: CabinetCalendarItem; className?: string }) {
+function ReelThumb916({ item, className }: { item: MediaplanCalendarItem; className?: string }) {
   const t = useT();
+  if (item.generated) {
+    const Icon = generatedKindIcon(item.generated.kind);
+    return (
+      <div className={cn("relative aspect-[9/16] overflow-hidden rounded-xl border border-border bg-black", className)}>
+        <GeneratedPreview item={item.generated} Icon={Icon} />
+      </div>
+    );
+  }
   return (
     <div className={cn("relative aspect-[9/16] overflow-hidden rounded-xl border border-border bg-black", className)}>
       {item.coverUrl ? (
@@ -187,14 +197,14 @@ export function MediaPlan({
   autopilotHold,
   onMoveReel,
 }: {
-  items: CabinetCalendarItem[];
+  items: MediaplanCalendarItem[];
   nowMs: number;
   today: string;
   connected: readonly PlanPlatform[];
   handles: Partial<Record<PlanPlatform, string>>;
   views: ReadonlyMap<string, number> | null;
   slotsText: string;
-  reelCard: (item: CabinetCalendarItem) => ReactNode;
+  reelCard: (item: MediaplanCalendarItem) => ReactNode;
   onOpenDay: (dayKey: string) => void;
   onOpenStats?: () => void;
   onCreate: () => void;
@@ -230,7 +240,7 @@ export function MediaPlan({
   const feed = useMemo(() => feedOrder(visible, nowMs, 9), [visible, nowMs]);
 
   const itemsByDayMap = useMemo(() => {
-    const map = new Map<string, CabinetCalendarItem[]>();
+    const map = new Map<string, MediaplanCalendarItem[]>();
     for (const d of days) map.set(d, []);
     for (const it of visible) {
       const k = dayKeyOf(it.scheduledFor);
@@ -307,7 +317,7 @@ export function MediaPlan({
     failed: m.statusFailed,
   };
 
-  const canMoveItem = (it: CabinetCalendarItem) => {
+  const canMoveItem = (it: MediaplanCalendarItem) => {
     if (!onMoveReel) return false;
     const st = planStatus(it, nowMs);
     return st !== "published" && st !== "queued";
@@ -410,7 +420,7 @@ export function MediaPlan({
     </div>
   );
 
-  const renderMobileReelCard = (it: CabinetCalendarItem, dayKey: string) => {
+  const renderMobileReelCard = (it: MediaplanCalendarItem, dayKey: string) => {
     const st = planStatus(it, nowMs);
     const platforms = itemPlatforms(it, connected);
     const movable = canMoveItem(it);
@@ -507,10 +517,12 @@ export function MediaPlan({
                   className="group relative aspect-[9/16] overflow-hidden rounded-md bg-muted text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <ReelThumb916 item={it} className="size-full rounded-none" />
-                  <Play
-                    className="absolute right-1 top-1 size-3 fill-white text-white drop-shadow"
-                    aria-hidden="true"
-                  />
+                  {(!it.generated || it.generated.kind === "video" || it.generated.kind === "avatar") && (
+                    <Play
+                      className="absolute right-1 top-1 size-3 fill-white text-white drop-shadow"
+                      aria-hidden="true"
+                    />
+                  )}
                   <span
                     className={cn(
                       "absolute bottom-1 left-1 rounded px-1 py-0.5 text-[9px] font-bold leading-none",
