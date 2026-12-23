@@ -295,6 +295,7 @@ function ReadyReelNextSteps({
   onOpenWorkshop: _onOpenWorkshop,
   onSuggestPrompt: _onSuggestPrompt,
   chatBusy: _chatBusy,
+  onCreateNext,
 }: {
   lang: string;
   outputId?: string | undefined;
@@ -305,6 +306,7 @@ function ReadyReelNextSteps({
   onOpenWorkshop?: (() => void) | undefined;
   onSuggestPrompt?: ((prompt: string) => void) | undefined;
   chatBusy?: boolean | undefined;
+  onCreateNext?: (() => void) | undefined;
 }) {
   const uiLang: "ru" | "en" = lang === "en" ? "en" : "ru";
   const [scheduledFor, setScheduledFor] = useState<string | null>(initialScheduledFor ?? null);
@@ -341,7 +343,7 @@ function ReadyReelNextSteps({
     ? formatSlotStamp(scheduledFor, uiLang === "en" ? "en-US" : "ru-RU")
     : null;
 
-  if (!scheduledFor && !canPlanNow) return null;
+  if (!scheduledFor && !canPlanNow && !onCreateNext) return null;
 
   return (
     <div className="min-w-0 space-y-2.5 pt-1" data-testid="oki-podlozhka-next-steps">
@@ -360,7 +362,7 @@ function ReadyReelNextSteps({
             className="inline-flex min-h-10 max-w-full items-center gap-1.5 rounded-full border border-border bg-transparent px-4 py-2 text-left text-[15px] font-medium text-foreground"
             data-testid="oki-podlozhka-mediaplan-status"
           >
-            <Check className="size-4 shrink-0" aria-hidden="true" />
+            <span className="size-2 shrink-0 rounded-full bg-emerald-500" aria-hidden="true" data-testid="oki-podlozhka-mediaplan-dot" />
             <span>
               {stamp
                 ? uiLang === "en"
@@ -371,7 +373,7 @@ function ReadyReelNextSteps({
                   : "В медиаплане"}
             </span>
           </div>
-        ) : (
+        ) : canPlanNow ? (
           <button
             type="button"
             disabled={planning}
@@ -389,8 +391,22 @@ function ReadyReelNextSteps({
               ? uiLang === "en" ? "Adding to media plan…" : "Добавляю в медиаплан…"
               : uiLang === "en" ? "Add to media plan" : "Разместить в медиаплане"}
           </button>
-        )}
+        ) : null}
       </div>
+
+      {onCreateNext && (
+        <div className="flex min-w-0 flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={onCreateNext}
+            className={readySecondaryBtn + " gap-1.5"}
+            data-testid="oki-podlozhka-create-next"
+          >
+            <RefreshCw className="size-4 shrink-0" aria-hidden="true" />
+            {uiLang === "en" ? "Create next reels" : "Создать следующие ролики"}
+          </button>
+        </div>
+      )}
 
       {planError && (
         <p role="alert" className="text-[15px] text-destructive" data-testid="oki-podlozhka-mediaplan-error">
@@ -1563,7 +1579,6 @@ export function OkiPodlozhkaFlow({
                 hookText={text}
                 caption={caption}
                 captionCopied={copied}
-                onCreateNext={createNext}
                 onCopyCaption={() => {
                   void navigator.clipboard?.writeText(caption).then(() => setCopied(true)).catch(() => undefined);
                 }}
@@ -1577,6 +1592,7 @@ export function OkiPodlozhkaFlow({
                 onOpenMediaPlan={onOpenMediaPlan}
                 onSuggestPrompt={onSuggestPrompt}
                 chatBusy={chatBusy}
+                onCreateNext={createNext}
               />
             </>
           ) : (

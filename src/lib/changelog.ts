@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.611",
+    date: "2026-12-23",
+    bullets: {
+      ru: ["В чате OKI после готового ролика плашка «В медиаплане» теперь стоит выше кнопки «Создать следующие ролики» и отмечена зелёной точкой"],
+      en: ["In OKI chat the «In media plan» badge now sits above «Create next reels» and has a green dot"],
+    },
+  },
+  {
     version: "1.610",
     date: "2026-12-23",
     bullets: {
