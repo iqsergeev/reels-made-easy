@@ -72,9 +72,9 @@ function useDefaultOverlayFunnelApi(): OverlayFunnelApi {
   };
 }
 
-function formatDuration(sec: number | null): string {
+function formatDuration(sec: number | null, en = false): string {
   if (sec === null || !Number.isFinite(sec) || sec <= 0) return "";
-  return `${sec.toFixed(1).replace(/\.0$/, "")} сек`;
+  return `${sec.toFixed(1).replace(/\.0$/, "")} ${en ? "sec" : "сек"}`;
 }
 
 /**
@@ -498,7 +498,7 @@ export function OkiOverlayFunnelEntry({
                   {contentVideos.map((vid) => {
                     const busy = importingContentId === vid.id;
                     const previewSrc = buildVideoPreviewSrc(vid.videoUrl);
-                    const dur = formatDuration(vid.duration);
+                    const dur = formatDuration(vid.duration, en);
                     return (
                       <button
                         key={vid.id}
@@ -561,7 +561,7 @@ export function OkiOverlayFunnelEntry({
                 {overlays.map((item) => {
                   const picked = selectedIds.includes(item.id);
                   const effectiveDuration = item.duration ?? detectedDurations[item.id] ?? null;
-                  const dur = formatDuration(effectiveDuration);
+                  const dur = formatDuration(effectiveDuration, en);
                   return (
                     <button
                       key={item.id}

@@ -64,6 +64,8 @@ export async function callAiModelText(p: {
   json?: JsonSchema;
   maxOutputTokens?: number;
   signal?: AbortSignal;
+  /** Предел ожидания ответа модели (долгие ответы, например контент-план на 30 роликов). */
+  timeoutMs?: number;
   /** Чей запрос: при ключе OKI_XAI_API_KEY обёртка сама проверяет платную подписку перед вызовом. */
   userId?: string | null | undefined;
   /** Метка для лога токенов (без текста). */
@@ -86,6 +88,7 @@ export async function callAiModelText(p: {
           json: p.json,
           maxOutputTokens: p.maxOutputTokens,
           signal: p.signal,
+          ...(p.timeoutMs ? { timeoutMs: p.timeoutMs } : {}),
           userId: p.userId,
           kind: p.kind ?? "chat",
           ...(p.requirePaid === false ? { requirePaid: false } : {}),
@@ -119,6 +122,7 @@ export async function callAiModelText(p: {
       json: p.json,
       maxTokens: p.maxOutputTokens,
       signal: p.signal,
+      ...(p.timeoutMs ? { timeoutMs: p.timeoutMs } : {}),
       ...(p.requirePaid === false ? { requirePaid: false } : {}),
     });
     return p.json ? stripJsonFence(text) : text;
