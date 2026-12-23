@@ -40,6 +40,7 @@ import { Route as ApiCarouselRenderSlideRouteImport } from './routes/api/carouse
 import { Route as ApiContentAudioUploadRouteImport } from './routes/api/content/audio-upload'
 import { Route as ApiContentDownloadRouteImport } from './routes/api/content/download'
 import { Route as ApiContentPosterRouteImport } from './routes/api/content/poster'
+import { Route as ApiOverlaysThumbnailRouteImport } from './routes/api/overlays/thumbnail'
 import { Route as ApiPublicAppReleaseRouteImport } from './routes/api/public/app-release'
 import { Route as ApiPublicLavaOfferRouteImport } from './routes/api/public/lava-offer'
 import { Route as ApiPublicLavaWebhookRouteImport } from './routes/api/public/lava-webhook'
@@ -222,6 +223,11 @@ const ApiContentDownloadRoute = ApiContentDownloadRouteImport.update({
 const ApiContentPosterRoute = ApiContentPosterRouteImport.update({
   id: '/api/content/poster',
   path: '/api/content/poster',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiOverlaysThumbnailRoute = ApiOverlaysThumbnailRouteImport.update({
+  id: '/api/overlays/thumbnail',
+  path: '/api/overlays/thumbnail',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicAppReleaseRoute = ApiPublicAppReleaseRouteImport.update({
@@ -413,6 +419,7 @@ export interface FileRoutesByFullPath {
   '/api/content/audio-upload': typeof ApiContentAudioUploadRoute
   '/api/content/download': typeof ApiContentDownloadRoute
   '/api/content/poster': typeof ApiContentPosterRoute
+  '/api/overlays/thumbnail': typeof ApiOverlaysThumbnailRoute
   '/api/public/app-release': typeof ApiPublicAppReleaseRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
@@ -474,6 +481,7 @@ export interface FileRoutesByTo {
   '/api/content/audio-upload': typeof ApiContentAudioUploadRoute
   '/api/content/download': typeof ApiContentDownloadRoute
   '/api/content/poster': typeof ApiContentPosterRoute
+  '/api/overlays/thumbnail': typeof ApiOverlaysThumbnailRoute
   '/api/public/app-release': typeof ApiPublicAppReleaseRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
@@ -537,6 +545,7 @@ export interface FileRoutesById {
   '/api/content/audio-upload': typeof ApiContentAudioUploadRoute
   '/api/content/download': typeof ApiContentDownloadRoute
   '/api/content/poster': typeof ApiContentPosterRoute
+  '/api/overlays/thumbnail': typeof ApiOverlaysThumbnailRoute
   '/api/public/app-release': typeof ApiPublicAppReleaseRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
@@ -600,6 +609,7 @@ export interface FileRouteTypes {
     | '/api/content/audio-upload'
     | '/api/content/download'
     | '/api/content/poster'
+    | '/api/overlays/thumbnail'
     | '/api/public/app-release'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
@@ -661,6 +671,7 @@ export interface FileRouteTypes {
     | '/api/content/audio-upload'
     | '/api/content/download'
     | '/api/content/poster'
+    | '/api/overlays/thumbnail'
     | '/api/public/app-release'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
@@ -723,6 +734,7 @@ export interface FileRouteTypes {
     | '/api/content/audio-upload'
     | '/api/content/download'
     | '/api/content/poster'
+    | '/api/overlays/thumbnail'
     | '/api/public/app-release'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
@@ -784,6 +796,7 @@ export interface RootRouteChildren {
   ApiContentAudioUploadRoute: typeof ApiContentAudioUploadRoute
   ApiContentDownloadRoute: typeof ApiContentDownloadRoute
   ApiContentPosterRoute: typeof ApiContentPosterRoute
+  ApiOverlaysThumbnailRoute: typeof ApiOverlaysThumbnailRoute
   ApiPublicAppReleaseRoute: typeof ApiPublicAppReleaseRoute
   ApiPublicLavaOfferRoute: typeof ApiPublicLavaOfferRoute
   ApiPublicLavaWebhookRoute: typeof ApiPublicLavaWebhookRoute
@@ -1032,6 +1045,13 @@ declare module '@tanstack/react-router' {
       path: '/api/content/poster'
       fullPath: '/api/content/poster'
       preLoaderRoute: typeof ApiContentPosterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/overlays/thumbnail': {
+      id: '/api/overlays/thumbnail'
+      path: '/api/overlays/thumbnail'
+      fullPath: '/api/overlays/thumbnail'
+      preLoaderRoute: typeof ApiOverlaysThumbnailRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/app-release': {
@@ -1283,6 +1303,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiContentAudioUploadRoute: ApiContentAudioUploadRoute,
   ApiContentDownloadRoute: ApiContentDownloadRoute,
   ApiContentPosterRoute: ApiContentPosterRoute,
+  ApiOverlaysThumbnailRoute: ApiOverlaysThumbnailRoute,
   ApiPublicAppReleaseRoute: ApiPublicAppReleaseRoute,
   ApiPublicLavaOfferRoute: ApiPublicLavaOfferRoute,
   ApiPublicLavaWebhookRoute: ApiPublicLavaWebhookRoute,

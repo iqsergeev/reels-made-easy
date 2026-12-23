@@ -159,7 +159,12 @@ export const listOverlays = createServerFn({ method: "GET" })
       .is("deleted_at", null)
       .order("created_at", { ascending: false })
       .limit(100);
-    const rows = (data ?? []) as UserOverlayRow[];
+    let rows = (data ?? []) as UserOverlayRow[];
+    // Старые подложки без длительности: определяем её на сервере через ffprobe и сохраняем.
+    if (rows.some((r) => r.duration === null || r.duration === undefined)) {
+      const { backfillOverlayDurations } = await import("./overlay-poster.server");
+      rows = await backfillOverlayDurations(db, rows).catch(() => rows);
+    }
     const items = await Promise.all(rows.map((r) => signOverlayItem(db, r)));
     return { ok: true, items };
   });

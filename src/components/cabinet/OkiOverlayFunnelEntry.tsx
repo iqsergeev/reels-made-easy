@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { OverlayThumb } from "./OverlayThumb";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, Film, FolderOpen, LoaderCircle, Upload, X } from "lucide-react";
 import {
@@ -506,7 +507,6 @@ export function OkiOverlayFunnelEntry({
                   const picked = selectedIds.includes(item.id);
                   const effectiveDuration = item.duration ?? detectedDurations[item.id] ?? null;
                   const dur = formatDuration(effectiveDuration);
-                  const previewSrc = buildVideoPreviewSrc(item.videoUrl);
                   return (
                     <button
                       key={item.id}
@@ -522,27 +522,16 @@ export function OkiOverlayFunnelEntry({
                       )}
                     >
                       <div className="relative aspect-[9/16] w-full overflow-hidden bg-[#1a1a1a]">
-                        {item.previewUrl ? (
-                          <img src={item.previewUrl} alt={item.fileName} className="size-full object-cover" />
-                        ) : previewSrc ? (
-                          <video
-                            src={previewSrc}
-                            muted
-                            playsInline
-                            preload="metadata"
-                            onLoadedMetadata={(e) => {
-                              const d = e.currentTarget.duration;
-                              if (Number.isFinite(d) && d > 0) {
-                                setDetectedDurations((prev) => (prev[item.id] ? prev : { ...prev, [item.id]: d }));
-                              }
-                            }}
-                            className="size-full object-cover"
-                          />
-                        ) : (
-                          <div className="flex size-full items-center justify-center">
-                            <Film className="size-5 text-muted-foreground" aria-hidden="true" />
-                          </div>
-                        )}
+                        <OverlayThumb
+                          key={`${item.id}:${item.previewUrl ?? ""}`}
+                          previewUrl={item.previewUrl}
+                          videoUrl={item.videoUrl}
+                          fileName={item.fileName}
+                          iconClassName="size-5"
+                          onDuration={(d) =>
+                            setDetectedDurations((prev) => (prev[item.id] ? prev : { ...prev, [item.id]: d }))
+                          }
+                        />
                         <span
                           className={cn(
                             "absolute top-2 right-2 flex size-5 items-center justify-center rounded-full border transition-colors",
