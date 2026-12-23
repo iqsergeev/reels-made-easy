@@ -337,7 +337,7 @@ export function CommunityTemplatesSection({
       className="min-w-0 scroll-mt-16"
       data-testid="hub-gallery-community"
     >
-      <div className="flex flex-wrap items-end justify-between gap-2.5">
+      <div className="hub-gallery-head flex flex-wrap items-end justify-between gap-2.5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-[17px] font-bold leading-tight text-foreground lg:text-[20px]">
