@@ -46,20 +46,10 @@ export function OkiChatTemplates({
         className,
       )}
     >
-      <div className="border-t border-border/70 pt-6">
-        <div className="min-w-0">
-          <h2
-            id="oki-chat-templates-title"
-            className="text-[15px] font-semibold tracking-tight text-foreground sm:text-[16px]"
-          >
-            {en ? "Ready templates" : "Готовые шаблоны"}
-          </h2>
-          <p className="mt-0.5 text-[12.5px] leading-snug text-muted-foreground">
-            {en
-              ? "Pick a video, carousel, or image style - OKI will start working on it right in this chat"
-              : "Выбери стиль видео, карусели или картинки - OKI сразу начнёт сборку прямо в этом чате"}
-          </p>
-        </div>
+      <div className="border-t border-border/70 pt-4">
+        <h2 id="oki-chat-templates-title" className="sr-only">
+          {en ? "Templates" : "Шаблоны"}
+        </h2>
         <ProductionHubGalleries
           lang={lang}
           onOpenStudio={onCreateFromScratch}
