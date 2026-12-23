@@ -337,7 +337,10 @@ export const en: CabinetDict = {
     none: "Subscription not paid",
     autopilotOn: "Autopilot on",
     autopilotOff: "Autopilot off",
+    autopilotWarningBackings: "Autopilot: clips",
+    autopilotWarningContent: "Autopilot: content",
     autopilotAria: (on: boolean): string => (on ? "Autopilot on. Open the media plan" : "Autopilot off. Open the media plan"),
+    autopilotWarningAria: "Autopilot needs attention - low on clips or content. Open the media plan",
     subscribe: "Subscribe",
     subscribeAria: "Get a subscription",
     avatarTrigger: "Profile menu",
@@ -1394,6 +1397,20 @@ export const en: CabinetDict = {
     autopilotShortage: "Upload at least one clip",
     autopilotShortageFunnel:
       "The clips from your first run are already made into reels. Upload new ones for publishing autopilot.",
+    autopilotSupplyTitle: "Autopilot needs clips or content",
+    autopilotSupplyNoBackings:
+      "0 clips left - add new clips so autopilot can keep building reels.",
+    autopilotSupplyLowBackings: (n: number) =>
+      `Only ${n} ${n === 1 ? "clip" : "clips"} left - add more so autopilot doesn't pause.`,
+    autopilotSupplyNoContent:
+      "No ready content planned for tomorrow - add clips or create reels in OKI.",
+    autopilotSupplyLowContent: (ready: number, need: number) =>
+      `Only ${ready} of ${need} reels ready for tomorrow - add clips or create reels in OKI.`,
+    autopilotSupplyBoth:
+      "0 clips left and no reels ready for tomorrow - add clips or create content in OKI.",
+    autopilotAddBackings: "Add clips",
+    autopilotCreateInOki: "Create in OKI",
+    autopilotDismissWarning: "Dismiss notice",
     autopilotWaitingLabel: "Publishing autopilot is waiting for a subscription",
     autopilotWaitingAria: "Publishing autopilot is waiting for a subscription. Open settings in your profile",
     enableAutopilot: "Turn on publishing autopilot",
@@ -1967,6 +1984,8 @@ export const en: CabinetDict = {
     autopilotStatusOn: "Autopilot on",
     autopilotStatusOff: "Autopilot off",
     autopilotStatusPublishing: "Autopilot on and publishing",
+    autopilotStatusWarningBackings: "Autopilot: needs clips",
+    autopilotStatusWarningContent: "Autopilot: low content",
     autopilotHint: "Autopilot builds reels from your backings, puts them into the media plan and, if enabled, publishes them",
     weekRange: (from, to) => `${from} - ${to}`,
     rowAll: "Total",

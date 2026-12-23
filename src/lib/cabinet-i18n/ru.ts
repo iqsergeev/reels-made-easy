@@ -295,7 +295,10 @@ export const ru = {
     none: "Подписка не оплачена",
     autopilotOn: "Автопилот включён",
     autopilotOff: "Автопилот выключен",
+    autopilotWarningBackings: "Автопилот: подложки",
+    autopilotWarningContent: "Автопилот: контент",
     autopilotAria: (on: boolean): string => (on ? "Автопилот включён. Открыть медиаплан" : "Автопилот выключен. Открыть медиаплан"),
+    autopilotWarningAria: "Автопилот требует внимания - не хватает подложек или контента. Открыть медиаплан",
     subscribe: "Оформить",
     subscribeAria: "Оформить подписку",
     avatarTrigger: "Меню профиля",
@@ -1377,6 +1380,20 @@ export const ru = {
     autopilotShortage: "Загрузи хотя бы одну подложку",
     autopilotShortageFunnel:
       "Подложки из первого запуска уже собраны в ролики. Для автопилота публикации загрузи новые.",
+    autopilotSupplyTitle: "Автопилоту нужны подложки или контент",
+    autopilotSupplyNoBackings:
+      "Подложек осталось 0 - добавь новые подложки, чтобы автопилот продолжал собирать ролики.",
+    autopilotSupplyLowBackings: (n: number) =>
+      `Подложек осталось ${n} - добавь ещё, чтобы автопилот не остановился.`,
+    autopilotSupplyNoContent:
+      "В медиаплане нет готового контента на завтра - добавь подложки или собери ролики в OKI.",
+    autopilotSupplyLowContent: (ready: number, need: number) =>
+      `На завтра готово только ${ready} из ${need} - добавь подложки или собери ролики в OKI.`,
+    autopilotSupplyBoth:
+      "Подложек 0 и на завтра нет готовых роликов - добавь подложки или собери контент в OKI.",
+    autopilotAddBackings: "Добавить подложки",
+    autopilotCreateInOki: "Собрать в OKI",
+    autopilotDismissWarning: "Скрыть уведомление",
     autopilotWaitingLabel: "Автопилот публикации ждёт подписку",
     autopilotWaitingAria: "Автопилот публикации ждёт подписку. Открыть настройки автопилота публикации",
     enableAutopilot: "Включить автопилот публикации",
@@ -1962,6 +1979,8 @@ export const ru = {
     autopilotStatusOn: "Автопилот включён",
     autopilotStatusOff: "Автопилот выключен",
     autopilotStatusPublishing: "Автопилот включён и публикует",
+    autopilotStatusWarningBackings: "Автопилот: нужны подложки",
+    autopilotStatusWarningContent: "Автопилот: мало контента",
     autopilotHint: "Автопилот собирает ролики из подложек, ставит в медиаплан и, если включено, сам публикует",
     weekRange: (from: string, to: string) => `${from} - ${to}`,
     rowAll: "Всего",

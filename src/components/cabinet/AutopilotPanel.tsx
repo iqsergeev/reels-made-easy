@@ -4,6 +4,9 @@ import { cabinetPrimaryPillClass } from "@/components/ui/button";
 import { useT } from "@/lib/cabinet-i18n";
 import { cn } from "@/lib/utils";
 import type { AutopilotPublishMissing } from "@/lib/autopilot-publish";
+import { evaluateAutopilotSupply } from "@/lib/autopilot-supply";
+import { AutopilotDot } from "./AutopilotDot";
+import { useAutopilotSupplyMessage } from "./AutopilotSupplyBanner";
 
 export type AutopilotPanelState = {
   enabled: boolean;
@@ -11,6 +14,8 @@ export type AutopilotPanelState = {
   tomorrowReady: number;
   tomorrowNeeded: number;
   shortage: boolean;
+  /** Число доступных подложек в библиотеке автопилота. */
+  backingsCount?: number | undefined;
   /** Подложки есть только из воронки нового пользователя - автопилот их не берёт. */
   funnelOnly?: boolean;
   /** Демо израсходовано и подписки нет: автопилот включён, но ничего не соберёт. */
@@ -36,6 +41,7 @@ export function AutopilotPanel({
   state,
   onToggle,
   onUploadMore,
+  onOpenChat,
   onOpenPlan,
   className,
   planOnly = false,
@@ -51,12 +57,20 @@ export function AutopilotPanel({
   state: AutopilotPanelState;
   onToggle: (enabled: boolean) => void;
   onUploadMore?: (() => void) | undefined;
+  /** «Собрать в OKI» при нехватке готового контента. */
+  onOpenChat?: (() => void) | undefined;
   /** «Выбрать тариф», когда автопилот ждёт подписку. */
   onOpenPlan?: (() => void) | undefined;
   className?: string;
 }) {
   const t = useT();
   const [confirmPublish, setConfirmPublish] = useState(false);
+  const supply = evaluateAutopilotSupply(state);
+  const supplyMessage = useAutopilotSupplyMessage(supply, {
+    funnelOnly: state.funnelOnly,
+    tomorrowReady: state.tomorrowReady,
+    tomorrowNeeded: state.tomorrowNeeded,
+  });
   if (!state.available) return null;
   const locked = Boolean(state.locked);
   const on = state.enabled && !locked;
@@ -66,6 +80,7 @@ export function AutopilotPanel({
   return (
     <div className={cn("min-w-0", className)}>
       <div className="flex min-w-0 items-center gap-2">
+        <AutopilotDot on={on} warning={supply.warning} />
         <p className="text-[13px] font-semibold leading-tight">{planOnly ? t.backings.autopilotPlanTitle : t.backings.autopilot}</p>
         <Switch
           checked={on}
@@ -106,15 +121,35 @@ export function AutopilotPanel({
           {t.backings.autopilotTomorrow(state.tomorrowReady, state.tomorrowNeeded)}
         </p>
       )}
-      {on && !waiting && state.shortage && (
-        <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
-          <p className="text-[13px] leading-snug text-muted-foreground" role="status">
-            {state.funnelOnly ? t.backings.autopilotShortageFunnel : t.backings.autopilotShortage}
+      {on && !waiting && (state.shortage || supply.warning) && (
+        <div
+          className="mt-2.5 flex min-w-0 flex-col gap-2 rounded-xl border border-amber-400/45 bg-amber-400/10 p-3"
+          data-testid="autopilot-supply-warning"
+        >
+          <p className="text-[13px] leading-snug text-foreground" role="status">
+            {state.shortage
+              ? state.funnelOnly
+                ? t.backings.autopilotShortageFunnel
+                : t.backings.autopilotShortage
+              : supplyMessage}
           </p>
-          {onUploadMore && (
-            <button type="button" onClick={onUploadMore} className={cabinetPrimaryPillClass}>
-              {t.backings.uploadMore}
-            </button>
+          {(onUploadMore || onOpenChat) && (
+            <div className="flex flex-wrap items-center gap-2">
+              {onUploadMore && (
+                <button type="button" onClick={onUploadMore} className={cabinetPrimaryPillClass}>
+                  {t.backings.uploadMore}
+                </button>
+              )}
+              {onOpenChat && (
+                <button
+                  type="button"
+                  onClick={onOpenChat}
+                  className="inline-flex h-8 cursor-pointer items-center justify-center rounded-full border border-border bg-[var(--pill)] px-3 text-[12px] font-medium leading-none text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {t.backings.autopilotCreateInOki}
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}

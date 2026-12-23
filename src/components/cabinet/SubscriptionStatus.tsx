@@ -27,6 +27,8 @@ export function SubscriptionStatus({
   tier,
   expiresAt,
   autopilotOn = false,
+  autopilotWarning = false,
+  autopilotWarningLabel,
   onSubscribe,
   onOpenAutopilot,
   compact = false,
@@ -37,6 +39,10 @@ export function SubscriptionStatus({
   expiresAt?: string | null;
   /** Автопилот включён (то же состояние, что и в «Медиаплане»). */
   autopilotOn?: boolean;
+  /** Жёлтое предупреждение: автопилот включён, но не хватает подложек или контента. */
+  autopilotWarning?: boolean;
+  /** Короткий текст для жёлтой плашки (например «Автопилот: подложки»). */
+  autopilotWarningLabel?: string | undefined;
   onSubscribe: () => void;
   /** Открыть «Медиаплан». Нет - строка автопилота просто надпись. */
   onOpenAutopilot?: (() => void) | undefined;
@@ -46,26 +52,38 @@ export function SubscriptionStatus({
 }) {
   const t = useT();
   const s = t.subStatus;
+  const isWarning = active && autopilotOn && autopilotWarning;
+  const activeLabel = autopilotOn
+    ? isWarning
+      ? (autopilotWarningLabel ?? s.autopilotWarningBackings)
+      : s.autopilotOn
+    : s.autopilotOff;
+  const autopilotDataState = active && autopilotOn ? (isWarning ? "warning" : "on") : "off";
 
   if (compact) {
-    const label = active ? (autopilotOn ? s.autopilotOn : s.autopilotOff) : s.none;
+    const label = active ? activeLabel : s.none;
     const onClick = active ? onOpenAutopilot : onSubscribe;
     return (
       <button
         type="button"
         data-testid="subscription-status-compact"
         data-active={active ? "true" : "false"}
-        data-autopilot={active && autopilotOn ? "on" : "off"}
-        aria-label={active ? s.autopilotAria(autopilotOn) : s.subscribeAria}
+        data-autopilot={autopilotDataState}
+        aria-label={active ? (isWarning ? s.autopilotWarningAria : s.autopilotAria(autopilotOn)) : s.subscribeAria}
         onClick={onClick}
         disabled={!onClick}
         className={cn(
           "cabinet-glass cabinet-glass-pill inline-flex h-10 min-w-0 max-w-[46vw] cursor-pointer items-center gap-1.5 px-2.5 text-[12px] font-medium leading-none transition-colors hover:bg-[var(--glass-fill-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default",
           active ? "text-foreground" : "text-muted-foreground",
+          isWarning && "border-amber-400/55",
           className,
         )}
       >
-        {active ? <AutopilotDot on={autopilotOn} className="size-2" /> : <CircleDashed className="size-3.5 shrink-0" aria-hidden="true" />}
+        {active ? (
+          <AutopilotDot on={autopilotOn} warning={isWarning} className="size-2" />
+        ) : (
+          <CircleDashed className="size-3.5 shrink-0" aria-hidden="true" />
+        )}
         <span className="min-w-0 truncate">{label}</span>
       </button>
     );
@@ -78,10 +96,10 @@ export function SubscriptionStatus({
       : s.active(formattedDate);
     const body = (
       <>
-        <AutopilotDot on={autopilotOn} className="ml-[3px] mr-[3px]" />
+        <AutopilotDot on={autopilotOn} warning={isWarning} className="ml-[3px] mr-[3px]" />
         <span className="flex min-w-0 flex-1 flex-col">
           <span data-testid="subscription-status-text" className="truncate text-[13px] font-medium leading-tight">
-            {autopilotOn ? s.autopilotOn : s.autopilotOff}
+            {activeLabel}
           </span>
           <span data-testid="subscription-status-end" className="truncate text-[12px] leading-tight text-muted-foreground">
             {end}
@@ -94,11 +112,12 @@ export function SubscriptionStatus({
         type="button"
         data-testid="subscription-status"
         data-active="true"
-        data-autopilot={autopilotOn ? "on" : "off"}
-        aria-label={s.autopilotAria(autopilotOn)}
+        data-autopilot={autopilotDataState}
+        aria-label={isWarning ? s.autopilotWarningAria : s.autopilotAria(autopilotOn)}
         onClick={onOpenAutopilot}
         className={cn(
           "flex min-h-10 w-full min-w-0 cursor-pointer items-center gap-2 rounded-xl px-3 py-1.5 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          isWarning && "border border-amber-400/45 bg-amber-400/10",
           className,
         )}
       >
@@ -108,8 +127,12 @@ export function SubscriptionStatus({
       <div
         data-testid="subscription-status"
         data-active="true"
-        data-autopilot={autopilotOn ? "on" : "off"}
-        className={cn("flex min-h-10 min-w-0 items-center gap-2 rounded-xl px-3 py-1.5", className)}
+        data-autopilot={autopilotDataState}
+        className={cn(
+          "flex min-h-10 min-w-0 items-center gap-2 rounded-xl px-3 py-1.5",
+          isWarning && "border border-amber-400/45 bg-amber-400/10",
+          className,
+        )}
       >
         {body}
       </div>

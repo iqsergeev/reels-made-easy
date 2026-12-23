@@ -11,6 +11,7 @@ import { DEMO_VIDEOS } from "../demo-limit";
 import { hasActiveSubscription } from "../subscription";
 import { createTelegramApi, sendTgMessage, sendTgVideo, type TelegramApi } from "./api.server";
 import { telegramConfig } from "./config.server";
+import { moscowDateKey } from "../calendar-slots";
 import { nextStep, type NextStep } from "../next-step";
 import {
   assistantMessage,
@@ -271,4 +272,39 @@ async function maybeUpsellReels(ctx: Ctx): Promise<void> {
   }
   if (ready >= DEMO_VIDEOS)
     await deliver(ctx, [{ kind: "text", msg: upsellReelsMessage(T) }], "upsell-reels");
+}
+
+/**
+ * Разовое (не чаще раза в московские сутки) предупреждение в Telegram,
+ * когда автопилот хотел собрать ролики на завтра, но в библиотеке нет подложек.
+ */
+export async function notifyAutopilotLowSupply(
+  userId: string,
+  args: { backingsCount: number; tomorrowReady: number; tomorrowNeeded: number },
+  now = new Date(),
+): Promise<boolean> {
+  let sent = false;
+  await safely("autopilot low supply", async () => {
+    const ctx = await context(userId);
+    if (!ctx) return;
+    const key = `autopilot-low-supply:${moscowDateKey(now)}`;
+    const text =
+      args.backingsCount <= 0
+        ? "Автопилот ждёт подложки - в библиотеке их сейчас 0, поэтому новые ролики не собираются. Пришли сюда короткое видео (6-10 сек) или добавь подложки в кабинете, и автопилот продолжит работу."
+        : `Автопилот: подложек осталось ${args.backingsCount} (на завтра готово ${args.tomorrowReady} из ${args.tomorrowNeeded}). Пришли сюда ещё коротких видео или добавь подложки в кабинете, чтобы публикации не остановились.`;
+    sent = await deliver(
+      ctx,
+      [
+        {
+          kind: "text",
+          msg: {
+            text,
+            buttons: [[{ text: "Открыть кабинет", url: cabinetUrl("mediaplan") }]],
+          },
+        },
+      ],
+      key,
+    );
+  });
+  return sent;
 }

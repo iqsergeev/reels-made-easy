@@ -12,6 +12,7 @@ export function AutopilotSheet({
   state,
   onToggle,
   onUploadMore,
+  onOpenChat,
   onOpenPlan,
   onTogglePublish,
   onConnectAccount,
@@ -23,6 +24,7 @@ export function AutopilotSheet({
   state: AutopilotPanelState & { onToggle: (enabled: boolean) => void; onUploadMore?: () => void };
   onToggle: (enabled: boolean) => void;
   onUploadMore?: (() => void) | undefined;
+  onOpenChat?: (() => void) | undefined;
   onOpenPlan?: (() => void) | undefined;
 }) {
   const t = useT();
@@ -65,6 +67,7 @@ export function AutopilotSheet({
             state={state}
             onToggle={onToggle}
             onUploadMore={onUploadMore}
+            onOpenChat={onOpenChat}
             onOpenPlan={onOpenPlan}
             onTogglePublish={onTogglePublish}
             onConnectAccount={onConnectAccount}

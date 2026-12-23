@@ -106,6 +106,7 @@ export function MyContent({
   initialFilter,
   onOpenProduction,
   onDeleteReel,
+  initialOverlays = false,
   admin = false,
 }: {
   /** Админ видит очередь модерации шаблонов сообщества. */
@@ -121,6 +122,8 @@ export function MyContent({
   onOpenMediaplan?: (() => void) | undefined;
   /** С какой вкладки открыть. */
   initialFilter?: ContentFilter | undefined;
+  /** Сразу открыть вкладку «Подложки». */
+  initialOverlays?: boolean | undefined;
   /** Параметр оставлен для совместимости с вызовами кабинета. */
   onOpenProduction?: (() => void) | undefined;
   /** Удаление ролика из «Моего контента». */
@@ -132,7 +135,13 @@ export function MyContent({
     initialFilter ?? "all",
   );
   const [readyOnly, setReadyOnly] = useState(false);
-  const [showOverlays, setShowOverlays] = useState(false);
+  const [showOverlays, setShowOverlays] = useState(Boolean(initialOverlays));
+  useEffect(() => {
+    if (initialOverlays) {
+      setShowTemplates(false);
+      setShowOverlays(true);
+    }
+  }, [initialOverlays]);
   const [showTemplates, setShowTemplates] = useState(false);
   const [templatesPending, setTemplatesPending] = useState(0);
   useEffect(() => {

@@ -20,6 +20,7 @@ import { useT } from "@/lib/cabinet-i18n";
 import { cn } from "@/lib/utils";
 import type { AutopilotFlags } from "@/lib/autopilot-flags";
 import { DEFAULT_AUTOPILOT_FLAGS } from "@/lib/autopilot-flags";
+import { evaluateAutopilotSupply } from "@/lib/autopilot-supply";
 import type { AutopilotPanelState } from "./AutopilotPanel";
 
 /**
@@ -36,7 +37,8 @@ export function AutopilotHeaderToggle({
   onFlagsChange,
   className,
 }: {
-  state: Pick<AutopilotPanelState, "enabled" | "available" | "waitingForPlan" | "locked" | "busy">;
+  state: Pick<AutopilotPanelState, "enabled" | "available" | "waitingForPlan" | "locked" | "busy"> &
+    Partial<Pick<AutopilotPanelState, "shortage" | "backingsCount" | "tomorrowReady" | "tomorrowNeeded" | "funnelOnly">>;
   onToggle: (enabled: boolean) => void;
   /** Оставлено для совместимости: подпись больше не открывает боковую панель. */
   onOpen?: () => void;
@@ -57,6 +59,8 @@ export function AutopilotHeaderToggle({
   const on = state.enabled && !locked;
   const waiting = !locked && Boolean(state.waitingForPlan);
   const busy = Boolean(state.busy);
+  const supply = evaluateAutopilotSupply(state);
+  const warning = on && !waiting && supply.warning;
   const longLabel = locked
     ? t.backings.autopilotLockedLabel
     : waiting
@@ -98,12 +102,12 @@ export function AutopilotHeaderToggle({
     <div
       className={cn("flex min-w-0 items-center gap-1.5 sm:gap-2", locked && showLockedHint && "flex-wrap", className)}
       data-testid="autopilot-header-toggle"
-      data-state={locked ? "locked" : waiting ? "waiting" : on ? "on" : "off"}
+      data-state={locked ? "locked" : waiting ? "waiting" : warning ? "warning" : on ? "on" : "off"}
     >
       <span
         className={cn(
           "size-1.5 shrink-0 rounded-full",
-          waiting ? "bg-amber-500" : on ? "bg-emerald-500" : "bg-muted-foreground/50",
+          waiting || warning ? "bg-amber-400" : on ? "bg-emerald-500" : "bg-muted-foreground/50",
         )}
         aria-hidden
       />
