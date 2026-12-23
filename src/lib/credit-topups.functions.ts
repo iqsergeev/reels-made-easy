@@ -24,7 +24,7 @@ export type CreditTopupStatusResult =
   | { ok: false };
 
 const checkoutSchema = z.object({
-  packId: z.enum(["pack_500", "pack_1000", "pack_2500", "pack_5000"]),
+  packId: z.enum(["pack_500", "pack_1000", "pack_2500", "pack_5000", "pack_10000"]),
   origin: z.string().url().max(500),
 });
 

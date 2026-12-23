@@ -3,13 +3,14 @@
  * Чем больше пакет, тем ниже цена за 1 кредит.
  */
 
-export type CreditTopupPackId = "pack_500" | "pack_1000" | "pack_2500" | "pack_5000";
+export type CreditTopupPackId = "pack_500" | "pack_1000" | "pack_2500" | "pack_5000" | "pack_10000";
 
 export type CreditTopupEnvKey =
   | "LAVA_CREDITS_500_OFFER_ID"
   | "LAVA_CREDITS_1000_OFFER_ID"
   | "LAVA_CREDITS_2500_OFFER_ID"
-  | "LAVA_CREDITS_5000_OFFER_ID";
+  | "LAVA_CREDITS_5000_OFFER_ID"
+  | "LAVA_CREDITS_10000_OFFER_ID";
 
 export type CreditTopupPack = {
   id: CreditTopupPackId;
@@ -36,32 +37,42 @@ export const CREDIT_TOPUP_PACKS: readonly CreditTopupPack[] = [
   {
     id: "pack_1000",
     credits: 1000,
-    priceRub: 2190,
-    pricePerCreditRub: 2.19,
-    discountPercent: 8,
+    priceRub: 2261,
+    pricePerCreditRub: 2.261,
+    discountPercent: 5,
     offerName: "xReels - 1000 кредитов",
     envKey: "LAVA_CREDITS_1000_OFFER_ID",
-    badge: "-8%",
+    badge: "-5%",
   },
   {
     id: "pack_2500",
     credits: 2500,
-    priceRub: 4790,
-    pricePerCreditRub: 1.92,
-    discountPercent: 20,
+    priceRub: 5355,
+    pricePerCreditRub: 2.142,
+    discountPercent: 10,
     offerName: "xReels - 2500 кредитов",
     envKey: "LAVA_CREDITS_2500_OFFER_ID",
-    badge: "-20%",
+    badge: "-10%",
   },
   {
     id: "pack_5000",
     credits: 5000,
-    priceRub: 8490,
-    pricePerCreditRub: 1.7,
-    discountPercent: 29,
+    priceRub: 10115,
+    pricePerCreditRub: 2.023,
+    discountPercent: 15,
     offerName: "xReels - 5000 кредитов",
     envKey: "LAVA_CREDITS_5000_OFFER_ID",
-    badge: "-29%",
+    badge: "-15%",
+  },
+  {
+    id: "pack_10000",
+    credits: 10000,
+    priceRub: 19040,
+    pricePerCreditRub: 1.904,
+    discountPercent: 20,
+    offerName: "xReels - 10000 кредитов",
+    envKey: "LAVA_CREDITS_10000_OFFER_ID",
+    badge: "-20%",
   },
 ] as const;
 

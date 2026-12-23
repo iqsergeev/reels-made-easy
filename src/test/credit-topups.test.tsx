@@ -33,13 +33,14 @@ const offer2500 = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa2500";
 const offer5000 = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa5000";
 
 describe("credit topup packs config", () => {
-  it("defines all 4 approved packs with progressive discounts", () => {
-    expect(CREDIT_TOPUP_PACKS).toHaveLength(4);
+  it("defines all 5 approved packs with progressive discounts", () => {
+    expect(CREDIT_TOPUP_PACKS).toHaveLength(5);
     expect(CREDIT_TOPUP_PACKS.map((p) => [p.id, p.credits, p.priceRub, p.badge])).toEqual([
       ["pack_500", 500, 1190, null],
-      ["pack_1000", 1000, 2190, "-8%"],
-      ["pack_2500", 2500, 4790, "-20%"],
-      ["pack_5000", 5000, 8490, "-29%"],
+      ["pack_1000", 1000, 2261, "-5%"],
+      ["pack_2500", 2500, 5355, "-10%"],
+      ["pack_5000", 5000, 10115, "-15%"],
+      ["pack_10000", 10000, 19040, "-20%"],
     ]);
     expect(creditTopupPackById("pack_2500")?.envKey).toBe("LAVA_CREDITS_2500_OFFER_ID");
     expect(creditTopupPackById("unknown")).toBeNull();
@@ -55,10 +56,10 @@ describe("credit topup packs config", () => {
 
   it("validates receipt price and RUB currency", () => {
     const pack = creditTopupPackById("pack_1000")!;
-    expect(creditTopupInvoiceMatchesPrice(pack, { amount: 2190, currency: "RUB" })).toBe(true);
-    expect(creditTopupInvoiceMatchesPrice(pack, { amount: "2190.00", currency: "rub" })).toBe(true);
+    expect(creditTopupInvoiceMatchesPrice(pack, { amount: 2261, currency: "RUB" })).toBe(true);
+    expect(creditTopupInvoiceMatchesPrice(pack, { amount: "2261.00", currency: "rub" })).toBe(true);
     expect(creditTopupInvoiceMatchesPrice(pack, { amount: 1190, currency: "RUB" })).toBe(false);
-    expect(creditTopupInvoiceMatchesPrice(pack, { amount: 2190, currency: "USD" })).toBe(false);
+    expect(creditTopupInvoiceMatchesPrice(pack, { amount: 2261, currency: "USD" })).toBe(false);
     expect(creditTopupInvoiceMatchesPrice(pack, null)).toBe(true);
   });
 
@@ -121,7 +122,7 @@ describe("handleLavaWebhook ONE_TIME credit topup", () => {
         status: "COMPLETED",
         buyer: { email: "buyer@example.com" },
         product: { offer: "xReels - 1000 кредитов" },
-        receipt: { amount: 2190, currency: "RUB" },
+        receipt: { amount: 2261, currency: "RUB" },
       }),
     );
 
@@ -152,7 +153,7 @@ describe("handleLavaWebhook ONE_TIME credit topup", () => {
       offerName: "xReels - 1000 кредитов",
       packId: "pack_1000",
       credits: 1000,
-      amountRub: 2190,
+      amountRub: 2261,
       currency: "RUB",
     });
   });
@@ -236,7 +237,7 @@ describe("handleLavaWebhook ONE_TIME credit topup", () => {
 });
 
 describe("CreditTopupBlock UI", () => {
-  it("renders all 4 packs, reserve balance, and obeys xReels copy rules", () => {
+  it("renders all 5 packs, reserve balance, and obeys xReels copy rules", () => {
     render(
       <CreditTopupBlock
         skipFetch
@@ -255,9 +256,9 @@ describe("CreditTopupBlock UI", () => {
     expect(screen.getByTestId("credit-topup-pack-pack_1000")).toHaveTextContent("1 000 кредитов");
     expect(screen.getByTestId("credit-topup-pack-pack_2500")).toHaveTextContent("2 500 кредитов");
     expect(screen.getByTestId("credit-topup-pack-pack_5000")).toHaveTextContent("5 000 кредитов");
-    expect(screen.getByTestId("credit-topup-badge-pack_1000")).toHaveTextContent("-8%");
-    expect(screen.getByTestId("credit-topup-badge-pack_2500")).toHaveTextContent("-20%");
-    expect(screen.getByTestId("credit-topup-badge-pack_5000")).toHaveTextContent("-29%");
+    expect(screen.getByTestId("credit-topup-badge-pack_1000")).toHaveTextContent("-5%");
+    expect(screen.getByTestId("credit-topup-badge-pack_2500")).toHaveTextContent("-10%");
+    expect(screen.getByTestId("credit-topup-badge-pack_5000")).toHaveTextContent("-15%");
     expect(screen.getByTestId("credit-topup-reserve")).toHaveTextContent("Несгораемых: 1 000");
 
     const text = block.textContent ?? "";
