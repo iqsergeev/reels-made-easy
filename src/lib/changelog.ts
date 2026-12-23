@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.614",
+    date: "2026-12-23",
+    bullets: {
+      ru: [
+        "Рядом с «Новый чат» появилась кнопка «?» («С чего начать») - OKI шаг за шагом помогает настроить кабинет прямо внутри чата",
+        "В гайде 6 шагов: память и ниша, соцсети, разбор аккаунта, подложки, расписание с автопилотом и первый ролик",
+        "Новым пользователям гайд открывается при первом входе, а когда все 6 шагов готовы, кнопка «?» пропадает",
+      ],
+      en: [
+        "Added a «?» («Where to start») button next to «New chat» - OKI guides you through setup step by step right inside the chat",
+        "The guide covers 6 steps: memory & niche, socials, account analysis, backings, schedule & autopilot, and your first reel",
+        "New users get the guide on first sign-in, and the «?» button hides once all 6 steps are completed",
+      ],
+    },
+  },
+  {
     version: "1.613",
     date: "2026-12-23",
     bullets: {

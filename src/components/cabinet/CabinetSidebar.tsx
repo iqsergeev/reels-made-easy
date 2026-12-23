@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { hasAnyUnreadReady, useOkiChatActivity } from "@/lib/oki-chat-activity";
-import { LoaderCircle, Lock, Menu, PanelLeftClose, PanelLeftOpen, Plus, X, type LucideIcon } from "lucide-react";
+import { HelpCircle, LoaderCircle, Lock, Menu, PanelLeftClose, PanelLeftOpen, Plus, X, type LucideIcon } from "lucide-react";
 import { Wordmark } from "@/components/Wordmark";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
@@ -290,6 +290,9 @@ export function CabinetSidebar({
   okiChatHeader,
   onBrand,
   onNewChat,
+  onStartGuide,
+  showStartGuide = false,
+  startGuideActive = false,
   chatList,
 }: {
   items: SidebarItem[];
@@ -308,6 +311,10 @@ export function CabinetSidebar({
   okiChatHeader?: { subscriptionLabel: string } | undefined;
   /** «Новый чат»: открывает пустой стартовый экран OKI. Нет - кнопки нет. */
   onNewChat?: (() => void) | undefined;
+  /** Кнопка «?» («С чего начать») рядом с «Новый чат». Пропадает, когда все 6 шагов гайда выполнены. */
+  onStartGuide?: (() => void) | undefined;
+  showStartGuide?: boolean | undefined;
+  startGuideActive?: boolean | undefined;
   /** Раскрывающийся список диалогов OKI под разделами. Функция получает «после выбора». */
   chatList?: ((after?: () => void) => ReactNode) | undefined;
 }) {
@@ -325,24 +332,47 @@ export function CabinetSidebar({
   // Отдельная строка над прокруткой: «Твои чаты» может прокрутить к первому диалогу, не закрывая его кнопкой.
   const newChatButton = (compact: boolean, after?: () => void) =>
     onNewChat ? (
-      <button
-        type="button"
-        data-testid="sidebar-new-chat"
-        onClick={() => {
-          onNewChat();
-          after?.();
-        }}
-        title={compact ? t.assistantChat.newChat : undefined}
-        className={cn(
-          "mb-3 flex h-10 shrink-0 cursor-pointer items-center gap-3 rounded-2xl border border-[var(--side-pill-border)] bg-[var(--side-bg)] text-left text-[14px] text-[var(--side-text)] transition-colors hover:bg-[var(--side-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          compact ? "w-10 justify-center" : "w-full px-3",
-        )}
-      >
-        <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-[var(--side-accent)] text-white">
-          <Plus className="size-4" strokeWidth={2.25} aria-hidden="true" />
-        </span>
-        <span className={compact ? "sr-only" : "min-w-0 truncate"}>{t.assistantChat.newChat}</span>
-      </button>
+      <div className={cn("mb-3 flex shrink-0 items-center gap-2", compact ? "flex-col" : "w-full")}>
+        <button
+          type="button"
+          data-testid="sidebar-new-chat"
+          onClick={() => {
+            onNewChat();
+            after?.();
+          }}
+          title={compact ? t.assistantChat.newChat : undefined}
+          className={cn(
+            "flex h-10 shrink-0 cursor-pointer items-center gap-3 rounded-2xl border border-[var(--side-pill-border)] bg-[var(--side-bg)] text-left text-[14px] text-[var(--side-text)] transition-colors hover:bg-[var(--side-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            compact ? "w-10 justify-center" : "min-w-0 flex-1 px-3",
+          )}
+        >
+          <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-[var(--side-accent)] text-white">
+            <Plus className="size-4" strokeWidth={2.25} aria-hidden="true" />
+          </span>
+          <span className={compact ? "sr-only" : "min-w-0 truncate"}>{t.assistantChat.newChat}</span>
+        </button>
+        {showStartGuide && onStartGuide ? (
+          <button
+            type="button"
+            data-testid="sidebar-start-guide"
+            aria-label={t.assistantChat.startGuide}
+            title={t.assistantChat.startGuide}
+            aria-pressed={startGuideActive}
+            onClick={() => {
+              onStartGuide();
+              after?.();
+            }}
+            className={cn(
+              "inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-2xl border text-[var(--side-text)] transition-colors hover:bg-[var(--side-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              startGuideActive
+                ? "border-foreground/50 bg-[var(--side-active)]"
+                : "border-[var(--side-pill-border)] bg-[var(--side-bg)]",
+            )}
+          >
+            <HelpCircle className="size-[18px]" strokeWidth={2} aria-hidden="true" />
+          </button>
+        ) : null}
+      </div>
     ) : null;
   const brand = (where: string, after?: () => void) =>
     onBrand ? (
