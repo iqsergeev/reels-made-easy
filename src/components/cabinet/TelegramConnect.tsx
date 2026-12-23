@@ -45,9 +45,9 @@ export function TelegramChatStrip({
     <div className={className}>
       <div
         data-testid="telegram-strip"
-        className="min-w-0 rounded-xl border border-border bg-card px-2.5 py-1 text-[13px] leading-snug"
+        className="flex min-h-10 min-w-0 flex-col justify-center rounded-xl border border-border bg-card px-2 py-0.5 text-[13px] leading-snug sm:px-2.5 sm:py-1"
       >
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 items-center gap-1.5 whitespace-nowrap sm:gap-2">
           <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-[#2AABEE] text-white">
             <TelegramIcon className="size-4" />
           </span>

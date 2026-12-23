@@ -3238,7 +3238,7 @@ function CabinetPage() {
                         // Часть закреплённой верхней области: на телефоне - ниже ряда «меню + аккаунт», не прокручивается с сообщениями.
                         <TelegramChatStrip
                           ready
-                          className="mx-auto w-full max-w-[640px] shrink-0 px-4 pb-1 pt-[calc(env(safe-area-inset-top,0px)+3.25rem)] lg:pt-1.5"
+                          className="mx-auto w-full max-w-[640px] shrink-0 pb-1 pl-[3.75rem] pr-3 pt-[calc(env(safe-area-inset-top,0px)+0.5rem)] lg:px-4 lg:pt-1.5"
                         />
                       )}
                       {connectPick && (
