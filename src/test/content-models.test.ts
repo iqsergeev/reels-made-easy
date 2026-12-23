@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONTENT_MODELS, DEFAULT_MODEL_ID, contentModel, hasFrameRefConflict, defaultSettings, estimateCost, filterModels } from "@/lib/content-models";
+import { CONTENT_MODELS, DEFAULT_MODEL_ID, contentModel, hasFrameRefConflict, isMultiSlot, maxSlotItems, defaultSettings, estimateCost, filterModels } from "@/lib/content-models";
 import { ru } from "@/lib/cabinet-i18n/ru";
 
 describe("«Мой контент»: каталог моделей", () => {
@@ -65,5 +65,29 @@ describe("«Мой контент»: каталог моделей", () => {
       expect(hasFrameRefConflict(m, { firstFrame: ["a"] })).toBe(false);
       expect(hasFrameRefConflict(m, { imageRefs: ["b"] })).toBe(false);
     }
+  });
+
+  it("реальные лимиты мультиреференсов по каждой видео-модели совпадают с API", () => {
+    expect(maxSlotItems(contentModel("happywan"), "imageRefs")).toBe(50);
+    expect(maxSlotItems(contentModel("happywan"), "videoRefs")).toBe(10);
+    expect(maxSlotItems(contentModel("happywan"), "audioRefs")).toBe(10);
+    expect(maxSlotItems(contentModel("happywan-prime"), "imageRefs")).toBe(50);
+    expect(maxSlotItems(contentModel("seedance-2-6"), "imageRefs")).toBe(30);
+    expect(maxSlotItems(contentModel("seedance-2-6"), "videoRefs")).toBe(10);
+    expect(maxSlotItems(contentModel("seedance-2-6"), "audioRefs")).toBe(10);
+    expect(maxSlotItems(contentModel("seedance-2-5"), "imageRefs")).toBe(30);
+    expect(maxSlotItems(contentModel("seedance-2-pro"), "imageRefs")).toBe(9);
+    expect(maxSlotItems(contentModel("seedance-2-pro"), "videoRefs")).toBe(3);
+    expect(maxSlotItems(contentModel("seedance-2-fast"), "imageRefs")).toBe(9);
+    expect(maxSlotItems(contentModel("seedance-2-mini"), "imageRefs")).toBe(9);
+    expect(maxSlotItems(contentModel("muse-video-2"), "imageRefs")).toBe(20);
+    expect(maxSlotItems(contentModel("muse-video-2"), "videoRefs")).toBe(5);
+    expect(maxSlotItems(contentModel("muse-video-2"), "audioRefs")).toBe(5);
+    expect(maxSlotItems(contentModel("google-omni-flash"), "imageRefs")).toBe(6);
+
+    expect(isMultiSlot(contentModel("happywan"), "firstFrame")).toBe(false);
+    expect(isMultiSlot(contentModel("happywan"), "imageRefs")).toBe(true);
+    expect(isMultiSlot(contentModel("happywan"), "videoRefs")).toBe(true);
+    expect(isMultiSlot(contentModel("happywan"), "audioRefs")).toBe(true);
   });
 });

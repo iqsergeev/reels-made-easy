@@ -1801,6 +1801,8 @@ export const en: CabinetDict = {
     moveRefRight: "Move right",
     addMoreRef: "Add more",
     uploadMultiHint: "pick several at once",
+    slotUpTo: (max: number) => "up to " + max,
+    uploadMultiLimitHint: (max: number) => "select up to " + max + " files",
     dropFilesHint: "Drop files to add as references",
     refLimitPartial: (max: number, added: number) => "Max " + max + " - added the first " + added,
     size: "Size",

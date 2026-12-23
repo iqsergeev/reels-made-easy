@@ -22,6 +22,8 @@ export type ContentModel = {
   group: ContentModelGroup;
   /** Ключ описания в словаре: t.myContent.modelDesc[id]. */
   slots: readonly ContentSlot[];
+  /** Максимум файлов в каждом слоте по реальным лимитам модели (по умолчанию 1). */
+  slotLimits?: Partial<Record<ContentSlot, number>>;
   /** Картинки: размеры 1K/2K/4K. */
   sizes?: readonly string[];
   /** GPT Image 2: чип качества первым. */
@@ -51,22 +53,27 @@ export const VIDEO_QUALITIES = ["720p", "1080p", "4K"] as const;
 export const IMAGE_QUALITIES: readonly ImageQuality[] = ["low", "medium", "high"];
 export const COUNT_OPTIONS = [1, 2, 3, 4] as const;
 
-const SEEDANCE_SLOTS: readonly ContentSlot[] = ["firstFrame", "lastFrame", "imageRefs", "videoRefs", "audioRefs"];
+const MULTI_REF_VIDEO_SLOTS: readonly ContentSlot[] = ["firstFrame", "lastFrame", "imageRefs", "videoRefs", "audioRefs"];
+const HAPPYWAN_LIMITS: Partial<Record<ContentSlot, number>> = { firstFrame: 1, lastFrame: 1, imageRefs: 50, videoRefs: 10, audioRefs: 10 };
+const SEEDANCE_2_LIMITS: Partial<Record<ContentSlot, number>> = { firstFrame: 1, lastFrame: 1, imageRefs: 9, videoRefs: 3, audioRefs: 3 };
+const SEEDANCE_LARGE_LIMITS: Partial<Record<ContentSlot, number>> = { firstFrame: 1, lastFrame: 1, imageRefs: 30, videoRefs: 10, audioRefs: 10 };
+const MUSE_LIMITS: Partial<Record<ContentSlot, number>> = { firstFrame: 1, imageRefs: 20, videoRefs: 5, audioRefs: 5 };
+const OMNI_LIMITS: Partial<Record<ContentSlot, number>> = { firstFrame: 1, imageRefs: 6 };
 
 export const CONTENT_MODELS: readonly ContentModel[] = [
-  { id: "gpt-image-2", name: "GPT Image 2", group: "image", slots: ["refs"], sizes: ["1K", "2K", "4K"], promptMaxChars: 10_000 },
-  { id: "nano-banana-2-lite", name: "Nano Banana 2 Lite", group: "image", slots: ["refs"], sizes: ["1K"], promptMaxChars: 10_000 },
-  { id: "nano-banana-2", name: "Nano Banana 2", group: "image", slots: ["refs"], sizes: ["1K", "2K", "4K"], promptMaxChars: 20_000 },
-  { id: "nano-banana-pro", name: "Nano Banana Pro", group: "image", slots: ["refs"], sizes: ["1K", "2K", "4K"], promptMaxChars: 20_000 },
-  { id: "muse-video-2", name: "Muse Video 2.0", group: "video", slots: ["firstFrame", "imageRefs", "videoRefs", "audioRefs"], duration: { min: 4, max: 30, def: 6 }, aspects: ["9:16", "16:9", "1:1", "4:3", "3:4", "21:9"], videoQualities: ["720p"], builtInSound: true, promptMaxChars: 32_000 },
-  { id: "happywan", name: "HappyWan", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 2, max: 45, def: 6 }, videoQualities: ["480p", "720p", "1080p"], framesExclusiveWithRefs: true, promptMaxChars: 20_000 },
-  { id: "happywan-prime", name: "HappyWan Prime", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 2, max: 45, def: 6 }, videoQualities: ["480p", "720p", "1080p", "4K"], framesExclusiveWithRefs: true, promptMaxChars: 20_000 },
-  { id: "seedance-2-mini", name: "Seedance 2.0 Mini", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 4, max: 15, def: 6 }, videoQualities: ["720p"], framesExclusiveWithRefs: true, promptMaxChars: 32_000 },
-  { id: "seedance-2-fast", name: "Seedance 2.0 Fast", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 4, max: 15, def: 6 }, videoQualities: ["720p"], framesExclusiveWithRefs: true, promptMaxChars: 32_000 },
-  { id: "seedance-2-pro", name: "Seedance 2.0 Pro", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 4, max: 15, def: 6 }, framesExclusiveWithRefs: true, promptMaxChars: 32_000 },
-  { id: "seedance-2-5", name: "Seedance 2.5", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 4, max: 30, def: 6 }, videoQualities: ["720p", "1080p"], framesExclusiveWithRefs: true, promptMaxChars: 32_000 },
-  { id: "google-omni-flash", name: "Google Omni Flash", group: "video", slots: ["firstFrame", "imageRefs"], duration: { min: 4, max: 10, def: 6 }, aspects: ["9:16", "16:9"], videoQualities: ["720p"], builtInSound: true, framesExclusiveWithRefs: true, promptMaxChars: 10_000 },
-  { id: "seedance-2-6", name: "Seedance 2.6", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 4, max: 30, def: 6 }, aspects: ["9:16", "16:9", "1:1", "4:3", "3:4", "21:9"], videoQualities: ["720p", "1080p", "4K"], framesExclusiveWithRefs: true, promptMaxChars: 20_480 },
+  { id: "gpt-image-2", name: "GPT Image 2", group: "image", slots: ["refs"], slotLimits: { refs: 16 }, sizes: ["1K", "2K", "4K"], promptMaxChars: 10_000 },
+  { id: "nano-banana-2-lite", name: "Nano Banana 2 Lite", group: "image", slots: ["refs"], slotLimits: { refs: 10 }, sizes: ["1K"], promptMaxChars: 10_000 },
+  { id: "nano-banana-2", name: "Nano Banana 2", group: "image", slots: ["refs"], slotLimits: { refs: 10 }, sizes: ["1K", "2K", "4K"], promptMaxChars: 20_000 },
+  { id: "nano-banana-pro", name: "Nano Banana Pro", group: "image", slots: ["refs"], slotLimits: { refs: 8 }, sizes: ["1K", "2K", "4K"], promptMaxChars: 20_000 },
+  { id: "muse-video-2", name: "Muse Video 2.0", group: "video", slots: ["firstFrame", "imageRefs", "videoRefs", "audioRefs"], slotLimits: MUSE_LIMITS, duration: { min: 4, max: 30, def: 6 }, aspects: ["9:16", "16:9", "1:1", "4:3", "3:4", "21:9"], videoQualities: ["720p"], builtInSound: true, promptMaxChars: 32_000 },
+  { id: "happywan", name: "HappyWan", group: "video", slots: MULTI_REF_VIDEO_SLOTS, slotLimits: HAPPYWAN_LIMITS, duration: { min: 2, max: 45, def: 6 }, aspects: ["9:16", "16:9", "1:1", "4:3", "3:4", "21:9"], videoQualities: ["480p", "720p", "1080p"], framesExclusiveWithRefs: true, promptMaxChars: 20_000 },
+  { id: "happywan-prime", name: "HappyWan Prime", group: "video", slots: MULTI_REF_VIDEO_SLOTS, slotLimits: HAPPYWAN_LIMITS, duration: { min: 2, max: 45, def: 6 }, aspects: ["9:16", "16:9", "1:1", "4:3", "3:4", "21:9"], videoQualities: ["480p", "720p", "1080p", "4K"], framesExclusiveWithRefs: true, promptMaxChars: 20_000 },
+  { id: "seedance-2-mini", name: "Seedance 2.0 Mini", group: "video", slots: MULTI_REF_VIDEO_SLOTS, slotLimits: SEEDANCE_2_LIMITS, duration: { min: 4, max: 15, def: 6 }, videoQualities: ["720p"], framesExclusiveWithRefs: true, promptMaxChars: 32_000 },
+  { id: "seedance-2-fast", name: "Seedance 2.0 Fast", group: "video", slots: MULTI_REF_VIDEO_SLOTS, slotLimits: SEEDANCE_2_LIMITS, duration: { min: 4, max: 15, def: 6 }, videoQualities: ["720p"], framesExclusiveWithRefs: true, promptMaxChars: 32_000 },
+  { id: "seedance-2-pro", name: "Seedance 2.0 Pro", group: "video", slots: MULTI_REF_VIDEO_SLOTS, slotLimits: SEEDANCE_2_LIMITS, duration: { min: 4, max: 15, def: 6 }, framesExclusiveWithRefs: true, promptMaxChars: 32_000 },
+  { id: "seedance-2-5", name: "Seedance 2.5", group: "video", slots: MULTI_REF_VIDEO_SLOTS, slotLimits: SEEDANCE_LARGE_LIMITS, duration: { min: 4, max: 30, def: 6 }, videoQualities: ["720p", "1080p"], framesExclusiveWithRefs: true, promptMaxChars: 32_000 },
+  { id: "google-omni-flash", name: "Google Omni Flash", group: "video", slots: ["firstFrame", "imageRefs"], slotLimits: OMNI_LIMITS, duration: { min: 4, max: 10, def: 6 }, aspects: ["9:16", "16:9"], videoQualities: ["720p"], builtInSound: true, framesExclusiveWithRefs: true, promptMaxChars: 10_000 },
+  { id: "seedance-2-6", name: "Seedance 2.6", group: "video", slots: MULTI_REF_VIDEO_SLOTS, slotLimits: SEEDANCE_LARGE_LIMITS, duration: { min: 4, max: 30, def: 6 }, aspects: ["9:16", "16:9", "1:1", "4:3", "3:4", "21:9"], videoQualities: ["720p", "1080p", "4K"], framesExclusiveWithRefs: true, promptMaxChars: 20_480 },
   { id: "kling-avatar", name: "Kling Avatar", group: "avatar", slots: ["speaker", "speech"], promptMaxChars: 5_000 },
   { id: "heygen-avatar", name: "HeyGen Avatar", group: "avatar", slots: ["speaker", "speech"], promptMaxChars: 5_000, later: true },
 ];
@@ -75,6 +82,16 @@ export const DEFAULT_MODEL_ID = "muse-video-2";
 
 export function contentModel(id: string | null | undefined): ContentModel {
   return CONTENT_MODELS.find((m) => m.id === id) ?? CONTENT_MODELS.find((m) => m.id === DEFAULT_MODEL_ID)!;
+}
+
+/** Максимум файлов в слоте для конкретной модели (единый источник правды для UI и бэкенда). */
+export function maxSlotItems(model: ContentModel, slot: ContentSlot): number {
+  return model.slotLimits?.[slot] ?? 1;
+}
+
+/** Истина, если в слот можно загрузить несколько файлов и менять их порядок. */
+export function isMultiSlot(model: ContentModel, slot: ContentSlot): boolean {
+  return maxSlotItems(model, slot) > 1;
 }
 
 export function isContentModelId(id: unknown): id is string {

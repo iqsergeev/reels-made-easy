@@ -45,6 +45,8 @@ import {
   estimateCost,
   filterModels,
   hasFrameRefConflict,
+  isMultiSlot,
+  maxSlotItems,
   DEFAULT_MODEL_ID,
   type ContentModel,
   type ContentModelGroup,
@@ -166,20 +168,7 @@ function makeSlotRef(name: string, ref: string, previewUrl?: string): SlotRef {
   };
 }
 
-function isMultiImageSlot(slot: ContentSlot): boolean {
-  return slot === "refs" || slot === "imageRefs";
-}
 
-function maxSlotItems(model: ContentModel, slot: ContentSlot): number {
-  if (slot === "refs") return model.id === "nano-banana-pro" ? 8 : 10;
-  if (slot === "imageRefs") {
-    if (model.id === "google-omni-flash") return 6;
-    if (model.id === "seedance-2-fast" || model.id === "seedance-2" || model.id === "seedance-2-5")
-      return 9;
-    return 10;
-  }
-  return 1;
-}
 
 function reorderList<T>(list: readonly T[], from: number, to: number): T[] {
   if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length)
@@ -238,9 +227,10 @@ function candidateSlotsForKind(
     return (["audioRefs", "speech"] as ContentSlot[]).filter((s) => model.slots.includes(s));
   if (model.group === "image") return model.slots.includes("refs") ? ["refs"] : [];
   if (model.group === "avatar") return model.slots.includes("speaker") ? ["speaker"] : [];
-  return (["firstFrame", "imageRefs", "lastFrame"] as ContentSlot[]).filter((s) =>
-    model.slots.includes(s),
-  );
+  const order: ContentSlot[] = model.framesExclusiveWithRefs
+    ? ["imageRefs", "firstFrame", "lastFrame"]
+    : ["firstFrame", "imageRefs", "lastFrame"];
+  return order.filter((s) => model.slots.includes(s));
 }
 
 function freeSlotForKind(
@@ -482,7 +472,7 @@ export function ContentGenerationPanel({
     if (!entries.length) return;
     const max = maxSlotItems(targetModel, slot);
     setRefs((r) => {
-      if (!isMultiImageSlot(slot)) return { ...r, [slot]: [entries[0]!] };
+      if (!isMultiSlot(targetModel, slot)) return { ...r, [slot]: [entries[0]!] };
       const cur = r[slot] ?? [];
       const seen = new Set(cur.map((x) => x.ref));
       const merged = [...cur];
@@ -690,7 +680,7 @@ export function ContentGenerationPanel({
     const files = Array.from(fileList ?? []);
     const slot = explicitSlot ?? slotOpen;
     if (!files.length || !slot) return;
-    const multi = isMultiImageSlot(slot);
+    const multi = isMultiSlot(model, slot);
     const max = maxSlotItems(model, slot);
     const existingCount = refs[slot]?.length ?? 0;
     const available = multi ? Math.max(0, max - existingCount) : 1;
@@ -740,11 +730,11 @@ export function ContentGenerationPanel({
     } else if (videoFiles.length) {
       const vSlot =
         freeSlotForKind(model, refs, "video") ?? candidateSlotsForKind(model, "video")[0] ?? null;
-      if (vSlot) await onFiles(videoFiles.slice(0, 1), vSlot);
+      if (vSlot) await onFiles(videoFiles, vSlot);
     } else if (audioFiles.length) {
       const aSlot =
         freeSlotForKind(model, refs, "audio") ?? candidateSlotsForKind(model, "audio")[0] ?? null;
-      if (aSlot) await onFiles(audioFiles.slice(0, 1), aSlot);
+      if (aSlot) await onFiles(audioFiles, aSlot);
     }
   };
 
@@ -923,7 +913,7 @@ export function ContentGenerationPanel({
           return;
         out.push({
           kind: "attached",
-          id: !isMultiImageSlot(s) && idx === 0 ? `attached-${s}` : `attached-${s}-${idx}`,
+          id: !isMultiSlot(model, s) && idx === 0 ? `attached-${s}` : `attached-${s}-${idx}`,
           slot: s,
           mediaKind: slotMediaKind(s),
           title: v.name,
@@ -953,7 +943,7 @@ export function ContentGenerationPanel({
       const token = nextSlot
         ? (() => {
             const cur = refs[nextSlot] ?? [];
-            const nextList = isMultiImageSlot(nextSlot)
+            const nextList = isMultiSlot(model, nextSlot)
               ? [...cur, makeSlotRef(title, itRef ?? it.url ?? "")]
               : [makeSlotRef(title, itRef ?? it.url ?? "")];
             return tokenForItem(
@@ -1150,7 +1140,7 @@ export function ContentGenerationPanel({
     }
     const entry = makeSlotRef(opt.title.slice(0, 24), url, opt.previewUrl ?? url);
     const curList = refs[targetSlot] ?? [];
-    const nextList = isMultiImageSlot(targetSlot) ? [...curList, entry] : [entry];
+    const nextList = isMultiSlot(model, targetSlot) ? [...curList, entry] : [entry];
     const nextRefs: RefsMap = { ...refs, [targetSlot]: nextList };
     setRefs(nextRefs);
     const token = tokenForItem(model.slots, nextRefs, targetSlot, nextList.length - 1);
@@ -1185,7 +1175,7 @@ export function ContentGenerationPanel({
       if (atFileRef.current) atFileRef.current.value = "";
       return;
     }
-    const multi = isMultiImageSlot(targetSlot);
+    const multi = isMultiSlot(model, targetSlot);
     const max = maxSlotItems(model, targetSlot);
     const existing = refs[targetSlot] ?? [];
     const available = multi ? Math.max(0, max - existing.length) : 1;
@@ -1368,10 +1358,13 @@ export function ContentGenerationPanel({
             )}
 
             <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] max-lg:mb-1 max-lg:gap-2 max-lg:pb-1.5">
-              {model.slots.map((s) => {
+              {(model.framesExclusiveWithRefs && model.slots.includes("imageRefs")
+                ? (["imageRefs", ...model.slots.filter((x) => x !== "imageRefs")] as ContentSlot[])
+                : model.slots
+              ).map((s) => {
                 const Icon = slotIcon(s);
                 const list = refs[s] ?? [];
-                const multi = isMultiImageSlot(s);
+                const multi = isMultiSlot(model, s);
                 const max = maxSlotItems(model, s);
                 if (!list.length) {
                   return (
@@ -1389,6 +1382,14 @@ export function ContentGenerationPanel({
                       <Plus className="size-3.5 max-lg:hidden" aria-hidden="true" />
                       <Icon className="hidden size-4 max-lg:block" aria-hidden="true" />
                       <span className="max-lg:block max-lg:w-full max-lg:whitespace-normal max-lg:break-words max-lg:text-center max-lg:text-[10.5px] max-lg:leading-[1.15]">{c.slots[s]}</span>
+                      {multi ? (
+                        <span
+                          data-testid={`content-slot-limit-${s}`}
+                          className="rounded-md bg-white/[0.06] px-1 py-[1px] text-[10px] font-medium leading-none text-muted-foreground max-lg:bg-transparent max-lg:px-0 max-lg:text-[9.5px] max-lg:text-white/50"
+                        >
+                          {c.slotUpTo(max)}
+                        </span>
+                      ) : null}
                     </button>
                   );
                 }
@@ -1459,7 +1460,7 @@ export function ContentGenerationPanel({
                               />
                             ) : (
                               <div className="flex flex-col items-center justify-center gap-0.5 px-1 text-center text-white/75">
-                                <ImageIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                                <Icon className="size-3.5 shrink-0" aria-hidden="true" />
                                 <span className="max-w-full truncate text-[9px] leading-none">
                                   {v.name}
                                 </span>
@@ -1828,7 +1829,7 @@ export function ContentGenerationPanel({
           <input
             ref={atFileRef}
             type="file"
-            multiple={model.slots.some(isMultiImageSlot)}
+            multiple={model.slots.some((s) => isMultiSlot(model, s))}
             className="hidden"
             accept={atFileAccept}
             data-testid="content-at-file-input"
@@ -2221,7 +2222,7 @@ export function ContentGenerationPanel({
                 {uploading ? c.uploading : c.upload}
               </span>
               <span className="text-[12px] text-muted-foreground">
-                {slotOpen && isMultiImageSlot(slotOpen) ? c.uploadMultiHint : c.uploadHint}
+                {slotOpen && isMultiSlot(model, slotOpen) ? c.uploadMultiLimitHint(maxSlotItems(model, slotOpen)) : c.uploadHint}
               </span>
             </button>
             {!isAudioSlot ? (
@@ -2257,11 +2258,7 @@ export function ContentGenerationPanel({
                     type="button"
                     data-testid={`content-slot-audio-item-${ar.id}`}
                     onClick={() => {
-                      if (slotOpen)
-                        setRefs((r) => ({
-                          ...r,
-                          [slotOpen]: [makeSlotRef(ar.name.slice(0, 24), ar.ref)],
-                        }));
+                      if (slotOpen) addRefsToSlot(slotOpen, [makeSlotRef(ar.name.slice(0, 24), ar.ref)]);
                       setSlotOpen(null);
                     }}
                     className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl border border-border px-3 py-2 text-left text-[13px] transition-colors hover:border-foreground/40"
@@ -2279,7 +2276,7 @@ export function ContentGenerationPanel({
           <input
             ref={fileRef}
             type="file"
-            multiple={slotOpen !== null && isMultiImageSlot(slotOpen)}
+            multiple={slotOpen !== null && isMultiSlot(model, slotOpen)}
             className="hidden"
             data-testid="content-slot-file-input"
             accept={
