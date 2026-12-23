@@ -75,16 +75,7 @@ export function OkiScenarioCards({
                   : "border-black/80 bg-[#16161A] text-white shadow-[0_6px_20px_rgba(0,0,0,0.12),0_1px_3px_rgba(0,0,0,0.08)] dark:border-white/[0.16] hover:-translate-y-0.5 hover:border-white/40 hover:bg-zinc-900 hover:shadow-md dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] dark:hover:border-foreground/40 dark:hover:bg-muted/40 active:translate-y-0 active:scale-[0.99]",
               )}
             >
-              <span className="flex flex-col-reverse items-start gap-2">
-                <span
-                  className={cn(
-                    "order-2 min-w-0 break-words text-[17px] font-bold leading-tight tracking-tight sm:text-[20px]",
-                    light ? "text-zinc-950" : locked ? "text-white/85" : "text-white",
-                  )}
-                  data-testid="oki-scenario-card-title"
-                >
-                  {card.title}
-                </span>
+              <span className="flex flex-col items-start gap-2">
                 {locked ? (
                   <span
                     className={cn("inline-flex size-5 shrink-0 items-center justify-center rounded-full", light ? "bg-zinc-950 text-white" : "bg-white/[0.14] text-zinc-200 dark:bg-[var(--pill)] dark:text-zinc-300")}
@@ -100,27 +91,32 @@ export function OkiScenarioCards({
                   >
                     Начни с этого
                   </span>
-                ) : card.id === "yapping" ? (
-                  // «Яппинг»: вместо счётчика шагов - пульсирующая красная точка прямого эфира в той же строке (высота строки сохраняется)
+                ) : null}
+                <span className="flex min-w-0 items-center gap-2">
                   <span
-                    className="flex h-[19px] shrink-0 items-center"
-                    data-testid="oki-scenario-card-live"
-                    role="img"
-                    aria-label="Прямой эфир"
+                    className={cn(
+                      "min-w-0 break-words text-[17px] font-bold leading-tight tracking-tight sm:text-[20px]",
+                      light ? "text-zinc-950" : locked ? "text-white/85" : "text-white",
+                    )}
+                    data-testid="oki-scenario-card-title"
                   >
-                    <span className="relative flex size-2.5" aria-hidden="true">
-                      <span className="absolute inline-flex size-full rounded-full bg-red-500 opacity-75 motion-safe:animate-ping" />
-                      <span className="relative inline-flex size-2.5 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.7)]" />
+                    {card.title}
+                  </span>
+                  {card.id === "yapping" && !locked ? (
+                    // «Яппинг»: пульсирующая красная точка прямого эфира справа от заголовка, по его вертикальному центру
+                    <span
+                      className="inline-flex shrink-0 items-center"
+                      data-testid="oki-scenario-card-live"
+                      role="img"
+                      aria-label="Прямой эфир"
+                    >
+                      <span className="relative flex size-2.5" aria-hidden="true">
+                        <span className="absolute inline-flex size-full rounded-full bg-red-500 opacity-75 motion-safe:animate-ping" />
+                        <span className="relative inline-flex size-2.5 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.7)]" />
+                      </span>
                     </span>
-                  </span>
-                ) : (
-                  <span
-                    className={cn("shrink-0 rounded-full px-2 py-1 text-[11px] font-bold leading-none", light ? "bg-zinc-950 text-white" : "bg-white/[0.14] text-white dark:bg-[var(--pill)]")}
-                    data-testid="oki-scenario-card-steps"
-                  >
-                    {card.steps.length} шага
-                  </span>
-                )}
+                  ) : null}
+                </span>
               </span>
               <span
                 className={cn("whitespace-normal break-words text-[12px] leading-[1.36]", light ? "text-zinc-600" : "text-white/80 dark:text-zinc-400")}

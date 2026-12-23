@@ -82,13 +82,20 @@ describe("Карточки-сценарии нового чата OKI", () => {
     const first = screen.getByTestId("oki-scenario-card-backing-video");
     expect(first.querySelector('[data-testid="oki-scenario-card-title"]')).toHaveTextContent("Видео с подложкой");
     expect(first.querySelector('[data-testid="oki-scenario-card-subtitle"]')).toHaveTextContent("Готовый Reels: фоновое видео, хук и описание");
-    expect(first.querySelector('[data-testid="oki-scenario-card-steps"]')).toHaveTextContent("4 шага");
+    // Бейдж «4 шага» убран с обеих карточек
+    expect(first.querySelector('[data-testid="oki-scenario-card-steps"]')).toBeNull();
+    expect(first).not.toHaveTextContent("4 шага");
     // «Яппинг»: без бейджа «4 шага», с красной точкой прямого эфира и новым описанием
     const yapping = screen.getByTestId("oki-scenario-card-yapping");
     expect(yapping.querySelector('[data-testid="oki-scenario-card-steps"]')).toBeNull();
     expect(yapping).not.toHaveTextContent("4 шага");
     const live = yapping.querySelector('[data-testid="oki-scenario-card-live"]');
     expect(live).not.toBeNull();
+    // Красная точка стоит в одной строке с заголовком «Яппинг», сразу справа от него
+    const yappingTitle = yapping.querySelector('[data-testid="oki-scenario-card-title"]');
+    expect(live?.parentElement).toBe(yappingTitle?.parentElement);
+    expect(live?.parentElement?.className).toContain("items-center");
+    expect(yappingTitle?.nextElementSibling).toBe(live);
     expect(live?.querySelector(".bg-red-500")).not.toBeNull();
     expect(live?.querySelector(".bg-red-500")?.className).toContain("animate-ping");
     expect(yapping.querySelector('[data-testid="oki-scenario-card-subtitle"]')).toHaveTextContent(
