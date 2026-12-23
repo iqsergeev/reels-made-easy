@@ -110,13 +110,7 @@ export function MediaplanGenerated({
                 data-testid="mediaplan-generated-item"
               >
                 <span className="relative block aspect-[9/16] w-full overflow-hidden rounded-xl border border-border bg-muted">
-                  {g.url && g.kind === "image" ? (
-                    <img src={g.url} alt="" loading="lazy" className="size-full object-cover" />
-                  ) : g.url && g.kind !== "carousel" ? (
-                    <video src={g.url} muted playsInline preload="metadata" className="size-full object-cover" />
-                  ) : (
-                    <Icon className="absolute left-1/2 top-1/2 size-6 -translate-x-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                  )}
+                  <GeneratedPreview item={g} Icon={Icon} />
                   {statusLabel ? (
                     <span
                       className="absolute left-1.5 right-1.5 top-1.5 truncate rounded-full bg-black/75 px-2 py-0.5 text-center text-[10px] font-semibold text-white"
@@ -169,3 +163,40 @@ export function MediaplanGenerated({
     </section>
   );
 }
+
+type PreviewIcon = typeof Film;
+
+/** Превью карточки плана: картинка - <img>, видео - JPEG-постер первого кадра (Safari не рисует кадр голого <video>), при ошибке - <video> с poster и #t=0.1, иначе иконка. */
+export function GeneratedPreview({ item: g, Icon }: { item: GeneratedItem; Icon: PreviewIcon }) {
+  const [failed, setFailed] = useState<"none" | "poster" | "all">("none");
+  const icon = (
+    <Icon className="absolute left-1/2 top-1/2 size-6 -translate-x-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+  );
+  if (failed === "all") return icon;
+  const isVideo = g.kind === "video" || g.kind === "avatar";
+  if (!isVideo) {
+    return g.url ? (
+      <img src={g.url} alt="" loading="lazy" decoding="async" onError={() => setFailed("all")} className="size-full object-cover" data-testid="mediaplan-generated-preview" />
+    ) : icon;
+  }
+  if (g.posterUrl && failed === "none") {
+    return (
+      <img src={g.posterUrl} alt="" loading="lazy" decoding="async" onError={() => setFailed(g.url ? "poster" : "all")} className="size-full object-cover" data-testid="mediaplan-generated-preview" />
+    );
+  }
+  if (!g.url) return icon;
+  const src = g.url.includes("#") ? g.url : `${g.url}#t=0.1`;
+  return (
+    <video
+      src={src}
+      poster={failed === "none" ? (g.posterUrl ?? undefined) : undefined}
+      muted
+      playsInline
+      preload="metadata"
+      onError={() => setFailed("all")}
+      className="size-full object-cover"
+      data-testid="mediaplan-generated-preview"
+    />
+  );
+}
+
