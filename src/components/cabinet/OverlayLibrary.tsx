@@ -10,13 +10,11 @@ import {
 } from "@/lib/overlays.functions";
 import type { OverlayUpsellStatus, UserOverlayItem } from "@/lib/overlays.server";
 import {
-  extractOverlayVideoMeta,
   formatOverlayUploadProgress,
-  resolveOverlayMime,
   uploadFileWithProgress,
-  validateOverlayFileBeforeUpload,
   type OverlayUploadProgress,
 } from "@/lib/overlay-upload-client";
+import { runOverlayUploads } from "@/lib/overlay-upload-runner";
 import { requestOpenPlan } from "@/lib/plan-limit";
 import { cn } from "@/lib/utils";
 import { OverlayThumb } from "./OverlayThumb";
@@ -35,7 +33,7 @@ export type OverlayLibraryApi = {
   remove: (d: { overlayId: string }) => Promise<{ ok: boolean; error?: string }>;
 };
 
-function useDefaultOverlayApi(): OverlayLibraryApi {
+export function useDefaultOverlayApi(): OverlayLibraryApi {
   const listFn = useServerFn(listOverlays);
   const statusFn = useServerFn(getOverlayUpsellStatus);
   const uploadFn = useServerFn(uploadOverlay);
@@ -109,52 +107,12 @@ export function OverlayLibrary({
     setUploading(true);
     setError("");
     try {
-      for (let idx = 0; idx < list.length; idx++) {
-        const file = list[idx]!;
-        const validationErr = validateOverlayFileBeforeUpload(file);
-        if (validationErr) {
-          setError(validationErr);
-          break;
-        }
-        const mime = resolveOverlayMime(file);
-        setUploadProgress({ index: idx + 1, total: list.length, percent: 0, phase: "uploading" });
-
-        const metaPromise = extractOverlayVideoMeta(file).catch(() => ({ duration: null, previewDataUrl: null }));
-
-        const init = await apiRef.current.uploadInit({
-          fileName: file.name || "video.mp4",
-          size: file.size || 1,
-          mime,
-        });
-        if (!init.ok) {
-          setError(init.error);
-          if (init.limitReached) setLimitReached(true);
-          break;
-        }
-        const okPut = await apiRef.current.uploadFile(init.uploadUrl, file, (percent) => {
-          setUploadProgress({ index: idx + 1, total: list.length, percent, phase: "uploading" });
-        });
-        if (!okPut) {
-          await apiRef.current.remove({ overlayId: init.overlayId }).catch(() => undefined);
-          setError("Не получилось загрузить файл. Проверь соединение и попробуй ещё раз.");
-          break;
-        }
-
-        setUploadProgress({ index: idx + 1, total: list.length, percent: 100, phase: "saving" });
-        const meta = await metaPromise;
-        const confirmPayload: { overlayId: string; duration?: number | null; previewDataUrl?: string | null } = {
-          overlayId: init.overlayId,
-        };
-        if (meta.duration !== null) confirmPayload.duration = meta.duration;
-        if (meta.previewDataUrl !== null) confirmPayload.previewDataUrl = meta.previewDataUrl;
-
-        const confirmed = await apiRef.current.confirm(confirmPayload);
-        if (!confirmed.ok) {
-          setError(confirmed.error);
-          break;
-        }
-        setItems((prev) => [confirmed.overlay, ...prev]);
-      }
+      const res = await runOverlayUploads(apiRef.current, list, {
+        onProgress: setUploadProgress,
+        onUploaded: (overlay) => setItems((prev) => [overlay, ...prev]),
+      });
+      if (res.error) setError(res.error);
+      if (res.limitReached) setLimitReached(true);
       const nextStatus = await apiRef.current.status().catch(() => null);
       if (nextStatus) {
         setStatus(nextStatus.status);

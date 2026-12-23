@@ -1,4 +1,9 @@
-import { AlertTriangle, X } from "lucide-react";
+import { useRef, useState } from "react";
+import { AlertTriangle, LoaderCircle, X } from "lucide-react";
+import type { UserOverlayItem } from "@/lib/overlays.server";
+import { formatOverlayUploadProgress, type OverlayUploadProgress } from "@/lib/overlay-upload-client";
+import { runOverlayUploads, type OverlayUploadRunnerApi } from "@/lib/overlay-upload-runner";
+import { useDefaultOverlayApi } from "./OverlayLibrary";
 import { cabinetPrimaryPillClass } from "@/components/ui/button";
 import { useT } from "@/lib/cabinet-i18n";
 import type { AutopilotSupplyStatus } from "@/lib/autopilot-supply";
@@ -38,6 +43,8 @@ export function AutopilotSupplyBanner({
   onAddBackings,
   onOpenChat,
   onDismiss,
+  onBackingsUploaded,
+  uploadApi,
   compact = false,
   className,
 }: {
@@ -48,11 +55,49 @@ export function AutopilotSupplyBanner({
   onAddBackings?: (() => void) | undefined;
   onOpenChat?: (() => void) | undefined;
   onDismiss?: (() => void) | undefined;
+  /** Если задан - «Добавить подложки» сразу открывает выбор видео и грузит их прямо из баннера. */
+  onBackingsUploaded?: ((items: UserOverlayItem[]) => void) | undefined;
+  uploadApi?: OverlayUploadRunnerApi | undefined;
   compact?: boolean;
   className?: string;
 }) {
   const t = useT();
   const message = useAutopilotSupplyMessage(supply, { funnelOnly, tomorrowReady, tomorrowNeeded });
+  const fallbackApi = useDefaultOverlayApi();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+  const [progress, setProgress] = useState<OverlayUploadProgress | null>(null);
+  const [uploadError, setUploadError] = useState("");
+  const direct = Boolean(onBackingsUploaded);
+
+  const handleAddClick = () => {
+    if (uploading) return;
+    if (direct) {
+      // iOS Safari: click() строго синхронно в обработчике тапа.
+      inputRef.current?.click();
+      return;
+    }
+    onAddBackings?.();
+  };
+
+  const handleFiles = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    const list = Array.from(files);
+    setUploading(true);
+    setUploadError("");
+    try {
+      const res = await runOverlayUploads(uploadApi ?? fallbackApi, list, { onProgress: setProgress });
+      if (res.error) setUploadError(res.error);
+      if (res.uploaded.length > 0) onBackingsUploaded?.(res.uploaded);
+    } catch {
+      setUploadError("Не получилось загрузить видео - попробуй ещё раз.");
+    } finally {
+      setUploading(false);
+      setProgress(null);
+      if (inputRef.current) inputRef.current.value = "";
+    }
+  };
+
   if (!supply.warning || !message) return null;
 
   return (
@@ -69,16 +114,34 @@ export function AutopilotSupplyBanner({
       <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-500 dark:text-amber-400" aria-hidden="true" />
       <div className="min-w-0 flex-1">
         <p className="text-[13px] font-medium leading-snug text-foreground">{message}</p>
-        {(onAddBackings || onOpenChat) && (
+        {direct && (
+          <input
+            ref={inputRef}
+            type="file"
+            accept="video/*"
+            multiple
+            className="hidden"
+            data-testid="autopilot-supply-file-input"
+            onChange={(e) => void handleFiles(e.target.files)}
+          />
+        )}
+        {(onAddBackings || onOpenChat || direct) && (
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            {onAddBackings && (
+            {(onAddBackings || direct) && (
               <button
                 type="button"
-                onClick={onAddBackings}
+                onClick={handleAddClick}
+                disabled={uploading}
+                aria-busy={uploading}
                 data-testid="autopilot-supply-add-backings"
-                className={cabinetPrimaryPillClass}
+                className={cn(cabinetPrimaryPillClass, "gap-1.5 disabled:cursor-wait disabled:opacity-80")}
               >
-                {t.backings.autopilotAddBackings}
+                {uploading && <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />}
+                {uploading && progress
+                  ? formatOverlayUploadProgress(progress)
+                  : uploading
+                    ? "Загружаем..."
+                    : t.backings.autopilotAddBackings}
               </button>
             )}
             {onOpenChat && (
@@ -92,6 +155,23 @@ export function AutopilotSupplyBanner({
               </button>
             )}
           </div>
+        )}
+        {uploading && progress && (
+          <div
+            className="mt-2 h-1 w-full min-w-0 overflow-hidden rounded-full bg-muted"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progress.percent}
+            data-testid="autopilot-supply-progress"
+          >
+            <div className="h-full rounded-full bg-foreground transition-[width]" style={{ width: Math.max(4, Math.min(100, progress.percent)) + "%" }} />
+          </div>
+        )}
+        {uploadError && (
+          <p className="mt-2 text-[12px] leading-snug text-muted-foreground" role="alert" data-testid="autopilot-supply-upload-error">
+            {uploadError}
+          </p>
         )}
       </div>
       {onDismiss && (
