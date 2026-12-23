@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CONTENT_MODELS } from "@/lib/content-models";
 import { KIE_MODEL_IDS, buildKieTask, createKieTask, getKieTask, kieErrorOf } from "@/lib/kie-client.server";
-import { capAllows, checkGenerationAccess, GENERATION_DAILY_CAP, moscowDayStart } from "@/lib/content-generation.server";
+import * as genServer from "@/lib/content-generation.server";
+import { checkGenerationAccess, moscowDayStart } from "@/lib/content-generation.server";
 
 const base = { prompt: "кот на подоконнике", aspect: "4:5", params: { size: "1K", count: 1 }, refs: {} };
 
@@ -260,10 +261,9 @@ describe("защита от трат", () => {
     expect(await checkGenerationAccess("u", deps({ admin: true }))).toBeNull();
     expect(await checkGenerationAccess("u", deps({ paid: true, configured: false }))).toBe("not_configured");
   });
-  it("суточный лимит и начало суток по Москве", () => {
-    expect(GENERATION_DAILY_CAP).toBe(10);
-    expect(capAllows(9, 1)).toBe(true);
-    expect(capAllows(9, 2)).toBe(false);
+  it("суточного потолка генераций нет, начало суток по Москве", () => {
+    expect("GENERATION_DAILY_CAP" in genServer).toBe(false);
+    expect("capAllows" in genServer).toBe(false);
     expect(moscowDayStart(Date.parse("2026-12-11T22:30:00Z"))).toBe("2026-12-11T21:00:00.000Z");
     expect(moscowDayStart(Date.parse("2026-12-11T20:30:00Z"))).toBe("2026-12-10T21:00:00.000Z");
   });

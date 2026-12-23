@@ -1,7 +1,7 @@
 /**
  * «Модули» HeyGen и ElevenLabs (1.443): свой ключ пользователя, списки у сервиса по запросу и «Видео с аватаром».
  * Ключи - только на сервере (Vault), в браузер уходит маска. Генерация - подписка или админ и общий
- * дневной лимит генераций (GENERATION_DAILY_CAP), проверка на сервере. Кредиты xReels не списываются:
+ * проверка на сервере. Кредиты xReels не списываются:
  * генерацию оплачивает аккаунт сервиса пользователя.
  */
 import { createServerFn } from "@tanstack/react-start";
@@ -160,14 +160,6 @@ export const createAvatarVideoFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<{ ok: true; id: string } | { ok: false; error: AvatarCreateError; cap?: number }> => {
     const { checkAvatarAccess } = await import("./avatar-video.server");
     if (await checkAvatarAccess(context.userId)) return { ok: false, error: "subscription" };
-    const gen = await import("./content-generation.server");
-    let used: number;
-    try {
-      used = await gen.countGenerationsToday(context.userId);
-    } catch {
-      return { ok: false, error: "save" };
-    }
-    if (!gen.capAllows(used, 1)) return { ok: false, error: "limit", cap: gen.GENERATION_DAILY_CAP };
     const { loadModuleKey } = await import("./module-keys.server");
     const key = await loadModuleKey(context.userId, "heygen");
     if (!key) return { ok: false, error: "not_connected" };

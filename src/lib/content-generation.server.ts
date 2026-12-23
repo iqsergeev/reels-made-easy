@@ -2,13 +2,11 @@
  * «Мой контент» (1.400): реальная генерация на сервере.
  * Защита от трат, пока нет баланса кредитов:
  *  - только с активной подпиской (как OKI: подписка или админ), проверка на сервере;
- *  - не больше GENERATION_DAILY_CAP генераций на человека в сутки (по Москве).
+ *  - суточного потолка генераций нет, ограничение только балансом кредитов.
  * Готовый файл сразу копируем в своё хранилище (бакет generated-content, миграция 0085).
  */
 import { createKieTask, getKieTask, isKieConfigured, type KieTaskBody } from "./kie-client.server";
 
-/** Сколько генераций в сутки на человека (картинка из «4 шт» - это 4). */
-export const GENERATION_DAILY_CAP = 10;
 export const GENERATED_BUCKET = "generated-content";
 /** Сколько ждём провайдера, потом считаем генерацию неудачной. */
 const MAX_WAIT_MS = 45 * 60_000;
@@ -50,11 +48,6 @@ export function moscowDayStart(now = Date.now()): string {
   const msk = now + 3 * 3600_000;
   const dayStart = msk - (msk % 86_400_000) - 3 * 3600_000;
   return new Date(dayStart).toISOString();
-}
-
-/** Сколько ещё можно сегодня: used - уже запущено сегодня, want - сколько просят. */
-export function capAllows(used: number, want: number, cap = GENERATION_DAILY_CAP): boolean {
-  return used + want <= cap;
 }
 
 type Admin = Awaited<typeof import("@/integrations/supabase/client.server")>["supabaseAdmin"];
