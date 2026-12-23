@@ -1,87 +1,116 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { ScanText } from "lucide-react";
-import { useLang } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { useLang } from "@/lib/i18n";
 import { combineOpeningAndScript, speechWords } from "@/lib/teleprompter";
 import { cn } from "@/lib/utils";
+import type { YappingAspectRatio } from "@/lib/yapping-drafts";
 
-const Recorder = lazy(() => import("./YappingRecorder").then((mod) => ({ default: mod.YappingRecorder })));
+const Recorder = lazy(() => import("./YappingRecorder").then((m) => ({ default: m.YappingRecorder })));
 
-/** Встраивается в карточку сценария или ответ OKI. Источник - только переданный текст, без чтения общего кэша. */
+export function TeleprompterRecorderDialog({
+  open,
+  onOpenChange,
+  script,
+  aspectRatio = "9:16",
+  draftId = null,
+  onDraftRecorded,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  script: string;
+  aspectRatio?: YappingAspectRatio;
+  draftId?: string | null;
+  onDraftRecorded?: ((draftId: string) => void) | undefined;
+}) {
+  const { lang } = useLang();
+  const title = lang === "ru" ? "Телесуфлёр" : "Teleprompter";
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        aria-describedby={undefined}
+        className="max-h-dvh max-w-[820px] gap-2 overflow-y-auto overscroll-contain p-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] max-sm:h-dvh max-sm:content-start sm:rounded-[22px] sm:p-6"
+      >
+        <DialogTitle className="pr-10">{title}</DialogTitle>
+        {open && (
+          <Suspense fallback={<div role="status">{lang === "ru" ? "Открываю…" : "Opening…"}</div>}>
+            <Recorder
+              script={script}
+              lang={lang}
+              initialAspectRatio={aspectRatio}
+              draftId={draftId}
+              onDraftRecorded={onDraftRecorded}
+            />
+          </Suspense>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Открывает «Телесуфлёр» в окне для любого готового текста сценария (и для сценариев Яппинга из чата OKI). */
 export function ScenarioReaderButton({
   script,
   openings,
   disabled,
   className,
+  aspectRatio = "9:16",
+  draftId = null,
+  onDraftRecorded,
 }: {
   script: string;
-  openings?: readonly string[];
+  /** 3 варианта первой фразы из ответа OKI для сценария «Яппинг» — выбранная фраза подставляется в начало суфлёра. */
+  openings?: string[];
   disabled?: boolean;
   className?: string;
+  aspectRatio?: YappingAspectRatio;
+  draftId?: string | null;
+  onDraftRecorded?: ((draftId: string) => void) | undefined;
 }) {
   const { lang } = useLang();
-  const title = lang === "ru" ? "Телесуфлёр" : "Teleprompter";
   const [opened, setOpened] = useState<string | null>(null);
   const [selectedOpeningIndex, setSelectedOpeningIndex] = useState(0);
-
-  const validOpenings = useMemo(
-    () => (openings ?? []).map((item) => item.trim()).filter((item) => speechWords(item) > 0),
+  const cleanOpenings = useMemo(
+    () => (openings ?? []).map((o) => o.trim()).filter(Boolean),
     [openings],
   );
-
-  const open = opened === script && !disabled;
-  // Меняется карточка/профиль или началась перегенерация: прежний текст и камера не должны остаться.
-  if (!open && opened !== null) setOpened(null);
-
-  useEffect(() => {
-    setSelectedOpeningIndex(0);
-  }, [script, validOpenings.length]);
-
-  const activeOpening =
-    validOpenings.length > 0
-      ? validOpenings[Math.min(selectedOpeningIndex, validOpenings.length - 1)]
-      : null;
   const activeScript = useMemo(
-    () => combineOpeningAndScript(script, activeOpening),
-    [script, activeOpening],
+    () => combineOpeningAndScript(cleanOpenings[selectedOpeningIndex] ?? "", script),
+    [cleanOpenings, selectedOpeningIndex, script],
   );
+  const open = opened !== null && opened === script;
+  const title = lang === "ru" ? "Телесуфлёр" : "Teleprompter";
 
   const openingsPicker =
-    validOpenings.length > 0 ? (
-          <div
-            className="grid gap-2 rounded-2xl border border-border bg-card/60 p-3"
-            data-testid="teleprompter-openings"
-          >
-            <p className="text-xs font-medium text-muted-foreground">
-              {lang === "ru"
-                ? "Первая фраза - выбери вариант для старта:"
-                : "Opening line - pick one to start:"}
-            </p>
-            <div className="grid gap-1.5" role="group" aria-label={lang === "ru" ? "Варианты первой фразы" : "Opening line options"}>
-              {validOpenings.map((phrase, index) => {
-                const active = index === Math.min(selectedOpeningIndex, validOpenings.length - 1);
-                return (
-                  <button
-                    key={index}
-                    type="button"
-                    aria-pressed={active}
-                    data-testid={`teleprompter-opening-${index}`}
-                    onClick={() => setSelectedOpeningIndex(index)}
-                    className={cn(
-                      "w-full cursor-pointer rounded-xl border px-3 py-2 text-left text-xs leading-snug transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      active
-                        ? "border-foreground/50 bg-[var(--pill)] font-medium text-foreground"
-                        : "border-border bg-transparent text-muted-foreground hover:border-foreground/25 hover:text-foreground",
-                    )}
-                  >
-                    <span className="mr-1.5 text-muted-foreground">{index + 1}.</span>
-                    <span>{phrase}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+    cleanOpenings.length > 0 ? (
+      <div className="grid gap-1.5" data-testid="teleprompter-opening-picker">
+        <p className="text-xs font-medium text-muted-foreground">
+          {lang === "ru" ? "Первая фраза (хук)" : "Opening line"}
+        </p>
+        <div className="grid gap-1.5">
+          {cleanOpenings.map((phrase, index) => {
+            const active = index === selectedOpeningIndex;
+            return (
+              <button
+                key={index}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setSelectedOpeningIndex(index)}
+                className={cn(
+                  "w-full cursor-pointer rounded-xl border px-3 py-2 text-left text-xs leading-snug transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  active
+                    ? "border-foreground/50 bg-[var(--pill)] font-medium text-foreground"
+                    : "border-border bg-transparent text-muted-foreground hover:border-foreground/25 hover:text-foreground",
+                )}
+              >
+                <span className="mr-1.5 text-muted-foreground">{index + 1}.</span>
+                <span>{phrase}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
     ) : null;
 
   return (
@@ -111,7 +140,14 @@ export function ScenarioReaderButton({
         <DialogTitle className="pr-10">{title}</DialogTitle>
         {open && (
           <Suspense fallback={<div role="status">{lang === "ru" ? "Открываю…" : "Opening…"}</div>}>
-            <Recorder script={activeScript} lang={lang} beforeSettings={openingsPicker} />
+            <Recorder
+              script={activeScript}
+              lang={lang}
+              initialAspectRatio={aspectRatio}
+              draftId={draftId}
+              onDraftRecorded={onDraftRecorded}
+              beforeSettings={openingsPicker}
+            />
           </Suspense>
         )}
       </DialogContent>

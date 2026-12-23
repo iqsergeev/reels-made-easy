@@ -349,7 +349,7 @@ export default function SpeechReader({
   };
 
   return (
-    <section className="min-w-0 space-y-4" data-testid="speech-reader">
+    <section className="min-w-0 space-y-4" data-testid="speech-reader" data-aspect-ratio={aspect}>
       <div
         data-testid="speech-viewport"
         data-aspect={aspect}
@@ -450,6 +450,12 @@ export default function SpeechReader({
           <div ref={progressBarRef} className="h-full bg-peach" />
         </div>
       </div>
+
+      {aspect === "16:9" && (
+        <p className="text-center text-xs text-muted-foreground" data-testid="teleprompter-frame-hint">
+          {lang === "en" ? "Frame 16:9" : "Кадр 16:9"}
+        </p>
+      )}
 
       {recording?.controls}
 

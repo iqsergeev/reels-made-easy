@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.600",
+    date: "2026-12-23",
+    bullets: {
+      ru: [
+        "Обновили Яппинг в чате OKI: можно сразу выбрать 1 сценарий или 3 сценария на день (утро, день, вечер), формат 9:16 или 16:9 и тему по твоей нише или свою мысль",
+        "Готовые сценарии можно сразу запустить в телесуфлёре или отложить в черновики по одному и сразу все 3",
+        "В телесуфлёре появилась панель «Черновики яппинга» со статусом «Записан / Не записан» - после записи ролик автоматически отмечается как записанный",
+      ],
+      en: [
+        "Updated Yapping in OKI chat: pick 1 script or 3 daily scripts (morning, afternoon, evening), 9:16 or 16:9 format, and an auto-niche topic or your own idea",
+        "Launch any ready script directly in the teleprompter or save one or all 3 to drafts for later",
+        "Added a Yapping drafts panel right inside the teleprompter with automatic Recorded status after filming",
+      ],
+    },
+  },
+  {
     version: "1.599",
     date: "2026-12-23",
     bullets: {
