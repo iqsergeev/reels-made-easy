@@ -171,9 +171,10 @@ export function PodlozhkaProgress({ lang, progress }: { lang: string; progress: 
   );
 }
 
-function ReadyPlayback({ url, lang, hookText, caption, captionCopied, onCopyCaption }: {
+function ReadyPlayback({ url, lang, hookText, caption, captionCopied, onCopyCaption, onCreateNext }: {
   url: string; lang: string; hookText?: string | null | undefined;
   caption?: string; captionCopied?: boolean; onCopyCaption?: () => void;
+  onCreateNext?: (() => void) | undefined;
 }) {
   const hasCaption = !!caption?.trim();
   const [linkCopied, setLinkCopied] = useState(false);
@@ -195,6 +196,7 @@ function ReadyPlayback({ url, lang, hookText, caption, captionCopied, onCopyCapt
       >
       <div className="flex min-w-0 shrink-0 flex-col gap-2 md:w-[240px]">
       <video
+        key={url}
         src={url}
         controls
         playsInline
@@ -223,6 +225,17 @@ function ReadyPlayback({ url, lang, hookText, caption, captionCopied, onCopyCapt
           {linkCopied ? <Check className="size-4 shrink-0" aria-hidden="true" /> : <Link2 className="size-4 shrink-0" aria-hidden="true" />}
           {linkCopied ? (lang === "en" ? "Copied" : "Скопировано") : (lang === "en" ? "Copy link" : "Копировать ссылку")}
         </button>
+        {onCreateNext && (
+          <button
+            type="button"
+            onClick={onCreateNext}
+            className={readySecondaryBtn + " gap-1.5"}
+            data-testid="oki-podlozhka-create-next"
+          >
+            <RefreshCw className="size-4 shrink-0" aria-hidden="true" />
+            {lang === "en" ? "Create next reels" : "Создать следующие ролики"}
+          </button>
+        )}
       </div>
       </div>
       {hasCaption && (
@@ -725,6 +738,8 @@ export function OkiPodlozhkaFlow({
   const userTouchedRef = useRef(Boolean(externalHeadline));
   const hooksRequestedRef = useRef(false);
   const [caption, setCaption] = useState("");
+  const captionRef = useRef("");
+  captionRef.current = caption;
   const [scenarioHookTitle, setScenarioHookTitle] = useState("");
   const [scenarioOnScreen, setScenarioOnScreen] = useState("");
   const [scenarioCaption, setScenarioCaption] = useState("");
@@ -771,6 +786,10 @@ export function OkiPodlozhkaFlow({
   const [readyOutputId, setReadyOutputId] = useState<string | undefined>(undefined);
   const [readyScheduledFor, setReadyScheduledFor] = useState<string | null>(null);
   const [stage, setStage] = useState<Stage>("draft");
+  type ReadyResult = { url: string; outputId?: string | undefined; scheduledFor: string | null; caption: string };
+  // Готовые ролики хранятся по каждой подложке отдельно - переключатель «Видео 1 / Видео 2» показывает свой ролик.
+  const readyByVideo = useRef<Record<string, ReadyResult>>({});
+  const readyKeyRef = useRef<string | null>(null);
   const [error, setError] = useState("");
   const assemblyTaskIdRef = useRef(`assembly-${Math.random().toString(36).slice(2, 8)}`);
   const assemblyActiveRef = useRef(false);
@@ -1041,6 +1060,7 @@ export function OkiPodlozhkaFlow({
     const uiLang: "ru" | "en" = lang === "en" ? "en" : "ru";
 
     submitting.current = true;
+    readyKeyRef.current = activeVideoKeyRef.current;
     setStage("building");
     setProgress(4);
     setError("");
@@ -1140,6 +1160,9 @@ export function OkiPodlozhkaFlow({
       }
       if (stopped) return;
       if (result?.state === "ready") {
+        readyByVideo.current[readyKeyRef.current ?? activeVideoKeyRef.current] = {
+          url: result.url, outputId: result.outputId, scheduledFor: result.scheduledFor ?? null, caption: captionRef.current,
+        };
         setFinishedUrl(result.url);
         setReadyOutputId(result.outputId);
         setReadyScheduledFor(result.scheduledFor ?? null);
@@ -1238,6 +1261,52 @@ export function OkiPodlozhkaFlow({
   }, [mode, activeVideoKey]);
 
   const locked = openingDraft || (stage !== "draft" && stage !== "error");
+  // Переключать видео нельзя только пока идёт сборка; после готовности можно открыть другой ролик.
+  const pickerLocked = openingDraft || stage === "building" || stage === "queued";
+  const firstPickRef = useRef(true);
+  useEffect(() => {
+    if (firstPickRef.current) { firstPickRef.current = false; return; }
+    if (stage === "building" || stage === "queued") return;
+    const done = readyByVideo.current[activeVideoKey];
+    if (done) {
+      setFinishedUrl(done.url);
+      setReadyOutputId(done.outputId);
+      setReadyScheduledFor(done.scheduledFor);
+      setCaption(done.caption);
+      setCopied(false);
+      setStage("ready");
+    } else if (stage !== "draft") {
+      setFinishedUrl(null);
+      setReadyOutputId(undefined);
+      setCaption("");
+      setError("");
+      setStage("draft");
+    }
+  }, [activeVideoKey]);
+  const createNext = () => {
+    // Новый цикл прямо в чате: следующая ещё не собранная подложка, иначе свежая заготовка на текущей.
+    const nextIdx = videoList.findIndex((item, idx) => {
+      const key = item.url ?? ("name:" + item.name + ":" + idx);
+      return !readyByVideo.current[key];
+    });
+    if (nextIdx >= 0 && nextIdx !== selectedVideoIdx) {
+      setSelectedVideoIdx(nextIdx);
+      return;
+    }
+    const key = activeVideoKeyRef.current;
+    if (nextIdx < 0) for (const k of Object.keys(readyByVideo.current)) delete readyByVideo.current[k];
+    delete readyByVideo.current[key];
+    delete draftsByVideo.current[key];
+    startedKeys.current.delete(key);
+    setFinishedUrl(null);
+    setReadyOutputId(undefined);
+    setCaption("");
+    setCopied(false);
+    setError("");
+    setStage("draft");
+    setStartNonce((n) => n + 1);
+    if (mode === "scenario") void loadScenarioPackage(scenarioSeed + 1, key);
+  };
 
   return (
     <div className="min-w-0 space-y-3 pl-10" data-testid="oki-podlozhka" data-stage={stage} data-project={draft?.id ?? ""}>
@@ -1288,7 +1357,7 @@ export function OkiPodlozhkaFlow({
                 type="button"
                 role="radio"
                 aria-checked={active}
-                disabled={locked}
+                disabled={pickerLocked}
                 onClick={() => setSelectedVideoIdx(idx)}
                 data-testid={`oki-podlozhka-video-pick-${idx}`}
                 className={cn(
@@ -1427,6 +1496,7 @@ export function OkiPodlozhkaFlow({
                 hookText={text}
                 caption={caption}
                 captionCopied={copied}
+                onCreateNext={createNext}
                 onCopyCaption={() => {
                   void navigator.clipboard?.writeText(caption).then(() => setCopied(true)).catch(() => undefined);
                 }}
