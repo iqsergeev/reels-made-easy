@@ -99,14 +99,19 @@ export function canUploadOverlay(args: { tier: OverlayPlanTier; activeUploadsCou
   return { ok: true };
 }
 
+/**
+ * Тариф для подложек. Админ (user_features.is_admin) - без лимита.
+ * Важно: в profiles нет колонки subscription_plan - её выборка ломала запрос,
+ * профиль приходил пустым и любой подписчик считался демо (5 из 5).
+ */
 export async function resolveUserOverlayTier(db: SupabaseClient, userId: string): Promise<OverlayPlanTier> {
-  const { data: profile } = await db
-    .from("profiles")
-    .select("subscription_status, subscription_expires_at, subscription_plan")
-    .eq("user_id", userId)
-    .maybeSingle();
+  const [{ data: features }, { data: profile }] = await Promise.all([
+    db.from("user_features").select("is_admin").eq("user_id", userId).maybeSingle(),
+    db.from("profiles").select("subscription_status, subscription_expires_at").eq("user_id", userId).maybeSingle(),
+  ]);
+  if ((features as { is_admin?: boolean } | null)?.is_admin) return "full";
 
-  const sub = profile as (SubscriptionProfile & { subscription_plan?: string | null }) | null;
+  const sub = profile as SubscriptionProfile | null;
   if (!hasActiveSubscription(sub)) {
     return "free";
   }
@@ -122,13 +127,9 @@ export async function resolveUserOverlayTier(db: SupabaseClient, userId: string)
       .maybeSingle();
     const kind = (purchase as { offer_kind?: string | null } | null)?.offer_kind;
     if (kind === "full") return "full";
-    if (kind === "backings") return "basic";
   } catch {
-    // fallback to profile plan
+    // нет таблицы - остаёмся на basic
   }
-
-  const planRaw = (sub?.subscription_plan ?? "").toLowerCase();
-  if (planRaw.includes("full") || planRaw.includes("pro") || planRaw.includes("max")) return "full";
   return "basic";
 }
 
