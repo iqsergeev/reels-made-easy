@@ -33,7 +33,7 @@ export async function requestEmailCode(email: string, lang: Lang = "ru"): Promis
       email: email.trim(),
       options: {
         shouldCreateUser: true,
-        emailRedirectTo: `${window.location.origin}/cabinet`,
+        emailRedirectTo: `${window.location.origin}/cabinet?section=chat`,
         data: { locale: lang },
       },
     });

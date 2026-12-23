@@ -24,7 +24,7 @@ describe("requestEmailCode", () => {
       email: "a@b.co",
       options: {
         shouldCreateUser: true,
-        emailRedirectTo: `${window.location.origin}/cabinet`,
+        emailRedirectTo: `${window.location.origin}/cabinet?section=chat`,
         data: { locale: "en" },
       },
     });

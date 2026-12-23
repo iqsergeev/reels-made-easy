@@ -7,7 +7,7 @@ export const CABINET_SECTION_VALUES = ["referral", "mediaplan", "content", "stat
 export type CabinetSection = (typeof CABINET_SECTION_VALUES)[number];
 
 /** Старые и другие названия разделов: «Календарь» стал «Медиапланом» (1.83), ?section=agents / ?section=agent - админ-панель /admin?tab=agents, «Ниша» и «Направление» - «Распаковка», «Подписка» - экран «Оплата и подписка» (billing). */
-const SECTION_ALIASES: Record<string, CabinetSection> = { library: "content", archive: "content", calendar: "mediaplan", agents: "agent", direction: "unpack", niche: "unpack", memory: "unpack", subscription: "billing", socials: "zernio", production: "studio", workshop: "studio", ceh: "studio", trend: "trends", "account-analysis": "analysis" };
+const SECTION_ALIASES: Record<string, CabinetSection> = { factory: "studio", "content-factory": "studio", content_factory: "studio", kontent_zavod: "studio", library: "content", archive: "content", calendar: "mediaplan", agents: "agent", direction: "unpack", niche: "unpack", memory: "unpack", subscription: "billing", socials: "zernio", production: "studio", workshop: "studio", ceh: "studio", trend: "trends", "account-analysis": "analysis" };
 
 /**
  * Убранные разделы: «Режимы» (?section=profile, старое ?section=modes) с 1.186 не существуют -
@@ -109,4 +109,17 @@ export function unpackSectionUrl(pathname: string, search: string): string {
 export function subscriptionBlockUrl(pathname: string, search: string): string {
   const search2 = cabinetSectionSearch(search, "billing");
   return `${pathname}${search2}`;
+}
+
+/**
+ * «Контент-завод» (экран «Что создаём?», ?section=production и старые studio | workshop | ceh | factory)
+ * убран из платформы: создание живёт в чатах OKI. Любая такая ссылка открывает чат OKI (?section=chat).
+ */
+export function isRemovedFactorySection(search: string): boolean {
+  return parseCabinetSection(search) === "studio";
+}
+
+/** Адрес чата OKI вместо убранного «Контент-завода», остальные параметры сохраняем. */
+export function okiChatSectionUrl(pathname: string, search: string): string {
+  return pathname + cabinetSectionSearch(search, "chat");
 }
