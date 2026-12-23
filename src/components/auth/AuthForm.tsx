@@ -17,7 +17,7 @@ import { EMAIL_CODE_MAX_LENGTH, cleanCode, isCompleteCode, resendSecondsLeft } f
 import { isLinkExpired } from "@/lib/auth-return";
 import { VERIFY_PATH, parseVerifyLink, parseVerifyTokenHash } from "@/lib/auth-verify-link";
 import { useLang } from "@/lib/i18n";
-import { leaveToCabinet } from "@/lib/credentials";
+import { AFTER_LOGIN_PATH, leaveToCabinet } from "@/lib/credentials";
 
 type Mode = "signin" | "signup";
 type Step = "email" | "code";
@@ -53,7 +53,7 @@ export function AuthForm({ mode, verifyLink = false }: { mode: Mode; verifyLink?
     if (verifyLink && (canonicalLinkOpened.current || parseVerifyTokenHash(window.location.hash))) return;
     let alive = true;
     void hasSession().then((signedIn) => {
-      if (alive && signedIn) void navigate({ to: "/cabinet", replace: true });
+      if (alive && signedIn) void navigate({ href: AFTER_LOGIN_PATH, replace: true });
     });
     return () => {
       alive = false;

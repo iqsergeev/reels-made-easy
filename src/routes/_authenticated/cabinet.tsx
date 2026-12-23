@@ -187,8 +187,7 @@ import {
   parseCabinetSection,
   unpackSectionUrl,
   isMovedAdminSection,
-  isLegacyStudioSectionParam,
-  productionSectionUrl,
+  okiChatSectionUrl,
   isRemovedSection,
   subscriptionBlockUrl,
   wantsSubscriptionBlock,
@@ -336,8 +335,8 @@ function CabinetPage() {
   const t = useT();
   const analysisPassed = useAnalysisPassed();
   const { lang } = useLang();
-  // Главный экран кабинета - «Цех»: после входа и регистрации ролики создаются там.
-  const [screen, setScreen] = useState<Screen>("start");
+  // Главный экран кабинета - чат OKI: после входа и регистрации человек попадает туда, а не в убранный «Контент-завод».
+  const [screen, setScreen] = useState<Screen>("chat");
   // 1.104: на телефоне чат - обычная прокручиваемая страница (шапка и поле - sticky),
   // Safari сам держит поле над клавиатурой. Остальные разделы - окно во весь экран, как раньше.
   useEffect(() => {
@@ -1728,7 +1727,12 @@ function CabinetPage() {
                   unpackSectionUrl(window.location.pathname, window.location.search),
                 );
               } else {
-                setScreen("start");
+                setScreen("chat");
+                window.history.replaceState(
+                  window.history.state,
+                  "",
+                  okiChatSectionUrl(window.location.pathname, window.location.search),
+                );
               }
               earlyPicked = true;
               setLoaded(true);
@@ -1859,33 +1863,32 @@ function CabinetPage() {
           } else if (openSectionParam === "studio") {
             // ?section=production (вкладка «Производство» в «Моём контенте», бывший «Цех»): после обновления открываем её и новому пользователю.
             // Старые ?section=studio | workshop | ceh ведут туда же, адрес меняем на ?section=production.
-            setScreen("start");
-            if (isLegacyStudioSectionParam(window.location.search)) {
-              window.history.replaceState(
-                window.history.state,
-                "",
-                productionSectionUrl(window.location.pathname, window.location.search),
-              );
-            }
+            // «Контент-завод» убран: старая ссылка ?section=production | studio | workshop | ceh | factory открывает чат OKI.
+            setScreen("chat");
+            window.history.replaceState(
+              window.history.state,
+              "",
+              okiChatSectionUrl(window.location.pathname, window.location.search),
+            );
           } else if (isMovedAdminSection(openSectionParam)) {
             // «Работа агентов» переехала в админ-панель: админу - /admin?tab=agents, остальным «Цех».
             if (st.features?.admin) {
               window.location.replace(ADMIN_AGENTS_PATH);
               return;
             }
-            setScreen("start");
+            setScreen("chat");
             window.history.replaceState(
               window.history.state,
               "",
-              window.location.pathname + cabinetSectionSearch(window.location.search, "studio"),
+              okiChatSectionUrl(window.location.pathname, window.location.search),
             );
           } else if (isRemovedSection(window.location.search)) {
-            // Старая ссылка на «Режимы»: раздела нет, открываем «Цех» и убираем параметр из адреса.
-            setScreen("start");
+            // Старая ссылка на «Режимы»: раздела нет, открываем чат OKI и убираем параметр из адреса.
+            setScreen("chat");
             window.history.replaceState(
               window.history.state,
               "",
-              window.location.pathname + cabinetSectionSearch(window.location.search, "studio"),
+              okiChatSectionUrl(window.location.pathname, window.location.search),
             );
           } else if (wantsSubscriptionBlock(window.location.search, window.location.hash)) {
             // Старый ?section=subscription или якорь #subscription-plan: блок тарифа в «Социальных сетях».
@@ -1909,15 +1912,15 @@ function CabinetPage() {
               );
             }
           }
-          // Новый человек без ниши и сборок - сразу в раздел базы знаний. Остальные - в «Цех».
-          else if (!st.niche && !st.batch && !st.readyBatch && !st.activeBatches.length) {
-            setScreen("analysis");
+          // Обычный вход без раздела в адресе - всегда чат OKI (главный экран кабинета).
+          else {
+            setScreen("chat");
             window.history.replaceState(
               window.history.state,
               "",
-              unpackSectionUrl(window.location.pathname, window.location.search),
+              okiChatSectionUrl(window.location.pathname, window.location.search),
             );
-          } else setScreen("start");
+          }
         }
         openSettings.current = false;
         setLoaded(true);
@@ -2361,7 +2364,8 @@ function CabinetPage() {
 
   /** Ссылки в ответах помощника: открыть раздел меню без перезагрузки страницы. */
   const openChatSection = (id: ChatSectionId) => {
-    if (id === "studio") openProduction();
+    // «Контент-завод» убран: старая ссылка на него остаётся в чате OKI.
+    if (id === "studio") go("chat");
     else if (id === "content") {
       setLibraryTab("ready");
       go("calendar", "ready");
@@ -2522,8 +2526,10 @@ function CabinetPage() {
     !cabinetClosed &&
     (screen === "start" || screen === "done");
   /** «Производство» без выбранного вида: сетка «Что создаём?» вместо шагов (1.438). Нарезка и прочие экраны - сразу шаги. */
-  const productionGrid =
-    effectiveStudioKind === "regular" && loaded && !cabinetClosed && screen === "start" && (productionView === "grid" ||
+  // Убранный «Контент-завод» («Что создаём?») больше не рисуется никогда: вместо сетки - чат OKI (эффект ниже).
+  const productionGrid = false;
+  const factoryGridRequested =
+    loaded && !cabinetClosed && screen === "start" && (productionView === "grid" ||
       (isEditorKind(productionView) && !isProductionKindOpen(productionView, legacyProductionAccess, yapingAccess)));
   /** Открытый редактор в «Производстве», включая телесуфлёр. */
   const productionEditor =
@@ -2532,6 +2538,16 @@ function CabinetPage() {
       ? productionView
       : null;
   // И на «start», и на «done» (после сборки «Цех» открывается экраном «done»).
+  useEffect(() => {
+    if (!factoryGridRequested) return;
+    setScreen("chat");
+    window.history.replaceState(
+      window.history.state,
+      "",
+      okiChatSectionUrl(window.location.pathname, window.location.search),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [factoryGridRequested]);
   const workshopOn =
     effectiveStudioKind === "regular" &&
     loaded &&
@@ -2810,25 +2826,17 @@ function CabinetPage() {
           "",
           subscriptionBlockUrl(window.location.pathname, window.location.search),
         );
-      } else if (isRemovedSection(window.location.search)) {
-        setScreen("start");
+      } else if (isRemovedSection(window.location.search) || section === "studio") {
+        // «Контент-завод» и «Режимы» убраны: назад/вперёд по истории ведёт в чат OKI.
+        setScreen("chat");
         window.history.replaceState(
           window.history.state,
           "",
-          window.location.pathname + cabinetSectionSearch(window.location.search, "studio"),
+          okiChatSectionUrl(window.location.pathname, window.location.search),
         );
       } else if (section === "mediaplan" || section === "content") {
         setLibraryTab(section === "mediaplan" ? "calendar" : "ready");
         setScreen("calendar");
-      } else if (section === "studio") {
-        setScreen("start");
-        if (isLegacyStudioSectionParam(window.location.search)) {
-          window.history.replaceState(
-            window.history.state,
-            "",
-            productionSectionUrl(window.location.pathname, window.location.search),
-          );
-        }
       } else if (isMovedAdminSection(section)) {
         window.location.replace(ADMIN_AGENTS_PATH);
         return;
@@ -2864,7 +2872,7 @@ function CabinetPage() {
           cur === "trends" ||
           cur === "analysis" ||
           cur === "zernio"
-            ? "start"
+            ? "chat"
             : cur,
         );
     };
@@ -3052,7 +3060,7 @@ function CabinetPage() {
   useEffect(() => {
     if (loaded && screen === "agent") {
       if (features.admin && !viewAsActive) window.location.replace(ADMIN_AGENTS_PATH);
-      else go("start");
+      else go("chat");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, screen, features.admin, viewAsActive]);
@@ -3437,7 +3445,7 @@ function CabinetPage() {
                           />
                         ))}
                       {/* Шаги производства: на сетке видов скрыты (display: none), но не размонтированы - заготовки и загрузки не теряются. */}
-                      <div className={productionGrid || productionEditor ? "hidden" : "contents"} data-testid="production-flow">
+                      <div className={productionGrid || factoryGridRequested || productionEditor ? "hidden" : "contents"} data-testid="production-flow">
                       {/* Вверху «Студии»: выбор «Включить автопилот» / «Создать видео» (направление - строкой выше). */}
                       {effectiveStudioKind === "regular" &&
                         loaded &&
@@ -3548,7 +3556,7 @@ function CabinetPage() {
                           authorAccounts={socialAccounts}
                           focusDraft={workshopDraftFocus?.userId === userIdRef.current ? workshopDraftFocus : null}
                           onFocusDraftClose={() => setWorkshopDraftFocus(null)}
-                          active={workshopOn && !productionGrid && !productionEditor}
+                          active={workshopOn && !productionGrid && !factoryGridRequested && !productionEditor}
                           onBusyChange={setWorkshopWorking}
                           autoAccept={autopilotFlags.acceptBackings}
                           demoRemaining={plan === "active" ? undefined : demoRemaining}
