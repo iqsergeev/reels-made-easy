@@ -7,7 +7,9 @@ import { combineOpeningAndScript, speechWords } from "@/lib/teleprompter";
 import { cn } from "@/lib/utils";
 import type { YappingAspectRatio } from "@/lib/yapping-drafts";
 
-const Recorder = lazy(() => import("./YappingRecorder").then((m) => ({ default: m.YappingRecorder })));
+const Recorder = lazy(() =>
+  import("./YappingRecorder").then((m) => ({ default: m.YappingRecorder })),
+);
 
 export function TeleprompterRecorderDialog({
   open,
@@ -30,9 +32,10 @@ export function TeleprompterRecorderDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         aria-describedby={undefined}
-        className="max-h-dvh max-w-[820px] gap-2 overflow-y-auto overscroll-contain p-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] max-sm:h-dvh max-sm:content-start sm:rounded-[22px] sm:p-6"
+        data-teleprompter-dialog=""
+        className="max-h-dvh max-w-[820px] gap-2 overflow-y-auto overscroll-contain px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(0.375rem,env(safe-area-inset-top))] top-0 h-dvh translate-y-0 content-start rounded-none sm:rounded-none sm:px-6 sm:pb-6"
       >
-        <DialogTitle className="pr-10">{title}</DialogTitle>
+        <DialogTitle className="sr-only">{title}</DialogTitle>
         {open && (
           <Suspense fallback={<div role="status">{lang === "ru" ? "Открываю…" : "Opening…"}</div>}>
             <Recorder
@@ -135,9 +138,10 @@ export function ScenarioReaderButton({
       </DialogTrigger>
       <DialogContent
         aria-describedby={undefined}
-        className="max-h-dvh max-w-[820px] gap-2 overflow-y-auto overscroll-contain p-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] max-sm:h-dvh max-sm:content-start sm:rounded-[22px] sm:p-6"
+        data-teleprompter-dialog=""
+        className="max-h-dvh max-w-[820px] gap-2 overflow-y-auto overscroll-contain px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(0.375rem,env(safe-area-inset-top))] top-0 h-dvh translate-y-0 content-start rounded-none sm:rounded-none sm:px-6 sm:pb-6"
       >
-        <DialogTitle className="pr-10">{title}</DialogTitle>
+        <DialogTitle className="sr-only">{title}</DialogTitle>
         {open && (
           <Suspense fallback={<div role="status">{lang === "ru" ? "Открываю…" : "Opening…"}</div>}>
             <Recorder

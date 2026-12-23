@@ -280,7 +280,11 @@ export default function SpeechReader({
   const exitFullscreen = useCallback(() => {
     setFullscreen(false);
     try {
-      if (typeof document !== "undefined" && document.fullscreenElement && typeof document.exitFullscreen === "function") {
+      if (
+        typeof document !== "undefined" &&
+        document.fullscreenElement &&
+        typeof document.exitFullscreen === "function"
+      ) {
         void document.exitFullscreen().catch(() => undefined);
       }
     } catch {
@@ -316,7 +320,12 @@ export default function SpeechReader({
       );
       const nextFrac =
         curIdx + 1 < length
-          ? fractionForCueIndex(curIdx + 1, cues, metricsRef.current.offsets, metricsRef.current.totalPx)
+          ? fractionForCueIndex(
+              curIdx + 1,
+              cues,
+              metricsRef.current.offsets,
+              metricsRef.current.totalPx,
+            )
           : 1;
       const deltaFrac = Math.max(1e-4, nextFrac - fractionRef.current);
       const waitMs = Math.max(1, Math.ceil(deltaFrac * totalMs));
@@ -341,7 +350,16 @@ export default function SpeechReader({
       if (boundaryTimer !== null) window.clearTimeout(boundaryTimer);
       lastFrameRef.current = null;
     };
-  }, [playing, wpm, cues, length, measureCues, applyVisualPosition, flushProgress, setFractionImmediate]);
+  }, [
+    playing,
+    wpm,
+    cues,
+    length,
+    measureCues,
+    applyVisualPosition,
+    flushProgress,
+    setFractionImmediate,
+  ]);
 
   useEffect(() => {
     function hide() {
@@ -372,7 +390,12 @@ export default function SpeechReader({
     lastFrameRef.current = null;
     setPlaying(false);
     const targetIdx = Math.min(Math.max(0, length - 1), Math.max(0, to));
-    const frac = fractionForCueIndex(targetIdx, cues, metricsRef.current.offsets, metricsRef.current.totalPx);
+    const frac = fractionForCueIndex(
+      targetIdx,
+      cues,
+      metricsRef.current.offsets,
+      metricsRef.current.totalPx,
+    );
     setFractionImmediate(frac);
   };
 
@@ -470,12 +493,74 @@ export default function SpeechReader({
             playsInline
             className="absolute inset-0 -z-20 size-full -scale-x-100 object-contain opacity-55"
           />
-          <div className="pointer-events-none absolute inset-0 -z-10 bg-black/45" aria-hidden="true" />
+          <div
+            className="pointer-events-none absolute inset-0 -z-10 bg-black/45"
+            aria-hidden="true"
+          />
         </>
       )}
 
-      {fullscreen ? (
-        <div className="absolute inset-x-0 top-3 z-30 flex items-center justify-between gap-2 px-4 sm:px-6">
+      {!fullscreen && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-2.5 z-20 flex justify-center px-3">
+          <p className="rounded-full bg-black/55 px-3 py-0.5 text-[11px] font-medium text-white/80 backdrop-blur-sm tabular-nums">
+            {t.step} {Math.min(length, index + 1)} / {length}
+          </p>
+        </div>
+      )}
+
+      {/* Eye-line guide near camera */}
+      <div
+        className={
+          fullscreen
+            ? "pointer-events-none absolute inset-x-6 top-[calc(env(safe-area-inset-top,0px)+8px)] z-10 h-px bg-white/15 sm:inset-x-10 sm:top-[calc(env(safe-area-inset-top,0px)+8px)]"
+            : "pointer-events-none absolute inset-x-4 top-[6px] z-10 h-px bg-white/15 sm:top-[8px]"
+        }
+        aria-hidden="true"
+      />
+
+      <div
+        className={mirrored ? "h-full w-full -scale-x-100" : "h-full w-full"}
+        data-testid="speech-text"
+      >
+        <div
+          ref={trackRef}
+          data-testid="speech-track"
+          className={
+            fullscreen
+              ? "mx-auto flex w-full max-w-[34ch] flex-col gap-6 px-5 pt-[calc(env(safe-area-inset-top,0px)+12px)] pb-[45dvh] text-center will-change-transform [-webkit-text-size-adjust:100%] [text-size-adjust:100%] sm:px-10 sm:pt-[calc(env(safe-area-inset-top,0px)+12px)]"
+              : "mx-auto flex w-full max-w-[52ch] flex-col gap-5 px-6 pt-2.5 pb-[260px] text-center will-change-transform [-webkit-text-size-adjust:100%] [text-size-adjust:100%] sm:px-8 sm:pt-3 sm:pb-[320px]"
+          }
+        >
+          {cues.map((item, i) => (
+            <p
+              key={i}
+              ref={(el) => {
+                cueRefs.current[i] = el;
+              }}
+              data-testid={i === index ? "speech-current" : undefined}
+              data-cue-index={i}
+              className={
+                i === index
+                  ? "font-semibold leading-snug text-white transition-colors duration-200 whitespace-normal break-words [hyphens:none] [text-wrap:pretty]"
+                  : i < index
+                    ? "font-semibold leading-snug text-white/35 transition-colors duration-200 whitespace-normal break-words [hyphens:none] [text-wrap:pretty]"
+                    : "font-semibold leading-snug text-white/75 transition-colors duration-200 whitespace-normal break-words [hyphens:none] [text-wrap:pretty]"
+              }
+              style={{
+                fontSize: effectiveSize,
+                lineHeight: 1.375,
+                WebkitTextSizeAdjust: "100%",
+                textSizeAdjust: "100%",
+              }}
+            >
+              {item.text}
+            </p>
+          ))}
+        </div>
+      </div>
+
+      {fullscreen && (
+        <div className="absolute inset-x-0 bottom-3 z-30 flex items-center justify-between gap-2 px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-2">
             <p className="rounded-full border border-white/15 bg-black/70 px-3 py-1 text-xs font-medium text-white/85 backdrop-blur-sm tabular-nums">
               {t.step} {Math.min(length, index + 1)} / {length}
@@ -496,56 +581,7 @@ export default function SpeechReader({
             <span>{t.exitFullscreen}</span>
           </button>
         </div>
-      ) : (
-        <div className="pointer-events-none absolute inset-x-0 top-2.5 z-20 flex justify-center px-3">
-          <p className="rounded-full bg-black/55 px-3 py-0.5 text-[11px] font-medium text-white/80 backdrop-blur-sm tabular-nums">
-            {t.step} {Math.min(length, index + 1)} / {length}
-          </p>
-        </div>
       )}
-
-      {/* Eye-line guide near camera */}
-      <div
-        className={
-          fullscreen
-            ? "pointer-events-none absolute inset-x-6 top-[116px] z-10 h-px bg-white/15 sm:inset-x-10 sm:top-[136px]"
-            : "pointer-events-none absolute inset-x-4 top-[72px] z-10 h-px bg-white/15 sm:top-[92px]"
-        }
-        aria-hidden="true"
-      />
-
-      <div className={mirrored ? "h-full w-full -scale-x-100" : "h-full w-full"} data-testid="speech-text">
-        <div
-          ref={trackRef}
-          data-testid="speech-track"
-          className={
-            fullscreen
-              ? "mx-auto flex w-full max-w-[34ch] flex-col gap-6 px-5 pt-[124px] pb-[45dvh] text-center will-change-transform [-webkit-text-size-adjust:100%] [text-size-adjust:100%] sm:px-10 sm:pt-[144px]"
-              : "mx-auto flex w-full max-w-[52ch] flex-col gap-5 px-6 pt-[76px] pb-[260px] text-center will-change-transform [-webkit-text-size-adjust:100%] [text-size-adjust:100%] sm:px-8 sm:pt-[96px] sm:pb-[320px]"
-          }
-        >
-          {cues.map((item, i) => (
-            <p
-              key={i}
-              ref={(el) => {
-                cueRefs.current[i] = el;
-              }}
-              data-testid={i === index ? "speech-current" : undefined}
-              data-cue-index={i}
-              className={
-                i === index
-                  ? "font-semibold leading-snug text-white transition-colors duration-200 whitespace-normal break-words [hyphens:none] [text-wrap:pretty]"
-                  : i < index
-                    ? "font-semibold leading-snug text-white/35 transition-colors duration-200 whitespace-normal break-words [hyphens:none] [text-wrap:pretty]"
-                    : "font-semibold leading-snug text-white/75 transition-colors duration-200 whitespace-normal break-words [hyphens:none] [text-wrap:pretty]"
-              }
-              style={{ fontSize: effectiveSize, lineHeight: 1.375, WebkitTextSizeAdjust: "100%", textSizeAdjust: "100%" }}
-            >
-              {item.text}
-            </p>
-          ))}
-        </div>
-      </div>
 
       <div className="absolute inset-x-0 bottom-0 z-20 h-1 bg-white/10">
         <div ref={progressBarRef} className="h-full bg-peach" />
@@ -581,8 +617,18 @@ export default function SpeechReader({
             onClick={togglePlaying}
             className="inline-flex h-11 min-w-[132px] cursor-pointer items-center justify-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-black transition-opacity hover:opacity-90"
           >
-            {playing ? <Pause className="size-4" aria-hidden="true" /> : <Play className="size-4" aria-hidden="true" />}
-            {recording?.active ? (playing ? t.pauseText : t.resumeText) : playing ? t.pause : t.play}
+            {playing ? (
+              <Pause className="size-4" aria-hidden="true" />
+            ) : (
+              <Play className="size-4" aria-hidden="true" />
+            )}
+            {recording?.active
+              ? playing
+                ? t.pauseText
+                : t.resumeText
+              : playing
+                ? t.pause
+                : t.play}
           </button>
           <button
             type="button"
@@ -623,7 +669,9 @@ export default function SpeechReader({
             >
               <Minus className="size-4" aria-hidden="true" />
             </button>
-            <span className="px-1.5 text-xs font-medium text-white tabular-nums">{effectiveSize}px</span>
+            <span className="px-1.5 text-xs font-medium text-white tabular-nums">
+              {effectiveSize}px
+            </span>
             <button
               type="button"
               aria-label={t.largerText}
@@ -657,9 +705,10 @@ export default function SpeechReader({
         data-testid="speech-viewport"
         data-aspect={aspect}
         className={
-          aspect === "16:9"
-            ? "relative isolate aspect-video w-full min-h-[210px] max-h-[420px] touch-none overscroll-none [overscroll-behavior:none] select-none overflow-hidden rounded-2xl [-webkit-text-size-adjust:100%] [text-size-adjust:100%] border border-white/15 bg-[#151515] text-white sm:max-h-[460px]"
-            : "relative isolate h-[38svh] min-h-[260px] max-h-[420px] touch-none overscroll-none [overscroll-behavior:none] select-none overflow-hidden rounded-2xl [-webkit-text-size-adjust:100%] [text-size-adjust:100%] border border-white/15 bg-[#151515] text-white sm:h-[44svh] sm:max-h-[460px]"
+          "sticky top-0 z-20 isolate " +
+          (aspect === "16:9"
+            ? "aspect-video w-full min-h-[210px] max-h-[420px] touch-none overscroll-none [overscroll-behavior:none] select-none overflow-hidden rounded-2xl [-webkit-text-size-adjust:100%] [text-size-adjust:100%] border border-white/15 bg-[#151515] text-white sm:max-h-[460px]"
+            : "h-[38svh] min-h-[260px] max-h-[420px] touch-none overscroll-none [overscroll-behavior:none] select-none overflow-hidden rounded-2xl [-webkit-text-size-adjust:100%] [text-size-adjust:100%] border border-white/15 bg-[#151515] text-white sm:h-[44svh] sm:max-h-[460px]")
         }
         ref={current}
         tabIndex={-1}
@@ -672,7 +721,10 @@ export default function SpeechReader({
       </div>
 
       {aspect === "16:9" && (
-        <p className="text-center text-xs text-muted-foreground" data-testid="teleprompter-frame-hint">
+        <p
+          className="text-center text-xs text-muted-foreground"
+          data-testid="teleprompter-frame-hint"
+        >
           {lang === "en" ? "Frame 16:9" : "Кадр 16:9"}
         </p>
       )}
