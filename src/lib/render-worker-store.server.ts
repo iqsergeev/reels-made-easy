@@ -143,6 +143,22 @@ export async function createWorkerStore(): Promise<WorkerStore> {
       }
       return written;
     },
+    async approveAutopilotBatch(id) {
+      const { data: backing, error: checkErr } = await db
+        .from("user_backings")
+        .select("id")
+        .eq("autopilot_batch_id", id)
+        .limit(1);
+      if (checkErr || !backing?.length) return 0;
+      const { data: updated, error: updateErr } = await db
+        .from("reel_batch_outputs")
+        .update({ approved_at: new Date().toISOString() } as never)
+        .eq("batch_id", id)
+        .is("approved_at", null)
+        .select("id");
+      if (updateErr) throw new Error("Autopilot approve failed");
+      return updated?.length ?? 0;
+    },
     async markSkipped(id, count) {
       // До миграции 0022 колонки нет: ошибка, обработчик только логирует.
       const { error } = await db
