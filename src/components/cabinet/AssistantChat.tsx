@@ -3464,9 +3464,6 @@ export function AssistantChat({
                 }}
               >
                 {attachStrip}
-                <span aria-hidden="true" className="oki-dock-float ml-1 inline-flex shrink-0 motion-reduce:animate-none">
-                  <OkiFace state="idle" size={26} label="OKI" testId="oki-start-bottom-dock-face" />
-                </span>
                 <ChatAttachMenu
                   labels={A.attach}
                   chatId={currentChatId}
@@ -3474,6 +3471,9 @@ export function AssistantChat({
                   buttonClassName="chat-round-btn !size-9"
                   testId="assistant-start-plus"
                 />
+                <span aria-hidden="true" className="oki-dock-float ml-0.5 inline-flex shrink-0 motion-reduce:animate-none">
+                  <OkiFace state="idle" size={26} label="OKI" testId="oki-start-bottom-dock-face" />
+                </span>
                 <div className="relative min-w-0 flex-1 self-center">
                   <textarea
                     {...textareaProps}
