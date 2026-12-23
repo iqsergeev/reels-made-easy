@@ -3283,10 +3283,20 @@ function CabinetPage() {
                       </div>
                       {loaded && screen === "chat" && (
                         // Часть закреплённой верхней области: на телефоне - ниже ряда «меню + аккаунт», не прокручивается с сообщениями.
-                        <TelegramChatStrip
-                          ready
-                          className="mx-auto w-full max-w-[640px] shrink-0 pb-1 pl-[3.75rem] pr-3 pt-[calc(env(safe-area-inset-top,0px)+0.5rem)] lg:px-4 lg:pt-1.5"
-                        />
+                        // При жёлтом баннере на телефоне держим ряд «меню» высотой ~52px, чтобы кнопка меню не ложилась на баннер.
+                        <div
+                          data-testid="cabinet-chat-top-row"
+                          className={cn(
+                            "w-full shrink-0",
+                            autopilotPanel && autopilotSupply?.warning && !autopilotBannerDismissed &&
+                              "min-h-[calc(env(safe-area-inset-top,0px)+3.25rem)] lg:min-h-0",
+                          )}
+                        >
+                          <TelegramChatStrip
+                            ready
+                            className="mx-auto w-full max-w-[640px] shrink-0 pb-1 pl-[3.75rem] pr-3 pt-[calc(env(safe-area-inset-top,0px)+0.5rem)] lg:px-4 lg:pt-1.5"
+                          />
+                        </div>
                       )}
                       {loaded && screen === "chat" && autopilotPanel && autopilotSupply?.warning && !autopilotBannerDismissed && (
                         <div className="mx-auto w-full max-w-[640px] shrink-0 px-3 pb-1.5 lg:px-4">
