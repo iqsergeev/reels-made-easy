@@ -208,6 +208,8 @@ import {
 } from "@/lib/new-user-funnel";
 import { hasLegacyProductionAccess } from "@/lib/production-launch";
 import { getYapingProductionAccess } from "@/lib/yaping-entitlement.functions";
+import { nextCabinetState } from "@/lib/cabinet-back";
+import { CabinetBackButton } from "@/components/cabinet/CabinetBackButton";
 import { currentPlan, DEMO_REELS, SUBSCRIPTION_PRICE, type Plan } from "@/lib/plan";
 import { startAddonCheckout } from "@/lib/account-addons.functions";
 import type { PublishAccess } from "@/lib/account-addons";
@@ -2234,7 +2236,7 @@ function CabinetPage() {
     // Якорь #subscription-plan - старый признак «Оплаты»: при переходе в раздел он больше не нужен.
     const current = window.location.pathname + window.location.search + window.location.hash;
     if (current !== nextUrl) {
-      window.history.pushState({ screen: next }, "", nextUrl);
+      window.history.pushState(nextCabinetState(window.history.state, { screen: next }), "", nextUrl);
     }
     if (enteringZernio) commitZernioOrigin();
     else if (next !== "zernio" && !(next === "socials" && opts?.billing)) clearZernioBackMark();
@@ -3309,6 +3311,11 @@ function CabinetPage() {
                         screen !== "chat" && screen !== "unpack" && "min-h-0 flex-1 overflow-y-auto",
                       )}
                     >
+                      {loaded && screen !== "chat" && screen !== "unpack" && (
+                        <div className="mb-3 flex min-w-0" data-testid="cabinet-back-row">
+                          <CabinetBackButton onChat={() => go("chat")} />
+                        </div>
+                      )}
                       <div
                         className={cn(
                           screen === "chat" &&
