@@ -470,7 +470,8 @@ export function scenarioScreenParagraphs(text: string | null | undefined, max = 
   }
   if (parts.length < 2) {
     const flat = clean.replace(/\s+/g, " ");
-    const sentences = flat.match(/[^.!?…]+(?:[.!?…]+|$)/g)?.map((x) => x.trim()).filter(Boolean) ?? [flat];
+    const sentences =
+      flat.match(/[.!?…]*[^.!?…]+(?:(?:[.!?…]+[»"'”’)\]]*)+|$)/g)?.map((x) => x.trim()).filter(Boolean) ?? [flat];
     if (sentences.length >= 2) {
       const n = Math.min(max, sentences.length);
       const size = Math.ceil(sentences.length / n);
