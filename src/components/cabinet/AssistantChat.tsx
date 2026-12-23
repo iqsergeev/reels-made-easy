@@ -134,7 +134,7 @@ import {
   updateLiveCreditsFromBilling,
   useOkiChatActivity,
 } from "@/lib/oki-chat-activity";
-import { BOT_CARD, USER_BUBBLE } from "./chat-bubbles";
+import { BOT_CARD, USER_BUBBLE, USER_SCENARIO_BUBBLE } from "./chat-bubbles";
 import { OkiSalesCard } from "./OkiSalesCard";
 import { parseWelcome, shouldWelcome, welcomeStorageKey } from "@/lib/oki-welcome";
 import { PlanLimitCard } from "./PlanLimitCard";
@@ -390,7 +390,7 @@ function AttachmentCard({
   );
 }
 
-function UserBubble({ children }: { children: React.ReactNode }) {
+function UserBubble({ children, scenario = false }: { children: React.ReactNode; scenario?: boolean }) {
   const parsed =
     typeof children === "string" ? splitChatAttachments(children) : { text: "", attachments: [] };
   const text = typeof children === "string" ? parsed.text : children;
@@ -404,7 +404,7 @@ function UserBubble({ children }: { children: React.ReactNode }) {
         </div>
       )}
       {text ? (
-        <div className={USER_BUBBLE}>{text}</div>
+        <div className={scenario ? USER_SCENARIO_BUBBLE : USER_BUBBLE}>{text}</div>
       ) : null}
     </div>
   );
@@ -2747,10 +2747,10 @@ export function AssistantChat({
           <div className="mx-auto w-full min-w-0 max-w-[640px] space-y-4">
             {turns.map((turn) => (
               <div key={turn.id} className="space-y-2" data-testid="assistant-turn">
-                <UserBubble>
+                <UserBubble scenario={Boolean(turn.scenarioTitle)}>
                   {turn.scenarioTitle ? (
                     <div
-                      className="mb-1.5 inline-flex items-center rounded-full bg-[var(--pill)] px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground"
+                      className="mb-1 inline-flex items-center rounded-full bg-[var(--pill)] px-2 py-0.5 text-[10px] font-medium text-muted-foreground"
                       data-testid="oki-turn-scenario-badge"
                     >
                       Сценарий · {turn.scenarioTitle}
