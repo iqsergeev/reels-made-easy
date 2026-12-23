@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.635",
+    date: "2026-12-23",
+    bullets: {
+      ru: [
+        "Полный автопилот с ежедневной автовыкладкой теперь доступен и по подписке «Базовый» за 1 690 ₽",
+        "На «Базовом» автопилот собирает до 3 роликов с подложкой в день, на «Полном доступе» - до 10",
+      ],
+      en: [
+        "Full autopilot with daily auto-publishing is now available on the Basic subscription (1,690 ₽)",
+        "Basic builds up to 3 backing reels per day on autopilot, Full access up to 10",
+      ],
+    },
+  },
+  {
     version: "1.634",
     date: "2026-12-23",
     bullets: {

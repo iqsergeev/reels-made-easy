@@ -281,8 +281,8 @@ export const setOverlayAutopilot = createServerFn({ method: "POST" })
     const userId = context.userId;
     const db = await admin();
     const tier = await resolveUserOverlayTier(db, userId);
-    if (tier !== "full") {
-      return { ok: false, error: "Полный автопилот доступен в подписке «Полный доступ»." };
+    if (tier === "free") {
+      return { ok: false, error: "Полный автопилот доступен по подписке «Базовый» или «Полный доступ»." };
     }
     const patch: Record<string, unknown> = { autopilot_enabled: data.enabled };
     if (data.slots && data.slots.length > 0) patch["posting_slots"] = data.slots;

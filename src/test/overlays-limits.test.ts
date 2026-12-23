@@ -26,7 +26,7 @@ describe("overlays limits & cron autogen", () => {
     expect(demo).toMatchObject({ plan: "demo", uploadsLimit: 5, uploadsLeft: 2, autogenLimit: 0, autopilotAvailable: false, autopilotOn: false });
 
     const basic = computeOverlayUpsellStatus({ tier: "basic", uploadsCount: 12, autogenToday: 1, autopilotOn: true });
-    expect(basic).toMatchObject({ plan: "basic", uploadsLimit: null, uploadsLeft: null, autogenLimit: 3, autopilotAvailable: false, autopilotOn: false });
+    expect(basic).toMatchObject({ plan: "basic", uploadsLimit: null, uploadsLeft: null, autogenLimit: 3, autopilotAvailable: true, autopilotOn: true });
 
     const full = computeOverlayUpsellStatus({ tier: "full", uploadsCount: 20, autogenToday: 4, autopilotOn: true });
     expect(full).toMatchObject({ plan: "full", uploadsLimit: null, uploadsLeft: null, autogenLimit: 10, autopilotAvailable: true, autopilotOn: true });
