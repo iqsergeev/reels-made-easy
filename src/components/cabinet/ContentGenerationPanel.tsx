@@ -1378,12 +1378,12 @@ export function ContentGenerationPanel({
                         blurPromptOnMobile();
                         setSlotOpen(s);
                       }}
-                      className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-dashed border-border px-2.5 text-[12px] font-semibold text-muted-foreground hover:border-foreground/40 hover:text-foreground max-lg:size-20 max-lg:flex-col max-lg:justify-center max-lg:gap-1 max-lg:rounded-[8px] max-lg:border-0 max-lg:bg-white/[0.06] max-lg:p-1.5 max-lg:text-[11px] max-lg:font-normal max-lg:text-white/70"
+                      className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-dashed border-border px-2.5 text-[12px] font-semibold text-muted-foreground hover:border-foreground/40 hover:text-foreground max-lg:size-20 max-lg:flex-col max-lg:justify-center max-lg:gap-1 max-lg:rounded-[8px] max-lg:border-0 max-lg:bg-white/[0.06] max-lg:px-1 max-lg:py-1.5 max-lg:text-[11px] max-lg:font-normal max-lg:text-white/70"
                       data-testid={`content-slot-${s}`}
                     >
                       <Plus className="size-3.5 max-lg:hidden" aria-hidden="true" />
                       <Icon className="hidden size-4 max-lg:block" aria-hidden="true" />
-                      <span className="max-lg:max-w-full max-lg:truncate">{c.slots[s]}</span>
+                      <span className="max-lg:block max-lg:w-full max-lg:whitespace-normal max-lg:break-words max-lg:text-center max-lg:text-[10.5px] max-lg:leading-[1.15]">{c.slots[s]}</span>
                     </button>
                   );
                 }
