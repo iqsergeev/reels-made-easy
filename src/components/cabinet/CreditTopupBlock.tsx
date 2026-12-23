@@ -34,7 +34,7 @@ const DEFAULT_PACKS: CreditTopupPackView[] = CREDIT_TOPUP_PACKS.map((p: CreditTo
 }));
 
 /**
- * Блок докупки несгораемых пакетов кредитов (500 / 1 000 / 2 500 / 5 000).
+ * Блок докупки несгораемых пакетов кредитов (500 / 1 000 / 2 500 / 5 000 / 10 000).
  * Строгий монохром xReels, без перехода на другие вкладки кабинета.
  */
 export function CreditTopupBlock({
@@ -69,6 +69,7 @@ export function CreditTopupBlock({
   }, [skipFetch]);
 
   const topupBalance = credits?.topupBalance ?? 0;
+  const anyAvailable = packs.some((p) => p.available);
 
   async function handleBuy(pack: CreditTopupPackView) {
     if (busyPackId) return;
@@ -147,8 +148,9 @@ export function CreditTopupBlock({
           compact ? "grid-cols-2" : "grid-cols-1 sm:grid-cols-2",
         )}
       >
-        {packs.map((pack) => {
+        {packs.map((pack, idx) => {
           const isBusy = busyPackId === pack.id;
+          const isWide = idx === packs.length - 1 && packs.length % 2 === 1;
           return (
             <button
               key={pack.id}
@@ -156,7 +158,10 @@ export function CreditTopupBlock({
               data-testid={`credit-topup-pack-${pack.id}`}
               disabled={busyPackId !== null}
               onClick={() => void handleBuy(pack)}
-              className="group flex min-w-0 cursor-pointer flex-col items-start justify-between rounded-xl border border-border bg-background p-3 text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-70"
+              className={cn(
+                "group flex min-w-0 cursor-pointer flex-col items-start justify-between rounded-xl border border-border bg-background p-3 text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-70",
+                isWide && (compact ? "col-span-2" : "sm:col-span-2"),
+              )}
             >
               <div className="flex w-full items-center justify-between gap-2">
                 <span className="text-[15px] font-semibold tabular-nums text-foreground">
@@ -186,10 +191,27 @@ export function CreditTopupBlock({
                   )}
                 </span>
               </div>
+              {pack.available ? (
+                <span
+                  data-testid={"credit-topup-buy-" + pack.id}
+                  className="mt-2.5 inline-flex w-full items-center justify-center rounded-lg border border-border bg-foreground px-3 py-1.5 text-[13px] font-semibold text-background"
+                >
+                  Купить за {formatRubPrice(pack.priceRub)}
+                </span>
+              ) : null}
             </button>
           );
         })}
       </div>
+
+      {!anyAvailable && !notice ? (
+        <p
+          data-testid="credit-topup-soon"
+          className="mt-3 rounded-xl border border-border bg-muted/60 px-3 py-2 text-[12px] text-muted-foreground"
+        >
+          Оплата пакетов скоро откроется
+        </p>
+      ) : null}
 
       {notice ? (
         <p
