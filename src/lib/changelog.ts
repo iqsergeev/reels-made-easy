@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.628",
+    date: "2026-12-23",
+    bullets: {
+      ru: [
+        "В разделах кабинета появилась кнопка «Назад» - она возвращает на предыдущий экран",
+        "Если раздел открыт из чата OKI, «Назад» вернёт тебя в тот же чат",
+      ],
+      en: [
+        "Cabinet sections now have a Back button that returns you to the previous screen",
+        "If you opened a section from the OKI chat, Back takes you to the same chat",
+      ],
+    },
+  },
+  {
     version: "1.627",
     date: "2026-12-23",
     bullets: {
