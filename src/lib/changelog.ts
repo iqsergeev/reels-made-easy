@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.616",
+    date: "2026-12-23",
+    bullets: {
+      ru: ["Кнопка «?» рядом с «Новый чат» теперь той же высоты и стоит ровно на одной линии с ней"],
+      en: ["The «?» button next to «New chat» now matches its height and is aligned with it"],
+    },
+  },
+  {
     version: "1.615",
     date: "2026-12-23",
     bullets: {
