@@ -178,7 +178,7 @@ export async function runOverlayAutogenBatch(opts?: {
       createdCount++;
     }
 
-    if (tier === "full" && row.autopilot_enabled) {
+    if (row.autopilot_enabled) {
       const placed = await placeAutopilotReadyOutputs(userId);
       autopilotScheduled += placed.scheduled;
     }

@@ -86,8 +86,8 @@ export function computeOverlayUpsellStatus(args: {
     uploadsLeft,
     autogenToday: Math.max(0, args.autogenToday),
     autogenLimit,
-    autopilotAvailable: args.tier === "full",
-    autopilotOn: args.tier === "full" && args.autopilotOn,
+    autopilotAvailable: args.tier !== "free",
+    autopilotOn: args.tier !== "free" && args.autopilotOn,
   };
 }
 

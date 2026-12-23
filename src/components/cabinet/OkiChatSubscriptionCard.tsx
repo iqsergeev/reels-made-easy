@@ -57,7 +57,7 @@ export function buildLockedSubscriptionReplyText(
     `«${featureTitle}» открывается в подписке ${needed}.\n\n` +
     `Бесплатно: 5 подложек, база знаний и сценарии. ` +
     `«Базовый» (${LAUNCH_SUBSCRIPTION_RUB.backings}/мес): автоподложки и Яппинг. ` +
-    `«Полный доступ» (${LAUNCH_SUBSCRIPTION_RUB.full}/мес): нейросети, автопилот и авторазмещение.\n\n` +
+    `«Полный доступ» (${LAUNCH_SUBSCRIPTION_RUB.full}/мес): нейросети и авторазмещение.\n\n` +
     `Выбери подписку и нажми «Оплатить» прямо здесь - после оплаты продолжим в этом же чате.`
   );
 }

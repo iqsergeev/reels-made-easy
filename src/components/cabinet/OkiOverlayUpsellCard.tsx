@@ -89,7 +89,7 @@ export function OkiOverlayUpsellCard({
             <span className="text-xs font-medium text-muted-foreground">4 990 ₽/мес</span>
           </div>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            10 автосозданий в день + полный автопилот с автовыкладкой в соцсети через «Медиаплан».
+            10 автосозданий в день (на «Базовом» - 3) и полный автопилот с автовыкладкой в соцсети через «Медиаплан».
           </p>
         </div>
       </div>
