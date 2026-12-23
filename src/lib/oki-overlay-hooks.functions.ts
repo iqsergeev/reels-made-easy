@@ -12,6 +12,7 @@ const overlayHooksSchema = z.object({
   feedback: z.string().max(300).optional(),
   exclude: z.array(z.string().max(160)).max(12).optional(),
   lang: z.enum(["ru", "en"]).default("ru"),
+  delivery: z.enum(["niche", "anecdote", "thought"]).optional(),
 });
 
 export const generatePodlozhkaHooks = createServerFn({ method: "POST" })
@@ -29,6 +30,7 @@ export const generatePodlozhkaHooks = createServerFn({ method: "POST" })
         lang: data.lang,
         feedback: data.feedback,
         exclude: data.exclude,
+        delivery: data.delivery,
       });
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 14000);

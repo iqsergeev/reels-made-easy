@@ -452,6 +452,7 @@ export function buildOverlayHooksPrompt(opts: {
   lang: "ru" | "en";
   feedback?: string | undefined;
   exclude?: readonly string[] | undefined;
+  delivery?: "niche" | "anecdote" | "thought" | undefined;
 }): { instructions: string; input: string } {
   const mechanics = selectLibraryMechanics(opts.request, opts.feedback);
   const libBlock = mechanics
@@ -496,9 +497,22 @@ export function buildOverlayHooksPrompt(opts: {
     "Запрос пользователя: " + (opts.request || "вовлекающая подложка на видео"),
     opts.feedback ? "Пожелание / правка пользователя: " + opts.feedback : "",
     opts.exclude?.length ? "Не повторяй эти варианты: " + opts.exclude.join(" | ") : "",
+    opts.delivery ? overlayDeliveryLine(opts.delivery, opts.lang) : "",
   ]
     .filter(Boolean)
     .join("\n");
 
   return { instructions, input };
+}
+
+/** Подача «Простых» роликов: строка для промпта генерации хуков и описания. */
+export function overlayDeliveryLine(delivery: "niche" | "anecdote" | "thought", lang: "ru" | "en"): string {
+  if (lang === "en") {
+    if (delivery === "anecdote") return "Delivery: a short relatable life anecdote or joke with a punchline, light and kind.";
+    if (delivery === "thought") return "Delivery: a simple light life observation or thought, calm and human, no selling.";
+    return "Delivery: simple hooks tied to the user's niche and audience.";
+  }
+  if (delivery === "anecdote") return "Подача: короткий жизненный анекдот или шутка с неожиданной концовкой, по-доброму и узнаваемо.";
+  if (delivery === "thought") return "Подача: простая лёгкая жизненная мысль или наблюдение, спокойно и по-человечески, без продажи.";
+  return "Подача: простые хуки по нише и аудитории пользователя.";
 }

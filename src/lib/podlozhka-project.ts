@@ -27,7 +27,10 @@ export const CHAT_BACKING_DIR = "oki-chat";
 export function chatBackingPath(userId: string, fileName: string, nowMs: number, rand: string): string {
   const safe = fileName
     .replaceAll(/[\\/]/g, "_")
-    .replace(/[^\p{L}\p{N}._-]+/gu, "_")
+    .normalize("NFKD")
+    // Ключи Storage принимают только ASCII: кириллица в имени подложки роняла загрузку к сборке.
+    .replace(/[^A-Za-z0-9._-]+/g, "_")
+    .replace(/^[._]+/, "")
     .slice(-80);
   return `${userId}/${CHAT_BACKING_DIR}/${nowMs.toString(36)}-${rand}-${safe || "video.mp4"}`;
 }
