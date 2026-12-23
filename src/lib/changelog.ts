@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.603",
+    date: "2026-12-23",
+    bullets: {
+      ru: ["С активной подпиской подложки загружаются без демо-лимита 5 - и в «Мой контент → Подложки», и в чате OKI на шаге загрузки"],
+      en: ["With an active subscription, backings upload without the demo limit of 5 - both in My content and in OKI chat"],
+    },
+  },
+  {
     version: "1.602",
     date: "2026-12-23",
     bullets: {
