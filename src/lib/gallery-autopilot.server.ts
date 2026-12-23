@@ -34,6 +34,8 @@ import {
   eligibleAutopilotItems,
   hookReuseKey,
   inferBrokenAssetPaths,
+  isAutopilotScriptedBatch,
+  isAutopilotScriptedOutput,
   isAutopilotSourcePath,
   rotateAutopilotItems,
   tomorrowBuffer,
@@ -150,13 +152,14 @@ export async function loadTomorrowBuffer(
   }
   const { data: batches, error: batchError } = await db
     .from("reel_batches")
-    .select("id, source_count, status, kind")
+    .select("id, source_count, status, kind, reel_style")
     .eq("user_id", userId);
   if (batchError) console.error("autopilot buffer batches failed", batchError.message);
   const list = batches ?? [];
-  const cutsBatches = new Set(list.filter((row) => row.kind === "cuts").map((row) => row.id));
+  const batchById = new Map(list.map((row) => [row.id, row]));
+  // В буфере автопилота учитываем только сценарные партии (не простые и не «Нарезку»).
   const inWork = list.filter(
-    (row) => !cutsBatches.has(row.id) && (row.status === "queued" || row.status === "processing"),
+    (row) => isAutopilotScriptedBatch(row) && (row.status === "queued" || row.status === "processing"),
   );
   const pipelineFromWork = inWork.reduce((sum, row) => sum + (row.source_count ?? 0), 0);
   const ids = list.map((row) => row.id);
@@ -165,14 +168,22 @@ export async function loadTomorrowBuffer(
   if (ids.length) {
     const { data: outputs, error } = await db
       .from("reel_batch_outputs")
-      .select("id, scheduled_for, batch_id")
+      .select("id, scheduled_for, batch_id, caption")
       .in("batch_id", ids);
     if (error) console.error("autopilot buffer outputs failed", error.message);
     scheduledFor = (outputs ?? []).map((row) => row.scheduled_for);
-    // Считаем в буфере только подтверждённые готовые ролики (и не клипы «Нарезки»),
-    // иначе неподтверждённые ролики намертво блокируют сборку автопилота (assemble = 0).
+    // Считаем в буфере только подтверждённые готовые сценарные ролики с описанием,
+    // иначе простые или неподтверждённые ролики блокируют сборку автопилота (assemble = 0).
     const unscheduledCandidateIds = (outputs ?? [])
-      .filter((row) => !row.scheduled_for && !cutsBatches.has(row.batch_id))
+      .filter((row) => {
+        if (row.scheduled_for) return false;
+        const batch = batchById.get(row.batch_id);
+        return isAutopilotScriptedOutput({
+          kind: batch?.kind,
+          reelStyle: batch?.reel_style,
+          caption: row.caption,
+        });
+      })
       .map((row) => row.id);
     if (unscheduledCandidateIds.length) {
       const { filterApprovedOutputIds } = await import("./reel-approval");
@@ -794,108 +805,51 @@ export async function runGalleryAutopilot(args: {
   try {
     const deadline = Date.now() + AUTOPILOT_AI_BUDGET_MS;
     const tone = profile?.brief_tone === "vy" ? ("vy" as const) : ("ty" as const);
-    // Вид сборки (0041): «Простые», «Сценарные» или «Чередовать» по кругу на пользователя.
+    // В автопилот идут только сценарные ролики (с историей и описанием).
     const { loadAutopilotReelType, saveAutopilotReelTypeLast } =
       await import("./autopilot-reel-type.server");
     const reelType = await loadAutopilotReelType(args.db as never, args.userId);
-    let style: ReelStyle = nextAutopilotReelStyle(reelType.type, reelType.last);
-    // Галочка «Сделать сценарные ролики» в «Цехе» (0057): пока она стоит, автопилот собирает сценарные.
-    if (style !== "scenario" && (await workshopScenarioOn(args.db, args.userId)))
-      style = "scenario";
-    let assets: RegularBatchAsset[] | null = null;
-    // Онбординг-чат: его заголовки идут в сборки первыми, сценарные - без выдуманных историй.
-    const { loadOnboardingAutopilot, freshOnboardingHeadlines, markOnboardingHeadlinesUsed } =
-      await import("./onboarding-autopilot.server");
+    const style: ReelStyle = "scenario";
+    const { loadOnboardingAutopilot } = await import("./onboarding-autopilot.server");
     const onboarding = await loadOnboardingAutopilot(args.userId);
-    // Полная распаковка (если пройдена) и история хуков человека: хуки под него и без повторов.
-    // Нет распаковки - автопилот работает на тех данных, что есть, как раньше.
+    // Полная распаковка (если пройдена) и история хуков человека: сценарии под него и без повторов.
     const { loadUnpackProfile, loadRecentHooks, hooksForPrompt } = await import("./unpack.server");
     const [unpack, recentHooks] = await Promise.all([
       loadUnpackProfile(args.userId, args.db as never),
       loadRecentHooks(args.userId, args.db as never),
     ]);
-    if (style === "scenario") {
-      assets = await scenarioAssetsFor({
-        honest: Boolean(onboarding?.completed),
-        db: args.db,
-        userId: args.userId,
-        items: claimedItems,
-        lang: args.lang,
-        tone,
-        deadline,
-        unpack,
-        history: hooksForPrompt(recentHooks),
-        profile,
-      });
-      // Истории не написались - не стопорим автопилот: эта сборка будет простой.
-      if (!assets) style = "simple";
-    }
+    const assets = await scenarioAssetsFor({
+      honest: Boolean(onboarding?.completed),
+      db: args.db,
+      userId: args.userId,
+      items: claimedItems,
+      lang: args.lang,
+      tone,
+      deadline,
+      unpack,
+      history: hooksForPrompt(recentHooks),
+      profile,
+    });
+    // Истории не написались - НЕ откатываемся на простые ролики: повторим в следующем цикле.
     if (!assets) {
-      const poolCount = Math.max(claimedItems.length * 3, claimedItems.length + 8);
-      const generated = await hooksFor({
-        niche: profile?.niche ?? null,
-        nicheSubtype: profile?.niche_subtype ?? null,
-        lang: args.lang,
-        tone,
-        count: poolCount,
-        product: profile?.brief_product ?? "",
-        audience: profile?.brief_audience ?? "",
-        notes: profile?.brief_notes ?? [],
-        about: profile?.about ?? "",
-        unpack,
-        avoid: hooksForPrompt(recentHooks),
-        deadline,
+      claimedSettled = true;
+      const errMsg = "Не удалось написать сценарии для автопилота. Попробуем снова позже.";
+      await markBackings(args.db, args.userId, claimed, {
+        autopilot_status: "failed",
+        autopilot_error: errMsg,
+        autopilot_started_at: null,
       });
-      // С распаковкой запас - заготовки под человека; общие заготовки направления - только последними.
-      const templates = [
-        ...(unpack?.hookAngles ?? []),
-        ...templateHooks(profile?.niche ?? null, "", poolCount, args.lang, tone),
-      ];
-      const usedHooks = withUserHistory(
-        await usedHooksByPath(args.db, uniquePaths),
-        uniquePaths,
-        recentHooks,
-      );
-      const savedItems = freshOnboardingHeadlines(onboarding, claimedItems.length);
-      const saved = savedItems.map((item) => hookForVideo(item.text));
-      const captionByHook = new Map<string, string>();
-      for (const item of savedItems) {
-        const hook = hookForVideo(item.text);
-        const caption = item.caption.trim();
-        if (hook && caption) captionByHook.set(hook, caption);
-      }
-      const hooks = assignUnusedHooks({
-        paths: claimedItems.map((item) => item.path),
-        pool: [
-          ...saved,
-          ...generated.map((hook) => hookForVideo(hook)),
-          ...templates.map((hook) => hookForVideo(hook)),
-        ],
-        usedByPath: usedHooks,
-      });
-      const takenSaved = saved.filter((hook) => hooks.includes(hook)).length;
-      if (onboarding && takenSaved > 0)
-        await markOnboardingHeadlinesUsed(args.userId, onboarding.used + takenSaved);
-      const words = codeWordsForAutopilot(
-        parseCodeWordMode(profile?.code_word_mode),
-        profile?.code_word,
-        profile?.code_word_reward,
-        claimedItems.length,
-      );
-      assets = claimedItems.map((item, i) => {
-        const hook = hookForVideo(hooks[i] ?? "");
-        const postCaption = captionByHook.get(hook);
-        return {
-          path: item.path,
-          name: item.name,
-          size: item.size,
-          contentType: item.contentType,
-          hookText: hook,
-          ...(postCaption ? { postCaption } : {}),
-          ...(words.words[i] ? { codeWord: words.words[i] } : {}),
-          ...(words.rewards[i] ? { codeWordReward: words.rewards[i] } : {}),
-        };
-      });
+      return {
+        available: true,
+        enabled: true,
+        queued: 0,
+        leftover,
+        pendingLeft: leftover,
+        error: errMsg,
+        buffer,
+        freeBackings: eligible.length,
+        shortage,
+      };
     }
 
     const queued = await queueRegularReelBatch({
@@ -905,7 +859,7 @@ export async function runGalleryAutopilot(args: {
       niche: normalizeNicheId(profile?.niche),
       lang: args.lang,
       remember: false,
-      ...(style === "scenario" ? { style } : {}),
+      style: "scenario",
     });
 
     if (!queued.ok) {

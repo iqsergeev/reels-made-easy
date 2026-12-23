@@ -110,6 +110,9 @@ export function AutopilotPanel({
           {planOnly ? (on ? t.backings.autopilotPlanOn : t.backings.autopilotPlanOff) : on ? t.backings.autopilotOn : t.backings.autopilotOff}
         </p>
       )}
+      <p className="mt-1 text-[12px] leading-snug text-muted-foreground" data-testid="autopilot-scripted-only-note">
+        {t.backings.autopilotScriptedOnly}
+      </p>
       {waiting && (
         <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2" data-testid="autopilot-waiting-plan">
           <p className="text-[13px] leading-snug text-muted-foreground" role="status">

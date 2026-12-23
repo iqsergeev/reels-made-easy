@@ -9,6 +9,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { CALENDAR_MAX_REELS, assignCalendarSlots, parsePostingSlots } from "./calendar-slots";
 import { isMissingColumn } from "./reel-batches.functions";
 import { AUTOPILOT_REFILL_MAX_USERS } from "./autopilot-refill";
+import { isAutopilotScriptedOutput } from "./gallery-autopilot";
 import type { HookLang } from "./cabinet-content";
 
 type Db = SupabaseClient<Database>;
@@ -86,7 +87,7 @@ export async function placeAutopilotReadyOutputs(userId: string): Promise<Autopi
 
   const { data: batches, error: batchError } = await supabaseAdmin
     .from("reel_batches")
-    .select("id, kind")
+    .select("id, kind, reel_style")
     .eq("user_id", userId)
     .eq("status", "ready");
   if (batchError) {
@@ -98,15 +99,28 @@ export async function placeAutopilotReadyOutputs(userId: string): Promise<Autopi
 
   const { data: outputs, error: outError } = await supabaseAdmin
     .from("reel_batch_outputs")
-    .select("id, batch_id, sequence, publish_status, scheduled_for")
+    .select("id, batch_id, sequence, publish_status, scheduled_for, caption")
     .in("batch_id", ids);
   if (outError) {
     console.error("autopilot refill outputs failed", outError.message);
     return { ...empty, enabled: true };
   }
-  // Слоты только подтверждённым в «Цехе» роликам (0061): неподтверждённые ждут человека.
+  // Слоты только подтверждённым сценарным роликам с описанием (не простым и не «Нарезке»).
   const { filterApprovedOutputIds } = await import("./reel-approval");
   const approvedSet = new Set(await filterApprovedOutputIds(supabaseAdmin, (outputs ?? []).map((row) => row.id)));
+  const batchMeta = new Map((batches ?? []).map((row) => [row.id, row]));
+  const scriptedOutputs = new Set(
+    (outputs ?? [])
+      .filter((row) => {
+        const b = batchMeta.get(row.batch_id);
+        return isAutopilotScriptedOutput({
+          kind: b?.kind,
+          reelStyle: b?.reel_style,
+          caption: row.caption,
+        });
+      })
+      .map((row) => row.id),
+  );
   const batchOrder = new Map(ids.map((id, i) => [id, i]));
   const ordered = [...(outputs ?? [])].sort((a, b) => {
     const da = batchOrder.get(a.batch_id) ?? 0;
@@ -114,16 +128,17 @@ export async function placeAutopilotReadyOutputs(userId: string): Promise<Autopi
     return da - dbn || a.sequence - b.sequence;
   });
 
+  // Уже стоящие в календаре ролики передаём, чтобы не занять их слот;
+  // новые слоты автопилот отдаёт только подтверждённым сценарным роликам.
   const assigned = assignCalendarSlots(
-    ordered.filter((row) => approvedSet.has(row.id)).map((row) => ({ id: row.id, scheduledFor: row.scheduled_for, publishStatus: row.publish_status })),
+    ordered
+      .filter((row) => Boolean(row.scheduled_for) || (approvedSet.has(row.id) && scriptedOutputs.has(row.id)))
+      .map((row) => ({ id: row.id, scheduledFor: row.scheduled_for, publishStatus: row.publish_status })),
     new Date(),
     CALENDAR_MAX_REELS,
     postingSlots,
   );
-  // Клипы из «Нарезки видео» (0042) автопилот в календарь не ставит.
-  const cutsBatches = new Set((batches ?? []).filter((row) => row.kind === "cuts").map((row) => row.id));
-  const cutOutputs = new Set((outputs ?? []).filter((row) => cutsBatches.has(row.batch_id)).map((row) => row.id));
-  const fresh = assigned.filter((slot) => slot.assigned && !slot.movedFrom && !cutOutputs.has(slot.id));
+  const fresh = assigned.filter((slot) => slot.assigned && !slot.movedFrom && scriptedOutputs.has(slot.id));
   const wroteFresh = new Set<string>();
   if (fresh.length) {
     const results = await Promise.all(
@@ -141,10 +156,9 @@ export async function placeAutopilotReadyOutputs(userId: string): Promise<Autopi
       else if (res.data?.length) wroteFresh.add(fresh[i]!.id);
     });
   }
-  // Пропущенные ролики (время прошло, а в Zernio они не ушли) переезжают на новый слот.
-  // Клипы «Нарезки» сюда не попадают: их человек ставит сам.
+  // Пропущенные сценарные ролики (время прошло, а в Zernio они не ушли) переезжают на новый слот.
   const missed = assigned
-    .filter((slot) => slot.movedFrom && !cutOutputs.has(slot.id))
+    .filter((slot) => slot.movedFrom && scriptedOutputs.has(slot.id))
     .map((slot) => ({ id: slot.id, from: slot.movedFrom!, to: slot.scheduledFor }));
   let movedMissed = new Set<string>();
   if (missed.length) {

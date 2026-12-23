@@ -85,10 +85,10 @@ describe("autopilot reel type", () => {
     expect(copy).not.toMatch(/парти/i);
   });
 
-  it("autopilot builds the chosen style and remembers it for alternation", () => {
+  it("autopilot always builds scenario reels and remembers it", () => {
     const src = readFileSync("src/lib/gallery-autopilot.server.ts", "utf8");
-    expect(src).toContain("nextAutopilotReelStyle(reelType.type, reelType.last)");
-    expect(src).toContain('...(style === "scenario" ? { style } : {})');
+    expect(src).toContain('const style: ReelStyle = "scenario"');
+    expect(src).toContain('style: "scenario"');
     expect(src).toContain("saveAutopilotReelTypeLast(args.userId, style)");
     const migration = readFileSync("drizzle/migrations/0041_autopilot_reel_type.sql", "utf8");
     expect(migration).toContain("DEFAULT 'alternate'");

@@ -23,6 +23,7 @@ import {
 import { hasActiveSubscription } from "./subscription";
 import { isMissingColumn } from "./reel-batches.functions";
 import { loadOutputApproval } from "./reel-approval";
+import { isAutopilotScriptedOutput } from "./gallery-autopilot";
 
 const READY_BUCKET = "reel-ready-videos";
 const BATCH_WINDOW = 50;
@@ -44,6 +45,7 @@ type Row = {
   object_path: string;
   publish_status: string;
   scheduled_for: string | null;
+  caption?: string | null;
 };
 
 export async function planUserCalendar(p: {
@@ -64,7 +66,7 @@ export async function planUserCalendar(p: {
       .maybeSingle(),
     db
       .from("reel_batches")
-      .select("id, status, kind, created_at")
+      .select("id, status, kind, reel_style, created_at")
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
       .limit(BATCH_WINDOW),
@@ -115,14 +117,14 @@ export async function planUserCalendar(p: {
   const active = hasActiveSubscription(profile);
   const customSlots = slotsColumn && Array.isArray(profile?.posting_slots);
   const postingSlots = parsePostingSlots(slotsColumn ? profile?.posting_slots : null);
-  const batches = (batchesRes.data ?? []) as { id: string; status: string; kind?: string | null }[];
+  const batches = (batchesRes.data ?? []) as { id: string; status: string; kind?: string | null; reel_style?: string | null }[];
   // От старых партий к новым, чтобы новые ролики дописывались в конец (как в кабинете).
   const readyChrono = batches.filter((b) => b.status === "ready").reverse();
   if (!readyChrono.length) return none;
   const readyIds = readyChrono.map((b) => b.id);
   const { data: rows, error: rowsError } = await db
     .from("reel_batch_outputs")
-    .select("id, batch_id, sequence, object_path, publish_status, scheduled_for")
+    .select("id, batch_id, sequence, object_path, publish_status, scheduled_for, caption")
     .in("batch_id", readyIds);
   if (rowsError) {
     console.error("calendar plan outputs failed", rowsError.message);
@@ -140,7 +142,11 @@ export async function planUserCalendar(p: {
       (batchOrder.get(a.batch_id) ?? 0) - (batchOrder.get(b.batch_id) ?? 0) ||
       a.sequence - b.sequence,
   );
-  const kindByBatch = new Map(batches.map((b) => [b.id, b.kind ?? null]));
+  const batchById = new Map(batches.map((b) => [b.id, b]));
+  const isScripted = (r: Row) => {
+    const b = batchById.get(r.batch_id);
+    return isAutopilotScriptedOutput({ kind: b?.kind, reelStyle: b?.reel_style, caption: r.caption });
+  };
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { applyReslotChanges } = await import("./posting-slots.server");
   let moved = 0;
@@ -186,7 +192,7 @@ export async function planUserCalendar(p: {
     }
   }
   // Ролик без файла (сборка оборвалась, файл удалён) в календарь не ставим.
-  const unslotted = autoPlan ? ordered.filter((r) => !r.scheduled_for && isApproved(r)) : [];
+  const unslotted = autoPlan ? ordered.filter((r) => !r.scheduled_for && isApproved(r) && isScripted(r)) : [];
   const noFile = new Set<string>();
   if (unslotted.length) {
     const probe = await supabaseAdmin.storage
@@ -198,19 +204,17 @@ export async function planUserCalendar(p: {
       for (const r of unslotted) if (gone.has(r.object_path)) noFile.add(r.id);
     }
   }
+  const scriptedOutputs = new Set(ordered.filter((r) => isScripted(r)).map((r) => r.id));
   const assigned = assignCalendarSlots(
     ordered
-      .filter((r) => !noFile.has(r.id) && isApproved(r) && (autoPlan || Boolean(r.scheduled_for)))
+      .filter((r) => !noFile.has(r.id) && (Boolean(r.scheduled_for) || (autoPlan && isApproved(r) && scriptedOutputs.has(r.id))))
       .map((r) => ({ id: r.id, scheduledFor: r.scheduled_for, publishStatus: r.publish_status })),
     now,
     CALENDAR_MAX_REELS,
     postingSlots,
   );
-  // Клипы «Нарезки видео» (0042) встают в календарь только по нажатию человека.
-  const cutOutputs = new Set(
-    ordered.filter((r) => kindByBatch.get(r.batch_id) === "cuts").map((r) => r.id),
-  );
-  const fresh = assigned.filter((s) => s.assigned && !s.movedFrom && !cutOutputs.has(s.id));
+  // В автопилот встают только сценарные ролики с описанием (не простые и не «Нарезка»).
+  const fresh = assigned.filter((s) => s.assigned && !s.movedFrom && scriptedOutputs.has(s.id));
   const wroteFresh = new Set<string>();
   if (fresh.length) {
     const results = await Promise.all(
@@ -236,7 +240,7 @@ export async function planUserCalendar(p: {
   moved += movedMissed.size;
   let scheduled = 0;
   const toSchedule = [
-    ...new Set([...wroteFresh, ...[...movedMissed].filter((id) => !cutOutputs.has(id))]),
+    ...new Set([...wroteFresh, ...[...movedMissed].filter((id) => scriptedOutputs.has(id))]),
   ];
   if (active) {
     try {
