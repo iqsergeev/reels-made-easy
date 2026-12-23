@@ -276,6 +276,7 @@ export const generateOverlayPackage = createServerFn({ method: "POST" })
         topic: data.topic,
         author,
         variationSeed: data.variationSeed,
+        lang: data.lang,
       });
       return {
         ok: true,

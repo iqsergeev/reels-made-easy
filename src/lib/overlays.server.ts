@@ -178,6 +178,7 @@ export async function generateScenarioScriptForUser(args: {
   topic?: string;
   author?: ScenarioAuthorContext;
   variationSeed?: number;
+  lang?: "ru" | "en";
 }): Promise<{ script: ScenarioScriptPackage; validation: ScenarioValidationResult; usedFallback: boolean }> {
   let lastErrors: ScenarioValidationResult["errors"] = [];
   let bestScript: ScenarioScriptPackage | null = null;
@@ -193,6 +194,7 @@ export async function generateScenarioScriptForUser(args: {
         author: args.author,
         variationSeed: (args.variationSeed ?? 0) + attempt,
         retryErrors: attempt > 0 ? lastErrors : undefined,
+        lang: args.lang,
       });
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 22_000);

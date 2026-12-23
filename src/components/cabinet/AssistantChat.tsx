@@ -555,7 +555,7 @@ export function AssistantChat({
           at: Date.now(),
           user: card.title,
           scenarioTitle: card.title,
-          answer: { kind: "text", text: okiTier === "free" && card.demoIntroReply ? card.demoIntroReply : card.introReply },
+          answer: { kind: "text", text: lang === "en" && card.id === "backing-video" ? (okiTier === "free" ? "You are on demo access: you can upload up to 5 backings for free and build reels right here. Upload a video from your device or pick one you already uploaded." : "Upload backing videos or pick ones you already uploaded - then choose the text type (Simple or Scenario) and we will build the reel right here.") : okiTier === "free" && card.demoIntroReply ? card.demoIntroReply : card.introReply },
         },
       ]);
       return;

@@ -1024,7 +1024,7 @@ export function OkiPodlozhkaFlow({
         ? target.url
         : "";
     if (!chatPath) {
-      setError("Не получилось взять видео. Загрузи его ещё раз через «+».");
+      setError((lang === "en" ? "Couldn't get the video. Upload it again with «+»." : "Не получилось взять видео. Загрузи его ещё раз через «+»."));
       return;
     }
     startedKeys.current.add(key);
@@ -1035,7 +1035,7 @@ export function OkiPodlozhkaFlow({
       if (settled) return;
       settled = true;
       startedKeys.current.delete(key);
-      if (activeVideoKeyRef.current === key) setError("Подложка сохраняется слишком долго. Нажми «Повторить».");
+      if (activeVideoKeyRef.current === key) setError((lang === "en" ? "Saving the backing takes too long. Press «Retry»." : "Подложка сохраняется слишком долго. Нажми «Повторить»."));
     }, 45000);
     void apiRef.current
       .start({ chatPath, name: target.name, hookText: first, style: currentMode })
@@ -1051,14 +1051,14 @@ export function OkiPodlozhkaFlow({
           }
         } else {
           startedKeys.current.delete(key);
-          if (activeVideoKeyRef.current === key) setError(res.error || "Не удалось сохранить подложку. Нажми «Повторить».");
+          if (activeVideoKeyRef.current === key) setError(res.error || (lang === "en" ? "Couldn't save the backing. Press «Retry»." : "Не удалось сохранить подложку. Нажми «Повторить»."));
         }
       })
       .catch(() => {
         if (settled) return;
         settled = true;
         startedKeys.current.delete(key);
-        if (activeVideoKeyRef.current === key) setError("Не удалось сохранить подложку. Нажми «Повторить».");
+        if (activeVideoKeyRef.current === key) setError((lang === "en" ? "Couldn't save the backing. Press «Retry»." : "Не удалось сохранить подложку. Нажми «Повторить»."));
       });
   }, [activeVideoKey, activeVideo.url, activeVideo.name, request, startNonce]);
 
@@ -1459,7 +1459,7 @@ export function OkiPodlozhkaFlow({
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{activeVideo.name}</span>
           <span className="block text-xs text-muted-foreground">
-            {error ? "Подложка не сохранилась" : "Сохраняю подложку..."}
+            {error ? (lang === "en" ? "The backing wasn't saved" : "Подложка не сохранилась") : (lang === "en" ? "Saving the backing..." : "Сохраняю подложку...")}
           </span>
         </span>
         {error && (
@@ -1511,12 +1511,12 @@ export function OkiPodlozhkaFlow({
         <div className="min-w-0 space-y-3 rounded-2xl border border-border bg-card p-3.5" data-testid="oki-scenario-card">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-foreground">Сценарный комплект прямо в чате</p>
+              <p className="text-xs font-semibold text-foreground">{(lang === "en" ? "Scenario set right in the chat" : "Сценарный комплект прямо в чате")}</p>
               {scenarioBusy && !scenarioScreenText ? (
-                <p className="mt-0.5 text-xs text-muted-foreground" data-testid="oki-scenario-writing">Пишу текст...</p>
+                <p className="mt-0.5 text-xs text-muted-foreground" data-testid="oki-scenario-writing">{(lang === "en" ? "Writing the text..." : "Пишу текст...")}</p>
               ) : scenarioShownHook ? (
                 <p className="mt-0.5 truncate text-xs text-muted-foreground" data-testid="oki-scenario-hook-title">
-                  Хук: {scenarioShownHook}
+                  {lang === "en" ? "Hook: " : "Хук: "}{scenarioShownHook}
                 </p>
               ) : null}
             </div>
@@ -1528,7 +1528,7 @@ export function OkiPodlozhkaFlow({
                 data-testid="oki-scenario-edit-toggle"
                 className="inline-flex h-8 cursor-pointer items-center rounded-full border border-border bg-[var(--pill)] px-3 text-xs font-medium text-foreground hover:border-foreground/40 disabled:opacity-50"
               >
-                {scenarioEditing ? "Готово" : "Изменить текст"}
+                {scenarioEditing ? (lang === "en" ? "Done" : "Готово") : (lang === "en" ? "Edit text" : "Изменить текст")}
               </button>
               <button
                 type="button"
@@ -1538,7 +1538,7 @@ export function OkiPodlozhkaFlow({
                 className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-border bg-[var(--pill)] px-3 text-xs font-medium text-foreground hover:border-foreground/40 disabled:opacity-50"
               >
                 <RefreshCw className={cn("size-3", scenarioBusy && "animate-spin")} aria-hidden="true" />
-                {scenarioBusy ? "Пишу..." : "Переписать"}
+                {scenarioBusy ? (lang === "en" ? "Writing..." : "Пишу...") : (lang === "en" ? "Rewrite" : "Переписать")}
               </button>
             </div>
           </div>
@@ -1547,13 +1547,13 @@ export function OkiPodlozhkaFlow({
             <div className="min-w-0 space-y-3">
               <div className="space-y-1">
                 <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                  <span>Текст на видео (200-300 знаков, обрыв на «...» или «:»)</span>
-                  <span data-testid="oki-scenario-onscreen-count">{scenarioOnScreen.length} зн.</span>
+                  <span>{(lang === "en" ? "On-screen text (200-300 characters, ending on «...» or «:»)" : "Текст на видео (200-300 знаков, обрыв на «...» или «:»)")}</span>
+                  <span data-testid="oki-scenario-onscreen-count">{scenarioOnScreen.length} {lang === "en" ? "ch." : "зн."}</span>
                 </div>
                 <textarea
                   value={scenarioOnScreen}
                   disabled={locked || scenarioBusy}
-                  placeholder={scenarioBusy ? "Пишу текст..." : undefined}
+                  placeholder={scenarioBusy ? (lang === "en" ? "Writing the text..." : "Пишу текст...") : undefined}
                   rows={4}
                   onChange={(e) => setScenarioOnScreen(e.target.value)}
                   data-testid="oki-scenario-onscreen"
@@ -1563,13 +1563,13 @@ export function OkiPodlozhkaFlow({
 
               <div className="space-y-1">
                 <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                  <span>Описание (1 400 - 1 950 знаков, 5 актов, CTA, без хэштегов)</span>
-                  <span data-testid="oki-scenario-caption-count">{scenarioCaption.length} зн.</span>
+                  <span>{(lang === "en" ? "Caption (1,400 - 1,950 characters, 5 acts, CTA, no hashtags)" : "Описание (1 400 - 1 950 знаков, 5 актов, CTA, без хэштегов)")}</span>
+                  <span data-testid="oki-scenario-caption-count">{scenarioCaption.length} {lang === "en" ? "ch." : "зн."}</span>
                 </div>
                 <textarea
                   value={scenarioCaption}
                   disabled={locked || scenarioBusy}
-                  placeholder={scenarioBusy ? "Пишу текст..." : undefined}
+                  placeholder={scenarioBusy ? (lang === "en" ? "Writing the text..." : "Пишу текст...") : undefined}
                   rows={6}
                   onChange={(e) => {
                     setScenarioCaption(e.target.value);
@@ -1590,18 +1590,18 @@ export function OkiPodlozhkaFlow({
                 posterUrl={activeVideo.posterUrl}
                 text={scenarioOnScreen}
                 mode="scenario"
-                emptyLabel="Превью кадра 9:16"
+                emptyLabel={(lang === "en" ? "9:16 frame preview" : "Превью кадра 9:16")}
                 testId="oki-podlozhka-preview"
               />
               <p className="text-center text-[11px] leading-snug text-muted-foreground">
-                Превью 9:16 - так текст ляжет на кадр
+                {(lang === "en" ? "9:16 preview - this is how the text sits on the frame" : "Превью 9:16 - так текст ляжет на кадр")}
               </p>
             </div>
           </div>
 
           {scenarioValidation && !scenarioValidation.ok && (
             <p className="text-[11px] text-muted-foreground" data-testid="oki-scenario-validation-hint">
-              Проверь длину и структуру сценарного формата перед сборкой ({scenarioValidation.errors.length} замечан.).
+              {lang === "en" ? `Check the length and structure of the scenario format before rendering (${scenarioValidation.errors.length} notes).` : `Проверь длину и структуру сценарного формата перед сборкой (${scenarioValidation.errors.length} замечан.).`}
             </p>
           )}
 
@@ -1613,7 +1613,7 @@ export function OkiPodlozhkaFlow({
               data-testid="oki-scenario-create-video"
               className="min-h-10 cursor-pointer rounded-full bg-foreground px-4 text-xs font-semibold text-background disabled:opacity-50"
             >
-              Создать видео
+              {(lang === "en" ? "Create video" : "Создать видео")}
             </button>
           )}
         </div>
@@ -1623,12 +1623,12 @@ export function OkiPodlozhkaFlow({
         <div className="min-w-0 space-y-3 rounded-2xl border border-border bg-card p-3.5" data-testid="oki-simple-card">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-foreground">Простой ролик прямо в чате</p>
+              <p className="text-xs font-semibold text-foreground">{(lang === "en" ? "Simple reel right in the chat" : "Простой ролик прямо в чате")}</p>
               {simpleHooksBusy ? (
-                <p className="mt-0.5 text-xs text-muted-foreground" data-testid="oki-simple-writing">Пишу варианты хуков...</p>
+                <p className="mt-0.5 text-xs text-muted-foreground" data-testid="oki-simple-writing">{(lang === "en" ? "Writing hook options..." : "Пишу варианты хуков...")}</p>
               ) : (
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  Выбери готовый хук или поправь текст прямо здесь
+                  {(lang === "en" ? "Pick a hook or edit the text right here" : "Выбери готовый хук или поправь текст прямо здесь")}
                 </p>
               )}
             </div>
@@ -1641,7 +1641,7 @@ export function OkiPodlozhkaFlow({
                 className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-border bg-[var(--pill)] px-3 text-xs font-medium text-foreground hover:border-foreground/40 disabled:opacity-50"
               >
                 <RefreshCw className={cn("size-3", simpleHooksBusy && "animate-spin")} aria-hidden="true" />
-                {simpleHooksBusy ? "Пишу..." : "Другие варианты"}
+                {simpleHooksBusy ? (lang === "en" ? "Writing..." : "Пишу...") : (lang === "en" ? "Other options" : "Другие варианты")}
               </button>
             )}
           </div>
@@ -1649,8 +1649,8 @@ export function OkiPodlozhkaFlow({
           <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_196px] sm:items-start">
             <div className="min-w-0 space-y-3">
               {hooks.length > 0 && (
-                <div className="space-y-1.5" role="radiogroup" aria-label="Варианты хуков">
-                  <span className="text-[11px] text-muted-foreground">Варианты хука</span>
+                <div className="space-y-1.5" role="radiogroup" aria-label={(lang === "en" ? "Hook options" : "Варианты хуков")}>
+                  <span className="text-[11px] text-muted-foreground">{(lang === "en" ? "Hook options" : "Варианты хука")}</span>
                   <div className="flex flex-col gap-1.5">
                     {hooks.map((h, idx) => {
                       const active = customHeadline === null && idx === picked;
@@ -1691,7 +1691,7 @@ export function OkiPodlozhkaFlow({
 
               <div className="space-y-1">
                 <label className="block text-[11px] text-muted-foreground" htmlFor={`oki-simple-headline-${activeVideoKey}`}>
-                  Текст на видео
+                  {(lang === "en" ? "On-screen text" : "Текст на видео")}
                 </label>
                 <textarea
                   id={`oki-simple-headline-${activeVideoKey}`}
@@ -1709,14 +1709,14 @@ export function OkiPodlozhkaFlow({
 
               <div className="space-y-1">
                 <label className="block text-[11px] text-muted-foreground" htmlFor={`oki-simple-extra-${activeVideoKey}`}>
-                  Подзаголовок (опционально)
+                  {(lang === "en" ? "Subtitle (optional)" : "Подзаголовок (опционально)")}
                 </label>
                 <input
                   id={`oki-simple-extra-${activeVideoKey}`}
                   type="text"
                   value={extraText}
                   disabled={locked}
-                  placeholder="Короткое пояснение под хуком"
+                  placeholder={(lang === "en" ? "A short note under the hook" : "Короткое пояснение под хуком")}
                   onChange={(e) => setExtraText(e.target.value)}
                   data-testid="oki-simple-extra"
                   className="w-full min-w-0 rounded-xl border border-border bg-muted px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-foreground focus:outline-none disabled:opacity-60"
@@ -1733,11 +1733,11 @@ export function OkiPodlozhkaFlow({
                 posterUrl={activeVideo.posterUrl}
                 text={text}
                 mode="simple"
-                emptyLabel="Превью кадра 9:16"
+                emptyLabel={(lang === "en" ? "9:16 frame preview" : "Превью кадра 9:16")}
                 testId="oki-podlozhka-preview"
               />
               <p className="text-center text-[11px] leading-snug text-muted-foreground">
-                Превью 9:16 - так текст ляжет на кадр
+                {(lang === "en" ? "9:16 preview - this is how the text sits on the frame" : "Превью 9:16 - так текст ляжет на кадр")}
               </p>
             </div>
           </div>
@@ -1750,7 +1750,7 @@ export function OkiPodlozhkaFlow({
               data-testid="oki-simple-create-video"
               className="min-h-10 cursor-pointer rounded-full bg-foreground px-4 text-xs font-semibold text-background disabled:opacity-50"
             >
-              Создать видео
+              {(lang === "en" ? "Create video" : "Создать видео")}
             </button>
           )}
         </div>
