@@ -1703,3 +1703,46 @@ html[data-oki-voice-open="true"] [data-testid="cabinet-main"] *::after {
 :root[data-theme="light"] .oki-start-card .chat-capsule { background-color: #fafafa; border-color: rgba(228, 228, 231, 0.9); }
 /* Светлая тема: нижняя плавающая панель - одна чистая светлая пилюля без двойной рамки */
 :root[data-theme="light"] .oki-start-bottom-shell [data-testid="assistant-start-bottom-form"] { background-color: transparent; border-color: transparent; box-shadow: none; }
+
+/* Плавное подсвечивание рамки при посадке плавающей панели «Чат с OKI» (строгий монохром, обе темы). */
+@keyframes oki-dock-land-ring {
+  0% {
+    opacity: 0;
+    transform: scale(0.992);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.006);
+  }
+}
+
+.oki-dock-panel {
+  position: relative;
+}
+
+.oki-dock-panel.oki-dock-landed::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  border: 1.5px solid rgba(255, 255, 255, 0.42);
+  box-shadow: 0 0 14px rgba(255, 255, 255, 0.14);
+  animation: oki-dock-land-ring 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+:root[data-theme="light"] .oki-dock-panel.oki-dock-landed::after {
+  border-color: rgba(17, 17, 17, 0.32);
+  box-shadow: 0 0 14px rgba(0, 0, 0, 0.1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oki-dock-panel.oki-dock-landed::after {
+    animation: none;
+    opacity: 0;
+  }
+}

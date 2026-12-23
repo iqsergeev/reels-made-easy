@@ -15,6 +15,7 @@ import { AssistantChat } from "@/components/cabinet/AssistantChat";
 import { LangProvider } from "@/lib/i18n";
 
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   window.localStorage.clear();
 });
@@ -79,6 +80,97 @@ describe("OKI: при прокрутке стартового экрана ча�
     expect(dock).toHaveAttribute("data-visible", "false");
     expect(screen.queryByTestId("assistant-start-bottom-form")).toBeNull();
     expect(screen.getByTestId("assistant-start-form").querySelector('[data-testid="assistant-input"]')).toHaveValue("привет");
+  });
+
+
+  it("плавно переносит панель через FLIP (translate3d + scale) вниз и обратно вверх, и чистит стили после посадки", async () => {
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <AssistantChat plan="demo" admin={false} legacyProductionAccess={false} initialTurns={[]} />
+      </LangProvider>,
+    );
+    const feed = await screen.findByTestId("assistant-feed");
+    const panel = screen.getByTestId("oki-start-bottom-dock-panel");
+    const card = document.querySelector<HTMLElement>('[data-testid="assistant-composer"][data-dock="center"]')!;
+    Object.defineProperty(feed, "scrollTop", { value: 0, writable: true, configurable: true });
+    feed.getBoundingClientRect = rect(0, 760);
+    panel.getBoundingClientRect = rect(680, 58, 738);
+
+    vi.useFakeTimers();
+
+    // Скроллим вниз - карточка уходит за верхний край, нижняя панель стартует сверху и летит вниз.
+    feed.scrollTop = 420;
+    card.getBoundingClientRect = rect(-240, 210, -30);
+    fireEvent.scroll(feed);
+
+    expect(panel.dataset["glide"]).toBe("down");
+    expect(panel.style.transform).toMatch(/^translate3d\([^,]+, -[0-9.]+px, 0\) scale\([0-9.]+\)$/);
+    expect(panel.style.willChange).toContain("transform");
+
+    // Следующий кадр запускает плавный перелёт в финальную точку.
+    vi.advanceTimersByTime(20);
+    expect(panel.style.transition).toContain("cubic-bezier(0.22, 1, 0.36, 1)");
+    expect(panel.style.transform).toBe("translate3d(0px, 0px, 0) scale(1)");
+
+    // При посадке появляется монохромная подсветка рамки, а затем снимается.
+    vi.advanceTimersByTime(300);
+    expect(panel.classList.contains("oki-dock-landed")).toBe(true);
+    vi.advanceTimersByTime(600);
+    expect(panel.classList.contains("oki-dock-landed")).toBe(false);
+    // После завершения анимации inline-стили очищены (не мешают клавиатуре/фокусу на iOS).
+    expect(panel.style.transform).toBe("");
+    expect(panel.style.willChange).toBe("");
+    expect(panel.dataset["glide"]).toBeUndefined();
+
+    // Скроллим обратно наверх - верхняя карточка мягко возвращается снизу вверх.
+    feed.scrollTop = 0;
+    card.getBoundingClientRect = rect(72, 210, 282);
+    fireEvent.scroll(feed);
+
+    expect(card.dataset["glide"]).toBe("up");
+    expect(card.style.transform).toMatch(/^translate3d\([^,]+, [0-9.]+px, 0\) scale\([0-9.]+\)$/);
+    vi.advanceTimersByTime(20);
+    expect(card.style.transform).toBe("translate3d(0px, 0px, 0) scale(1)");
+    vi.advanceTimersByTime(600);
+    expect(card.style.transform).toBe("");
+    expect(card.dataset["glide"]).toBeUndefined();
+  });
+
+  it("при prefers-reduced-motion: reduce не запускает FLIP-перелёт", async () => {
+    const origMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === "(prefers-reduced-motion: reduce)",
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+    try {
+      render(
+        <LangProvider initialLang="ru" initialSource="saved">
+          <AssistantChat plan="demo" admin={false} legacyProductionAccess={false} initialTurns={[]} />
+        </LangProvider>,
+      );
+      const feed = await screen.findByTestId("assistant-feed");
+      const panel = screen.getByTestId("oki-start-bottom-dock-panel");
+      const card = document.querySelector<HTMLElement>('[data-testid="assistant-composer"][data-dock="center"]')!;
+      Object.defineProperty(feed, "scrollTop", { value: 0, writable: true, configurable: true });
+      feed.getBoundingClientRect = rect(0, 760);
+      panel.getBoundingClientRect = rect(680, 58, 738);
+
+      feed.scrollTop = 420;
+      card.getBoundingClientRect = rect(-240, 210, -30);
+      fireEvent.scroll(feed);
+
+      expect(screen.getByTestId("oki-start-bottom-dock")).toHaveAttribute("data-visible", "true");
+      expect(panel.dataset["glide"]).toBeUndefined();
+      expect(panel.style.transform).toBe("");
+    } finally {
+      window.matchMedia = origMatchMedia;
+    }
   });
 
   it("в начатом диалоге нижней панели стартового экрана нет", async () => {
