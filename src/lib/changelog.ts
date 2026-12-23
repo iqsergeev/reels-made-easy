@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.602",
+    date: "2026-12-23",
+    bullets: {
+      ru: [
+        "Починили запуск сборки сценарного ролика прямо из чата OKI - кнопка «Создать видео» больше не падает с ошибкой на сплошном тексте",
+        "В превью 9:16 и на готовом ролике закрывающие кавычки и скобки больше не уезжают в начало следующей плашки",
+      ],
+      en: [
+        "Fixed launching scenario reel assembly directly from OKI chat so Create video no longer fails on single-paragraph text",
+        "Closing quotes and brackets in 9:16 preview and final renders now stay at the end of their sentence instead of wrapping to the next plate",
+      ],
+    },
+  },
+  {
     version: "1.601",
     date: "2026-12-23",
     bullets: {

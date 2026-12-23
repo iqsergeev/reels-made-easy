@@ -27,7 +27,7 @@ import { approveReel, planReels } from "@/lib/reel-approval.functions";
 import { buildWorkshopDrafts, getWorkshopPlayback, updateWorkshopDraft, type WorkshopPlayback } from "@/lib/workshop-drafts.functions";
 import type { WorkshopDraft } from "@/lib/workshop-drafts";
 import { SCENARIO_CAPTION_MAX } from "@/lib/scenario-reels";
-import { cleanScenarioText } from "@/lib/scenario-samples";
+import { SCENARIO_TEXT_MAX, cleanScenarioText, scenarioScreenParagraphs } from "@/lib/scenario-samples";
 import { HookModeSwitch } from "./HookModeSwitch";
 import { PodlozhkaPreview } from "./PodlozhkaPreview";
 import {
@@ -1092,15 +1092,23 @@ export function OkiPodlozhkaFlow({
         setCaption(auto);
         setProgress((p) => Math.max(p, 50));
       }
-      const approvedScenario = targetMode === "scenario" ? { hookText: targetText, caption: auto } : undefined;
+      const safeCaption = auto.trim().slice(0, SCENARIO_CAPTION_MAX);
+      const normalizedScenarioHook =
+        targetMode === "scenario"
+          ? scenarioScreenParagraphs(targetText, 3).join("\n\n").slice(0, SCENARIO_TEXT_MAX)
+          : targetHeadline;
+      const approvedScenario =
+        targetMode === "scenario"
+          ? { hookText: normalizedScenarioHook, caption: safeCaption }
+          : undefined;
       // Один серверный апдейт подтверждает именно показанные хук, режим и описание до очереди.
       // Важно и для простого режима: выбор мог измениться до ответа о создании заготовки.
       const saved = await apiRef.current.setMode({
         id: targetDraftId,
         style: targetMode,
-        hookText: targetHeadline,
+        hookText: normalizedScenarioHook,
         ...(targetMode === "simple" ? { extraText: targetExtraText || null } : {}),
-        caption: auto,
+        caption: safeCaption,
       });
       if (!saved.ok) {
         if (alive.current) {
@@ -1134,7 +1142,8 @@ export function OkiPodlozhkaFlow({
           setError(res.error || (uiLang === "en" ? "Couldn't start the render. Try again." : "Не удалось собрать. Попробуй ещё раз."));
         }
       }
-    } catch {
+    } catch (err) {
+      console.error("[OkiPodlozhkaFlow] assemble failed:", err);
       if (alive.current) {
         setStage("error");
         setError(uiLang === "en" ? "Couldn't start the render. Try again." : "Не удалось собрать. Попробуй ещё раз.");
