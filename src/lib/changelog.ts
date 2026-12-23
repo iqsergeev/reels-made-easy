@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.620",
+    date: "2026-12-23",
+    bullets: {
+      ru: [
+        "Исправили сборку «Простых» роликов с подложкой в чате с OKI: теперь сразу видны варианты хуков, превью 9:16 и кнопка «Создать видео»",
+        "Исправили восстановление текстов при возврате в сценарный чат «Видео с подложкой» из «Моих чатов»",
+      ],
+      en: [
+        "Fixed Simple backing-video creation in OKI chat: hook options, 9:16 preview, and Create video button now appear right away",
+        "Fixed text restoration when returning to a Scenario backing-video chat from My chats",
+      ],
+    },
+  },
+  {
     version: "1.619",
     date: "2026-12-23",
     bullets: {

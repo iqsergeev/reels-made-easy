@@ -794,6 +794,7 @@ export function OkiPodlozhkaFlow({
   const [mode, setMode] = useState<HookMode>(snap0?.mode ?? initialMode ?? "scenario");
   const topic = hookTopic(request);
   const [aiSimpleHooks, setAiSimpleHooks] = useState<string[] | null>(null);
+  const [simpleHooksBusy, setSimpleHooksBusy] = useState(false);
   const [customHeadline, setCustomHeadline] = useState<string | null>(() =>
     snap0 ? snap0.customHeadline : externalHeadline ? sanitizeOverlayHeadline(externalHeadline) : null,
   );
@@ -812,12 +813,17 @@ export function OkiPodlozhkaFlow({
   const [caption, setCaption] = useState(snap0?.caption ?? "");
   const captionRef = useRef("");
   captionRef.current = caption;
-  const [scenarioHookTitle, setScenarioHookTitle] = useState("");
-  const [scenarioOnScreen, setScenarioOnScreen] = useState("");
-  const [scenarioCaption, setScenarioCaption] = useState("");
-  const [scenarioEdited, setScenarioEdited] = useState(false);
+  const videoList0: readonly PodlozhkaVideo[] = videos && videos.length > 0 ? videos : [video];
+  const initIdx0 = snap0 && snap0.selectedVideoIdx >= 0 && snap0.selectedVideoIdx < videoList0.length ? snap0.selectedVideoIdx : 0;
+  const initVideo0 = videoList0[initIdx0] ?? videoList0[0] ?? video;
+  const initKey0 = initVideo0.url ?? `name:${initVideo0.name}:${initIdx0}`;
+  const initScenario0 = snap0?.scenarios?.[initKey0];
+  const [scenarioHookTitle, setScenarioHookTitle] = useState(initScenario0?.hook ?? "");
+  const [scenarioOnScreen, setScenarioOnScreen] = useState(initScenario0?.onScreen ?? "");
+  const [scenarioCaption, setScenarioCaption] = useState(initScenario0?.caption ?? "");
+  const [scenarioEdited, setScenarioEdited] = useState(initScenario0?.edited ?? false);
   const [scenarioEditing, setScenarioEditing] = useState(false);
-  const [scenarioSeed, setScenarioSeed] = useState(0);
+  const [scenarioSeed, setScenarioSeed] = useState(initScenario0?.seed ?? 0);
   const [scenarioBusy, setScenarioBusy] = useState(false);
   const scenarioValidation = scenarioOnScreen && scenarioCaption
     ? validateScenarioScript({ hook: scenarioHookTitle, onScreen: scenarioOnScreen, caption: scenarioCaption })
@@ -901,26 +907,40 @@ export function OkiPodlozhkaFlow({
   const activeExtraText = mode === "simple" ? sanitizeOverlayExtraText(extraText) : "";
   const text = mode === "simple" && activeExtraText ? composeOverlayHookText(activeHeadline, activeExtraText) : activeHeadline;
 
+  const loadSimpleHooks = async (exclude?: string[]) => {
+    const gen = apiRef.current.generateHooks;
+    if (!gen) return;
+    setSimpleHooksBusy(true);
+    const uiLang: "ru" | "en" = lang === "en" ? "en" : "ru";
+    try {
+      const res = await gen({ request, lang: uiLang, ...(delivery ? { delivery } : {}), ...(exclude?.length ? { exclude } : {}) });
+      if (!alive.current || !res.ok || !res.hooks?.length) return;
+      setAiSimpleHooks(res.hooks);
+      setPicked(0);
+      if (exclude?.length) {
+        setCustomHeadline(null);
+        userTouchedRef.current = false;
+      }
+      onHooksReady?.(res.hooks);
+      if (!userTouchedRef.current && storedDraft.current) {
+        const first = res.hooks[0]!;
+        enqueueEdit(async () => {
+          await apiRef.current.setHook({ id: storedDraft.current!.id, hookText: first });
+        });
+      }
+    } catch {
+      // keep fallback stub hooks
+    } finally {
+      if (alive.current) setSimpleHooksBusy(false);
+    }
+  };
+
   // Загружаем адаптацию из библиотеки успешных хуков через сервер (если пользователь ещё не задал свой текст вручную)
   useEffect(() => {
     if (mode !== "simple" || hooksRequestedRef.current || (externalHooks && externalHooks.length > 0)) return;
-    const gen = apiRef.current.generateHooks;
-    if (!gen) return;
+    if (!apiRef.current.generateHooks) return;
     hooksRequestedRef.current = true;
-    const uiLang: "ru" | "en" = lang === "en" ? "en" : "ru";
-    void gen({ request, lang: uiLang, ...(delivery ? { delivery } : {}) })
-      .then((res) => {
-        if (!alive.current || !res.ok || !res.hooks?.length) return;
-        setAiSimpleHooks(res.hooks);
-        onHooksReady?.(res.hooks);
-        if (!userTouchedRef.current && storedDraft.current) {
-          const first = res.hooks[0]!;
-          enqueueEdit(async () => {
-            await apiRef.current.setHook({ id: storedDraft.current!.id, hookText: first });
-          });
-        }
-      })
-      .catch(() => undefined);
+    void loadSimpleHooks();
   }, [mode, request, lang, externalHooks, delivery]);
 
   // Синхронизация выбранного заголовка из текстового чата OKI (например «2» / «Беру второй вариант» / свой текст)
@@ -1288,7 +1308,13 @@ export function OkiPodlozhkaFlow({
   type ScenarioState = PodlozhkaScenarioState;
   const scenarioByVideo = useRef<Record<string, ScenarioState>>({ ...(snap0?.scenarios ?? {}) });
   const scenarioBusyKeys = useRef<Set<string>>(new Set());
-  const scenarioRequested = useRef<Set<string>>(new Set(Object.keys(snap0?.scenarios ?? {})));
+  const scenarioRequested = useRef<Set<string>>(
+    new Set(
+      Object.entries(snap0?.scenarios ?? {})
+        .filter(([, st]) => Boolean(st?.onScreen?.trim()))
+        .map(([k]) => k),
+    ),
+  );
   const onSnapshotRef = useRef(onSnapshot);
   onSnapshotRef.current = onSnapshot;
   useEffect(() => {
@@ -1317,11 +1343,12 @@ export function OkiPodlozhkaFlow({
     setScenarioEdited(st.edited);
     setScenarioSeed(st.seed);
   };
-  // Сохраняем ручные правки текущей подложки в её собственный слот.
+  // Сохраняем ручные правки текущей подложки в её собственный слот (не затираем сохранённый текст пустым стартовым state).
   useEffect(() => {
     const key = activeVideoKeyRef.current;
     const prev = scenarioByVideo.current[key];
     if (!prev) return;
+    if (!scenarioOnScreen.trim() && !scenarioCaption.trim() && prev.onScreen.trim()) return;
     scenarioByVideo.current[key] = { ...prev, hook: scenarioHookTitle, onScreen: scenarioOnScreen, caption: scenarioCaption, edited: scenarioEdited };
   }, [scenarioHookTitle, scenarioOnScreen, scenarioCaption, scenarioEdited]);
 
@@ -1354,7 +1381,7 @@ export function OkiPodlozhkaFlow({
     const key = activeVideoKey;
     const stored = scenarioByVideo.current[key];
     setScenarioBusy(scenarioBusyKeys.current.has(key));
-    if (stored) {
+    if (stored && stored.onScreen.trim()) {
       applyScenario(key, stored);
       return;
     }
@@ -1584,6 +1611,143 @@ export function OkiPodlozhkaFlow({
               disabled={!draft || locked || scenarioBusy || !scenarioOnScreen.trim()}
               onClick={() => void assemble()}
               data-testid="oki-scenario-create-video"
+              className="min-h-10 cursor-pointer rounded-full bg-foreground px-4 text-xs font-semibold text-background disabled:opacity-50"
+            >
+              Создать видео
+            </button>
+          )}
+        </div>
+      )}
+
+      {mode === "simple" && (stage === "draft" || stage === "error") && (
+        <div className="min-w-0 space-y-3 rounded-2xl border border-border bg-card p-3.5" data-testid="oki-simple-card">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-foreground">Простой ролик прямо в чате</p>
+              {simpleHooksBusy ? (
+                <p className="mt-0.5 text-xs text-muted-foreground" data-testid="oki-simple-writing">Пишу варианты хуков...</p>
+              ) : (
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Выбери готовый хук или поправь текст прямо здесь
+                </p>
+              )}
+            </div>
+            {apiRef.current.generateHooks && (
+              <button
+                type="button"
+                disabled={locked || simpleHooksBusy}
+                onClick={() => void loadSimpleHooks(hooks)}
+                data-testid="oki-simple-rewrite"
+                className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-border bg-[var(--pill)] px-3 text-xs font-medium text-foreground hover:border-foreground/40 disabled:opacity-50"
+              >
+                <RefreshCw className={cn("size-3", simpleHooksBusy && "animate-spin")} aria-hidden="true" />
+                {simpleHooksBusy ? "Пишу..." : "Другие варианты"}
+              </button>
+            )}
+          </div>
+
+          <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_196px] sm:items-start">
+            <div className="min-w-0 space-y-3">
+              {hooks.length > 0 && (
+                <div className="space-y-1.5" role="radiogroup" aria-label="Варианты хуков">
+                  <span className="text-[11px] text-muted-foreground">Варианты хука</span>
+                  <div className="flex flex-col gap-1.5">
+                    {hooks.map((h, idx) => {
+                      const active = customHeadline === null && idx === picked;
+                      return (
+                        <button
+                          key={`${idx}-${h.slice(0, 24)}`}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          disabled={locked}
+                          onClick={() => {
+                            userTouchedRef.current = true;
+                            setPicked(idx);
+                            setCustomHeadline(null);
+                            const currentDraft = storedDraft.current;
+                            if (currentDraft) {
+                              const nextFull = activeExtraText ? composeOverlayHookText(h, activeExtraText) : h;
+                              enqueueEdit(async () => {
+                                await apiRef.current.setHook({ id: currentDraft.id, hookText: nextFull });
+                              });
+                            }
+                          }}
+                          data-testid={`oki-simple-hook-option-${idx}`}
+                          className={cn(
+                            "w-full cursor-pointer rounded-xl border px-3 py-2 text-left text-xs leading-snug transition-colors disabled:opacity-50",
+                            active
+                              ? "border-foreground bg-foreground text-background font-medium"
+                              : "border-border bg-muted text-foreground hover:border-foreground/40",
+                          )}
+                        >
+                          {h}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-1">
+                <label className="block text-[11px] text-muted-foreground" htmlFor={`oki-simple-headline-${activeVideoKey}`}>
+                  Текст на видео
+                </label>
+                <textarea
+                  id={`oki-simple-headline-${activeVideoKey}`}
+                  value={activeHeadline}
+                  disabled={locked}
+                  rows={3}
+                  onChange={(e) => {
+                    userTouchedRef.current = true;
+                    setCustomHeadline(e.target.value);
+                  }}
+                  data-testid="oki-simple-headline"
+                  className="w-full min-w-0 rounded-xl border border-border bg-muted px-3 py-2 text-xs leading-relaxed text-foreground focus:border-foreground focus:outline-none disabled:opacity-60"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-[11px] text-muted-foreground" htmlFor={`oki-simple-extra-${activeVideoKey}`}>
+                  Подзаголовок (опционально)
+                </label>
+                <input
+                  id={`oki-simple-extra-${activeVideoKey}`}
+                  type="text"
+                  value={extraText}
+                  disabled={locked}
+                  placeholder="Короткое пояснение под хуком"
+                  onChange={(e) => setExtraText(e.target.value)}
+                  data-testid="oki-simple-extra"
+                  className="w-full min-w-0 rounded-xl border border-border bg-muted px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-foreground focus:outline-none disabled:opacity-60"
+                />
+              </div>
+            </div>
+
+            <div
+              className="order-first mx-auto w-full max-w-[200px] min-w-0 space-y-1.5 sm:order-last sm:mx-0 sm:max-w-[196px]"
+              data-testid="oki-podlozhka-preview-wrap"
+            >
+              <PodlozhkaPreview
+                videoUrl={videoUrl}
+                posterUrl={activeVideo.posterUrl}
+                text={text}
+                mode="simple"
+                emptyLabel="Превью кадра 9:16"
+                testId="oki-podlozhka-preview"
+              />
+              <p className="text-center text-[11px] leading-snug text-muted-foreground">
+                Превью 9:16 - так текст ляжет на кадр
+              </p>
+            </div>
+          </div>
+
+          {canBuild && (
+            <button
+              type="button"
+              disabled={!draft || locked || !text.trim()}
+              onClick={() => void assemble()}
+              data-testid="oki-simple-create-video"
               className="min-h-10 cursor-pointer rounded-full bg-foreground px-4 text-xs font-semibold text-background disabled:opacity-50"
             >
               Создать видео

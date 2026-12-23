@@ -47,6 +47,8 @@ describe("«Простые» подложки", () => {
     expect(api.start).not.toHaveBeenCalledWith(expect.objectContaining({ style: "scenario" }));
     await waitFor(() => expect(generateHooks).toHaveBeenCalledWith(expect.objectContaining({ delivery: "anecdote" })));
     expect(screen.queryByTestId("oki-scenario-card")).toBeNull();
+    expect(await screen.findByTestId("oki-simple-card")).toBeInTheDocument();
+    expect(screen.getByTestId("oki-simple-create-video")).toBeEnabled();
     expect(screen.queryByText(/подготовить подложку к сборке/i)).toBeNull();
   });
 
