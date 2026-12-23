@@ -2699,9 +2699,9 @@ export function AssistantChat({
               aria-labelledby="assistant-focused-start-title"
               data-testid="assistant-focused-start"
               className={cn(
-                "relative isolate mx-auto flex w-full min-w-0 max-w-[1200px] flex-col items-stretch px-4 text-left sm:px-6 lg:px-8",
+                "relative isolate mx-auto flex w-full min-w-0 max-w-[808px] flex-col items-stretch px-4 text-left sm:px-6",
                 // Телефон: сверху ряд под плашку аккаунта и воздух (~72px), чтобы она не ложилась на «Чат с OKI».
-                capabilitiesOpen ? "gap-3 pb-0 pt-[calc(env(safe-area-inset-top,0px)+4.5rem)] lg:pt-4" : "gap-3.5 pb-0 pt-[calc(env(safe-area-inset-top,0px)+4.5rem)] lg:pt-4",
+                capabilitiesOpen ? "gap-3 pb-0 pt-[calc(env(safe-area-inset-top,0px)+4.5rem)] lg:pt-28" : "gap-3.5 pb-0 pt-[calc(env(safe-area-inset-top,0px)+4.5rem)] lg:pt-28",
               )}
               style={okiVoiceOpen ? { paddingTop: "max(2rem, var(--oki-bar-space, 0px))" } : undefined}
             >
@@ -3442,7 +3442,7 @@ export function AssistantChat({
           aria-hidden={!startDockBottom}
           inert={!startDockBottom}
           className={cn(
-            "pointer-events-none absolute inset-x-0 bottom-0 z-20 mx-auto flex w-full max-w-[1200px] justify-center px-3 lg:px-8 pb-[max(0.625rem,env(safe-area-inset-bottom,0px))] pt-2 motion-reduce:transition-opacity motion-reduce:duration-150 sm:px-6",
+            "pointer-events-none absolute inset-x-0 bottom-0 z-20 mx-auto flex w-full max-w-[808px] justify-center px-3 sm:px-6 pb-[max(0.625rem,env(safe-area-inset-bottom,0px))] pt-2 motion-reduce:transition-opacity motion-reduce:duration-150 sm:px-6",
             startDockBottom ? "opacity-100" : "opacity-0",
           )}
         >
