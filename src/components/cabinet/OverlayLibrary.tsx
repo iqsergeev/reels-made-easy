@@ -10,7 +10,6 @@ import {
 } from "@/lib/overlays.functions";
 import type { OverlayUpsellStatus, UserOverlayItem } from "@/lib/overlays.server";
 import {
-  buildVideoPreviewSrc,
   extractOverlayVideoMeta,
   formatOverlayUploadProgress,
   resolveOverlayMime,
@@ -20,6 +19,7 @@ import {
 } from "@/lib/overlay-upload-client";
 import { requestOpenPlan } from "@/lib/plan-limit";
 import { cn } from "@/lib/utils";
+import { OverlayThumb } from "./OverlayThumb";
 
 export type OverlayLibraryApi = {
   list: () => Promise<{ ok: true; items: UserOverlayItem[] }>;
@@ -284,7 +284,6 @@ export function OverlayLibrary({
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" data-testid="overlay-library-grid">
           {items.map((item) => {
             const confirming = confirmDeleteId === item.id;
-            const previewSrc = buildVideoPreviewSrc(item.videoUrl);
             const effectiveDuration = item.duration ?? detectedDurations[item.id] ?? null;
             return (
               <li
@@ -299,27 +298,15 @@ export function OverlayLibrary({
                   )}
                   onClick={() => onSelectOverlay?.(item)}
                 >
-                  {item.previewUrl ? (
-                    <img src={item.previewUrl} alt={item.fileName} className="size-full object-cover" />
-                  ) : previewSrc ? (
-                    <video
-                      src={previewSrc}
-                      muted
-                      playsInline
-                      preload="metadata"
-                      onLoadedMetadata={(e) => {
-                        const d = e.currentTarget.duration;
-                        if (Number.isFinite(d) && d > 0) {
-                          setDetectedDurations((prev) => (prev[item.id] ? prev : { ...prev, [item.id]: d }));
-                        }
-                      }}
-                      className="size-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex size-full items-center justify-center">
-                      <Film className="size-6 text-muted-foreground" aria-hidden="true" />
-                    </div>
-                  )}
+                  <OverlayThumb
+                    key={`${item.id}:${item.previewUrl ?? ""}`}
+                    previewUrl={item.previewUrl}
+                    videoUrl={item.videoUrl}
+                    fileName={item.fileName}
+                    onDuration={(d) =>
+                      setDetectedDurations((prev) => (prev[item.id] ? prev : { ...prev, [item.id]: d }))
+                    }
+                  />
                   <span className="absolute bottom-2 left-2 rounded-full bg-[var(--pill)]/90 px-2 py-0.5 text-[11px] font-medium text-foreground">
                     {formatDuration(effectiveDuration)}
                   </span>

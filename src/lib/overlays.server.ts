@@ -246,19 +246,16 @@ export function isDemoLimitDbError(message: string | undefined | null): boolean 
 }
 
 export async function signOverlayItem(db: SupabaseClient, row: UserOverlayRow): Promise<UserOverlayItem> {
-  const [videoSigned, previewSigned] = await Promise.all([
-    db.storage.from(OVERLAYS_BUCKET).createSignedUrl(row.file_path, 3600).catch(() => ({ data: null })),
-    row.preview_path
-      ? db.storage.from(OVERLAYS_BUCKET).createSignedUrl(row.preview_path, 3600).catch(() => ({ data: null }))
-      : Promise.resolve({ data: null }),
-  ]);
+  // Превью всегда серверное (ffmpeg-кадр): клиентские JPEG с iPhone бывают чёрными или отсутствуют.
+  const { signOverlayThumbUrl } = await import("./overlay-poster.server");
+  const videoSigned = await db.storage.from(OVERLAYS_BUCKET).createSignedUrl(row.file_path, 3600).catch(() => ({ data: null }));
   return {
     id: row.id,
     fileName: row.file_name || "video.mp4",
     filePath: row.file_path,
     fileSize: row.file_size,
     contentType: row.content_type || "video/mp4",
-    previewUrl: previewSigned.data?.signedUrl ?? null,
+    previewUrl: signOverlayThumbUrl({ id: row.id, userId: row.user_id }),
     videoUrl: videoSigned.data?.signedUrl ?? null,
     duration: row.duration !== null && row.duration !== undefined ? Number(row.duration) : null,
     usedCount: row.used_count ?? 0,
