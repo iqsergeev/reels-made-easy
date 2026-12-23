@@ -16,7 +16,7 @@ const respond = (buildId: string) => vi.fn(async (u: string) => ({
 const ui = () => render(<AppUpdateProvider><AppUpdateNotice /></AppUpdateProvider>);
 const flush = async () => { await act(async () => { await vi.advanceTimersByTimeAsync(2_000); }); };
 
-afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); sessionStorage.clear(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe("AppUpdateNotice", () => {
   it("stays hidden while the server runs the same build", async () => {
@@ -37,13 +37,18 @@ describe("AppUpdateNotice", () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it("hides on «Позже» and rechecks when the tab gets focus", async () => {
+  it("offers a single action: «Обновить», no close cross", async () => {
     vi.useFakeTimers();
     const fetch = respond("new-2");
     vi.stubGlobal("fetch", fetch);
-    ui(); await flush();
-    fireEvent.click(screen.getByLabelText("Позже"));
-    expect(screen.queryByTestId("app-update-notice")).toBeNull();
+    const view = ui(); await flush();
+    const banner = screen.getByTestId("app-update-notice");
+    const buttons = banner.querySelectorAll("button");
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]?.textContent).toBe("Обновить");
+    expect(screen.queryByLabelText("Позже")).toBeNull();
+    expect(banner.querySelector("svg")).toBeNull();
+    expect(view.container.querySelectorAll("button")).toHaveLength(1);
     const calls = fetch.mock.calls.length;
     await act(async () => { window.dispatchEvent(new Event("focus")); await vi.advanceTimersByTimeAsync(10); });
     expect(fetch.mock.calls.length).toBeGreaterThan(calls);
