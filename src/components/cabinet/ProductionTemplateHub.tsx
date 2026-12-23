@@ -888,7 +888,7 @@ export function ProductionHubGalleries({
         data-testid="hub-gallery-neural"
         data-locked={neuralLocked ? "true" : "false"}
       >
-        <div className="flex flex-wrap items-end justify-between gap-2">
+        <div className="hub-gallery-head flex flex-wrap items-end justify-between gap-2">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-[17px] font-bold leading-tight text-foreground lg:text-[20px]">
@@ -951,7 +951,7 @@ export function ProductionHubGalleries({
         data-testid="hub-gallery-carousels"
         data-locked={carouselsLocked ? "true" : "false"}
       >
-        <div className="flex flex-wrap items-end justify-between gap-2">
+        <div className="hub-gallery-head flex flex-wrap items-end justify-between gap-2">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-[17px] font-bold leading-tight text-foreground lg:text-[20px]">
@@ -1003,7 +1003,7 @@ export function ProductionHubGalleries({
         data-testid="hub-gallery-images"
         data-locked={imagesLocked ? "true" : "false"}
       >
-        <div className="flex flex-wrap items-end justify-between gap-2">
+        <div className="hub-gallery-head flex flex-wrap items-end justify-between gap-2">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-[17px] font-bold leading-tight text-foreground lg:text-[20px]">
