@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ContentFilter } from "@/lib/content-models";
-import { CalendarDays, ChevronLeft, Zap } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
 import {
   DEFAULT_SLOT_TIMES,
@@ -22,9 +22,7 @@ import type { InstagramMusicApi, MusicChoice } from "@/lib/instagram-music";
 import type { InstagramReelsSetting } from "@/lib/instagram-trial";
 import { PostingSlotsEditor } from "./PostingSlotsEditor";
 import { type AutopilotPanelState } from "./AutopilotPanel";
-import { AutopilotStatusIndicator } from "./AutopilotStatusIndicator";
 import { evaluateAutopilotSupply } from "@/lib/autopilot-supply";
-import { AutopilotDot } from "./AutopilotDot";
 import { AutopilotSupplyBanner } from "./AutopilotSupplyBanner";
 import { ProfileGate } from "./ProfileGate";
 import type { ProfileTarget } from "@/lib/profile-sections";
@@ -96,7 +94,6 @@ export function AutopostCalendar({
   onPublish,
   music,
   autopilot,
-  onOpenAutopilot,
   loadViews,
   onVideoOptionsSaved,
   saveVideoOptions,
@@ -180,7 +177,6 @@ export function AutopostCalendar({
   onOpenAutopilot?: (() => void) | undefined;
 }) {
   const t = useT();
-  const [autopilotNote, setAutopilotNote] = useState(false);
   const [supplyDismissed, setSupplyDismissed] = useState(false);
   const [openOverlaysLocal, setOpenOverlaysLocal] = useState(false);
   const autopilotSupply = autopilot ? evaluateAutopilotSupply(autopilot) : null;
@@ -452,100 +448,18 @@ export function AutopostCalendar({
       {tab === "calendar" && (
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-[32px] leading-tight">
-            {tab === "calendar" ? t.mediaplan.title : t.library.title}
-          </h1>
-          {tab === "calendar" ? (
-            <p className="mt-0.5 text-[14px] text-muted-foreground">{t.mediaplan.lead}</p>
-          ) : items.length > 0 ? (
-            <p className="mt-0.5 text-[14px] text-muted-foreground">{t.library.lead(items.length)}</p>
+          <h1 className="text-[32px] leading-tight">{t.mediaplan.title}</h1>
+          <p className="mt-0.5 text-[14px] text-muted-foreground">{t.mediaplan.lead}</p>
+          {/* Аккаунты - только в «Медиаплане»: управление автопилотом открывается по верхней плашке. */}
+          {accounts.length ? (
+            <AccountHandleList accounts={accounts} />
+          ) : username ? (
+            <AccountHandleList accounts={[{ platform: "instagram", username }]} />
           ) : null}
-          {/* Аккаунты и автопилот публикации - только в «Медиаплане»: «Мой контент» - витрина роликов. */}
-          {tab === "calendar" &&
-            (accounts.length ? <AccountHandleList accounts={accounts} /> : username ? <AccountHandleList accounts={[{ platform: "instagram", username }]} /> : null)}
-        </div>
-        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-          {tab === "calendar" && (
-            <>
-              <Button
-                type="button"
-                variant="outline"
-                className="h-11 w-full rounded-full px-4 sm:w-auto"
-                title={t.mediaplan.autopilotHint}
-                aria-describedby="mediaplan-autopilot-hint"
-                data-testid="mediaplan-autopilot"
-                onClick={() => (onOpenAutopilot ? onOpenAutopilot() : setAutopilotNote((v) => !v))}
-              >
-                <Zap className="size-4" aria-hidden="true" /> {t.mediaplan.autopilotButton}
-                {autopilot ? (
-                  <AutopilotDot
-                    on={autopilot.enabled && !autopilot.locked}
-                    warning={autopilotWarning}
-                    className="ml-0.5"
-                  />
-                ) : null}
-              </Button>
-              {autopilot ? (
-                <span
-                  role="status"
-                  data-testid="mediaplan-autopilot-status"
-                  data-on={autopilot.enabled && !autopilot.locked ? "true" : "false"}
-                  data-warning={autopilotWarning ? "true" : "false"}
-                  data-publish={autopilot.publish ? "true" : "false"}
-                  className={
-                    "inline-flex min-h-9 items-center gap-2 rounded-full border px-3 text-[13px] font-semibold " +
-                    (autopilotWarning
-                      ? "border-amber-400/60 bg-amber-400/15 text-amber-700 dark:text-amber-300"
-                      : autopilot.enabled && !autopilot.locked
-                        ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                        : "border-border text-muted-foreground")
-                  }
-                >
-                  <AutopilotDot on={autopilot.enabled && !autopilot.locked} warning={autopilotWarning} />
-                  {autopilotWarning
-                    ? autopilotSupply?.missingBackings || autopilotSupply?.lowBackings
-                      ? t.mediaplan.autopilotStatusWarningBackings
-                      : t.mediaplan.autopilotStatusWarningContent
-                    : autopilot.enabled && !autopilot.locked
-                      ? autopilot.publish
-                        ? t.mediaplan.autopilotStatusPublishing
-                        : t.mediaplan.autopilotStatusOn
-                      : t.mediaplan.autopilotStatusOff}
-                </span>
-              ) : null}
-              <span id="mediaplan-autopilot-hint" className="sr-only">
-                {t.mediaplan.autopilotHint}
-              </span>
-            </>
-          )}
-          {tab !== "calendar" && (
-            <Button
-              type="button"
-              variant="outline"
-              className="h-11 rounded-full px-4"
-              onClick={() => pickTab("calendar")}
-              data-testid="library-open-mediaplan"
-            >
-              <CalendarDays className="size-4" aria-hidden="true" /> {t.library.openMediaplan}
-            </Button>
-          )}
-          {tab === "calendar" && !autopilot && autopostActive && username && (
-            <span className="inline-flex min-h-9 items-center rounded-full bg-peach px-4 text-[13px] font-bold text-peach-foreground">
-              {t.calendar.autopilot}
-            </span>
-          )}
         </div>
       </div>
       )}
 
-      {tab === "calendar" && autopilotNote && !onOpenAutopilot && (
-        <p className="mt-3 text-[13px] leading-snug text-muted-foreground" role="status" data-testid="mediaplan-autopilot-note">
-          {t.backings.autopilotLockedHint}
-        </p>
-      )}
-
-      {/* Простое «включён/выключен» уже видно на лампочке у кнопки «Автопилот» (1.468) - строку ниже
-          показываем только с подробностями: закрыт, ждёт подписку или запас роликов на завтра. */}
       {tab === "calendar" && autopilot && autopilotWarning && autopilotSupply && !supplyDismissed && (
         <AutopilotSupplyBanner
           className="mt-4"
@@ -564,12 +478,6 @@ export function AutopostCalendar({
           onOpenChat={onOpenChat}
           onDismiss={() => setSupplyDismissed(true)}
         />
-      )}
-
-      {tab === "calendar" &&
-        autopilot &&
-        (autopilot.locked || (autopilot.enabled && (autopilot.waitingForPlan || autopilot.tomorrowNeeded > 0))) && (
-        <AutopilotStatusIndicator className="mt-4" state={autopilot} onOpen={autopilot.onOpen} />
       )}
 
       {/* Строки «09:00, 13:00 и 18:00 по Москве · Изменить время» под заголовком нет: время меняется в дне календаря. */}

@@ -2380,6 +2380,13 @@ function CabinetPage() {
     go("calendar", "calendar");
     window.scrollTo({ top: 0 });
   };
+  const openAutopilotModal = () => {
+    if (autopilotPanel) {
+      setAutopilotSheet(true);
+      return;
+    }
+    openMediaplanFromMenu();
+  };
 
   /** Ссылки в ответах помощника: открыть раздел меню без перезагрузки страницы. */
   const openChatSection = (id: ChatSectionId) => {
@@ -3197,7 +3204,7 @@ function CabinetPage() {
                                 autopilotWarning={menuAutopilotWarning}
                                 autopilotWarningLabel={menuAutopilotWarningLabel}
                                 onSubscribe={openSubscription}
-                                onOpenAutopilot={openMediaplanFromMenu}
+                                onOpenAutopilot={openAutopilotModal}
                               />
                             ) : null,
                         })}
@@ -3222,6 +3229,24 @@ function CabinetPage() {
                     <AppUpdateNotice />
                     {/* Слот панели разговора с OKI: плавает поверх ленты, под шапкой, не сдвигает рабочий чат. */}
                     <div id="oki-voice-bar-slot" data-testid="oki-voice-bar-slot" className="pointer-events-none h-0 overflow-visible" />
+                    {loaded && screen !== "onboard" && screen !== "chat" ? (
+                      <div
+                        data-testid="cabinet-desktop-header-account"
+                        className="hidden shrink-0 items-center justify-end px-6 pt-4 lg:flex"
+                      >
+                        <SubscriptionStatus
+                          compact
+                          active={plan === "active"}
+                          tier={effectiveSubscriptionTier}
+                          expiresAt={subscriptionExpiresAt}
+                          autopilotOn={menuAutopilotOn}
+                          autopilotWarning={menuAutopilotWarning}
+                          autopilotWarningLabel={menuAutopilotWarningLabel}
+                          onSubscribe={openSubscription}
+                          onOpenAutopilot={openAutopilotModal}
+                        />
+                      </div>
+                    ) : null}
                     <main
                       data-testid="cabinet-main"
                       className={cn(
@@ -4132,6 +4157,11 @@ function CabinetPage() {
 <Suspense fallback={null}><AutopilotSheet
                         open={autopilotSheet}
                         onClose={() => setAutopilotSheet(false)}
+                        accounts={[
+                          ...(instagram?.username ? [{ platform: "instagram" as const, username: instagram.username }] : []),
+                          ...(tiktok?.username ? [{ platform: "tiktok" as const, username: tiktok.username }] : []),
+                          ...(facebook?.pageName ? [{ platform: "facebook" as const, username: facebook.pageName }] : []),
+                        ]}
                         state={{
                           ...autopilotPanel,
                           // Из кнопки «Автопилот» в «Медиаплане»: ролики встают в медиаплан; публикует автопилот только с тумблером «Публиковать сам» (1.470).
