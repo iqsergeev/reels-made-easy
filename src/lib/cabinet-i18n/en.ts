@@ -1459,6 +1459,14 @@ export const en: CabinetDict = {
     autopilotPublishConnect: "Connect an account",
     autopilotAutoPublish: "Automatically add to the calendar and socials without confirmation",
     autopilotMenuAria: "Autopilot settings",
+    autopilotInfoTitle: "What autopilot is",
+    autopilotInfoLead:
+      "Autopilot builds reels from your backings and content, puts them on schedule, and publishes to your connected socials.",
+    autopilotBenefitRoutine: "Consistent posts without manual routine",
+    autopilotBenefitSchedule: "Publishes at the best times (Moscow time)",
+    autopilotBenefitSupply: "Tracks your backings and content reserve for tomorrow",
+    autopilotConnectedAccounts: "Connected socials",
+    autopilotNoAccounts: "No socials connected yet",
     autopilotMusic: {
       title: "Publishing autopilot music",
       trending: "Trending music",

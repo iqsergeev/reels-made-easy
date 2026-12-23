@@ -1443,6 +1443,14 @@ export const ru = {
     autopilotPublishConnect: "Подключи аккаунт",
     autopilotAutoPublish: "Автоматически выкладывать в календарь и соцсеть без подтверждения",
     autopilotMenuAria: "Настройки автопилота",
+    autopilotInfoTitle: "Что такое автопилот",
+    autopilotInfoLead:
+      "Автопилот сам собирает ролики из твоих подложек и контента, расставляет их по расписанию и публикует в подключённые соцсети.",
+    autopilotBenefitRoutine: "Регулярные выходы без ручной рутины",
+    autopilotBenefitSchedule: "Публикации в лучшее время по Москве",
+    autopilotBenefitSupply: "Контроль запаса подложек и контента на завтра",
+    autopilotConnectedAccounts: "Подключённые соцсети",
+    autopilotNoAccounts: "Соцсети пока не подключены",
     autopilotMusic: {
       title: "Музыка автопилота публикации",
       trending: "Трендовая музыка",

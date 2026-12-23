@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 vi.mock("@/lib/content.functions", () => ({ listGeneratedContent: vi.fn(async () => ({ ok: true, items: [], live: false })), createGeneration: vi.fn(), setGeneratedHidden: vi.fn() }));
-vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@tanstack/react-start", async (importOriginal) => ({ ...(await importOriginal<typeof import("@tanstack/react-start")>()), useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/posting-slots.functions", () => ({ savePostingSlots: vi.fn() }));
 vi.mock("@/lib/calendar-caption.functions", () => ({ saveCalendarReelCaption: vi.fn() }));
 
@@ -12,8 +12,6 @@ import { LangProvider } from "@/lib/i18n";
 import { ru } from "@/lib/cabinet-i18n/ru";
 
 afterEach(cleanup);
-
-const HINT = "Автопилот собирает ролики из подложек, ставит в медиаплан и, если включено, сам публикует";
 
 function renderCalendar(extra: Partial<React.ComponentProps<typeof AutopostCalendar>> = {}) {
   render(
@@ -31,71 +29,128 @@ function renderCalendar(extra: Partial<React.ComponentProps<typeof AutopostCalen
   );
 }
 
-describe("кнопка «Автопилот» в «Медиаплане»", () => {
-  it("стоит в шапке рядом с заголовком, с подсказкой, и открывает панель автопилота", () => {
-    const onOpen = vi.fn();
-    renderCalendar({ onOpenAutopilot: onOpen });
-    const btn = screen.getByTestId("mediaplan-autopilot");
-    expect(btn.textContent).toContain("Автопилот");
-    expect(btn.getAttribute("title")).toBe(HINT);
-    expect(ru.mediaplan.autopilotHint).toBe(HINT);
-    expect(screen.getByRole("heading", { level: 1 }).parentElement?.parentElement?.contains(btn)).toBe(true);
-    expect(btn.className).not.toMatch(/violet|purple|yellow|amber/);
-    fireEvent.click(btn);
-    expect(onOpen).toHaveBeenCalledTimes(1);
-  });
-  it("нет панели автопилота - кнопка не молчит, а показывает причину", () => {
-    renderCalendar();
-    expect(screen.queryByTestId("mediaplan-autopilot-note")).toBeNull();
-    fireEvent.click(screen.getByTestId("mediaplan-autopilot"));
-    expect(screen.getByTestId("mediaplan-autopilot-note").textContent).toBe(ru.backings.autopilotLockedHint);
-  });
-  it("нет второй кнопки внизу: «Автопилот» в медиаплане одна", () => {
-    renderCalendar({ onOpenAutopilot: vi.fn() });
-    expect(screen.getAllByTestId("mediaplan-autopilot")).toHaveLength(1);
-  });
-});
+describe("«Медиаплан» без дублирующего блока автопилота", () => {
+  const base = {
+    enabled: true,
+    available: true,
+    tomorrowReady: 3,
+    tomorrowNeeded: 3,
+    shortage: false,
+    backingsCount: 5,
+    publish: true,
+    locked: false,
+    onOpen: vi.fn(),
+  };
 
-describe("лампочка автопилота в «Медиаплане» (1.468)", () => {
-  const base = { available: true, tomorrowReady: 0, tomorrowNeeded: 0, shortage: false, onToggle: vi.fn(), onOpen: vi.fn() };
-  it("включён: зелёная лампочка и «Автопилот включён»", () => {
-    renderCalendar({ onOpenAutopilot: vi.fn(), autopilot: { ...base, enabled: true, locked: false, planOnly: true } });
-    const st = screen.getByTestId("mediaplan-autopilot-status");
-    expect(st.textContent).toBe("Автопилот включён");
-    expect(st.getAttribute("data-on")).toBe("true");
-    expect(st.className).toMatch(/emerald/);
-    expect(st.className).not.toMatch(/violet|purple|yellow|amber/);
-  });
-  it("выключен или закрыт: серая лампочка и «Автопилот выключен»", () => {
-    renderCalendar({ onOpenAutopilot: vi.fn(), autopilot: { ...base, enabled: true, locked: true } });
-    const st = screen.getByTestId("mediaplan-autopilot-status");
-    expect(st.textContent).toBe("Автопилот выключен");
-    expect(st.getAttribute("data-on")).toBe("false");
-  });
-  it("нет состояния автопилота - лампочки нет", () => {
-    renderCalendar();
+  it("не показывает дублирующую кнопку «Автопилот», пилюлю статуса и строку готовности в теле «Медиаплана»", () => {
+    renderCalendar({
+      autopilot: base,
+      onOpenAutopilot: vi.fn(),
+      accounts: [
+        { platform: "instagram", username: "alex.sergeev_live" },
+        { platform: "tiktok", username: "avatarsergeev" },
+      ],
+    });
+    expect(screen.getByRole("heading", { name: ru.mediaplan.title })).toBeInTheDocument();
+    expect(screen.getByText(ru.mediaplan.lead)).toBeInTheDocument();
+    expect(screen.getByTestId("account-handles").textContent).toContain("@alex.sergeev_live");
+    expect(screen.getByTestId("account-handles").textContent).toContain("@avatarsergeev");
+    expect(screen.queryByTestId("mediaplan-autopilot")).toBeNull();
     expect(screen.queryByTestId("mediaplan-autopilot-status")).toBeNull();
+    expect(screen.queryByText(ru.backings.autopilotPlanOnPublishLabel)).toBeNull();
+    expect(screen.queryByText(ru.backings.autopilotTomorrow(3, 3))).toBeNull();
   });
 });
 
-describe("AutopilotSheet из «Медиаплана»", () => {
-  const state = { enabled: false, available: true, tomorrowReady: 0, tomorrowNeeded: 0, shortage: false, locked: true, onToggle: vi.fn() };
+describe("AutopilotSheet по нажатию на верхнюю плашку", () => {
+  const baseState = {
+    enabled: true,
+    available: true,
+    tomorrowReady: 3,
+    tomorrowNeeded: 3,
+    shortage: false,
+    backingsCount: 5,
+    publish: true,
+    planOnly: true,
+    locked: false,
+    onToggle: vi.fn(),
+  };
+
+  it("показывает описание автопилота, живой статус, подключённые соцсети и все тумблеры", () => {
+    const onToggle = vi.fn();
+    const onTogglePublish = vi.fn();
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <AutopilotSheet
+          open
+          onClose={() => undefined}
+          state={baseState}
+          accounts={[
+            { platform: "instagram", username: "alex.sergeev_live" },
+            { platform: "tiktok", username: "avatarsergeev" },
+          ]}
+          onToggle={onToggle}
+          onTogglePublish={onTogglePublish}
+        />
+      </LangProvider>,
+    );
+
+    const info = screen.getByTestId("autopilot-sheet-info");
+    expect(info.textContent).toContain(ru.backings.autopilotInfoTitle);
+    expect(info.textContent).toContain(ru.backings.autopilotBenefitRoutine);
+    expect(info.textContent).toContain(ru.backings.autopilotBenefitSchedule);
+    expect(info.textContent).toContain(ru.backings.autopilotBenefitSupply);
+    expect(info.textContent).not.toMatch(/—|тариф|контент-завод|Zernio/i);
+
+    const status = screen.getByTestId("autopilot-sheet-status");
+    expect(status.getAttribute("data-on")).toBe("true");
+    expect(status.getAttribute("data-warning")).toBe("false");
+    expect(status.textContent).toContain(ru.mediaplan.autopilotStatusPublishing);
+    expect(screen.getByTestId("autopilot-sheet-tomorrow").textContent).toBe(ru.backings.autopilotTomorrow(3, 3));
+    expect(screen.getByTestId("account-handles").textContent).toContain("@alex.sergeev_live");
+    expect(screen.getByTestId("account-handles").textContent).toContain("@avatarsergeev");
+
+    const switches = screen.getAllByRole("switch");
+    expect(switches).toHaveLength(2);
+    fireEvent.click(switches[0]!);
+    expect(onToggle).toHaveBeenCalledWith(false);
+    fireEvent.click(screen.getByTestId("autopilot-publish-switch"));
+    expect(onTogglePublish).toHaveBeenCalledWith(false);
+  });
+
+  it("показывает жёлтое предупреждение и кнопку добавления подложек при нехватке запаса", () => {
+    const onUploadMore = vi.fn();
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <AutopilotSheet
+          open
+          onClose={() => undefined}
+          state={{ ...baseState, backingsCount: 1, tomorrowReady: 1, tomorrowNeeded: 3 }}
+          onToggle={vi.fn()}
+          onUploadMore={onUploadMore}
+        />
+      </LangProvider>,
+    );
+
+    const status = screen.getByTestId("autopilot-sheet-status");
+    expect(status.getAttribute("data-warning")).toBe("true");
+    expect(screen.getByTestId("autopilot-supply-warning")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: ru.backings.uploadMore }));
+    expect(onUploadMore).toHaveBeenCalledTimes(1);
+  });
+
   it("закрытый автопилот: показывает причину и не даёт включить", () => {
     render(
       <LangProvider initialLang="ru" initialSource="saved">
-        <AutopilotSheet open onClose={() => undefined} state={state} onToggle={vi.fn()} />
+        <AutopilotSheet
+          open
+          onClose={() => undefined}
+          state={{ ...baseState, enabled: false, locked: true, tomorrowReady: 0, tomorrowNeeded: 0 }}
+          onToggle={vi.fn()}
+        />
       </LangProvider>,
     );
     expect(screen.getByTestId("autopilot-locked-hint").textContent).toBe(ru.backings.autopilotLockedHint);
     expect(screen.getByRole("switch").hasAttribute("disabled")).toBe(true);
-  });
-  it("включённый режим: текст про медиаплан, без «выйдут по расписанию»", () => {
-    render(
-      <LangProvider initialLang="ru" initialSource="saved">
-        <AutopilotSheet open onClose={() => undefined} state={{ ...state, enabled: true, locked: false, planOnly: true }} onToggle={vi.fn()} />
-      </LangProvider>,
-    );
-    expect(screen.getByText(ru.backings.autopilotPlanOn)).toBeInTheDocument();
-    expect(document.body.textContent).not.toContain("выйдут по расписанию");
   });
 });
