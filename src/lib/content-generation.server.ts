@@ -83,7 +83,14 @@ export async function resolveRefUrl(ref: string, userId: string): Promise<string
     return data?.signedUrl ?? null;
   }
   const base = (process.env["SUPABASE_URL"] ?? "").replace(/\/+$/, "");
-  if (base && ref.startsWith(`${base}/storage/v1/object/sign/${GENERATED_BUCKET}/${userId}/`)) return ref;
+  const signedPrefix = `${base}/storage/v1/object/sign/${GENERATED_BUCKET}/`;
+  if (base && ref.startsWith(`${signedPrefix}${userId}/`)) {
+    // Сохранённая ссылка могла истечь («Сгенерировать заново»): подписываем путь заново.
+    const path = decodeURIComponent(ref.slice(signedPrefix.length).split("?")[0] ?? "");
+    if (!path.startsWith(`${userId}/`) || path.includes("..")) return null;
+    const { data } = await db.storage.from(GENERATED_BUCKET).createSignedUrl(path, 86_400);
+    return data?.signedUrl ?? ref;
+  }
   return null;
 }
 

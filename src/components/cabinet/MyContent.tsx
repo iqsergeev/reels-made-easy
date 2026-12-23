@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Download, EyeOff, Eye, Image as ImageIcon, Loader2, Send, Sparkles, Trash2 } from "lucide-react";
+import { Download, EyeOff, Eye, Image as ImageIcon, Loader2, RotateCcw, Send, Sparkles, Trash2 } from "lucide-react";
 import type { ContentFilter } from "@/lib/content-models";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
@@ -11,7 +11,7 @@ import { downloadContentFile } from "@/lib/content-download-client";
 import { YAPPING_RECORDING_MODEL } from "@/lib/yapping-recording";
 import { readYappingPreview, rememberYappingPreview } from "@/lib/yapping-preview-cache";
 import { formatGenerationFailureReason } from "@/lib/generation-failure-reason";
-import { deleteGeneratedContent, listGeneratedContent, scheduleGeneratedContent, setGeneratedHidden, updateCarousel, type GeneratedItem } from "@/lib/content.functions";
+import { deleteGeneratedContent, listGeneratedContent, regenerateGeneration, scheduleGeneratedContent, setGeneratedHidden, updateCarousel, type GeneratedItem } from "@/lib/content.functions";
 import { getMyCredits } from "@/lib/credits.functions";
 import { updateLiveCredits } from "@/lib/oki-chat-activity";
 import { listAudioReferences, type AudioRefItem } from "@/lib/audio-refs.functions";
@@ -412,6 +412,36 @@ export function MyContent({
   );
 
   const planCopy = toMediaplanCopy(t.locale);
+  const regenLabel = t.locale.startsWith("en") ? "Generate again" : "Сгенерировать заново";
+  const [regenBusy, setRegenBusy] = useState<string | null>(null);
+  const regenerate = async (g: GeneratedItem) => {
+    if (regenBusy) return;
+    setRegenBusy(g.id);
+    const en = t.locale.startsWith("en");
+    try {
+      const res = await regenerateGeneration({ data: { id: g.id } });
+      if (!res.ok) {
+        const err = (res as { error?: string }).error;
+        toast.error(
+          err === "insufficient_credits"
+            ? en ? "Not enough credits" : "Не хватает кредитов"
+            : err === "subscription" || err === "later"
+              ? en ? "Needs a subscription" : "Нужна подписка"
+              : en ? "Could not start, try again later" : "Не получилось запустить, попробуй чуть позже",
+        );
+        return;
+      }
+      if (typeof (res as { creditsBalance?: number }).creditsBalance === "number") {
+        updateLiveCredits({ balance: (res as { creditsBalance: number }).creditsBalance });
+      }
+      const fresh = (res as { items: GeneratedItem[] }).items;
+      setGenerated((list) => [...fresh, ...list.filter((x) => !fresh.some((f) => f.id === x.id))]);
+    } catch {
+      toast.error(en ? "Could not start, try again later" : "Не получилось запустить, попробуй чуть позже");
+    } finally {
+      setRegenBusy(null);
+    }
+  };
 
   const genCard = (g: GeneratedItem) => {
     const cdoc = carouselOf(g);
@@ -548,6 +578,18 @@ export function MyContent({
           </span>
         </button>
 
+        {g.status === "failed" && !cdoc && (g.kind === "video" || g.kind === "image") && !isYappingRecording(g) ? (
+          <button
+            type="button"
+            onClick={() => void regenerate(g)}
+            disabled={regenBusy !== null}
+            data-testid="content-card-regenerate"
+            className="mt-1.5 inline-flex h-8 w-full min-w-0 items-center justify-center gap-1.5 rounded-full border border-border px-3 text-[12.5px] font-semibold text-foreground transition-colors hover:bg-white/5 disabled:opacity-60"
+          >
+            {regenBusy === g.id ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <RotateCcw className="size-3.5" aria-hidden="true" />}
+            <span className="truncate">{regenLabel}</span>
+          </button>
+        ) : null}
         {ready && !g.hidden ? (
           <div className="flex flex-col gap-1.5">
             <ToMediaplanButton plannedAt={planned} locale={t.locale} onClick={() => setPlanTarget({ type: "gen", item: g })} />

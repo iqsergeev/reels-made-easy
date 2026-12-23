@@ -260,20 +260,63 @@ export async function runLiveContentGeneration(
   return { ok: true as const, item: items[0]!, items, stub: false, creditsBalance: currentBalance };
 }
 
-export const createGeneration = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
-    z
+const createGenerationSchema = z
       .object({
         model: z.enum(MODEL_IDS),
         prompt: z.string().trim().min(1).max(MAX_PROMPT_CHARS),
         aspect: z.string().max(10),
         params: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.array(z.string()).max(10)])),
         sourceTemplateId: z.string().uuid().optional(),
-      })
-      .parse(d),
-  )
+      });
+
+type CreateGenerationInput = z.infer<typeof createGenerationSchema>;
+type GenerationContext = { userId: string; supabase: { from: (t: string) => any } };
+
+export const createGeneration = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => createGenerationSchema.parse(d))
+  .handler(async ({ data, context }) => runCreateGeneration(data, context as unknown as GenerationContext));
+
+/**
+ * «Сгенерировать заново»: та же генерация в один клик - промпт, референсы (в том же порядке), модель,
+ * длительность, формат и прочие параметры берём из сохранённой записи. Кредиты списываются как за новую
+ * генерацию (и для админов), при сбое срабатывает обычный автовозврат.
+ */
+export const regenerateGeneration = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
+    const ctx = context as unknown as GenerationContext;
+    const { data: row, error } = await ctx.supabase
+      .from("generated_content")
+      .select("id, user_id, kind, model, prompt, params, aspect")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (error || !row || row.user_id !== ctx.userId) return { ok: false as const, error: "not_found" as const };
+    const input = regenerationInput(row as { model: string; prompt: string; aspect: string | null; params: unknown });
+    if (!input) return { ok: false as const, error: "unavailable" as const };
+    return runCreateGeneration(input, ctx);
+  });
+
+/** Восстанавливает вход createGeneration из сохранённой записи; служебные поля (_credits_* и т.п.) не переносим. */
+export function regenerationInput(row: {
+  model: string;
+  prompt: string;
+  aspect: string | null;
+  params: unknown;
+}): CreateGenerationInput | null {
+  const raw = row.params && typeof row.params === "object" && !Array.isArray(row.params) ? (row.params as Record<string, unknown>) : {};
+  const params: Record<string, string | number | boolean | string[]> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (k.startsWith("_")) continue;
+    if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") params[k] = v;
+    else if (Array.isArray(v) && v.every((x) => typeof x === "string")) params[k] = v as string[];
+  }
+  const parsed = createGenerationSchema.safeParse({ model: row.model, prompt: row.prompt, aspect: row.aspect ?? "9:16", params });
+  return parsed.success ? parsed.data : null;
+}
+
+async function runCreateGeneration(data: CreateGenerationInput, context: GenerationContext) {
     const { canUseLegacyProduction } = await import("./production-launch.server");
     if (!(await canUseLegacyProduction(context.userId))) return { ok: false as const, error: "later" as const };
     const model = contentModel(data.model);
@@ -372,7 +415,7 @@ export const createGeneration = createServerFn({ method: "POST" })
         poll: (r) => gen.pollInBackground(r),
       },
     );
-  });
+}
 
 export const setGeneratedHidden = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
