@@ -227,6 +227,11 @@ export function okiChatSuggestionChips(lang: OkiNextLang, lastUser?: string, ext
   }
   // Человек выбрал действие - ведём его до конца этого действия, общие подсказки не показываем.
   if (extra?.actionInProgress || isOkiActionChoice(lastUser)) return [];
+  // Человек выбрал конкретный сценарий (контент-план, хуки, сценарий...) - остаёмся внутри него, без кнопок на другие задачи.
+  const pickedTask = detectOkiStageChoice(lastUser);
+  if (pickedTask === "plan" || pickedTask === "hooks" || pickedTask === "script") return [];
+  // Идёт сборка контент-плана (OKI уточняет или человек отвечает) - не уводим в хуки/сценарии.
+  if (isOkiContentPlanFlow(extra?.lastAnswer)) return [];
   // Этап стратегии или контента: контекстные шаги внутри чата, без преждевременного «Сделать видео» / «Придумать Reels».
   const stage = detectOkiDialogueStage(lastUser, extra?.lastAnswer);
   if (stage === "strategy" || stage === "content") {
@@ -575,4 +580,11 @@ function shouldSuppressOkiChips(extra?: OkiChatChipContext): boolean {
   if (/сервер сейчас недоступен|server is unavailable/i.test(text)) return true;
   if (planLimitReason(text)) return true;
   return false;
+}
+
+const CONTENT_PLAN_FLOW_RE = /контент[- ]план|план на \d+ (дн|недел)|соберу план|content plan|\d+-day plan/i;
+
+/** Ответ OKI ведёт сборку контент-плана: уточняет нишу/цель или выдаёт план. */
+export function isOkiContentPlanFlow(answer: string | undefined): boolean {
+  return CONTENT_PLAN_FLOW_RE.test(stripOkiNextMarkup(answer ?? ""));
 }
