@@ -62,11 +62,14 @@ export default function SpeechReader({
   script,
   lang,
   recording,
+  beforeSettings,
 }: {
   script: string;
   lang: "ru" | "en";
   cameraEnabled?: boolean;
   recording?: { stream: MediaStream | null; active: boolean; controls: ReactNode };
+  /** Блок под кнопками записи, над ползунками (например, выбор первой фразы). Текст суфлёра всегда сверху, у камеры. */
+  beforeSettings?: ReactNode;
 }) {
   const t = copy[lang];
   const cues = useMemo(() => buildSpeechCues(script), [script]);
@@ -466,6 +469,8 @@ export default function SpeechReader({
           <RotateCcw aria-hidden />
         </Button>
       </div>
+
+      {beforeSettings}
 
       <div className="grid gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-2 sm:gap-6">
         <label className="grid gap-1 text-sm font-medium">

@@ -47,32 +47,8 @@ export function ScenarioReaderButton({
     [script, activeOpening],
   );
 
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(value) => {
-        setOpened(value ? script : null);
-        if (!value) setSelectedOpeningIndex(0);
-      }}
-    >
-      <DialogTrigger asChild>
-        <Button
-          className={className}
-          type="button"
-          variant="outline"
-          disabled={disabled || !speechWords(activeScript)}
-          data-testid="open-teleprompter"
-        >
-          <ScanText aria-hidden />
-          {lang === "ru" ? "Открыть телесуфлёр" : "Open teleprompter"}
-        </Button>
-      </DialogTrigger>
-      <DialogContent
-        aria-describedby={undefined}
-        className="max-h-dvh max-w-[820px] gap-3 overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))] max-sm:h-dvh max-sm:content-start sm:rounded-[22px] sm:p-6"
-      >
-        <DialogTitle className="pr-10">{title}</DialogTitle>
-        {open && validOpenings.length > 0 && (
+  const openingsPicker =
+    validOpenings.length > 0 ? (
           <div
             className="grid gap-2 rounded-2xl border border-border bg-card/60 p-3"
             data-testid="teleprompter-openings"
@@ -106,10 +82,36 @@ export function ScenarioReaderButton({
               })}
             </div>
           </div>
-        )}
+    ) : null;
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(value) => {
+        setOpened(value ? script : null);
+        if (!value) setSelectedOpeningIndex(0);
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button
+          className={className}
+          type="button"
+          variant="outline"
+          disabled={disabled || !speechWords(activeScript)}
+          data-testid="open-teleprompter"
+        >
+          <ScanText aria-hidden />
+          {lang === "ru" ? "Открыть телесуфлёр" : "Open teleprompter"}
+        </Button>
+      </DialogTrigger>
+      <DialogContent
+        aria-describedby={undefined}
+        className="max-h-dvh max-w-[820px] gap-2 overflow-y-auto overscroll-contain p-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] max-sm:h-dvh max-sm:content-start sm:rounded-[22px] sm:p-6"
+      >
+        <DialogTitle className="pr-10">{title}</DialogTitle>
         {open && (
           <Suspense fallback={<div role="status">{lang === "ru" ? "Открываю…" : "Opening…"}</div>}>
-            <Recorder script={activeScript} lang={lang} />
+            <Recorder script={activeScript} lang={lang} beforeSettings={openingsPicker} />
           </Suspense>
         )}
       </DialogContent>
