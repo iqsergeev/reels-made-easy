@@ -12,20 +12,19 @@ export function normalizeYappingAspect(value: unknown): YappingAspectRatio {
 }
 
 export function yappingVideoConstraints(aspect: YappingAspectRatio): MediaTrackConstraints {
+  // Do not force aspectRatio or 1080p: mobile cameras apply digital crop/zoom when forced.
   if (aspect === "16:9") {
     return {
       facingMode: { ideal: "user" },
-      aspectRatio: { ideal: 16 / 9 },
-      width: { ideal: 1920 },
-      height: { ideal: 1080 },
+      width: { ideal: 1280 },
+      height: { ideal: 720 },
       frameRate: { ideal: 30, max: 30 },
     };
   }
   return {
     facingMode: { ideal: "user" },
-    aspectRatio: { ideal: 9 / 16 },
-    width: { ideal: 1080 },
-    height: { ideal: 1920 },
+    width: { ideal: 720 },
+    height: { ideal: 1280 },
     frameRate: { ideal: 30, max: 30 },
   };
 }
@@ -59,7 +58,7 @@ export function computeYappingCenterCrop(
   }
   const srcRatio = srcWidth / srcHeight;
   const targetRatio = targetWidth / targetHeight;
-  const needsCrop = Math.abs(srcRatio - targetRatio) / targetRatio > 0.02;
+  const needsCrop = Math.abs(srcRatio - targetRatio) / targetRatio > 0.05;
   if (srcRatio > targetRatio) {
     const sh = srcHeight;
     const sw = Math.max(1, Math.min(srcWidth, Math.round(srcHeight * targetRatio)));

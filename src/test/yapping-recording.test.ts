@@ -164,18 +164,20 @@ describe("reservation and finalization", () => {
     expect(normalizeYappingAspect("16:9")).toBe("16:9");
     expect(normalizeYappingAspect("9:16")).toBe("9:16");
     expect(normalizeYappingAspect("unexpected")).toBe("9:16");
-    expect(yappingVideoConstraints("9:16")).toMatchObject({
+    const c9 = yappingVideoConstraints("9:16");
+    expect(c9).toMatchObject({
       facingMode: { ideal: "user" },
-      aspectRatio: { ideal: 9 / 16 },
-      width: { ideal: 1080 },
-      height: { ideal: 1920 },
+      width: { ideal: 720 },
+      height: { ideal: 1280 },
     });
-    expect(yappingVideoConstraints("16:9")).toMatchObject({
+    expect(c9.aspectRatio).toBeUndefined();
+    const c16 = yappingVideoConstraints("16:9");
+    expect(c16).toMatchObject({
       facingMode: { ideal: "user" },
-      aspectRatio: { ideal: 16 / 9 },
-      width: { ideal: 1920 },
-      height: { ideal: 1080 },
+      width: { ideal: 1280 },
+      height: { ideal: 720 },
     });
+    expect(c16.aspectRatio).toBeUndefined();
     const setAspect = vi.fn(async () => undefined);
     const deps: YappingRecordingDeps = {
       allowed: vi.fn(async () => true),
