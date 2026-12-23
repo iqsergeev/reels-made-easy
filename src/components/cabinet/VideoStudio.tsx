@@ -1,7 +1,7 @@
 import { updateLiveCredits } from "@/lib/oki-chat-activity";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ArrowUp, Download, Loader2, Repeat2, Sparkles, X } from "lucide-react";
+import { ArrowUp, Download, Loader2, Repeat2, RotateCcw, Sparkles, X } from "lucide-react";
 import { useT } from "@/lib/cabinet-i18n";
 import type { ContentSlot } from "@/lib/content-models";
 import {
@@ -78,7 +78,7 @@ function ratio(aspect: string): string {
   return m ? m[1] + " / " + m[2] : "9 / 16";
 }
 
-function ResultBlock({ entry, item }: { entry: Entry; item: GeneratedItem | undefined }) {
+function ResultBlock({ entry, item, onRetry }: { entry: Entry; item: GeneratedItem | undefined; onRetry?: () => void }) {
   const c = useCopy();
   const aspect = entry.settings.aspect;
   const status = item?.status ?? entry.status;
@@ -98,15 +98,39 @@ function ResultBlock({ entry, item }: { entry: Entry; item: GeneratedItem | unde
     );
   if (status === "failed")
     return (
-      <p className="text-[13px] font-semibold text-destructive" data-testid="video-failed">
-        {entry.error || c.failed}
-      </p>
+      <div data-testid="video-failed-block">
+        <p className="text-[13px] font-semibold text-destructive" data-testid="video-failed">
+          {entry.error || item?.error || c.failed}
+        </p>
+        {onRetry ? (
+        <button
+          type="button"
+          onClick={onRetry}
+          data-testid="video-regenerate"
+          className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-full border border-border px-3 text-[13px] font-semibold text-foreground hover:bg-white/5"
+        >
+          <RotateCcw className="size-3.5" aria-hidden="true" /> {c.regenerate}
+        </button>
+        ) : null}
+      </div>
     );
   if (entry.state === "draft" && entry.error)
     return (
-      <p className="text-[13px] font-semibold text-destructive" data-testid="video-error">
-        {entry.error}
-      </p>
+      <div>
+        <p className="text-[13px] font-semibold text-destructive" data-testid="video-error">
+          {entry.error}
+        </p>
+        {onRetry ? (
+        <button
+          type="button"
+          onClick={onRetry}
+          data-testid="video-regenerate"
+          className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-full border border-border px-3 text-[13px] font-semibold text-foreground hover:bg-white/5"
+        >
+          <RotateCcw className="size-3.5" aria-hidden="true" /> {c.regenerate}
+        </button>
+        ) : null}
+      </div>
     );
   if (!url) return null;
   return (
@@ -525,7 +549,14 @@ export function VideoStudio({
                     {e.error}
                   </p>
                 ) : null}
-                <ResultBlock entry={e} item={e.itemId ? byId.get(e.itemId) : undefined} />
+                <ResultBlock
+                  entry={e}
+                  item={e.itemId ? byId.get(e.itemId) : undefined}
+                  onRetry={() => {
+                    const { itemId: _i, status: _s, videoUrl: _v, error: _e, ...rest } = e;
+                    void create({ ...rest, state: "draft" });
+                  }}
+                />
               </div>
             ))}
           </>

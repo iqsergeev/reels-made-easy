@@ -851,6 +851,8 @@ export const generateStoryboardVideo = createServerFn({ method: "POST" })
     if (!built.ok) {
       return { ok: false as const, error: "unavailable" as const };
     }
+    // Кадры в том же порядке сохраняем в записи - для «Сгенерировать заново» без повторной загрузки.
+    videoParams["ref_imageRefs"] = payload.imageUrls;
 
     const result = await runLiveContentGeneration(
       {

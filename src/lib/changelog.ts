@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.637",
+    date: "2026-12-23",
+    bullets: {
+      ru: [
+        "Если видео не получилось, появилась кнопка «Сгенерировать заново» - тот же промпт, референсы и настройки в один клик",
+        "Кнопка есть и в окне создания видео, и на карточке с ошибкой в «Моём контенте»",
+      ],
+      en: [
+        "If a video fails, a new «Generate again» button restarts it with the same prompt, references and settings in one click",
+        "The button is available in the video creation screen and on the failed card in My content",
+      ],
+    },
+  },
+  {
     version: "1.636",
     date: "2026-12-23",
     bullets: {
