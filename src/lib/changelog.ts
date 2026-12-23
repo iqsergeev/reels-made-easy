@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.606",
+    date: "2026-12-23",
+    bullets: {
+      ru: ["Из «Медиаплана» убрали блок «Ещё не в плане» - остались только сетка и расписание"],
+      en: ["Removed the Not in plan yet block from Media plan - only the grid and schedule remain"],
+    },
+  },
+  {
     version: "1.605",
     date: "2026-12-23",
     bullets: {
