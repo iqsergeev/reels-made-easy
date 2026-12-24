@@ -209,7 +209,6 @@ import {
 import { hasLegacyProductionAccess } from "@/lib/production-launch";
 import { getYapingProductionAccess } from "@/lib/yaping-entitlement.functions";
 import { installCabinetHistoryDepth, nextCabinetState } from "@/lib/cabinet-back";
-import { CabinetBackButton } from "@/components/cabinet/CabinetBackButton";
 import { currentPlan, DEMO_REELS, SUBSCRIPTION_PRICE, type Plan } from "@/lib/plan";
 import { startAddonCheckout } from "@/lib/account-addons.functions";
 import type { PublishAccess } from "@/lib/account-addons";
@@ -264,8 +263,6 @@ import {
   commitZernioOrigin,
   isSettingsReturnEntry,
   rememberZernioOrigin,
-  zernioBackAction,
-  zernioBackMark,
 } from "@/lib/zernio-back";
 
 /** Разделы, которых нет на первом экране: свои чанки, грузятся при открытии или заранее в простое (preloadCabinetSections). */
@@ -3312,11 +3309,9 @@ function CabinetPage() {
                         screen !== "chat" && screen !== "unpack" && "min-h-0 flex-1 overflow-y-auto",
                       )}
                     >
-                      {loaded && screen !== "chat" && screen !== "unpack" && (
-                        <div className="mb-3 flex min-w-0" data-testid="cabinet-back-row">
-                          <CabinetBackButton onChat={() => go("chat")} />
-                        </div>
-                      )}
+                      {/* Общей пилюли «Назад» над разделами больше нет (1.640): она оставалась на всех разделах после
+                          выхода из модуля, а нажатие уводило по истории обратно в «Модули» или модуль. У экранов модулей
+                          своя одна кнопка «← Модули». */}
                       <div
                         className={cn(
                           screen === "chat" &&
@@ -4130,22 +4125,8 @@ function CabinetPage() {
 
                       {loaded && screen === "zernio" && (
                         <Suspense fallback={<SectionLoading />}><ZernioSection
-                          // Подпись «назад»: «Назад», если вернёмся туда, откуда пришли (чат OKI и др.);
-                          // «Модули» - если вернёмся в блок «Модули» окна «Мой аккаунт» (из «Модулей» или по прямой ссылке).
-                          {...(() => {
-                            const mark = zernioBackMark();
-                            const toOrigin =
-                              zernioBackAction(mark, window.history.length) === "history" && !mark?.settings;
-                            return toOrigin ? { backLabel: lang === "en" ? "Back" : "Назад" } : {};
-                          })()}
+                          // Одна кнопка «← Модули» (1.640): всегда возвращает в список «Модули».
                           onBack={() => {
-                            // «Назад» возвращает туда, откуда пришли: в чат OKI, «Цех», медиаплан и т.д.
-                            // Пришли из раздела «Модули» или открыли по прямой ссылке - раздел «Модули».
-                            const mark = zernioBackMark();
-                            if (zernioBackAction(mark, window.history.length) === "history" && !mark?.settings) {
-                              window.history.back();
-                              return;
-                            }
                             clearZernioBackMark();
                             go("modules");
                             window.scrollTo({ top: 0 });

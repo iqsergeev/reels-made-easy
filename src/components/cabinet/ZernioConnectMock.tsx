@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
-  Check,
   ChevronRight,
   CircleCheck,
   ExternalLink,
@@ -124,7 +123,8 @@ const PLATFORM_NAME: Record<ZernioPlatform, string> = {
 
 const COPY = {
   ru: {
-    role: "Автопостинг в соцсети",
+    title: "Автопостинг",
+    role: "Публикации в соцсети",
     text: "Публикуй ролики в Instagram, TikTok и другие соцсети по расписанию из медиаплана.",
     freeNote: "Первые 2 аккаунта в Zernio бесплатно, дальше - платно на стороне Zernio.",
     notConnected: "Не подключено",
@@ -210,7 +210,8 @@ const COPY = {
     confirmYes: "Отключить",
   },
   en: {
-    role: "Social media autoposting",
+    title: "Autoposting",
+    role: "Social media publishing",
     text: "Schedule posts to Instagram, TikTok and other social networks from the media plan.",
     freeNote: "The first 2 accounts in Zernio are free, after that it is paid on the Zernio side.",
     notConnected: "Not connected",
@@ -719,14 +720,9 @@ function ZernioConnect({
 
   const statusBadge = (
     <span
-      className={`inline-flex min-h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 text-[11px] font-semibold ${
-        connected
-          ? "bg-foreground text-background"
-          : "border border-border bg-muted text-muted-foreground dark:bg-background"
-      }`}
+      className="inline-flex min-h-6 shrink-0 items-center whitespace-nowrap rounded-full border border-border bg-muted px-2 text-[11px] font-semibold text-muted-foreground dark:bg-background"
       data-testid="zernio-status"
     >
-      {connected && <Check className="size-3" aria-hidden="true" />}
       {connected ? c.connected : needKey ? c.needKey : c.notConnected}
     </span>
   );
@@ -743,7 +739,7 @@ function ZernioConnect({
         {statusBadge}
       </div>
       <div className="mt-3 min-w-0">
-        <p className="break-words text-[16px] font-semibold leading-tight" data-testid="module-name-zernio">Zernio</p>
+        <p className="break-words text-[16px] font-semibold leading-tight" data-testid="module-name-zernio">{c.title}</p>
         <p className="mt-0.5 text-[13px] text-muted-foreground">{c.role}</p>
       </div>
     </div>
@@ -858,7 +854,7 @@ function ZernioConnect({
     <section
       className="mx-auto w-full min-w-0 max-w-[720px]"
       data-testid="zernio-tab"
-      aria-label="Zernio"
+      aria-label={c.title}
     >
       {onBack && (
         <button

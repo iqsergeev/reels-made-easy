@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.640",
+    date: "2026-12-24",
+    bullets: {
+      ru: [
+        "В «Модулях» на карточках и экранах модулей озвучки и аватара теперь виден остаток баланса, чтобы не заходить на сайты самих сервисов",
+        "На экране модуля осталась одна кнопка «← Модули», а общая «Назад» над разделами убрана - она оставалась после выхода из модуля и уводила обратно в него",
+        "У всех трёх модулей одинаковая плашка статуса, а модуль публикаций теперь называется «Автопостинг»",
+      ],
+      en: [
+        "In Modules, the voice and avatar module cards and screens now show the remaining balance, so you do not need to visit the services' own sites",
+        "A module screen now has a single back to Modules button, and the shared Back above sections is removed - it stayed after leaving a module and led back into it",
+        "All three modules now share the same status pill, and the publishing module is now called Autoposting",
+      ],
+    },
+  },
+  {
     version: "1.639",
     date: "2026-12-24",
     bullets: {

@@ -1,6 +1,7 @@
 import { AudioLines, KeyRound, Lock, ScanFace, Send } from "lucide-react";
 import type { ModuleKeyId, ModuleKeysState } from "@/lib/module-keys";
-import { getModuleKeys } from "@/lib/modules.functions";
+import { getModuleBalances, getModuleKeys } from "@/lib/modules.functions";
+import { moduleBalanceText, type ModuleBalances } from "@/lib/module-balance";
 import { BackButton, MODULE_TITLE, ModuleConnect } from "./modules/ModuleConnect";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useT } from "@/lib/cabinet-i18n";
@@ -46,6 +47,7 @@ export function ModulesList({
   keys = null,
   onOpen,
   productionLocked = false,
+  balances = null,
 }: {
   productionLocked?: boolean;
   compact?: boolean;
@@ -55,8 +57,11 @@ export function ModulesList({
   onOpen?: (id: ModuleKeyId) => void;
   /** Показ состояния Zernio для разработки (?mock=zernio-<состояние>). Без параметра - боевая карточка. */
   zernioMock?: ZernioMockState | null;
+  /** Остаток баланса ElevenLabs и HeyGen; null - ещё нет данных или не удалось получить. */
+  balances?: ModuleBalances | null;
 }) {
   const t = useT();
+  const { lang } = useLang();
   const c = t.modules;
   return (
     <ul
@@ -111,6 +116,7 @@ export function ModulesList({
                   {c.keyLabel}: <span className="font-mono">{keys[id].mask}</span>
                 </p>
               )}
+              {keys?.[id].connected && <ModuleBalanceLine id={id} balances={balances} lang={lang} className="mb-2 text-[13px] leading-snug text-foreground" />}
               <button
                 type="button"
                 onClick={() => onOpen?.(id)}
@@ -126,6 +132,35 @@ export function ModulesList({
         );
       })}
     </ul>
+  );
+}
+
+/** Остаток баланса подключённых ElevenLabs и HeyGen: грузим лениво при открытии списка или экрана модуля. Ошибка - строку не показываем. */
+function useModuleBalances(enabled: boolean): ModuleBalances | null {
+  const [balances, setBalances] = useState<ModuleBalances | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    let alive = true;
+    Promise.resolve()
+      .then(() => getModuleBalances())
+      .then((b) => {
+        if (alive) setBalances(b);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [enabled]);
+  return balances;
+}
+
+function ModuleBalanceLine({ id, balances, lang, className }: { id: ModuleKeyId; balances: ModuleBalances | null; lang: string; className?: string }) {
+  const b = balances?.[id];
+  if (!b) return null;
+  return (
+    <p className={className ?? "mt-2 text-[13px] leading-snug text-foreground"} data-testid={"module-balance-" + id}>
+      {moduleBalanceText(b, lang === "en" ? "en" : "ru")}
+    </p>
   );
 }
 
@@ -145,6 +180,9 @@ export function ModulesSection({ legacyAccess = true }: { legacyAccess?: boolean
   const [view, setView] = useState<ModuleView>("list");
   const [keys, setKeys] = useState<ModuleKeysState | null>(null);
   const [canGenerate, setCanGenerate] = useState(false);
+  const { lang } = useLang();
+  const anyConnected = Boolean(keys?.heygen.connected || keys?.elevenlabs.connected);
+  const balances = useModuleBalances(legacyAccess && anyConnected);
   useEffect(() => {
     setZernioMock(parseZernioMock(window.location.search));
     setView(viewFromUrl());
@@ -182,6 +220,7 @@ export function ModulesSection({ legacyAccess = true }: { legacyAccess?: boolean
             : "Голоса твоего аккаунта для озвучки видео."}{" "}
           Модуль {MODULE_TITLE[view]}.
         </p>
+        {st.connected && <ModuleBalanceLine id={view} balances={balances} lang={lang} className="mt-1.5 text-[13px] leading-snug text-foreground" />}
         <div className="mt-4 min-w-0 space-y-4">
           {keys === null ? (
             <ToolLoading />
@@ -215,7 +254,7 @@ export function ModulesSection({ legacyAccess = true }: { legacyAccess?: boolean
         <p className="mt-1.5 max-w-[620px] text-[14px] leading-snug text-muted-foreground">{c.lead}</p>
       </header>
       <div className="mt-4">
-        <ModulesList zernioMock={zernioMock} keys={keys} productionLocked={!legacyAccess} onOpen={(id) => open(id)} />
+        <ModulesList zernioMock={zernioMock} keys={keys} balances={balances} productionLocked={!legacyAccess} onOpen={(id) => open(id)} />
       </div>
     </section>
   );

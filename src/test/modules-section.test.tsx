@@ -23,7 +23,7 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 
-const NAMES = ["Zernio", "ElevenLabs", "HeyGen"];
+const NAMES = ["Автопостинг", "ElevenLabs", "HeyGen"];
 
 describe("раздел «Модули»", () => {
   it("закрывает создание аватара и озвучку, включая прямой адрес, но оставляет подключение соцсетей", () => {
@@ -34,7 +34,7 @@ describe("раздел «Модули»", () => {
       expect(screen.getByTestId("module-connect-" + id)).toBeDisabled();
       expect(screen.getByTestId("module-connect-" + id)).toHaveTextContent("Чуть позже");
     }
-    expect(screen.getByText("Zernio")).toBeInTheDocument();
+    expect(screen.getByText("Автопостинг")).toBeInTheDocument();
   });
 
   it("?section=modules и ссылка из чата открывают отдельный раздел «Модули»", () => {
