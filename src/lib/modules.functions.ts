@@ -37,6 +37,11 @@ export const getModuleKeys = createServerFn({ method: "POST" })
     };
   });
 
+/** Остаток баланса ElevenLabs и HeyGen (1.640): только цифры, ключ остаётся на сервере. */
+export const getModuleBalances = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => (await import("./module-balance.server")).moduleBalances(context.userId));
+
 export const saveModuleKeyFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ module: moduleId, key: z.string().max(400) }).parse(d))
