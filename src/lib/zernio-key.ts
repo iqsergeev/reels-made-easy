@@ -49,8 +49,8 @@ export async function resolveZernioKey(
 export type ZernioKeyError = "bad_format" | "invalid" | "unreachable" | "forbidden";
 
 export const ZERNIO_KEY_ERROR_TEXT: Record<ZernioKeyError, string> = {
-  bad_format: "Это не похоже на ключ Zernio. Он начинается с sk_ и копируется целиком.",
-  invalid: "Zernio не принял этот ключ. Проверь, что скопировал его целиком, или создай новый.",
-  unreachable: "Не получилось проверить ключ - Zernio не ответил. Попробуй ещё раз чуть позже.",
+  bad_format: "Это не похоже на ключ автопостинга. Он начинается с sk_ и копируется целиком.",
+  invalid: "Сервис автопостинга не принял этот ключ. Проверь, что скопировал его целиком, или создай новый.",
+  unreachable: "Не получилось проверить ключ - сервис автопостинга не ответил. Попробуй ещё раз чуть позже.",
   forbidden: "Этот ключ не может управлять аккаунтами. Создай ключ с полным доступом.",
 };
