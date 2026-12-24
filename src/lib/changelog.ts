@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.641",
+    date: "2026-12-24",
+    bullets: {
+      ru: [
+        "Модуль автопостинга: понятные подписи без лишних названий",
+      ],
+      en: [
+        "Autoposting module: clearer labels without unnecessary names",
+      ],
+    },
+  },
+  {
     version: "1.640",
     date: "2026-12-24",
     bullets: {

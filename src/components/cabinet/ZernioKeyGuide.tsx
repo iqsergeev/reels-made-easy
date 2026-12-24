@@ -19,23 +19,23 @@ const GUIDE: Record<"ru" | "en", GuideCopy> = {
     steps: [
       {
         title: "Что такое ключ",
-        text: "Ключ даёт xReels доступ к твоему аккаунту Zernio, чтобы публиковать ролики по расписанию в твои соцсети. Ключ хранится только у тебя в аккаунте xReels.",
+        text: "Ключ даёт xReels доступ к автопостингу, чтобы публиковать ролики по расписанию в твои соцсети. Ключ хранится только у тебя в аккаунте xReels.",
       },
       {
-        title: "Регистрация в Zernio",
-        text: "Зарегистрируйся в Zernio: можно через Google, GitHub или по почте. Первые 2 аккаунта там бесплатно.",
+        title: "Регистрация в сервисе автопостинга",
+        text: "Зарегистрируйся в сервисе автопостинга: можно через Google, GitHub или по почте. Первые 2 аккаунта там бесплатно.",
       },
       {
         title: "Создай ключ API",
-        text: "Открой в кабинете Zernio раздел «API keys» и нажми «Create API key». Скопируй ключ - он начинается с sk_, и Zernio показывает его только один раз.",
+        text: "Открой в кабинете сервиса автопостинга раздел «API keys» и нажми «Create API key». Скопируй ключ - он начинается с sk_ и показывается только один раз.",
       },
       {
         title: "Вставь ключ сюда",
         text: "Вернись сюда, вставь ключ в поле ниже и нажми «Сохранить».",
       },
     ],
-    signup: "Зарегистрироваться в Zernio",
-    keys: "Открыть «API keys» в Zernio",
+    signup: "Зарегистрироваться для автопостинга",
+    keys: "Открыть «API keys» для автопостинга",
     after: "После сохранения подключи свои соцсети кнопкой «Подключить аккаунт» ниже.",
   },
   en: {
@@ -43,23 +43,23 @@ const GUIDE: Record<"ru" | "en", GuideCopy> = {
     steps: [
       {
         title: "What the key is",
-        text: "The key gives xReels access to your Zernio account to publish reels to your social networks on schedule. The key is stored only in your xReels account.",
+        text: "The key gives xReels access to autoposting to publish reels to your social networks on schedule. The key is stored only in your xReels account.",
       },
       {
-        title: "Sign up for Zernio",
-        text: "Sign up for Zernio with Google, GitHub or email. The first 2 accounts there are free.",
+        title: "Sign up for autoposting",
+        text: "Sign up for the autoposting service with Google, GitHub or email. The first 2 accounts there are free.",
       },
       {
         title: "Create an API key",
-        text: "Open «API keys» in your Zernio dashboard and click «Create API key». Copy the key - it starts with sk_, and Zernio shows it only once.",
+        text: "Open «API keys» in your autoposting service account and click «Create API key». Copy the key - it starts with sk_ and is shown only once.",
       },
       {
         title: "Paste the key here",
         text: "Come back here, paste the key into the field below and press «Save».",
       },
     ],
-    signup: "Sign up for Zernio",
-    keys: "Open «API keys» in Zernio",
+    signup: "Sign up for autoposting",
+    keys: "Open «API keys» for autoposting",
     after: "After saving, connect your social networks with the «Connect account» button below.",
   },
 };
