@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ExternalLink, KeyRound, Pencil, Plug, RefreshCw, ScanSearch } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -29,7 +39,9 @@ type LoadOpts = { username?: string | null; connectedAccountId?: string | null }
 export type AccountAnalysisProps = {
   load: (opts: LoadOpts) => Promise<AccountAnalysisView>;
   connect: (username: string) => Promise<ConnectResult>;
-  start: (bio: string | null) => Promise<StartResult>;
+  start: (bio: string | null, accountId?: string | null) => Promise<StartResult>;
+  /** «Отключить» профиль: тот же серверный механизм, что в «Соцсетях». */
+  disconnect?: ((accountId: string) => Promise<{ ok: boolean }>) | undefined;
   save: (accountId: string, text: string) => Promise<SaveResult>;
   /** Экран подключения (ключ сервиса публикации в «Модулях»). */
   onOpenKeys: () => void;
@@ -231,7 +243,12 @@ function readReturn(): { accountId: string | null; nick: string | null } | null 
 }
 
 /** Раздел «База знаний о тебе» / «Разбор аккаунта» - монохромный аналитический дашборд в стиле xReels. */
-export function AccountAnalysis({ load, connect, start, save, onOpenKeys, onSubscribe }: AccountAnalysisProps) {
+export function AccountAnalysis({ load, connect, start, save, disconnect, onOpenKeys, onSubscribe }: AccountAnalysisProps) {
+  /** Профиль, выбранный в переключателе. null - выбор сервера (как раньше). */
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selectedRef = useRef<string | null>(null);
+  const [confirmOff, setConfirmOff] = useState(false);
+  const [disconnecting, setDisconnecting] = useState(false);
   const [view, setView] = useState<AccountAnalysisView | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -247,7 +264,9 @@ export function AccountAnalysis({ load, connect, start, save, onOpenKeys, onSubs
   const refresh = useCallback(() => {
     if (ret.current === undefined) ret.current = readReturn();
     const stored = typeof window !== "undefined" ? window.localStorage.getItem(NICK_KEY) : null;
-    const opts: LoadOpts = { username: ret.current?.nick ?? stored ?? null, connectedAccountId: ret.current?.accountId ?? null };
+    const opts: LoadOpts = selectedRef.current
+      ? { username: null, connectedAccountId: selectedRef.current }
+      : { username: ret.current?.nick ?? stored ?? null, connectedAccountId: ret.current?.accountId ?? null };
     load(opts).then(setView).catch(() => setView({ ok: false, error: "load" }));
   }, [load]);
   useEffect(refresh, [refresh]);
@@ -309,7 +328,7 @@ export function AccountAnalysis({ load, connect, start, save, onOpenKeys, onSubs
     setBusy(true);
     setNote(null);
     try {
-      const r = await start(bio.trim() ? bio.trim() : null);
+      const r = await start(bio.trim() ? bio.trim() : null, data?.account?.id ?? selectedRef.current);
       if (!r.ok) setNote(START_ERROR[r.error] ?? START_ERROR["load"]!);
       refresh();
     } catch {
@@ -334,6 +353,45 @@ export function AccountAnalysis({ load, connect, start, save, onOpenKeys, onSubs
       setNote("Не получилось сохранить. Попробуй ещё раз.");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const chooseAccount = (id: string) => {
+    if (id === selectedRef.current || disconnecting) return;
+    selectedRef.current = id;
+    setSelectedId(id);
+    setEditing(false);
+    setNote(null);
+    setBio("");
+    setView(null);
+    refresh();
+  };
+
+  const doDisconnect = async () => {
+    const current = data?.account;
+    if (!current || !disconnect) return;
+    setConfirmOff(false);
+    setDisconnecting(true);
+    setNote(null);
+    try {
+      const r = await disconnect(current.id);
+      if (!r.ok) {
+        setNote("Не получилось отключить аккаунт. Попробуй ещё раз.");
+        return;
+      }
+      // Переключаемся на оставшийся подключённый профиль (основной, если он остался).
+      const rest = (data?.connectedAccounts ?? []).filter((a) => a.id !== current.id);
+      const next = rest.find((a) => a.primary) ?? rest[0] ?? null;
+      selectedRef.current = next?.id ?? null;
+      setSelectedId(next?.id ?? null);
+      if (!next) ret.current = null;
+      setEditing(false);
+      setView(null);
+      refresh();
+    } catch {
+      setNote("Не получилось отключить аккаунт. Попробуй ещё раз.");
+    } finally {
+      setDisconnecting(false);
     }
   };
 
@@ -451,8 +509,56 @@ export function AccountAnalysis({ load, connect, start, save, onOpenKeys, onSubs
 
       {data && data.access === "ok" && data.keyState === "ok" && data.account && (
         <>
+          {/* Переключатель подключённых профилей и «Отключить» */}
+          {((data.connectedAccounts?.length ?? 0) > 1 || disconnect) && (
+            <div className="mt-6 flex min-w-0 flex-wrap items-center justify-between gap-2" data-testid="analysis-accounts-bar">
+              {(data.connectedAccounts?.length ?? 0) > 1 ? (
+                <div className="flex min-w-0 max-w-full flex-wrap gap-1.5" role="tablist" aria-label="Подключённые профили Instagram" data-testid="analysis-account-switcher">
+                  {(data.connectedAccounts ?? []).map((acc) => {
+                    const active = acc.id === data.account!.id;
+                    return (
+                      <button
+                        key={acc.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        disabled={disconnecting}
+                        onClick={() => chooseAccount(acc.id)}
+                        data-testid={`analysis-account-${acc.id}`}
+                        className={cn(
+                          "min-h-9 max-w-full truncate rounded-full border px-3.5 text-[13px] font-medium transition-colors",
+                          active
+                            ? "border-foreground bg-foreground text-background"
+                            : "border-border bg-[var(--pill)] text-foreground hover:bg-muted",
+                        )}
+                      >
+                        @{acc.username || acc.id}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <span />
+              )}
+              {disconnect && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="min-h-9 shrink-0 rounded-full px-3 text-[13px] text-muted-foreground"
+                  disabled={disconnecting || busy}
+                  onClick={() => setConfirmOff(true)}
+                  data-testid="analysis-disconnect"
+                >
+                  {disconnecting && <RefreshCw className="size-3.5 animate-spin" aria-hidden="true" />}
+                  Отключить
+                </Button>
+              )}
+            </div>
+          )}
+
           {/* Шапка профиля + Главный инсайт */}
-          <div className={cn(CARD_CLS, "mt-6 p-5")} data-testid="analysis-hero">
+          <div className={cn(CARD_CLS, (data.connectedAccounts?.length ?? 0) > 1 || disconnect ? "mt-3 p-5" : "mt-6 p-5")} data-testid="analysis-hero">
             <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex min-w-0 items-center gap-4">
                 <div className="flex size-14 shrink-0 items-center justify-center rounded-full border border-border bg-secondary text-[18px] font-bold tracking-tight text-foreground">
@@ -677,6 +783,22 @@ export function AccountAnalysis({ load, connect, start, save, onOpenKeys, onSubs
           )}
         </>
       )}
+      <AlertDialog open={confirmOff} onOpenChange={setConfirmOff}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Отключить {data?.account?.username ? "@" + data.account.username : "аккаунт Instagram"}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Аккаунт пропадёт из подключений и из выбора в медиаплане. Подключить его снова можно в «Профиле».
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Отмена</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void doDisconnect()} data-testid="analysis-disconnect-confirm">Отключить</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

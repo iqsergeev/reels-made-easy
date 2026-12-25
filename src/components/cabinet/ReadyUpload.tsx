@@ -10,6 +10,8 @@ import {
 } from "@/lib/publish-targets";
 import { importReady } from "@/lib/ready-upload.functions";
 import { readyDate, readyLimit, validPlanDate } from "@/lib/ready-upload";
+import { usePublishAccess } from "./publish-access-context";
+import type { SocialAccountItem } from "@/lib/social-accounts";
 
 type Props = {
   day: string;
@@ -22,12 +24,22 @@ type Props = {
     id: string;
     batchId: string;
     platforms: PublishNetwork[];
+    /** Конкретные аккаунты, если выбраны отдельные профили. */
+    accountIds?: string[];
     mode: "schedule";
   }) => Promise<{ ok: true } | { ok: false; error: string }>;
 };
 export function ReadyUpload({ day, today, slots, busyTimes, connected, en, publish }: Props) {
   const tr = (ru: string, eng: string) => (en ? eng : ru);
-  const names = defaultPublishTargets(connected);
+  // Все активные подключённые аккаунты Instagram и TikTok (social_accounts), а не только основной из profiles.
+  const access = usePublishAccess();
+  const allAccounts = access.socialAccounts ?? [];
+  const accountChoices: SocialAccountItem[] = allAccounts.filter(
+    (acc) => (acc.platform === "instagram" || acc.platform === "tiktok") && Boolean(connected[acc.platform] ?? true),
+  );
+  const names = defaultPublishTargets(connected).filter(
+    (n) => n === "facebook" || !accountChoices.some((acc) => acc.platform === n),
+  );
   const [open, setOpen] = useState(false),
     [busy, setBusy] = useState(false);
   const [file, setFile] = useState<File | null>(null),
@@ -35,6 +47,7 @@ export function ReadyUpload({ day, today, slots, busyTimes, connected, en, publi
   const [date, setDate] = useState(day),
     [slot, setSlot] = useState("");
   const [targets, setTargets] = useState<PublishNetwork[]>([]);
+  const [accountIds, setAccountIds] = useState<string[]>([]);
   const [error, setError] = useState("");
   const lock = useRef(false);
   const free = (d: string, t: string) =>
@@ -48,7 +61,7 @@ export function ReadyUpload({ day, today, slots, busyTimes, connected, en, publi
   }
   const label = tr("Загрузить свой ролик", "Upload your video");
   async function submit() {
-    if (!file || lock.current || !targets.length || !caption.trim() || !free(date, slot)) return;
+    if (!file || lock.current || (!targets.length && !accountIds.length) || !caption.trim() || !free(date, slot)) return;
     lock.current = true;
     setBusy(true);
     setError("");
@@ -73,10 +86,13 @@ export function ReadyUpload({ day, today, slots, busyTimes, connected, en, publi
         );
         return;
       }
+      const picked = accountChoices.filter((acc) => accountIds.includes(acc.id));
+      const platforms = [...new Set<PublishNetwork>([...targets, ...picked.map((acc) => acc.platform)])];
       const result = await publish({
         id: saved.id,
         batchId: saved.batchId,
-        platforms: targets,
+        platforms,
+        ...(picked.length ? { accountIds: picked.map((acc) => acc.id) } : {}),
         mode: "schedule",
       });
       if (result.ok) toast.success(tr("Ролик добавлен в медиаплан", "Video added to your plan"));
@@ -114,6 +130,7 @@ export function ReadyUpload({ day, today, slots, busyTimes, connected, en, publi
           setFile(null);
           setCaption("");
           setTargets(names);
+          setAccountIds(accountChoices.map((acc) => acc.id));
           changeDate(day < today ? today : day);
           setError("");
           setOpen(true);
@@ -195,6 +212,22 @@ export function ReadyUpload({ day, today, slots, busyTimes, connected, en, publi
                 )}
               </p>
             )}
+            {accountChoices.map((acc) => (
+              <label key={acc.id} className="flex items-center gap-2 break-all" data-testid={`ready-upload-account-${acc.id}`}>
+                <input
+                  type="checkbox"
+                  className="size-4"
+                  checked={accountIds.includes(acc.id)}
+                  onChange={(e) =>
+                    setAccountIds(
+                      e.target.checked ? [...accountIds, acc.id] : accountIds.filter((x) => x !== acc.id),
+                    )
+                  }
+                />
+                {{ instagram: "Instagram", tiktok: "TikTok" }[acc.platform as "instagram" | "tiktok"]} @
+                {acc.username.replace(/^@/, "")}
+              </label>
+            ))}
             {names.length ? (
               names.map((n) => (
                 <label key={n} className="flex items-center gap-2 break-all">
@@ -212,7 +245,7 @@ export function ReadyUpload({ day, today, slots, busyTimes, connected, en, publi
                   {connected[n]?.username.replace(/^@/, "")}
                 </label>
               ))
-            ) : (
+            ) : accountChoices.length ? null : (
               <p>
                 {tr("Подключи соцсеть в профиле.", "Connect a social account in your profile.")}
               </p>
@@ -224,7 +257,7 @@ export function ReadyUpload({ day, today, slots, busyTimes, connected, en, publi
             )}
             <Button
               className="w-full"
-              disabled={busy || !file || !targets.length || !caption.trim() || !free(date, slot)}
+              disabled={busy || !file || (!targets.length && !accountIds.length) || !caption.trim() || !free(date, slot)}
               onClick={submit}
             >
               {busy ? tr("Загружаю…", "Uploading…") : tr("Запланировать", "Schedule")}

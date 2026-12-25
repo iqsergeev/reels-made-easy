@@ -36,6 +36,8 @@ import {
 
 export type AnalysisAccess = "ok" | "subscription" | "not_configured";
 export type AnalysisAccount = { id: string; username: string | null; followers?: number | null };
+/** Подключённый Instagram для переключателя в «Разборе аккаунта». */
+export type ConnectedAnalysisAccount = { id: string; username: string; primary: boolean };
 export type BioSource = "own" | "memory" | "onboarding" | "none";
 
 export type AnalysisStats = {
@@ -69,6 +71,8 @@ export type AccountAnalysisView =
       account: AnalysisAccount | null;
       /** Подключился другой аккаунт, чем ник, который ввёл человек. */
       mismatch: { connected: string; wanted: string } | null;
+      /** Все Instagram, подключённые в кабинете (social_accounts + основной из profiles), для переключателя профилей. */
+      connectedAccounts?: ConnectedAnalysisAccount[];
       persistable: boolean;
       bio: { source: BioSource; text: string };
       analysis: {
@@ -333,6 +337,22 @@ async function cabinetInstagram(admin: SupabaseClient, userId: string): Promise<
 }
 
 /**
+ * Instagram, подключённые в кабинете: social_accounts и основной из profiles (через loadSocialAccounts,
+ * включая старое подключение из profiles). Отключённые аккаунты сюда не попадают.
+ */
+export async function connectedInstagramAccounts(admin: SupabaseClient, userId: string): Promise<ConnectedAnalysisAccount[]> {
+  try {
+    const { loadSocialAccounts } = await import("./social-accounts.server");
+    const { items } = await loadSocialAccounts(admin, userId);
+    return items
+      .filter((item) => item.platform === "instagram")
+      .map((item) => ({ id: item.id, username: item.username, primary: item.primary }));
+  } catch {
+    return [];
+  }
+}
+
+/**
  * Какой аккаунт разбираем: только из рабочего пространства самого пользователя (его ключ).
  * Если явного выбора нет (возврат с подключения, прошлый разбор, введённый ник), берём Instagram,
  * уже подключённый в кабинете, - человеку не нужно подключать его второй раз. Среди нескольких - основной.
@@ -355,9 +375,12 @@ async function resolveAccount(
       return { account: acc, mismatch: null };
     }
   }
+  const cabAccounts = await connectedInstagramAccounts(deps.admin, userId);
   if (row) {
     const acc = ws.accounts.find((a) => a.id === accountIdOf(row.account_key));
-    if (acc) return { account: acc, mismatch: null };
+    // Прошлый разбор берём, только если этот аккаунт ещё подключён в кабинете (отключённый не возвращаем).
+    const stillConnected = !cabAccounts.length || cabAccounts.some((c) => c.id === accountIdOf(row.account_key));
+    if (acc && stillConnected) return { account: acc, mismatch: null };
   }
   if (wanted) {
     const acc = ws.accounts.find((a) => normalizeNick(a.username) === wanted);
@@ -422,20 +445,26 @@ export async function loadAnalysisView(
   const base = { mismatch: null, persistable: true, bio: { source: "none" as BioSource, text: "" }, analysis: null, reels: [] as AnalysisReel[] };
   try {
     const access = await deps.access(userId);
-    if (access !== "ok") return { ok: true, access, keyState: "ok", account: null, ...base };
+    if (access !== "ok") return { ok: true, access, keyState: "ok", account: null, ...base, connectedAccounts: [] };
     const key = await deps.ownKey(userId);
-    if (!key) return { ok: true, access, keyState: "no_key", account: null, ...base };
+    if (!key) return { ok: true, access, keyState: "no_key", account: null, ...base, connectedAccounts: [] };
     const { row, missing } = await latestRow(deps.admin, userId);
-    if (missing) return { ok: true, access, keyState: "ok", account: null, ...base, persistable: false };
+    if (missing) return { ok: true, access, keyState: "ok", account: null, ...base, connectedAccounts: [], persistable: false };
     let ws: Workspace;
     try {
       ws = await deps.workspace(key, userId);
     } catch {
-      return { ok: true, access, keyState: "unavailable", account: null, ...base };
+      return { ok: true, access, keyState: "unavailable", account: null, ...base, connectedAccounts: [] };
     }
     const { account, mismatch } = await resolveAccount(deps, userId, ws, row, opts);
+    const connectedAccounts = (await connectedInstagramAccounts(deps.admin, userId)).filter(
+      (c) => ws.accounts.some((a) => a.id === c.id) || c.id === account?.id,
+    );
+    if (account && !connectedAccounts.some((c) => c.id === account.id)) {
+      connectedAccounts.push({ id: account.id, username: (account.username ?? "").replace(/^@/, ""), primary: connectedAccounts.length === 0 });
+    }
     const [src, isAdmin] = await Promise.all([deps.bioSources(userId).catch(() => ({ memory: null, onboarding: null })), deps.isAdmin(userId)]);
-    if (!account) return { ok: true, access, keyState: "ok", account: null, ...base, mismatch, bio: bioOf(null, src) };
+    if (!account) return { ok: true, access, keyState: "ok", account: null, ...base, connectedAccounts, mismatch, bio: bioOf(null, src) };
     const akey = accountKeyOf("instagram", account.id);
     const [a, r] = await Promise.all([
       db.from("account_analyses").select(ROW_COLS).eq("user_id", userId).eq("account_key", akey).maybeSingle(),
@@ -450,6 +479,7 @@ export async function loadAnalysisView(
       keyState: "ok",
       account,
       mismatch,
+      connectedAccounts,
       persistable: true,
       bio: bioOf(cur, src),
       analysis: analysisViewOf(cur, deps.now(), isAdmin),
@@ -666,7 +696,7 @@ function recentBillingFailure(row: Row | null, now: Date): boolean {
 export async function startAnalysis(
   userId: string,
   deps: AnalysisDeps,
-  opts: { bio?: string | null | undefined; wait?: boolean | undefined } = {},
+  opts: { bio?: string | null | undefined; wait?: boolean | undefined; accountId?: string | null | undefined } = {},
 ): Promise<StartResult> {
   const access = await deps.access(userId);
   if (access !== "ok") return { ok: false, error: access };
@@ -681,10 +711,16 @@ export async function startAnalysis(
   } catch {
     return { ok: false, error: "load" };
   }
-  // Тот же выбор, что на экране: прошлый разбор, иначе Instagram, уже подключённый в кабинете.
-  const picked = await resolveAccount(deps, userId, ws, row, {});
+  // Тот же выбор, что на экране: выбранный в переключателе профиль, иначе прошлый разбор, иначе Instagram, уже подключённый в кабинете.
+  if (opts.accountId) {
+    const cab = await connectedInstagramAccounts(deps.admin, userId);
+    if (cab.length && !cab.some((c) => c.id === opts.accountId)) return { ok: false, error: "no_account" };
+  }
+  const picked = await resolveAccount(deps, userId, ws, opts.accountId ? null : row, opts.accountId ? { connectedAccountId: opts.accountId } : {});
   const account = picked.account;
   if (!account) return { ok: false, error: "no_account" };
+  // Выбранный профиль не подменяем другим, если его уже нет в подключённых.
+  if (opts.accountId && account.id !== opts.accountId) return { ok: false, error: "no_account" };
   const akey = accountKeyOf("instagram", account.id);
   if (!row || row.account_key !== akey) {
     const { data: own } = await deps.admin.from("account_analyses").select(ROW_COLS).eq("user_id", userId).eq("account_key", akey).maybeSingle();
