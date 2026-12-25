@@ -115,7 +115,7 @@ describe("MCP list_library - весь «Мой контент»", () => {
     expect(r.items.some((i) => i.id === "hidden1")).toBe(false);
     expect(r.readyReels).toBe(1);
     expect(r.reels.map((x) => x.id)).toEqual(["reel1"]);
-    expect(r.items.find((i) => i.id === "v0")?.url).toBe("https://files.example/u/v0.mp4");
+    expect(r.items.find((i) => i.id === "v0")?.["url"]).toBe("https://files.example/u/v0.mp4");
   });
 
   it("фильтры по типу и пагинация limit/offset", async () => {
