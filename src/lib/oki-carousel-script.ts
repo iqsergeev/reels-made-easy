@@ -4,6 +4,7 @@
 import {
   SLIDES_MAX,
   SLIDES_MIN,
+  applyCarouselStructure,
   blankSlide,
   getCarouselPreset,
   type CarouselAspect,
@@ -11,12 +12,13 @@ import {
   type CarouselFormat,
   type CarouselPresetId,
 } from "./carousel";
+import { readLayoutFields, type SlideLayout, type SlideLayoutFields } from "./carousel-structure";
 import { sanitizeDashes } from "./hook-text";
 
 export type ParsedCarouselSlide = {
   title: string;
   subtitle: string;
-};
+} & SlideLayoutFields;
 
 export type ParsedCarouselScript = {
   topic: string;
@@ -73,7 +75,7 @@ const EXPLICIT_SLIDE_RE =
 
 /** Заголовок подписи к посту в конце сценария. */
 const CAPTION_HEADING_RE =
-  /^(?:\s*(?:#{1,4}\s*)?(?:\*{1,2}|_{1,2})?)(?:Подпись(?:\s+к\s+(?:посту|карусели))?|Текст\s+(?:поста|к\s+посту)|Описание\s+поста|Caption(?:\s+for\s+(?:post|carousel))?)(?:\*{1,2}|_{1,2})?\s*[:.\-–—]?\s*(.*)$/i;
+  /^(?:\s*(?:#{1,4}\s*)?(?:\*{1,2}|_{1,2})?)(?:Подпись(?:\s+к\s+(?:посту|карусели))?|Текст\s+(?:поста|к\s+посту)|Описание\s+(?:поста|публикации)|Post\s+caption|Caption(?:\s+for\s+(?:post|carousel))?)(?:\*{1,2}|_{1,2})?\s*[:.\-–—]?\s*(.*)$/i;
 
 /** Нумерованный пункт «1. ...» / «1) ...» (запасной разбор, если пользователь просил карусель). */
 const NUMBERED_ITEM_RE = /^\s*(\d{1,2})[.)]\s+(.*)$/;
@@ -103,23 +105,46 @@ function cleanRoleTag(text: string): string {
     .trim();
 }
 
-function splitSlideBody(headerRest: string, bodyLines: string[]): ParsedCarouselSlide | null {
+const ROLE_WORDS: [RegExp, SlideLayout][] = [
+  [/хук|обложк|hook|cover/i, "hook"],
+  [/акцент|accent/i, "accent"],
+  [/цифр|статист|number|stat/i, "number"],
+  [/чек-?лист|список|checklist|list/i, "checklist"],
+  [/сравнен|до\/после|compare|before/i, "compare"],
+  [/призыв|финал|cta|final/i, "cta"],
+  [/текст|text/i, "text"],
+];
+
+/** Роль слайда из скобок в заголовке: «Слайд 4 (цифра)». */
+function roleFromHeader(line: string): SlideLayout | undefined {
+  const m = /(?:Слайд|Slide)\s*\d{1,2}(?:\s*(?:из|\/|of)\s*\d{1,2})?\s*\(([^)\n]{1,40})\)/i.exec(line);
+  if (!m) return undefined;
+  const tag = m[1] ?? "";
+  for (const [re, role] of ROLE_WORDS) if (re.test(tag)) return role;
+  return undefined;
+}
+
+const APPROVAL_LINE_RE = /^\s*(?:\*{1,2})?\s*(?:Согласуем текст|Shall we approve)/i;
+
+function splitSlideBody(headerRest: string, bodyLines: string[], role?: SlideLayout | undefined): ParsedCarouselSlide | null {
   const parts: string[] = [];
   const cleanHead = cleanRoleTag(stripSlideFieldLabel(stripMd(headerRest)));
   if (cleanHead) parts.push(cleanHead);
 
   for (const rawLine of bodyLines) {
+    if (APPROVAL_LINE_RE.test(rawLine)) break;
     const trimmed = stripMd(rawLine);
     if (!trimmed) continue;
     if (/^[-_*]{3,}$/.test(trimmed)) continue;
+    const isBullet = /^\s*(?:[-•*✓✔]|\d{1,2}[.)])\s+/.test(rawLine.replace(/^\s*[*_]{1,2}/, ""));
     const stripped = stripSlideFieldLabel(trimmed);
-    if (stripped) parts.push(stripped);
+    if (stripped) parts.push(isBullet ? "- " + stripped : stripped);
   }
 
   if (parts.length === 0) return null;
 
   let title = parts[0]!;
-  let subtitle = parts.slice(1).join(" ").trim();
+  let subtitle = parts.slice(1).join("\n").trim();
 
   if (!subtitle && title.length > 95) {
     const cut = title.search(/[.!?]\s+/);
@@ -129,14 +154,15 @@ function splitSlideBody(headerRest: string, bodyLines: string[]): ParsedCarousel
     }
   }
 
-  return {
+  const base = {
     title: sanitizeDashes(title).slice(0, 140),
     subtitle: sanitizeDashes(subtitle).slice(0, 400),
   };
+  return { ...base, ...readLayoutFields({ layout: role }) };
 }
 
 function extractExplicitSlides(lines: string[]): { slides: ParsedCarouselSlide[]; caption: string } {
-  type Bucket = { headerRest: string; body: string[] };
+  type Bucket = { headerRest: string; body: string[]; role?: SlideLayout | undefined };
   const buckets: Bucket[] = [];
   const captionLines: string[] = [];
   let inCaption = false;
@@ -151,12 +177,13 @@ function extractExplicitSlides(lines: string[]): { slides: ParsedCarouselSlide[]
     }
     if (inCaption) {
       const cleaned = stripMd(line);
+      if (APPROVAL_LINE_RE.test(line)) continue;
       if (cleaned && !/^[-_*]{3,}$/.test(cleaned)) captionLines.push(cleaned);
       continue;
     }
     const m = EXPLICIT_SLIDE_RE.exec(line);
     if (m) {
-      buckets.push({ headerRest: m[2] ?? "", body: [] });
+      buckets.push({ headerRest: m[2] ?? "", body: [], role: roleFromHeader(line) });
       continue;
     }
     if (buckets.length > 0) {
@@ -165,7 +192,7 @@ function extractExplicitSlides(lines: string[]): { slides: ParsedCarouselSlide[]
   }
 
   const slides = buckets
-    .map((b) => splitSlideBody(b.headerRest, b.body))
+    .map((b) => splitSlideBody(b.headerRest, b.body, b.role))
     .filter((s): s is ParsedCarouselSlide => Boolean(s && s.title));
 
   return {
@@ -175,7 +202,7 @@ function extractExplicitSlides(lines: string[]): { slides: ParsedCarouselSlide[]
 }
 
 function extractNumberedSlides(lines: string[]): { slides: ParsedCarouselSlide[]; caption: string } {
-  type Bucket = { num: number; headerRest: string; body: string[] };
+  type Bucket = { num: number; headerRest: string; body: string[]; role?: SlideLayout | undefined };
   const buckets: Bucket[] = [];
   const captionLines: string[] = [];
   let inCaption = false;
@@ -190,6 +217,7 @@ function extractNumberedSlides(lines: string[]): { slides: ParsedCarouselSlide[]
     }
     if (inCaption) {
       const cleaned = stripMd(line);
+      if (APPROVAL_LINE_RE.test(line)) continue;
       if (cleaned && !/^[-_*]{3,}$/.test(cleaned)) captionLines.push(cleaned);
       continue;
     }
@@ -198,7 +226,7 @@ function extractNumberedSlides(lines: string[]): { slides: ParsedCarouselSlide[]
       const num = Number(m[1]);
       const expected = buckets.length + 1;
       if (num === expected || (buckets.length === 0 && num === 1)) {
-        buckets.push({ num, headerRest: m[2] ?? "", body: [] });
+        buckets.push({ num, headerRest: m[2] ?? "", body: [], role: roleFromHeader(line) });
         continue;
       }
     }
@@ -208,7 +236,7 @@ function extractNumberedSlides(lines: string[]): { slides: ParsedCarouselSlide[]
   }
 
   const slides = buckets
-    .map((b) => splitSlideBody(b.headerRest, b.body))
+    .map((b) => splitSlideBody(b.headerRest, b.body, b.role))
     .filter((s): s is ParsedCarouselSlide => Boolean(s && s.title));
 
   return {
@@ -281,14 +309,17 @@ export function buildCarouselDocFromScript(input: {
       username,
       alignV: idx === 0 ? "bottom" : "center",
       showNumber: true,
+      ...(s.layout ? { layout: s.layout } : {}),
+      ...(s.bigNum ? { bigNum: s.bigNum } : {}),
     }),
   );
+  const structured = applyCarouselStructure(slides);
   return {
     v: 1,
     topic: sanitizeDashes(input.script.topic).slice(0, 300),
     angle: meta.recommendedAngle,
     label: sanitizeDashes(input.script.label).slice(0, 40),
-    slides,
+    slides: structured,
     caption: sanitizeDashes(input.script.caption).slice(0, 2200),
     palette: meta.palette,
     font: meta.font,

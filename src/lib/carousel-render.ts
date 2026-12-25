@@ -1,7 +1,8 @@
 /**
  * Карусели: рисуем слайд 1080x1350 (4:5) на canvas. Одна функция и для превью, и для скачивания.
  */
-import { FONTS, PALETTES, slideFileName, type CarouselDoc } from "./carousel";
+import { FONTS, PALETTES, slideFileName, type CarouselDoc, type CarouselSlide } from "./carousel";
+import { isStructuredLayout } from "./carousel-structure";
 import { makePdf, makeZip } from "./carousel-export";
 
 export const SLIDE_W = 1080;
@@ -42,6 +43,10 @@ export type SlideBg = CanvasImageSource & { width: number; height: number };
 export function drawSlide(ctx: CanvasRenderingContext2D, doc: CarouselDoc, index: number, bg?: SlideBg | null): void {
   const s = doc.slides[index];
   if (!s) return;
+  if (isStructuredLayout(s.layout)) {
+    drawStructuredSlide(ctx, doc, index, bg);
+    return;
+  }
   const base = PALETTES[doc.palette];
   // На фото текст всегда светлый, акцент - из палитры.
   const pal = bg ? { ...base, text: "#ffffff", muted: "rgba(255,255,255,0.88)" } : base;
@@ -172,6 +177,181 @@ export function drawSlide(ctx: CanvasRenderingContext2D, doc: CarouselDoc, index
     ctx.textAlign = "left";
     const name = s.username.startsWith("@") ? s.username : "@" + s.username;
     ctx.fillText(name, PAD, SLIDE_H - 96);
+  }
+  if (cover && s.layout === "hook") {
+    // Подсказка свайпа на первом слайде.
+    ctx.font = "600 26px " + FONTS.inter.family;
+    ctx.fillStyle = pal.muted;
+    ctx.textAlign = "right";
+    const hint = "ЛИСТАЙ";
+    const hx = SLIDE_W - PAD - 70;
+    ctx.fillText(hint, hx, SLIDE_H - 96);
+    ctx.strokeStyle = pal.muted;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(hx + 16, SLIDE_H - 105);
+    ctx.lineTo(hx + 60, SLIDE_H - 105);
+    ctx.lineTo(hx + 48, SLIDE_H - 116);
+    ctx.moveTo(hx + 60, SLIDE_H - 105);
+    ctx.lineTo(hx + 48, SLIDE_H - 94);
+    ctx.stroke();
+    ctx.textAlign = "left";
+  }
+}
+
+/** Макеты акцентного, цифрового, статистического, сравнительного и чек-лист слайдов (canvas, 1080x1350). */
+function drawStructuredSlide(ctx: CanvasRenderingContext2D, doc: CarouselDoc, index: number, bg?: SlideBg | null): void {
+  const s: CarouselSlide = doc.slides[index]!;
+  const base = PALETTES[doc.palette];
+  const pal = bg ? { ...base, text: "#ffffff", muted: "rgba(255,255,255,0.88)" } : base;
+  const font = FONTS[doc.font];
+  const g = ctx.createLinearGradient(0, 0, SLIDE_W, SLIDE_H);
+  g.addColorStop(0, pal.bg);
+  g.addColorStop(1, pal.bg2);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, SLIDE_W, SLIDE_H);
+  if (bg && bg.width > 0 && bg.height > 0) {
+    const k = Math.max(SLIDE_W / bg.width, SLIDE_H / bg.height);
+    ctx.drawImage(bg, (SLIDE_W - bg.width * k) / 2, (SLIDE_H - bg.height * k) / 2, bg.width * k, bg.height * k);
+    ctx.fillStyle = "rgba(0,0,0,0.58)";
+    ctx.fillRect(0, 0, SLIDE_W, SLIDE_H);
+  }
+  ctx.textBaseline = "alphabetic";
+  ctx.textAlign = "left";
+  ctx.font = "600 28px " + FONTS.inter.family;
+  ctx.fillStyle = pal.muted;
+  if (doc.label) ctx.fillText(doc.label.toUpperCase(), PAD, 110);
+  if (s.showNumber) {
+    ctx.textAlign = "right";
+    ctx.fillText(String(index + 1).padStart(2, "0"), SLIDE_W - PAD, 110);
+    ctx.textAlign = "left";
+  }
+  const maxW = SLIDE_W - PAD * 2;
+  const layout = s.layout;
+  const fitTitle = (maxLines: number, start: number) => {
+    let size = start;
+    let lines: string[] = [];
+    for (; size >= 44; size -= 4) {
+      ctx.font = font.weight + " " + size + "px " + font.family;
+      lines = s.title ? wrap(ctx, s.title, maxW) : [];
+      if (lines.length <= maxLines) break;
+    }
+    return { size, lines, lh: Math.round(size * 1.08) };
+  };
+  const drawLines = (lines: string[], x: number, y: number, lh: number, color: string) => {
+    ctx.fillStyle = color;
+    for (const line of lines) {
+      y += lh;
+      ctx.fillText(line, x, y - lh * 0.2);
+    }
+    return y;
+  };
+  const bodyLines = (text: string, size: number, width: number) => {
+    ctx.font = "500 " + size + "px " + FONTS.inter.family;
+    return text ? wrap(ctx, text, width) : [];
+  };
+
+  let y = 200;
+  if (layout === "number") {
+    const t = fitTitle(3, 72);
+    ctx.font = font.weight + " " + t.size + "px " + font.family;
+    y = drawLines(t.lines, PAD, y, t.lh, pal.text);
+    const num = (s.bigNum ?? "").trim();
+    let numSize = num.length <= 3 ? 340 : num.length <= 5 ? 270 : 200;
+    ctx.font = "800 " + numSize + "px " + font.family;
+    while (numSize > 90 && ctx.measureText(num).width > maxW) {
+      numSize -= 10;
+      ctx.font = "800 " + numSize + "px " + font.family;
+    }
+    y += 70 + numSize * 0.82;
+    ctx.fillStyle = doc.palette === "snow" && !bg ? pal.accent : pal.text;
+    ctx.fillText(num, PAD, y);
+    const sub = s.subtitle.replace(num, "").trim() || s.subtitle;
+    const lines = bodyLines(sub, 42, maxW);
+    y += 40;
+    ctx.font = "500 42px " + FONTS.inter.family;
+    drawLines(lines.slice(0, 4), PAD, y, 58, pal.muted);
+  } else if (layout === "stats" && s.stats?.length) {
+    const t = fitTitle(3, 76);
+    ctx.font = font.weight + " " + t.size + "px " + font.family;
+    y = drawLines(t.lines, PAD, y, t.lh, pal.text) + 50;
+    for (const row of s.stats.slice(0, 4)) {
+      ctx.strokeStyle = pal.muted;
+      ctx.globalAlpha = 0.35;
+      ctx.beginPath();
+      ctx.moveTo(PAD, y);
+      ctx.lineTo(SLIDE_W - PAD, y);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.font = "600 48px " + font.family;
+      ctx.fillStyle = pal.text;
+      ctx.fillText(row.label, PAD, y + 84);
+      ctx.font = "700 64px " + FONTS.inter.family;
+      ctx.textAlign = "right";
+      ctx.fillText(row.value, SLIDE_W - PAD, y + 88);
+      ctx.textAlign = "left";
+      y += 124;
+    }
+  } else if (layout === "compare" && s.compare) {
+    const t = fitTitle(3, 76);
+    ctx.font = font.weight + " " + t.size + "px " + font.family;
+    y = drawLines(t.lines, PAD, y, t.lh, pal.text) + 60;
+    const gap = 28;
+    const bw = (maxW - gap) / 2;
+    const bh = 520;
+    const cols = [
+      { label: s.compare.leftLabel || "До", text: s.compare.left, strong: false },
+      { label: s.compare.rightLabel || "После", text: s.compare.right, strong: true },
+    ];
+    cols.forEach((c, i) => {
+      const x = PAD + i * (bw + gap);
+      ctx.fillStyle = c.strong ? pal.accent : "rgba(127,127,127,0.14)";
+      roundRect(ctx, x, y, bw, bh, 20);
+      ctx.fill();
+      ctx.font = "700 24px " + FONTS.inter.family;
+      ctx.fillStyle = c.strong ? pal.accentText : pal.muted;
+      ctx.fillText(c.label.toUpperCase(), x + 36, y + 64);
+      ctx.font = "600 40px " + font.family;
+      const lines = wrap(ctx, c.text, bw - 72);
+      drawLines(lines.slice(0, 7), x + 36, y + 120, 50, c.strong ? pal.accentText : pal.text);
+    });
+  } else if (layout === "checklist") {
+    const t = fitTitle(3, 78);
+    ctx.font = font.weight + " " + t.size + "px " + font.family;
+    y = drawLines(t.lines, PAD, y, t.lh, pal.text) + 50;
+    const items = (s.items?.length ? s.items : s.subtitle.split(/\r?\n/).map((l) => l.replace(/^\s*(?:[-•*✓✔]|\d{1,2}[.)])\s+/, "").trim()).filter(Boolean)).slice(0, 5);
+    items.forEach((item, i) => {
+      ctx.font = "italic 700 64px " + font.family;
+      ctx.fillStyle = doc.palette === "snow" && !bg ? pal.accent : pal.text;
+      ctx.fillText(String(i + 1).padStart(2, "0"), PAD, y + 64);
+      ctx.font = "500 38px " + FONTS.inter.family;
+      const lines = wrap(ctx, item, maxW - 120).slice(0, 2);
+      drawLines(lines, PAD + 120, y, 48, pal.text);
+      y += Math.max(110, lines.length * 48 + 50);
+    });
+  } else {
+    // Акцентный слайд: полоса, крупный заголовок и одно сильное утверждение.
+    const t = fitTitle(5, 96);
+    const sub = bodyLines(s.subtitle, 46, maxW).slice(0, 5);
+    const blockH = 10 + 46 + t.lines.length * t.lh + (sub.length ? 40 + sub.length * 62 : 0);
+    y = Math.max(200, (SLIDE_H - blockH) / 2);
+    ctx.fillStyle = doc.palette === "snow" && !bg ? pal.accent : pal.text;
+    roundRect(ctx, PAD, y, 120, 10, 5);
+    ctx.fill();
+    y += 56;
+    ctx.font = font.weight + " " + t.size + "px " + font.family;
+    y = drawLines(t.lines, PAD, y, t.lh, pal.text);
+    if (sub.length) {
+      y += 40;
+      ctx.font = "500 46px " + FONTS.inter.family;
+      drawLines(sub, PAD, y, 62, pal.muted);
+    }
+  }
+  if (s.username) {
+    ctx.font = "600 32px " + FONTS.inter.family;
+    ctx.fillStyle = pal.muted;
+    ctx.textAlign = "left";
+    ctx.fillText(s.username.startsWith("@") ? s.username : "@" + s.username, PAD, SLIDE_H - 96);
   }
 }
 

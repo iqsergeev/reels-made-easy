@@ -4,6 +4,15 @@
  */
 import { sanitizeDashes } from "./hook-text";
 import { normalizeCarouselPresetId, type CarouselPresetId } from "./carousel-presets";
+import {
+  applyCarouselStructure,
+  pickLayoutFields,
+  readLayoutFields,
+  type SlideCompare,
+  type SlideLayout,
+  type SlideStat,
+} from "./carousel-structure";
+export { SLIDE_LAYOUTS, applyCarouselStructure, isSlideLayout, type SlideCompare, type SlideLayout, type SlideStat } from "./carousel-structure";
 export { CAROUSEL_PRESET_IDS, CAROUSEL_PRESETS, isCarouselPresetId, normalizeCarouselPresetId, getCarouselPreset, type CarouselPresetId, type CarouselPresetMeta } from "./carousel-presets";
 
 export type AlignV = "top" | "center" | "bottom";
@@ -18,6 +27,12 @@ export type CarouselSlide = {
   showNumber: boolean;
   /** Выбранное фото из галереи (/templates/image/...), опционально. */
   photoUrl?: string | undefined;
+  /** Роль и макет слайда: хук, акцентный, текст, цифра, статистика, сравнение, чек-лист, призыв. */
+  layout?: SlideLayout | undefined;
+  bigNum?: string | undefined;
+  stats?: SlideStat[] | undefined;
+  items?: string[] | undefined;
+  compare?: SlideCompare | undefined;
 };
 export type PaletteId = "night" | "ocean" | "snow" | "forest" | "graphite";
 export type FontId = "inter" | "serif" | "narrow";
@@ -45,8 +60,8 @@ export const CAROUSEL_BG_MODEL_ID = "nano-banana-2-lite";
 export const CAROUSEL_MODEL_ID = "carousel-designer";
 export const CAROUSEL_DAILY_CAP = 20;
 export const SLIDES_MIN = 3;
-export const SLIDES_MAX = 10;
-export const SLIDES_DEFAULT = 7;
+export const SLIDES_MAX = 12;
+export const SLIDES_DEFAULT = 10;
 
 export type Palette = { bg: string; bg2: string; text: string; muted: string; accent: string; accentText: string };
 /** Без фиолетового и жёлтого. */
@@ -115,6 +130,7 @@ export function normalizeSlide(raw: unknown): CarouselSlide {
     alignH: r["alignH"] === "center" || r["alignH"] === "right" ? r["alignH"] : "left",
     showNumber: r["showNumber"] !== false,
     ...(typeof r["photoUrl"] === "string" && /^\/templates\/image\/[a-zA-Z0-9._-]+$/.test(r["photoUrl"]) ? { photoUrl: r["photoUrl"] } : {}),
+    ...pickLayoutFields(readLayoutFields(r)),
   };
 }
 
@@ -163,7 +179,8 @@ export type CarouselAnswers = {
   notes: string;
 };
 
-export type PlanText = { label: string; slides: { title: string; subtitle: string }[]; cta: string; caption: string };
+export type PlanSlide = { title: string; subtitle: string } & Pick<CarouselSlide, "layout" | "bigNum" | "stats" | "items" | "compare">;
+export type PlanText = { label: string; slides: PlanSlide[]; cta: string; caption: string };
 
 /** Запасной план без модели: честные заготовки по подходу, текст правится в «Редактировать». */
 export function fallbackPlan(a: CarouselAnswers): PlanText {
@@ -215,7 +232,7 @@ export function docFromPlan(
 ): CarouselDoc {
   const n = plan.slides.length;
   const username = a.showUsername ? clip(a.username, 40) : "";
-  const slides = plan.slides.slice(0, SLIDES_MAX).map((s, i) =>
+  const slides = applyCarouselStructure(plan.slides.slice(0, SLIDES_MAX)).map((s, i) =>
     blankSlide({
       title: clip(s.title, 140),
       subtitle: clip(s.subtitle, 400),
@@ -223,6 +240,7 @@ export function docFromPlan(
       username,
       alignV: i === 0 ? "bottom" : "center",
       showNumber: a.showNumbers,
+      ...pickLayoutFields(s),
     }),
   );
   return { v: 1, topic: clip(a.topic, 300), angle: a.angle, label: clip(plan.label, 40), slides, caption: clip(plan.caption, 2200), ...design, format, bgIds: [] };
@@ -235,12 +253,17 @@ export function normalizePlan(raw: unknown, want: number): PlanText | null {
     ? r["slides"]
         .map((s) => {
           const o = (s && typeof s === "object" ? s : {}) as Record<string, unknown>;
-          return { title: clip(o["title"], 140), subtitle: clip(o["subtitle"], 400) };
+          return { title: clip(o["title"], 140), subtitle: clip(o["subtitle"], 400), ...pickLayoutFields(readLayoutFields(o)) };
         })
         .filter((s) => s.title)
     : [];
   if (slides.length < Math.min(SLIDES_MIN, want)) return null;
-  return { label: clip(r["label"], 40).toUpperCase(), slides: slides.slice(0, SLIDES_MAX), cta: clip(r["cta"], 40), caption: clip(r["caption"], 2200) };
+  return {
+    label: clip(r["label"], 40).toUpperCase(),
+    slides: applyCarouselStructure(slides.slice(0, SLIDES_MAX)),
+    cta: clip(r["cta"], 40),
+    caption: clip(r["caption"], 2200),
+  };
 }
 
 /** Имя файла слайда: xreels-karusel-1.jpg. */

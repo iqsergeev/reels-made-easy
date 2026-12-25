@@ -18,6 +18,8 @@ import { describeStateRu } from "./chat-proactive";
 import { DEMO_YAPPING_LIMIT_MESSAGE, DEMO_YAPPING_LIMIT_MESSAGE_EN } from "./demo-limit";
 import { isPlanQuestion } from "./oki-sales";
 import { parseScenarioBriefCard, scenarioBriefPromptRule } from "./oki-scenario-cards";
+import { carouselChatFormatRule, carouselStructureRules, isCarouselRequest } from "./carousel-structure";
+import { audienceUnpackPromptRule, isAudienceUnpackRequest } from "./oki-audience-principles";
 import { capVoiceReply } from "./oki-voice";
 import { sanitizeDashes } from "./hook-text";
 import { humanizeRussianText } from "./text-humanizer.server";
@@ -524,9 +526,13 @@ async function answerHelpPaid(
             lang,
           )
         : null;
+      const carouselRule = carouselContextRule(data.question, data.context.history, lang);
+      const audienceRule = isAudienceUnpackRequest(data.question) ? audienceUnpackPromptRule(lang) : null;
       const extraRule =
         [
           overlayRule,
+          carouselRule,
+          audienceRule,
           baseRule,
           videoRule,
           attachedVideoRule,
@@ -689,9 +695,24 @@ const LONG_CLASSIFY_TIMEOUT_MS = 240_000;
 const STREAM_CLASSIFY_MAX_MS = 600_000;
 
 /** Запрос на большой объём: контент-план или 10+ роликов/постов/идей. Такой ответ модель пишет дольше минуты. */
+/** Правила структуры карусели, если текущий запрос или недавний диалог про карусель. */
+function carouselContextRule(
+  question: string,
+  history: readonly { role?: string; text?: string; content?: string }[] | undefined,
+  lang: "ru" | "en",
+): string | null {
+  const recent = (history ?? [])
+    .slice(-4)
+    .map((h) => String(h.text ?? h.content ?? ""))
+    .join("\n");
+  if (!isCarouselRequest(question) && !isCarouselRequest(recent)) return null;
+  return [...carouselStructureRules(lang), carouselChatFormatRule(lang)].join("\n");
+}
+
 export function isLongOkiRequest(question: string): boolean {
   const q = question.toLowerCase();
   if (/контент[- ]?план|content[- ]?plan|медиа[- ]?план/.test(q)) return true;
+  if (/карусел|carousel/.test(q)) return true;
   const m = q.match(/(\d{2,3})\s*(?:\S+\s+){0,2}?(ролик|видео|рилс|пост|публикац|иде|хук|сценари|карусел|слайд|reel|video|post|idea|hook|script|slide)/);
   return !!m && Number(m[1]) >= 10;
 }

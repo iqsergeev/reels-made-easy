@@ -8,6 +8,7 @@ import satori, { type Font } from "satori";
 import { Resvg } from "@resvg/resvg-js";
 import type { AlignH, AlignV, CarouselDoc, CarouselPresetId, CarouselSlide, FontId, PaletteId } from "./carousel";
 import { buildPresetSlideTree } from "./carousel-satori-presets.server";
+import { buildLayoutSlideTree, isStructuredLayout } from "./carousel-layout-render.server";
 import { sanitizeDashes } from "./hook-text";
 
 export type CarouselAspect = "4:5" | "1:1";
@@ -813,7 +814,20 @@ export async function renderCarouselSlidePng(input: RenderSlideInput): Promise<R
   const { width, height } = getSlideDimensions(aspect);
   const resolvedBg = await resolveBackgroundDataUrl(input.backgroundUrl);
   const slideKind = detectSlideKind(input.slide, input.index, input.total, input.slideKind);
-  const tree = input.preset
+  const tree = isStructuredLayout(input.slide.layout)
+    ? buildLayoutSlideTree({
+        slide: input.slide,
+        index: input.index,
+        total: input.total,
+        label: input.label,
+        palette: input.palette,
+        font: input.font,
+        aspect,
+        width,
+        height,
+        resolvedBg,
+      })
+    : input.preset
     ? buildPresetSlideTree({
         preset: input.preset,
         slide: input.slide,
