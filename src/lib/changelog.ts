@@ -17,7 +17,7 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "1.656",
+    version: "1.657",
     date: "2026-12-26",
     bullets: {
       ru: [
@@ -29,6 +29,22 @@ export const CHANGELOG: ChangelogEntry[] = [
         "8 new 4:5 carousel templates: Editorial spread, Dark cinema, Phone note, Newspaper clipping, Swiss poster, Seamless ribbon, Scrapbook and Bento cards",
         "Clicking any template adapts the entire carousel automatically: cover, alternating inner slide layouts with accents and checklists, and a bold keyword finale",
         "All 8 templates are available in New chat, in the carousel editor, and when opening a saved carousel in My content",
+      ],
+    },
+  },
+  {
+    version: "1.656",
+    date: "2026-12-26",
+    bullets: {
+      ru: [
+        "MCP-команда «Мой контент» отдаёт все твои видео, изображения и карусели, со счётчиками, фильтром по типу и страницами",
+        "При включённых «Действиях» через MCP доступен полный список команд, включая генерацию картинок и видео и постановку карусели в медиаплан",
+        "Ответы MCP-сервера больше не кэшируются, поэтому подключённый ассистент видит актуальный список команд",
+      ],
+      en: [
+        "The MCP My content command returns all your videos, images and carousels, with counts, a type filter and pages",
+        "With Actions turned on, MCP exposes the full list of commands, including image and video generation and scheduling a carousel",
+        "MCP server responses are no longer cached, so a connected assistant sees the current list of commands",
       ],
     },
   },
