@@ -830,7 +830,7 @@ export function CarouselEditor({
 
           {key === "count" && (
             <div className="mt-2.5 flex flex-wrap gap-1.5">
-              {[5, 6, 7, 8, 9, 10].map((n) => (
+              {[5, 6, 7, 8, 9, 10, 11, 12].map((n) => (
                 <button key={n} type="button" className={chip(a.slidesCount === n)} onClick={() => setA((x) => ({ ...x, slidesCount: n }))}>
                   {n}
                 </button>

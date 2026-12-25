@@ -21,6 +21,7 @@ import {
   type CarouselAnswers,
   type PlanText,
 } from "./carousel";
+import { carouselStructureRules } from "./carousel-structure";
 
 const answersSchema = z.object({
   topic: z.string().max(600),
@@ -48,8 +49,34 @@ const PLAN_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["title", "subtitle"],
-        properties: { title: { type: "string" }, subtitle: { type: "string" } },
+        required: ["title", "subtitle", "layout", "bigNum", "items", "stats", "compare"],
+        properties: {
+          title: { type: "string" },
+          subtitle: { type: "string" },
+          layout: { type: "string", enum: ["hook", "accent", "text", "number", "stats", "compare", "checklist", "cta"] },
+          bigNum: { type: "string" },
+          items: { type: "array", items: { type: "string" } },
+          stats: {
+            type: "array",
+            items: {
+              type: "object",
+              additionalProperties: false,
+              required: ["label", "value"],
+              properties: { label: { type: "string" }, value: { type: "string" } },
+            },
+          },
+          compare: {
+            type: "object",
+            additionalProperties: false,
+            required: ["leftLabel", "left", "rightLabel", "right"],
+            properties: {
+              leftLabel: { type: "string" },
+              left: { type: "string" },
+              rightLabel: { type: "string" },
+              right: { type: "string" },
+            },
+          },
+        },
       },
     },
   },
@@ -74,11 +101,13 @@ async function aiPlan(
   const { callAiModelText } = await import("./ai-model-call.server");
   const instructions = [
     a.lang === "en" ? "Write the Instagram carousel in English." : "Ты пишешь текст для карусели в Instagram на русском языке. Обращение на «ты».",
-    "Ровно " + a.slidesCount + " слайдов: первый - обложка с цепляющим заголовком, последний - вывод и призыв.",
-    "Заголовок слайда до 8 слов, подзаголовок 1-3 коротких предложения. Только короткое тире «-», никогда длинное.",
-    "Не выдумывай цифры и исследования: если факта нет, пиши качественный тезис.",
-    "label - короткая метка серии сверху слайда, 1-3 слова. cta - текст кнопки на последнем слайде, 1-2 слова.",
-    "caption - подпись к посту: 2-4 абзаца и призыв сохранить или написать в комментариях.",
+    "Ровно " + a.slidesCount + " слайдов.",
+    ...carouselStructureRules(a.lang),
+    "Нишу, аудиторию и тон бери из памяти автора, если она передана; лишних вопросов не задавай.",
+    "Поля слайда: layout - роль слайда (hook, accent, text, number, stats, compare, checklist, cta). bigNum - крупная цифра цифрового слайда, только если она есть в данных автора, иначе пустая строка. items - пункты чек-листа (2-5 коротких пунктов) или пустой список. stats - 2-4 строки {label, value} с реальными данными или пустой список. compare - две колонки {leftLabel, left, rightLabel, right} для сравнения или до/после, иначе все строки пустые.",
+    "Только короткое тире «-», никогда длинное.",
+    "label - короткая метка серии сверху слайда, 1-3 слова. cta - текст кнопки на последнем слайде, 1-3 слова, совпадает с призывом.",
+    "caption - описание публикации: ровно 3-4 предложения с тем же призывом, что на последнем слайде.",
     "Ответ - только JSON по схеме.",
   ].join("\n");
   const input = [
@@ -390,7 +419,13 @@ export const rewriteCarouselSlide = createServerFn({ method: "POST" })
     }
     try {
       const { callAiModelText } = await import("./ai-model-call.server");
-      const role = data.index === 0 ? "обложка" : data.index === data.total - 1 ? "финальный слайд с призывом" : "основной слайд " + (data.index + 1) + " из " + data.total;
+      const role = data.index === 0
+        ? "хук: один заголовок до 8-10 слов, одна мысль"
+        : data.index === data.total - 1
+          ? "финальный слайд с конкретным призывом"
+          : data.index === 1
+            ? "акцентный второй слайд, самостоятельный, без «продолжаем» и «теперь подробнее»"
+            : "слайд тела " + (data.index + 1) + " из " + data.total + ": одна мысль, заголовок до 8 слов, тело до 20-30 слов";
       const instructions = [
         data.lang === "en" ? "Rewrite a single Instagram carousel slide in English. Make it punchy and clear." : "Перепиши один слайд карусели для Instagram на русском языке. Обращение на «ты».",
         "Сделай формулировку свежее, конкретнее и читабельнее, сохраняя смысл темы.",

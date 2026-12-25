@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.651",
+    date: "2026-12-25",
+    bullets: {
+      ru: [
+        "Карусели собираются по новой структуре: сильный хук на первом слайде, самостоятельный акцентный второй слайд и конкретный призыв на последнем",
+        "Слайды чередуют текст, крупную цифру, чек-лист и сравнение до/после, по умолчанию 10 слайдов, можно выбрать до 12",
+        "OKI при разборе аудитории опирается только на твои данные, помечает гипотезы и делит аудиторию на сегменты",
+      ],
+      en: [
+        "Carousels now follow a new structure: a strong hook on the first slide, a standalone accent second slide and a concrete call to action on the last one",
+        "Slides alternate text, a big number, a checklist and a before/after comparison, 10 slides by default and up to 12",
+        "When unpacking your audience, OKI relies only on your data, marks hypotheses and splits the audience into segments",
+      ],
+    },
+  },
+  {
     version: "1.650",
     date: "2026-12-25",
     bullets: {
