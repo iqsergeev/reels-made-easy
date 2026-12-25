@@ -30,10 +30,10 @@ export const connectAnalysisAccount = createServerFn({ method: "POST" })
 
 export const startAccountAnalysis = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ bio: z.string().max(4000).nullable().optional() }).parse(d ?? {}))
+  .inputValidator((d: unknown) => z.object({ bio: z.string().max(4000).nullable().optional(), accountId: id.nullable().optional() }).parse(d ?? {}))
   .handler(async ({ data, context }): Promise<StartResult> => {
     const s = await import("./account-analysis.server");
-    return s.startAnalysis(context.userId, await s.realDeps(), { bio: data.bio });
+    return s.startAnalysis(context.userId, await s.realDeps(), { bio: data.bio, accountId: data.accountId });
   });
 
 export const saveAccountBrandProfile = createServerFn({ method: "POST" })

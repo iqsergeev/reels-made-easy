@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.645",
+    date: "2026-12-25",
+    bullets: {
+      ru: [
+        "В «Разборе аккаунта» можно переключаться между подключёнными профилями Instagram - разбор идёт по выбранному профилю",
+        "В «Разборе аккаунта» появилась кнопка «Отключить» с подтверждением: после отключения открывается оставшийся профиль",
+        "При загрузке готового ролика в медиаплан можно выбрать любой подключённый аккаунт Instagram и TikTok",
+      ],
+      en: [
+        "Account analysis now lets you switch between connected Instagram profiles - the analysis runs for the selected profile",
+        "Account analysis has a Disconnect button with confirmation: after disconnecting, the remaining profile opens",
+        "When uploading a finished video to the media plan, you can choose any connected Instagram and TikTok account",
+      ],
+    },
+  },
+  {
     version: "1.644",
     date: "2026-12-25",
     bullets: {

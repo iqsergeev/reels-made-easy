@@ -546,7 +546,10 @@ function CabinetPage() {
     (username: string) => analysisConnectFn({ data: { username, origin: window.location.origin } }),
     [analysisConnectFn],
   );
-  const runAnalysis = useCallback((bio: string | null) => analysisStartFn({ data: { bio } }), [analysisStartFn]);
+  const runAnalysis = useCallback(
+    (bio: string | null, accountId?: string | null) => analysisStartFn({ data: { bio, accountId: accountId ?? null } }),
+    [analysisStartFn],
+  );
   const saveAnalysis = useCallback(
     (accountId: string, text: string) => analysisSaveFn({ data: { accountId, text } }),
     [analysisSaveFn],
@@ -1377,6 +1380,23 @@ function CabinetPage() {
     }
   };
 
+  /** «Отключить» в «Разборе аккаунта»: тот же серверный механизм, что в «Соцсетях», затем обновляем списки аккаунтов. */
+  const disconnectAnalysisAccount = useCallback(
+    async (accountId: string): Promise<{ ok: boolean }> => {
+      try {
+        const res = await stopSocial({ data: { platform: "instagram", accountId } });
+        if (!res.ok) return { ok: false };
+        const links = await readSocialLinks();
+        setInstagram(links.instagram);
+        setTiktok(links.tiktok);
+        setSocialAccounts(links.accounts ?? []);
+        return { ok: true };
+      } catch {
+        return { ok: false };
+      }
+    },
+    [stopSocial, readSocialLinks],
+  );
   /** «Отключить» один из нескольких аккаунтов Instagram или TikTok. */
   const disconnectAccount = async (platform: MultiAccountPlatform, accountId: string) => {
     setAccountBusy(accountId);
@@ -4090,6 +4110,7 @@ function CabinetPage() {
                         <Suspense fallback={<SectionLoading />}><AccountAnalysis
                           load={loadAnalysis}
                           start={runAnalysis}
+                          disconnect={disconnectAnalysisAccount}
                           save={saveAnalysis}
                           connect={connectAnalysis}
                           onOpenKeys={() => {
