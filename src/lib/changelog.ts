@@ -17,23 +17,39 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.643",
+    date: "2026-12-25",
+    bullets: {
+      ru: [
+        "Из своего ассистента можно генерировать картинки и видео, включая Happy One: выбери вариант генерации, формат и длительность, кредиты списываются как в «Моём контенте», а статус проверяется отдельно",
+        "Из своего ассистента можно поставить готовую карусель в медиаплан на нужный Instagram-аккаунт, дату, время и с описанием",
+        "Инструкция подключения ассистента стала пошаговой: создай новый плагин, вставь адрес https://xreels.one/mcp и нажми «Подключиться», ключ не нужен",
+      ],
+      en: [
+        "Generate images and videos, including Happy One, from your assistant: pick a generation option, format and duration, credits are charged as in My content, and status is checked separately",
+        "Put a finished carousel into the media plan from your assistant for the Instagram account, date, time and caption you choose",
+        "The assistant connection guide is now step by step: create a new plugin, paste https://xreels.one/mcp and click Connect, no key needed",
+      ],
+    },
+  },
+  {
     version: "1.642",
     date: "2026-12-25",
     bullets: {
-      ru: ["В медиаплан можно загрузить готовый MP4, добавить описание и выбрать день, время и соцсети. Звук и видео сохраняются."],
-      en: ["Upload a finished MP4 in the media plan, add a caption and choose a slot and social networks. Original audio and video are preserved."],
+      ru: [
+        "В медиаплан можно загрузить готовый MP4, добавить описание и выбрать день, время и соцсети. Звук и видео сохраняются.",
+      ],
+      en: [
+        "Upload a finished MP4 in the media plan, add a caption and choose a slot and social networks. Original audio and video are preserved.",
+      ],
     },
   },
   {
     version: "1.641",
     date: "2026-12-24",
     bullets: {
-      ru: [
-        "Модуль автопостинга: понятные подписи без лишних названий",
-      ],
-      en: [
-        "Autoposting module: clearer labels without unnecessary names",
-      ],
+      ru: ["Модуль автопостинга: понятные подписи без лишних названий"],
+      en: ["Autoposting module: clearer labels without unnecessary names"],
     },
   },
   {
@@ -274,16 +290,24 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.624",
     date: "2026-12-23",
     bullets: {
-      ru: ["В мастере «Видео с подложкой» OKI теперь пишет для сценария свежий текст под твою тему, а не один и тот же шаблон"],
-      en: ["In the Backing video wizard OKI now writes a fresh scenario text for your topic instead of the same template"],
+      ru: [
+        "В мастере «Видео с подложкой» OKI теперь пишет для сценария свежий текст под твою тему, а не один и тот же шаблон",
+      ],
+      en: [
+        "In the Backing video wizard OKI now writes a fresh scenario text for your topic instead of the same template",
+      ],
     },
   },
   {
     version: "1.623",
     date: "2026-12-23",
     bullets: {
-      ru: ["Мастер «Видео с подложкой» теперь полностью на английском, если кабинет открыт на английском, и тексты для роликов OKI пишет тоже на нём"],
-      en: ["The Backing video wizard is now fully in English when your cabinet is in English, and OKI writes the reel texts in English too"],
+      ru: [
+        "Мастер «Видео с подложкой» теперь полностью на английском, если кабинет открыт на английском, и тексты для роликов OKI пишет тоже на нём",
+      ],
+      en: [
+        "The Backing video wizard is now fully in English when your cabinet is in English, and OKI writes the reel texts in English too",
+      ],
     },
   },
   {
@@ -356,7 +380,9 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.616",
     date: "2026-12-23",
     bullets: {
-      ru: ["Кнопка «?» рядом с «Новый чат» теперь той же высоты и стоит ровно на одной линии с ней"],
+      ru: [
+        "Кнопка «?» рядом с «Новый чат» теперь той же высоты и стоит ровно на одной линии с ней",
+      ],
       en: ["The «?» button next to «New chat» now matches its height and is aligned with it"],
     },
   },
@@ -365,7 +391,9 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-23",
     bullets: {
       ru: ["Заголовки разделов в одном стиле, кнопка автопилота рядом с заголовком «Медиаплана»"],
-      en: ["Section headers share one style, the autopilot button sits next to the «Mediaplan» title"],
+      en: [
+        "Section headers share one style, the autopilot button sits next to the «Mediaplan» title",
+      ],
     },
   },
   {
@@ -396,24 +424,42 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.612",
     date: "2026-12-23",
     bullets: {
-      ru: ["Видео с подложкой: при обрыве связи «Создать видео» повторяет запрос сам и пишет понятную причину", "Хук в сценарном комплекте совпадает с первой плашкой текста на видео", "Пока OKI пишет текст, в карточке видно «Пишу текст...», а описание берёт тему из твоей ниши"],
-      en: ["Video with backing: on a connection drop «Create video» retries by itself and shows a clear reason", "The scenario hook now matches the first on-screen text block", "While OKI writes, the card shows «Writing...», and the caption uses your niche as the topic"],
+      ru: [
+        "Видео с подложкой: при обрыве связи «Создать видео» повторяет запрос сам и пишет понятную причину",
+        "Хук в сценарном комплекте совпадает с первой плашкой текста на видео",
+        "Пока OKI пишет текст, в карточке видно «Пишу текст...», а описание берёт тему из твоей ниши",
+      ],
+      en: [
+        "Video with backing: on a connection drop «Create video» retries by itself and shows a clear reason",
+        "The scenario hook now matches the first on-screen text block",
+        "While OKI writes, the card shows «Writing...», and the caption uses your niche as the topic",
+      ],
     },
   },
   {
     version: "1.611",
     date: "2026-12-23",
     bullets: {
-      ru: ["В чате OKI после готового ролика плашка «В медиаплане» теперь стоит выше кнопки «Создать следующие ролики» и отмечена зелёной точкой"],
-      en: ["In OKI chat the «In media plan» badge now sits above «Create next reels» and has a green dot"],
+      ru: [
+        "В чате OKI после готового ролика плашка «В медиаплане» теперь стоит выше кнопки «Создать следующие ролики» и отмечена зелёной точкой",
+      ],
+      en: [
+        "In OKI chat the «In media plan» badge now sits above «Create next reels» and has a green dot",
+      ],
     },
   },
   {
     version: "1.610",
     date: "2026-12-23",
     bullets: {
-      ru: ["OKI больше не предлагает бесплатные ролики тем, у кого есть подписка", "В демо OKI честно говорит, что у тебя 100 кредитов на что угодно"],
-      en: ["OKI no longer offers free videos to subscribers", "In demo OKI now says you have 100 credits to spend on anything"],
+      ru: [
+        "OKI больше не предлагает бесплатные ролики тем, у кого есть подписка",
+        "В демо OKI честно говорит, что у тебя 100 кредитов на что угодно",
+      ],
+      en: [
+        "OKI no longer offers free videos to subscribers",
+        "In demo OKI now says you have 100 credits to spend on anything",
+      ],
     },
   },
   {
@@ -434,8 +480,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.608",
     date: "2026-12-23",
     bullets: {
-      ru: ["Кредиты за ответы OKI, Яппинг и генерации теперь списываются у всех аккаунтов одинаково, без исключений"],
-      en: ["Credits for OKI replies, Yapping and generations are now charged equally for every account"],
+      ru: [
+        "Кредиты за ответы OKI, Яппинг и генерации теперь списываются у всех аккаунтов одинаково, без исключений",
+      ],
+      en: [
+        "Credits for OKI replies, Yapping and generations are now charged equally for every account",
+      ],
     },
   },
   {
@@ -486,8 +536,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.603",
     date: "2026-12-23",
     bullets: {
-      ru: ["С активной подпиской подложки загружаются без демо-лимита 5 - и в «Мой контент → Подложки», и в чате OKI на шаге загрузки"],
-      en: ["With an active subscription, backings upload without the demo limit of 5 - both in My content and in OKI chat"],
+      ru: [
+        "С активной подпиской подложки загружаются без демо-лимита 5 - и в «Мой контент → Подложки», и в чате OKI на шаге загрузки",
+      ],
+      en: [
+        "With an active subscription, backings upload without the demo limit of 5 - both in My content and in OKI chat",
+      ],
     },
   },
   {
@@ -684,12 +738,8 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.589",
     date: "2026-12-20",
     bullets: {
-      ru: [
-        "«База знаний о тебе» открывается сразу, без старого экрана «Разобрать аккаунт»",
-      ],
-      en: [
-        "Knowledge base about you opens directly, without the old Audit Account screen",
-      ],
+      ru: ["«База знаний о тебе» открывается сразу, без старого экрана «Разобрать аккаунт»"],
+      en: ["Knowledge base about you opens directly, without the old Audit Account screen"],
     },
   },
   {
@@ -798,12 +848,8 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.581",
     date: "2026-12-20",
     bullets: {
-      ru: [
-        "Превью записи Яппинга в «Моём контенте» появляется сразу после сохранения",
-      ],
-      en: [
-        "A Yapping recording preview in My Content appears right after saving",
-      ],
+      ru: ["Превью записи Яппинга в «Моём контенте» появляется сразу после сохранения"],
+      en: ["A Yapping recording preview in My Content appears right after saving"],
     },
   },
   {
@@ -914,9 +960,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.573",
     date: "2026-12-19",
     bullets: {
-      ru: [
-        "Автоматическое открытие доступа после оплаты подписок «Базовый» и «Полный доступ»",
-      ],
+      ru: ["Автоматическое открытие доступа после оплаты подписок «Базовый» и «Полный доступ»"],
       en: [
         "Access now opens automatically after you pay for the Basic or Full access subscription",
       ],
@@ -1106,8 +1150,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.559",
     date: "2026-12-19",
     bullets: {
-      ru: ["Контент-завод: шаблоны в витринах сами плавно листаются туда-обратно, при наведении лента останавливается и запускается превью ролика"],
-      en: ["Content factory: template rows now scroll smoothly back and forth on their own, hover stops the row and plays the video preview"],
+      ru: [
+        "Контент-завод: шаблоны в витринах сами плавно листаются туда-обратно, при наведении лента останавливается и запускается превью ролика",
+      ],
+      en: [
+        "Content factory: template rows now scroll smoothly back and forth on their own, hover stops the row and plays the video preview",
+      ],
     },
   },
   {
@@ -1128,23 +1176,33 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.557",
     date: "2026-12-19",
     bullets: {
-      ru: ["Контент-завод: превью видео и шаблонов теперь загружаются в разы быстрее - лёгкие WebP-постеры, сжатые превью, скелетоны загрузки, ленивая подгрузка и кэширование"],
-      en: ["Content factory: video and template previews now load much faster - lightweight WebP posters, compressed previews, loading skeletons, lazy loading and browser caching"],
+      ru: [
+        "Контент-завод: превью видео и шаблонов теперь загружаются в разы быстрее - лёгкие WebP-постеры, сжатые превью, скелетоны загрузки, ленивая подгрузка и кэширование",
+      ],
+      en: [
+        "Content factory: video and template previews now load much faster - lightweight WebP posters, compressed previews, loading skeletons, lazy loading and browser caching",
+      ],
     },
   },
   {
     version: "1.556",
     date: "2026-12-19",
     bullets: {
-      ru: ["Яппинг: кнопка «Сценарий на день» - 3-5 роликов с темами, хуками и таймингом, правка карточек и отправка в суфлёр"],
-      en: ["Yapping: the Daily scripts button - 3-5 reels with topics, hooks and timing, editable cards and one tap to the teleprompter"],
+      ru: [
+        "Яппинг: кнопка «Сценарий на день» - 3-5 роликов с темами, хуками и таймингом, правка карточек и отправка в суфлёр",
+      ],
+      en: [
+        "Yapping: the Daily scripts button - 3-5 reels with topics, hooks and timing, editable cards and one tap to the teleprompter",
+      ],
     },
   },
   {
     version: "1.555",
     date: "2026-12-19",
     bullets: {
-      ru: ["Чат поддержки теперь открывается сразу - без перезагрузки страницы после обновлений кабинета"],
+      ru: [
+        "Чат поддержки теперь открывается сразу - без перезагрузки страницы после обновлений кабинета",
+      ],
       en: ["Support chat now opens right away - without reloading the page after cabinet updates"],
     },
   },
@@ -1152,8 +1210,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.554",
     date: "2026-12-19",
     bullets: {
-      ru: ["Контент-завод: карточки «Картинки», «Видео с нейросетями» и «Карусели» теперь сразу открывают раздел по клику"],
-      en: ["Content factory: the Images, AI video and Carousels cards now open the section right away"],
+      ru: [
+        "Контент-завод: карточки «Картинки», «Видео с нейросетями» и «Карусели» теперь сразу открывают раздел по клику",
+      ],
+      en: [
+        "Content factory: the Images, AI video and Carousels cards now open the section right away",
+      ],
     },
   },
   {
@@ -1188,8 +1250,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.550",
     date: "2026-12-19",
     bullets: {
-      ru: ["В разделе «Карусели» появились 6 минималистичных фото-стилей с живыми превью 4:5 - Кинокадр, Белая галерея, Тёмное стекло, Две половины, Карточка с воздухом и Обложка 2026"],
-      en: ["Added 6 minimalist photo carousel styles with live 4:5 previews - Cinema Frame, Clean Frame, Dark Glass, Split Story, Polaroid Minimal, and Magazine Cover"],
+      ru: [
+        "В разделе «Карусели» появились 6 минималистичных фото-стилей с живыми превью 4:5 - Кинокадр, Белая галерея, Тёмное стекло, Две половины, Карточка с воздухом и Обложка 2026",
+      ],
+      en: [
+        "Added 6 minimalist photo carousel styles with live 4:5 previews - Cinema Frame, Clean Frame, Dark Glass, Split Story, Polaroid Minimal, and Magazine Cover",
+      ],
     },
   },
   {
@@ -1223,7 +1289,9 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-19",
     bullets: {
       ru: ["Чат поддержки теперь в фирменных цветах xReels - тёмный фон, белый и серый текст"],
-      en: ["The support chat now uses the xReels brand colors - dark background, white and gray text"],
+      en: [
+        "The support chat now uses the xReels brand colors - dark background, white and gray text",
+      ],
     },
   },
   {
@@ -1272,16 +1340,24 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.543",
     date: "2026-12-19",
     bullets: {
-      ru: ["В Яппинге текст в суфлёре больше не меняет размер во время чтения - выбранный размер остаётся постоянным"],
-      en: ["In Yapping the teleprompter text no longer changes size while you read - the chosen size stays fixed"],
+      ru: [
+        "В Яппинге текст в суфлёре больше не меняет размер во время чтения - выбранный размер остаётся постоянным",
+      ],
+      en: [
+        "In Yapping the teleprompter text no longer changes size while you read - the chosen size stays fixed",
+      ],
     },
   },
   {
     version: "1.542",
     date: "2026-12-19",
     bullets: {
-      ru: ["На главной странице появилась секция «Шаблоны видео» - 8 готовых вертикальных сцен, которые можно повторить в Студии"],
-      en: ["The home page now has a «Video templates» section - 8 ready vertical scenes you can recreate in Studio"],
+      ru: [
+        "На главной странице появилась секция «Шаблоны видео» - 8 готовых вертикальных сцен, которые можно повторить в Студии",
+      ],
+      en: [
+        "The home page now has a «Video templates» section - 8 ready vertical scenes you can recreate in Studio",
+      ],
     },
   },
   {
@@ -1308,16 +1384,24 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.539",
     date: "2026-12-19",
     bullets: {
-      ru: ["В «Картинках» слот «Референс» теперь по центру карточки, а поле промпта растёт по тексту - ничего не подрезается"],
-      en: ["In «Images» the «Reference» slot is now centered in the card, and the prompt field grows with the text - nothing gets cut off"],
+      ru: [
+        "В «Картинках» слот «Референс» теперь по центру карточки, а поле промпта растёт по тексту - ничего не подрезается",
+      ],
+      en: [
+        "In «Images» the «Reference» slot is now centered in the card, and the prompt field grows with the text - nothing gets cut off",
+      ],
     },
   },
   {
     version: "1.538",
     date: "2026-12-19",
     bullets: {
-      ru: ["В «Картинках» у стоимости генерации теперь единая иконка монетки - как везде в кабинете"],
-      en: ["«Images» now shows the same coin icon next to the generation cost - as everywhere else in the cabinet"],
+      ru: [
+        "В «Картинках» у стоимости генерации теперь единая иконка монетки - как везде в кабинете",
+      ],
+      en: [
+        "«Images» now shows the same coin icon next to the generation cost - as everywhere else in the cabinet",
+      ],
     },
   },
   {
@@ -1360,16 +1444,24 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.534",
     date: "2026-12-19",
     bullets: {
-      ru: ["Обновили описания подписок «Базовый» и «Полный доступ», на «Базовом» появилась метка «Хит продаж»"],
-      en: ["Refreshed the Basic and Full Access subscription descriptions and added a Best Seller badge to Basic"],
+      ru: [
+        "Обновили описания подписок «Базовый» и «Полный доступ», на «Базовом» появилась метка «Хит продаж»",
+      ],
+      en: [
+        "Refreshed the Basic and Full Access subscription descriptions and added a Best Seller badge to Basic",
+      ],
     },
   },
   {
     version: "1.533",
     date: "2026-12-19",
     bullets: {
-      ru: ["Раздел разбора аккаунта до прохождения называется «Разобрать аккаунт», а после - «Моя память»"],
-      en: ["The account audit section is called «Audit Account» before the audit and «My Memory» after it"],
+      ru: [
+        "Раздел разбора аккаунта до прохождения называется «Разобрать аккаунт», а после - «Моя память»",
+      ],
+      en: [
+        "The account audit section is called «Audit Account» before the audit and «My Memory» after it",
+      ],
     },
   },
   {
@@ -1377,14 +1469,18 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-19",
     bullets: {
       ru: ["Подсказки в видео-студии теперь подставляют промпт в поле ввода без автоотправки"],
-      en: ["Video studio suggestions now fill the prompt into the input without sending it automatically"],
+      en: [
+        "Video studio suggestions now fill the prompt into the input without sending it automatically",
+      ],
     },
   },
   {
     version: "1.531",
     date: "2026-12-19",
     bullets: {
-      ru: ["Добавил 10 новых видео-шаблонов с мужчинами и машинами и 8 трендовых шаблонов 2026 для картинок"],
+      ru: [
+        "Добавил 10 новых видео-шаблонов с мужчинами и машинами и 8 трендовых шаблонов 2026 для картинок",
+      ],
       en: ["Added 10 new video templates with men and cars and 8 trending 2026 image templates"],
     },
   },
@@ -1392,16 +1488,26 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.530",
     date: "2026-12-19",
     bullets: {
-      ru: ["Обновил галерею видео-шаблонов: 8 популярных вертикальных сцен 9:16, отсортированных по рейтингу - самые залетающие сверху"],
-      en: ["Refreshed the video template gallery: 8 popular vertical 9:16 scenes sorted by rating - the hottest ones on top"],
+      ru: [
+        "Обновил галерею видео-шаблонов: 8 популярных вертикальных сцен 9:16, отсортированных по рейтингу - самые залетающие сверху",
+      ],
+      en: [
+        "Refreshed the video template gallery: 8 popular vertical 9:16 scenes sorted by rating - the hottest ones on top",
+      ],
     },
   },
   {
     version: "1.529",
     date: "2026-12-19",
     bullets: {
-      ru: ["Ускорил разбор аккаунта и убрал лишние технические подписи из интерфейса", "Чаты из «Видео с нейросетями» теперь сохраняются в общем списке «Твои чаты» - можно вернуться и продолжить любой диалог"],
-      en: ["Sped up the account audit and removed extra technical labels from the interface", "Chats from «Neural videos» are now saved in your chats list - come back and continue any conversation"],
+      ru: [
+        "Ускорил разбор аккаунта и убрал лишние технические подписи из интерфейса",
+        "Чаты из «Видео с нейросетями» теперь сохраняются в общем списке «Твои чаты» - можно вернуться и продолжить любой диалог",
+      ],
+      en: [
+        "Sped up the account audit and removed extra technical labels from the interface",
+        "Chats from «Neural videos» are now saved in your chats list - come back and continue any conversation",
+      ],
     },
   },
   {
@@ -1436,7 +1542,9 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.526",
     date: "2026-12-19",
     bullets: {
-      ru: ["Исправил вёрстку карточек в разделе «Модули» - названия и описания теперь видны полностью"],
+      ru: [
+        "Исправил вёрстку карточек в разделе «Модули» - названия и описания теперь видны полностью",
+      ],
       en: ["Fixed card layout in «Modules» - names and descriptions are now fully visible"],
     },
   },
@@ -1544,27 +1652,45 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.518",
     date: "2026-12-19",
     bullets: {
-      ru: ["Обновили текстовый чат OKI - ответы на простые и сложные вопросы теперь подбираются быстрее и точнее."],
-      en: ["Updated OKI text chat - simple and complex questions are now routed for faster, sharper replies."],
+      ru: [
+        "Обновили текстовый чат OKI - ответы на простые и сложные вопросы теперь подбираются быстрее и точнее.",
+      ],
+      en: [
+        "Updated OKI text chat - simple and complex questions are now routed for faster, sharper replies.",
+      ],
     },
   },
-  {version:"1.517",date:"2026-12-18",bullets:{
-    ru:["В разделе «Подписка» выбери тариф и проверь условия. Доступ подключаем вручную после проверки оплаты."],
-    en:["Review plan details in Subscription. Access is activated manually after payment verification."],
-  }},
+  {
+    version: "1.517",
+    date: "2026-12-18",
+    bullets: {
+      ru: [
+        "В разделе «Подписка» выбери тариф и проверь условия. Доступ подключаем вручную после проверки оплаты.",
+      ],
+      en: [
+        "Review plan details in Subscription. Access is activated manually after payment verification.",
+      ],
+    },
+  },
   {
     version: "1.516",
     date: "2026-12-18",
     bullets: {
-      ru: ["В кабинете показана подписка «Базовый» за 1 690 ₽: подложки и Яппинг. «Полный доступ» за 4 990 ₽ закрыт. Продажи «Базового» пока не открыты."],
-      en: ["The cabinet now shows the Basic plan with backing videos and Yapping. Full Access stays locked and Basic checkout is not yet open."],
+      ru: [
+        "В кабинете показана подписка «Базовый» за 1 690 ₽: подложки и Яппинг. «Полный доступ» за 4 990 ₽ закрыт. Продажи «Базового» пока не открыты.",
+      ],
+      en: [
+        "The cabinet now shows the Basic plan with backing videos and Yapping. Full Access stays locked and Basic checkout is not yet open.",
+      ],
     },
   },
   {
     version: "1.515",
     date: "2026-12-18",
     bullets: {
-      ru: ["Кнопка в новом письме открывает вход на xreels.one. Подтверди вход на странице или введи код вручную."],
+      ru: [
+        "Кнопка в новом письме открывает вход на xreels.one. Подтверди вход на странице или введи код вручную.",
+      ],
       en: ["New sign-in emails open xreels.one. Confirm on the page or enter the code manually."],
     },
   },
@@ -1572,15 +1698,21 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.514",
     date: "2026-12-17",
     bullets: {
-      ru: ["В мобильном мастере подложек главная кнопка остаётся над нижним меню. Кадры подложек видны без нажатия Play."],
-      en: ["The main action stays above the bottom menu on mobile. Backing video thumbnails show a frame without pressing Play."],
+      ru: [
+        "В мобильном мастере подложек главная кнопка остаётся над нижним меню. Кадры подложек видны без нажатия Play.",
+      ],
+      en: [
+        "The main action stays above the bottom menu on mobile. Backing video thumbnails show a frame without pressing Play.",
+      ],
     },
   },
   {
     version: "1.513",
     date: "2026-12-17",
     bullets: {
-      ru: ["Если запрос кода входа не отвечает, форма подсказывает, что делать дальше, вместо бесконечного ожидания."],
+      ru: [
+        "Если запрос кода входа не отвечает, форма подсказывает, что делать дальше, вместо бесконечного ожидания.",
+      ],
       en: ["If the sign-in code request stalls, the form now tells you what to do next."],
     },
   },
@@ -1588,24 +1720,36 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.512",
     date: "2026-12-17",
     bullets: {
-      ru: ["Продукты полного тарифа закрыты для базовой подписки, в том числе при открытии по старой ссылке."],
-      en: ["Full-plan tools stay locked on the basic plan, including when opened through an old link."],
+      ru: [
+        "Продукты полного тарифа закрыты для базовой подписки, в том числе при открытии по старой ссылке.",
+      ],
+      en: [
+        "Full-plan tools stay locked on the basic plan, including when opened through an old link.",
+      ],
     },
   },
   {
     version: "1.511",
     date: "2026-12-17",
     bullets: {
-      ru: ["В карточке подписки «Подложки» теперь указан Яппинг: сценарий, телесуфлёр и запись видео. Подключение новой подписки пока закрыто."],
-      en: ["The Backing Videos plan now lists Yapping: a script, teleprompter and video recording. The new subscription is not open for purchase yet."],
+      ru: [
+        "В карточке подписки «Подложки» теперь указан Яппинг: сценарий, телесуфлёр и запись видео. Подключение новой подписки пока закрыто.",
+      ],
+      en: [
+        "The Backing Videos plan now lists Yapping: a script, teleprompter and video recording. The new subscription is not open for purchase yet.",
+      ],
     },
   },
   {
     version: "1.510",
     date: "2026-12-17",
     bullets: {
-      ru: ["В «Моём контенте» полный кадр видео виден в карточке и при выборе ролика, без запуска."],
-      en: ["In My Content, see an uncropped video preview in the card and details without pressing Play."],
+      ru: [
+        "В «Моём контенте» полный кадр видео виден в карточке и при выборе ролика, без запуска.",
+      ],
+      en: [
+        "In My Content, see an uncropped video preview in the card and details without pressing Play.",
+      ],
     },
   },
   {
@@ -1636,8 +1780,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.505",
     date: "2026-12-17",
     bullets: {
-      ru: ["В «Подложке»: выбери видео, проверь текст, затем отредактируй описание и призыв перед сборкой."],
-      en: ["In Backing Video, choose a clip, review the text, then edit the caption and call to action before rendering."],
+      ru: [
+        "В «Подложке»: выбери видео, проверь текст, затем отредактируй описание и призыв перед сборкой.",
+      ],
+      en: [
+        "In Backing Video, choose a clip, review the text, then edit the caption and call to action before rendering.",
+      ],
     },
   },
   {
@@ -1714,8 +1862,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.496",
     date: "2026-12-16",
     bullets: {
-      ru: ["На телефоне «Мой контент», OKI и «Производство» доступны в нижнем меню. Кнопка OKI возвращает в текущий чат."],
-      en: ["On mobile, My content, OKI and Production are now in the bottom bar. The OKI button returns you to your current chat."],
+      ru: [
+        "На телефоне «Мой контент», OKI и «Производство» доступны в нижнем меню. Кнопка OKI возвращает в текущий чат.",
+      ],
+      en: [
+        "On mobile, My content, OKI and Production are now in the bottom bar. The OKI button returns you to your current chat.",
+      ],
     },
   },
   {
@@ -1768,8 +1920,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.492",
     date: "2026-12-16",
     bullets: {
-      ru: ["Если свежий разбор недоступен, OKI показывает прошлый или предлагает три черновых хука по описанию продукта."],
-      en: ["If a fresh analysis is unavailable, OKI shows the previous one or suggests three draft hooks based on your product description."],
+      ru: [
+        "Если свежий разбор недоступен, OKI показывает прошлый или предлагает три черновых хука по описанию продукта.",
+      ],
+      en: [
+        "If a fresh analysis is unavailable, OKI shows the previous one or suggests three draft hooks based on your product description.",
+      ],
     },
   },
   {
@@ -1792,7 +1948,9 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.490",
     date: "2026-12-16",
     bullets: {
-      ru: ["Главная загружается легче: демонстрационные ролики подгружаются, когда ты до них прокручиваешь."],
+      ru: [
+        "Главная загружается легче: демонстрационные ролики подгружаются, когда ты до них прокручиваешь.",
+      ],
       en: ["The home page loads less upfront: demo videos load when you scroll to them."],
     },
   },
@@ -1814,24 +1972,36 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.488",
     date: "2026-12-15",
     bullets: {
-      ru: ["В чате с OKI больше нет отдельной полосы с логотипом над перепиской: плашка OKI висит прямо над лентой, сообщений на экране помещается больше."],
-      en: ["The OKI chat no longer has a separate strip with the logo above the messages: the OKI badge floats right over the feed, so more messages fit on screen."],
+      ru: [
+        "В чате с OKI больше нет отдельной полосы с логотипом над перепиской: плашка OKI висит прямо над лентой, сообщений на экране помещается больше.",
+      ],
+      en: [
+        "The OKI chat no longer has a separate strip with the logo above the messages: the OKI badge floats right over the feed, so more messages fit on screen.",
+      ],
     },
   },
   {
     version: "1.487",
     date: "2026-12-15",
     bullets: {
-      ru: ["На главной в блоке «Видео из галереи создаются на автопилоте» картинки подложек догружаются сами, если связь оборвалась - серые карточки больше не остаются."],
-      en: ["On the home page, in the «Videos from your gallery are created on autopilot» block, clip images now load again by themselves if the connection drops - grey cards no longer stay."],
+      ru: [
+        "На главной в блоке «Видео из галереи создаются на автопилоте» картинки подложек догружаются сами, если связь оборвалась - серые карточки больше не остаются.",
+      ],
+      en: [
+        "On the home page, in the «Videos from your gallery are created on autopilot» block, clip images now load again by themselves if the connection drops - grey cards no longer stay.",
+      ],
     },
   },
   {
     version: "1.486",
     date: "2026-12-15",
     bullets: {
-      ru: ["Если сайт обновился, пока вкладка была открыта, раздел больше не падает на «Страница не загрузилась»: страница сама обновится один раз."],
-      en: ["If the site updates while your tab is open, a section no longer fails with «This page didn't load»: the page reloads once by itself."],
+      ru: [
+        "Если сайт обновился, пока вкладка была открыта, раздел больше не падает на «Страница не загрузилась»: страница сама обновится один раз.",
+      ],
+      en: [
+        "If the site updates while your tab is open, a section no longer fails with «This page didn't load»: the page reloads once by itself.",
+      ],
     },
   },
   {
@@ -1981,8 +2151,8 @@ export const CHANGELOG: ChangelogEntry[] = [
         "«Возможности xReels» теперь идут сразу под стартовым экраном нового чата: их начало видно уже на первом экране, и понятно, что страницу можно пролистать.",
       ],
       en: [
-        "OKI chat: the \"Hi! What shall we make today?\" hint no longer appears while typing or deleting text.",
-        "\"xReels features\" now come right below the new chat start screen: the top of the block is visible on the first screen, so it is clear the page can be scrolled.",
+        'OKI chat: the "Hi! What shall we make today?" hint no longer appears while typing or deleting text.',
+        '"xReels features" now come right below the new chat start screen: the top of the block is visible on the first screen, so it is clear the page can be scrolled.',
       ],
     },
   },
@@ -2032,8 +2202,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.471",
     date: "2026-12-14",
     bullets: {
-      ru: ["В «Мой контент» → «Производство» карточка «Экспертное видео» перенесена в конец списка «Что создаём?»."],
-      en: ["In «My content» → «Production», the «Expert video» card moved to the end of the «What are we creating?» list."],
+      ru: [
+        "В «Мой контент» → «Производство» карточка «Экспертное видео» перенесена в конец списка «Что создаём?».",
+      ],
+      en: [
+        "In «My content» → «Production», the «Expert video» card moved to the end of the «What are we creating?» list.",
+      ],
     },
   },
   {
@@ -2102,8 +2276,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.466",
     date: "2026-12-14",
     bullets: {
-      ru: ["Статус подписки в меню стал компактнее: «Без подписки» и «Оформить» помещаются в одну строку без обрезки."],
-      en: ["The subscription status in the menu is more compact: «No subscription» and «Subscribe» now fit on one line without truncation."],
+      ru: [
+        "Статус подписки в меню стал компактнее: «Без подписки» и «Оформить» помещаются в одну строку без обрезки.",
+      ],
+      en: [
+        "The subscription status in the menu is more compact: «No subscription» and «Subscribe» now fit on one line without truncation.",
+      ],
     },
   },
   {
@@ -2268,15 +2446,21 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.454",
     date: "2026-12-14",
     bullets: {
-      ru: ["Новый чат: первое предложение текста под логотипом OKI помещается в одну строку и на телефоне."],
-      en: ["New chat: the first sentence of the text under the OKI logo fits on one line on phones too."],
+      ru: [
+        "Новый чат: первое предложение текста под логотипом OKI помещается в одну строку и на телефоне.",
+      ],
+      en: [
+        "New chat: the first sentence of the text under the OKI logo fits on one line on phones too.",
+      ],
     },
   },
   {
     version: "1.453",
     date: "2026-12-14",
     bullets: {
-      ru: ["Новый чат: текст под логотипом OKI показан в две строки - каждое предложение на своей строке."],
+      ru: [
+        "Новый чат: текст под логотипом OKI показан в две строки - каждое предложение на своей строке.",
+      ],
       en: ["New chat: the text under the OKI logo is shown on two lines - one sentence per line."],
     },
   },
@@ -2284,8 +2468,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.452",
     date: "2026-12-13",
     bullets: {
-      ru: ["Новый чат: в тексте под логотипом OKI убрано первое предложение, осталось описание того, что можно сделать."],
-      en: ["New chat: the first sentence of the text under the OKI logo is removed; the description of what you can make stays."],
+      ru: [
+        "Новый чат: в тексте под логотипом OKI убрано первое предложение, осталось описание того, что можно сделать.",
+      ],
+      en: [
+        "New chat: the first sentence of the text under the OKI logo is removed; the description of what you can make stays.",
+      ],
     },
   },
   {
@@ -2338,16 +2526,24 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.448",
     date: "2026-12-13",
     bullets: {
-      ru: ["В истории обновлений запись про «Модули» теперь понятнее описывает подключение своих ключей для видео с аватаром и озвучки."],
-      en: ["In the update history, the «Modules» entry now describes connecting your own keys for avatar video and voiceover more clearly."],
+      ru: [
+        "В истории обновлений запись про «Модули» теперь понятнее описывает подключение своих ключей для видео с аватаром и озвучки.",
+      ],
+      en: [
+        "In the update history, the «Modules» entry now describes connecting your own keys for avatar video and voiceover more clearly.",
+      ],
     },
   },
   {
     version: "1.447",
     date: "2026-12-13",
     bullets: {
-      ru: ["«Автопилот публикации» больше не показывается в левом меню - ни на компьютере, ни в меню на телефоне."],
-      en: ["«Publishing autopilot» is no longer shown in the left menu - neither on desktop nor in the phone menu."],
+      ru: [
+        "«Автопилот публикации» больше не показывается в левом меню - ни на компьютере, ни в меню на телефоне.",
+      ],
+      en: [
+        "«Publishing autopilot» is no longer shown in the left menu - neither on desktop nor in the phone menu.",
+      ],
     },
   },
   {
@@ -2461,8 +2657,8 @@ export const CHANGELOG: ChangelogEntry[] = [
       ],
       en: [
         'My content and the Production tab always open "What are we making?" - after a finished build they used to jump straight into Video with backing.',
-        'Images open their own editor with a generation panel - images only.',
-        'The type picker and Ready content no longer show the generation panel.',
+        "Images open their own editor with a generation panel - images only.",
+        "The type picker and Ready content no longer show the generation panel.",
       ],
     },
   },
@@ -2476,9 +2672,9 @@ export const CHANGELOG: ChangelogEntry[] = [
         "«Готовый контент» - списком со статусами и фильтрами Все, Видео, Картинки, Карусели, Скрытые.",
       ],
       en: [
-        'My content: two tabs on top - Production and Ready content with a counter.',
+        "My content: two tabs on top - Production and Ready content with a counter.",
         'Production starts with "What are we making?": five types as cards with examples, the generation panel below.',
-        'Ready content is a list with statuses and filters All, Videos, Images, Carousels, Hidden.',
+        "Ready content is a list with statuses and filters All, Videos, Images, Carousels, Hidden.",
       ],
     },
   },
@@ -2492,9 +2688,9 @@ export const CHANGELOG: ChangelogEntry[] = [
         "«В тренде» - отдельный пункт меню в группе «Производство».",
       ],
       en: [
-        'My content is now the main section: all production lives in the Production tab next to All, Images, Carousels, Videos and Hidden.',
-        'The Workshop menu item is gone: old Workshop links open the Production tab.',
-        'Trending is a separate menu item in the Production group.',
+        "My content is now the main section: all production lives in the Production tab next to All, Images, Carousels, Videos and Hidden.",
+        "The Workshop menu item is gone: old Workshop links open the Production tab.",
+        "Trending is a separate menu item in the Production group.",
       ],
     },
   },
@@ -2518,32 +2714,48 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.435",
     date: "2026-12-13",
     bullets: {
-      ru: ["OKI: «Новый чат» больше не создаёт двойные чаты в списке «Твои чаты», а при смене чата в ленту не попадают сообщения прежнего."],
-      en: ["OKI: \"New chat\" no longer creates double chats in the \"Your chats\" list, and messages from the previous chat no longer leak into the feed when you switch."],
+      ru: [
+        "OKI: «Новый чат» больше не создаёт двойные чаты в списке «Твои чаты», а при смене чата в ленту не попадают сообщения прежнего.",
+      ],
+      en: [
+        'OKI: "New chat" no longer creates double chats in the "Your chats" list, and messages from the previous chat no longer leak into the feed when you switch.',
+      ],
     },
   },
   {
     version: "1.434",
     date: "2026-12-13",
     bullets: {
-      ru: ["Мой контент: убраны плашки «Тут пока пусто...» и «Пока нет подтверждённых роликов...» с кнопкой «Собрать ролики»."],
-      en: ["My content: removed the «Nothing here yet...» and «No approved reels yet...» cards with the «Make reels» button."],
+      ru: [
+        "Мой контент: убраны плашки «Тут пока пусто...» и «Пока нет подтверждённых роликов...» с кнопкой «Собрать ролики».",
+      ],
+      en: [
+        "My content: removed the «Nothing here yet...» and «No approved reels yet...» cards with the «Make reels» button.",
+      ],
     },
   },
   {
     version: "1.433",
     date: "2026-12-13",
     bullets: {
-      ru: ["Лицо OKI пульсирует в такт голосу: когда OKI говорит, лицо мягко дышит, а пока думает или слушает тебя - три точки подпрыгивают. На главной вместо картинки - живое лицо OKI."],
-      en: ["The OKI face now pulses with the voice: it gently breathes while OKI speaks, and the three dots bounce while OKI thinks or listens to you. The home page shows the living OKI face instead of a picture."],
+      ru: [
+        "Лицо OKI пульсирует в такт голосу: когда OKI говорит, лицо мягко дышит, а пока думает или слушает тебя - три точки подпрыгивают. На главной вместо картинки - живое лицо OKI.",
+      ],
+      en: [
+        "The OKI face now pulses with the voice: it gently breathes while OKI speaks, and the three dots bounce while OKI thinks or listens to you. The home page shows the living OKI face instead of a picture.",
+      ],
     },
   },
   {
     version: "1.432",
     date: "2026-12-13",
     bullets: {
-      ru: ["Обновили оферту и политику конфиденциальности: везде указан адрес xreels.fun, добавлены разделы про акцепт, возвраты, форс-мажор, претензии и споры, согласие на обработку данных и твои права."],
-      en: ["We updated the terms of service and the privacy policy: the xreels.fun address everywhere, new sections on acceptance, refunds, force majeure, claims and disputes, consent to data processing and your rights."],
+      ru: [
+        "Обновили оферту и политику конфиденциальности: везде указан адрес xreels.fun, добавлены разделы про акцепт, возвраты, форс-мажор, претензии и споры, согласие на обработку данных и твои права.",
+      ],
+      en: [
+        "We updated the terms of service and the privacy policy: the xreels.fun address everywhere, new sections on acceptance, refunds, force majeure, claims and disputes, consent to data processing and your rights.",
+      ],
     },
   },
   {
@@ -2558,48 +2770,72 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.430",
     date: "2026-12-13",
     bullets: {
-      ru: ["OKI без подписки показывает понятную подсказку «Чтобы OKI отвечал, оформи подписку» и кнопку «Оформить подписку»."],
-      en: ["Without a subscription OKI shows a clear hint «To get OKI replies, get a subscription» and a «Get a subscription» button."],
+      ru: [
+        "OKI без подписки показывает понятную подсказку «Чтобы OKI отвечал, оформи подписку» и кнопку «Оформить подписку».",
+      ],
+      en: [
+        "Without a subscription OKI shows a clear hint «To get OKI replies, get a subscription» and a «Get a subscription» button.",
+      ],
     },
   },
   {
     version: "1.429",
     date: "2026-12-13",
     bullets: {
-      ru: ["Кодовые слова: конструктор открывается после подключения Instagram или Facebook, кнопки аккаунтов больше не вылезают за карточку."],
-      en: ["Code words: the builder opens once you connect Instagram or Facebook, and the account buttons no longer overflow the card."],
+      ru: [
+        "Кодовые слова: конструктор открывается после подключения Instagram или Facebook, кнопки аккаунтов больше не вылезают за карточку.",
+      ],
+      en: [
+        "Code words: the builder opens once you connect Instagram or Facebook, and the account buttons no longer overflow the card.",
+      ],
     },
   },
   {
     version: "1.428",
     date: "2026-12-13",
     bullets: {
-      ru: ["OKI: несколько чатов. В боковом меню появился список «Твои чаты», а «Новый чат» начинает новый диалог - прежняя переписка сохраняется."],
-      en: ["OKI: multiple chats. The sidebar now has a «Your chats» list, and «New chat» starts a new conversation - your earlier chats are kept."],
+      ru: [
+        "OKI: несколько чатов. В боковом меню появился список «Твои чаты», а «Новый чат» начинает новый диалог - прежняя переписка сохраняется.",
+      ],
+      en: [
+        "OKI: multiple chats. The sidebar now has a «Your chats» list, and «New chat» starts a new conversation - your earlier chats are kept.",
+      ],
     },
   },
   {
     version: "1.427",
     date: "2026-12-12",
     bullets: {
-      ru: ["Главная страница не прыгает при прокрутке: шрифт грузится заранее и не подменяется на ходу, блок сборки и блок про OKI рисуются плавно, видео играют только когда до них доехал экран."],
-      en: ["The home page no longer jumps while you scroll: the font loads up front and is not swapped mid-scroll, the assembly and OKI blocks render smoothly, and videos play only when they come near the screen."],
+      ru: [
+        "Главная страница не прыгает при прокрутке: шрифт грузится заранее и не подменяется на ходу, блок сборки и блок про OKI рисуются плавно, видео играют только когда до них доехал экран.",
+      ],
+      en: [
+        "The home page no longer jumps while you scroll: the font loads up front and is not swapped mid-scroll, the assembly and OKI blocks render smoothly, and videos play only when they come near the screen.",
+      ],
     },
   },
   {
     version: "1.426",
     date: "2026-12-12",
     bullets: {
-      ru: ["MCP-подключение работает на адресе https://xreels.fun/mcp. Если подключаешь xReels через вход в своём ассистенте, действия включены сразу: можно собирать ролики без ручных настроек."],
-      en: ["The MCP connection now works at https://xreels.fun/mcp. When you connect xReels by signing in from your assistant, actions are on right away, so you can build reels with no manual setup."],
+      ru: [
+        "MCP-подключение работает на адресе https://xreels.fun/mcp. Если подключаешь xReels через вход в своём ассистенте, действия включены сразу: можно собирать ролики без ручных настроек.",
+      ],
+      en: [
+        "The MCP connection now works at https://xreels.fun/mcp. When you connect xReels by signing in from your assistant, actions are on right away, so you can build reels with no manual setup.",
+      ],
     },
   },
   {
     version: "1.425",
     date: "2026-12-12",
     bullets: {
-      ru: ["Черновики: если «Подтвердить и собрать» не сработало, причина теперь видна на карточке и в панели черновиков. Если на одну подложку уже был ролик, остальные черновики всё равно уйдут в сборку."],
-      en: ["Drafts: if «Approve and build» doesn't go through, the reason now shows on the card and in the drafts panel. If a backing already has a reel, the other drafts are still sent to build."],
+      ru: [
+        "Черновики: если «Подтвердить и собрать» не сработало, причина теперь видна на карточке и в панели черновиков. Если на одну подложку уже был ролик, остальные черновики всё равно уйдут в сборку.",
+      ],
+      en: [
+        "Drafts: if «Approve and build» doesn't go through, the reason now shows on the card and in the drafts panel. If a backing already has a reel, the other drafts are still sent to build.",
+      ],
     },
   },
   {
@@ -2607,103 +2843,153 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-12",
     bullets: {
       ru: ["OKI: в Chrome голосовой ответ снова звучит. Раньше звук мог не запускаться совсем."],
-      en: ["OKI: the voice reply plays again in Chrome. Previously the sound could fail to start at all."],
+      en: [
+        "OKI: the voice reply plays again in Chrome. Previously the sound could fail to start at all.",
+      ],
     },
   },
   {
     version: "1.423",
     date: "2026-12-12",
     bullets: {
-      ru: ["OKI: голосовой ответ меньше зависает в Safari. Озвучка стартует сразу, а если звук не пошёл, появляется кнопка «Прослушать». Запись отправляется быстрее и сама повторяется, если сеть подвисла."],
-      en: ["OKI: the voice reply hangs less in Safari. Speech starts right away, and if the sound doesn't start, a «Listen» button appears. Your recording uploads faster and retries by itself if the network stalls."],
+      ru: [
+        "OKI: голосовой ответ меньше зависает в Safari. Озвучка стартует сразу, а если звук не пошёл, появляется кнопка «Прослушать». Запись отправляется быстрее и сама повторяется, если сеть подвисла.",
+      ],
+      en: [
+        "OKI: the voice reply hangs less in Safari. Speech starts right away, and if the sound doesn't start, a «Listen» button appears. Your recording uploads faster and retries by itself if the network stalls.",
+      ],
     },
   },
   {
     version: "1.422",
     date: "2026-12-12",
     bullets: {
-      ru: ["OKI: голосовой разговор быстрее понимает, что ты договорил, в том числе при тихом микрофоне в Safari. Ответ больше не задерживается из-за долгой записи."],
-      en: ["OKI: voice talk detects the end of your phrase faster, including with a quiet microphone in Safari. The reply is no longer delayed by a long recording."],
+      ru: [
+        "OKI: голосовой разговор быстрее понимает, что ты договорил, в том числе при тихом микрофоне в Safari. Ответ больше не задерживается из-за долгой записи.",
+      ],
+      en: [
+        "OKI: voice talk detects the end of your phrase faster, including with a quiet microphone in Safari. The reply is no longer delayed by a long recording.",
+      ],
     },
   },
   {
     version: "1.421",
     date: "2026-12-12",
     bullets: {
-      ru: ["OKI: голосовой разговор надёжнее слышит тебя в Safari и на iPhone. Если речь не слышна 5 секунд, OKI подсказывает проверить микрофон, а распознавание ждёт дольше и один раз повторяет запрос."],
-      en: ["OKI: voice talk hears you more reliably in Safari and on iPhone. If no speech is heard for 5 seconds, OKI suggests checking the microphone, and recognition waits longer and retries once."],
+      ru: [
+        "OKI: голосовой разговор надёжнее слышит тебя в Safari и на iPhone. Если речь не слышна 5 секунд, OKI подсказывает проверить микрофон, а распознавание ждёт дольше и один раз повторяет запрос.",
+      ],
+      en: [
+        "OKI: voice talk hears you more reliably in Safari and on iPhone. If no speech is heard for 5 seconds, OKI suggests checking the microphone, and recognition waits longer and retries once.",
+      ],
     },
   },
   {
     version: "1.420",
     date: "2026-12-12",
     bullets: {
-      ru: ["OKI: если голос не распознался или сервер не ответил, в разговоре теперь видно «Голос временно недоступен», а не тишина."],
-      en: ["OKI: if speech wasn't recognised or the server didn't answer, the talk now shows «Voice is temporarily unavailable» instead of silence."],
+      ru: [
+        "OKI: если голос не распознался или сервер не ответил, в разговоре теперь видно «Голос временно недоступен», а не тишина.",
+      ],
+      en: [
+        "OKI: if speech wasn't recognised or the server didn't answer, the talk now shows «Voice is temporarily unavailable» instead of silence.",
+      ],
     },
   },
   {
     version: "1.419",
     date: "2026-12-12",
     bullets: {
-      ru: ["OKI: живой разговор стабильнее запускается в Safari и на iPhone. Если голос временно недоступен, OKI честно об этом пишет, а пока готовит ответ - показывает «Обрабатываю…»."],
-      en: ["OKI: live talk starts more reliably in Safari and on iPhone. If the voice is temporarily unavailable, OKI says so, and shows «Processing…» while it prepares a reply."],
+      ru: [
+        "OKI: живой разговор стабильнее запускается в Safari и на iPhone. Если голос временно недоступен, OKI честно об этом пишет, а пока готовит ответ - показывает «Обрабатываю…».",
+      ],
+      en: [
+        "OKI: live talk starts more reliably in Safari and on iPhone. If the voice is temporarily unavailable, OKI says so, and shows «Processing…» while it prepares a reply.",
+      ],
     },
   },
   {
     version: "1.418",
     date: "2026-12-12",
     bullets: {
-      ru: ["OKI: «Живой разговор» на подписке - говоришь, и OKI отвечает сразу голосом, его можно перебить. Включается в настройках разговора."],
-      en: ["OKI: «Live talk» on the subscription - speak and OKI answers right away by voice, and you can interrupt. Turn it on in the talk settings."],
+      ru: [
+        "OKI: «Живой разговор» на подписке - говоришь, и OKI отвечает сразу голосом, его можно перебить. Включается в настройках разговора.",
+      ],
+      en: [
+        "OKI: «Live talk» on the subscription - speak and OKI answers right away by voice, and you can interrupt. Turn it on in the talk settings.",
+      ],
     },
   },
   {
     version: "1.417",
     date: "2026-12-12",
     bullets: {
-      ru: ["Голос OKI: новый мужской голос по умолчанию, чуть быстрее и живее. Если он недоступен - звучит прежний голос, озвучка не пропадает."],
-      en: ["OKI voice: a new default male voice, a bit faster and livelier. If it is unavailable, the previous voice plays, so voicing never drops."],
+      ru: [
+        "Голос OKI: новый мужской голос по умолчанию, чуть быстрее и живее. Если он недоступен - звучит прежний голос, озвучка не пропадает.",
+      ],
+      en: [
+        "OKI voice: a new default male voice, a bit faster and livelier. If it is unavailable, the previous voice plays, so voicing never drops.",
+      ],
     },
   },
   {
     version: "1.416",
     date: "2026-12-12",
     bullets: {
-      ru: ["Голос OKI: собственный голос OKI держит связь стабильнее - сервер голоса сам сообщает сайту свой новый адрес."],
-      en: ["OKI voice: OKI's own voice stays connected more reliably - the voice server reports its new address to the site itself."],
+      ru: [
+        "Голос OKI: собственный голос OKI держит связь стабильнее - сервер голоса сам сообщает сайту свой новый адрес.",
+      ],
+      en: [
+        "OKI voice: OKI's own voice stays connected more reliably - the voice server reports its new address to the site itself.",
+      ],
     },
   },
   {
     version: "1.415",
     date: "2026-12-12",
     bullets: {
-      ru: ["Голос OKI: короткие ответы теперь можно озвучивать новым собственным голосом OKI. Если он не отвечает вовремя - звучит привычный голос, озвучка не пропадает."],
-      en: ["OKI voice: short replies can now be spoken in OKI's new own voice. If it does not answer in time, the usual voice plays, so voicing never drops."],
+      ru: [
+        "Голос OKI: короткие ответы теперь можно озвучивать новым собственным голосом OKI. Если он не отвечает вовремя - звучит привычный голос, озвучка не пропадает.",
+      ],
+      en: [
+        "OKI voice: short replies can now be spoken in OKI's new own voice. If it does not answer in time, the usual voice plays, so voicing never drops.",
+      ],
     },
   },
   {
     version: "1.414",
     date: "2026-12-11",
     bullets: {
-      ru: ["Лендинг, блок про автопилот: хуки и подложки теперь летят к машине xReels на одной линии."],
-      en: ["Landing, autopilot block: hooks and backgrounds now fly to the xReels machine along one line."],
+      ru: [
+        "Лендинг, блок про автопилот: хуки и подложки теперь летят к машине xReels на одной линии.",
+      ],
+      en: [
+        "Landing, autopilot block: hooks and backgrounds now fly to the xReels machine along one line.",
+      ],
     },
   },
   {
     version: "1.413",
     date: "2026-12-11",
     bullets: {
-      ru: ["Лендинг на телефоне: бегущая строка с продуктами теперь точно от левого до правого края экрана, без зазоров по бокам."],
-      en: ["Landing on phone: the product ticker now runs exactly from the left to the right edge of the screen, with no gaps at the sides."],
+      ru: [
+        "Лендинг на телефоне: бегущая строка с продуктами теперь точно от левого до правого края экрана, без зазоров по бокам.",
+      ],
+      en: [
+        "Landing on phone: the product ticker now runs exactly from the left to the right edge of the screen, with no gaps at the sides.",
+      ],
     },
   },
   {
     version: "1.412",
     date: "2026-12-11",
     bullets: {
-      ru: ["Главная: всё содержимое первого экрана - заголовок, подзаголовок, переключатель и кнопка «Начать бесплатно» - теперь выровнено по центру на телефоне и на компьютере"],
-      en: ["Home: everything on the first screen - the title, subtitle, toggle and the Start for free button - is now centred on phone and desktop"],
+      ru: [
+        "Главная: всё содержимое первого экрана - заголовок, подзаголовок, переключатель и кнопка «Начать бесплатно» - теперь выровнено по центру на телефоне и на компьютере",
+      ],
+      en: [
+        "Home: everything on the first screen - the title, subtitle, toggle and the Start for free button - is now centred on phone and desktop",
+      ],
     },
   },
   {
@@ -2726,56 +3012,88 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.410",
     date: "2026-12-11",
     bullets: {
-      ru: ["Лендинг, блок про автопилот: хуки и подложки теперь видны на всём пути до машины xReels, а не только в щелях между плитками.", "Лендинг на телефоне: бегущая строка с продуктами доходит до правого края экрана."],
-      en: ["Landing, autopilot block: hooks and backgrounds are now visible along the whole path to the xReels machine, not only in the gaps between tiles.", "Landing on phone: the product ticker now reaches the right edge of the screen."],
+      ru: [
+        "Лендинг, блок про автопилот: хуки и подложки теперь видны на всём пути до машины xReels, а не только в щелях между плитками.",
+        "Лендинг на телефоне: бегущая строка с продуктами доходит до правого края экрана.",
+      ],
+      en: [
+        "Landing, autopilot block: hooks and backgrounds are now visible along the whole path to the xReels machine, not only in the gaps between tiles.",
+        "Landing on phone: the product ticker now reaches the right edge of the screen.",
+      ],
     },
   },
   {
     version: "1.409",
     date: "2026-12-11",
     bullets: {
-      ru: ["OKI теперь живой: белый круг с глазами, которые смотрят по сторонам и моргают, а когда OKI слушает или думает - круг перетекает в три точки с бегущей волной"],
-      en: ["OKI is alive now: a white face with eyes that look around and blink; while OKI listens or thinks the face melts into three dots with a travelling wave"],
+      ru: [
+        "OKI теперь живой: белый круг с глазами, которые смотрят по сторонам и моргают, а когда OKI слушает или думает - круг перетекает в три точки с бегущей волной",
+      ],
+      en: [
+        "OKI is alive now: a white face with eyes that look around and blink; while OKI listens or thinks the face melts into three dots with a travelling wave",
+      ],
     },
   },
   {
     version: "1.408",
     date: "2026-12-11",
     bullets: {
-      ru: ["OKI теперь помнит тебя: что ты рассказываешь о себе в чате - нишу, стиль, цели, что нравится и что нет - он учитывает в любом новом чате и в голосе.", "В «Мой аккаунт» появился блок «Что OKI помнит обо мне»: там видно, что он знает, и любой факт можно удалить."],
-      en: ["OKI now remembers you: what you tell him about yourself in chat - your niche, style, goals, likes and dislikes - he uses in any new chat and in voice.", "My account has a new block, What OKI remembers about me: see what he knows and delete any fact."],
+      ru: [
+        "OKI теперь помнит тебя: что ты рассказываешь о себе в чате - нишу, стиль, цели, что нравится и что нет - он учитывает в любом новом чате и в голосе.",
+        "В «Мой аккаунт» появился блок «Что OKI помнит обо мне»: там видно, что он знает, и любой факт можно удалить.",
+      ],
+      en: [
+        "OKI now remembers you: what you tell him about yourself in chat - your niche, style, goals, likes and dislikes - he uses in any new chat and in voice.",
+        "My account has a new block, What OKI remembers about me: see what he knows and delete any fact.",
+      ],
     },
   },
   {
     version: "1.407",
     date: "2026-12-11",
     bullets: {
-      ru: ["«Модули» снова отдельный раздел: пункт «Модули» есть в боковой панели и в меню профиля, а из окна «Мой аккаунт» блок «Модули» убран. «Добавить ключ» в «Модулях» открывает экран подключения аккаунтов, «назад» оттуда и с прямой ссылки возвращает в «Модули». Из нового чата «назад» по-прежнему возвращает в чат"],
-      en: ["Modules is a separate section again: the Modules item is in the sidebar and in the profile menu, and the Modules block is removed from the My account window. Add key in Modules opens the account connection screen, and back from there or from a direct link returns to Modules. From a new chat, back still returns to the chat"],
+      ru: [
+        "«Модули» снова отдельный раздел: пункт «Модули» есть в боковой панели и в меню профиля, а из окна «Мой аккаунт» блок «Модули» убран. «Добавить ключ» в «Модулях» открывает экран подключения аккаунтов, «назад» оттуда и с прямой ссылки возвращает в «Модули». Из нового чата «назад» по-прежнему возвращает в чат",
+      ],
+      en: [
+        "Modules is a separate section again: the Modules item is in the sidebar and in the profile menu, and the Modules block is removed from the My account window. Add key in Modules opens the account connection screen, and back from there or from a direct link returns to Modules. From a new chat, back still returns to the chat",
+      ],
     },
   },
-{
+  {
     version: "1.406",
     date: "2026-12-11",
     bullets: {
-      ru: ["Вход больше не слетает: «Выйти» закрывает сессию только на этом устройстве и не выкидывает тебя на других устройствах."],
-      en: ["You no longer get signed out by surprise: Sign out now ends the session only on this device and does not sign you out on your other devices."],
+      ru: [
+        "Вход больше не слетает: «Выйти» закрывает сессию только на этом устройстве и не выкидывает тебя на других устройствах.",
+      ],
+      en: [
+        "You no longer get signed out by surprise: Sign out now ends the session only on this device and does not sign you out on your other devices.",
+      ],
     },
   },
   {
     version: "1.405",
     date: "2026-12-11",
     bullets: {
-      ru: ["«Разбор аккаунта»: профиль больше не пропадает после нормального ответа OKI - если пункты не сошлись с твоими ответами, они подбираются заново, а при сбое связи сборка сама повторяется один раз"],
-      en: ["Unpacking: your profile no longer disappears after a normal OKI reply - items that do not match your answers are re-matched, and a connection hiccup is retried once automatically"],
+      ru: [
+        "«Разбор аккаунта»: профиль больше не пропадает после нормального ответа OKI - если пункты не сошлись с твоими ответами, они подбираются заново, а при сбое связи сборка сама повторяется один раз",
+      ],
+      en: [
+        "Unpacking: your profile no longer disappears after a normal OKI reply - items that do not match your answers are re-matched, and a connection hiccup is retried once automatically",
+      ],
     },
   },
   {
     version: "1.404",
     date: "2026-12-11",
     bullets: {
-      ru: ["Экран подключения аккаунтов, открытый из нового чата OKI по кнопке «Подключи аккаунт», больше не подписан «Модули»: кнопка «назад» там называется «Назад» и возвращает в этот чат. «Модули» остаются в окне «Мой аккаунт»"],
-      en: ["The account connection screen opened from a new OKI chat with Connect account is no longer labeled Modules: its back button is called Back and returns to that chat. Modules stay in the My account window"],
+      ru: [
+        "Экран подключения аккаунтов, открытый из нового чата OKI по кнопке «Подключи аккаунт», больше не подписан «Модули»: кнопка «назад» там называется «Назад» и возвращает в этот чат. «Модули» остаются в окне «Мой аккаунт»",
+      ],
+      en: [
+        "The account connection screen opened from a new OKI chat with Connect account is no longer labeled Modules: its back button is called Back and returns to that chat. Modules stay in the My account window",
+      ],
     },
   },
   {
@@ -2798,8 +3116,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.402",
     date: "2026-12-11",
     bullets: {
-      ru: ["Внизу меню теперь виден твой баланс кредитов на месяц. По нажатию - остаток, сколько израсходовано и на сколько каруселей, видео, разборов и ответов OKI его хватит"],
-      en: ["Your monthly credit balance is now shown at the bottom of the menu. Tap it to see what's left, what's used and how many carousels, videos, reviews and OKI answers it covers"],
+      ru: [
+        "Внизу меню теперь виден твой баланс кредитов на месяц. По нажатию - остаток, сколько израсходовано и на сколько каруселей, видео, разборов и ответов OKI его хватит",
+      ],
+      en: [
+        "Your monthly credit balance is now shown at the bottom of the menu. Tap it to see what's left, what's used and how many carousels, videos, reviews and OKI answers it covers",
+      ],
     },
   },
   {
@@ -2834,24 +3156,36 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.399",
     date: "2026-12-11",
     bullets: {
-      ru: ["Телефон: панель генерации в «Моём контенте» стоит вплотную к низу экрана и когда роликов мало или ещё нет"],
-      en: ["Phone: the generation panel in My content sits flush with the bottom of the screen even when there are few or no reels"],
+      ru: [
+        "Телефон: панель генерации в «Моём контенте» стоит вплотную к низу экрана и когда роликов мало или ещё нет",
+      ],
+      en: [
+        "Phone: the generation panel in My content sits flush with the bottom of the screen even when there are few or no reels",
+      ],
     },
   },
   {
     version: "1.398",
     date: "2026-12-11",
     bullets: {
-      ru: ["«Цех»: сценарные тексты пишутся надёжнее - слишком длинный абзац сокращается сам, лишние отказы по похожим оборотам убраны, больше попыток"],
-      en: ["Workshop: scenario texts are written more reliably - an overlong paragraph is trimmed automatically, false rejects on common phrases are gone, more attempts"],
+      ru: [
+        "«Цех»: сценарные тексты пишутся надёжнее - слишком длинный абзац сокращается сам, лишние отказы по похожим оборотам убраны, больше попыток",
+      ],
+      en: [
+        "Workshop: scenario texts are written more reliably - an overlong paragraph is trimmed automatically, false rejects on common phrases are gone, more attempts",
+      ],
     },
   },
   {
     version: "1.397",
     date: "2026-12-11",
     bullets: {
-      ru: ["Основной адрес сайта теперь xreels.fun: подключение соцсетей и подтверждение почты работают на xreels.fun, canonical и превью ссылок ведут на xreels.fun"],
-      en: ["The main site address is now xreels.fun: social account connection and email confirmation work on xreels.fun, canonical and link previews point to xreels.fun"],
+      ru: [
+        "Основной адрес сайта теперь xreels.fun: подключение соцсетей и подтверждение почты работают на xreels.fun, canonical и превью ссылок ведут на xreels.fun",
+      ],
+      en: [
+        "The main site address is now xreels.fun: social account connection and email confirmation work on xreels.fun, canonical and link previews point to xreels.fun",
+      ],
     },
   },
   {
@@ -2870,32 +3204,52 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.395",
     date: "2026-12-11",
     bullets: {
-      ru: ["«Цех»: тексты для сценарных роликов снова пишутся - исправлена ошибка «Не получилось написать сценарии», из-за которой генерация обрывалась на обычных оборотах вроде «а на следующий день»"],
-      en: ["Workshop: scenario texts are written again - fixed the «Could not write scenarios» error that cut generation off on common phrases like «the next day»"],
+      ru: [
+        "«Цех»: тексты для сценарных роликов снова пишутся - исправлена ошибка «Не получилось написать сценарии», из-за которой генерация обрывалась на обычных оборотах вроде «а на следующий день»",
+      ],
+      en: [
+        "Workshop: scenario texts are written again - fixed the «Could not write scenarios» error that cut generation off on common phrases like «the next day»",
+      ],
     },
   },
   {
     version: "1.394",
     date: "2026-12-11",
     bullets: {
-      ru: ["Телефон: панель генерации в «Моём контенте» и кнопки «Цеха» стали компактнее и стоят вплотную к низу экрана", "Панель генерации сворачивается при прокрутке вниз и по тапу на ручку - остаются промпт и нижняя строка с кнопками; разворачивается тапом или прокруткой вверх"],
-      en: ["Phone: the generation panel in My content and the Workshop buttons are more compact and sit flush with the bottom of the screen", "The generation panel collapses when you scroll down or tap the handle - the prompt and the bottom button row stay; tap it or scroll up to expand"],
+      ru: [
+        "Телефон: панель генерации в «Моём контенте» и кнопки «Цеха» стали компактнее и стоят вплотную к низу экрана",
+        "Панель генерации сворачивается при прокрутке вниз и по тапу на ручку - остаются промпт и нижняя строка с кнопками; разворачивается тапом или прокруткой вверх",
+      ],
+      en: [
+        "Phone: the generation panel in My content and the Workshop buttons are more compact and sit flush with the bottom of the screen",
+        "The generation panel collapses when you scroll down or tap the handle - the prompt and the bottom button row stay; tap it or scroll up to expand",
+      ],
     },
   },
   {
     version: "1.393",
     date: "2026-12-11",
     bullets: {
-      ru: ["«Цех»: на превью текста можно выбрать фон - без фона, полупрозрачная или плотная плашка - и выравнивание: слева, по центру или справа", "«Цех»: в готовом видео пока прежний вид текста, выбор виден на превью"],
-      en: ["Workshop: on the text preview you can pick the background - none, semi-transparent or solid plate - and alignment: left, center or right", "Workshop: the finished video still uses the previous text look; your choice shows on the preview"],
+      ru: [
+        "«Цех»: на превью текста можно выбрать фон - без фона, полупрозрачная или плотная плашка - и выравнивание: слева, по центру или справа",
+        "«Цех»: в готовом видео пока прежний вид текста, выбор виден на превью",
+      ],
+      en: [
+        "Workshop: on the text preview you can pick the background - none, semi-transparent or solid plate - and alignment: left, center or right",
+        "Workshop: the finished video still uses the previous text look; your choice shows on the preview",
+      ],
     },
   },
   {
     version: "1.392",
     date: "2026-12-11",
     bullets: {
-      ru: ["«Цех»: если сборку нельзя начать (например, не пройден «Разбор аккаунта»), ролик не застревает в «Производится», а возвращается к черновикам с понятной ошибкой"],
-      en: ["Workshop: if a build cannot start (for example, Unpacking is not done), the reel no longer sticks in «In production» and goes back to drafts with a clear error"],
+      ru: [
+        "«Цех»: если сборку нельзя начать (например, не пройден «Разбор аккаунта»), ролик не застревает в «Производится», а возвращается к черновикам с понятной ошибкой",
+      ],
+      en: [
+        "Workshop: if a build cannot start (for example, Unpacking is not done), the reel no longer sticks in «In production» and goes back to drafts with a clear error",
+      ],
     },
   },
   {
@@ -2916,24 +3270,42 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.390",
     date: "2026-12-11",
     bullets: {
-      ru: ["«Цех»: тумблер «Сделать со всеми подложками» теперь стоит прямо под блоком подложек", "«Цех»: включённый режим «со всеми подложками» виден сразу, берутся все загруженные подложки"],
-      en: ["Workshop: the «Use all backings» toggle now sits right under the backings block", "Workshop: when «use all backings» is on it is clearly visible, and every uploaded backing is used"],
+      ru: [
+        "«Цех»: тумблер «Сделать со всеми подложками» теперь стоит прямо под блоком подложек",
+        "«Цех»: включённый режим «со всеми подложками» виден сразу, берутся все загруженные подложки",
+      ],
+      en: [
+        "Workshop: the «Use all backings» toggle now sits right under the backings block",
+        "Workshop: when «use all backings» is on it is clearly visible, and every uploaded backing is used",
+      ],
     },
   },
   {
     version: "1.389",
     date: "2026-12-11",
     bullets: {
-      ru: ["«Разбор аккаунта»: профиль собирается, даже если ответы очень короткие - вместо ошибки «Не получилось собрать профиль» берутся твои слова с пометкой «[уточнить]»"],
-      en: ["Unpacking: the profile is built even from very short answers - instead of an error it uses your own words marked as to-clarify"],
+      ru: [
+        "«Разбор аккаунта»: профиль собирается, даже если ответы очень короткие - вместо ошибки «Не получилось собрать профиль» берутся твои слова с пометкой «[уточнить]»",
+      ],
+      en: [
+        "Unpacking: the profile is built even from very short answers - instead of an error it uses your own words marked as to-clarify",
+      ],
     },
   },
   {
     version: "1.388",
     date: "2026-12-11",
     bullets: {
-      ru: ["Чат OKI: поле ввода по центру только на пустом чате, с сообщениями всегда внизу и не перекрывает переписку", "Разбор аккаунта: ошибка «Не получилось собрать профиль» стоит после вопросов, а не над приветствием OKI", "Разбор аккаунта: лента не дёргается при прокрутке - сама прокручивается вниз, только если ты уже у низа"],
-      en: ["OKI chat: the input is centered only in an empty chat; with messages it stays at the bottom and never covers them", "Unpacking: the «could not build the profile» error now appears after the questions, not above OKI's greeting", "Unpacking: the feed no longer jumps while you scroll - it auto-scrolls only when you are already at the bottom"],
+      ru: [
+        "Чат OKI: поле ввода по центру только на пустом чате, с сообщениями всегда внизу и не перекрывает переписку",
+        "Разбор аккаунта: ошибка «Не получилось собрать профиль» стоит после вопросов, а не над приветствием OKI",
+        "Разбор аккаунта: лента не дёргается при прокрутке - сама прокручивается вниз, только если ты уже у низа",
+      ],
+      en: [
+        "OKI chat: the input is centered only in an empty chat; with messages it stays at the bottom and never covers them",
+        "Unpacking: the «could not build the profile» error now appears after the questions, not above OKI's greeting",
+        "Unpacking: the feed no longer jumps while you scroll - it auto-scrolls only when you are already at the bottom",
+      ],
     },
   },
   {
@@ -2962,31 +3334,49 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.385",
     date: "2026-12-11",
     bullets: {
-      ru: ["Чат OKI открывается без скачков: сразу на последнем сообщении, без промежуточного стартового экрана и прокрутки сверху вниз; поле ввода не сдвигается, на телефоне клавиатура не выезжает сама после ответа", "Поле ввода OKI плавно переезжает из центра вниз и обратно у самого верха ленты", "Голосовая панель OKI не перекрывает заголовок, настройки разговора - шестерёнка в самой панели вместо отдельной строки с «⋯»"],
-      en: ["OKI chat opens without jumps: right at the latest message, with no interim start screen or top-to-bottom scroll; the input stays put and on phones the keyboard no longer pops up by itself after a reply", "The OKI input glides from the center to the bottom and back at the top of the feed", "The OKI voice panel no longer covers the title; call settings are a gear in the panel instead of a separate «⋯» row"],
+      ru: [
+        "Чат OKI открывается без скачков: сразу на последнем сообщении, без промежуточного стартового экрана и прокрутки сверху вниз; поле ввода не сдвигается, на телефоне клавиатура не выезжает сама после ответа",
+        "Поле ввода OKI плавно переезжает из центра вниз и обратно у самого верха ленты",
+        "Голосовая панель OKI не перекрывает заголовок, настройки разговора - шестерёнка в самой панели вместо отдельной строки с «⋯»",
+      ],
+      en: [
+        "OKI chat opens without jumps: right at the latest message, with no interim start screen or top-to-bottom scroll; the input stays put and on phones the keyboard no longer pops up by itself after a reply",
+        "The OKI input glides from the center to the bottom and back at the top of the feed",
+        "The OKI voice panel no longer covers the title; call settings are a gear in the panel instead of a separate «⋯» row",
+      ],
     },
   },
   {
     version: "1.384",
     date: "2026-12-11",
     bullets: {
-      ru: ["«Цех»: сценарии, «Другой текст», хуки, заголовки и описания снова собираются; «Разбор аккаунта» и разбор профиля снова отвечают; голосовые в Telegram распознаются"],
-      en: ["Workshop: scenarios, «Other text», hooks, titles and captions are generated again; unpacking and profile scan answer again; Telegram voice notes are recognized"],
+      ru: [
+        "«Цех»: сценарии, «Другой текст», хуки, заголовки и описания снова собираются; «Разбор аккаунта» и разбор профиля снова отвечают; голосовые в Telegram распознаются",
+      ],
+      en: [
+        "Workshop: scenarios, «Other text», hooks, titles and captions are generated again; unpacking and profile scan answer again; Telegram voice notes are recognized",
+      ],
     },
   },
   {
     version: "1.383",
     date: "2026-12-11",
     bullets: {
-      ru: ["Голос OKI: в голосовом разговоре OKI отвечает вслух сразу, без поиска переключателя озвучки (выключить можно там же)"],
-      en: ["OKI voice: in a voice conversation OKI answers out loud right away (you can still turn it off with the speak toggle)"],
+      ru: [
+        "Голос OKI: в голосовом разговоре OKI отвечает вслух сразу, без поиска переключателя озвучки (выключить можно там же)",
+      ],
+      en: [
+        "OKI voice: in a voice conversation OKI answers out loud right away (you can still turn it off with the speak toggle)",
+      ],
     },
   },
   {
     version: "1.382",
     date: "2026-12-11",
     bullets: {
-      ru: ["OKI: подписчики снова получают полные ответы в чате и голосом, а не короткую подсказку"],
+      ru: [
+        "OKI: подписчики снова получают полные ответы в чате и голосом, а не короткую подсказку",
+      ],
       en: ["OKI: subscribers get full answers in chat and by voice again instead of a short hint"],
     },
   },
@@ -2994,8 +3384,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.381",
     date: "2026-12-11",
     bullets: {
-      ru: ["OKI снова отвечает по-настоящему в чате и голосом - для тех, у кого активна подписка; без подписки - карточка «это на подписке»"],
-      en: ["OKI gives real answers again in chat and by voice for active subscribers; without a subscription it shows the subscription card"],
+      ru: [
+        "OKI снова отвечает по-настоящему в чате и голосом - для тех, у кого активна подписка; без подписки - карточка «это на подписке»",
+      ],
+      en: [
+        "OKI gives real answers again in chat and by voice for active subscribers; without a subscription it shows the subscription card",
+      ],
     },
   },
   {
@@ -3011,7 +3405,9 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-11",
     bullets: {
       ru: ["Боковое меню на низком экране компьютера: все пункты видны и при высоте окна 700"],
-      en: ["Side menu on short computer screens: all items are visible even at a 700 px window height"],
+      en: [
+        "Side menu on short computer screens: all items are visible even at a 700 px window height",
+      ],
     },
   },
   {
@@ -3034,8 +3430,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.377",
     date: "2026-12-11",
     bullets: {
-      ru: ["Боковое меню на невысоком экране компьютера стало компактнее: все пункты, включая «MCP-подключение», видны сразу"],
-      en: ["The side menu on shorter computer screens is more compact: all items, including MCP connection, are visible at once"],
+      ru: [
+        "Боковое меню на невысоком экране компьютера стало компактнее: все пункты, включая «MCP-подключение», видны сразу",
+      ],
+      en: [
+        "The side menu on shorter computer screens is more compact: all items, including MCP connection, are visible at once",
+      ],
     },
   },
   {
@@ -3197,7 +3597,9 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-11",
     bullets: {
       ru: ["Вход по коду: поле принимает код из письма любой длины, в том числе из 8 цифр"],
-      en: ["Sign-in by code: the field now accepts a code of any length from the email, including 8 digits"],
+      en: [
+        "Sign-in by code: the field now accepts a code of any length from the email, including 8 digits",
+      ],
     },
   },
   {
@@ -3246,8 +3648,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.357",
     date: "2026-12-08",
     bullets: {
-      ru: ["Разбор аккаунта: когда идём к следующему вопросу, OKI коротко реагирует на ответ без своего вопроса - спрашивает только следующий вопрос"],
-      en: ["Unpacking: when moving to the next question, OKI reacts briefly without asking its own question - only the next question asks something"],
+      ru: [
+        "Разбор аккаунта: когда идём к следующему вопросу, OKI коротко реагирует на ответ без своего вопроса - спрашивает только следующий вопрос",
+      ],
+      en: [
+        "Unpacking: when moving to the next question, OKI reacts briefly without asking its own question - only the next question asks something",
+      ],
     },
   },
   {
@@ -3257,17 +3663,19 @@ export const CHANGELOG: ChangelogEntry[] = [
       ru: [
         "Голосовой режим OKI теперь начинается с короткого сигнала «пип-пип» вверх, а при завершении звучит сигнал вниз",
       ],
-      en: [
-        "OKI voice mode now starts with a short rising beep and ends with a falling one",
-      ],
+      en: ["OKI voice mode now starts with a short rising beep and ends with a falling one"],
     },
   },
   {
     version: "1.355",
     date: "2026-12-08",
     bullets: {
-      ru: ["Разбор аккаунта: если вместо ответа спросить OKI «что делаем?», он объяснит, что делаем сейчас, и повторит тот же вопрос - реплика не засчитается ответом"],
-      en: ["Unpacking: if you ask OKI \"what are we doing?\" instead of answering, it explains the current step and repeats the same question - the message is not counted as an answer"],
+      ru: [
+        "Разбор аккаунта: если вместо ответа спросить OKI «что делаем?», он объяснит, что делаем сейчас, и повторит тот же вопрос - реплика не засчитается ответом",
+      ],
+      en: [
+        'Unpacking: if you ask OKI "what are we doing?" instead of answering, it explains the current step and repeats the same question - the message is not counted as an answer',
+      ],
     },
   },
   {
@@ -3289,7 +3697,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       ],
       en: [
         "OKI voice: the red button stops speech instantly, the extra spinner is gone, and the mic is now a mute toggle that does not end the call",
-        "New default OKI voice, and OKI hears you better: it ignores \"Uh?\" and breaths, waits a bit longer for a pause and correctly understands its name and xReels",
+        'New default OKI voice, and OKI hears you better: it ignores "Uh?" and breaths, waits a bit longer for a pause and correctly understands its name and xReels',
         "The open OKI panel sits on top of the page and does not move anything beneath it",
       ],
     },
@@ -3434,24 +3842,36 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.341",
     date: "2026-12-08",
     bullets: {
-      ru: ["OKI: на стартовом экране «Чата» панель звонка стоит под строкой аккаунта и не закрывает логотип «xReels.», шумовые пометки распознавания в звёздочках тоже убираются"],
-      en: ["OKI: on the Chat start screen the call panel sits below the account row and does not cover the «xReels.» logo; asterisked noise tags are filtered too"],
+      ru: [
+        "OKI: на стартовом экране «Чата» панель звонка стоит под строкой аккаунта и не закрывает логотип «xReels.», шумовые пометки распознавания в звёздочках тоже убираются",
+      ],
+      en: [
+        "OKI: on the Chat start screen the call panel sits below the account row and does not cover the «xReels.» logo; asterisked noise tags are filtered too",
+      ],
     },
   },
   {
     version: "1.340",
     date: "2026-12-08",
     bullets: {
-      ru: ["Новая иконка сайта: логотип «xReels.» вместо «Хитрые Reels.» на ярлыке «На экран Домой» и в приложении"],
-      en: ["New site icon: the «xReels.» logo instead of «Хитрые Reels.» on the home-screen shortcut and in the app"],
+      ru: [
+        "Новая иконка сайта: логотип «xReels.» вместо «Хитрые Reels.» на ярлыке «На экран Домой» и в приложении",
+      ],
+      en: [
+        "New site icon: the «xReels.» logo instead of «Хитрые Reels.» on the home-screen shortcut and in the app",
+      ],
     },
   },
   {
     version: "1.339",
     date: "2026-12-08",
     bullets: {
-      ru: ["На стартовом экране «Чата» в чёрном блоке «Подписка xReels» теперь тоже видна скидка 50%: зачёркнутая цена 3 180 ₽, бейдж «скидка 50%» и «Цена действует в декабре»"],
-      en: ["On the Chat start screen, the black «xReels subscription» block now shows the 50% discount too: a crossed-out price, a «50% off» badge and «Price valid in December»"],
+      ru: [
+        "На стартовом экране «Чата» в чёрном блоке «Подписка xReels» теперь тоже видна скидка 50%: зачёркнутая цена 3 180 ₽, бейдж «скидка 50%» и «Цена действует в декабре»",
+      ],
+      en: [
+        "On the Chat start screen, the black «xReels subscription» block now shows the 50% discount too: a crossed-out price, a «50% off» badge and «Price valid in December»",
+      ],
     },
   },
   {
@@ -3472,24 +3892,36 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.337",
     date: "2026-12-08",
     bullets: {
-      ru: ["«Чат»: кнопка с искрой открывает выбор помощника - «Смарт-режим» сам подбирает лучший вариант, выбор запоминается в твоём аккаунте"],
-      en: ["Chat: the sparkle button opens the assistant picker - Smart mode picks the best option for you, and your choice is saved to your account"],
+      ru: [
+        "«Чат»: кнопка с искрой открывает выбор помощника - «Смарт-режим» сам подбирает лучший вариант, выбор запоминается в твоём аккаунте",
+      ],
+      en: [
+        "Chat: the sparkle button opens the assistant picker - Smart mode picks the best option for you, and your choice is saved to your account",
+      ],
     },
   },
   {
     version: "1.336",
     date: "2026-12-08",
     bullets: {
-      ru: ["В «Модулях» подготовили макет подключения аккаунта для просмотра по специальной ссылке - в обычном разделе пока ничего не меняется"],
-      en: ["In Modules, a draft of account connection is ready for review via a special link - the regular section stays the same for now"],
+      ru: [
+        "В «Модулях» подготовили макет подключения аккаунта для просмотра по специальной ссылке - в обычном разделе пока ничего не меняется",
+      ],
+      en: [
+        "In Modules, a draft of account connection is ready for review via a special link - the regular section stays the same for now",
+      ],
     },
   },
   {
     version: "1.335",
     date: "2026-12-08",
     bullets: {
-      ru: ["Разбор аккаунта: вернули прежний первый вопрос «…сколько лет уже в этом…» - правило про возраст и вес из 1.333 отменено"],
-      en: ["Unpacking: the previous first question is back - the age and weight rule from 1.333 was rolled back"],
+      ru: [
+        "Разбор аккаунта: вернули прежний первый вопрос «…сколько лет уже в этом…» - правило про возраст и вес из 1.333 отменено",
+      ],
+      en: [
+        "Unpacking: the previous first question is back - the age and weight rule from 1.333 was rolled back",
+      ],
     },
   },
   {
@@ -3504,40 +3936,60 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.333",
     date: "2026-12-08",
     bullets: {
-      ru: ["Разбор аккаунта: OKI больше не спрашивает про твой возраст и вес - ни в быстрых, ни в подробных вопросах"],
-      en: ["Unpacking: OKI no longer asks about your age or weight - in either the quick or the detailed questions"],
+      ru: [
+        "Разбор аккаунта: OKI больше не спрашивает про твой возраст и вес - ни в быстрых, ни в подробных вопросах",
+      ],
+      en: [
+        "Unpacking: OKI no longer asks about your age or weight - in either the quick or the detailed questions",
+      ],
     },
   },
   {
     version: "1.332",
     date: "2026-12-08",
     bullets: {
-      ru: ["В поле ввода на стартовом экране «Чата» снова печатаются по буквам примеры запросов - подсказка останавливается, когда ты ставишь курсор в поле или начинаешь писать"],
-      en: ["The input on the Chat start screen again types example requests letter by letter - the hint stops when you put the cursor in the field or start typing"],
+      ru: [
+        "В поле ввода на стартовом экране «Чата» снова печатаются по буквам примеры запросов - подсказка останавливается, когда ты ставишь курсор в поле или начинаешь писать",
+      ],
+      en: [
+        "The input on the Chat start screen again types example requests letter by letter - the hint stops when you put the cursor in the field or start typing",
+      ],
     },
   },
   {
     version: "1.331",
     date: "2026-12-08",
     bullets: {
-      ru: ["«Подключить MCP»: у уже подключённого ассистента в шагах больше нет кнопки создания ключа и ссылки на его настройки - остаются инструкция и статус"],
-      en: ["Connect MCP: for an already connected assistant the steps no longer show the key button or the settings link - instructions and status stay"],
+      ru: [
+        "«Подключить MCP»: у уже подключённого ассистента в шагах больше нет кнопки создания ключа и ссылки на его настройки - остаются инструкция и статус",
+      ],
+      en: [
+        "Connect MCP: for an already connected assistant the steps no longer show the key button or the settings link - instructions and status stay",
+      ],
     },
   },
   {
     version: "1.330",
     date: "2026-12-08",
     bullets: {
-      ru: ["Меню кабинета больше не прыгает при переключении разделов: список разделов не прокручивается от клика, а логотип «xReels.» в шторке на телефоне стоит там же, где в шапке"],
-      en: ["The cabinet menu no longer jumps when switching sections: clicking no longer scrolls the section list, and the «xReels.» logo in the phone drawer sits where it is in the header"],
+      ru: [
+        "Меню кабинета больше не прыгает при переключении разделов: список разделов не прокручивается от клика, а логотип «xReels.» в шторке на телефоне стоит там же, где в шапке",
+      ],
+      en: [
+        "The cabinet menu no longer jumps when switching sections: clicking no longer scrolls the section list, and the «xReels.» logo in the phone drawer sits where it is in the header",
+      ],
     },
   },
   {
     version: "1.329",
     date: "2026-12-08",
     bullets: {
-      ru: ["OKI: на стартовом экране «Чата» панель звонка больше не закрывает строку аккаунта - весь стартовый экран сдвигается под панель"],
-      en: ["OKI: on the Chat start screen the call panel no longer covers the account row - the whole start screen moves below the panel"],
+      ru: [
+        "OKI: на стартовом экране «Чата» панель звонка больше не закрывает строку аккаунта - весь стартовый экран сдвигается под панель",
+      ],
+      en: [
+        "OKI: on the Chat start screen the call panel no longer covers the account row - the whole start screen moves below the panel",
+      ],
     },
   },
   {
@@ -3586,16 +4038,24 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.325",
     date: "2026-12-08",
     bullets: {
-      ru: ["«Подключить MCP»: у каждого ассистента свой статус - «Подключено» только если этот ассистент реально обращался"],
-      en: ["Connect MCP: each assistant has its own status - Connected only if that assistant actually made requests"],
+      ru: [
+        "«Подключить MCP»: у каждого ассистента свой статус - «Подключено» только если этот ассистент реально обращался",
+      ],
+      en: [
+        "Connect MCP: each assistant has its own status - Connected only if that assistant actually made requests",
+      ],
     },
   },
   {
     version: "1.324",
     date: "2026-12-08",
     bullets: {
-      ru: ["Голос OKI отвечает быстрее: короче пауза перед ответом, первая фраза короче и без лишнего ожидания на сервере"],
-      en: ["OKI voice replies faster: shorter pause before replying, shorter first sentence, less server waiting"],
+      ru: [
+        "Голос OKI отвечает быстрее: короче пауза перед ответом, первая фраза короче и без лишнего ожидания на сервере",
+      ],
+      en: [
+        "OKI voice replies faster: shorter pause before replying, shorter first sentence, less server waiting",
+      ],
     },
   },
   {
@@ -3614,7 +4074,9 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.322",
     date: "2026-12-07",
     bullets: {
-      ru: ["Голос OKI: служебные замеры скорости ответа по этапам, для пользователя ничего не меняется"],
+      ru: [
+        "Голос OKI: служебные замеры скорости ответа по этапам, для пользователя ничего не меняется",
+      ],
       en: ["OKI voice: internal stage timings for reply speed, nothing changes for users"],
     },
   },
@@ -3623,10 +4085,10 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-07",
     bullets: {
       ru: [
-        "«Чат»: на стартовом экране из описания под логотипом убран пункт «помогает найти нишу» - теперь там «Собирает рилс из твоих видео, пишет хуки и сценарии, ведёт календарь публикаций»"
+        "«Чат»: на стартовом экране из описания под логотипом убран пункт «помогает найти нишу» - теперь там «Собирает рилс из твоих видео, пишет хуки и сценарии, ведёт календарь публикаций»",
       ],
       en: [
-        "Chat: the start screen description under the logo no longer says it helps you find your niche"
+        "Chat: the start screen description under the logo no longer says it helps you find your niche",
       ],
     },
   },
@@ -3654,8 +4116,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.318",
     date: "2026-12-07",
     bullets: {
-      ru: ["«Чат»: карточки вложений и статус загрузки теперь внутри капсулы поля ввода и не закрывают текст над ней"],
-      en: ["Chat: attachment cards and upload status now sit inside the input capsule and no longer cover the text above it"],
+      ru: [
+        "«Чат»: карточки вложений и статус загрузки теперь внутри капсулы поля ввода и не закрывают текст над ней",
+      ],
+      en: [
+        "Chat: attachment cards and upload status now sit inside the input capsule and no longer cover the text above it",
+      ],
     },
   },
   {
@@ -3663,10 +4129,10 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-07",
     bullets: {
       ru: [
-        "Между абзацами сценарного текста на видео зазор стал больше: 40 px кадра вместо 14 - белые плашки соседних абзацев больше не сливаются. Превью и рендер берут один и тот же отступ"
+        "Между абзацами сценарного текста на видео зазор стал больше: 40 px кадра вместо 14 - белые плашки соседних абзацев больше не сливаются. Превью и рендер берут один и тот же отступ",
       ],
       en: [
-        "The gap between paragraphs of scenario on-video text is larger: 40 frame px instead of 14 - neighbouring white plates no longer merge. Preview and render use the same spacing"
+        "The gap between paragraphs of scenario on-video text is larger: 40 frame px instead of 14 - neighbouring white plates no longer merge. Preview and render use the same spacing",
       ],
     },
   },
@@ -3701,14 +4167,18 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-07",
     bullets: {
       ru: ["Меню «+» в «Чате» с плотным фоном, списки в ответах помощника с маркерами"],
-      en: ["The «+» menu in the Chat has a solid background, lists in assistant answers show bullets"],
+      en: [
+        "The «+» menu in the Chat has a solid background, lists in assistant answers show bullets",
+      ],
     },
   },
   {
     version: "1.313",
     date: "2026-12-07",
     bullets: {
-      ru: ["«Модули»: поля ключа и кнопки «Подключить» стоят на одной линии во всех трёх карточках"],
+      ru: [
+        "«Модули»: поля ключа и кнопки «Подключить» стоят на одной линии во всех трёх карточках",
+      ],
       en: ["«Modules»: the key fields and «Connect» buttons line up across all three cards"],
     },
   },
@@ -3730,8 +4200,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.311",
     date: "2026-12-07",
     bullets: {
-      ru: ["OKI: при повторном включении после «Завершить» панель появляется сразу, без короткого проявления из прозрачности"],
-      en: ["OKI: when turned on again after «End», the panel appears at once, without a short fade-in"],
+      ru: [
+        "OKI: при повторном включении после «Завершить» панель появляется сразу, без короткого проявления из прозрачности",
+      ],
+      en: [
+        "OKI: when turned on again after «End», the panel appears at once, without a short fade-in",
+      ],
     },
   },
   {
@@ -3752,8 +4226,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.309",
     date: "2026-12-07",
     bullets: {
-      ru: ["OKI включается сразу по нажатию, а после «Завершить» повторное включение снова показывает панель; микрофон перезапускается на новой фразе, не выключая OKI"],
-      en: ["OKI turns on right after the tap, and after «End» turning it on again shows the panel again; the microphone restarts for the next phrase without turning OKI off"],
+      ru: [
+        "OKI включается сразу по нажатию, а после «Завершить» повторное включение снова показывает панель; микрофон перезапускается на новой фразе, не выключая OKI",
+      ],
+      en: [
+        "OKI turns on right after the tap, and after «End» turning it on again shows the panel again; the microphone restarts for the next phrase without turning OKI off",
+      ],
     },
   },
   {
@@ -3780,8 +4258,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.306",
     date: "2026-12-07",
     bullets: {
-      ru: ["Статус MCP в «Подключить MCP» и в чате: время последнего запроса и кнопка «Проверить подключение»"],
-      en: ["MCP status in «Connect MCP» and in the chat: time of the last request and a «Check connection» button"],
+      ru: [
+        "Статус MCP в «Подключить MCP» и в чате: время последнего запроса и кнопка «Проверить подключение»",
+      ],
+      en: [
+        "MCP status in «Connect MCP» and in the chat: time of the last request and a «Check connection» button",
+      ],
     },
   },
   {
@@ -3802,8 +4284,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.304",
     date: "2026-12-07",
     bullets: {
-      ru: ["«Подключить MCP»: готовые поля формы «Добавить сервер MCP» с копированием, ключ сразу встаёт в «Значение»"],
-      en: ["«Connect MCP»: ready fields of the «Add MCP server» form with copy buttons, the key goes straight into «Value»"],
+      ru: [
+        "«Подключить MCP»: готовые поля формы «Добавить сервер MCP» с копированием, ключ сразу встаёт в «Значение»",
+      ],
+      en: [
+        "«Connect MCP»: ready fields of the «Add MCP server» form with copy buttons, the key goes straight into «Value»",
+      ],
     },
   },
   {
@@ -3824,8 +4310,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.302",
     date: "2026-12-07",
     bullets: {
-      ru: ["«Оплата и подписка» в меню профиля: только подписка и строка про цену публикации в аккаунт. Блок «Социальные сети» остался в разделе «Соцсети»."],
-      en: ["«Payment and subscription» in the profile menu shows only the subscription and the per-account publishing price line. The «Social networks» block stays in the Socials section."],
+      ru: [
+        "«Оплата и подписка» в меню профиля: только подписка и строка про цену публикации в аккаунт. Блок «Социальные сети» остался в разделе «Соцсети».",
+      ],
+      en: [
+        "«Payment and subscription» in the profile menu shows only the subscription and the per-account publishing price line. The «Social networks» block stays in the Socials section.",
+      ],
     },
   },
   {
@@ -3858,16 +4348,24 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.299",
     date: "2026-12-07",
     bullets: {
-      ru: ["На главной в английской версии слайд «Разбор аккаунта» показывает английский мокап профиля."],
-      en: ["On the home page, the English version of the Unpacking slide now shows an English profile mockup."],
+      ru: [
+        "На главной в английской версии слайд «Разбор аккаунта» показывает английский мокап профиля.",
+      ],
+      en: [
+        "On the home page, the English version of the Unpacking slide now shows an English profile mockup.",
+      ],
     },
   },
   {
     version: "1.298",
     date: "2026-12-07",
     bullets: {
-      ru: ["На главной в блоке «Весь кабинет» телефон помещается целиком, вкладки не уходят под него, а слайд «Разбор аккаунта» показывает готовый профиль фитнес-тренера."],
-      en: ["On the home page, the “Whole cabinet” block keeps the phone fully in view and the tabs no longer slide under it; the “Unpacking” slide shows a ready fitness-coach profile."],
+      ru: [
+        "На главной в блоке «Весь кабинет» телефон помещается целиком, вкладки не уходят под него, а слайд «Разбор аккаунта» показывает готовый профиль фитнес-тренера.",
+      ],
+      en: [
+        "On the home page, the “Whole cabinet” block keeps the phone fully in view and the tabs no longer slide under it; the “Unpacking” slide shows a ready fitness-coach profile.",
+      ],
     },
   },
   {
@@ -3972,8 +4470,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.290",
     date: "2026-12-07",
     bullets: {
-      ru: ["На светлой теме свечение стартового экрана «Чата» стало заметнее, текст по-прежнему читается."],
-      en: ["On the light theme, the Chat start screen glow is a bit stronger, and the text stays readable."],
+      ru: [
+        "На светлой теме свечение стартового экрана «Чата» стало заметнее, текст по-прежнему читается.",
+      ],
+      en: [
+        "On the light theme, the Chat start screen glow is a bit stronger, and the text stays readable.",
+      ],
     },
   },
   {
@@ -4002,7 +4504,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       en: [
         "After quick Unpacking OKI no longer writes ready scripts but a kit for your reels: hook titles with a short description, clip text made of your words and a call to action for your page",
         "The kit's text and call to action fill into the Workshop's story drafts on their own, and deep scripts open after full unpacking",
-        "The note about stories \"not tied to a niche\" no longer lands in the reel caption - it shows as a gray plate in the Workshop and is removed from unpublished captions",
+        'The note about stories "not tied to a niche" no longer lands in the reel caption - it shows as a gray plate in the Workshop and is removed from unpublished captions',
       ],
     },
   },
@@ -4010,8 +4512,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.287",
     date: "2026-12-07",
     bullets: {
-      ru: ["Поле ввода в «Чате» и «Разборе аккаунта»: кнопки внутри рамки, одного размера и фона, отступ 8 px справа и снизу, «Отправить» больше не прижата к краю."],
-      en: ["Chat and Unpack input: buttons sit inside the frame, share one size and background, with 8 px padding on the right and bottom."],
+      ru: [
+        "Поле ввода в «Чате» и «Разборе аккаунта»: кнопки внутри рамки, одного размера и фона, отступ 8 px справа и снизу, «Отправить» больше не прижата к краю.",
+      ],
+      en: [
+        "Chat and Unpack input: buttons sit inside the frame, share one size and background, with 8 px padding on the right and bottom.",
+      ],
     },
   },
   {
@@ -4032,16 +4538,24 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.285",
     date: "2026-12-07",
     bullets: {
-      ru: ["Стартовый экран «Чата»: за строкой примеров мягкое серое свечение, которое плавно уходит в фон страницы - без краёв и ступенек."],
-      en: ["Chat start screen: a soft gray glow behind the prompt field that fades smoothly into the page background, with no edges or steps."],
+      ru: [
+        "Стартовый экран «Чата»: за строкой примеров мягкое серое свечение, которое плавно уходит в фон страницы - без краёв и ступенек.",
+      ],
+      en: [
+        "Chat start screen: a soft gray glow behind the prompt field that fades smoothly into the page background, with no edges or steps.",
+      ],
     },
   },
   {
     version: "1.284",
     date: "2026-12-07",
     bullets: {
-      ru: ["Стартовый экран «Чата»: серый блок заканчивается аккуратным скруглённым краем, приветствие OKI ниже отделено отступом."],
-      en: ["Chat start screen: the gray block now ends with a clean rounded edge and the OKI welcome below is spaced apart."],
+      ru: [
+        "Стартовый экран «Чата»: серый блок заканчивается аккуратным скруглённым краем, приветствие OKI ниже отделено отступом.",
+      ],
+      en: [
+        "Chat start screen: the gray block now ends with a clean rounded edge and the OKI welcome below is spaced apart.",
+      ],
     },
   },
   {
@@ -4250,21 +4764,15 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.268",
     date: "2026-12-07",
     bullets: {
-      ru: [
-        "В библиотеке у роликов сразу видна обложка: кадр видео, а не чёрный прямоугольник",
-      ],
-      en: [
-        "Library reels now show a cover right away: a video frame, not a black rectangle",
-      ],
+      ru: ["В библиотеке у роликов сразу видна обложка: кадр видео, а не чёрный прямоугольник"],
+      en: ["Library reels now show a cover right away: a video frame, not a black rectangle"],
     },
   },
   {
     version: "1.267",
     date: "2026-12-07",
     bullets: {
-      ru: [
-        "Панель разговора с OKI теперь сверху, над сообщениями, и не закрывает поле ввода",
-      ],
+      ru: ["Панель разговора с OKI теперь сверху, над сообщениями, и не закрывает поле ввода"],
       en: [
         "The OKI call bar now sits at the top, above the messages, and no longer covers the reply field",
       ],
@@ -4274,9 +4782,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.266",
     date: "2026-12-07",
     bullets: {
-      ru: [
-        "В разборе аккаунта поле ответа стоит у самого низа экрана, без пустой полосы под ним",
-      ],
+      ru: ["В разборе аккаунта поле ответа стоит у самого низа экрана, без пустой полосы под ним"],
       en: [
         "In unpacking, the reply field now sits at the very bottom of the screen, with no empty strip under it",
       ],
@@ -4402,8 +4908,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.250",
     date: "2026-12-07",
     bullets: {
-      ru: ["Голос OKI надёжнее включается, даже если ключ на сервере сохранили в кавычках или с лишней подписью"],
-      en: ["OKI's voice turns on more reliably even if the server key was saved in quotes or with an extra label"],
+      ru: [
+        "Голос OKI надёжнее включается, даже если ключ на сервере сохранили в кавычках или с лишней подписью",
+      ],
+      en: [
+        "OKI's voice turns on more reliably even if the server key was saved in quotes or with an extra label",
+      ],
     },
   },
   {
@@ -4911,9 +5421,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-05",
     bullets: {
       ru: ["Основной адрес сайта обновлён: ссылки, оферта и политика обновлены"],
-      en: [
-        "The main site address is updated: links, the offer and the privacy policy are updated",
-      ],
+      en: ["The main site address is updated: links, the offer and the privacy policy are updated"],
     },
   },
   {
@@ -7537,7 +8045,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       ],
     },
   },
-
 ];
 
 /** Текущая версия кабинета - всегда первая запись истории. */

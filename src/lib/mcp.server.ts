@@ -16,12 +16,23 @@ import { isDemoLimitError } from "./demo-limit";
 import { CHANGELOG } from "./changelog";
 import { UPLOAD_MAX } from "./upload-limits";
 import { MCP_AREA_LABEL, canUse, fullScopes, type McpArea, type McpScopes } from "./mcp-scopes";
+import { mcpScheduleCarouselArgs } from "./mcp-carousel";
 
-export const MCP_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"] as const;
+export const MCP_PROTOCOL_VERSIONS = [
+  "2025-11-25",
+  "2025-06-18",
+  "2025-03-26",
+  "2024-11-05",
+] as const;
 const DEFAULT_PROTOCOL = "2025-06-18";
 
 /** scopes - права ключа по разделам (0079); нет - полный доступ (тесты, старые ключи). */
-type Scope = { supabase: SupabaseClient<Database>; userId: string; scopes?: McpScopes; actionsEnabled?: boolean };
+type Scope = {
+  supabase: SupabaseClient<Database>;
+  userId: string;
+  scopes?: McpScopes;
+  actionsEnabled?: boolean;
+};
 
 /**
  * Инструменты с действиями (сборка, генерация, публикация) решает переключатель «Действия» у ключа
@@ -33,8 +44,7 @@ export function writeToolsEnabled(): boolean {
   return !["false", "0", "off", "no"].includes((v ?? "").trim().toLowerCase());
 }
 export const TOOL_DISABLED_TEXT = "Инструмент пока выключен, его включит владелец.";
-export const ACTIONS_OFF_TEXT =
-  `У этого ключа выключены действия. Включи переключатель «Действия» у ключа в разделе «MCP-подключение»: ${MCP_SECTION_URL}`;
+export const ACTIONS_OFF_TEXT = `У этого ключа выключены действия. Включи переключатель «Действия» у ключа в разделе «MCP-подключение»: ${MCP_SECTION_URL}`;
 type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
 
 const STATUS_RU: Record<string, string> = {
@@ -50,7 +60,8 @@ export function refusalText(error: string, paymentRequired = false): string {
   if (paymentRequired || planLimitReason(msg) || isDemoLimitError({ message: msg })) {
     return `${msg}\n\nЭто ограничение подписки. Подписка и оплата: ${PLANS_URL}`;
   }
-  if (/(распаков|памят|баз[аыеуой]\s+знаний)/i.test(msg)) return `${msg}\n\nОбновить базу знаний о тебе: ${UNPACK_URL}`;
+  if (/(распаков|памят|баз[аыеуой]\s+знаний)/i.test(msg))
+    return `${msg}\n\nОбновить базу знаний о тебе: ${UNPACK_URL}`;
   return msg;
 }
 
@@ -90,14 +101,76 @@ export async function mcpHooksAccess(
   deps: McpHooksAccessDeps = hooksAccessDeps,
 ): Promise<{ ok: true; admin: boolean } | { ok: false; text: string }> {
   const admin = await deps.isAdmin(userId);
-  if (!admin && !(await deps.isPaid(userId))) return { ok: false, text: MCP_HOOKS_NO_SUBSCRIPTION_TEXT };
+  if (!admin && !(await deps.isPaid(userId)))
+    return { ok: false, text: MCP_HOOKS_NO_SUBSCRIPTION_TEXT };
   // Кредиты проверяем и у админа: списания для всех одинаковые.
   if (!(await deps.credits(userId)).ok) return { ok: false, text: MCP_HOOKS_NO_CREDITS_TEXT };
   return { ok: true, admin };
 }
 
+/** Понятный отказ генерации «Моего контента» для ИИ-клиента. */
+export function mcpGenerationError(
+  res: { error: string; cost?: number; maxChars?: number },
+  modelName: string,
+): string {
+  switch (res.error) {
+    case "subscription":
+      return refusalText("Генерация картинок и видео работает по подписке.", true);
+    case "insufficient_credits":
+      return refusalText(
+        `Кредитов не хватает: нужно ${res.cost ?? "больше"}, генерация не запущена и ничего не списано.`,
+        true,
+      );
+    case "not_configured":
+    case "disabled":
+    case "unavailable":
+      return "Генерация сейчас недоступна. Попробуй ещё раз через минуту.";
+    case "busy":
+      return "Сервис генерации сейчас занят. Попробуй ещё раз через минуту.";
+    case "later":
+      return `Модель «${modelName}» пока недоступна.`;
+    case "prompt_too_long":
+      return `Промпт слишком длинный для «${modelName}»${res.maxChars ? `: максимум ${res.maxChars} символов` : ""}.`;
+    case "refs":
+      return "Для этой модели нужны референсы - запусти её в «Моём контенте».";
+    default:
+      return "Не получилось сохранить генерацию. Попробуй ещё раз.";
+  }
+}
+
+type McpMediaRunner = (
+  data: {
+    model: string;
+    prompt: string;
+    aspect: string;
+    params: Record<string, string | number | boolean | string[]>;
+  },
+  context: { userId: string; supabase: never },
+) => Promise<
+  | {
+      ok: true;
+      item: { id: string; status: string };
+      items: { id: string; status: string }[];
+      stub?: boolean;
+      creditsBalance?: number;
+    }
+  | { ok: false; error: string; cost?: number; maxChars?: number }
+>;
+let mcpMediaRunner: McpMediaRunner | null = null;
+/** Только для тестов: подменить запуск генерации «Моего контента». */
+export function __setMcpMediaRunner(r: McpMediaRunner | null): void {
+  mcpMediaRunner = r;
+}
+
 function ok(payload: unknown): ToolResult {
-  return { content: [{ type: "text", text: typeof payload === "string" ? payload : JSON.stringify(payload, null, 2) }] };
+  return {
+    content: [
+      {
+        type: "text",
+        text: typeof payload === "string" ? payload : JSON.stringify(payload, null, 2),
+      },
+    ],
+  };
 }
 function fail(text: string): ToolResult {
   return { content: [{ type: "text", text }], isError: true };
@@ -147,7 +220,13 @@ export const MCP_TOOLS: Tool[] = [
         freeVideosLeft: ws.plan === "active" ? null : ws.remainingDemoVideos,
         paymentRequired: ws.paymentRequired,
         ...(niche
-          ? { niche: ws.niche, nicheSubtype: ws.nicheSubtype, brief: ws.brief, codeWord: ws.codeWord, codeWordMode: ws.codeWordMode }
+          ? {
+              niche: ws.niche,
+              nicheSubtype: ws.nicheSubtype,
+              brief: ws.brief,
+              codeWord: ws.codeWord,
+              codeWordMode: ws.codeWordMode,
+            }
           : {}),
         postingSlotsMoscow: ws.postingSlots,
         queue: ws.queue,
@@ -173,7 +252,15 @@ export const MCP_TOOLS: Tool[] = [
       "Список загруженных подложек (исходных видео) пользователя: путь, имя файла, размер, тип и временная ссылка на просмотр. Путь (path) нужен для start_reel_build. Только чтение.",
     inputSchema: {
       type: "object",
-      properties: { limit: { type: "integer", minimum: 1, maximum: 50, default: 20, description: "Сколько подложек вернуть" } },
+      properties: {
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 50,
+          default: 20,
+          description: "Сколько подложек вернуть",
+        },
+      },
       additionalProperties: false,
     },
     args: z.object({ limit: limitArg(50, 20) }),
@@ -202,7 +289,15 @@ export const MCP_TOOLS: Tool[] = [
       "Готовые ролики из библиотеки: хук, описание, статус (ждёт проверки, не в плане, запланирован, опубликован), дата публикации и временная ссылка на видео. Только чтение.",
     inputSchema: {
       type: "object",
-      properties: { limit: { type: "integer", minimum: 1, maximum: 50, default: 20, description: "Сколько роликов вернуть" } },
+      properties: {
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 50,
+          default: 20,
+          description: "Сколько роликов вернуть",
+        },
+      },
       additionalProperties: false,
     },
     args: z.object({ limit: limitArg(50, 20) }),
@@ -258,7 +353,11 @@ export const MCP_TOOLS: Tool[] = [
         new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Europe/Moscow" });
       const planned = state.calendar
         .filter((r) => r.scheduledFor)
-        .filter((r) => (!args.from || day(r.scheduledFor) >= args.from) && (!args.to || day(r.scheduledFor) <= args.to))
+        .filter(
+          (r) =>
+            (!args.from || day(r.scheduledFor) >= args.from) &&
+            (!args.to || day(r.scheduledFor) <= args.to),
+        )
         .sort((a, b) => a.scheduledFor.localeCompare(b.scheduledFor))
         .map((r) => ({
           id: r.id,
@@ -291,7 +390,12 @@ export const MCP_TOOLS: Tool[] = [
           items: { type: "string" },
           description: "Необязательно: хук на каждый ролик, по порядку подложек",
         },
-        lang: { type: "string", enum: ["ru", "en"], default: "ru", description: "Язык текста на видео" },
+        lang: {
+          type: "string",
+          enum: ["ru", "en"],
+          default: "ru",
+          description: "Язык текста на видео",
+        },
       },
       required: ["backings"],
       additionalProperties: false,
@@ -320,16 +424,30 @@ export const MCP_TOOLS: Tool[] = [
         assets: args.backings.map((p, i) => {
           const b = byPath.get(p)!;
           const hook = args.hooks?.[i]?.trim();
-          return { path: b.path, name: b.name, size: b.size, contentType: b.contentType, ...(hook ? { hookText: hook } : {}) };
+          return {
+            path: b.path,
+            name: b.name,
+            size: b.size,
+            contentType: b.contentType,
+            ...(hook ? { hookText: hook } : {}),
+          };
         }),
         niche: ws.niche,
         lang: args.lang,
         style: "simple",
       });
-      if (!parsed.success) return fail("Проверь подложки и хуки: хук слишком длинный или подложка не подходит.");
+      if (!parsed.success)
+        return fail("Проверь подложки и хуки: хук слишком длинный или подложка не подходит.");
       const res = await startReelBatchFor(scope, parsed.data);
-      if (!res.ok) return fail(refusalText(res.error, "paymentRequired" in res && res.paymentRequired === true));
-      return ok({ batchId: res.id, status: STATUS_RU["queued"], hint: "Статус сборки - get_build_status." });
+      if (!res.ok)
+        return fail(
+          refusalText(res.error, "paymentRequired" in res && res.paymentRequired === true),
+        );
+      return ok({
+        batchId: res.id,
+        status: STATUS_RU["queued"],
+        hint: "Статус сборки - get_build_status.",
+      });
     },
   },
   {
@@ -370,7 +488,13 @@ export const MCP_TOOLS: Tool[] = [
     inputSchema: {
       type: "object",
       properties: {
-        count: { type: "integer", minimum: 1, maximum: 10, default: 3, description: "Сколько хуков" },
+        count: {
+          type: "integer",
+          minimum: 1,
+          maximum: 10,
+          default: 3,
+          description: "Сколько хуков",
+        },
         lang: { type: "string", enum: ["ru", "en"], default: "ru" },
       },
       additionalProperties: false,
@@ -400,17 +524,29 @@ export const MCP_TOOLS: Tool[] = [
       });
       const { collectAiUsage } = await import("./ai-usage.server");
       const { chargeAiUsage } = await import("./oki-billing.server");
-      const { result: res, calls } = await collectAiUsage(() => hookPreviewFor(scope.userId, input));
+      const { result: res, calls } = await collectAiUsage(() =>
+        hookPreviewFor(scope.userId, input),
+      );
       if ("error" in res && res.error) return fail(refusalText(res.error));
       // Списываем только если модель реально ответила (запасные заготовки без модели - бесплатно).
-      const charge = await chargeAiUsage({ userId: scope.userId, calls, admin: access.admin, billableKinds: "all", kind: "mcp_hooks" });
-      return ok({ hooks: res.hooks, ...(charge ? { credits: { charged: charge.credits, balance: charge.balance } } : {}) });
+      const charge = await chargeAiUsage({
+        userId: scope.userId,
+        calls,
+        admin: access.admin,
+        billableKinds: "all",
+        kind: "mcp_hooks",
+      });
+      return ok({
+        hooks: res.hooks,
+        ...(charge ? { credits: { charged: charge.credits, balance: charge.balance } } : {}),
+      });
     },
   },
   {
     name: "get_niche",
     title: "Ниша",
-    description: "Ниша автора, уточнение ниши, бриф (продукт, аудитория, тон, заметки) и кодовое слово. Только чтение.",
+    description:
+      "Ниша автора, уточнение ниши, бриф (продукт, аудитория, тон, заметки) и кодовое слово. Только чтение.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     args: empty,
     readOnly: true,
@@ -430,17 +566,228 @@ export const MCP_TOOLS: Tool[] = [
   {
     name: "generate_media",
     title: "Создать картинку или видео",
-    description: "Генерация картинки или видео в «Моём контенте» по промпту. Пока выключено.",
+    description:
+      "Генерирует картинку или видео по промпту в «Моём контенте» - те же модели, что в кабинете: Happy One, Happy One Prime, Seedance, Muse Video, Google Omni Flash, Nano Banana, GPT Image 2. Без model: картинка - Nano Banana Pro, видео - Happy One. Можно задать формат (aspect), длительность видео (duration), число картинок (count 1-4), размер или разрешение. Нужны подписка и кредиты; кредиты списываются у всех, включая админов, при сбое возвращаются. Генерация идёт в фоне: статус и ссылку на готовый файл проверяй через get_media_status по id.",
     inputSchema: {
       type: "object",
-      properties: { prompt: { type: "string", description: "Что сгенерировать" } },
+      properties: {
+        prompt: { type: "string", description: "Что сгенерировать" },
+        type: {
+          type: "string",
+          enum: ["image", "video"],
+          description: "Картинка или видео (если model не указан)",
+        },
+        model: {
+          type: "string",
+          description:
+            "Модель: id или название, например happywan или «Happy One», «Happy One Prime», «Seedance 2.0 Pro», «Nano Banana Pro», «GPT Image 2»",
+        },
+        aspect: {
+          type: "string",
+          description:
+            "Соотношение сторон: картинки 4:5, 2:3, 3:4, 16:9, 9:16, 1:1; видео обычно 9:16, 16:9, 1:1",
+        },
+        duration: {
+          type: "integer",
+          minimum: 2,
+          maximum: 45,
+          description: "Длительность видео в секундах (зависит от модели)",
+        },
+        count: { type: "integer", minimum: 1, maximum: 4, description: "Сколько картинок, 1-4" },
+        size: { type: "string", enum: ["1K", "2K", "4K"], description: "Размер картинки" },
+        resolution: {
+          type: "string",
+          description: "Разрешение видео: 480p, 720p, 1080p, 4K (зависит от модели)",
+        },
+        quality: {
+          type: "string",
+          description: "GPT Image 2: low, medium, high; для видео - то же, что resolution",
+        },
+        sound: { type: "boolean", description: "Видео со звуком" },
+      },
+      required: ["prompt"],
       additionalProperties: false,
     },
-    args: z.object({ prompt: z.string().max(4000).optional() }).passthrough(),
+    args: z
+      .object({
+        prompt: z.string().min(1).max(32_000),
+        type: z.enum(["image", "video"]).optional(),
+        model: z.string().max(80).optional(),
+        aspect: z.string().max(10).optional(),
+        aspectRatio: z.string().max(10).optional(),
+        duration: z.number().int().optional(),
+        count: z.number().int().min(1).max(4).optional(),
+        size: z.string().max(10).optional(),
+        resolution: z.string().max(10).optional(),
+        quality: z.string().max(10).optional(),
+        sound: z.boolean().optional(),
+      })
+      .strict(),
     readOnly: false,
     area: "content",
-    stub: true,
-    run: async () => fail(TOOL_DISABLED_TEXT),
+    run: async (scope, args: import("./mcp-media").McpMediaArgs) => {
+      const { buildMcpMediaRequest, mcpModelName, MCP_MEDIA_STATUS_RU } =
+        await import("./mcp-media");
+      const built = buildMcpMediaRequest(args);
+      if (!built.ok) return fail(built.error);
+      const { req } = built;
+      const runCreateGeneration =
+        mcpMediaRunner ?? (await import("./content.functions")).runCreateGeneration;
+      const res = await runCreateGeneration(
+        { model: req.model.id, prompt: req.prompt, aspect: req.aspect, params: req.params },
+        { userId: scope.userId, supabase: scope.supabase as never },
+      );
+      if (!res.ok) return fail(mcpGenerationError(res, mcpModelName(req.model)));
+      const balance = "creditsBalance" in res ? res.creditsBalance : undefined;
+      const { contentCost } = await import("./content-models");
+      const charged = "stub" in res && res.stub ? 0 : contentCost(req.model, req.params);
+      return ok({
+        id: res.item.id,
+        ids: res.items.map((it) => it.id),
+        type: req.type,
+        model: mcpModelName(req.model),
+        aspect: req.aspect,
+        status: MCP_MEDIA_STATUS_RU[res.item.status] ?? res.item.status,
+        credits: { charged, ...(balance !== undefined ? { balance } : {}) },
+        hint: "Генерация идёт в фоне, обычно от полминуты до нескольких минут. Статус и ссылку на файл проверяй: get_media_status с id. Готовое появится в «Моём контенте».",
+      });
+    },
+  },
+  {
+    name: "get_media_status",
+    title: "Статус генерации",
+    description:
+      "Статус генераций из «Моего контента»: с id (из generate_media) - одна генерация, без id - последние. Готово - вернёт ссылку на файл. Только чтение.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "id генерации из generate_media" },
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 50,
+          default: 10,
+          description: "Сколько последних генераций вернуть без id",
+        },
+      },
+      additionalProperties: false,
+    },
+    args: z.object({ id: z.string().uuid().optional(), limit: limitArg(50, 10) }),
+    readOnly: true,
+    area: "content",
+    run: async (scope, args: { id?: string; limit: number }) => {
+      const { MCP_MEDIA_STATUS_RU, mcpModelName } = await import("./mcp-media");
+      const { contentModel } = await import("./content-models");
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      type Row = {
+        id: string;
+        kind: string;
+        model: string;
+        prompt: string;
+        status: string;
+        aspect: string | null;
+        file_path: string | null;
+        task_id: string | null;
+        error: string | null;
+        created_at: string;
+        params: unknown;
+      };
+      const cols = "*";
+      let q = supabaseAdmin.from("generated_content").select(cols).eq("user_id", scope.userId);
+      q = args.id
+        ? q.eq("id", args.id)
+        : q.order("created_at", { ascending: false }).limit(args.limit);
+      const { data, error } = await q;
+      if (error) return fail("Не получилось прочитать статус. Попробуй ещё раз.");
+      let rows = (data ?? []) as unknown as Row[];
+      if (args.id && !rows.length) return fail("Генерация не найдена.");
+      const gen = await import("./content-generation.server");
+      const pending = rows.filter(
+        (r) =>
+          r.task_id &&
+          !r.task_id.startsWith("heygen:") &&
+          (r.status === "processing" || r.status === "queued"),
+      );
+      if (pending.length) {
+        await Promise.all(
+          pending
+            .slice(0, 5)
+            .map((r) => gen.refreshGeneration({ ...r, user_id: scope.userId }).catch(() => false)),
+        );
+        let again = supabaseAdmin
+          .from("generated_content")
+          .select(cols)
+          .eq("user_id", scope.userId);
+        again = args.id
+          ? again.eq("id", args.id)
+          : again.order("created_at", { ascending: false }).limit(args.limit);
+        const re = await again;
+        if (!re.error && re.data) rows = re.data as unknown as Row[];
+      }
+      const urls = await gen
+        .signGenerated(
+          rows.filter((r) => r.status === "ready" && r.file_path).map((r) => r.file_path!),
+        )
+        .catch(() => new Map<string, string>());
+      const view = (r: Row) => {
+        const p =
+          r.params && typeof r.params === "object" ? (r.params as Record<string, unknown>) : {};
+        const charged = Number(p["_credits_charged"]);
+        return {
+          id: r.id,
+          type: r.kind,
+          model: mcpModelName(contentModel(r.model)),
+          prompt: r.prompt,
+          aspect: r.aspect,
+          status: MCP_MEDIA_STATUS_RU[r.status] ?? r.status,
+          url: r.status === "ready" && r.file_path ? (urls.get(r.file_path) ?? null) : null,
+          ...(r.status === "failed"
+            ? { error: r.error ?? null, creditsRefunded: p["_credits_refunded"] === true }
+            : {}),
+          ...(Number.isFinite(charged) && charged > 0 ? { creditsCharged: charged } : {}),
+          createdAt: r.created_at,
+        };
+      };
+      if (args.id) return ok(view(rows[0]!));
+      return ok({ shown: rows.length, items: rows.map(view) });
+    },
+  },
+  {
+    name: "schedule_carousel",
+    title: "Поставить карусель в медиаплан",
+    description:
+      "Ставит готовую карусель из «Моего контента» в медиаплан на подключённый Instagram-аккаунт: аккаунт (id или username), ID карусели, дата и время по Москве (date + time) или scheduledFor в ISO с часовым поясом, описание публикации (caption). В назначенное время карусель опубликуется на этот аккаунт. Ничего не публикует сразу.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        carouselId: { type: "string", description: "ID готовой карусели из «Моего контента»" },
+        account: {
+          type: "string",
+          description: "Подключённый Instagram-аккаунт: id или username (можно с @)",
+        },
+        date: {
+          type: "string",
+          description: "Дата публикации, ГГГГ-ММ-ДД (вместе с time, по Москве)",
+        },
+        time: { type: "string", description: "Время публикации, ЧЧ:ММ по Москве" },
+        scheduledFor: {
+          type: "string",
+          description:
+            "Или дата и время в ISO 8601 с часовым поясом, например 2026-12-30T18:00:00+03:00",
+        },
+        caption: { type: "string", description: "Описание публикации, до 2200 символов" },
+      },
+      required: ["carouselId", "account"],
+      additionalProperties: false,
+    },
+    args: mcpScheduleCarouselArgs,
+    readOnly: false,
+    area: "plan",
+    run: async (scope, args: import("./mcp-carousel").McpScheduleCarouselArgs) => {
+      const { scheduleCarouselForMcp, realScheduleDeps } = await import("./mcp-carousel");
+      const res = await scheduleCarouselForMcp(scope.userId, args, await realScheduleDeps());
+      return res.ok ? ok(res.payload) : fail(res.text);
+    },
   },
   {
     name: "schedule_reel",
@@ -454,7 +801,9 @@ export const MCP_TOOLS: Tool[] = [
       },
       additionalProperties: false,
     },
-    args: z.object({ reelId: z.string().max(100).optional(), at: z.string().max(40).optional() }).passthrough(),
+    args: z
+      .object({ reelId: z.string().max(100).optional(), at: z.string().max(40).optional() })
+      .passthrough(),
     readOnly: false,
     area: "plan",
     stub: true,
@@ -463,11 +812,18 @@ export const MCP_TOOLS: Tool[] = [
 ];
 
 /** Инструмент сейчас выключен: заглушка или запись без флага сервера. */
-export function toolDisabled(t: Pick<Tool, "readOnly" | "stub">, writeOn = writeToolsEnabled()): boolean {
+export function toolDisabled(
+  t: Pick<Tool, "readOnly" | "stub">,
+  writeOn = writeToolsEnabled(),
+): boolean {
   return Boolean(t.stub) || (!t.readOnly && !writeOn);
 }
 /** Почему действие сейчас недоступно этому ключу; null - можно выполнять (или инструмент только читает). */
-export function actionBlocked(t: Pick<Tool, "readOnly" | "stub">, actionsOn: boolean, flagOn = writeToolsEnabled()): string | null {
+export function actionBlocked(
+  t: Pick<Tool, "readOnly" | "stub">,
+  actionsOn: boolean,
+  flagOn = writeToolsEnabled(),
+): string | null {
   if (t.readOnly) return null;
   if (!flagOn) return TOOL_DISABLED_TEXT;
   if (!actionsOn) return ACTIONS_OFF_TEXT;
@@ -476,7 +832,12 @@ export function actionBlocked(t: Pick<Tool, "readOnly" | "stub">, actionsOn: boo
 }
 
 type JsonRpcId = string | number | null;
-type JsonRpcMessage = { jsonrpc?: string; id?: JsonRpcId; method?: string; params?: Record<string, unknown> };
+type JsonRpcMessage = {
+  jsonrpc?: string;
+  id?: JsonRpcId;
+  method?: string;
+  params?: Record<string, unknown>;
+};
 
 function rpcResult(id: JsonRpcId, result: unknown) {
   return { jsonrpc: "2.0", id, result };
@@ -486,20 +847,36 @@ function rpcError(id: JsonRpcId, code: number, message: string) {
 }
 
 /** Инструменты, доступные ключу: чтение - по праву чтения раздела, действия - по праву записи. */
-export function toolList(scopes: McpScopes = fullScopes(), actionsOn = false, flagOn = writeToolsEnabled()) {
-  return MCP_TOOLS.filter((t) => canUse(scopes, t.area, t.readOnly ? "read" : "write")).map((t) => ({
-    name: t.name,
-    title: t.title,
-    description: actionBlocked(t, actionsOn, flagOn) ? `${t.description} Сейчас выключен: ${actionBlocked(t, actionsOn, flagOn)}` : t.description,
-    inputSchema: t.inputSchema,
-    annotations: { title: t.title, readOnlyHint: t.readOnly, destructiveHint: false, openWorldHint: false },
-  }));
+export function toolList(
+  scopes: McpScopes = fullScopes(),
+  actionsOn = false,
+  flagOn = writeToolsEnabled(),
+) {
+  return MCP_TOOLS.filter((t) => canUse(scopes, t.area, t.readOnly ? "read" : "write")).map(
+    (t) => ({
+      name: t.name,
+      title: t.title,
+      description: actionBlocked(t, actionsOn, flagOn)
+        ? `${t.description} Сейчас выключен: ${actionBlocked(t, actionsOn, flagOn)}`
+        : t.description,
+      inputSchema: t.inputSchema,
+      annotations: {
+        title: t.title,
+        readOnlyHint: t.readOnly,
+        destructiveHint: false,
+        openWorldHint: false,
+      },
+    }),
+  );
 }
 
 const INSTRUCTIONS =
-  "xReels - сервис, который собирает Reels из твоих видео. Здесь можно прочитать профиль и базу знаний о тебе (get_profile), нишу (get_niche), подложки (list_backings), готовые ролики (list_library), медиаплан (get_calendar) и статус сборок (get_build_status). Действия (генерация хуков и сборка) работают, если у ключа включён переключатель «Действия» и есть право записи на раздел; генерация медиа и публикации пока выключены. Доступ ограничен правами ключа по разделам.";
+  "xReels - сервис, который собирает Reels из твоих видео. Здесь можно прочитать профиль и базу знаний о тебе (get_profile), нишу (get_niche), подложки (list_backings), готовые ролики (list_library), медиаплан (get_calendar) и статус сборок (get_build_status). Действия (генерация хуков, сборка роликов, генерация картинок и видео через generate_media) работают, если у ключа включён переключатель «Действия» и есть право записи на раздел; статус генерации - get_media_status, постановка готовой карусели в медиаплан - schedule_carousel. Доступ ограничен правами ключа по разделам.";
 
-async function callTool(scope: Scope, params: Record<string, unknown> | undefined): Promise<ToolResult | null> {
+async function callTool(
+  scope: Scope,
+  params: Record<string, unknown> | undefined,
+): Promise<ToolResult | null> {
   const name = typeof params?.["name"] === "string" ? params["name"] : "";
   const tool = MCP_TOOLS.find((t) => t.name === name);
   if (!tool) return null;
@@ -514,7 +891,9 @@ async function callTool(scope: Scope, params: Record<string, unknown> | undefine
   if (blocked) return fail(blocked);
   const parsed = tool.args.safeParse(params?.["arguments"] ?? {});
   if (!parsed.success) {
-    return fail(`Неверные параметры: ${parsed.error.issues.map((i) => `${i.path.join(".") || "аргументы"} - ${i.message}`).join("; ")}`);
+    return fail(
+      `Неверные параметры: ${parsed.error.issues.map((i) => `${i.path.join(".") || "аргументы"} - ${i.message}`).join("; ")}`,
+    );
   }
   try {
     return await tool.run(scope, parsed.data as never);
@@ -534,8 +913,11 @@ export async function handleRpc(scope: Scope, msg: JsonRpcMessage): Promise<obje
   const id = msg.id as JsonRpcId;
   switch (msg.method) {
     case "initialize": {
-      const asked = typeof msg.params?.["protocolVersion"] === "string" ? msg.params["protocolVersion"] : "";
-      const protocolVersion = (MCP_PROTOCOL_VERSIONS as readonly string[]).includes(asked) ? asked : DEFAULT_PROTOCOL;
+      const asked =
+        typeof msg.params?.["protocolVersion"] === "string" ? msg.params["protocolVersion"] : "";
+      const protocolVersion = (MCP_PROTOCOL_VERSIONS as readonly string[]).includes(asked)
+        ? asked
+        : DEFAULT_PROTOCOL;
       return rpcResult(id, {
         protocolVersion,
         capabilities: { tools: { listChanged: false } },
@@ -546,7 +928,9 @@ export async function handleRpc(scope: Scope, msg: JsonRpcMessage): Promise<obje
     case "ping":
       return rpcResult(id, {});
     case "tools/list":
-      return rpcResult(id, { tools: toolList(scope.scopes ?? fullScopes(), scope.actionsEnabled === true) });
+      return rpcResult(id, {
+        tools: toolList(scope.scopes ?? fullScopes(), scope.actionsEnabled === true),
+      });
     case "tools/call": {
       const res = await callTool(scope, msg.params);
       if (!res) return rpcError(id, -32602, "Unknown tool");
@@ -564,7 +948,8 @@ export async function handleRpc(scope: Scope, msg: JsonRpcMessage): Promise<obje
 const CORS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, GET, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Authorization, Content-Type, Accept, Mcp-Session-Id, Mcp-Protocol-Version, Last-Event-ID",
+  "Access-Control-Allow-Headers":
+    "Authorization, Content-Type, Accept, Mcp-Session-Id, Mcp-Protocol-Version, Last-Event-ID",
   "Access-Control-Expose-Headers": "Mcp-Session-Id, WWW-Authenticate, Retry-After",
   "Cache-Control": "no-store",
 };
@@ -577,13 +962,18 @@ function json(body: unknown, status = 200, extra: Record<string, string> = {}): 
 }
 
 const AUTH_TEXT: Record<number, string> = {
-  401: "Нужен действующий API-ключ xReels в заголовке Authorization: Bearer. Создай ключ в кабинете: " + MCP_SECTION_URL,
+  401:
+    "Вход не прошёл. Подключи xReels заново через кнопку «Подключиться» (вход через xReels) или передай API-ключ из раздела подключения в заголовке Authorization: Bearer. Раздел подключения: " +
+    MCP_SECTION_URL,
   429: "Слишком много запросов с этим ключом. Подожди минуту.",
   503: "Сервис временно недоступен. Попробуй позже.",
 };
 
-export type McpAuth = (authorization: string | null) => Promise<
-  { ok: true; userId: string; scopes?: McpScopes; actionsEnabled?: boolean } | { ok: false; status: 401 | 429 | 503 }
+export type McpAuth = (
+  authorization: string | null,
+) => Promise<
+  | { ok: true; userId: string; scopes?: McpScopes; actionsEnabled?: boolean }
+  | { ok: false; status: 401 | 429 | 503 }
 >;
 
 /** Точка входа маршрута /mcp. auth и scope подменяются в тестах. */
@@ -595,14 +985,19 @@ export async function handleMcpRequest(
   const authorization = request.headers.get("authorization");
   // Без заголовка сразу 401 со ссылкой на метаданные OAuth: так клиент (Claude, ChatGPT, Grok) запускает вход.
   if (!authorization) {
-    return json(rpcError(null, -32001, AUTH_TEXT[401]!), 401, { "WWW-Authenticate": wwwAuthenticate() });
+    return json(rpcError(null, -32001, AUTH_TEXT[401]!), 401, {
+      "WWW-Authenticate": wwwAuthenticate(),
+    });
   }
   if (request.method !== "POST") {
     // Сессий и потока событий нет: сервер работает без состояния, только POST.
-    return json(rpcError(null, -32000, "Method not allowed: используй POST"), 405, { Allow: "POST, OPTIONS" });
+    return json(rpcError(null, -32000, "Method not allowed: используй POST"), 405, {
+      Allow: "POST, OPTIONS",
+    });
   }
   const auth =
-    deps?.auth ?? (async (h: string | null) => (await import("./api-keys.server")).authenticateApiKey(h));
+    deps?.auth ??
+    (async (h: string | null) => (await import("./api-keys.server")).authenticateApiKey(h));
   const who = await auth(authorization);
   if (!who.ok) {
     const extra: Record<string, string> =
@@ -623,7 +1018,8 @@ export async function handleMcpRequest(
   const base = deps?.scope
     ? await deps.scope(who.userId)
     : {
-        supabase: (await import("@/integrations/supabase/client.server")).supabaseAdmin as unknown as SupabaseClient<Database>,
+        supabase: (await import("@/integrations/supabase/client.server"))
+          .supabaseAdmin as unknown as SupabaseClient<Database>,
         userId: who.userId,
       };
   const scope: Scope = {
@@ -634,15 +1030,25 @@ export async function handleMcpRequest(
   // Учёт клиента (Claude / ChatGPT / Claude Code / Grok) для статуса в кабинете - не задерживает ответ.
   if (!deps?.auth) {
     const track = import("./mcp-client-usage.server")
-      .then((m) => m.recordMcpClientUsage({ userId: who.userId, authorization: authHeader, body, userAgent: request.headers.get("user-agent") }))
+      .then((m) =>
+        m.recordMcpClientUsage({
+          userId: who.userId,
+          authorization: authHeader,
+          body,
+          userAgent: request.headers.get("user-agent"),
+        }),
+      )
       .catch(() => undefined);
-    const waitUntil = (request as Request & { waitUntil?: (p: Promise<unknown>) => void }).waitUntil;
+    const waitUntil = (request as Request & { waitUntil?: (p: Promise<unknown>) => void })
+      .waitUntil;
     if (typeof waitUntil === "function") waitUntil.call(request, track);
     void track;
   }
   if (Array.isArray(body)) {
     if (!body.length) return json(rpcError(null, -32600, "Invalid Request"), 400);
-    const out = (await Promise.all(body.map((m) => handleRpc(scope, m as JsonRpcMessage)))).filter(Boolean);
+    const out = (await Promise.all(body.map((m) => handleRpc(scope, m as JsonRpcMessage)))).filter(
+      Boolean,
+    );
     return out.length ? json(out) : new Response(null, { status: 202, headers: CORS });
   }
   const res = await handleRpc(scope, body as JsonRpcMessage);

@@ -4,7 +4,15 @@
  * Ключи до 0079 (scopes = null) работают как раньше: все разделы, чтение и запись.
  * Запись (сборка, генерация, публикации) дополнительно закрыта флагом сервера MCP_WRITE_TOOLS_ENABLED.
  */
-export const MCP_AREAS = ["profile", "niche", "workshop", "content", "plan", "stats", "chat"] as const;
+export const MCP_AREAS = [
+  "profile",
+  "niche",
+  "workshop",
+  "content",
+  "plan",
+  "stats",
+  "chat",
+] as const;
 export type McpArea = (typeof MCP_AREAS)[number];
 export type McpAccess = { read: boolean; write: boolean };
 export type McpScopes = Record<McpArea, McpAccess>;
@@ -26,10 +34,16 @@ export function defaultScopes(): McpScopes {
 
 /**
  * Ключ, созданный при входе через OAuth (Claude, ChatGPT, Grok): чтение везде и запись в «Цех и сценарии»,
- * чтобы новый человек сразу собирал ролики и хуки. Генерация медиа и публикации остаются без записи.
+ * «Мой контент» и «Медиаплан», чтобы новый человек сразу собирал ролики, хуки, генерировал картинки и видео
+ * и ставил готовые карусели в медиаплан.
  */
 export function oauthScopes(): McpScopes {
-  return { ...defaultScopes(), workshop: { read: true, write: true } };
+  return {
+    ...defaultScopes(),
+    workshop: { read: true, write: true },
+    content: { read: true, write: true },
+    plan: { read: true, write: true },
+  };
 }
 
 export function fullScopes(): McpScopes {
@@ -39,7 +53,10 @@ export function fullScopes(): McpScopes {
 /** Из базы или запроса в строгий вид: неизвестные разделы отбрасываем, запись включает чтение. null - старый ключ, полный доступ. */
 export function normalizeScopes(raw: unknown): McpScopes {
   if (raw === null || raw === undefined) return fullScopes();
-  const src = (typeof raw === "object" && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>;
+  const src = (typeof raw === "object" && !Array.isArray(raw) ? raw : {}) as Record<
+    string,
+    unknown
+  >;
   const out = {} as McpScopes;
   for (const a of MCP_AREAS) {
     const v = (src[a] && typeof src[a] === "object" ? src[a] : {}) as Record<string, unknown>;
@@ -60,7 +77,13 @@ export function canUse(s: McpScopes, area: McpArea, need: "read" | "write"): boo
 /** Короткая подпись прав для списка ключей: «Профиль и распаковка: чтение, Ниша: чтение и запись». */
 export function scopesSummary(s: McpScopes, lang: "ru" | "en"): string {
   const parts = MCP_AREAS.filter((a) => s[a].read || s[a].write).map((a) => {
-    const what = s[a].write ? (lang === "en" ? "read and write" : "чтение и запись") : lang === "en" ? "read" : "чтение";
+    const what = s[a].write
+      ? lang === "en"
+        ? "read and write"
+        : "чтение и запись"
+      : lang === "en"
+        ? "read"
+        : "чтение";
     return `${MCP_AREA_LABEL[a][lang]}: ${what}`;
   });
   return parts.length ? parts.join(", ") : lang === "en" ? "no access" : "без доступа";
