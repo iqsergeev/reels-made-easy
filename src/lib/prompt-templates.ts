@@ -1,3 +1,23 @@
+export type VideoTemplateCategory =
+  | "cinema"
+  | "viral"
+  | "character"
+  | "product"
+  | "transitions";
+
+export const VIDEO_TEMPLATE_CATEGORIES: readonly {
+  id: VideoTemplateCategory;
+  label: { ru: string; en: string };
+}[] = [
+  { id: "cinema", label: { ru: "Кино и VFX", en: "Cinema & VFX" } },
+  { id: "viral", label: { ru: "Вирусные хуки", en: "Viral hooks" } },
+  { id: "character", label: { ru: "Персонаж и аватар", en: "Character & avatar" } },
+  { id: "product", label: { ru: "Продукт и реклама", en: "Product & ads" } },
+  { id: "transitions", label: { ru: "Переходы", en: "Transitions" } },
+];
+
+export type TemplateInputSlot = "firstFrame" | "lastFrame" | "audioRefs";
+
 /** Готовые шаблоны промптов для «Видео с нейросетями» и «Картинок» (1.524). */
 export type PromptTemplate = {
   id: string;
@@ -18,12 +38,548 @@ export type PromptTemplate = {
   communityTemplateId?: string;
   /** Предпочтительная модель видео-генератора из шаблона. */
   model?: string;
+  /** Категория трендового видеошаблона. */
+  category?: VideoTemplateCategory;
+  /** Какие слоты загрузки ожидает шаблон (например фото, 2 кадра или фото + голос). */
+  inputSlots?: readonly TemplateInputSlot[];
+  /** Короткая подсказка пользователю, что загрузить перед запуском. */
+  inputHint?: { ru: string; en: string };
+  /** Включить ли встроенный звук модели по умолчанию. */
+  sound?: boolean;
+  /** Пометка трендовой подборки из 20 видеошаблонов. */
+  trending?: boolean;
   /** Сколько ремиксов уже сделали по этому шаблону. */
   remixCount?: number;
   title: { ru: string; en: string };
   lead: { ru: string; en: string };
   prompt: { ru: string; en: string };
 };
+
+
+export const TRENDING_VIDEO_TEMPLATES: PromptTemplate[] = [
+  {
+    id: "earth-zoom-out",
+    icon: "move",
+    tone: "dark",
+    aspect: "9:16",
+    duration: 6,
+    videoUrl: "/templates/video/19-earth-zoom-out.mp4",
+    posterUrl: "/templates/video/19-earth-zoom-out.webp",
+    model: "google-omni-flash",
+    category: "cinema",
+    inputSlots: ["firstFrame"],
+    inputHint: {
+      ru: "Загрузи своё фото в «Первый кадр» и нажми «Сгенерировать»",
+      en: "Upload your photo to «First frame» and press «Generate»",
+    },
+    trending: true,
+    title: { ru: "Отлёт до Земли", en: "Earth Zoom Out" },
+    lead: {
+      ru: "Камера стремительно отъезжает от героя, показывает город, континент и всю Землю",
+      en: "The camera rapidly pulls back from the subject to city, continent, and planet Earth",
+    },
+    prompt: {
+      ru: "Начни с крупного плана героя с загруженного фото, точно сохраняя лицо, одежду и образ. Камера стремительно отъезжает назад и взмывает вверх: сначала открывается улица и город вокруг, затем страна и континент, и в финале вся планета Земля из космоса с облаками и атмосферой. Плавный непрерывный отлёт одним дублем, эпичный кинематографичный масштаб, реалистичный свет, вертикальный кадр 9:16",
+      en: "Start on a close shot of the subject from the uploaded photo, keeping their face, outfit, and identity exactly the same. The camera rapidly pulls back and rises: first revealing the street and city around them, then the country and continent, and finally the whole planet Earth seen from space with clouds and atmosphere. Smooth continuous one-take zoom-out, epic cinematic scale, realistic lighting, vertical 9:16",
+    },
+  },
+  {
+    id: "roller-coaster",
+    icon: "film",
+    tone: "mid",
+    aspect: "9:16",
+    duration: 6,
+    videoUrl: "/templates/video/20-roller-coaster.mp4",
+    posterUrl: "/templates/video/20-roller-coaster.webp",
+    model: "seedance-2-fast",
+    category: "viral",
+    inputSlots: ["firstFrame"],
+    inputHint: {
+      ru: "Загрузи портретное фото в «Первый кадр» и нажми «Сгенерировать»",
+      en: "Upload a portrait photo to «First frame» and press «Generate»",
+    },
+    trending: true,
+    title: { ru: "Американские горки", en: "Roller Coaster" },
+    lead: {
+      ru: "Герой с фото мчится на высокой скорости на американских горках",
+      en: "The subject races at high speed on a thrilling roller coaster",
+    },
+    prompt: {
+      ru: "Герой с загруженного фото, сохраняя лицо, причёску и одежду, сидит в первом ряду стремительных американских горок, вцепившись в поручень. Вагонетка проваливается в крутой вираж, ветер треплет волосы и одежду, вокруг размываются парк аттракционов и рельсы на высокой скорости. Живая мимика - азарт, смех и удивление. Съёмка от первого лица с рук на экшн-камеру, яркий дневной свет, динамичная тряска, вертикальный кадр 9:16",
+      en: "The person from the uploaded photo, keeping their exact face, hair, and outfit, is strapped into the front seat of a high-speed roller coaster holding the safety bar. The coaster plunges down a steep drop with wind blasting their hair and clothes, blurred amusement park and tracks rushing past at extreme speed. Vivid facial expressions of thrill and laughter. Handheld POV action-cam framing, bright sunlight, dynamic motion blur, vertical 9:16",
+    },
+  },
+  {
+    id: "rap-god",
+    icon: "mic",
+    tone: "dark",
+    aspect: "9:16",
+    duration: 6,
+    videoUrl: "/templates/video/21-rap-god.mp4",
+    posterUrl: "/templates/video/21-rap-god.webp",
+    model: "muse-video-2",
+    sound: true,
+    category: "character",
+    inputSlots: ["firstFrame", "audioRefs"],
+    inputHint: {
+      ru: "Загрузи фото в «Первый кадр» и при желании голос в «Аудио» - или запусти со встроенным звуком",
+      en: "Upload a photo to «First frame» and optional voice to «Audio» - or generate with built-in sound",
+    },
+    trending: true,
+    title: { ru: "Рэп-клип", en: "Rap Clip" },
+    lead: {
+      ru: "Превращает фото в динамичный рэп-клип с битом, подачей и опциональным голосом",
+      en: "Turns your photo into a high-energy rap music video with optional voice",
+    },
+    prompt: {
+      ru: "Музыкальный рэп-клип с героем с загруженного фото, с точным сохранением лица и образа. Герой уверенно читает рэп прямо в камеру с харизматичной жестикуляцией и точной артикуляцией в ритм бита. Широкоугольный объектив снизу, драматичная клубная и неоновая подсветка, лёгкая дымка, быстрые наезды камеры и дерзкая энергия музыкального клипа, вертикальный кадр 9:16",
+      en: "High-energy rap music video featuring the person from the uploaded photo, keeping their exact face and identity. They rap confidently straight into the camera with rhythmic hand gestures and expressive delivery on the beat. Low-angle wide lens, dramatic moody neon and club lighting, subtle haze, punchy camera zooms, cinematic music-video color grade, vertical 9:16",
+    },
+  },
+  {
+    id: "mukbang",
+    icon: "user",
+    tone: "mid",
+    aspect: "9:16",
+    duration: 6,
+    videoUrl: "/templates/video/22-mukbang.mp4",
+    posterUrl: "/templates/video/22-mukbang.webp",
+    model: "muse-video-2",
+    sound: true,
+    category: "viral",
+    inputSlots: ["firstFrame"],
+    inputHint: {
+      ru: "Загрузи фото героя в «Первый кадр» - звук и атмосфера шоу подключатся автоматически",
+      en: "Upload a portrait photo to «First frame» - sound and show ambiance are built in",
+    },
+    trending: true,
+    title: { ru: "Мукбанг-шоу", en: "Mukbang Show" },
+    lead: {
+      ru: "Герой с фото ведёт вирусное шоу-поедание с резкими наездами камеры",
+      en: "Viral mukbang show with close-ups, reactions, and crisp ASMR sound",
+    },
+    prompt: {
+      ru: "Вирусный ролик в формате мукбанг-шоу с героем с загруженного фото, с сохранением лица и стиля. Герой сидит за столом, заставленным аппетитными блюдами, откусывает кусочек, реагирует яркой мимикой с удовольствием и смехом, показывает еду близко в камеру. Чёткий кольцевой свет, быстрые динамичные наезды на еду и реакции, вертикальный кадр 9:16",
+      en: "Viral mukbang video starring the person from the uploaded photo, preserving their exact face and look. Seated at a table loaded with delicious food, they take an enthusiastic bite, react with playful surprise and delight, and hold food up close to the camera. Crisp ring-light illumination, punchy quick zoom-ins on reactions and food, authentic creator framing, vertical 9:16",
+    },
+  },
+  {
+    id: "comic-book",
+    icon: "layout",
+    tone: "mid",
+    aspect: "9:16",
+    duration: 6,
+    videoUrl: "/templates/video/23-comic-book.mp4",
+    posterUrl: "/templates/video/23-comic-book.webp",
+    model: "seedance-2-fast",
+    category: "character",
+    inputSlots: ["firstFrame"],
+    inputHint: {
+      ru: "Загрузи фото в «Первый кадр» и нажми «Сгенерировать»",
+      en: "Upload a photo to «First frame» and press «Generate»",
+    },
+    trending: true,
+    title: { ru: "Комикс", en: "Comic Book" },
+    lead: {
+      ru: "Превращает фото в динамичный комикс с панелями и графичной прорисовкой",
+      en: "Turns your photo into an animated comic book with ink outlines and action frames",
+    },
+    prompt: {
+      ru: "Преврати героя с загруженного фото в живую анимацию страницы комикса, сохранив узнаваемое лицо и образ. Чёткие тушевые контуры, фактура растровых точек, насыщенные цвета поп-арта, динамичные рамки панелей, линии скорости и графичные вспышки. Камера стремительно переходит между кадрами страницы, пока герой принимает эффектную позу, вертикальный кадр 9:16",
+      en: "Transform the person from the uploaded photo into a dynamic animated comic book while keeping their recognizable likeness. Bold ink outlines, halftone dots, vivid pop-art colors, snappy panel borders, speed lines, and stylized graphic bursts. Camera snaps between comic panels as the character strikes a bold heroic pose, vertical 9:16",
+    },
+  },
+  {
+    id: "on-fire-this-is-fine",
+    icon: "sun",
+    tone: "dark",
+    aspect: "9:16",
+    duration: 6,
+    videoUrl: "/templates/video/24-on-fire-this-is-fine.mp4",
+    posterUrl: "/templates/video/24-on-fire-this-is-fine.webp",
+    model: "seedance-2-fast",
+    category: "viral",
+    inputSlots: ["firstFrame"],
+    inputHint: {
+      ru: "Загрузи своё фото в «Первый кадр» и нажми «Сгенерировать»",
+      en: "Upload your photo to «First frame» and press «Generate»",
+    },
+    trending: true,
+    title: { ru: "«Всё нормально» в огне", en: "On Fire Meme" },
+    lead: {
+      ru: "Герой спокойно сидит с кофе, пока вокруг всё полыхает, как в культовом меме",
+      en: "Calmly sipping coffee while the room burns around you in iconic meme style",
+    },
+    prompt: {
+      ru: "Герой с загруженного фото, точно сохраняя лицо и одежду, абсолютно спокойно сидит за столом с кружкой кофе и невозмутимо улыбается в камеру, пока вся комната вокруг объята реалистичным оранжевым пламенем, парящими искрами и лёгким дымом. Тёплые отсветы огня на лице, комедийный контраст полного спокойствия и хаоса, плавный медленный наезд камеры, вертикальный кадр 9:16",
+      en: "The person from the uploaded photo, keeping their exact face and outfit, sits calmly at a table holding a coffee mug with a deadpan relaxed smile while the entire room around them is engulfed in realistic roaring orange flames, floating embers, and drifting smoke. Warm flickering firelight across their face, comedic contrast between total calm and chaos, slow push-in camera, vertical 9:16",
+    },
+  },
+  {
+    id: "renaissance",
+    icon: "image",
+    tone: "dark",
+    aspect: "9:16",
+    duration: 6,
+    videoUrl: "/templates/video/25-renaissance.mp4",
+    posterUrl: "/templates/video/25-renaissance.webp",
+    model: "seedance-2-pro",
+    category: "character",
+    inputSlots: ["firstFrame"],
+    inputHint: {
+      ru: "Загрузи портретное фото в «Первый кадр» и нажми «Сгенерировать»",
+      en: "Upload a portrait photo to «First frame» and press «Generate»",
+    },
+    trending: true,
+    title: { ru: "Картина в галерее", en: "Renaissance Gallery" },
+    lead: {
+      ru: "Герой становится классической картиной в музее, которую снимают посетители",
+      en: "Your portrait becomes an oil masterpiece in a museum admired by visitors",
+    },
+    prompt: {
+      ru: "Герой с загруженного фото изображён в виде классического портрета маслом эпохи Возрождения в массивной золочёной раме в центре величественного музейного зала. Лицо и черты героя точно узнаваемы, заметны фактура холста и мазки кисти. Камера плавно отъезжает, открывая посетителей галереи, которые любуются картиной и снимают её на телефоны. Мягкий музейный свет, кинематографичная глубина резкости, вертикальный кадр 9:16",
+      en: "The person from the uploaded photo is depicted as an ornate classical Renaissance oil painting in a gilded gold frame hanging at the center of a grand museum gallery. Exact facial likeness with painterly brushstrokes and canvas texture. The camera slowly pulls back revealing museum visitors admiring the masterpiece and taking photos on their phones. Soft gallery spotlights, cinematic depth of field, vertical 9:16",
+    },
+  },
+  {
+    id: "j-magazine",
+    icon: "layout",
+    tone: "light",
+    aspect: "9:16",
+    duration: 6,
+    videoUrl: "/templates/video/26-j-magazine.mp4",
+    posterUrl: "/templates/video/26-j-magazine.webp",
+    model: "seedance-2-fast",
+    category: "character",
+    inputSlots: ["firstFrame"],
+    inputHint: {
+      ru: "Загрузи портретное или фэшн-фото в «Первый кадр» и нажми «Сгенерировать»",
+      en: "Upload a portrait or fashion photo to «First frame» and press «Generate»",
+    },
+    trending: true,
+    title: { ru: "Обложка японского журнала", en: "Japanese Magazine Cover" },
+    lead: {
+      ru: "Превращает фото в стильную обложку модного японского журнала с типографикой",
+      en: "Turns your photo into a glossy Japanese fashion magazine cover in motion",
+    },
+    prompt: {
+      ru: "Живая глянцевая обложка модного японского журнала с героем с загруженного фото в качестве главной модели, с точным сохранением лица и образа. Герой уверенно позирует с лёгким естественным движением, пока вокруг плавно проявляется крупная стильная журнальная типографика, вертикальные надписи, штрихкод и логотип издания. Чистый студийный свет, эффект плёнки 35мм, плавный наезд камеры, вертикальный кадр 9:16",
+      en: "Animated high-fashion Japanese magazine cover starring the person from the uploaded photo as the cover model, keeping their exact likeness and style. Confident subtle editorial posing while bold stylish Japanese and Latin magazine typography, vertical captions, issue badge, and barcode animate cleanly around the frame. Crisp studio fashion lighting, subtle 35mm film grain, sleek slow push-in, vertical 9:16",
+    },
+  },
+  {
+    id: "cloud-surf",
+    icon: "sun",
+    tone: "light",
+    aspect: "9:16",
+    duration: 6,
+    videoUrl: "/templates/video/27-cloud-surf.mp4",
+    posterUrl: "/templates/video/27-cloud-surf.webp",
+    model: "seedance-2-pro",
+    category: "viral",
+    inputSlots: ["firstFrame"],
+    inputHint: {
+      ru: "Загрузи фото в полный рост или портрет в «Первый кадр» и нажми «Сгенерировать»",
+      en: "Upload a portrait or full-body photo to «First frame» and press «Generate»",
+    },
+    trending: true,
+    title: { ru: "Сёрфинг по облакам", en: "Cloud Surf" },
+    lead: {
+      ru: "Герой с фото скользит на доске по розовым облакам в сказочном небе",
+      en: "Surfing across glowing pink clouds in a surreal sunset sky",
+    },
+    prompt: {
+      ru: "Герой с загруженного фото, точно сохраняя лицо и одежду, ловко скользит на сёрфборде по мягким светящимся розово-золотым облакам высоко в сказочном закатном небе. Из-под доски разлетаются невесомые вихри облачной дымки, ветер развивает одежду. Плавная динамичная съёмка с дрона с облётом героя, тёплое контровое солнце, сказочная кинематографичная атмосфера, вертикальный кадр 9:16",
+      en: "The person from the uploaded photo, preserving their exact face and outfit, carves smoothly on a surfboard across glowing cotton-candy pink and golden clouds high in a dreamy sunset sky. Soft wisps of mist spray from under the board as wind flows through their hair and clothes. Sweeping dynamic drone tracking shot, golden-hour backlighting, surreal cinematic mood, vertical 9:16",
+    },
+  },
+  {
+    id: "burning-sunset",
+    icon: "sun",
+    tone: "dark",
+    aspect: "9:16",
+    duration: 6,
+    videoUrl: "/templates/video/28-burning-sunset.mp4",
+    posterUrl: "/templates/video/28-burning-sunset.webp",
+    model: "seedance-2-pro",
+    category: "cinema",
+    inputSlots: ["firstFrame"],
+    inputHint: {
+      ru: "Загрузи фото героя в «Первый кадр» и нажми «Сгенерировать»",
+      en: "Upload a photo to «First frame» and press «Generate»",
+    },
+    trending: true,
+    title: { ru: "Пылающий закат", en: "Burning Sunset" },
+    lead: {
+      ru: "Герой на фоне пылающего заката среди огня, искр и киношной энергии",
+      en: "Dramatic silhouette and embers against a blazing crimson sunset",
+    },
+    prompt: {
+      ru: "Кинематографичный драматичный кадр с героем с загруженного фото, сохраняя лицо и образ. Герой спокойно и уверенно смотрит в кадр на фоне гигантского пылающего багрово-оранжевого заката, вокруг кружатся светящиеся искры, языки пламени и тёплая дымка. Контрастный контровой свет, золотые рефлексы на лице, медленный кинематографичный облёт камеры, лёгкая замедленная съёмка, вертикальный кадр 9:16",
+      en: "Epic cinematic shot of the person from the uploaded photo, keeping their exact face and look, framed against a massive blazing crimson-and-amber sunset sky. Glowing embers, drifting sparks, and warm heat haze swirl around them. Intense rim lighting, rich contrast, slow sweeping orbit camera, subtle slow motion, vertical 9:16",
+    },
+  },
+  {
+    id: "behind-the-scenes",
+    icon: "film",
+    tone: "dark",
+    aspect: "9:16",
+    duration: 6,
+    videoUrl: "/templates/video/29-behind-the-scenes.mp4",
+    posterUrl: "/templates/video/29-behind-the-scenes.webp",
+    model: "seedance-2-pro",
+    category: "cinema",
+    inputSlots: ["firstFrame"],
+    inputHint: {
+      ru: "Загрузи любое фото в «Первый кадр» - оно раскроется как кадр со съёмок кино",
+      en: "Upload any photo to «First frame» - it pulls back into a movie set",
+    },
+    trending: true,
+    title: { ru: "За кадром съёмки", en: "Behind The Scenes" },
+    lead: {
+      ru: "Показывает фото как кадр со съёмочной площадки: камеры, свет и команда вокруг",
+      en: "Pulls back from your photo to reveal a full film crew, cameras, and lighting rigs",
+    },
+    prompt: {
+      ru: "Начни точно с композиции загруженного фото с героем в кадре, сохраняя лицо, одежду и декорацию. Затем камера плавно отъезжает назад и раскрывает масштабную киносъёмочную площадку вокруг: кинокамеры на тележках, студийные прожекторы, микрофоны-удочки, мониторы режиссёра и съёмочная группа в работе. Реалистичный документальный бэкстейдж, живое движение, вертикальный кадр 9:16",
+      en: "Begin framed tightly on the uploaded photo with the subject exactly as shown. The camera smoothly pulls back to reveal a bustling professional film set surrounding them: cinema cameras on dolly tracks, large studio lighting rigs, boom mics, director monitors, and crew members moving naturally in the background. Realistic backstage documentary look, vertical 9:16",
+    },
+  },
+  {
+    id: "billboard-ad",
+    icon: "megaphone",
+    tone: "mid",
+    aspect: "9:16",
+    duration: 6,
+    videoUrl: "/templates/video/30-billboard-ad.mp4",
+    posterUrl: "/templates/video/30-billboard-ad.webp",
+    model: "seedance-2-fast",
+    category: "product",
+    inputSlots: ["firstFrame"],
+    inputHint: {
+      ru: "Загрузи своё фото или фото продукта в «Первый кадр» и нажми «Сгенерировать»",
+      en: "Upload your photo or product photo to «First frame» and press «Generate»",
+    },
+    trending: true,
+    title: { ru: "Билборд в городе", en: "City Billboard Ad" },
+    lead: {
+      ru: "Фото или продукт на огромном городском экране, мимо проносятся машины и люди в таймлапсе",
+      en: "Your photo or product featured on a massive downtown LED billboard in timelapse",
+    },
+    prompt: {
+      ru: "Изображение с загруженного фото крупно и чётко отображается на гигантском цифровом билборде на оживлённой центральной площади мегаполиса. Внизу в ускоренном таймлапсе проносятся потоки машин, свет фар и прохожие, по небу быстро плывут облака, пока билборд с фото остаётся идеально чётким и в центре внимания. Кинематографичный городской свет, плавный наезд камеры, вертикальный кадр 9:16",
+      en: "The visual from the uploaded photo is prominently displayed on a massive bright digital LED billboard overlooking a bustling downtown square. Below, crowds, traffic, and light trails streak past in sleek accelerated timelapse while clouds race across the sky, keeping the billboard sharp and heroic. Cinematic urban lighting, smooth subtle push-in, vertical 9:16",
+    },
+  },
+  {
+    id: "giant-product",
+    icon: "city",
+    tone: "mid",
+    aspect: "9:16",
+    duration: 6,
+    videoUrl: "/templates/video/31-giant-product.mp4",
+    posterUrl: "/templates/video/31-giant-product.webp",
+    model: "seedance-2-pro",
+    category: "product",
+    inputSlots: ["firstFrame"],
+    inputHint: {
+      ru: "Загрузи фото продукта в «Первый кадр» и нажми «Сгенерировать»",
+      en: "Upload a product photo to «First frame» and press «Generate»",
+    },
+    trending: true,
+    title: { ru: "Гигантский продукт в городе", en: "Giant Product in City" },
+    lead: {
+      ru: "Продукт в гигантском масштабе стоит посреди города, вид с высоты птичьего полёта",
+      en: "A towering oversized version of your product stands in the middle of a city",
+    },
+    prompt: {
+      ru: "Продукт с загруженного фото, точно сохраняя форму, этикетку, цвета и детали, возвышается в гигантском масштабе посреди современной городской площади между небоскрёбами. Реалистичные тени падают на асфальт, внизу движутся крошечные машины и прохожие. Эпичный пролёт дрона сверху с плавным облётом гигантского продукта, чистый дневной свет, стиль вирусной FOOH-рекламы, вертикальный кадр 9:16",
+      en: "The product from the uploaded photo, preserving its exact shape, label, colors, and branding, stands in colossal skyscraper-sized scale right in the center of a modern city square. Realistic ground shadows, tiny moving cars and pedestrians below for massive scale. Sweeping aerial drone orbit shot, crisp daylight, viral FOOH commercial quality, vertical 9:16",
+    },
+  },
+  {
+    id: "bullet-time-scene",
+    icon: "box",
+    tone: "dark",
+    aspect: "9:16",
+    duration: 6,
+    videoUrl: "/templates/video/32-bullet-time-scene.mp4",
+    posterUrl: "/templates/video/32-bullet-time-scene.webp",
+    model: "seedance-2-pro",
+    category: "product",
+    inputSlots: ["firstFrame"],
+    inputHint: {
+      ru: "Загрузи фото продукта в «Первый кадр» и нажми «Сгенерировать»",
+      en: "Upload a product photo to «First frame» and press «Generate»",
+    },
+    trending: true,
+    title: { ru: "Bullet time вокруг продукта", en: "Product Bullet Time" },
+    lead: {
+      ru: "Камера облетает застывший продукт на 360 градусов с парящими частицами вокруг",
+      en: "Frozen 360-degree bullet-time orbit around your product with suspended particles",
+    },
+    prompt: {
+      ru: "Премиальный рекламный кадр в стиле bullet time: продукт с загруженного фото, с точным сохранением формы, логотипа и текстур, застыл в воздухе в центре кадра, окружённый замершими брызгами, искрами и лёгкими частицами. Камера стремительно и плавно облетает продукт на 360 градусов, фон стильно гармонирует с палитрой продукта. Драматичный студийный свет, чистые блики, коммерческая съёмка, вертикальный кадр 9:16",
+      en: "High-end commercial bullet-time shot: the product from the uploaded photo, keeping its exact shape, label, and materials, hangs frozen mid-air surrounded by suspended droplets and subtle floating particles. The camera executes a silky-smooth 360-degree orbit around the frozen product while the styled backdrop complements its palette. Crisp studio rim lighting, sleek specular reflections, vertical 9:16",
+    },
+  },
+  {
+    id: "truck-ad",
+    icon: "megaphone",
+    tone: "mid",
+    aspect: "9:16",
+    duration: 6,
+    videoUrl: "/templates/video/33-truck-ad.mp4",
+    posterUrl: "/templates/video/33-truck-ad.webp",
+    model: "seedance-2-fast",
+    category: "product",
+    inputSlots: ["firstFrame"],
+    inputHint: {
+      ru: "Загрузи фото продукта или баннер бренда в «Первый кадр» и нажми «Сгенерировать»",
+      en: "Upload a product photo or brand visual to «First frame» and press «Generate»",
+    },
+    trending: true,
+    title: { ru: "Реклама на грузовике", en: "Truck Ad" },
+    lead: {
+      ru: "Продукт или бренд на борту едущего по городу грузовика в стиле эффектной рекламы",
+      en: "Your product or brand wrapped on the side of a moving city truck",
+    },
+    prompt: {
+      ru: "Глянцевый современный грузовик едет по оживлённой улице красивого мегаполиса, а на весь борт фургона чётко и крупно нанесено изображение продукта с загруженного фото. Камера плавно движется параллельно грузовику, подчёркивая рекламный борт с живыми отражениями города и солнечными бликами. Реалистичная коммерческая съёмка, чистая картинка, вертикальный кадр 9:16",
+      en: "A sleek modern delivery truck cruises down a stylish city avenue with the product visual from the uploaded photo boldly wrapped across the entire side panel. Smooth tracking camera glides alongside the moving truck, showcasing the crisp branded side with realistic urban reflections and sunlight glints. Commercial film look, vertical 9:16",
+    },
+  },
+  {
+    id: "3d-rotation",
+    icon: "box",
+    tone: "dark",
+    aspect: "9:16",
+    duration: 6,
+    videoUrl: "/templates/video/34-3d-rotation.mp4",
+    posterUrl: "/templates/video/34-3d-rotation.webp",
+    model: "seedance-2-fast",
+    category: "product",
+    inputSlots: ["firstFrame"],
+    inputHint: {
+      ru: "Загрузи фото героя или продукта в «Первый кадр» и нажми «Сгенерировать»",
+      en: "Upload a subject or product photo to «First frame» and press «Generate»",
+    },
+    trending: true,
+    title: { ru: "3D-вращение", en: "3D Rotation" },
+    lead: {
+      ru: "Герой или продукт плавно вращается на месте, показывая себя на 360 градусов",
+      en: "Smooth 360-degree studio turntable rotation of your subject or product",
+    },
+    prompt: {
+      ru: "Герой или продукт с загруженного фото, точно сохраняя все детали, текстуры, цвета и пропорции, совершает плавный полный оборот на 360 градусов вокруг своей оси на чистом студийном фоне. Ровное мягкое освещение с аккуратными объёмными бликами, идеальная плавность вращения, чёткий фокус на каждом ракурсе, вертикальный кадр 9:16",
+      en: "The subject or product from the uploaded photo, preserving every exact detail, texture, color, and proportion, performs a smooth continuous 360-degree turntable rotation on a clean studio backdrop. Balanced softbox lighting with refined specular highlights, silky motion, crisp focus from every angle, vertical 9:16",
+    },
+  },
+  {
+    id: "money-rain",
+    icon: "film",
+    tone: "dark",
+    aspect: "9:16",
+    duration: 6,
+    videoUrl: "/templates/video/35-money-rain.mp4",
+    posterUrl: "/templates/video/35-money-rain.webp",
+    model: "seedance-2-fast",
+    category: "viral",
+    inputSlots: ["firstFrame"],
+    inputHint: {
+      ru: "Загрузи своё фото в «Первый кадр» и нажми «Сгенерировать»",
+      en: "Upload your photo to «First frame» and press «Generate»",
+    },
+    trending: true,
+    title: { ru: "Денежный дождь", en: "Money Rain" },
+    lead: {
+      ru: "На героя в замедленной съёмке красиво сыплются с неба купюры",
+      en: "Cinematic slow-motion shower of falling banknotes around the subject",
+    },
+    prompt: {
+      ru: "Герой с загруженного фото, точно сохраняя лицо и одежду, уверенно стоит в центре кадра с довольной улыбкой, пока сверху в плавной замедленной съёмке кружатся и осыпаются сотни реалистичных купюр. Кинематографичный контрастный свет, малая глубина резкости с мягким боке на переднем и заднем плане, плавный наезд камеры, вертикальный кадр 9:16",
+      en: "The person from the uploaded photo, keeping their exact face and outfit, stands confidently at center frame with a triumphant smile as hundreds of realistic banknotes flutter and rain down around them in sleek slow motion. Rich cinematic lighting, shallow depth of field with banknotes passing in soft foreground bokeh, smooth push-in camera, vertical 9:16",
+    },
+  },
+  {
+    id: "hero-flight",
+    icon: "move",
+    tone: "dark",
+    aspect: "9:16",
+    duration: 6,
+    videoUrl: "/templates/video/36-hero-flight.mp4",
+    posterUrl: "/templates/video/36-hero-flight.webp",
+    model: "seedance-2-pro",
+    category: "cinema",
+    inputSlots: ["firstFrame"],
+    inputHint: {
+      ru: "Загрузи фото героя в «Первый кадр» и нажми «Сгенерировать»",
+      en: "Upload a photo to «First frame» and press «Generate»",
+    },
+    trending: true,
+    title: { ru: "Полёт героя", en: "Hero Flight" },
+    lead: {
+      ru: "Герой мощно взмывает в небо в стиле супергеройского блокбастера",
+      en: "Dramatic superhero takeoff into the sky with cinematic camera follow",
+    },
+    prompt: {
+      ru: "Герой с загруженного фото, точно сохраняя лицо, фигуру и одежду, совершает мощный супергеройский прыжок и взмывает высоко в небо. Ударная волна и лёгкая пыль у земли в момент отрыва, одежда и волосы развеваются на ветру. Камера динамично взлетает следом снизу вверх, эпичный свет блокбастера, высокая детализация, вертикальный кадр 9:16",
+      en: "The person from the uploaded photo, preserving their exact face and outfit, launches powerfully off the ground into a dramatic superhero takeoff, soaring high into the sky. Subtle shockwave and dust kick up on liftoff, wind whipping through clothes and hair. Dynamic low-angle camera rockets upward tracking the ascent, blockbuster lighting, vertical 9:16",
+    },
+  },
+  {
+    id: "flying-cam-transition",
+    icon: "move",
+    tone: "dark",
+    aspect: "9:16",
+    duration: 6,
+    videoUrl: "/templates/video/37-flying-cam-transition.mp4",
+    posterUrl: "/templates/video/37-flying-cam-transition.webp",
+    model: "seedance-2-pro",
+    category: "transitions",
+    inputSlots: ["firstFrame"],
+    inputHint: {
+      ru: "Загрузи стартовое фото в «Первый кадр» и нажми «Сгенерировать»",
+      en: "Upload a starting photo to «First frame» and press «Generate»",
+    },
+    trending: true,
+    title: { ru: "Пролёт камеры", en: "Flying Cam Transition" },
+    lead: {
+      ru: "Камера на высокой скорости ныряет и взмывает, увлекая зрителя в FPV-полёт",
+      en: "High-speed FPV camera swoop diving and soaring through the scene",
+    },
+    prompt: {
+      ru: "Начни с композиции загруженного фото с сохранением героя и окружения. Камера на головокружительной скорости FPV-дрона срывается с места, стремительно пролетает мимо героя, закладывает вираж и взмывает вверх с естественным смазом движения и кинематографичной сменой ракурса. Непрерывный динамичный пролёт, реалистичное освещение, вертикальный кадр 9:16",
+      en: "Start from the exact scene of the uploaded photo keeping the subject and environment consistent. An ultra-fast FPV camera launches forward, swoops close past the subject, banks smoothly into a thrilling dive and soar with crisp natural motion blur and dramatic perspective shift. Continuous seamless camera flight, realistic lighting, vertical 9:16",
+    },
+  },
+  {
+    id: "splash-transition",
+    icon: "move",
+    tone: "mid",
+    aspect: "9:16",
+    duration: 6,
+    videoUrl: "/templates/video/38-splash-transition.mp4",
+    posterUrl: "/templates/video/38-splash-transition.webp",
+    model: "seedance-2-pro",
+    category: "transitions",
+    inputSlots: ["firstFrame", "lastFrame"],
+    inputHint: {
+      ru: "Загрузи начальный кадр в «Первый кадр» и конечный в «Последний кадр» (можно и 1 кадр)",
+      en: "Upload start image to «First frame» and end image to «Last frame» (or just 1 frame)",
+    },
+    trending: true,
+    title: { ru: "Переход через волну", en: "Splash Transition" },
+    lead: {
+      ru: "Стена прозрачной воды накрывает первый кадр и плавно раскрывает второй",
+      en: "A dramatic wall of clear water washes across the first frame to reveal the next",
+    },
+    prompt: {
+      ru: "Начни с героя и сцены из первого загруженного кадра. Эффектная мощная волна кристально чистой воды с брызгами и солнечными бликами накрывает кадр по диагонали, заполняет объектив динамичным всплеском и плавно спадает, открывая следующий кадр и новый образ. Реалистичная физика воды, лёгкое замедление на пике всплеска, бесшовный кинематографичный переход, вертикальный кадр 9:16",
+      en: "Begin on the subject and scene from the first uploaded frame. A dramatic, crystal-clear wall of water with sparkling droplets sweeps diagonally across the lens, filling the frame in a dynamic splash, then recedes seamlessly to reveal the final uploaded frame. Realistic fluid physics, crisp highlights, subtle slow motion at the peak of the splash, vertical 9:16",
+    },
+  },
+];
 
 export const VIDEO_TEMPLATES: PromptTemplate[] = [
   {
@@ -296,6 +852,7 @@ export const VIDEO_TEMPLATES: PromptTemplate[] = [
       en: "Trendy top-down selfie timelapse on a European cobblestone street: a brunette woman in a brown leather jacket and slim sunglasses looks calmly and sharply into the camera while blurred passersby rush past in accelerated motion, natural daylight",
     },
   },
+  ...TRENDING_VIDEO_TEMPLATES,
 ];
 
 export const IMAGE_TEMPLATES: PromptTemplate[] = [

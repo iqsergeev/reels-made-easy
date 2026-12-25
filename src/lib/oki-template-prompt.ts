@@ -13,9 +13,11 @@ export function buildOkiTemplatePrompt(pick: ProductionTemplatePick, lang: "ru" 
   const aspect = pick.template.aspect;
 
   if (pick.kind === "neural") {
+    const hint = pick.template.inputHint?.[lang];
+    const extra = hint ? (lang === "en" ? `\nInputs: ${hint}` : `\nЧто загрузить: ${hint}`) : "";
     return lang === "en"
-      ? `I want to create an AI video using the "${title}" template (${aspect}).\nScene: ${prompt}\nAdapt this idea to my niche and help me build the video right here in chat.`
-      : `Хочу сделать видео с нейросетями по шаблону «${title}» (${aspect}).\nСцена: ${prompt}\nАдаптируй идею под мою нишу и помоги собрать ролик прямо здесь в чате.`;
+      ? `I want to create an AI video using the "${title}" template (${aspect}).\nScene: ${prompt}${extra}\nAdapt this idea to my niche and help me build the video right here in chat.`
+      : `Хочу сделать видео с нейросетями по шаблону «${title}» (${aspect}).\nСцена: ${prompt}${extra}\nАдаптируй идею под мою нишу и помоги собрать ролик прямо здесь в чате.`;
   }
 
   if (pick.kind === "carousels") {

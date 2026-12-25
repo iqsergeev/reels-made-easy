@@ -270,6 +270,11 @@ export function VideoStudio({
       prefillPrompt(prompt);
       return;
     }
+    if (initialTemplate.inputSlots?.length) {
+      // Шаблон требует загрузку фото/кадров: предзаполняем промпт и модель без автоотправки.
+      prefillPrompt(prompt);
+      return;
+    }
     // «Хочу такое же» из «Контент-завода»: сразу отправляем промпт как сообщение пользователя.
     // После загрузки ленты: иначе восстановление истории перезапишет новое сообщение.
     window.setTimeout(() => void sendRef.current(prompt), 0);

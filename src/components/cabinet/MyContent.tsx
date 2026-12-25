@@ -26,6 +26,7 @@ import { CommunityTemplatePublishModal } from "./CommunityTemplatePublishModal";
 import { canPublishGenerationAsTemplate, type MyPublishedTemplateStatus } from "@/lib/community-templates";
 import { listCommunityTemplates, listMyCommunityTemplates } from "@/lib/community-templates.functions";
 import { CommunityTemplatesSection } from "./CommunityTemplatesSection";
+import { TrendingVideoTemplatesSection } from "./TrendingVideoTemplatesSection";
 import { carouselPublishStatusLabel, readCarouselPublishMeta } from "@/lib/carousel-publish";
 import { matchesLibraryFilter, sortLibrary, type LibraryFilter } from "@/lib/mediaplan";
 import { LibraryGrid, isReelReadyToPublish } from "./LibraryGrid";
@@ -911,6 +912,30 @@ export function MyContent({
 
       {showTemplates ? (
         <div className="mt-5 min-w-0" data-testid="my-content-templates">
+          <TrendingVideoTemplatesSection
+            lang={t.locale.startsWith("en") ? "en" : "ru"}
+            onSelectTemplate={(tpl) => {
+              const langKey = t.locale.startsWith("en") ? "en" : "ru";
+              setIncomingPrompt({
+                seq: Date.now() + Math.random(),
+                item: {
+                  model: tpl.model ?? "seedance-2-fast",
+                  prompt: tpl.prompt[langKey],
+                  aspect: tpl.aspect,
+                  params: {
+                    ...(tpl.duration ? { duration: tpl.duration } : {}),
+                    ...(typeof tpl.sound === "boolean" ? { sound: tpl.sound } : {}),
+                  },
+                },
+                template: {
+                  id: tpl.id,
+                  title: tpl.title[langKey],
+                  inputSlots: tpl.inputSlots,
+                  inputHint: tpl.inputHint?.[langKey],
+                },
+              });
+            }}
+          />
           <CommunityTemplatesSection
             lang={t.locale.startsWith("en") ? "en" : "ru"}
             admin={admin}
