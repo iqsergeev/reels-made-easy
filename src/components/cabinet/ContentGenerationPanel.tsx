@@ -1,6 +1,7 @@
 import { useTypewriterOnce } from "@/hooks/use-typewriter-once";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { PushNotifyHint, signalVideoGenerationStarted } from "./PushNotifyHint";
 import {
   ArrowUp,
   Check,
@@ -828,6 +829,7 @@ export function ContentGenerationPanel({
         updateLiveCredits({ balance: (res as { creditsBalance: number }).creditsBalance });
       }
       for (const it of [...res.items].reverse()) onCreated(it);
+      if (model.group !== "image") signalVideoGenerationStarted();
       setRemix(null);
       setPrompt((cur) => (cur.trim() === submittedPrompt ? "" : cur));
     } catch {
@@ -2214,6 +2216,7 @@ export function ContentGenerationPanel({
         {model.later && (
           <p className="mt-1.5 px-1.5 text-[12px] text-muted-foreground">{c.avatarLater}</p>
         )}
+        {model.group !== "image" && <PushNotifyHint />}
       </div>
 
       <Dialog open={slotOpen !== null} onOpenChange={(o) => !o && setSlotOpen(null)}>

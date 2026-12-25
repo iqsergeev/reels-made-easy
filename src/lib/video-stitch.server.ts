@@ -644,6 +644,11 @@ export async function renderSubtitledVideo(input: {
       created_at: string;
     };
 
+    {
+      const { notifyVideoReadyInBackground } = await import("./video-ready-notify.server");
+      notifyVideoReadyInBackground(input.userId, "gen:" + row.id);
+    }
+
     const item: GeneratedItem = {
       id: row.id,
       kind: "video",

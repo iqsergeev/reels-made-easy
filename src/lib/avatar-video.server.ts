@@ -56,7 +56,11 @@ export async function resolveHeygenRows(userId: string, rows: HeygenRow[], limit
         out.set(r.id, st.url);
         if (r.status !== "ready") {
           r.status = "ready";
-          await supabaseAdmin.from("generated_content").update({ status: "ready", finished_at: new Date().toISOString() } as never).eq("id", r.id).eq("user_id", userId);
+          const { data: readyRows } = await supabaseAdmin.from("generated_content").update({ status: "ready", finished_at: new Date().toISOString() } as never).eq("id", r.id).eq("user_id", userId).neq("status", "ready").select("id");
+          if (readyRows && readyRows.length > 0) {
+            const { notifyVideoReadyInBackground } = await import("./video-ready-notify.server");
+            notifyVideoReadyInBackground(userId, "gen:" + r.id);
+          }
         }
       } else if (st.state === "failed" || (st.state === "pending" && Date.now() - Date.parse(r.created_at) > MAX_WAIT_MS)) {
         r.status = "failed";

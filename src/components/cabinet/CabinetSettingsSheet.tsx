@@ -13,6 +13,7 @@ import { ThemePicker } from "./ThemePicker";
 import { LanguageSettings } from "./LanguageSettings";
 import { TelegramSettingsCard } from "./TelegramConnect";
 import { OkiActSettings } from "./OkiActSettings";
+import { PushNotifySettings } from "./PushNotifySettings";
 import { profileInitial, profileName } from "./ProfileMenu";
 
 /**
@@ -205,6 +206,8 @@ export function CabinetSettingsSheet({
 
               {/* 1.479: раздела «Голос OKI» в настройках больше нет (OKI как персонажа нет). Микрофон в чате работает как раньше. */}
               <TelegramSettingsCard />
+
+              <PushNotifySettings />
 
               <OkiActSettings />
 

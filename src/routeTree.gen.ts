@@ -48,7 +48,9 @@ import { Route as ApiPublicLavaWebhookRouteImport } from './routes/api/public/la
 import { Route as ApiPublicMaintenanceRouteImport } from './routes/api/public/maintenance'
 import { Route as ApiPublicOkiTtsUrlRouteImport } from './routes/api/public/oki-tts-url'
 import { Route as ApiPublicOkiVoiceUrlRouteImport } from './routes/api/public/oki-voice-url'
+import { Route as ApiPublicPushVapidRouteImport } from './routes/api/public/push-vapid'
 import { Route as ApiPublicTelegramWebhookRouteImport } from './routes/api/public/telegram-webhook'
+import { Route as ApiPushSubscriptionRouteImport } from './routes/api/push/subscription'
 import { Route as ApiSupportMessagesRouteImport } from './routes/api/support/messages'
 import { Route as ApiSupportTicketsRouteImport } from './routes/api/support/tickets'
 import { Route as ApiSupportUploadRouteImport } from './routes/api/support/upload'
@@ -266,12 +268,22 @@ const ApiPublicOkiVoiceUrlRoute = ApiPublicOkiVoiceUrlRouteImport.update({
   path: '/api/public/oki-voice-url',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicPushVapidRoute = ApiPublicPushVapidRouteImport.update({
+  id: '/api/public/push-vapid',
+  path: '/api/public/push-vapid',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicTelegramWebhookRoute =
   ApiPublicTelegramWebhookRouteImport.update({
     id: '/api/public/telegram-webhook',
     path: '/api/public/telegram-webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPushSubscriptionRoute = ApiPushSubscriptionRouteImport.update({
+  id: '/api/push/subscription',
+  path: '/api/push/subscription',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSupportMessagesRoute = ApiSupportMessagesRouteImport.update({
   id: '/api/support/messages',
   path: '/api/support/messages',
@@ -433,7 +445,9 @@ export interface FileRoutesByFullPath {
   '/api/public/maintenance': typeof ApiPublicMaintenanceRoute
   '/api/public/oki-tts-url': typeof ApiPublicOkiTtsUrlRoute
   '/api/public/oki-voice-url': typeof ApiPublicOkiVoiceUrlRoute
+  '/api/public/push-vapid': typeof ApiPublicPushVapidRoute
   '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
+  '/api/push/subscription': typeof ApiPushSubscriptionRoute
   '/api/support/messages': typeof ApiSupportMessagesRoute
   '/api/support/tickets': typeof ApiSupportTicketsRoute
   '/api/support/upload': typeof ApiSupportUploadRoute
@@ -496,7 +510,9 @@ export interface FileRoutesByTo {
   '/api/public/maintenance': typeof ApiPublicMaintenanceRoute
   '/api/public/oki-tts-url': typeof ApiPublicOkiTtsUrlRoute
   '/api/public/oki-voice-url': typeof ApiPublicOkiVoiceUrlRoute
+  '/api/public/push-vapid': typeof ApiPublicPushVapidRoute
   '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
+  '/api/push/subscription': typeof ApiPushSubscriptionRoute
   '/api/support/messages': typeof ApiSupportMessagesRoute
   '/api/support/tickets': typeof ApiSupportTicketsRoute
   '/api/support/upload': typeof ApiSupportUploadRoute
@@ -561,7 +577,9 @@ export interface FileRoutesById {
   '/api/public/maintenance': typeof ApiPublicMaintenanceRoute
   '/api/public/oki-tts-url': typeof ApiPublicOkiTtsUrlRoute
   '/api/public/oki-voice-url': typeof ApiPublicOkiVoiceUrlRoute
+  '/api/public/push-vapid': typeof ApiPublicPushVapidRoute
   '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
+  '/api/push/subscription': typeof ApiPushSubscriptionRoute
   '/api/support/messages': typeof ApiSupportMessagesRoute
   '/api/support/tickets': typeof ApiSupportTicketsRoute
   '/api/support/upload': typeof ApiSupportUploadRoute
@@ -626,7 +644,9 @@ export interface FileRouteTypes {
     | '/api/public/maintenance'
     | '/api/public/oki-tts-url'
     | '/api/public/oki-voice-url'
+    | '/api/public/push-vapid'
     | '/api/public/telegram-webhook'
+    | '/api/push/subscription'
     | '/api/support/messages'
     | '/api/support/tickets'
     | '/api/support/upload'
@@ -689,7 +709,9 @@ export interface FileRouteTypes {
     | '/api/public/maintenance'
     | '/api/public/oki-tts-url'
     | '/api/public/oki-voice-url'
+    | '/api/public/push-vapid'
     | '/api/public/telegram-webhook'
+    | '/api/push/subscription'
     | '/api/support/messages'
     | '/api/support/tickets'
     | '/api/support/upload'
@@ -753,7 +775,9 @@ export interface FileRouteTypes {
     | '/api/public/maintenance'
     | '/api/public/oki-tts-url'
     | '/api/public/oki-voice-url'
+    | '/api/public/push-vapid'
     | '/api/public/telegram-webhook'
+    | '/api/push/subscription'
     | '/api/support/messages'
     | '/api/support/tickets'
     | '/api/support/upload'
@@ -816,7 +840,9 @@ export interface RootRouteChildren {
   ApiPublicMaintenanceRoute: typeof ApiPublicMaintenanceRoute
   ApiPublicOkiTtsUrlRoute: typeof ApiPublicOkiTtsUrlRoute
   ApiPublicOkiVoiceUrlRoute: typeof ApiPublicOkiVoiceUrlRoute
+  ApiPublicPushVapidRoute: typeof ApiPublicPushVapidRoute
   ApiPublicTelegramWebhookRoute: typeof ApiPublicTelegramWebhookRoute
+  ApiPushSubscriptionRoute: typeof ApiPushSubscriptionRoute
   ApiSupportMessagesRoute: typeof ApiSupportMessagesRoute
   ApiSupportTicketsRoute: typeof ApiSupportTicketsRoute
   ApiSupportUploadRoute: typeof ApiSupportUploadRoute
@@ -1116,11 +1142,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicOkiVoiceUrlRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/push-vapid': {
+      id: '/api/public/push-vapid'
+      path: '/api/public/push-vapid'
+      fullPath: '/api/public/push-vapid'
+      preLoaderRoute: typeof ApiPublicPushVapidRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/telegram-webhook': {
       id: '/api/public/telegram-webhook'
       path: '/api/public/telegram-webhook'
       fullPath: '/api/public/telegram-webhook'
       preLoaderRoute: typeof ApiPublicTelegramWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/push/subscription': {
+      id: '/api/push/subscription'
+      path: '/api/push/subscription'
+      fullPath: '/api/push/subscription'
+      preLoaderRoute: typeof ApiPushSubscriptionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/support/messages': {
@@ -1331,7 +1371,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicMaintenanceRoute: ApiPublicMaintenanceRoute,
   ApiPublicOkiTtsUrlRoute: ApiPublicOkiTtsUrlRoute,
   ApiPublicOkiVoiceUrlRoute: ApiPublicOkiVoiceUrlRoute,
+  ApiPublicPushVapidRoute: ApiPublicPushVapidRoute,
   ApiPublicTelegramWebhookRoute: ApiPublicTelegramWebhookRoute,
+  ApiPushSubscriptionRoute: ApiPushSubscriptionRoute,
   ApiSupportMessagesRoute: ApiSupportMessagesRoute,
   ApiSupportTicketsRoute: ApiSupportTicketsRoute,
   ApiSupportUploadRoute: ApiSupportUploadRoute,
@@ -1361,3 +1403,13 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}

@@ -196,6 +196,13 @@ export async function handleCutsWorker(
     }
     if (!(await store.complete(job, parsed.data, captions, { llm })))
       return json({ error: "Job is not processing" }, 409);
+    // Нарезка готова: пуш и дубль в Telegram - один раз на задачу, в фоне.
+    try {
+      const { notifyVideoReadyInBackground } = await import("./video-ready-notify.server");
+      notifyVideoReadyInBackground(job.user_id, "cuts:" + job.id);
+    } catch {
+      log("Cuts worker: ready notify failed");
+    }
     return json({ ok: true, clips: parsed.data.clips.length });
   } catch {
     log("Cuts worker operation failed");

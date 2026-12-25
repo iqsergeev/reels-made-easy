@@ -71,3 +71,61 @@ self.addEventListener("fetch", function (event) {
     }),
   );
 });
+
+/*
+ * Уведомления о готовности видео (Web Push). Заголовок «Видео готово - от OKI», иконка xReels.
+ * Нажатие открывает «Мой контент»: фокусирует открытую вкладку xreels.one или открывает новую.
+ */
+var PUSH_CONTENT_URL = "/cabinet?section=content";
+
+self.addEventListener("push", function (event) {
+  var data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch (e) {
+    data = { body: event.data ? event.data.text() : "" };
+  }
+  var url = (data.data && data.data.url) || data.url || PUSH_CONTENT_URL;
+  var title = data.title || "Видео готово - от OKI";
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: data.body || "",
+      icon: data.icon || "/icon-192.png",
+      badge: data.badge || "/favicon-192.png",
+      tag: data.tag || "xreels-video-ready",
+      renotify: false,
+      data: { url: url },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", function (event) {
+  event.notification.close();
+  var target = (event.notification.data && event.notification.data.url) || PUSH_CONTENT_URL;
+  var targetUrl = new URL(target, self.location.origin);
+  if (targetUrl.origin !== self.location.origin) targetUrl = new URL(PUSH_CONTENT_URL, self.location.origin);
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
+      for (var i = 0; i < list.length; i++) {
+        var client = list[i];
+        var clientUrl = new URL(client.url);
+        if (clientUrl.origin !== self.location.origin) continue;
+        var go = function (c) {
+          if ("navigate" in c && c.url !== targetUrl.href) {
+            return c.navigate(targetUrl.href).then(
+              function (nc) {
+                return nc && "focus" in nc ? nc.focus() : c.focus();
+              },
+              function () {
+                return c.focus();
+              },
+            );
+          }
+          return c.focus();
+        };
+        return go(client);
+      }
+      return self.clients.openWindow(targetUrl.href);
+    }),
+  );
+});
