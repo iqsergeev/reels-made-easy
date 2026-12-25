@@ -63,7 +63,7 @@ describe("OkiCarouselCard", () => {
       id: "car-123",
       doc: data.doc,
       aspect: data.aspect,
-      creditsCharged: 10,
+      creditsCharged: 0,
       creditsBalance: 90,
       bgFallback: false,
     }));
@@ -94,7 +94,7 @@ describe("OkiCarouselCard", () => {
       expect(screen.getByTestId("oki-carousel-result")).toBeTruthy();
     });
     expect(screen.getByText(/Сохранено в «Мой контент»/)).toBeTruthy();
-    expect(screen.getByText(/Списано 10 кредитов/)).toBeTruthy();
+    expect(screen.getByText(/Списано 0 кредитов/)).toBeTruthy();
   });
 
   it("shows an inline insufficient-credits card without leaving chat", async () => {
@@ -107,6 +107,7 @@ describe("OkiCarouselCard", () => {
     });
 
     render(<OkiCarouselCard userPrompt="Сделай карусель" script={script} lang="ru" />);
+    fireEvent.click(screen.getByTestId("oki-carousel-tool-ai"));
     fireEvent.click(screen.getByTestId("oki-carousel-submit"));
 
     await waitFor(() => {

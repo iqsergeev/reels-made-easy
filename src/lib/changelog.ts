@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.652",
+    date: "2026-12-25",
+    bullets: {
+      ru: [
+        "Фоны от нейросети для карусели стоят 4 кредита за каждый слайд, дизайнерская карусель без ИИ-фонов за фоны не списывает",
+        "Цена видео с видео-референсами учитывает длительность приложенных видео и показывается на кнопке до запуска",
+        "Если фон или видео не получилось создать, кредиты за него возвращаются",
+      ],
+      en: [
+        "AI backgrounds for a carousel cost 4 credits per slide, a designer carousel without AI backgrounds is not charged for backgrounds",
+        "The price of a video with video references includes the length of the attached videos and is shown on the button before launch",
+        "If a background or a video could not be created, the credits for it are returned",
+      ],
+    },
+  },
+  {
     version: "1.651",
     date: "2026-12-25",
     bullets: {

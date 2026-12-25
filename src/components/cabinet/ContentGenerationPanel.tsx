@@ -43,6 +43,7 @@ import {
   CONTENT_MODELS,
   contentModel,
   defaultSettings,
+  billedVideoRefs,
   estimateCost,
   filterModels,
   hasFrameRefConflict,
@@ -54,7 +55,7 @@ import {
   type ContentSlot,
   type GenerationSettings,
 } from "@/lib/content-models";
-import { uploadChatAttachment, storageRef } from "@/lib/chat-attachments";
+import { uploadChatAttachment, storageRef, resolveAttachmentUrl } from "@/lib/chat-attachments";
 import { isAudioAttachmentFile } from "@/lib/audio-refs";
 import { uploadAudioAttachment } from "@/lib/audio-upload-client";
 import { createGeneration, type AudioRefItem, type GeneratedItem } from "@/lib/content.functions";
@@ -168,6 +169,53 @@ function makeSlotRef(name: string, ref: string, previewUrl?: string, durationSec
     previewUrl: previewUrl ?? (/^https?:\/\//.test(ref) ? ref : undefined),
     ...(durationSec && durationSec > 0 ? { durationSec } : {}),
   };
+}
+
+/** Длина видеофайла в секундах (для цены видео-референсов). null - определить не удалось. */
+function videoFileDuration(file: File): Promise<number | null> {
+  return new Promise((resolve) => {
+    if (typeof document === "undefined" || typeof URL === "undefined") return resolve(null);
+    const url = URL.createObjectURL(file);
+    const video = document.createElement("video");
+    const done = (v: number | null) => {
+      URL.revokeObjectURL(url);
+      resolve(v);
+    };
+    const timer = window.setTimeout(() => done(null), 8000);
+    video.preload = "metadata";
+    video.onloadedmetadata = () => {
+      window.clearTimeout(timer);
+      done(Number.isFinite(video.duration) && video.duration > 0 ? video.duration : null);
+    };
+    video.onerror = () => {
+      window.clearTimeout(timer);
+      done(null);
+    };
+    video.src = url;
+  });
+}
+
+/** Длина видео по ссылке (референс из галереи или «Моего контента»). */
+function videoUrlDuration(url: string): Promise<number | null> {
+  return new Promise((resolve) => {
+    if (typeof document === "undefined") return resolve(null);
+    const video = document.createElement("video");
+    const done = (v: number | null) => {
+      video.removeAttribute("src");
+      resolve(v);
+    };
+    const timer = window.setTimeout(() => done(null), 10000);
+    video.preload = "metadata";
+    video.onloadedmetadata = () => {
+      window.clearTimeout(timer);
+      done(Number.isFinite(video.duration) && video.duration > 0 ? video.duration : null);
+    };
+    video.onerror = () => {
+      window.clearTimeout(timer);
+      done(null);
+    };
+    video.src = url;
+  });
 }
 
 /** Длина аудиофайла в секундах (для цены аватара). null - определить не удалось. */
@@ -466,7 +514,40 @@ export function ContentGenerationPanel({
   const refCount = Object.values(refs).reduce((sum, list) => sum + (list?.length ?? 0), 0);
 
   const speechSeconds = model.group === "avatar" ? refs.speech?.[0]?.durationSec : undefined;
-  const cost = estimateCost(model, speechSeconds ? { ...settings, speechSeconds } : settings);
+  // Видео-референсы без известной длины (из галереи, повтор генерации): измеряем по ссылке.
+  const [refDurations, setRefDurations] = useState<Record<string, number>>({});
+  const videoRefKey = (refs.videoRefs ?? []).map((v) => v.ref + "|" + (v.previewUrl ?? "")).join(",");
+  useEffect(() => {
+    if (model.group !== "video") return;
+    let cancelled = false;
+    for (const v of refs.videoRefs ?? []) {
+      if (v.durationSec || refDurations[v.ref] !== undefined) continue;
+      void (async () => {
+        let url = v.previewUrl ?? (/^https?:\/\//.test(v.ref) ? v.ref : undefined);
+        if (!url) url = (await resolveAttachmentUrl(v.ref).catch(() => null)) ?? undefined;
+        const d = url ? await videoUrlDuration(url) : null;
+        if (!cancelled) setRefDurations((m) => (m[v.ref] !== undefined ? m : { ...m, [v.ref]: d ?? 0 }));
+      })();
+    }
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [videoRefKey, model.group]);
+  const inputVideoSeconds = billedVideoRefs(model, refs).reduce(
+    (sum, v) => {
+      const known = v.durationSec ?? refDurations[v.ref];
+      // Длина ещё не измерена или не определилась - показываем как сервер: по максимуму модели.
+      const measured = v.durationSec ?? refDurations[v.ref];
+      return sum + (measured && measured > 0 ? measured : (model.duration?.max ?? 15));
+    },
+    0,
+  );
+  const cost = estimateCost(model, {
+    ...settings,
+    ...(speechSeconds ? { speechSeconds } : {}),
+    ...(inputVideoSeconds > 0 ? { inputVideoSeconds } : {}),
+  });
   const models = useMemo(
     () =>
       filterModels(modelQuery, modelTab, (id) => c.modelDesc[id] ?? "", groups).filter(
@@ -685,7 +766,11 @@ export function ContentGenerationPanel({
             : await uploadChatAttachment(file);
           const previewUrl = useAudioEndpoint ? undefined : createPreviewUrl(file);
           if (previewUrl) objectUrlsRef.current.push(previewUrl);
-          const durationSec = useAudioEndpoint ? await audioFileDuration(file) : null;
+          const durationSec = useAudioEndpoint
+            ? await audioFileDuration(file)
+            : file.type.startsWith("video/") || /\.(mp4|mov|webm|m4v)$/i.test(file.name)
+              ? await videoFileDuration(file)
+              : null;
           return makeSlotRef(file.name, storageRef(path), previewUrl, durationSec ?? undefined);
         } catch {
           return null;

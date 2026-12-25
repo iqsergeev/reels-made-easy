@@ -119,6 +119,8 @@ export type GenerationSettings = {
   sound: boolean;
   /** Аватар: длина речи в секундах (определяет сервер по аудио). */
   speechSeconds?: number;
+  /** Видео: суммарная длина приложенных видео-референсов в секундах (сервер проверяет по файлам). */
+  inputVideoSeconds?: number;
 };
 
 export function defaultSettings(model: ContentModel): GenerationSettings {
@@ -186,6 +188,41 @@ const VIDEO_PRICE_PER_SEC: Record<string, Record<string, number>> = {
   "google-omni-flash": { "720p": 9 },
   "seedance-2-6": { "720p": 66.5, "1080p": 167.5, "4K": 267 },
 };
+/**
+ * Видео-референсы. Как провайдер считает входное видео:
+ *  - happywan: секунды входных видео + секунды готового ролика, по цене выходного разрешения;
+ *  - happywan-prime: секунды входных видео по отдельной цене входного видео (по выходному разрешению) + готовый ролик;
+ *  - seedance: при видео на входе цена за секунду ниже, но умножается на (вход + выход);
+ *  - muse-video-2: референсы включены в цену, входное видео не добавляет стоимости.
+ */
+const HAPPYWAN_PRIME_INPUT_PER_SEC: Record<string, number> = { "480p": 8.16, "720p": 16.8, "1080p": 33.6, "4K": 62 };
+const SEEDANCE_WITH_VIDEO_PER_SEC: Record<string, Record<string, number>> = {
+  "seedance-2-mini": { "720p": 5 },
+  "seedance-2-fast": { "720p": 15 },
+  "seedance-2-pro": { "720p": 25, "1080p": 62, "4K": 128 },
+  "seedance-2-5": { "720p": 38, "1080p": 95 },
+  "seedance-2-6": { "720p": 40.5, "1080p": 100.5, "4K": 165.5 },
+};
+
+/** Модель тарифицирует длительность видео-референсов. */
+export function billsInputVideo(model: ContentModel): boolean {
+  return model.id === "happywan" || model.id === "happywan-prime" || model.id in SEEDANCE_WITH_VIDEO_PER_SEC;
+}
+
+/**
+ * Видео-референсы, которые реально уходят провайдеру: у HappyWan и Seedance кадры и референсы
+ * взаимоисключающие, при первом/последнем кадре референсы не отправляются.
+ */
+export function billedVideoRefs<T>(model: ContentModel, refs: { firstFrame?: readonly T[]; lastFrame?: readonly T[]; videoRefs?: readonly T[] }): T[] {
+  if (!billsInputVideo(model)) return [];
+  const list = [...(refs.videoRefs ?? [])].slice(0, maxSlotItems(model, "videoRefs"));
+  if (!list.length) return [];
+  const isHappyWan = model.id === "happywan" || model.id === "happywan-prime";
+  if (isHappyWan && (refs.firstFrame?.length || refs.lastFrame?.length)) return [];
+  if (!isHappyWan && refs.firstFrame?.length) return [];
+  return list;
+}
+
 /** Kling Avatar Standard 720p: кредиты за секунду готового видео (= длина аудио). */
 export const AVATAR_PRICE_PER_SEC = 10.1;
 /** Если длину речи аватара определить не удалось, считаем по этой длине. */
@@ -214,6 +251,17 @@ export function estimateCost(model: ContentModel, s: GenerationSettings): number
   }
   const table = VIDEO_PRICE_PER_SEC[model.id] ?? { "720p": 20 };
   const perSec = table[s.videoQuality] ?? table["720p"] ?? Object.values(table)[0]!;
+  const input = billsInputVideo(model) && s.inputVideoSeconds && s.inputVideoSeconds > 0 ? s.inputVideoSeconds : 0;
+  if (input > 0) {
+    if (model.id === "happywan-prime") {
+      const inRate = HAPPYWAN_PRIME_INPUT_PER_SEC[s.videoQuality] ?? HAPPYWAN_PRIME_INPUT_PER_SEC["720p"]!;
+      return ceilCredits(perSec * s.duration + inRate * input);
+    }
+    if (model.id === "happywan") return ceilCredits(perSec * (s.duration + input));
+    const withVideo = SEEDANCE_WITH_VIDEO_PER_SEC[model.id]!;
+    const rate = withVideo[s.videoQuality] ?? withVideo["720p"] ?? perSec;
+    return ceilCredits(rate * (s.duration + input));
+  }
   return ceilCredits(perSec * s.duration);
 }
 
@@ -243,9 +291,11 @@ export function settingsFromParams(model: ContentModel, params: Record<string, u
   const sound = typeof params["sound"] === "boolean" ? params["sound"] : def.sound;
   const rawCount = Number(params["count"]);
   const count = model.group === "image" && Number.isFinite(rawCount) ? Math.min(4, Math.max(1, Math.floor(rawCount))) : 1;
+  const rawInput = Number(params["inputVideoSeconds"]);
+  const inputVideoSeconds = Number.isFinite(rawInput) && rawInput > 0 ? rawInput : undefined;
   const rawSpeech = Number(params["speechSeconds"]);
   const speechSeconds = model.group === "avatar" && Number.isFinite(rawSpeech) && rawSpeech > 0 ? rawSpeech : undefined;
-  return { ...def, aspect, size, quality, videoQuality, duration, sound, count, ...(speechSeconds ? { speechSeconds } : {}) };
+  return { ...def, aspect, size, quality, videoQuality, duration, sound, count, ...(speechSeconds ? { speechSeconds } : {}), ...(inputVideoSeconds ? { inputVideoSeconds } : {}) };
 }
 
 /** Стоимость одной единицы генерации (1 картинка / 1 видео / 1 аватар) в кредитах. */

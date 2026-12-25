@@ -49,7 +49,7 @@ export async function refDurationSeconds(ref: string, userId: string): Promise<n
       const res = await fetch(url);
       if (res.ok) bytes = new Uint8Array(await res.arrayBuffer());
     }
-    if (!bytes || bytes.byteLength === 0 || bytes.byteLength > 30 * 1024 * 1024) return null;
+    if (!bytes || bytes.byteLength === 0 || bytes.byteLength > 120 * 1024 * 1024) return null;
     return probeDurationSeconds(bytes);
   } catch {
     return null;

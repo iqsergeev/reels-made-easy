@@ -57,3 +57,62 @@ describe("фоны от нейросети для карусели (1.443)", () 
     expect(normalizeDoc({ slides: [{ title: "x" }] })!.format).toBe("designer");
   });
 });
+
+describe("стоимость фонов карусели 1 к 1", () => {
+  it("цена = 4 кредита за каждый слайд", async () => {
+    const { carouselBackgroundUnitCost, carouselBackgroundsCost } = await import("@/lib/carousel");
+    expect(carouselBackgroundUnitCost()).toBe(4);
+    expect(carouselBackgroundsCost(5)).toBe(20);
+    expect(carouselBackgroundsCost(10)).toBe(40);
+  });
+  it("списывает 4 x число слайдов и возвращает за слайд, который не запустился", async () => {
+    const debits: number[] = [];
+    const refunds: number[] = [];
+    const stored: (number | undefined)[] = [];
+    let call = 0;
+    const d = deps({
+      debit: async (_u, amount) => {
+        debits.push(amount);
+        return { ok: true, balance: 100 };
+      },
+      refund: async (_u, amount) => {
+        refunds.push(amount);
+      },
+      createTask: async () => (++call === 3 ? { ok: false, error: "x" } : { ok: true, taskId: "t" + call }),
+      insertRow: async (p) => {
+        stored.push(p.credits);
+        return "00000000-0000-0000-0000-000000000001";
+      },
+    });
+    const res = await startBackgroundJobs({ userId: "u", carouselId: "c", doc, charge: true }, d);
+    expect(res.ok).toBe(true);
+    expect(debits).toEqual([20]);
+    expect(refunds).toEqual([4]);
+    expect(stored.every((c) => c === 4)).toBe(true);
+  });
+  it("все слайды упали - возврат ровно всей суммы", async () => {
+    const refunds: number[] = [];
+    const d = deps({
+      debit: async () => ({ ok: true, balance: 100 }),
+      refund: async (_u, amount) => {
+        refunds.push(amount);
+      },
+      createTask: async () => ({ ok: false, error: "x" }),
+    });
+    const res = await startBackgroundJobs({ userId: "u", carouselId: "c", doc, charge: true }, d);
+    expect(res).toEqual({ ok: false, error: "unavailable" });
+    expect(refunds.reduce((a, b) => a + b, 0)).toBe(20);
+  });
+  it("не хватает кредитов - ничего не запускает", async () => {
+    const d = deps({ debit: async () => ({ ok: false, reason: "insufficient" }) });
+    const res = await startBackgroundJobs({ userId: "u", carouselId: "c", doc, charge: true }, d);
+    expect(res).toMatchObject({ ok: false, error: "no_credits", cost: 20 });
+    expect(d.created).toHaveLength(0);
+  });
+  it("без charge ничего не списывает", async () => {
+    const debit = vi.fn();
+    const d = deps({ debit });
+    await startBackgroundJobs({ userId: "u", carouselId: "c", doc }, d);
+    expect(debit).not.toHaveBeenCalled();
+  });
+});
