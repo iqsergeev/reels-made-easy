@@ -286,29 +286,48 @@ export const MCP_TOOLS: Tool[] = [
     name: "list_library",
     title: "Мой контент",
     description:
-      "Готовые ролики из библиотеки: хук, описание, статус (ждёт проверки, не в плане, запланирован, опубликован), дата публикации и временная ссылка на видео. Только чтение.",
+      "Весь «Мой контент»: все видео, изображения и карусели (генерации и готовые ролики из сборок). Список - поле items, счётчики по типам - counts (all, video, image, carousel), всего по выбранному фильтру - total. Фильтр type: all, video, image или carousel. Постранично: limit и offset, следующая страница - nextOffset. У готовых роликов из сборок дополнительно хук, описание, статус (ждёт проверки, не в плане, запланирован, опубликован) и дата публикации. Поле reels - только готовые ролики из сборок, как раньше. Только чтение.",
     inputSchema: {
       type: "object",
       properties: {
+        type: {
+          type: "string",
+          enum: ["all", "video", "image", "carousel"],
+          default: "all",
+          description: "Что вернуть: всё, только видео, только изображения или только карусели",
+        },
         limit: {
           type: "integer",
           minimum: 1,
-          maximum: 50,
+          maximum: 200,
           default: 20,
-          description: "Сколько роликов вернуть",
+          description: "Сколько элементов вернуть",
+        },
+        offset: {
+          type: "integer",
+          minimum: 0,
+          default: 0,
+          description: "С какого элемента начать (для следующей страницы бери nextOffset)",
         },
       },
       additionalProperties: false,
     },
-    args: z.object({ limit: limitArg(50, 20) }),
+    args: z.object({
+      type: z.enum(["all", "video", "image", "carousel"]).default("all"),
+      limit: limitArg(200, 20),
+      offset: z.number().int().min(0).max(100000).default(0),
+    }),
     readOnly: true,
     area: "content",
-    run: async (scope, args: { limit: number }) => {
+    run: async (
+      scope,
+      args: { type: "all" | "video" | "image" | "carousel"; limit: number; offset: number },
+    ) => {
       const { cabinetStateFor } = await cabinet();
+      const lib = await import("./mcp-library");
       const state = await cabinetStateFor(scope);
-      const reels = [...state.calendar]
+      const allReels = [...state.calendar]
         .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""))
-        .slice(0, args.limit)
         .map((r) => ({
           id: r.id,
           batchId: r.batchId,
@@ -327,7 +346,47 @@ export const MCP_TOOLS: Tool[] = [
           videoUrl: r.url,
           createdAt: r.createdAt ?? null,
         }));
-      return ok({ readyReels: state.readyReels, shown: reels.length, reels });
+      // Прежнее поле reels: готовые ролики из сборок, первые limit (как до этой правки).
+      const reels = allReels.slice(0, args.limit);
+      let generated: import("./mcp-library").LibraryEntry[] = [];
+      try {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { data, error } = await supabaseAdmin
+          .from("generated_content")
+          .select("*")
+          .eq("user_id", scope.userId)
+          .order("created_at", { ascending: false })
+          .limit(2000);
+        if (error) console.error("mcp library generated failed", error.code ?? "error");
+        const rows = ((data ?? []) as unknown as import("./mcp-library").GeneratedRow[]).filter(
+          (g) => g.hidden !== true,
+        );
+        const gen = await import("./content-generation.server");
+        const urls = await gen
+          .signGenerated(
+            rows.filter((g) => g.status === "ready" && g.file_path).map((g) => g.file_path!),
+          )
+          .catch(() => new Map<string, string>());
+        generated = rows.map((g) =>
+          lib.generatedEntry(g, g.file_path ? (urls.get(g.file_path) ?? null) : null),
+        );
+      } catch (e) {
+        console.error("mcp library generated failed", e instanceof Error ? e.message : "error");
+      }
+      const all = [...generated, ...allReels.map((r) => lib.reelEntry(r))];
+      const page = lib.libraryPage(all, { type: args.type, limit: args.limit, offset: args.offset });
+      return ok({
+        readyReels: state.readyReels,
+        shown: reels.length,
+        reels,
+        type: args.type,
+        counts: page.counts,
+        total: page.total,
+        offset: page.offset,
+        itemsShown: page.shown,
+        nextOffset: page.nextOffset,
+        items: page.items,
+      });
     },
   },
   {
@@ -951,7 +1010,9 @@ const CORS: Record<string, string> = {
   "Access-Control-Allow-Headers":
     "Authorization, Content-Type, Accept, Mcp-Session-Id, Mcp-Protocol-Version, Last-Event-ID",
   "Access-Control-Expose-Headers": "Mcp-Session-Id, WWW-Authenticate, Retry-After",
-  "Cache-Control": "no-store",
+  "Cache-Control": "no-store, no-cache, must-revalidate",
+  Pragma: "no-cache",
+  Expires: "0",
 };
 
 function json(body: unknown, status = 200, extra: Record<string, string> = {}): Response {
