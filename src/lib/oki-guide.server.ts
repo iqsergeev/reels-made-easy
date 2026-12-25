@@ -20,6 +20,7 @@ import {
   guideProgress,
   isGuideStep,
   nextGuideStep,
+  nextGuideStepAfter,
   parseStepsMap,
   reconcileGuideSteps,
   shouldAutoOpenGuide,
@@ -234,6 +235,9 @@ function guideSystemPrompt(session: GuideSession, facts: GuideSetupFacts): strin
     "- Обращайся на «ты», пиши коротко, тепло и по делу, используй только короткий дефис -, никогда длинное тире.",
     "- НИКОГДА не отправляй пользователя в другие разделы или страницы кабинета. Все действия делаются здесь через твои инструменты и карточки.",
     "- Не используй слова «тариф», «Цех», «Производство», «Контент-завод» и не называй сторонние сервисы.",
+    "- НИКОГДА не повторяй уже отправленное приветствие или один и тот же вопрос дословно. Всегда двигай пользователя вперёд по незавершённым шагам.",
+    "- Если пользователь написал про свою нишу/блог/продукт/аудиторию - сразу вызови save_memory_portrait и переходи к следующему шагу.",
+    "- Если пользователь отвечает согласием («да», «давай», «поехали», «настрой всё», «сделай сам») - не повторяй предложение настройки, а либо сразу выполни текущий шаг инструментом (для расписания/автопилота - вызови set_schedule_and_autopilot со слотами 10:00, 15:00, 20:00 МСК и publish: false; для соцсетей - show_connect_account_card; для подложек - show_upload_backings_card), либо задай один короткий конкретный вопрос по недостающим данным.",
     "- Если шаг уже выполнен (done), не заставляй проходить его заново - кратко отметь, что он готов, и переходи к следующему незавершённому шагу.",
     "- Платные действия (разбор аккаунта и первый ролик) НИКОГДА не запускай без подтверждения: вызывай propose_paid_action, чтобы человек увидел карточку с ценой и остатком.",
     "- На шаге «Соцсети» вызывай show_connect_account_card, на шаге «Подложки» - show_upload_backings_card, на шаге «Расписание и автопилот» - show_autopilot_card или set_schedule_and_autopilot.",
@@ -311,6 +315,19 @@ function appendMessage(session: GuideSession, msg: GuideMessage): void {
   session.messages = [...session.messages, msg].slice(-GUIDE_HISTORY_MAX);
 }
 
+function appendAssistantOnce(session: GuideSession, msg: GuideMessage): void {
+  const last = session.messages[session.messages.length - 1];
+  if (
+    last &&
+    last.role === "assistant" &&
+    last.text.trim() === msg.text.trim() &&
+    (last.widget?.type ?? null) === (msg.widget?.type ?? null)
+  ) {
+    return;
+  }
+  appendMessage(session, msg);
+}
+
 function buildView(session: GuideSession, facts: GuideSetupFacts): GuideViewResult {
   const steps = reconcileGuideSteps(session.steps, facts);
   session.steps = steps;
@@ -368,7 +385,7 @@ export async function runGuide(
       session.currentStep = step;
       const intro = defaultStepPrompt(step, facts, now);
       if (intro.pendingAction !== undefined) session.pendingAction = intro.pendingAction;
-      appendMessage(session, {
+      appendAssistantOnce(session, {
         id: deps.newId(),
         role: "assistant",
         text: intro.text,
@@ -382,26 +399,43 @@ export async function runGuide(
 
   if (input.op === "refresh_facts") {
     session.updatedAt = now;
-    const next = nextGuideStep(session.steps);
+    const currentDone = session.steps[session.currentStep] === "done";
     if (areAllGuideStepsDone(session.steps)) {
       session.status = "done";
       session.pendingAction = null;
-      appendMessage(session, {
+      appendAssistantOnce(session, {
         id: deps.newId(),
         role: "assistant",
         text: "Все 6 шагов настройки выполнены! Кабинет полностью готов к работе. Гайд завершён - дальше пиши мне любые задачи в обычном чате OKI.",
         at: now,
       });
-    } else if (next && next !== session.currentStep) {
-      session.currentStep = next;
-      const prompt = defaultStepPrompt(next, facts, now);
-      session.pendingAction = prompt.pendingAction ?? null;
-      appendMessage(session, {
+    } else if (currentDone) {
+      const next = nextGuideStepAfter(session.steps, session.currentStep) ?? nextGuideStep(session.steps);
+      if (next && next !== session.currentStep) {
+        session.currentStep = next;
+        const prompt = defaultStepPrompt(next, facts, now);
+        session.pendingAction = prompt.pendingAction ?? null;
+        appendAssistantOnce(session, {
+          id: deps.newId(),
+          role: "assistant",
+          text: "Отлично, шаг готов! Идём дальше. " + prompt.text,
+          at: now,
+          ...(prompt.widget ? { widget: prompt.widget } : {}),
+        });
+      }
+    } else if (session.currentStep === "socials") {
+      appendAssistantOnce(session, {
         id: deps.newId(),
         role: "assistant",
-        text: "Отлично, шаг готов! Идём дальше. " + prompt.text,
+        text: "Пока не вижу подключённого аккаунта. Выбери нужную соцсеть на карточке выше или нажми «Пропустить шаг», чтобы пойти дальше.",
         at: now,
-        ...(prompt.widget ? { widget: prompt.widget } : {}),
+      });
+    } else if (session.currentStep === "backings") {
+      appendAssistantOnce(session, {
+        id: deps.newId(),
+        role: "assistant",
+        text: "Пока не вижу загруженных подложек. Загрузи 1-3 вертикальных видео на карточке выше или пропусти шаг.",
+        at: now,
       });
     }
     await deps.save(userId, session);
@@ -412,17 +446,24 @@ export async function runGuide(
     if (session.steps[input.step] !== "done") session.steps[input.step] = "skipped";
     session.pendingAction = null;
     session.status = "active";
-    const next = nextGuideStep(session.steps);
-    if (next) {
+    const next = nextGuideStepAfter(session.steps, input.step);
+    if (next && next !== input.step) {
       session.currentStep = next;
       const prompt = defaultStepPrompt(next, facts, now);
       session.pendingAction = prompt.pendingAction ?? null;
-      appendMessage(session, {
+      appendAssistantOnce(session, {
         id: deps.newId(),
         role: "assistant",
         text: "Хорошо, шаг «" + GUIDE_STEP_LABELS[input.step].ru + "» пока пропустили - к нему всегда можно вернуться. " + prompt.text,
         at: now,
         ...(prompt.widget ? { widget: prompt.widget } : {}),
+      });
+    } else {
+      appendAssistantOnce(session, {
+        id: deps.newId(),
+        role: "assistant",
+        text: "Хорошо, шаг «" + GUIDE_STEP_LABELS[input.step].ru + "» пока пропустили. Все остальные шаги уже пройдены или пропущены - можешь выбрать любой шаг сверху или завершить гайд.",
+        at: now,
       });
     }
     session.updatedAt = now;
@@ -475,7 +516,7 @@ export async function runGuide(
     }
     session.steps.autopilot = "done";
     const nextFacts = await deps.facts(userId);
-    const next = nextGuideStep(reconcileGuideSteps(session.steps, nextFacts));
+    const next = nextGuideStepAfter(reconcileGuideSteps(session.steps, nextFacts), "autopilot");
     const modeLbl = saved.publish ? "Публиковать сам" : "В Медиаплан";
     if (next) {
       session.currentStep = next;
@@ -544,7 +585,7 @@ export async function runGuide(
     session.steps = reconciled;
     if (areAllGuideStepsDone(reconciled)) session.status = "done";
     else {
-      const next = nextGuideStep(reconciled);
+      const next = nextGuideStepAfter(reconciled, session.currentStep) ?? nextGuideStep(reconciled);
       if (next && next !== session.currentStep && res.ok) session.currentStep = next;
     }
     session.updatedAt = now;
@@ -559,7 +600,7 @@ export async function runGuide(
       session.currentStep = step;
       const intro = defaultStepPrompt(step, facts, now);
       session.pendingAction = intro.pendingAction ?? null;
-      appendMessage(session, {
+      appendAssistantOnce(session, {
         id: deps.newId(),
         role: "assistant",
         text: intro.text,
@@ -639,8 +680,9 @@ export async function runGuide(
           tone: typeof tc.args["tone"] === "string" ? tc.args["tone"] : undefined,
         });
         if (res.ok) {
-          session.steps.memory = "done";
-          const next = nextGuideStep(session.steps);
+          latestFacts = { ...(await deps.facts(userId)), hasMemory: true, memorySummary: res.summary ?? latestFacts.memorySummary };
+          session.steps = reconcileGuideSteps({ ...session.steps, memory: "done" }, latestFacts);
+          const next = nextGuideStepAfter(session.steps, "memory");
           if (next) session.currentStep = next;
           attachedWidget = { type: "memory_saved", summary: res.summary ?? "Профиль и ниша сохранены в «Моей памяти»." };
         }
@@ -666,8 +708,14 @@ export async function runGuide(
         const publish = Boolean(tc.args["publish"]);
         const res = await deps.saveAutopilot(userId, { slots: rawSlots, publish });
         if (res.ok) {
-          session.steps.autopilot = "done";
-          const next = nextGuideStep(session.steps);
+          latestFacts = {
+            ...(await deps.facts(userId)),
+            hasAutopilot: true,
+            postingSlots: res.slots,
+            autopilotPublish: res.publish,
+          };
+          session.steps = reconcileGuideSteps({ ...session.steps, autopilot: "done" }, latestFacts);
+          const next = nextGuideStepAfter(session.steps, "autopilot");
           if (next) session.currentStep = next;
         }
         toolResult = res;
@@ -691,7 +739,7 @@ export async function runGuide(
       } else if (tc.name === "skip_guide_step") {
         const step = isGuideStep(tc.args["step"]) ? tc.args["step"] : session.currentStep;
         if (session.steps[step] !== "done") session.steps[step] = "skipped";
-        const next = nextGuideStep(session.steps);
+        const next = nextGuideStepAfter(session.steps, step);
         if (next) session.currentStep = next;
         toolResult = { ok: true, skipped: step, nextStep: next };
       } else if (tc.name === "finish_guide") {
@@ -803,9 +851,14 @@ export function realGuideDeps(_sb: SupabaseClient): GuideDeps {
     facts: async (userId) => {
       const db = await adminDb();
       const { okiCreditsGate } = await import("./oki-billing.server");
-      const [gate, profileRes, accountsRes, analysisRes, overlaysRes, reelsRes] = await Promise.all([
+      const [gate, profileRes, authorRes, accountsRes, analysisRes, overlaysRes, reelsRes] = await Promise.all([
         okiCreditsGate(userId).catch(() => null),
-        db.from("profiles").select("brief_product, brief_audience, about, posting_slots, autopilot_publish, autopilot_plan_only").eq("user_id", userId).maybeSingle(),
+        db
+          .from("profiles")
+          .select("brief_product, brief_audience, about, posting_slots, autopilot_auto_publish, autopilot_plan_only, gallery_autopilot")
+          .eq("user_id", userId)
+          .maybeSingle(),
+        db.from("author_profiles").select("memory_portrait, confirmed_at").eq("user_id", userId).maybeSingle(),
         db.from("social_accounts").select("platform, username").eq("user_id", userId),
         db.from("account_analyses").select("status, analyzed_at").eq("user_id", userId).order("updated_at", { ascending: false }).limit(1),
         db.from("user_overlays").select("id", { count: "exact", head: true }).eq("user_id", userId).is("deleted_at", null),
@@ -818,13 +871,23 @@ export function realGuideDeps(_sb: SupabaseClient): GuideDeps {
         brief_audience?: string | null;
         about?: string | null;
         posting_slots?: unknown;
-        autopilot_publish?: boolean | null;
+        autopilot_auto_publish?: boolean | null;
         autopilot_plan_only?: boolean | null;
+        gallery_autopilot?: boolean | null;
       };
-      const hasMemory = Boolean(p.brief_product?.trim() || p.brief_audience?.trim() || p.about?.trim());
+      const ap = (authorRes.data ?? {}) as { memory_portrait?: string | null; confirmed_at?: string | null };
+      const portraitText = ap.memory_portrait?.trim() ?? "";
+      const hasMemory = Boolean(
+        p.brief_product?.trim() || p.brief_audience?.trim() || p.about?.trim() || portraitText || ap.confirmed_at,
+      );
       const memoryParts = [p.brief_product?.trim(), p.brief_audience?.trim(), p.about?.trim()].filter(Boolean);
+      const memorySummary = (memoryParts.length ? memoryParts.join(" · ") : portraitText).slice(0, 220);
       const slots = p.posting_slots ? parsePostingSlots(p.posting_slots) : [];
-      const hasAutopilot = Boolean(p.posting_slots) || Boolean(p.autopilot_publish) || Boolean(p.autopilot_plan_only);
+      const hasAutopilot =
+        Boolean(p.posting_slots) ||
+        Boolean(p.autopilot_auto_publish) ||
+        Boolean(p.autopilot_plan_only) ||
+        Boolean(p.gallery_autopilot);
       const analysisRow = ((analysisRes.data ?? []) as { status?: string | null; analyzed_at?: string | null }[])[0];
       const hasAnalysis = Boolean(analysisRow?.analyzed_at) || analysisRow?.status === "done";
       const running = analysisRow?.status === "queued" || analysisRow?.status === "running";
@@ -834,14 +897,14 @@ export function realGuideDeps(_sb: SupabaseClient): GuideDeps {
         balance: account ? account.balance : null,
         allowance: account ? account.allowance : null,
         hasMemory,
-        memorySummary: memoryParts.join(" · ").slice(0, 220),
+        memorySummary,
         accounts: ((accountsRes.data ?? []) as { platform: string; username: string | null }[]).map((a) => ({ platform: a.platform, username: a.username ?? "" })),
         hasAnalysis,
         analysisCanStart: !running,
         backingsCount: overlaysRes.count ?? 0,
         hasAutopilot,
         postingSlots: slots.length === 3 ? slots : [...DEFAULT_SLOT_TIMES],
-        autopilotPublish: Boolean(p.autopilot_publish),
+        autopilotPublish: Boolean(p.autopilot_auto_publish),
         hasFirstReel: (reelsRes.count ?? 0) > 0,
       };
     },
@@ -879,15 +942,43 @@ export function realGuideDeps(_sb: SupabaseClient): GuideDeps {
       const db = await adminDb();
       const { data: cur } = await db.from("profiles").select("brief_product, brief_audience, about, brief_tone").eq("user_id", userId).maybeSingle();
       const row = (cur ?? {}) as { brief_product?: string | null; brief_audience?: string | null; about?: string | null; brief_tone?: string | null };
+      const toneRaw = patch.tone?.trim() ?? "";
+      // profiles.brief_tone имеет CHECK (brief_tone IS NULL OR brief_tone IN ('ty', 'vy')).
+      // Свободное описание стиля пишем в author_profiles.memory_layers (voice) и about, не ломая CHECK.
+      const normalizedTone: "ty" | "vy" =
+        toneRaw === "vy" || /наs+вы/i.test(toneRaw)
+          ? "vy"
+          : toneRaw === "ty" || row.brief_tone === "ty" || row.brief_tone === "vy"
+            ? (row.brief_tone === "vy" ? "vy" : "ty")
+            : "ty";
+      const aboutParts = [patch.about?.trim() || row.about?.trim() || "", toneRaw && toneRaw !== "ty" && toneRaw !== "vy" ? "Стиль: " + toneRaw : ""].filter(Boolean);
       const next = {
-        brief_product: patch.product?.trim() || row.brief_product || "",
-        brief_audience: patch.audience?.trim() || row.brief_audience || "",
-        about: patch.about?.trim() || row.about || "",
-        brief_tone: patch.tone?.trim() || row.brief_tone || "",
+        brief_product: (patch.product?.trim() || row.brief_product || "").slice(0, 300),
+        brief_audience: (patch.audience?.trim() || row.brief_audience || "").slice(0, 300),
+        about: aboutParts.join(". ").slice(0, 1000),
+        brief_tone: normalizedTone,
       };
       const { error } = await db.from("profiles").update(next).eq("user_id", userId);
-      if (error) return { ok: false, error: "Не удалось сохранить «Мою память»." };
-      const summary = [next.brief_product, next.brief_audience, next.brief_tone].filter(Boolean).join(" · ");
+      if (error) {
+        console.error("[oki-guide] saveMemory profiles update failed", error.code, error.message);
+        return { ok: false, error: "Не удалось сохранить «Мою память»." };
+      }
+      try {
+        const { saveMemoryLayers } = await import("./author-unpack.server");
+        const factsLine = [
+          next.brief_product ? "Продукт/ниша: " + next.brief_product : "",
+          next.brief_audience ? "Аудитория: " + next.brief_audience : "",
+          patch.about?.trim() ? "О себе: " + patch.about.trim() : "",
+        ].filter(Boolean).join("\n");
+        await saveMemoryLayers(userId, {
+          facts: factsLine,
+          voice: toneRaw && toneRaw !== "ty" && toneRaw !== "vy" ? toneRaw : "",
+          stories: "",
+        });
+      } catch (e) {
+        console.error("[oki-guide] saveMemoryLayers failed", e instanceof Error ? e.message : e);
+      }
+      const summary = [next.brief_product, next.brief_audience, toneRaw || undefined].filter(Boolean).join(" · ");
       return { ok: true, summary: summary || "Профиль сохранён в «Моей памяти»." };
     },
     saveAutopilot: async (userId, patch) => {
@@ -897,8 +988,19 @@ export function realGuideDeps(_sb: SupabaseClient): GuideDeps {
       }
       const db = await adminDb();
       const publish = Boolean(patch.publish);
-      const { error } = await db.from("profiles").update({ posting_slots: checked.slots, autopilot_publish: publish, autopilot_plan_only: !publish }).eq("user_id", userId);
-      if (error) return { ok: false, slots: checked.slots, publish, error: "Не удалось сохранить настройки расписания." };
+      const { error } = await db
+        .from("profiles")
+        .update({
+          posting_slots: checked.slots,
+          gallery_autopilot: true,
+          autopilot_auto_publish: publish,
+          autopilot_plan_only: !publish,
+        })
+        .eq("user_id", userId);
+      if (error) {
+        console.error("[oki-guide] saveAutopilot failed", error.code, error.message);
+        return { ok: false, slots: checked.slots, publish, error: "Не удалось сохранить настройки расписания." };
+      }
       return { ok: true, slots: checked.slots, publish };
     },
     runPaidAction: async (userId, action, facts) => {
@@ -909,8 +1011,8 @@ export function realGuideDeps(_sb: SupabaseClient): GuideDeps {
       if (action.kind === "analysis") {
         const handle = facts.accounts[0]?.username;
         try {
-          const { startAccountAnalysis } = await import("./account-analysis.functions");
-          await startAccountAnalysis({ data: { username: handle ?? null } });
+          const { realDeps, startAnalysis } = await import("./account-analysis.server");
+          await startAnalysis(userId, await realDeps());
         } catch {
           // если фоновый запуск вернул ошибку, оставляем мягкое сообщение
         }

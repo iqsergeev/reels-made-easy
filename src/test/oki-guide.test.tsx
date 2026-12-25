@@ -7,6 +7,7 @@ import {
   emptyStepsMap,
   guideProgress,
   nextGuideStep,
+  nextGuideStepAfter,
   reconcileGuideSteps,
   shouldAutoOpenGuide,
   shouldShowGuideButton,
@@ -227,5 +228,139 @@ describe("CabinetSidebar start guide button", () => {
     rerender(<CabinetSidebar items={[]} onNewChat={onNew} onStartGuide={onGuide} showStartGuide={false} />);
     expect(screen.getByTestId("sidebar-new-chat")).toBeTruthy();
     expect(screen.queryByTestId("sidebar-start-guide")).toBeNull();
+  });
+});
+
+describe("oki-guide anti-loop & referral new-user full setup flow", () => {
+  it("never duplicates intro message when mark_auto_opened and start both run for a new referral user", async () => {
+    const { deps } = makeDeps({ facts: baseFacts() });
+    const status = await runGuide("ref-u1", { op: "status" }, deps);
+    expect(status.ok).toBe(true);
+    if (status.ok) expect(status.shouldAutoOpen).toBe(true);
+
+    const opened = await runGuide("ref-u1", { op: "mark_auto_opened" }, deps);
+    expect(opened.ok).toBe(true);
+    if (!opened.ok) return;
+    expect(opened.session.messages).toHaveLength(1);
+
+    const started = await runGuide("ref-u1", { op: "start" }, deps);
+    expect(started.ok).toBe(true);
+    if (!started.ok) return;
+    expect(started.session.messages).toHaveLength(1);
+  });
+
+  it("moves forward through all setup steps without bouncing back to step 1 on refresh_facts or skip", async () => {
+    let savedMemory = false;
+    let savedAutopilot = false;
+    const factsState = baseFacts();
+    let modelTurn = 0;
+
+    const { deps, debits } = makeDeps({
+      facts: factsState,
+      modelReply: async () => {
+        modelTurn += 1;
+        if (modelTurn === 1) {
+          return {
+            text: "",
+            toolCalls: [
+              {
+                id: "tc-mem",
+                name: "save_memory_portrait",
+                args: {
+                  product: "Амбассадор xReels",
+                  audience: "блогеры и маркетологи",
+                  about: "Продвигаю платформу автоматизации Reels",
+                  tone: "дружелюбный, экспертный",
+                },
+              },
+            ],
+          };
+        }
+        return { text: "Память сохранил! Следующий шаг - подключить соцсети.", toolCalls: [] };
+      },
+    });
+
+    deps.saveMemory = async () => {
+      savedMemory = true;
+      factsState.hasMemory = true;
+      factsState.memorySummary = "Амбассадор xReels · блогеры и маркетологи";
+      return { ok: true, summary: factsState.memorySummary };
+    };
+    deps.saveAutopilot = async (_u, patch) => {
+      savedAutopilot = true;
+      factsState.hasAutopilot = true;
+      factsState.postingSlots = patch.slots ?? ["10:00", "15:00", "20:00"];
+      factsState.autopilotPublish = Boolean(patch.publish);
+      return { ok: true, slots: factsState.postingSlots, publish: factsState.autopilotPublish };
+    };
+
+    // 1. Auto-open for new user from ?ref=...
+    const opened = await runGuide("ref-u2", { op: "mark_auto_opened" }, deps);
+    expect(opened.ok).toBe(true);
+    if (!opened.ok) return;
+    const introText = opened.session.messages[0]!.text;
+    expect(opened.session.currentStep).toBe("memory");
+
+    // 2. User answers step 1 -> memory saved, advances to socials
+    const afterMem = await runGuide("ref-u2", { op: "message", text: "Амбассадор xReels, блогер и маркетолог" }, deps);
+    expect(afterMem.ok).toBe(true);
+    expect(savedMemory).toBe(true);
+    expect(debits).toHaveLength(1);
+    if (!afterMem.ok) return;
+    expect(afterMem.steps.memory).toBe("done");
+    expect(afterMem.session.currentStep).toBe("socials");
+
+    // 3. User clicks "Проверить подключение" before connecting -> stays on socials, NEVER repeats step 1 intro
+    const refreshed = await runGuide("ref-u2", { op: "refresh_facts" }, deps);
+    expect(refreshed.ok).toBe(true);
+    if (!refreshed.ok) return;
+    expect(refreshed.session.currentStep).toBe("socials");
+    const lastAfterRefresh = refreshed.session.messages[refreshed.session.messages.length - 1]!.text;
+    expect(lastAfterRefresh).not.toContain(introText);
+    expect(lastAfterRefresh).toContain("Пока не вижу подключённого аккаунта");
+
+    // 4. User clicks "Пропустить шаг" on socials -> advances to analysis (NEVER loops back to memory)
+    const skippedSocials = await runGuide("ref-u2", { op: "skip", step: "socials" }, deps);
+    expect(skippedSocials.ok).toBe(true);
+    if (!skippedSocials.ok) return;
+    expect(skippedSocials.steps.socials).toBe("skipped");
+    expect(skippedSocials.session.currentStep).toBe("analysis");
+    expect(skippedSocials.session.messages[skippedSocials.session.messages.length - 1]!.text).not.toContain(introText);
+
+    // 5. Skip analysis & backings -> reaches autopilot -> save_autopilot advances to first_reel
+    const skippedAnalysis = await runGuide("ref-u2", { op: "skip", step: "analysis" }, deps);
+    expect(skippedAnalysis.ok && skippedAnalysis.session.currentStep).toBe("backings");
+
+    const skippedBackings = await runGuide("ref-u2", { op: "skip", step: "backings" }, deps);
+    expect(skippedBackings.ok && skippedBackings.session.currentStep).toBe("autopilot");
+
+    const afterAutopilot = await runGuide(
+      "ref-u2",
+      { op: "save_autopilot", slots: ["10:00", "15:00", "20:00"], publish: false },
+      deps,
+    );
+    expect(afterAutopilot.ok).toBe(true);
+    expect(savedAutopilot).toBe(true);
+    if (!afterAutopilot.ok) return;
+    expect(afterAutopilot.steps.autopilot).toBe("done");
+    expect(afterAutopilot.session.currentStep).toBe("first_reel");
+
+    // Verify intro message appeared ONLY ONCE in the entire conversation
+    const introCount = afterAutopilot.session.messages.filter((m) => m.text.includes("помогу настроить кабинет за пару минут")).length;
+    expect(introCount).toBe(1);
+  });
+
+  it("nextGuideStepAfter advances forward even if earlier step is still pending", () => {
+    const steps = { ...emptyStepsMap(), socials: "skipped" as const };
+    expect(nextGuideStepAfter(steps, "socials")).toBe("analysis");
+    expect(nextGuideStepAfter({ ...steps, analysis: "skipped" }, "analysis")).toBe("backings");
+  });
+
+  it("uses real profiles column autopilot_auto_publish and never non-existent autopilot_publish", async () => {
+    const { readFileSync } = await import("node:fs");
+    const srvSrc = readFileSync("src/lib/oki-guide.server.ts", "utf8");
+    expect(srvSrc).toContain("autopilot_auto_publish");
+    expect(srvSrc).not.toContain("autopilot_publish");
+    expect(srvSrc).toContain("saveMemoryLayers");
   });
 });
