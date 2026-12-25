@@ -3,7 +3,7 @@ import type React from "react";
 import { PageHeader } from "@/components/cabinet/PageHeader";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ContentFilter } from "@/lib/content-models";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, Plus } from "lucide-react";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
 import {
   DEFAULT_SLOT_TIMES,
@@ -552,7 +552,25 @@ export function AutopostCalendar({
       {/* «Медиаплан» и «Мой контент» (бывшая «Библиотека», 1.367) - отдельные пункты меню. У «Моего контента»
           свой заголовок и вкладки; вышедшие ролики - во вкладке «Видео», старый адрес архива открывает её с фильтром «Вышли». */}
       {tab === "calendar" && (
-      <PageHeader title={t.mediaplan.title} lead={t.mediaplan.lead} right={headerRight}>
+      <PageHeader
+        title={t.mediaplan.title}
+        lead={t.mediaplan.lead}
+        right={
+          <>
+            {/* Телефон: компактная кнопка «+ Добавить» - тот же сценарий, что у пустого медиаплана. */}
+            <button
+              type="button"
+              onClick={onCreate}
+              data-testid="mediaplan-mobile-add"
+              className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-foreground px-3.5 text-[13px] font-semibold text-background md:hidden"
+            >
+              <Plus className="size-3.5" aria-hidden="true" />
+              {t.mediaplan.addButton}
+            </button>
+            {headerRight ? <div className="hidden min-w-0 md:block">{headerRight}</div> : null}
+          </>
+        }
+      >
         <div className="min-w-0">
           {/* Аккаунты - только в «Медиаплане»: управление автопилотом открывается по верхней плашке. */}
           {accounts.length ? (
@@ -560,6 +578,8 @@ export function AutopostCalendar({
           ) : username ? (
             <AccountHandleList accounts={[{ platform: "instagram", username }]} />
           ) : null}
+          {/* Телефон: плашка автопилота остаётся доступной под аккаунтами (в шапке справа - «+ Добавить»). */}
+          {headerRight ? <div className="mt-2 flex md:hidden">{headerRight}</div> : null}
         </div>
       </PageHeader>
       )}
@@ -663,6 +683,7 @@ export function AutopostCalendar({
           handles={handles}
           views={views}
           slotsText={t.mediaplan.slots(slotList)}
+          slots={slots}
           reelCard={(item) => reelCard(item, "plan")}
           onOpenDay={openDayScreen}
           {...(onOpenStats ? { onOpenStats } : {})}
