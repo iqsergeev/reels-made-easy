@@ -25,6 +25,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       ],
       en: [
         "Fixed uploading references from a computer when creating images: pictures with non-Latin file names now upload in every tool - My content, carousels, storyboard and OKI chat",
+      ],
     },
   },
   {
