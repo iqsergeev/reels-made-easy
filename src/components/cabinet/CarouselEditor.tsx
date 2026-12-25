@@ -23,7 +23,6 @@ import {
   Trash2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { CREDIT_COSTS } from "@/lib/credits";
 import {
   ANGLE_LABELS,
   CAROUSEL_PRESETS,
@@ -49,6 +48,7 @@ import {
   type FontId,
   type PaletteId,
   type PlanText,
+  carouselBackgroundsCost,
 } from "@/lib/carousel";
 import {
   carouselAiAccess,
@@ -494,7 +494,9 @@ export function CarouselEditor({
           ? "Фоны от нейросети доступны в подписке - собрал дизайнерскую карусель."
           : why === "limit"
             ? "На сегодня лимит генераций исчерпан - собрал дизайнерскую карусель."
-            : "Фоны сейчас не получилось запустить - собрал дизайнерскую карусель.",
+            : why === "no_credits"
+              ? "Не хватает кредитов на фоны от нейросети - собрал дизайнерскую карусель."
+              : "Фоны сейчас не получилось запустить - собрал дизайнерскую карусель.",
       );
     }
     setDoc(res.doc);
@@ -797,7 +799,7 @@ export function CarouselEditor({
                 <div className={cn("mt-0.5 text-[12px]", format === "ai" ? "opacity-80" : "text-muted-foreground")}>
                   {aiAllowed === false
                     ? "Доступно в подписке"
-                    : CREDIT_COSTS.carousel + " кредитов - рисуем после текста"}
+                    : carouselBackgroundsCost(a.slidesCount) + " кредитов - рисуем после текста"}
                 </div>
               </button>
             </div>

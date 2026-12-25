@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONTENT_MODELS, DEFAULT_MODEL_ID, contentModel, hasFrameRefConflict, isMultiSlot, maxSlotItems, defaultSettings, estimateCost, filterModels } from "@/lib/content-models";
+import { CONTENT_MODELS, DEFAULT_MODEL_ID, contentModel, hasFrameRefConflict, isMultiSlot, maxSlotItems, defaultSettings, estimateCost, filterModels, billedVideoRefs } from "@/lib/content-models";
 import { ru } from "@/lib/cabinet-i18n/ru";
 
 describe("«Мой контент»: каталог моделей", () => {
@@ -113,5 +113,30 @@ describe("«Мой контент»: каталог моделей", () => {
     expect(isMultiSlot(contentModel("happywan"), "imageRefs")).toBe(true);
     expect(isMultiSlot(contentModel("happywan"), "videoRefs")).toBe(true);
     expect(isMultiSlot(contentModel("happywan"), "audioRefs")).toBe(true);
+  });
+});
+
+describe("видео-референсы в стоимости", () => {
+  const m = (id: string) => contentModel(id);
+  it("HappyWan: вход + выход по цене выходного разрешения", () => {
+    const s = { ...defaultSettings(m("happywan")), videoQuality: "720p", duration: 5, inputVideoSeconds: 4 };
+    expect(estimateCost(m("happywan"), s)).toBe(180);
+  });
+  it("HappyWan Prime: вход по отдельной цене входного видео", () => {
+    const s = { ...defaultSettings(m("happywan-prime")), videoQuality: "720p", duration: 5, inputVideoSeconds: 4 };
+    expect(estimateCost(m("happywan-prime"), s)).toBe(Math.ceil(28 * 5 + 16.8 * 4));
+  });
+  it("Seedance: цена с видео на входе x (вход + выход)", () => {
+    const s = { ...defaultSettings(m("seedance-2-fast")), videoQuality: "720p", duration: 5, inputVideoSeconds: 4 };
+    expect(estimateCost(m("seedance-2-fast"), s)).toBe(Math.ceil(15 * 9));
+  });
+  it("Muse Video 2.0: референсы включены в цену", () => {
+    const s = { ...defaultSettings(m("muse-video-2")), videoQuality: "720p", duration: 5, inputVideoSeconds: 4 };
+    expect(estimateCost(m("muse-video-2"), s)).toBe(30);
+  });
+  it("при кадрах референсы не уходят провайдеру и не считаются", () => {
+    expect(billedVideoRefs(m("happywan"), { firstFrame: ["a"], videoRefs: ["v"] })).toEqual([]);
+    expect(billedVideoRefs(m("seedance-2-fast"), { lastFrame: ["a"], videoRefs: ["v"] })).toEqual(["v"]);
+    expect(billedVideoRefs(m("seedance-2-fast"), { firstFrame: ["a"], videoRefs: ["v"] })).toEqual([]);
   });
 });

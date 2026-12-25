@@ -18,7 +18,6 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { CREDIT_COSTS } from "@/lib/credits";
 import {
   CAROUSEL_PRESETS,
   isCarouselBackground,
@@ -28,6 +27,7 @@ import {
   type CarouselFormat,
   type CarouselPresetId,
   type CarouselPresetMeta,
+  carouselBackgroundsCost,
 } from "@/lib/carousel";
 import { CAROUSEL_STYLE_TEMPLATES } from "@/lib/carousel-style-templates";
 import { createCarouselFromChat, updateCarousel } from "@/lib/carousel.functions";
@@ -267,6 +267,8 @@ export function OkiCarouselCard({
     () => parseOkiCarouselScript(userPrompt, scriptText) ?? script,
     [userPrompt, scriptText, script],
   );
+  const carouselSlides = created ? created.doc.slides.length : liveParsed.slides.length;
+  const carouselCost = tool === "ai" ? carouselBackgroundsCost(carouselSlides) : 0;
 
   const ownPhotoBg = useLoadedImage(ownPhoto?.previewUrl ?? null);
   const { bgs: aiBgs, statuses: aiStatuses } = useCarouselBackgrounds(
@@ -431,7 +433,7 @@ export function OkiCarouselCard({
               {created ? t.readyBadge : t.title}
             </span>
             <span className="inline-flex items-center rounded-full bg-[var(--pill)] px-2.5 py-0.5 text-[11px] font-medium text-foreground">
-              {t.slidesWord(created ? created.doc.slides.length : liveParsed.slides.length)} · {t.creditsCost(CREDIT_COSTS.carousel)}
+              {t.slidesWord(created ? created.doc.slides.length : liveParsed.slides.length)} · {t.creditsCost(created ? created.creditsCharged : carouselCost)}
             </span>
           </div>
           {!created && (
@@ -1004,7 +1006,7 @@ export function OkiCarouselCard({
                 ) : (
                   <>
                     <Check className="size-4" aria-hidden="true" />
-                    {t.createBtn} · {t.creditsCost(CREDIT_COSTS.carousel)}
+                    {t.createBtn} · {t.creditsCost(carouselCost)}
                   </>
                 )}
               </button>

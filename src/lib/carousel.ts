@@ -1,3 +1,4 @@
+import { contentModel, contentUnitCost } from "./content-models";
 /**
  * Карусели (1.441): дизайнерская карусель - текст на оформленных фонах, без платной генерации.
  * Документ карусели хранится в generated_content (kind = carousel, params.carousel - JSON), миграция не нужна.
@@ -56,6 +57,17 @@ export type CarouselFormat = "designer" | "ai";
 
 /** Самая дешёвая подходящая модель для фонов слайдов. */
 export const CAROUSEL_BG_MODEL_ID = "nano-banana-2-lite";
+
+/**
+ * Цена фонов от нейросети для карусели: цена одной картинки модели фонов (1 к 1 с ценой провайдера)
+ * x число слайдов, для которых фон реально генерируется. Карусель без ИИ-фонов за фоны не платит.
+ */
+export function carouselBackgroundUnitCost(): number {
+  return contentUnitCost(contentModel(CAROUSEL_BG_MODEL_ID), { size: "1K" });
+}
+export function carouselBackgroundsCost(slides: number): number {
+  return carouselBackgroundUnitCost() * Math.max(0, Math.floor(slides));
+}
 
 export const CAROUSEL_MODEL_ID = "carousel-designer";
 export const CAROUSEL_DAILY_CAP = 20;

@@ -254,7 +254,7 @@ export const startCarouselBackgrounds = createServerFn({ method: "POST" })
     if (!doc) return { ok: false as const, error: "save" as const };
     if (doc.bgIds.some(Boolean)) return { ok: true as const, doc };
     const bg = await import("./carousel-bg.server");
-    const res = await bg.startBackgroundJobs({ userId: context.userId, carouselId: data.id, doc }, await bg.realBgDeps());
+    const res = await bg.startBackgroundJobs({ userId: context.userId, carouselId: data.id, doc, charge: true }, await bg.realBgDeps());
     if (!res.ok) return { ok: false as const, error: res.error, cap: res.cap };
     const next: CarouselDoc = { ...doc, format: "ai", bgIds: res.bgIds };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -472,7 +472,7 @@ const createFromChatSchema = z.object({
 
 /**
  * Создание карусели прямо из чата OKI (без ухода со страницы).
- * Списывает 10 кредитов (CREDIT_COSTS.carousel) со всех аккаунтов, включая is_admin.
+ * С ИИ-фонами списывает цену фона за каждый слайд (со всех аккаунтов, включая is_admin), без ИИ-фонов не списывает.
  * Сохраняет карусель в generated_content (kind = carousel), чтобы она сразу была в «Моём контенте».
  */
 export const createCarouselFromChat = createServerFn({ method: "POST" })
@@ -482,19 +482,21 @@ export const createCarouselFromChat = createServerFn({ method: "POST" })
     const parsed = normalizeDoc(data.doc);
     if (!parsed) return { ok: false as const, error: "invalid" as const };
     const baseDoc: CarouselDoc = { ...parsed, format: "designer", bgIds: [] };
-    const [{ supabaseAdmin }, { CREDIT_COSTS }, { debitCredits, ensureUserCredits, refundCredits }] = await Promise.all([
-      import("@/integrations/supabase/client.server"),
-      import("./credits"),
-      import("./credits.server"),
-    ]);
-    const cost = CREDIT_COSTS.carousel;
-    const debit = await debitCredits(supabaseAdmin as never, context.userId, cost, "carousel");
-    if (!debit.ok) {
-      if (debit.reason === "insufficient") {
-        const summary = await ensureUserCredits(supabaseAdmin as never, context.userId).catch(() => null);
-        return { ok: false as const, error: "no_credits" as const, balance: summary?.balance ?? 0, cost };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { carouselBackgroundUnitCost } = await import("./carousel");
+    let creditsCharged = 0;
+    let creditsBalance: number | undefined;
+    const { debitCredits, refundCredits, ensureUserCredits } = await import("./credits.server");
+    const bgUnit = data.tool === "ai" ? carouselBackgroundUnitCost() : 0;
+    const bgTotal = bgUnit * baseDoc.slides.length;
+    if (bgTotal > 0) {
+      const debit = await debitCredits(supabaseAdmin as never, context.userId, bgTotal, `carousel_bg:${baseDoc.slides.length}`);
+      if (!debit.ok) {
+        const summary = debit.reason === "insufficient" ? await ensureUserCredits(supabaseAdmin as never, context.userId).catch(() => null) : null;
+        if (debit.reason === "insufficient") return { ok: false as const, error: "no_credits" as const, balance: summary?.balance ?? 0, cost: bgTotal };
+        return { ok: false as const, error: "save" as const };
       }
-      return { ok: false as const, error: "save" as const };
+      creditsBalance = debit.balance;
     }
     const extraParams: Record<string, unknown> = {
       carousel: JSON.stringify(baseDoc),
@@ -522,7 +524,7 @@ export const createCarouselFromChat = createServerFn({ method: "POST" })
       .single();
     if (error || !row) {
       console.error("carousel chat create failed", error?.message);
-      await refundCredits(supabaseAdmin as never, context.userId, cost, "carousel_refund").catch(() => undefined);
+      if (bgTotal > 0) await refundCredits(supabaseAdmin as never, context.userId, bgTotal, "carousel_bg_refund").catch(() => undefined);
       return { ok: false as const, error: "save" as const };
     }
     const id = (row as { id: string }).id;
@@ -531,9 +533,10 @@ export const createCarouselFromChat = createServerFn({ method: "POST" })
     if (data.tool === "ai") {
       const bg = await import("./carousel-bg.server");
       const bgRes = await bg
-        .startBackgroundJobs({ userId: context.userId, carouselId: id, doc: baseDoc }, await bg.realBgDeps())
+        .startBackgroundJobs({ userId: context.userId, carouselId: id, doc: baseDoc, prepaid: true }, await bg.realBgDeps())
         .catch(() => ({ ok: false as const, error: "unavailable" as const }));
       if (bgRes.ok) {
+        creditsCharged = bgUnit * bgRes.bgIds.filter(Boolean).length;
         finalDoc = { ...baseDoc, format: "ai", bgIds: bgRes.bgIds };
         await supabaseAdmin
           .from("generated_content")
@@ -548,6 +551,9 @@ export const createCarouselFromChat = createServerFn({ method: "POST" })
           .eq("user_id", context.userId);
       } else {
         bgFallback = true;
+        // «unavailable» уже вернул кредиты внутри запуска фонов; при отказе в доступе возвращаем сами.
+        const why = "error" in bgRes ? bgRes.error : "unavailable";
+        if (bgTotal > 0 && why !== "unavailable") await refundCredits(supabaseAdmin as never, context.userId, bgTotal, "carousel_bg_refund").catch(() => undefined);
       }
     }
     return {
@@ -555,8 +561,8 @@ export const createCarouselFromChat = createServerFn({ method: "POST" })
       id,
       doc: finalDoc,
       aspect: data.aspect,
-      creditsCharged: cost,
-      creditsBalance: debit.balance,
+      creditsCharged,
+      ...(creditsBalance !== undefined ? { creditsBalance } : {}),
       bgFallback,
     };
   });

@@ -398,6 +398,31 @@ export async function runCreateGeneration(data: CreateGenerationInput, context: 
       }
     }
 
+    // Видео-референсы: длительность входных видео считаем по самим файлам, а не по параметрам клиента.
+    delete normalizedParams["inputVideoSeconds"];
+    if (model.group === "video") {
+      const { billedVideoRefs } = await import("./content-models");
+      const listOf = (k: string): string[] => {
+        const v = normalizedParams[k];
+        return typeof v === "string" ? [v] : Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+      };
+      const billed = billedVideoRefs(model, {
+        firstFrame: listOf("ref_firstFrame"),
+        lastFrame: listOf("ref_lastFrame"),
+        videoRefs: listOf("ref_videoRefs"),
+      });
+      if (billed.length) {
+        const { refDurationSeconds } = await import("./media-duration.server");
+        const durations = await Promise.all(billed.map((ref) => refDurationSeconds(ref, context.userId)));
+        let total = 0;
+        for (const d of durations) {
+          // Длину не удалось определить - считаем по максимуму модели, чтобы не занизить цену.
+          total += d ?? (model.duration?.max ?? 15);
+        }
+        if (total > 0) normalizedParams["inputVideoSeconds"] = Math.round(total * 100) / 100;
+      }
+    }
+
     const { debitCredits, refundCredits } = await import("./credits.server");
     return runLiveContentGeneration(
       {
