@@ -316,7 +316,8 @@ export function regenerationInput(row: {
   return parsed.success ? parsed.data : null;
 }
 
-async function runCreateGeneration(data: CreateGenerationInput, context: GenerationContext) {
+/** Та же генерация, что в «Моём контенте» (подписка, кредиты для всех, включая админов) - для MCP generate_media. */
+export async function runCreateGeneration(data: CreateGenerationInput, context: GenerationContext) {
     const { canUseLegacyProduction } = await import("./production-launch.server");
     if (!(await canUseLegacyProduction(context.userId))) return { ok: false as const, error: "later" as const };
     const model = contentModel(data.model);

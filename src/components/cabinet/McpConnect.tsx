@@ -5,7 +5,12 @@ import { useLang } from "@/lib/i18n";
 import { MCP_SERVER_URL, type ApiKeyItem } from "@/lib/api-keys";
 import { isExpired, normalizeScopes, scopesSummary } from "@/lib/mcp-scopes";
 import { McpKeyDialog, type NewKeyInput } from "./McpKeyDialog";
-import { createApiKey, listApiKeys, revokeApiKey, setApiKeyActions } from "@/lib/api-keys.functions";
+import {
+  createApiKey,
+  listApiKeys,
+  revokeApiKey,
+  setApiKeyActions,
+} from "@/lib/api-keys.functions";
 import { cn } from "@/lib/utils";
 import { ago } from "@/lib/mcp-ago";
 import { getMcpStatus } from "@/lib/mcp-status.functions";
@@ -50,7 +55,11 @@ const COPY = {
         how: "Коннектор, вход через xReels",
         time: "около минуты",
         steps: [
-          { title: "Возьми адрес сервера", text: "Он понадобится в Claude. Копируй кнопкой в поле.", action: "url" },
+          {
+            title: "Возьми адрес сервера",
+            text: "Он понадобится в Claude. Копируй кнопкой в поле.",
+            action: "url",
+          },
           {
             title: "Добавь коннектор в Claude",
             text: "В claude.ai: Настройки - Коннекторы - свой коннектор. Имя - xReels, адрес - из прошлого шага.",
@@ -69,16 +78,25 @@ const COPY = {
         how: "Свой MCP-сервер, вход OAuth",
         time: "около минуты",
         steps: [
-          { title: "Возьми адрес сервера", text: "Он понадобится в ChatGPT. Копируй кнопкой в поле.", action: "url" },
           {
-            title: "Заведи свой MCP-сервер в ChatGPT",
-            text: "В настройках коннекторов добавь свой MCP-сервер: имя xReels, адрес из прошлого шага, вход - OAuth.",
+            title: "Создать новый плагин",
+            text: "Открой ChatGPT и создай новый плагин.",
             action: "link",
             link: "Открыть настройки ChatGPT",
           },
           {
-            title: "Подтверди вход ключом",
-            text: "ChatGPT откроет окно xReels - вставь туда ключ. После этого xReels доступен прямо в чате.",
+            title: "Вставь адрес сервера",
+            text: "Вставь адрес https://xreels.one/mcp. Ключ вводить не нужно.",
+            action: "url",
+          },
+          {
+            title: "Нажми «Подключиться»",
+            text: "Нажми «Подключиться» и подтверди вход в окне xReels. После этого xReels доступен прямо в чате.",
+            action: "none",
+          },
+          {
+            title: "Запасной вариант - API-ключ",
+            text: "Если подключиться через вход не получилось, создай API-ключ и вставь его при подключении.",
             action: "key",
           },
         ],
@@ -88,7 +106,11 @@ const COPY = {
         how: "Команда в терминале или mcp.json",
         time: "полминуты",
         steps: [
-          { title: "Создай ключ", text: "Он сразу встанет в команду и в файл ниже - ничего не нужно править руками.", action: "key" },
+          {
+            title: "Создай ключ",
+            text: "Он сразу встанет в команду и в файл ниже - ничего не нужно править руками.",
+            action: "key",
+          },
           {
             title: "Claude Code: запусти команду в терминале",
             text: "Она добавит xReels в Claude Code. Потом просто попроси Claude Code поработать с xReels.",
@@ -117,7 +139,11 @@ const COPY = {
             text: "Скопируй каждое поле в одноимённое поле Grok. Ключа ещё нет - создай его, он сразу встанет в «Значение».",
             action: "grokForm",
           },
-          { title: "Сохрани сервер", text: "Нажми «Сохранить» в Grok - и управляй xReels прямо из чата Grok.", action: "none" },
+          {
+            title: "Сохрани сервер",
+            text: "Нажми «Сохранить» в Grok - и управляй xReels прямо из чата Grok.",
+            action: "none",
+          },
         ],
       },
     } as Record<ClientId, ClientText>,
@@ -130,18 +156,28 @@ const COPY = {
       min: "мин назад",
       hours: "ч назад",
       tryIn: "Проверь в",
-      tryText: "напиши «Покажи мой профиль xReels». Если ответ с твоей нишей - всё работает, а статус выше обновится.",
+      tryText:
+        "напиши «Покажи мой профиль xReels». Если ответ с твоей нишей - всё работает, а статус выше обновится.",
     },
-    grokForm: { name: "Название", url: "URL сервера", headers: "Заголовки", key: "Ключ", value: "Значение" },
-    anyClient: "Другой клиент с поддержкой MCP тоже подойдёт: тот же адрес и заголовок Authorization: Bearer с ключом.",
+    grokForm: {
+      name: "Название",
+      url: "URL сервера",
+      headers: "Заголовки",
+      key: "Ключ",
+      value: "Значение",
+    },
+    anyClient:
+      "Другой клиент с поддержкой MCP тоже подойдёт: тот же адрес и заголовок Authorization: Bearer с ключом.",
     createKey: "Создать ключ",
     createKeyFor: "Создать ключ для",
     copy: "Скопировать",
     copied: "Скопировано",
     keysTitle: "Твои API-ключи",
-    keysLead: "Ключ даёт ассистенту доступ к разделам кабинета, которые ты выбрал. Не публикуй его; если ключ утёк - отзови его.",
+    keysLead:
+      "Ключ даёт ассистенту доступ к разделам кабинета, которые ты выбрал. Не публикуй его; если ключ утёк - отзови его.",
     transport: "Транспорт: Streamable HTTP. Заголовок: Authorization: Bearer ТВОЙ_КЛЮЧ.",
-    writeOff: "У каждого ключа есть переключатель «Действия»: он разрешает сборку и хуки. Действие проходит, только если у ключа включены действия и есть право записи на нужный раздел. У ключа, созданного здесь, действия выключены. При подключении через вход в ИИ-клиенте действия и запись в «Производство и сценарии» включены сразу.",
+    writeOff:
+      "У каждого ключа есть переключатель «Действия»: он разрешает сборку и хуки. Действие проходит, только если у ключа включены действия и есть право записи на нужный раздел. У ключа, созданного здесь, действия выключены. При подключении через вход в ИИ-клиенте действия и запись в «Производство и сценарии» включены сразу.",
     access: "Доступ",
     expires: "Действует до",
     noExpiry: "без срока",
@@ -175,7 +211,11 @@ const COPY = {
         how: "Connector, sign in via xReels",
         time: "about a minute",
         steps: [
-          { title: "Grab the server URL", text: "You will need it in Claude. Copy it with the button in the field.", action: "url" },
+          {
+            title: "Grab the server URL",
+            text: "You will need it in Claude. Copy it with the button in the field.",
+            action: "url",
+          },
           {
             title: "Add a connector in Claude",
             text: "In claude.ai: Settings - Connectors - custom connector. Name - xReels, URL - from the previous step.",
@@ -194,14 +234,27 @@ const COPY = {
         how: "Custom MCP server, OAuth sign-in",
         time: "about a minute",
         steps: [
-          { title: "Grab the server URL", text: "You will need it in ChatGPT. Copy it with the button in the field.", action: "url" },
           {
-            title: "Add a custom MCP server in ChatGPT",
-            text: "In connector settings add your own MCP server: name xReels, URL from the previous step, sign-in - OAuth.",
+            title: "Create a new plugin",
+            text: "Open ChatGPT and create a new plugin.",
             action: "link",
             link: "Open ChatGPT settings",
           },
-          { title: "Confirm with your key", text: "ChatGPT opens the xReels window - paste your key. Then xReels works right in the chat.", action: "key" },
+          {
+            title: "Paste the server URL",
+            text: "Paste https://xreels.one/mcp. You do not need to enter a key.",
+            action: "url",
+          },
+          {
+            title: "Click «Connect»",
+            text: "Click «Connect» and confirm sign-in in the xReels window. Then xReels works right in the chat.",
+            action: "none",
+          },
+          {
+            title: "Fallback - API key",
+            text: "If signing in does not work, create an API key and paste it when connecting.",
+            action: "key",
+          },
         ],
       },
       claudecode: {
@@ -209,8 +262,16 @@ const COPY = {
         how: "Terminal command or mcp.json",
         time: "half a minute",
         steps: [
-          { title: "Create a key", text: "It goes straight into the command and the file below - no manual edits.", action: "key" },
-          { title: "Claude Code: run the command in your terminal", text: "It adds xReels to Claude Code. Then just ask Claude Code to work with xReels.", action: "command" },
+          {
+            title: "Create a key",
+            text: "It goes straight into the command and the file below - no manual edits.",
+            action: "key",
+          },
+          {
+            title: "Claude Code: run the command in your terminal",
+            text: "It adds xReels to Claude Code. Then just ask Claude Code to work with xReels.",
+            action: "command",
+          },
           {
             title: "Cursor: add the server to mcp.json",
             text: "In Cursor open Settings - MCP - Add new MCP server (or the file ~/.cursor/mcp.json) and paste this block. Save - xReels shows up in the server list.",
@@ -234,7 +295,11 @@ const COPY = {
             text: "Copy each field into the Grok field with the same name. No key yet - create one, it goes straight into «Value».",
             action: "grokForm",
           },
-          { title: "Save the server", text: "Click «Save» in Grok - and manage xReels right from the Grok chat.", action: "none" },
+          {
+            title: "Save the server",
+            text: "Click «Save» in Grok - and manage xReels right from the Grok chat.",
+            action: "none",
+          },
         ],
       },
     } as Record<ClientId, ClientText>,
@@ -247,18 +312,22 @@ const COPY = {
       min: "min ago",
       hours: "h ago",
       tryIn: "Check in",
-      tryText: "write «Show my xReels profile». If the answer mentions your niche, everything works and the status above updates.",
+      tryText:
+        "write «Show my xReels profile». If the answer mentions your niche, everything works and the status above updates.",
     },
     grokForm: { name: "Name", url: "Server URL", headers: "Headers", key: "Key", value: "Value" },
-    anyClient: "Any other MCP client works too: same URL and an Authorization: Bearer header with your key.",
+    anyClient:
+      "Any other MCP client works too: same URL and an Authorization: Bearer header with your key.",
     createKey: "Create key",
     createKeyFor: "Create key for",
     copy: "Copy",
     copied: "Copied",
     keysTitle: "Your API keys",
-    keysLead: "A key gives the assistant access to the sections you choose. Do not share it; if a key leaks, revoke it.",
+    keysLead:
+      "A key gives the assistant access to the sections you choose. Do not share it; if a key leaks, revoke it.",
     transport: "Transport: Streamable HTTP. Header: Authorization: Bearer YOUR_KEY.",
-    writeOff: "Each key has an Actions switch that allows builds and hooks. An action runs only if the key has actions on and write access to that section. Keys created here start with actions off. When you connect by signing in from an AI client, actions and write access to «Workshop and scripts» are on right away.",
+    writeOff:
+      "Each key has an Actions switch that allows builds and hooks. An action runs only if the key has actions on and write access to that section. Keys created here start with actions off. When you connect by signing in from an AI client, actions and write access to «Workshop and scripts» are on right away.",
     access: "Access",
     expires: "Valid until",
     noExpiry: "no expiry",
@@ -290,11 +359,27 @@ export function mcpSnippet(key: string): string {
 
 /** Блок для ~/.cursor/mcp.json. */
 export function cursorConfig(key: string): string {
-  return JSON.stringify({ mcpServers: { xreels: { url: MCP_SERVER_URL, headers: { Authorization: `Bearer ${key}` } } } }, null, 2);
+  return JSON.stringify(
+    {
+      mcpServers: { xreels: { url: MCP_SERVER_URL, headers: { Authorization: `Bearer ${key}` } } },
+    },
+    null,
+    2,
+  );
 }
 
 /** Кнопка-иконка копирования внутри поля. */
-function CopyIcon({ text, label, done, testId }: { text: string; label: string; done: string; testId?: string }) {
+function CopyIcon({
+  text,
+  label,
+  done,
+  testId,
+}: {
+  text: string;
+  label: string;
+  done: string;
+  testId?: string;
+}) {
   const [ok, setOk] = useState(false);
   return (
     <button
@@ -313,7 +398,11 @@ function CopyIcon({ text, label, done, testId }: { text: string; label: string; 
         );
       }}
     >
-      {ok ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
+      {ok ? (
+        <Check className="size-4" aria-hidden="true" />
+      ) : (
+        <Copy className="size-4" aria-hidden="true" />
+      )}
     </button>
   );
 }
@@ -351,7 +440,11 @@ function CopyButton({
         );
       }}
     >
-      {ok ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
+      {ok ? (
+        <Check className="size-4" aria-hidden="true" />
+      ) : (
+        <Copy className="size-4" aria-hidden="true" />
+      )}
       <span className={compact ? "sr-only sm:not-sr-only" : undefined}>{ok ? done : label}</span>
     </Button>
   );
@@ -362,7 +455,11 @@ const code =
   "min-w-0 whitespace-pre-wrap rounded-xl bg-muted px-3 py-2 font-mono text-[12.5px] leading-relaxed text-foreground [overflow-wrap:anywhere]";
 
 function fmtDate(iso: string, lang: "ru" | "en") {
-  return new Date(iso).toLocaleDateString(lang === "en" ? "en-GB" : "ru-RU", { day: "numeric", month: "short", year: "numeric" });
+  return new Date(iso).toLocaleDateString(lang === "en" ? "en-GB" : "ru-RU", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 export function McpConnect() {
@@ -409,7 +506,10 @@ export function McpConnect() {
     if (checking) return;
     setChecking(true);
     try {
-      const [res, st] = await Promise.all([listApiKeys(), getMcpStatus({ data: { live: false } }).catch(() => null)]);
+      const [res, st] = await Promise.all([
+        listApiKeys(),
+        getMcpStatus({ data: { live: false } }).catch(() => null),
+      ]);
       if (res.ok) setKeys(res.keys);
       if (st?.ok) setClientUsage(st.clients ?? {});
       setNow(Date.now());
@@ -437,9 +537,19 @@ export function McpConnect() {
       setFresh(res.key);
       setName("");
       setKeys((k) => [res.item, ...(k ?? [])]);
-      window.setTimeout(() => document.getElementById("mcp-fresh")?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 50);
+      window.setTimeout(
+        () =>
+          document
+            .getElementById("mcp-fresh")
+            ?.scrollIntoView({ behavior: "smooth", block: "nearest" }),
+        50,
+      );
     } catch {
-      setError(lang === "en" ? "Could not create a key. Try again." : "Не получилось создать ключ. Попробуй ещё раз.");
+      setError(
+        lang === "en"
+          ? "Could not create a key. Try again."
+          : "Не получилось создать ключ. Попробуй ещё раз.",
+      );
     } finally {
       setBusy(false);
     }
@@ -460,7 +570,11 @@ export function McpConnect() {
       setListFresh(res.key);
       setKeys((k) => [res.item, ...(k ?? [])]);
     } catch {
-      setDialogError(lang === "en" ? "Could not create a key. Try again." : "Не получилось создать ключ. Попробуй ещё раз.");
+      setDialogError(
+        lang === "en"
+          ? "Could not create a key. Try again."
+          : "Не получилось создать ключ. Попробуй ещё раз.",
+      );
     } finally {
       setBusy(false);
     }
@@ -470,10 +584,18 @@ export function McpConnect() {
   async function toggleActions(id: string, enabled: boolean) {
     setError(null);
     setKeys((k) => (k ?? []).map((x) => (x.id === id ? { ...x, actionsEnabled: enabled } : x)));
-    const res = await setApiKeyActions({ data: { id, enabled } }).catch(() => ({ ok: false, error: undefined }));
+    const res = await setApiKeyActions({ data: { id, enabled } }).catch(() => ({
+      ok: false,
+      error: undefined,
+    }));
     if (!res.ok) {
       setKeys((k) => (k ?? []).map((x) => (x.id === id ? { ...x, actionsEnabled: !enabled } : x)));
-      setError(res.error ?? (lang === "en" ? "Could not save the Actions switch." : "Не получилось сохранить переключатель «Действия»."));
+      setError(
+        res.error ??
+          (lang === "en"
+            ? "Could not save the Actions switch."
+            : "Не получилось сохранить переключатель «Действия»."),
+      );
     }
   }
 
@@ -482,7 +604,9 @@ export function McpConnect() {
     const res = await revokeApiKey({ data: { id } }).catch(() => ({ ok: false, error: undefined }));
     setConfirmId(null);
     if (!res.ok) {
-      setError(res.error ?? (lang === "en" ? "Could not revoke the key." : "Не получилось отозвать ключ."));
+      setError(
+        res.error ?? (lang === "en" ? "Could not revoke the key." : "Не получилось отозвать ключ."),
+      );
       return;
     }
     setKeys((k) => (k ?? []).filter((x) => x.id !== id));
@@ -502,7 +626,11 @@ export function McpConnect() {
         className="h-11 rounded-xl px-5"
         data-testid="mcp-create-key"
       >
-        {busy ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <KeyRound className="size-4" aria-hidden="true" />}
+        {busy ? (
+          <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+        ) : (
+          <KeyRound className="size-4" aria-hidden="true" />
+        )}
         {`${c.createKeyFor} ${active.name}`}
       </Button>
     );
@@ -514,20 +642,41 @@ export function McpConnect() {
       const f = c.grokForm;
       const value = `Bearer ${fresh ?? KEY_PLACEHOLDER[lang]}`;
       return (
-        <div className="min-w-0 space-y-3 rounded-xl border border-border bg-muted/60 p-3 dark:bg-[#2a2a2a]" data-testid="mcp-grok-form">
+        <div
+          className="min-w-0 space-y-3 rounded-xl border border-border bg-muted/60 p-3 dark:bg-[#2a2a2a]"
+          data-testid="mcp-grok-form"
+        >
           <FormField label={f.name} value={GROK_SERVER_NAME} testId="mcp-grok-name" c={c} />
           <FormField label={f.url} value={MCP_SERVER_URL} testId="mcp-grok-url" c={c} />
           <div className="min-w-0">
             <p className="mb-1 text-[12.5px] font-medium text-muted-foreground">{f.headers}</p>
             <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
               <FormField label={f.key} value="Authorization" testId="mcp-grok-key" c={c} small />
-              <FormField label={f.value} value={value} testId="mcp-grok-value" c={c} small dim={!fresh} />
+              <FormField
+                label={f.value}
+                value={value}
+                testId="mcp-grok-value"
+                c={c}
+                small
+                dim={!fresh}
+              />
             </div>
           </div>
           {fresh ? (
-            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1" data-testid="api-key-fresh">
-              <p className="min-w-0 flex-1 text-[12.5px] leading-snug text-muted-foreground">{c.newKeyHint}</p>
-              <Button type="button" variant="ghost" size="sm" className="rounded-full" onClick={() => setFresh(null)}>
+            <div
+              className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1"
+              data-testid="api-key-fresh"
+            >
+              <p className="min-w-0 flex-1 text-[12.5px] leading-snug text-muted-foreground">
+                {c.newKeyHint}
+              </p>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="rounded-full"
+                onClick={() => setFresh(null)}
+              >
                 {c.hide}
               </Button>
             </div>
@@ -551,7 +700,10 @@ export function McpConnect() {
       const cfg = cursorConfig(fresh ?? KEY_PLACEHOLDER[lang]);
       return (
         <div className={cn(field, "h-auto items-start py-1")}>
-          <pre className="min-w-0 flex-1 overflow-x-auto whitespace-pre py-2 font-mono text-[12.5px] leading-relaxed" data-testid="mcp-cursor-json">
+          <pre
+            className="min-w-0 flex-1 overflow-x-auto whitespace-pre py-2 font-mono text-[12.5px] leading-relaxed"
+            data-testid="mcp-cursor-json"
+          >
             {cfg}
           </pre>
           <CopyIcon text={cfg} label={c.copy} done={c.copied} testId="mcp-copy-cursor" />
@@ -561,7 +713,10 @@ export function McpConnect() {
     if (step.action === "command") {
       return (
         <div className={cn(field, "h-auto items-start py-1")}>
-          <pre className="min-w-0 flex-1 overflow-x-auto whitespace-pre py-2 font-mono text-[12.5px] leading-relaxed" data-testid="mcp-snippet">
+          <pre
+            className="min-w-0 flex-1 overflow-x-auto whitespace-pre py-2 font-mono text-[12.5px] leading-relaxed"
+            data-testid="mcp-snippet"
+          >
             {snippet}
           </pre>
           <CopyIcon text={snippet} label={c.copy} done={c.copied} testId="mcp-copy-snippet" />
@@ -586,25 +741,55 @@ export function McpConnect() {
   }
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[1000px] space-y-4 overflow-x-hidden" data-testid="mcp-section">
-      <header className={cn(card, "flex min-w-0 flex-col gap-4 md:flex-row md:items-end md:justify-between")} data-testid="mcp-hero">
+    <div
+      className="mx-auto w-full min-w-0 max-w-[1000px] space-y-4 overflow-x-hidden"
+      data-testid="mcp-section"
+    >
+      <header
+        className={cn(
+          card,
+          "flex min-w-0 flex-col gap-4 md:flex-row md:items-end md:justify-between",
+        )}
+        data-testid="mcp-hero"
+      >
         <div className="min-w-0">
-          <h2 id="mcp-title" className="text-[20px] font-bold leading-tight tracking-tight sm:text-[22px]">
+          <h2
+            id="mcp-title"
+            className="text-[20px] font-bold leading-tight tracking-tight sm:text-[22px]"
+          >
             {c.title}
           </h2>
-          <p className="mt-1.5 max-w-[460px] text-[14px] leading-snug text-muted-foreground">{c.lead}</p>
+          <p className="mt-1.5 max-w-[460px] text-[14px] leading-snug text-muted-foreground">
+            {c.lead}
+          </p>
         </div>
         <div className="min-w-0 md:w-[300px] md:shrink-0">
-          <p className="mb-1 text-[12px] font-medium uppercase tracking-wide text-muted-foreground">{c.urlLabel}</p>
+          <p className="mb-1 text-[12px] font-medium uppercase tracking-wide text-muted-foreground">
+            {c.urlLabel}
+          </p>
           <div className={field}>
             <code className="min-w-0 flex-1 truncate font-mono text-[13px]">{MCP_SERVER_URL}</code>
-            <CopyIcon text={MCP_SERVER_URL} label={c.copy} done={c.copied} testId="mcp-copy-url-top" />
+            <CopyIcon
+              text={MCP_SERVER_URL}
+              label={c.copy}
+              done={c.copied}
+              testId="mcp-copy-url-top"
+            />
           </div>
         </div>
       </header>
 
-      <section className="grid min-w-0 gap-4 md:grid-cols-[280px_minmax(0,1fr)]" aria-labelledby="mcp-title" data-testid="mcp-card">
-        <div role="tablist" aria-label={c.listLabel} aria-orientation="vertical" className="grid min-w-0 grid-cols-2 gap-2 md:grid-cols-1 md:content-start">
+      <section
+        className="grid min-w-0 gap-4 md:grid-cols-[280px_minmax(0,1fr)]"
+        aria-labelledby="mcp-title"
+        data-testid="mcp-card"
+      >
+        <div
+          role="tablist"
+          aria-label={c.listLabel}
+          aria-orientation="vertical"
+          className="grid min-w-0 grid-cols-2 gap-2 md:grid-cols-1 md:content-start"
+        >
           {CLIENTS.map((id) => {
             const Icon = CLIENT_ICON[id];
             const on = client === id;
@@ -627,8 +812,12 @@ export function McpConnect() {
                   <Icon className="size-5 text-foreground" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[14px] font-semibold">{c.clients[id].name}</span>
-                  <span className="hidden text-[12px] leading-snug text-muted-foreground sm:block">{c.clients[id].how}</span>
+                  <span className="block truncate text-[14px] font-semibold">
+                    {c.clients[id].name}
+                  </span>
+                  <span className="hidden text-[12px] leading-snug text-muted-foreground sm:block">
+                    {c.clients[id].how}
+                  </span>
                 </span>
                 {on && <Check className="hidden size-4 shrink-0 md:block" aria-hidden="true" />}
               </button>
@@ -655,28 +844,58 @@ export function McpConnect() {
             {active.steps.map((step, i) => {
               const last = i === active.steps.length - 1;
               return (
-                <li key={`${client}-${i}`} className="relative flex min-w-0 gap-3.5 pb-6 last:pb-0" data-testid="mcp-step">
-                  {!last && <span className="absolute bottom-0 left-[13px] top-8 w-px bg-border" aria-hidden="true" />}
+                <li
+                  key={`${client}-${i}`}
+                  className="relative flex min-w-0 gap-3.5 pb-6 last:pb-0"
+                  data-testid="mcp-step"
+                >
+                  {!last && (
+                    <span
+                      className="absolute bottom-0 left-[13px] top-8 w-px bg-border"
+                      aria-hidden="true"
+                    />
+                  )}
                   <span className="relative z-10 inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-foreground text-[13px] font-semibold text-background">
                     {i + 1}
                   </span>
                   <div className="min-w-0 flex-1 pt-0.5">
                     <p className="text-[15px] font-semibold leading-snug">{step.title}</p>
-                    <p className="mt-1 text-[13.5px] leading-snug text-muted-foreground">{step.text}</p>
-                    {step.action !== "none" && !(connected && (step.action === "key" || step.action === "link")) && (
-                      <div className="mt-2.5 min-w-0">{action(step)}</div>
-                    )}
+                    <p className="mt-1 text-[13.5px] leading-snug text-muted-foreground">
+                      {step.text}
+                    </p>
+                    {step.action !== "none" &&
+                      !(connected && (step.action === "key" || step.action === "link")) && (
+                        <div className="mt-2.5 min-w-0">{action(step)}</div>
+                      )}
                     {step.action === "key" && fresh && (
-                      <div id="mcp-fresh" className="mt-3 min-w-0 scroll-mt-20 rounded-xl border border-border bg-muted p-3 dark:bg-[#2a2a2a]" data-testid="api-key-fresh">
+                      <div
+                        id="mcp-fresh"
+                        className="mt-3 min-w-0 scroll-mt-20 rounded-xl border border-border bg-muted p-3 dark:bg-[#2a2a2a]"
+                        data-testid="api-key-fresh"
+                      >
                         <p className="text-[14px] font-semibold">{c.newKeyTitle}</p>
                         <p className="mt-0.5 text-[13px] text-muted-foreground">{c.newKeyHint}</p>
                         <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
-                          <code className={cn(code, "flex-1 bg-background")} data-testid="api-key-value">
+                          <code
+                            className={cn(code, "flex-1 bg-background")}
+                            data-testid="api-key-value"
+                          >
                             {fresh}
                           </code>
-                          <CopyButton text={fresh} label={c.copy} done={c.copied} testId="api-key-copy" />
+                          <CopyButton
+                            text={fresh}
+                            label={c.copy}
+                            done={c.copied}
+                            testId="api-key-copy"
+                          />
                         </div>
-                        <Button type="button" variant="ghost" size="sm" className="mt-2 rounded-full" onClick={() => setFresh(null)}>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="mt-2 rounded-full"
+                          onClick={() => setFresh(null)}
+                        >
                           {c.hide}
                         </Button>
                       </div>
@@ -687,14 +906,27 @@ export function McpConnect() {
             })}
           </ol>
 
-          <div className="mt-5 min-w-0 rounded-xl border border-border p-3" data-testid="mcp-status">
+          <div
+            className="mt-5 min-w-0 rounded-xl border border-border p-3"
+            data-testid="mcp-status"
+          >
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-              <p className="flex min-w-0 items-center gap-2 text-[14px] font-medium" data-testid="mcp-status-text">
+              <p
+                className="flex min-w-0 items-center gap-2 text-[14px] font-medium"
+                data-testid="mcp-status-text"
+              >
                 <span
-                  className={cn("inline-block size-2 shrink-0 rounded-full", lastUsed ? "bg-emerald-500" : "bg-muted-foreground/50")}
+                  className={cn(
+                    "inline-block size-2 shrink-0 rounded-full",
+                    lastUsed ? "bg-emerald-500" : "bg-muted-foreground/50",
+                  )}
                   aria-hidden="true"
                 />
-                <span className="min-w-0">{lastUsed ? `${c.status.connected} ${ago(lastUsed, now, c.status)}` : c.status.none}</span>
+                <span className="min-w-0">
+                  {lastUsed
+                    ? `${c.status.connected} ${ago(lastUsed, now, c.status)}`
+                    : c.status.none}
+                </span>
               </p>
               <Button
                 type="button"
@@ -705,31 +937,51 @@ export function McpConnect() {
                 disabled={checking}
                 data-testid="mcp-check"
               >
-                <RefreshCw className={cn("size-3.5", checking && "animate-spin")} aria-hidden="true" />
+                <RefreshCw
+                  className={cn("size-3.5", checking && "animate-spin")}
+                  aria-hidden="true"
+                />
                 {c.status.check}
               </Button>
             </div>
-            <p className="mt-2 text-[13px] leading-snug text-muted-foreground" data-testid="mcp-try">
+            <p
+              className="mt-2 text-[13px] leading-snug text-muted-foreground"
+              data-testid="mcp-try"
+            >
               {`${c.status.tryIn} ${active.name}: ${c.status.tryText}`}
             </p>
           </div>
 
-          <p className="mt-4 border-t border-border pt-4 text-[12.5px] leading-snug text-muted-foreground" data-testid="mcp-any-client">
+          <p
+            className="mt-4 border-t border-border pt-4 text-[12.5px] leading-snug text-muted-foreground"
+            data-testid="mcp-any-client"
+          >
             {c.anyClient}
           </p>
         </div>
       </section>
 
-      <section id="mcp-keys" className={cn(card, "scroll-mt-20")} aria-labelledby="mcp-keys-title" data-testid="api-keys">
+      <section
+        id="mcp-keys"
+        className={cn(card, "scroll-mt-20")}
+        aria-labelledby="mcp-keys-title"
+        data-testid="api-keys"
+      >
         <h2 id="mcp-keys-title" className="text-[17px] font-semibold">
           {c.keysTitle}
         </h2>
         <p className="mt-1.5 text-[14px] leading-snug text-muted-foreground">{c.keysLead}</p>
 
-        <p className="mt-2 text-[12.5px] leading-snug text-muted-foreground" data-testid="mcp-transport">
+        <p
+          className="mt-2 text-[12.5px] leading-snug text-muted-foreground"
+          data-testid="mcp-transport"
+        >
           {c.transport}
         </p>
-        <p className="mt-1 text-[12.5px] leading-snug text-muted-foreground" data-testid="mcp-write-off">
+        <p
+          className="mt-1 text-[12.5px] leading-snug text-muted-foreground"
+          data-testid="mcp-write-off"
+        >
           {c.writeOff}
         </p>
         <div className="mt-4 flex min-w-0 flex-wrap gap-2">
@@ -757,16 +1009,30 @@ export function McpConnect() {
           lang={lang}
         />
         {listFresh && (
-          <div className="mt-3 min-w-0 rounded-xl border border-border bg-muted p-3 dark:bg-[#2a2a2a]" data-testid="api-key-fresh-list">
+          <div
+            className="mt-3 min-w-0 rounded-xl border border-border bg-muted p-3 dark:bg-[#2a2a2a]"
+            data-testid="api-key-fresh-list"
+          >
             <p className="text-[14px] font-semibold">{c.newKeyTitle}</p>
             <p className="mt-0.5 text-[13px] text-muted-foreground">{c.newKeyHint}</p>
             <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
               <code className={cn(code, "flex-1 bg-background")} data-testid="api-key-list-value">
                 {listFresh}
               </code>
-              <CopyButton text={listFresh} label={c.copy} done={c.copied} testId="api-key-list-copy" />
+              <CopyButton
+                text={listFresh}
+                label={c.copy}
+                done={c.copied}
+                testId="api-key-list-copy"
+              />
             </div>
-            <Button type="button" variant="ghost" size="sm" className="mt-2 rounded-full" onClick={() => setListFresh(null)}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="mt-2 rounded-full"
+              onClick={() => setListFresh(null)}
+            >
               {c.hide}
             </Button>
           </div>
@@ -780,13 +1046,20 @@ export function McpConnect() {
 
         <ul className="mt-4 divide-y divide-border" data-testid="api-key-list">
           {keys === null && <li className="py-3 text-[14px] text-muted-foreground">{c.loading}</li>}
-          {keys?.length === 0 && <li className="py-3 text-[14px] text-muted-foreground">{c.empty}</li>}
+          {keys?.length === 0 && (
+            <li className="py-3 text-[14px] text-muted-foreground">{c.empty}</li>
+          )}
           {keys?.map((k) => (
-            <li key={k.id} className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3" data-testid="api-key-item">
+            <li
+              key={k.id}
+              className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3"
+              data-testid="api-key-item"
+            >
               <div className="min-w-0">
                 <p className="truncate text-[14px] font-medium">{k.name || "MCP"}</p>
                 <p className="text-[12.5px] text-muted-foreground">
-                  <span className="font-mono">{k.prefix}…</span> · {c.created} {fmtDate(k.createdAt, lang)} ·{" "}
+                  <span className="font-mono">{k.prefix}…</span> · {c.created}{" "}
+                  {fmtDate(k.createdAt, lang)} ·{" "}
                   {k.lastUsedAt ? `${c.lastUsed} ${fmtDate(k.lastUsedAt, lang)}` : c.never} ·{" "}
                   <span data-testid="api-key-expiry">
                     {k.expiresAt
@@ -796,7 +1069,10 @@ export function McpConnect() {
                       : c.noExpiry}
                   </span>
                 </p>
-                <p className="mt-0.5 text-[12.5px] leading-snug text-muted-foreground [overflow-wrap:anywhere]" data-testid="api-key-scopes-text">
+                <p
+                  className="mt-0.5 text-[12.5px] leading-snug text-muted-foreground [overflow-wrap:anywhere]"
+                  data-testid="api-key-scopes-text"
+                >
                   {c.access}: {scopesSummary(normalizeScopes(k.scopes ?? null), lang)}
                 </p>
               </div>
@@ -814,13 +1090,17 @@ export function McpConnect() {
                     aria-hidden="true"
                     className={cn(
                       "relative inline-flex h-6 w-10 shrink-0 items-center rounded-full border transition-colors",
-                      k.actionsEnabled ? "border-foreground bg-foreground" : "border-border bg-muted dark:bg-[#2a2a2a]",
+                      k.actionsEnabled
+                        ? "border-foreground bg-foreground"
+                        : "border-border bg-muted dark:bg-[#2a2a2a]",
                     )}
                   >
                     <span
                       className={cn(
                         "inline-block size-4 rounded-full transition-transform",
-                        k.actionsEnabled ? "translate-x-[18px] bg-background" : "translate-x-[3px] bg-muted-foreground",
+                        k.actionsEnabled
+                          ? "translate-x-[18px] bg-background"
+                          : "translate-x-[3px] bg-muted-foreground",
                       )}
                     />
                   </span>
@@ -830,15 +1110,35 @@ export function McpConnect() {
               {confirmId === k.id ? (
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <span className="text-[13px] text-muted-foreground">{c.revokeConfirm}</span>
-                  <Button type="button" variant="destructive" size="sm" className="rounded-full" onClick={() => void revoke(k.id)} data-testid="api-key-revoke-yes">
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    className="rounded-full"
+                    onClick={() => void revoke(k.id)}
+                    data-testid="api-key-revoke-yes"
+                  >
                     {c.revokeYes}
                   </Button>
-                  <Button type="button" variant="ghost" size="sm" className="rounded-full" onClick={() => setConfirmId(null)}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="rounded-full"
+                    onClick={() => setConfirmId(null)}
+                  >
                     {c.cancel}
                   </Button>
                 </div>
               ) : (
-                <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={() => setConfirmId(k.id)} data-testid="api-key-revoke">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="rounded-full"
+                  onClick={() => setConfirmId(k.id)}
+                  data-testid="api-key-revoke"
+                >
                   {c.revoke}
                 </Button>
               )}
@@ -874,13 +1174,23 @@ function FormField({
 }) {
   return (
     <label className="block min-w-0">
-      <span className={cn("mb-1 block font-medium text-muted-foreground", small ? "text-[12px]" : "text-[12.5px]")}>{label}</span>
+      <span
+        className={cn(
+          "mb-1 block font-medium text-muted-foreground",
+          small ? "text-[12px]" : "text-[12.5px]",
+        )}
+      >
+        {label}
+      </span>
       <span className={field}>
         <input
           readOnly
           value={value}
           onFocus={(e) => e.currentTarget.select()}
-          className={cn("min-w-0 flex-1 bg-transparent font-mono text-[13px] outline-none", dim && "text-muted-foreground")}
+          className={cn(
+            "min-w-0 flex-1 bg-transparent font-mono text-[13px] outline-none",
+            dim && "text-muted-foreground",
+          )}
           data-testid={testId}
           aria-label={label}
         />
@@ -889,4 +1199,3 @@ function FormField({
     </label>
   );
 }
-

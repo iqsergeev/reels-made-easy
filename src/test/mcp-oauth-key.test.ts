@@ -30,7 +30,7 @@ function fakeDb() {
 }
 
 describe("ключ MCP из входа через OAuth (1.426)", () => {
-  it("OAuth-ключ: «Действия» включены сразу, запись только в «Цех и сценарии»", async () => {
+  it("OAuth-ключ: «Действия» включены сразу, запись в сценарии, «Мой контент» и «Медиаплан»", async () => {
     const { db, inserted } = fakeDb();
     const res = await insertApiKeyFor(db, "u1", "ChatGPT", OAUTH_KEY_OPTIONS);
     expect(res.ok).toBe(true);
@@ -38,8 +38,8 @@ describe("ключ MCP из входа через OAuth (1.426)", () => {
     if (res.ok) {
       expect(res.item.actionsEnabled).toBe(true);
       expect(res.item.scopes.workshop).toEqual({ read: true, write: true });
-      expect(res.item.scopes.content.write).toBe(false);
-      expect(res.item.scopes.plan.write).toBe(false);
+      expect(res.item.scopes.content.write).toBe(true);
+      expect(res.item.scopes.plan.write).toBe(true);
     }
     expect(oauthScopes().profile).toEqual({ read: true, write: false });
   });

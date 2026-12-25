@@ -53,7 +53,7 @@ describe("«Подключить MCP»", () => {
     expect(screen.getByTestId("mcp-create-key").textContent).toBe("Создать ключ для Claude");
     // ChatGPT
     fireEvent.click(screen.getByTestId("mcp-tab-chatgpt"));
-    expect(stepTitles()).toEqual(["Возьми адрес сервера", "Заведи свой MCP-сервер в ChatGPT", "Подтверди вход ключом"]);
+    expect(stepTitles()).toEqual(["Создать новый плагин", "Вставь адрес сервера", "Нажми «Подключиться»", "Запасной вариант - API-ключ"]);
     expect(screen.getByTestId("mcp-open-client").textContent).toBe("Открыть настройки ChatGPT");
     // Claude Code: 2 карточки и команда
     fireEvent.click(screen.getByTestId("mcp-tab-claudecode"));

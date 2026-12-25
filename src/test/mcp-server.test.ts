@@ -82,6 +82,8 @@ describe("mcp server", () => {
       "generate_hooks",
       "get_niche",
       "generate_media",
+      "get_media_status",
+      "schedule_carousel",
       "schedule_reel",
     ]);
   });
@@ -117,6 +119,7 @@ describe("mcp server", () => {
       "get_calendar",
       "get_build_status",
       "get_niche",
+      "get_media_status",
     ]);
   });
 });
@@ -138,7 +141,7 @@ describe("права ключа и выключенные действия", () 
   it("tools/list показывает только инструменты разделов ключа", async () => {
     const res = await handleMcpRequest(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), { auth: scopedAuth, scope });
     const names = ((await res.json()) as { result: { tools: { name: string }[] } }).result.tools.map((t) => t.name);
-    expect(names).toEqual(["get_profile", "list_library"]);
+    expect(names).toEqual(["get_profile", "list_library", "get_media_status"]);
   });
 
   it("инструмент чужого раздела - отказ с подсказкой", async () => {
@@ -167,7 +170,7 @@ describe("права ключа и выключенные действия", () 
     const nw = await handleMcpRequest(call("start_reel_build", { backings: [] }), { auth: noWrite, scope });
     expect(((await nw.json()) as { result: { content: { text: string }[] } }).result.content[0]!.text).toContain("нет права на запись");
     // Заглушки остаются выключенными и с действиями.
-    for (const name of ["generate_media", "schedule_reel"]) {
+    for (const name of ["schedule_reel"]) {
       const res = await handleMcpRequest(call(name), { auth: on, scope });
       expect(((await res.json()) as { result: { content: { text: string }[] } }).result.content[0]!.text).toBe(TOOL_DISABLED_TEXT);
     }
