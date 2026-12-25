@@ -992,11 +992,14 @@ export function realGuideDeps(_sb: SupabaseClient): GuideDeps {
         .from("profiles")
         .update({
           posting_slots: checked.slots,
-          gallery_autopilot: true,
           autopilot_auto_publish: publish,
           autopilot_plan_only: !publish,
         })
         .eq("user_id", userId);
+      if (!error) {
+        // Для платных пользователей дополнительно включаем gallery_autopilot; на демо-аккаунте триггер autopilot_locked это блокирует, но слоты и режим уже сохранены.
+        await db.from("profiles").update({ gallery_autopilot: true }).eq("user_id", userId);
+      }
       if (error) {
         console.error("[oki-guide] saveAutopilot failed", error.code, error.message);
         return { ok: false, slots: checked.slots, publish, error: "Не удалось сохранить настройки расписания." };
