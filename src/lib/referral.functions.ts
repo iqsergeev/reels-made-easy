@@ -51,6 +51,15 @@ export const claimReferral = createServerFn({ method: "POST" })
       if (!missingFunction(error)) console.error("claim referral failed", error.code ?? "");
       return { status: "unavailable" };
     }
+    // Реферал реально привязан - сообщаем пригласившему (по его настройкам уведомлений, без дублей).
+    if (status === "claimed") {
+      try {
+        const { notifyReferralSignupInBackground } = await import("./notifications.server");
+        notifyReferralSignupInBackground(context.userId);
+      } catch {
+        console.error("referral signup notify failed");
+      }
+    }
     return { status: typeof status === "string" ? status : "unavailable" };
   });
 

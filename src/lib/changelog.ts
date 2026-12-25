@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.653",
+    date: "2026-12-25",
+    bullets: {
+      ru: [
+        "В настройках аккаунта появился блок «Уведомления»: выбери, куда присылать - браузерные пуши, Telegram или почта",
+        "Можно отдельно включить или выключить уведомления о готовности видео и генераций, о регистрации друга по твоей ссылке и об оплате приглашённого друга с начислением вознаграждения",
+      ],
+      en: [
+        "Account settings now have a Notifications block: choose where to get them - browser push, Telegram or email",
+        "You can separately turn on or off notifications about ready videos and generations, friends who sign up with your link and payments by invited friends with rewards",
+      ],
+    },
+  },
+  {
     version: "1.652",
     date: "2026-12-25",
     bullets: {
