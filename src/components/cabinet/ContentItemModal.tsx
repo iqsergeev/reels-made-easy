@@ -24,7 +24,8 @@ import { canPublishGenerationAsTemplate, type MyPublishedTemplateStatus } from "
 import { resolveBrowserVideoUrl } from "@/integrations/supabase/browser-url";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
-import { parseDoc, type CarouselDoc } from "@/lib/carousel";
+import { CAROUSEL_PRESETS, parseDoc, type CarouselDoc, type CarouselPresetMeta } from "@/lib/carousel";
+import { updateCarousel } from "@/lib/carousel.functions";
 import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
 import type { GeneratedItem } from "@/lib/content.functions";
 import { formatSlotDay, formatSlotTime } from "@/lib/calendar-slots";
@@ -118,17 +119,31 @@ export function ContentItemModal({
   const [slideIndex, setSlideIndex] = useState(0);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [localCdoc, setLocalCdoc] = useState<CarouselDoc | null>(null);
 
   const genItem = entry?.kind === "gen" ? entry.item : null;
   const reelItem = entry?.kind === "reel" ? entry.item : null;
 
-  const cdoc: CarouselDoc | null = genItem && genItem.kind === "carousel" ? parseDoc(genItem.params["carousel"]) : null;
+  const parsedCdoc: CarouselDoc | null = genItem && genItem.kind === "carousel" ? parseDoc(genItem.params["carousel"]) : null;
+  const cdoc: CarouselDoc | null = localCdoc ?? parsedCdoc;
   const bgState = useCarouselBackgrounds(cdoc && genItem ? genItem.id : null, cdoc);
+
+  const handleModalPresetSwitch = (meta: CarouselPresetMeta) => {
+    if (!cdoc || !genItem) return;
+    const nextDoc: CarouselDoc = { ...cdoc, preset: meta.id, palette: meta.palette, font: meta.font };
+    setLocalCdoc(nextDoc);
+    void updateCarousel({ data: { id: genItem.id, doc: nextDoc } })
+      .then((res) => {
+        if (!res?.ok) toast.error("Не получилось сохранить шаблон");
+      })
+      .catch(() => toast.error("Не получилось сохранить шаблон"));
+  };
 
   useEffect(() => {
     setSlideIndex(0);
     setConfirmDelete(false);
     setDeleting(false);
+    setLocalCdoc(null);
   }, [entry?.id]);
 
   useEffect(() => {
@@ -526,6 +541,33 @@ export function ContentItemModal({
                       <Layers className="size-3.5" aria-hidden="true" />
                       {c.editSlides}
                     </button>
+                    <div className="flex min-w-0 flex-col gap-1.5" data-testid="content-modal-preset-picker">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-white/55">
+                        {t.locale.startsWith("en") ? "Carousel template" : "Шаблон карусели"}
+                      </span>
+                      <div className="flex min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                        {CAROUSEL_PRESETS.map((p) => {
+                          const active = (cdoc.preset ?? "editorial") === p.id;
+                          return (
+                            <button
+                              key={p.id}
+                              type="button"
+                              data-testid={"content-modal-preset-" + p.id}
+                              onClick={() => handleModalPresetSwitch(p)}
+                              className={cn(
+                                "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border pr-2.5 pl-1 text-[11px] font-semibold whitespace-nowrap transition-colors",
+                                active
+                                  ? "border-white bg-white text-black"
+                                  : "border-white/15 bg-white/5 text-white hover:border-white/35",
+                              )}
+                            >
+                              <img src={p.previewSrc} alt="" loading="lazy" aria-hidden="true" className="h-6 w-5 shrink-0 rounded object-cover" />
+                              <span>{p.name}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                     <button
                       type="button"
                       data-testid="content-detail-publish-carousel"
