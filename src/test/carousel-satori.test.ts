@@ -138,7 +138,7 @@ describe("carousel server PNG renderer", () => {
   }, 15_000);
 
   it("renders all 8 approved carousel templates (cover, alternating content, cta) to valid 1080x1350 PNGs", async () => {
-    expect(CAROUSEL_PRESETS).toHaveLength(8);
+    expect(CAROUSEL_PRESETS).toHaveLength(9);
     expect(CAROUSEL_PRESET_IDS).toEqual([
       "editorial",
       "dark-cinema",
@@ -146,6 +146,7 @@ describe("carousel server PNG renderer", () => {
       "newspaper",
       "swiss-poster",
       "seamless",
+      "seamless-ribbon",
       "scrapbook",
       "bento",
     ]);

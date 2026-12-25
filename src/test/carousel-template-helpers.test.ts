@@ -7,6 +7,7 @@ import {
   resolveContentVariant,
   resolveSlideKind,
   splitAccentHeadline,
+  splitContrastFormula,
 } from "@/lib/carousel-template-helpers";
 
 const baseSlide = (overrides: Partial<CarouselSlide> = {}): CarouselSlide => ({
@@ -67,7 +68,7 @@ describe("carousel-template-helpers (auto-adaptation for all 8 templates)", () =
   });
 
   it("exposes all 8 approved templates with distinct photo pools and zero third-party mentions", () => {
-    expect(CAROUSEL_PRESETS).toHaveLength(8);
+    expect(CAROUSEL_PRESETS).toHaveLength(9);
     for (const p of CAROUSEL_PRESETS) {
       expect(p.photoPool.length).toBeGreaterThanOrEqual(4);
       const blob = JSON.stringify(p);
@@ -87,5 +88,29 @@ describe("carousel-template-helpers (auto-adaptation for all 8 templates)", () =
       bgIds: [],
     };
     expect(sampleDoc.preset).toBe("bento");
+  });
+});
+
+describe("splitContrastFormula", () => {
+  it("splits Russian 'X, а не Y' contrast formula", () => {
+    expect(splitContrastFormula("СИСТЕМА, А НЕ ХАОС")).toEqual({
+      lead: "СИСТЕМА",
+      connector: ", А НЕ ",
+      contrast: "ХАОС",
+    });
+    expect(splitContrastFormula("Спокойный ритм а не выгорание")).toEqual({
+      lead: "Спокойный ритм",
+      connector: " а не ",
+      contrast: "выгорание",
+    });
+  });
+
+  it("splits English 'X, not Y' contrast formula and returns null otherwise", () => {
+    expect(splitContrastFormula("Clarity, not noise")).toEqual({
+      lead: "Clarity",
+      connector: ", not ",
+      contrast: "noise",
+    });
+    expect(splitContrastFormula("Обычный заголовок без противопоставления")).toBeNull();
   });
 });

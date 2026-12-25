@@ -140,6 +140,10 @@ export function loadCarouselFonts(): Font[] {
     { name: "IBM Plex Mono", data: load("IBMPlexMono-Regular.ttf"), weight: 400, style: "normal" },
     { name: "IBM Plex Mono", data: load("IBMPlexMono-Bold.ttf"), weight: 700, style: "normal" },
     { name: "Bad Script", data: load("BadScript-Regular.ttf"), weight: 400, style: "normal" },
+    { name: "Onest", data: load("Onest-Light.ttf"), weight: 300, style: "normal" },
+    { name: "Onest", data: load("Onest-Regular.ttf"), weight: 400, style: "normal" },
+    { name: "Onest", data: load("Onest-SemiBold.ttf"), weight: 600, style: "normal" },
+    { name: "Onest", data: load("Onest-Bold.ttf"), weight: 700, style: "normal" },
   ];
   return cachedFonts;
 }
