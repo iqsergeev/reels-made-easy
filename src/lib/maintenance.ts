@@ -54,7 +54,8 @@ export function shouldShowMaintenance(opts: {
 
 /** Service worker регистрируем только на боевом домене: не в dev и не в превью редактора. */
 export const SW_HOSTS = ["xreels.one", "www.xreels.one", "xreels.fun", "www.xreels.fun", "app.xreels.fun"] as const;
-export const SW_URL = "/sw.js";
+// ?v= меняется при правке sw.js: CDN кэширует /sw.js до 4 часов, новый адрес сразу отдаёт свежий service worker.
+export const SW_URL = "/sw.js?v=1650";
 
 export function shouldRegisterServiceWorker(opts: { prod: boolean; hostname: string }): boolean {
   return opts.prod && (SW_HOSTS as readonly string[]).includes(opts.hostname);
