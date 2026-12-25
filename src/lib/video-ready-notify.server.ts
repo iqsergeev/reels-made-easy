@@ -1,6 +1,7 @@
 /**
- * Уведомление «Видео готово - от OKI»: Web Push во все браузеры пользователя
- * и дубль в Telegram через @x_reels_bot, если чат привязан.
+ * Уведомление «Видео готово - от OKI»: Web Push во все браузеры пользователя,
+ * дубль в Telegram через @x_reels_bot, если чат привязан, и письмо на почту.
+ * Каналы и событие включаются в настройках аккаунта (notifications.server.ts).
  * Одно уведомление на видео: ключ занимается в telegram_outbox (user_id, key) - повторный опрос не шлёт второй раз.
  * Ошибки никогда не ломают генерацию: всё ловим здесь.
  */
@@ -71,6 +72,13 @@ export type NotifyDeps = {
   sendPush: (sub: PushSubRow, payload: string, vapid: VapidConfig) => Promise<PushSendResult>;
   sendTelegram: (userId: string, lang: NotifyLang, db: TgDb) => Promise<boolean>;
   log?: (msg: string) => void;
+  sendEmail?: (msg: {
+    to: string;
+    subject: string;
+    text: string;
+    html: string;
+  }) => Promise<boolean>;
+  userEmail?: (userId: string, db: TgDb) => Promise<string | null>;
 };
 
 async function defaultSendPush(
@@ -149,7 +157,13 @@ async function deleteSub(db: TgDb, endpoint: string): Promise<void> {
   await (db.from(PUSH_TABLE) as unknown as ListQ).delete().eq("endpoint", endpoint);
 }
 
-export type NotifyResult = { skipped: boolean; pushed: number; removed: number; telegram: boolean };
+export type NotifyResult = {
+  skipped: boolean;
+  pushed: number;
+  removed: number;
+  telegram: boolean;
+  email?: boolean;
+};
 
 /**
  * Видео (или сборка роликов) готово. key - уникальный ключ видео, например "gen:<id>" или "batch:<id>".
@@ -159,57 +173,46 @@ export async function notifyVideoReady(
   userId: string,
   key: string,
   opts: { lang?: NotifyLang | null; telegram?: boolean } = {},
-  deps: NotifyDeps = realNotifyDeps,
+  deps?: NotifyDeps,
 ): Promise<NotifyResult> {
-  const result: NotifyResult = { skipped: false, pushed: 0, removed: 0, telegram: false };
-  const log = deps.log ?? ((m: string) => console.error(m));
+  const result: NotifyResult = {
+    skipped: false,
+    pushed: 0,
+    removed: 0,
+    telegram: false,
+    email: false,
+  };
   try {
-    if (!userId || !key) return { ...result, skipped: true };
-    const db = await deps.db();
-    const claimed = await claimOutbox(db, userId, ("video-ready:" + key).slice(0, 200));
-    if (!claimed) return { ...result, skipped: true };
-
-    const subs = await listSubs(db, userId);
-    const vapid = deps.vapid();
-    const lang: NotifyLang =
-      opts.lang ?? (subs.length && subs.every((s) => s.lang === "en") ? "en" : "ru");
-
-    const jobs: Promise<unknown>[] = [];
-    if (vapid && subs.length) {
-      for (const sub of subs) {
-        const subLang: NotifyLang = sub.lang === "en" ? "en" : (opts.lang ?? "ru");
-        jobs.push(
-          deps
-            .sendPush(sub, pushPayload(subLang, "video-ready:" + key), vapid)
-            .then(async (r) => {
-              if (r.status === 404 || r.status === 410) {
-                await deleteSub(db, sub.endpoint);
-                result.removed++;
-              } else if (r.status >= 200 && r.status < 300) {
-                result.pushed++;
-              } else {
-                log("push send failed: " + r.status);
-              }
-            })
-            .catch(() => log("push send failed: network")),
-        );
-      }
-    }
-    if (opts.telegram !== false) {
-      jobs.push(
-        deps
-          .sendTelegram(userId, lang, db)
-          .then((ok) => {
-            result.telegram = ok;
-          })
-          .catch(() => log("telegram video ready failed")),
-      );
-    }
-    await Promise.all(jobs);
-  } catch (e) {
-    log("notify video ready failed: " + (e instanceof Error ? e.name : "error"));
+    const { notifyUser, realNotifyDeps } = await import("./notifications.server");
+    const merged = deps
+      ? {
+          ...realNotifyDeps,
+          db: deps.db,
+          vapid: deps.vapid,
+          sendPush: deps.sendPush,
+          sendTelegram: async (userId: string, t: { title: string }, db: TgDb) =>
+            deps.sendTelegram(userId, opts.lang ?? (t.title.startsWith("Video") ? "en" : "ru"), db),
+          ...(deps.log ? { log: deps.log } : {}),
+          ...(deps.sendEmail ? { sendEmail: deps.sendEmail } : {}),
+          ...(deps.userEmail ? { userEmail: deps.userEmail } : {}),
+        }
+      : undefined;
+    const r = await notifyUser(
+      userId,
+      "videoReady",
+      { key, lang: opts.lang ?? null, ...(opts.telegram === false ? { telegram: false } : {}) },
+      merged as never,
+    );
+    return {
+      skipped: r.skipped,
+      pushed: r.pushed,
+      removed: r.removed,
+      telegram: r.telegram,
+      email: r.email,
+    };
+  } catch {
+    return result;
   }
-  return result;
 }
 
 /** Запуск в фоне: не ждём отправку в основном потоке. */
