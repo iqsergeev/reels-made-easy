@@ -3,7 +3,7 @@
 import { SUBSCRIPTION_ANCHOR } from "@/lib/profile-sections";
 
 export const CABINET_SECTION_PARAM = "section";
-export const CABINET_SECTION_VALUES = ["referral", "mediaplan", "content", "stats", "unpack", "studio", "billing", "chat", "agent", "keywords", "mcp", "modules", "zernio", "trends", "analysis"] as const;
+export const CABINET_SECTION_VALUES = ["referral", "mediaplan", "content", "stats", "unpack", "studio", "billing", "chat", "agent", "keywords", "mcp", "modules", "zernio", "trends", "analysis", "history"] as const;
 export type CabinetSection = (typeof CABINET_SECTION_VALUES)[number];
 
 /** Старые и другие названия разделов: «Календарь» стал «Медиапланом» (1.83), ?section=agents / ?section=agent - админ-панель /admin?tab=agents, «Ниша» и «Направление» - «Распаковка», «Подписка» - экран «Оплата и подписка» (billing). */

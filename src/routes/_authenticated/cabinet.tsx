@@ -49,6 +49,8 @@ import { MobileProductionActionDock } from "@/components/cabinet/MobileProductio
 import { CreditsBalance } from "@/components/cabinet/CreditsBalance";
 import { holdBoot, releaseBoot } from "@/lib/boot-loader";
 import { InviteFriendButton, ReferralScreen } from "@/components/cabinet/ReferralScreen";
+import { GenerationHistoryScreen } from "@/components/cabinet/GenerationHistoryScreen";
+import { OPEN_GENERATION_HISTORY_EVENT } from "@/lib/generation-history-nav";
 import { OPEN_PLAN_EVENT } from "@/lib/plan-limit";
 import { newChatJob, readChatJobs, writeChatJobs, type ChatJob } from "@/lib/chat-jobs";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
@@ -2226,6 +2228,7 @@ function CabinetPage() {
     if (typeof window === "undefined") return;
     const section: CabinetSection | null =
       next === "referral" ||
+      next === "history" ||
       next === "stats" ||
       next === "chat" ||
       next === "keywords" ||
@@ -2261,6 +2264,20 @@ function CabinetPage() {
   };
 
   /** «Пригласи друга»: отдельный раздел ?section=referral, кнопка под тумблером автопилота. */
+  /** «История генераций»: отдельный раздел ?section=history, из меню профиля и из баланса кредитов. */
+  const openGenerationHistory = () => {
+    setBillingView(false);
+    go("history");
+    window.scrollTo({ top: 0 });
+  };
+  const openGenerationHistoryRef = useRef(openGenerationHistory);
+  openGenerationHistoryRef.current = openGenerationHistory;
+  useEffect(() => {
+    const onOpen = () => openGenerationHistoryRef.current();
+    window.addEventListener(OPEN_GENERATION_HISTORY_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_GENERATION_HISTORY_EVENT, onOpen);
+  }, []);
+
   const openReferral = () => {
     go("referral");
     window.scrollTo({ top: 0 });
@@ -2923,7 +2940,7 @@ function CabinetPage() {
         window.location.replace(ADMIN_AGENTS_PATH);
         return;
       } else if (section) {
-        if (section === "zernio") setBillingView(false);
+        if (section === "zernio" || section === "history") setBillingView(false);
         if (section !== "billing") setScreen(section);
         if (isLegacyNicheSectionParam(window.location.search)) {
           window.history.replaceState(
@@ -2941,6 +2958,7 @@ function CabinetPage() {
         setScreen((cur) =>
           cur === "subscription" ||
           cur === "referral" ||
+          cur === "history" ||
           cur === "calendar" ||
           cur === "stats" ||
           cur === "unpack" ||
@@ -3274,7 +3292,7 @@ function CabinetPage() {
                           />
                         ) : null}
                         {/* «ИИ-лимит»: баланс кредитов этого пользователя, по нажатию - окно с балансом (1.402). */}
-                        {loaded && screen !== "onboard" && plan === "active" ? <CreditsBalance onOpenSubscription={openSubscription} /> : null}
+                        {loaded && screen !== "onboard" && plan === "active" ? <CreditsBalance onOpenSubscription={openSubscription} onOpenHistory={openGenerationHistory} /> : null}
                         {/* Статус автопилота/подписки в подвале бокового меню убран по просьбе владельца (23.12). */}
                       </>
                     }
@@ -3302,6 +3320,7 @@ function CabinetPage() {
                         onChangelog={openChangelog}
                         onSupport={openSupportChat}
                         onBilling={openSubscription}
+                        onHistory={openGenerationHistory}
                         onPartner={openReferral}
                       />
                     )}
@@ -4172,6 +4191,8 @@ function CabinetPage() {
                       )}
 
                       {loaded && screen === "referral" && <ReferralScreen />}
+
+                      {loaded && screen === "history" && <GenerationHistoryScreen />}
 
                       {loaded && screen === "unpack" && (
                         <Suspense fallback={<SectionLoading />}>

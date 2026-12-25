@@ -1,16 +1,11 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { Gauge, Loader2 } from "lucide-react";
+import { Gauge, History, Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/cabinet-i18n";
 import { useLang } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import {
-  formatCredits,
-  remainingRatio,
-  usedPercent,
-  type CreditsSummary,
-} from "@/lib/credits";
+import { formatCredits, remainingRatio, usedPercent, type CreditsSummary } from "@/lib/credits";
 import { getMyCredits } from "@/lib/credits.functions";
 import { CreditTopupBlock } from "./CreditTopupBlock";
 import {
@@ -22,7 +17,10 @@ import {
 /** Тонкая полоска остатка. */
 function CreditsBar({ ratio, className }: { ratio: number; className?: string }) {
   return (
-    <div className={cn("h-1 w-full overflow-hidden rounded-full bg-muted", className)} aria-hidden="true">
+    <div
+      className={cn("h-1 w-full overflow-hidden rounded-full bg-muted", className)}
+      aria-hidden="true"
+    >
       <div
         data-testid="credits-bar-fill"
         className="h-full rounded-full bg-foreground transition-[width] duration-300"
@@ -38,11 +36,21 @@ export type CreditsBalanceViewProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onOpenSubscription: () => void;
+  /** Ссылка «История генераций» из окна баланса. */
+  onOpenHistory?: (() => void) | undefined;
   className?: string | undefined;
 };
 
 /** Строка «ИИ-лимит» внизу меню и окно баланса (без загрузки - для тестов и превью). */
-export function CreditsBalanceView({ credits, error, open, onOpenChange, onOpenSubscription, className }: CreditsBalanceViewProps) {
+export function CreditsBalanceView({
+  credits,
+  error,
+  open,
+  onOpenChange,
+  onOpenSubscription,
+  onOpenHistory,
+  className,
+}: CreditsBalanceViewProps) {
   const t = useT();
   const [showTopup, setShowTopup] = useState(false);
   const { lang } = useLang();
@@ -52,7 +60,10 @@ export function CreditsBalanceView({ credits, error, open, onOpenChange, onOpenS
   const ratio = credits ? remainingRatio(credits.balance, credits.allowance) : 0;
   const pct = credits ? usedPercent(credits.balance, credits.allowance) : 0;
   const renew = credits
-    ? new Date(credits.periodEnd).toLocaleDateString(lang === "en" ? "en-GB" : "ru-RU", { day: "numeric", month: "long" })
+    ? new Date(credits.periodEnd).toLocaleDateString(lang === "en" ? "en-GB" : "ru-RU", {
+        day: "numeric",
+        month: "long",
+      })
     : "";
 
   return (
@@ -74,8 +85,17 @@ export function CreditsBalanceView({ credits, error, open, onOpenChange, onOpenS
         <span className="flex w-full min-w-0 items-center gap-3 text-[14px] font-medium">
           <Gauge className="size-[18px] shrink-0" aria-hidden="true" />
           <span className="min-w-0 truncate">{s.row}</span>
-          <span data-testid="credits-row-value" className="ml-auto shrink-0 tabular-nums text-[13px] text-muted-foreground">
-            {credits ? left : error ? "-" : <Loader2 className="size-3.5 animate-spin" aria-label={s.loading} />}
+          <span
+            data-testid="credits-row-value"
+            className="ml-auto shrink-0 tabular-nums text-[13px] text-muted-foreground"
+          >
+            {credits ? (
+              left
+            ) : error ? (
+              "-"
+            ) : (
+              <Loader2 className="size-3.5 animate-spin" aria-label={s.loading} />
+            )}
           </span>
         </span>
         <CreditsBar ratio={ratio} />
@@ -87,40 +107,79 @@ export function CreditsBalanceView({ credits, error, open, onOpenChange, onOpenS
           className="max-h-[90dvh] w-[min(calc(100vw-1.5rem),440px)] max-w-none gap-0 overflow-y-auto rounded-3xl border-border bg-card p-0 sm:rounded-3xl"
         >
           <div className="px-5 pb-4 pt-5">
-            <DialogTitle className="pr-8 text-[19px] font-semibold leading-tight">{s.title}</DialogTitle>
-            <DialogDescription className="mt-1 text-sm text-muted-foreground">{s.lead}</DialogDescription>
+            <DialogTitle className="pr-8 text-[19px] font-semibold leading-tight">
+              {s.title}
+            </DialogTitle>
+            <DialogDescription className="mt-1 text-sm text-muted-foreground">
+              {s.lead}
+            </DialogDescription>
           </div>
           {credits ? (
             <div className="px-5 pb-5">
               <div className="rounded-2xl bg-muted/60 p-4">
                 <div className="flex min-w-0 items-baseline gap-2">
-                  <span data-testid="credits-balance" className="text-[32px] font-semibold leading-none tabular-nums">{left}</span>
+                  <span
+                    data-testid="credits-balance"
+                    className="text-[32px] font-semibold leading-none tabular-nums"
+                  >
+                    {left}
+                  </span>
                   <span className="min-w-0 truncate text-sm text-muted-foreground">
                     {s.of} {total} {s.unit}
                   </span>
                 </div>
+                {onOpenHistory ? (
+                  <button
+                    type="button"
+                    data-credits-go
+                    data-testid="credits-history-link"
+                    onClick={() => {
+                      onOpenChange(false);
+                      onOpenHistory();
+                    }}
+                    className="mt-2.5 inline-flex cursor-pointer items-center gap-1.5 text-[13px] font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <History className="size-3.5" aria-hidden="true" />
+                    {s.historyLink}
+                  </button>
+                ) : null}
                 <CreditsBar ratio={ratio} className="mt-3 h-1.5" />
                 <div className="mt-2 flex flex-wrap justify-between gap-x-3 gap-y-1 text-[13px] text-muted-foreground">
                   <span data-testid="credits-used">{s.used(pct)}</span>
                   <span>{s.renews(renew)}</span>
                 </div>
                 {credits.topupBalance && credits.topupBalance > 0 ? (
-                  <p data-testid="credits-topup-note" className="mt-2 text-[12px] text-muted-foreground">
-                    Несгораемый запас: {formatCredits(credits.topupBalance)} - докупленные кредиты не сгорают
+                  <p
+                    data-testid="credits-topup-note"
+                    className="mt-2 text-[12px] text-muted-foreground"
+                  >
+                    Несгораемый запас: {formatCredits(credits.topupBalance)} - докупленные кредиты
+                    не сгорают
                   </p>
                 ) : null}
               </div>
               <p className="mt-4 text-[13px] font-medium text-muted-foreground">{s.pricingTitle}</p>
               <ul className="mt-2 grid grid-cols-2 gap-2" data-testid="credits-pricing">
                 {s.pricingItems.map((item) => (
-                  <li key={item.id} data-testid={`credits-price-${item.id}`} className="min-w-0 rounded-2xl border border-border px-3 py-2.5">
+                  <li
+                    key={item.id}
+                    data-testid={`credits-price-${item.id}`}
+                    className="min-w-0 rounded-2xl border border-border px-3 py-2.5"
+                  >
                     <div className="truncate text-[13px] font-medium">{item.title}</div>
-                    <div className="mt-0.5 truncate text-[15px] font-semibold leading-tight tabular-nums">{item.price}</div>
-                    <div className="mt-0.5 text-[11px] leading-snug text-muted-foreground">{item.hint}</div>
+                    <div className="mt-0.5 truncate text-[15px] font-semibold leading-tight tabular-nums">
+                      {item.price}
+                    </div>
+                    <div className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+                      {item.hint}
+                    </div>
                   </li>
                 ))}
               </ul>
-              <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground" data-testid="credits-pricing-note">
+              <p
+                className="mt-3 text-[12px] leading-relaxed text-muted-foreground"
+                data-testid="credits-pricing-note"
+              >
                 {s.pricingNote}
               </p>
               <Button
@@ -149,7 +208,10 @@ export function CreditsBalanceView({ credits, error, open, onOpenChange, onOpenS
               </Button>
             </div>
           ) : (
-            <div className="px-5 pb-6 text-sm text-muted-foreground" role={error ? "alert" : "status"}>
+            <div
+              className="px-5 pb-6 text-sm text-muted-foreground"
+              role={error ? "alert" : "status"}
+            >
               {error ? s.loadError : s.loading}
             </div>
           )}
@@ -160,7 +222,15 @@ export function CreditsBalanceView({ credits, error, open, onOpenChange, onOpenS
 }
 
 /** Строка «ИИ-лимит» с загрузкой баланса этого пользователя. Обновляется в реальном времени и при открытии окна. */
-export function CreditsBalance({ onOpenSubscription, className }: { onOpenSubscription: () => void; className?: string | undefined }) {
+export function CreditsBalance({
+  onOpenSubscription,
+  onOpenHistory,
+  className,
+}: {
+  onOpenSubscription: () => void;
+  onOpenHistory?: (() => void) | undefined;
+  className?: string | undefined;
+}) {
   const [credits, setCredits] = useState<CreditsSummary | null>(null);
   const [error, setError] = useState(false);
   const [open, setOpen] = useState(false);
@@ -188,7 +258,10 @@ export function CreditsBalance({ onOpenSubscription, className }: { onOpenSubscr
     ? live
       ? {
           balance: live.balance,
-          allowance: typeof live.allowance === "number" && live.allowance > 0 ? live.allowance : credits.allowance,
+          allowance:
+            typeof live.allowance === "number" && live.allowance > 0
+              ? live.allowance
+              : credits.allowance,
           periodEnd: live.periodEnd ?? credits.periodEnd,
         }
       : credits
@@ -203,6 +276,7 @@ export function CreditsBalance({ onOpenSubscription, className }: { onOpenSubscr
         if (v) load();
       }}
       onOpenSubscription={onOpenSubscription}
+      onOpenHistory={onOpenHistory}
       className={className}
     />
   );
