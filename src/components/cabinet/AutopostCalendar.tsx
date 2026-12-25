@@ -1,3 +1,4 @@
+import { ReadyUpload } from "./ReadyUpload";
 import type React from "react";
 import { PageHeader } from "@/components/cabinet/PageHeader";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -563,6 +564,9 @@ export function AutopostCalendar({
       </PageHeader>
       )}
 
+      {tab === "calendar" && connected && onPublish && (
+        <ReadyUpload day={openDay ?? today} today={today} slots={slots} busyTimes={planItems.map(it=>it.scheduledFor || "")} connected={connected} publish={onPublish} en={t.locale.startsWith("en")} />
+      )}
       {tab === "calendar" && autopilot && autopilotWarning && autopilotSupply && !supplyDismissed && (
         <AutopilotSupplyBanner
           className="mt-4"

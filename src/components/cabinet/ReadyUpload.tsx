@@ -1,0 +1,237 @@
+import { useState, useRef } from "react";
+import { toast } from "sonner";
+import { Upload } from "lucide-react";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import {
+  defaultPublishTargets,
+  type ConnectedNetworks,
+  type PublishNetwork,
+} from "@/lib/publish-targets";
+import { importReady } from "@/lib/ready-upload.functions";
+import { readyDate, readyLimit, validPlanDate } from "@/lib/ready-upload";
+
+type Props = {
+  day: string;
+  today: string;
+  slots: readonly string[];
+  busyTimes: string[];
+  connected: ConnectedNetworks;
+  en: boolean;
+  publish: (p: {
+    id: string;
+    batchId: string;
+    platforms: PublishNetwork[];
+    mode: "schedule";
+  }) => Promise<{ ok: true } | { ok: false; error: string }>;
+};
+export function ReadyUpload({ day, today, slots, busyTimes, connected, en, publish }: Props) {
+  const tr = (ru: string, eng: string) => (en ? eng : ru);
+  const names = defaultPublishTargets(connected);
+  const [open, setOpen] = useState(false),
+    [busy, setBusy] = useState(false);
+  const [file, setFile] = useState<File | null>(null),
+    [caption, setCaption] = useState("");
+  const [date, setDate] = useState(day),
+    [slot, setSlot] = useState("");
+  const [targets, setTargets] = useState<PublishNetwork[]>([]);
+  const [error, setError] = useState("");
+  const lock = useRef(false);
+  const free = (d: string, t: string) =>
+    !!d &&
+    !!t &&
+    validPlanDate(readyDate(d, t)) &&
+    !busyTimes.some((x) => Date.parse(x) === Date.parse(readyDate(d, t)));
+  function changeDate(d: string) {
+    setDate(d);
+    setSlot(slots.find((t) => free(d, t)) || "");
+  }
+  const label = tr("Загрузить свой ролик", "Upload your video");
+  async function submit() {
+    if (!file || lock.current || !targets.length || !caption.trim() || !free(date, slot)) return;
+    lock.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const form = new FormData();
+      form.set("video", file);
+      form.set("caption", caption.trim());
+      form.set("at", readyDate(date, slot));
+      const saved = await importReady({ data: form });
+      if (!("id" in saved) || !saved.id) {
+        setError(
+          saved.error === "busy"
+            ? tr("Это время занято. Выбери другое.", "This slot is taken.")
+            : saved.error === "subscription"
+              ? tr("Для публикации нужна активная подписка.", "Active subscription required.")
+              : saved.error === "video"
+                ? tr("Проверь видео. Нужен MP4 с кодеком H.264.", "Choose an H.264 MP4.")
+                : tr(
+                    "Не удалось сохранить ролик. Проверь файл и время.",
+                    "Could not save. Check the file and time.",
+                  ),
+        );
+        return;
+      }
+      const result = await publish({
+        id: saved.id,
+        batchId: saved.batchId,
+        platforms: targets,
+        mode: "schedule",
+      });
+      if (result.ok) toast.success(tr("Ролик добавлен в медиаплан", "Video added to your plan"));
+      else
+        toast.error(
+          tr(
+            "Видео сохранено. Проверь статус публикации в медиаплане.",
+            "Video saved. Check publishing status in the calendar.",
+          ),
+        );
+      setFile(null);
+      setCaption("");
+      setOpen(false);
+      if (!result.ok) window.location.reload();
+    } catch {
+      setError(
+        tr(
+          "Не удалось подтвердить загрузку. Проверь медиаплан перед повтором.",
+          "Check the calendar before trying again.",
+        ),
+      );
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+  const field =
+    "block mt-1 w-full min-w-0 rounded-xl border border-border bg-background px-3 py-2 text-base";
+  return (
+    <div className="mt-4">
+      <Button
+        variant="outline"
+        className="rounded-full"
+        onClick={() => {
+          setFile(null);
+          setCaption("");
+          setTargets(names);
+          changeDate(day < today ? today : day);
+          setError("");
+          setOpen(true);
+        }}
+      >
+        <Upload className="size-4" />
+        {label}
+      </Button>
+      <Dialog
+        open={open}
+        onOpenChange={(v) => {
+          if (!busy) setOpen(v);
+        }}
+      >
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+          <DialogTitle>{label}</DialogTitle>
+          <DialogDescription>
+            {tr(
+              "MP4 до 64 МБ, H.264. Видео и звук останутся без изменений.",
+              "H.264 MP4 up to 64 MB. Original video and audio.",
+            )}
+          </DialogDescription>
+          <fieldset disabled={busy} className="min-w-0 space-y-4 text-sm">
+            <input
+              aria-label="MP4"
+              className="block w-full file:mr-3 file:rounded-full file:bg-muted file:px-4 file:py-2 file:text-foreground"
+              type="file"
+              accept="video/mp4,.mp4"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                setFile(null);
+                setError("");
+                if (!f) return;
+                if (f.size > readyLimit || f.size < 64 || f.type !== "video/mp4") {
+                  setError(tr("Выбери MP4 до 64 МБ.", "Choose an MP4 up to 64 MB."));
+                  return;
+                }
+                setFile(f);
+              }}
+            />
+            <label className="block">
+              {tr("Описание", "Caption")}
+              <textarea
+                className={field}
+                rows={4}
+                maxLength={2200}
+                value={caption}
+                onChange={(e) => setCaption(e.target.value)}
+              />
+            </label>
+            <label className="block">
+              {tr("Дата по Москве", "Date in Moscow")}
+              <input
+                type="date"
+                className={field}
+                min={today}
+                value={date}
+                onChange={(e) => changeDate(e.target.value)}
+              />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {slots.map((t) => (
+                <Button
+                  key={t}
+                  aria-pressed={t === slot}
+                  disabled={!free(date, t)}
+                  variant={t === slot ? "default" : "outline"}
+                  onClick={() => setSlot(t)}
+                >
+                  {t}
+                </Button>
+              ))}
+            </div>
+            {!slot && (
+              <p>
+                {tr(
+                  "Нет свободного времени. Выбери другой день.",
+                  "No free slots. Choose another day.",
+                )}
+              </p>
+            )}
+            {names.length ? (
+              names.map((n) => (
+                <label key={n} className="flex items-center gap-2 break-all">
+                  <input
+                    type="checkbox"
+                    className="size-4"
+                    checked={targets.includes(n)}
+                    onChange={(e) =>
+                      setTargets(
+                        e.target.checked ? [...targets, n] : targets.filter((x) => x !== n),
+                      )
+                    }
+                  />
+                  {{ instagram: "Instagram", tiktok: "TikTok", facebook: "Facebook" }[n]} @
+                  {connected[n]?.username.replace(/^@/, "")}
+                </label>
+              ))
+            ) : (
+              <p>
+                {tr("Подключи соцсеть в профиле.", "Connect a social account in your profile.")}
+              </p>
+            )}
+            {error && (
+              <p role="alert" className="text-destructive">
+                {error}
+              </p>
+            )}
+            <Button
+              className="w-full"
+              disabled={busy || !file || !targets.length || !caption.trim() || !free(date, slot)}
+              onClick={submit}
+            >
+              {busy ? tr("Загружаю…", "Uploading…") : tr("Запланировать", "Schedule")}
+            </Button>
+          </fieldset>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
