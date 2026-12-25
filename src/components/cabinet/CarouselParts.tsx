@@ -932,3 +932,20 @@ export function CarouselThumb({ id, doc }: { id: string; doc: CarouselDoc }) {
   const { bgs } = useCarouselBackgrounds(id, doc, 0);
   return <SlideCanvas doc={doc} index={0} scale={0.1} className="rounded-lg" bg={bgs[0]} />;
 }
+
+/** Невидимый загрузчик ИИ-фонов карусели: отдаёт готовые фоны наружу (превью карусели в «Медиаплане»). */
+export function CarouselBgLoader({
+  id,
+  doc,
+  onChange,
+}: {
+  id: string;
+  doc: CarouselDoc;
+  onChange: (bgs: SlideBgs) => void;
+}) {
+  const { bgs } = useCarouselBackgrounds(id, doc);
+  useEffect(() => {
+    onChange(bgs);
+  }, [bgs, onChange]);
+  return null;
+}

@@ -17,6 +17,19 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.654",
+    date: "2026-12-26",
+    bullets: {
+      ru: [
+        "В «Медиаплане» карусель показывает настоящие слайды: листай их стрелками или свайпом прямо в карточке, а по нажатию открой все слайды по порядку",
+        "На телефоне кнопка меню больше не закрывает сводку «В плане» в «Медиаплане»"],
+      en: [
+        "In the Media plan, a carousel shows its real slides: flip through them with arrows or a swipe right in the card, or tap to open all slides in order",
+        "On phones, the menu button no longer covers the Planned summary in the Media plan",
+      ],
+    },
+  },
+  {
     version: "1.653",
     date: "2026-12-25",
     bullets: {

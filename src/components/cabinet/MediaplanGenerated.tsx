@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { MediaplanCarouselPreview } from "./MediaplanCarouselPreview";
 import { Film, Image as ImageIcon, Images, RefreshCw, Send, UserRound } from "lucide-react";
 import { listGeneratedContent, type GeneratedItem } from "@/lib/content.functions";
 import { readGeneratedCache } from "@/lib/generated-cache";
@@ -110,7 +111,7 @@ export function MediaplanGenerated({
                 data-testid="mediaplan-generated-item"
               >
                 <span className="relative block aspect-[9/16] w-full overflow-hidden rounded-xl border border-border bg-muted">
-                  <GeneratedPreview item={g} Icon={Icon} />
+                  <GeneratedPreview item={g} Icon={Icon} locale={locale} />
                   {statusLabel ? (
                     <span
                       className="absolute left-1.5 right-1.5 top-1.5 truncate rounded-full bg-black/75 px-2 py-0.5 text-center text-[10px] font-semibold text-white"
@@ -167,11 +168,23 @@ export function MediaplanGenerated({
 type PreviewIcon = typeof Film;
 
 /** Превью карточки плана: картинка - <img>, видео - JPEG-постер первого кадра (Safari не рисует кадр голого <video>), при ошибке - <video> с poster и #t=0.1, иначе иконка. */
-export function GeneratedPreview({ item: g, Icon }: { item: GeneratedItem; Icon: PreviewIcon }) {
+export function GeneratedPreview({
+  item: g,
+  Icon,
+  locale,
+  compact,
+}: {
+  item: GeneratedItem;
+  Icon: PreviewIcon;
+  locale?: string;
+  compact?: boolean;
+}) {
   const [failed, setFailed] = useState<"none" | "poster" | "all">("none");
   const icon = (
     <Icon className="absolute left-1/2 top-1/2 size-6 -translate-x-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
   );
+  if (g.kind === "carousel")
+    return <MediaplanCarouselPreview item={g} locale={locale ?? "ru"} compact={compact ?? false} />;
   if (failed === "all") return icon;
   const isVideo = g.kind === "video" || g.kind === "avatar";
   if (!isVideo) {

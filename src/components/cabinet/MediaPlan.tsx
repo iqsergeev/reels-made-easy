@@ -129,13 +129,26 @@ function StatusPill({
   );
 }
 
-function ReelThumb916({ item, className }: { item: MediaplanCalendarItem; className?: string }) {
+function ReelThumb916({
+  item,
+  className,
+  compact,
+}: {
+  item: MediaplanCalendarItem;
+  className?: string;
+  compact?: boolean;
+}) {
   const t = useT();
   if (item.generated) {
     const Icon = generatedKindIcon(item.generated.kind);
     return (
       <div className={cn("relative aspect-[9/16] overflow-hidden rounded-xl border border-border bg-black", className)}>
-        <GeneratedPreview item={item.generated} Icon={Icon} />
+        <GeneratedPreview
+          item={item.generated}
+          Icon={Icon}
+          locale={t.locale}
+          compact={compact ?? false}
+        />
       </div>
     );
   }
@@ -516,7 +529,7 @@ export function MediaPlan({
                   onClick={() => dKey && onOpenDay(dKey)}
                   className="group relative aspect-[9/16] overflow-hidden rounded-md bg-muted text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <ReelThumb916 item={it} className="size-full rounded-none" />
+                  <ReelThumb916 item={it} className="size-full rounded-none" compact />
                   {(!it.generated || it.generated.kind === "video" || it.generated.kind === "avatar") && (
                     <Play
                       className="absolute right-1 top-1 size-3 fill-white text-white drop-shadow"
@@ -1157,7 +1170,7 @@ export function MediaPlan({
                                   onClick={() => onOpenDay(d)}
                                   className="w-[48px] shrink-0 cursor-pointer"
                                 >
-                                  <ReelThumb916 item={it} className="w-[48px] rounded-md" />
+                                  <ReelThumb916 item={it} className="w-[48px] rounded-md" compact />
                                 </button>
                                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                                   <span className="text-[11px] font-bold tabular-nums">
