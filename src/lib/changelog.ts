@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.659",
+    date: "2026-12-26",
+    bullets: {
+      ru: [
+        "В шаблоны каруселей 4:5 добавлен бесшовный стиль «Сквозная нить» - тёплый студийный фон, шрифт Onest и непрерывная бордовая лента через стыки всех слайдов",
+        "Шаблон автоматически подсвечивает формулу противопоставления «X, а не Y», подстраивается под твои фото и завершается бантом над карточкой с кодовым словом OKI",
+      ],
+      en: [
+        "Added the Crimson Thread seamless 4:5 carousel template - warm studio backdrop, Onest typography, and a continuous crimson rope joining across slide seams",
+        "Automatically highlights 'X, not Y' contrast headlines, adapts to your photos, and finishes with a sculpted crimson bow over the OKI keyword CTA card",
+      ],
+    },
+  },
+  {
     version: "1.658",
     date: "2026-12-26",
     bullets: {

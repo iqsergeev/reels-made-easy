@@ -172,3 +172,25 @@ export function extractCompareBlock(
 export function pad2(n: number): string {
   return String(n).padStart(2, "0");
 }
+
+export type ContrastFormulaParts = {
+  lead: string;
+  connector: string;
+  contrast: string;
+};
+
+/**
+ * Разбирает формулу противопоставления «X, А НЕ Y» (или «X, NOT Y»)
+ * для выделения позитивной части и контраста в шаблоне «Сквозная нить».
+ */
+export function splitContrastFormula(raw: string): ContrastFormulaParts | null {
+  const clean = sanitizeDashes(raw).replace(/\s+/g, " ").trim();
+  if (!clean) return null;
+  const m = clean.match(/^(.+?)((?:,\s*|\s+-\s+|\s+)(?:а\s+не|not)\s+)(.+)$/i);
+  if (!m) return null;
+  const lead = m[1]!.trim();
+  const connector = m[2]!.replace(/^\s*-\s*/, ", ").replace(/^\s+/, " ");
+  const contrast = m[3]!.trim();
+  if (!lead || !contrast) return null;
+  return { lead, connector, contrast };
+}

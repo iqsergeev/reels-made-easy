@@ -100,6 +100,18 @@ const HUB_COPY: Record<CarouselPresetId, HubCopy> = {
       en: "Create a Seamless ribbon carousel: one 4-step journey from a raw note to a published post",
     },
   },
+  "seamless-ribbon": {
+    titleEn: "Crimson Thread",
+    lead: {
+      ru: "Студийный тёплый фон, сквозная бордовая лента через стыки, формула «X, а не Y» и бант в финале",
+      en: "Warm studio backdrop, continuous crimson rope across seams, 'X, not Y' contrast and bow CTA finale",
+    },
+    slidesCount: 4,
+    prompt: {
+      ru: "Собери бесшовную карусель в стиле «Сквозная нить» по формуле «X, а не Y»: система вместо хаоса в блоге, спокойный темп, живой стиль и кодовое слово OKI в финале",
+      en: "Create a Crimson Thread seamless carousel using the 'X, not Y' formula: system over chaos in content, calm pace, clear positioning and OKI keyword CTA",
+    },
+  },
   scrapbook: {
     titleEn: "Scrapbook",
     lead: {

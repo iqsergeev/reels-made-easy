@@ -12,6 +12,7 @@ import {
   resolveContentVariant,
   resolveSlideKind,
   splitTwoColumns,
+  splitContrastFormula,
 } from "./carousel-template-helpers";
 
 const W = 1080;
@@ -750,6 +751,227 @@ function drawSeamless(ctx: CanvasRenderingContext2D, doc: CarouselDoc, index: nu
   }
 }
 
+function strokeCrimsonRope(ctx: CanvasRenderingContext2D, drawPath: () => void) {
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.save();
+  ctx.translate(0, 12);
+  ctx.strokeStyle = "rgba(68,28,27,0.24)";
+  ctx.lineWidth = 28;
+  ctx.beginPath();
+  drawPath();
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.strokeStyle = "#5A0203";
+  ctx.lineWidth = 26;
+  ctx.beginPath();
+  drawPath();
+  ctx.stroke();
+
+  ctx.strokeStyle = "#A4141B";
+  ctx.lineWidth = 20;
+  ctx.beginPath();
+  drawPath();
+  ctx.stroke();
+
+  ctx.strokeStyle = "#C9262D";
+  ctx.lineWidth = 12;
+  ctx.setLineDash([10, 16]);
+  ctx.beginPath();
+  drawPath();
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+}
+
+function drawSeamlessRibbon(ctx: CanvasRenderingContext2D, doc: CarouselDoc, index: number, bg?: SlideBg | null) {
+  const s = doc.slides[index]!;
+  const kind = resolveSlideKind(s, index, doc.slides.length);
+  const title = clean(s.title, "СИСТЕМА, А НЕ ХАОС").toUpperCase();
+  const sub = clean(s.subtitle);
+  const brandMark = clean(s.username, "xReels.");
+  const seamRatios = [0.548, 0.548, 0.534, 0.548, 0.534, 0.548];
+  const yIn = Math.round(H * seamRatios[index % seamRatios.length]!);
+  const yOut = Math.round(H * seamRatios[(index + 1) % seamRatios.length]!);
+
+  // Тёплый студийный фон #D3C6C0 с симметричной радиальной виньеткой
+  const rg = ctx.createRadialGradient(W * 0.5, H * 0.48, 60, W * 0.5, H * 0.48, W * 0.78);
+  rg.addColorStop(0, "#D9CFCA");
+  rg.addColorStop(0.66, "#D3C6C0");
+  rg.addColorStop(1, "#CFC1BA");
+  ctx.fillStyle = rg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Верхний колонтитул
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#441C1B";
+  ctx.font = '400 25px "Onest", "Inter", sans-serif';
+  ctx.fillText(brandMark, 72, 86);
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#7B4A48";
+  ctx.font = '400 20px "Onest", "Inter", sans-serif';
+  ctx.fillText(kind === "cover" ? clean(doc.label, "СИСТЕМА КОНТЕНТА").toUpperCase() : kind === "cta" ? "ФИНАЛ" : pad2(index + 1) + " / " + pad2(doc.slides.length), W - 72, 84);
+
+  if (kind === "cover") {
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#5A2624";
+    ctx.font = '300 76px "Onest", "Inter", sans-serif';
+    drawLines(ctx, wrapText(ctx, title, W - 290, 4), W - 72, 232, 78);
+
+    if (bg) {
+      ctx.fillStyle = "#E8DFDA";
+      rr(ctx, 64, Math.round(H * 0.44), 456, 580, 28);
+      ctx.fill();
+      ctx.save();
+      rr(ctx, 76, Math.round(H * 0.44) + 12, 432, 556, 20);
+      ctx.clip();
+      drawCoverImage(ctx, bg, 76, Math.round(H * 0.44) + 12, 432, 556);
+      ctx.restore();
+    }
+
+    strokeCrimsonRope(ctx, () => {
+      ctx.moveTo(480, yOut + 18);
+      ctx.bezierCurveTo(W * 0.62, yOut + 18, W * 0.78, yOut, W + 24, yOut);
+    });
+
+    if (sub) {
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#552728";
+      ctx.font = '400 28px "Onest", "Inter", sans-serif';
+      drawLines(ctx, wrapText(ctx, sub, 440, 4), W - 72, Math.round(H * 0.66), 38);
+    }
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#7B4A48";
+    ctx.font = '600 20px "Onest", "Inter", sans-serif';
+    ctx.fillText("ЛИСТАЙ ->", W - 72, H - 72);
+    ctx.textAlign = "left";
+    return;
+  }
+
+  if (kind === "cta") {
+    const { keyword, instruction } = extractCtaKeyword(s);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#5A2624";
+    ctx.font = '400 60px "Onest", "Inter", sans-serif';
+    const yEnd = drawLines(ctx, wrapText(ctx, title, W - 144, 3), W / 2, 232, 66);
+    if (sub) {
+      ctx.fillStyle = "#552728";
+      ctx.font = '400 27px "Onest", "Inter", sans-serif';
+      drawLines(ctx, wrapText(ctx, sub, 760, 2), W / 2, yEnd + 28, 38);
+    }
+
+    const cx = W / 2;
+    const cy = Math.round(Math.min(yIn - 36, H * 0.515));
+    strokeCrimsonRope(ctx, () => {
+      ctx.moveTo(-24, yIn);
+      ctx.bezierCurveTo(W * 0.22, yIn, W * 0.34, cy, cx, cy);
+    });
+    strokeCrimsonRope(ctx, () => {
+      ctx.moveTo(cx - 10, cy + 6);
+      ctx.bezierCurveTo(cx - 46, cy + 62, cx - 98, cy + 98, cx - 122, cy + 144);
+    });
+    strokeCrimsonRope(ctx, () => {
+      ctx.moveTo(cx + 10, cy + 6);
+      ctx.bezierCurveTo(cx + 52, cy + 58, cx + 96, cy + 96, cx + 128, cy + 142);
+    });
+    strokeCrimsonRope(ctx, () => {
+      ctx.moveTo(cx, cy);
+      ctx.bezierCurveTo(cx - 64, cy - 108, cx - 196, cy - 86, cx - 168, cy + 4);
+      ctx.bezierCurveTo(cx - 148, cy + 66, cx - 48, cy + 34, cx, cy);
+    });
+    strokeCrimsonRope(ctx, () => {
+      ctx.moveTo(cx, cy);
+      ctx.bezierCurveTo(cx + 64, cy - 108, cx + 196, cy - 86, cx + 168, cy + 4);
+      ctx.bezierCurveTo(cx + 148, cy + 66, cx + 48, cy + 34, cx, cy);
+    });
+    ctx.fillStyle = "#A4141B";
+    ctx.beginPath();
+    ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#5A2624";
+    rr(ctx, 72, H - 456, W - 144, 384, 32);
+    ctx.fill();
+    ctx.fillStyle = "#E3D4CF";
+    ctx.font = '400 21px "Onest", "Inter", sans-serif';
+    ctx.fillText("НАПИШИ В КОММЕНТАРИЯХ", W / 2, H - 392);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = '700 132px "Onest", "Inter", sans-serif';
+    ctx.fillText(keyword, W / 2, H - 242);
+    ctx.fillStyle = "#EAE0DC";
+    ctx.font = '400 26px "Onest", "Inter", sans-serif';
+    drawLines(ctx, wrapText(ctx, instruction, W - 240, 2), W / 2, H - 164, 36);
+    ctx.textAlign = "left";
+    return;
+  }
+
+  // Внутренний слайд: сквозная верёвка + студийный кадр + подпись «X, А НЕ Y»
+  strokeCrimsonRope(ctx, () => {
+    ctx.moveTo(-24, yIn);
+    ctx.bezierCurveTo(W * 0.32, yIn, W * 0.68, yOut, W + 24, yOut);
+  });
+
+  const variant = resolveContentVariant(s, index);
+  if (variant === 1) {
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#5A2624";
+    ctx.font = '400 52px "Onest", "Inter", sans-serif';
+    const yEnd = drawLines(ctx, wrapText(ctx, title, W - 144, 3), 72, 210, 58);
+    if (sub) {
+      ctx.fillStyle = "#552728";
+      ctx.font = '400 29px "Onest", "Inter", sans-serif';
+      drawLines(ctx, wrapText(ctx, sub, W - 160, 4), 72, yEnd + 28, 40);
+    }
+    if (bg) {
+      const topY = Math.round(H * 0.61);
+      const boxH = H - topY - 72;
+      ctx.fillStyle = "#E8DFDA";
+      rr(ctx, 72, topY, W - 144, boxH, 28);
+      ctx.fill();
+      ctx.save();
+      rr(ctx, 84, topY + 12, W - 168, boxH - 24, 20);
+      ctx.clip();
+      drawCoverImage(ctx, bg, 84, topY + 12, W - 168, boxH - 24);
+      ctx.restore();
+    }
+    return;
+  }
+
+  const cardW = 620;
+  const cardH = Math.min(680, Math.round(H * 0.5));
+  const cardLeft = Math.round((W - cardW) / 2);
+  const cardTop = Math.round(H * 0.165);
+  if (bg) {
+    ctx.fillStyle = "#E8DFDA";
+    rr(ctx, cardLeft, cardTop, cardW, cardH, 32);
+    ctx.fill();
+    ctx.save();
+    rr(ctx, cardLeft + 12, cardTop + 12, cardW - 24, cardH - 24, 22);
+    ctx.clip();
+    drawCoverImage(ctx, bg, cardLeft + 12, cardTop + 12, cardW - 24, cardH - 24);
+    ctx.restore();
+    const yMid = Math.round(cardTop + cardH * 0.73);
+    strokeCrimsonRope(ctx, () => {
+      ctx.moveTo(cardLeft - 14, yMid - 10);
+      ctx.quadraticCurveTo(W / 2, yMid + 14, cardLeft + cardW + 14, yMid - 14);
+    });
+  }
+
+  ctx.textAlign = "center";
+  const parts = splitContrastFormula(title);
+  ctx.fillStyle = parts ? "#5A2624" : "#552728";
+  ctx.font = '600 42px "Onest", "Inter", sans-serif';
+  const yCaptionEnd = drawLines(ctx, wrapText(ctx, title, W - 144, 3), W / 2, cardTop + cardH + 92, 50);
+  if (sub) {
+    ctx.fillStyle = "#6E4443";
+    ctx.font = '400 25px "Onest", "Inter", sans-serif';
+    drawLines(ctx, wrapText(ctx, sub, 820, 2), W / 2, yCaptionEnd + 22, 34);
+  }
+  ctx.textAlign = "left";
+}
+
 function drawScrapbook(ctx: CanvasRenderingContext2D, doc: CarouselDoc, index: number, bg?: SlideBg | null) {
   const s = doc.slides[index]!;
   const kind = resolveSlideKind(s, index, doc.slides.length);
@@ -960,6 +1182,9 @@ export function drawPresetSlide(
       break;
     case "seamless":
       drawSeamless(ctx, doc, index, bg);
+      break;
+    case "seamless-ribbon":
+      drawSeamlessRibbon(ctx, doc, index, bg);
       break;
     case "scrapbook":
       drawScrapbook(ctx, doc, index, bg);

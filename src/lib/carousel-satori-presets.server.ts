@@ -21,6 +21,7 @@ import {
   pad2,
   resolveContentVariant,
   splitAccentHeadline,
+  splitContrastFormula,
   splitTwoColumns,
 } from "./carousel-template-helpers";
 import type { CarouselAspect, SlideKind } from "./carousel-satori.server";
@@ -1667,6 +1668,461 @@ function renderSeamless(ctx: PresetRenderContext): VNode {
 }
 
 /* ============================================================================
+ * 6b. SEAMLESS-RIBBON - Сквозная нить (тёплый фон #D3C6C0, бордовый #5A2624, Onest, сквозная верёвка)
+ * ========================================================================== */
+const RIBBON_SEAM_RATIOS = [0.548, 0.548, 0.534, 0.548, 0.534, 0.548] as const;
+
+function ribbonSeamY(edgeIndex: number, height: number): number {
+  const ratio = RIBBON_SEAM_RATIOS[edgeIndex % RIBBON_SEAM_RATIOS.length] ?? 0.548;
+  return Math.round(height * ratio);
+}
+
+/** Рисует реалистичный витой бордово-красный шнур по заданному SVG-пути (тень + тёмная кромка + тело + диагональные витки). */
+function crimsonRopePaths(d: string): VNode[] {
+  return [
+    { type: "path", props: { d, fill: "none", stroke: "rgba(68,28,27,0.24)", strokeWidth: "28", strokeLinecap: "round", transform: "translate(0 12)" } },
+    { type: "path", props: { d, fill: "none", stroke: "#5A0203", strokeWidth: "26", strokeLinecap: "round" } },
+    { type: "path", props: { d, fill: "none", stroke: "#A4141B", strokeWidth: "20", strokeLinecap: "round" } },
+    { type: "path", props: { d, fill: "none", stroke: "#C9262D", strokeWidth: "12", strokeDasharray: "10 16", strokeLinecap: "round" } },
+    { type: "path", props: { d, fill: "none", stroke: "#E2565C", strokeWidth: "4", strokeDasharray: "6 20", strokeLinecap: "round" } },
+  ];
+}
+
+/** Сквозная бордовая лента с точным горизонтальным стыком на левой и правой границах слайда. */
+function seamlessRibbonRopeSvg(
+  mode: "cover" | "through" | "knot" | "bow",
+  index: number,
+  width: number,
+  height: number,
+): VNode {
+  const yIn = ribbonSeamY(index, height);
+  const yOut = ribbonSeamY(index + 1, height);
+  const children: VNode[] = [];
+
+  if (mode === "cover") {
+    const startX = 514;
+    const startY = yOut + 10;
+    // Двойная перевязка вдоль правого края фото-карточки и аккуратный узел
+    const wrapD = `M 62 ${startY + 12} Q 290 ${startY + 34} ${startX} ${startY}`;
+    children.push(...crimsonRopePaths(wrapD));
+    const d = `M ${startX} ${startY} C ${Math.round(width * 0.64)} ${startY}, ${Math.round(width * 0.78)} ${yOut}, ${width + 24} ${yOut}`;
+    children.push(...crimsonRopePaths(d));
+    children.push(
+      { type: "circle", props: { cx: String(startX), cy: String(startY + 8), r: "24", fill: "rgba(68,28,27,0.26)" } },
+      { type: "circle", props: { cx: String(startX), cy: String(startY), r: "22", fill: "#5A0203" } },
+      { type: "circle", props: { cx: String(startX), cy: String(startY), r: "17", fill: "#A4141B" } },
+      { type: "circle", props: { cx: String(startX - 4), cy: String(startY - 4), r: "6", fill: "#D93840", opacity: "0.7" } },
+    );
+  } else if (mode === "bow") {
+    const cx = Math.round(width * 0.5);
+    const cy = Math.round(Math.min(yIn - 36, height * 0.515));
+    // Входящая верёвка от левого края (точный стык yIn с горизонтальной касательной) к центру банта
+    const dIn = `M -24 ${yIn} C ${Math.round(width * 0.22)} ${yIn}, ${Math.round(width * 0.34)} ${cy}, ${cx} ${cy}`;
+    children.push(...crimsonRopePaths(dIn));
+    // Две струящиеся ленты-хвоста вниз от узла банта
+    const tailL = `M ${cx - 10} ${cy + 6} C ${cx - 46} ${cy + 62}, ${cx - 98} ${cy + 98}, ${cx - 122} ${cy + 144}`;
+    const tailR = `M ${cx + 10} ${cy + 6} C ${cx + 52} ${cy + 58}, ${cx + 96} ${cy + 96}, ${cx + 128} ${cy + 142}`;
+    children.push(...crimsonRopePaths(tailL));
+    children.push(...crimsonRopePaths(tailR));
+    // Две симметричные петли банта
+    const bowL = `M ${cx} ${cy} C ${cx - 64} ${cy - 108}, ${cx - 196} ${cy - 86}, ${cx - 168} ${cy + 4} C ${cx - 148} ${cy + 66}, ${cx - 48} ${cy + 34}, ${cx} ${cy}`;
+    const bowR = `M ${cx} ${cy} C ${cx + 64} ${cy - 108}, ${cx + 196} ${cy - 86}, ${cx + 168} ${cy + 4} C ${cx + 148} ${cy + 66}, ${cx + 48} ${cy + 34}, ${cx} ${cy}`;
+    children.push(...crimsonRopePaths(bowL));
+    children.push(...crimsonRopePaths(bowR));
+    // Центральный узел банта
+    children.push(
+      { type: "circle", props: { cx: String(cx), cy: String(cy + 8), r: "28", fill: "rgba(68,28,27,0.28)" } },
+      { type: "circle", props: { cx: String(cx), cy: String(cy), r: "26", fill: "#5A0203" } },
+      { type: "circle", props: { cx: String(cx), cy: String(cy), r: "21", fill: "#A4141B" } },
+      { type: "circle", props: { cx: String(cx - 5), cy: String(cy - 5), r: "8", fill: "#D93840", opacity: "0.7" } },
+    );
+  } else {
+    const d = `M -24 ${yIn} C ${Math.round(width * 0.32)} ${yIn}, ${Math.round(width * 0.68)} ${yOut}, ${width + 24} ${yOut}`;
+    children.push(...crimsonRopePaths(d));
+    if (mode === "knot") {
+      const kx = Math.round(width * 0.78);
+      const ky = Math.round(yIn * 0.22 + yOut * 0.78);
+      const knotD = `M ${kx - 52} ${ky - 4} C ${kx - 28} ${ky - 54}, ${kx + 28} ${ky - 54}, ${kx + 52} ${ky + 4} C ${kx + 28} ${ky + 54}, ${kx - 28} ${ky + 54}, ${kx - 52} ${ky - 4}`;
+      children.push(...crimsonRopePaths(knotD));
+      children.push(
+        { type: "circle", props: { cx: String(kx), cy: String(ky), r: "18", fill: "#5A0203" } },
+        { type: "circle", props: { cx: String(kx), cy: String(ky), r: "13", fill: "#A4141B" } },
+      );
+    }
+  }
+
+  return svgEl(`0 0 ${width} ${height}`, width, height, children, { position: "absolute", top: 0, left: 0 });
+}
+
+/** Перевязка шнуром поверх центральной фото-карточки (визуальный эффект обвязанного предмета). */
+function ribbonCardWrapSvg(cardLeft: number, cardTop: number, cardW: number, cardH: number, width: number, height: number): VNode {
+  const yMid = Math.round(cardTop + cardH * 0.73);
+  const x1 = cardLeft - 14;
+  const x2 = cardLeft + cardW + 14;
+  const d1 = `M ${x1} ${yMid - 10} Q ${Math.round((x1 + x2) / 2)} ${yMid + 14} ${x2} ${yMid - 14}`;
+  const d2 = `M ${x1} ${yMid + 16} Q ${Math.round((x1 + x2) / 2)} ${yMid + 38} ${x2} ${yMid + 10}`;
+  return svgEl(
+    `0 0 ${width} ${height}`,
+    width,
+    height,
+    [...crimsonRopePaths(d1), ...crimsonRopePaths(d2)],
+    { position: "absolute", top: 0, left: 0 },
+  );
+}
+
+/** Заголовок/подпись с поддержкой формулы «X, А НЕ Y» в шрифте Onest. */
+function contrastHeadlineNode(
+  raw: string,
+  opts: {
+    fontSize: number;
+    lineHeight: number;
+    align: "left" | "center" | "right";
+    weight?: number;
+    contrastColor?: string;
+    leadColor?: string;
+  },
+): VNode {
+  const text = raw.toUpperCase();
+  const parts = splitContrastFormula(text);
+  const justifyContent = opts.align === "right" ? "flex-end" : opts.align === "center" ? "center" : "flex-start";
+  const baseColor = opts.leadColor ?? "#5A2624";
+  const accentColor = opts.contrastColor ?? "#A4141B";
+
+  if (!parts) {
+    return h(
+      "div",
+      {
+        fontFamily: "Onest",
+        fontWeight: opts.weight ?? 400,
+        fontSize: opts.fontSize,
+        lineHeight: opts.lineHeight,
+        letterSpacing: "-0.015em",
+        color: baseColor,
+        textAlign: opts.align,
+      },
+      text,
+    );
+  }
+
+  const spaceRight = Math.round(opts.fontSize * 0.22);
+  const toSpans = (chunk: string, style: StyleMap): VNode[] =>
+    chunk
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((w) => h("span", { marginRight: spaceRight, ...style }, w));
+
+  return h(
+    "div",
+    {
+      display: "flex",
+      flexDirection: "row",
+      flexWrap: "wrap",
+      justifyContent,
+      alignItems: "baseline",
+      fontFamily: "Onest",
+      fontSize: opts.fontSize,
+      lineHeight: opts.lineHeight,
+      letterSpacing: "-0.015em",
+    },
+    ...toSpans(parts.lead + (parts.connector.startsWith(",") ? "," : ""), { fontWeight: opts.weight ?? 400, color: baseColor }),
+    ...toSpans(parts.connector.replace(/^,\s*/, ""), { fontWeight: 400, color: "#7B4A48" }),
+    ...toSpans(parts.contrast, { fontWeight: 600, color: accentColor }),
+  );
+}
+
+function renderSeamlessRibbon(ctx: PresetRenderContext): VNode {
+  const title = cleanText(ctx.slide.title, "СИСТЕМА, А НЕ ХАОС");
+  const sub = cleanText(ctx.slide.subtitle);
+  const label = cleanText(ctx.label, "СИСТЕМА КОНТЕНТА").toUpperCase();
+  const photo = resolveSlidePhoto(ctx);
+  const brandMark = cleanText(ctx.slide.username, "xReels.");
+  const studioBg = "radial-gradient(circle at 50% 48%, #D9CFCA 0%, #D3C6C0 66%, #CFC1BA 100%)";
+  const topBar = h(
+    "div",
+    {
+      position: "absolute",
+      top: 62,
+      left: 72,
+      right: 72,
+      display: "flex",
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      fontFamily: "Onest",
+    },
+    h("span", { fontSize: 25, fontWeight: 400, color: "#441C1B" }, brandMark),
+    h(
+      "span",
+      { fontSize: 20, fontWeight: 400, letterSpacing: "0.12em", color: "#7B4A48" },
+      ctx.kind === "cover" ? label : ctx.kind === "cta" ? "ФИНАЛ" : pad2(ctx.index + 1) + " / " + pad2(ctx.total),
+    ),
+  );
+
+  if (ctx.kind === "cover") {
+    const cardW = 456;
+    const cardH = Math.min(580, Math.round(ctx.height * 0.43));
+    const cardTop = Math.round(ctx.height * 0.44);
+    return rootFrame(
+      ctx,
+      "#D3C6C0",
+      insetBox(0, 0, 0, 0, { backgroundImage: studioBg }),
+      topBar,
+      // Заголовок обложки справа сверху, крупный лёгкий Onest
+      h(
+        "div",
+        {
+          position: "absolute",
+          top: 158,
+          left: 220,
+          right: 72,
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "flex-end",
+        },
+        contrastHeadlineNode(title, {
+          fontSize: titleSize(title, 86, 56),
+          lineHeight: 0.98,
+          align: "right",
+          weight: 300,
+          leadColor: "#5A2624",
+          contrastColor: "#A4141B",
+        }),
+      ),
+      // Студийная фото-карточка слева, от которой тянется бордовая нить вправо
+      photo
+        ? h(
+            "div",
+            {
+              position: "absolute",
+              left: 64,
+              top: cardTop,
+              width: cardW,
+              height: cardH,
+              borderRadius: 28,
+              backgroundColor: "#E8DFDA",
+              padding: 12,
+              boxShadow: "0 28px 54px rgba(68,28,27,0.18)",
+              display: "flex",
+            },
+            imgEl(photo, { width: "100%", height: "100%", objectFit: "cover", borderRadius: 20 }),
+          )
+        : null,
+      // Сквозная бордовая верёвка поверх правого края карточки -> уходит за правый край
+      seamlessRibbonRopeSvg("cover", ctx.index, ctx.width, ctx.height),
+      // Подзаголовок справа снизу под линией верёвки
+      h(
+        "div",
+        {
+          position: "absolute",
+          left: 556,
+          right: 72,
+          top: Math.round(ctx.height * 0.635),
+          bottom: 72,
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "space-between",
+          alignItems: "flex-end",
+          fontFamily: "Onest",
+        },
+        sub
+          ? h("div", { fontSize: 28, fontWeight: 400, lineHeight: 1.38, color: "#552728", textAlign: "right" }, sub)
+          : h("div", {}),
+        h("span", { fontSize: 20, fontWeight: 600, letterSpacing: "0.14em", color: "#7B4A48" }, "ЛИСТАЙ ->"),
+      ),
+    );
+  }
+
+  if (ctx.kind === "cta") {
+    const { keyword, instruction } = extractCtaKeyword(ctx.slide);
+    const kwFs = keyword.length <= 5 ? 136 : keyword.length <= 9 ? 98 : 74;
+    return rootFrame(
+      ctx,
+      "#D3C6C0",
+      insetBox(0, 0, 0, 0, { backgroundImage: studioBg }),
+      topBar,
+      h(
+        "div",
+        {
+          position: "absolute",
+          top: 166,
+          left: 72,
+          right: 72,
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+        },
+        contrastHeadlineNode(title, {
+          fontSize: titleSize(title, 66, 44),
+          lineHeight: 1.04,
+          align: "center",
+          weight: 400,
+          leadColor: "#5A2624",
+          contrastColor: "#A4141B",
+        }),
+        sub && sub.trim() !== instruction.trim()
+          ? h("div", { marginTop: 22, fontFamily: "Onest", fontSize: 27, lineHeight: 1.38, color: "#552728", textAlign: "center", maxWidth: 780 }, sub)
+          : null,
+      ),
+      // Верёвка заходит с левого стыка и завязывается в бант в центре
+      seamlessRibbonRopeSvg("bow", ctx.index, ctx.width, ctx.height),
+      // Бордовая карточка с кодовым словом OKI
+      h(
+        "div",
+        {
+          position: "absolute",
+          left: 72,
+          right: 72,
+          bottom: 72,
+          borderRadius: 32,
+          backgroundColor: "#5A2624",
+          paddingTop: 38,
+          paddingBottom: 38,
+          paddingLeft: 52,
+          paddingRight: 52,
+          boxShadow: "0 24px 48px rgba(68,28,27,0.22)",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          fontFamily: "Onest",
+        },
+        h("span", { fontSize: 21, fontWeight: 400, letterSpacing: "0.14em", color: "#E3D4CF" }, "НАПИШИ В КОММЕНТАРИЯХ"),
+        h("span", { marginTop: 10, fontSize: kwFs, fontWeight: 700, lineHeight: 0.98, letterSpacing: "0.03em", color: "#FFFFFF" }, keyword),
+        h("div", { marginTop: 16, fontSize: 26, fontWeight: 400, lineHeight: 1.36, color: "#EAE0DC", textAlign: "center", maxWidth: 760 }, instruction),
+      ),
+    );
+  }
+
+  const variant = resolveContentVariant(ctx.slide, ctx.index);
+  if (variant === 1) {
+    // Вариант 1: заголовок и тезисы сверху, сквозная верёвка с узлом посередине, широкое фото снизу
+    const bullets = extractSlideBullets(ctx.slide, 3);
+    const hasBullets = bullets.length >= 2;
+    const lowerTop = Math.round(ctx.height * 0.61);
+    const lowerH = Math.max(300, ctx.height - lowerTop - 72);
+    return rootFrame(
+      ctx,
+      "#D3C6C0",
+      insetBox(0, 0, 0, 0, { backgroundImage: studioBg }),
+      topBar,
+      h(
+        "div",
+        {
+          position: "absolute",
+          top: 152,
+          left: 72,
+          right: 72,
+          display: "flex",
+          flexDirection: "column",
+          fontFamily: "Onest",
+        },
+        contrastHeadlineNode(title, {
+          fontSize: titleSize(title, 56, 40),
+          lineHeight: 1.08,
+          align: "left",
+          weight: 400,
+          leadColor: "#5A2624",
+          contrastColor: "#A4141B",
+        }),
+        hasBullets
+          ? h(
+              "div",
+              { marginTop: 28, display: "flex", flexDirection: "column", gap: 16 },
+              ...bullets.map((b) =>
+                h(
+                  "div",
+                  { display: "flex", flexDirection: "row", alignItems: "flex-start", gap: 16 },
+                  h("div", { width: 12, height: 12, borderRadius: 6, backgroundColor: "#A4141B", marginTop: 14, flexShrink: 0 }),
+                  h("div", { fontSize: 28, fontWeight: 400, lineHeight: 1.35, color: "#552728", flex: 1 }, b),
+                ),
+              ),
+            )
+          : sub
+            ? h("div", { marginTop: 26, fontSize: 30, fontWeight: 400, lineHeight: 1.4, color: "#552728", maxWidth: 880 }, sub)
+            : null,
+      ),
+      seamlessRibbonRopeSvg("knot", ctx.index, ctx.width, ctx.height),
+      photo
+        ? h(
+            "div",
+            {
+              position: "absolute",
+              left: 72,
+              right: 72,
+              top: lowerTop,
+              height: lowerH,
+              borderRadius: 28,
+              backgroundColor: "#E8DFDA",
+              padding: 12,
+              boxShadow: "0 24px 44px rgba(68,28,27,0.16)",
+              display: "flex",
+            },
+            imgEl(photo, { width: "100%", height: "100%", objectFit: "cover", borderRadius: 20 }),
+          )
+        : null,
+    );
+  }
+
+  // Вариант 0: центральный студийный кадр, обвязанный сквозной бордовой верёвкой + подпись «X, А НЕ Y» снизу
+  const cardW = 620;
+  const cardH = Math.min(680, Math.round(ctx.height * 0.5));
+  const cardLeft = Math.round((ctx.width - cardW) / 2);
+  const cardTop = Math.round(ctx.height * 0.165);
+  return rootFrame(
+    ctx,
+    "#D3C6C0",
+    insetBox(0, 0, 0, 0, { backgroundImage: studioBg }),
+    topBar,
+    seamlessRibbonRopeSvg("through", ctx.index, ctx.width, ctx.height),
+    photo
+      ? h(
+          "div",
+          {
+            position: "absolute",
+            left: cardLeft,
+            top: cardTop,
+            width: cardW,
+            height: cardH,
+            borderRadius: 32,
+            backgroundColor: "#E8DFDA",
+            padding: 12,
+            boxShadow: "0 30px 58px rgba(68,28,27,0.18)",
+            display: "flex",
+          },
+          imgEl(photo, { width: "100%", height: "100%", objectFit: "cover", borderRadius: 22 }),
+        )
+      : null,
+    photo ? ribbonCardWrapSvg(cardLeft, cardTop, cardW, cardH, ctx.width, ctx.height) : null,
+    h(
+      "div",
+      {
+        position: "absolute",
+        top: cardTop + cardH + 54,
+        left: 72,
+        right: 72,
+        bottom: 64,
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "flex-start",
+        fontFamily: "Onest",
+      },
+      contrastHeadlineNode(title, {
+        fontSize: titleSize(title, 44, 32),
+        lineHeight: 1.18,
+        align: "center",
+        weight: 600,
+        leadColor: "#5A2624",
+        contrastColor: "#A4141B",
+      }),
+      sub
+        ? h("div", { marginTop: 18, fontSize: 25, fontWeight: 400, lineHeight: 1.38, color: "#6E4443", textAlign: "center", maxWidth: 820 }, sub)
+        : null,
+    ),
+  );
+}
+
+/* ============================================================================
  * 7. SCRAPBOOK - Скрапбук (полароиды, скотч, рукописные заголовки)
  * ========================================================================== */
 function renderScrapbook(ctx: PresetRenderContext): VNode {
@@ -2094,6 +2550,8 @@ export function buildPresetSlideTree(ctx: PresetRenderContext): VNode {
       return renderSwissPoster(ctx);
     case "seamless":
       return renderSeamless(ctx);
+    case "seamless-ribbon":
+      return renderSeamlessRibbon(ctx);
     case "scrapbook":
       return renderScrapbook(ctx);
     case "bento":
