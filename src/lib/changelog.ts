@@ -17,16 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "1.644",
+    version: "1.645",
     date: "2026-12-25",
     bullets: {
       ru: [
-        "Исправлено зацикливание OKI при первой настройке кабинета у новых пользователей: OKI больше не повторяет приветствие по кругу, а шаг за шагом доводит настройку до конца прямо в чате",
-        "Память, ниша и расписание автопилота в стартовом гайде OKI теперь сохраняются сразу и без сбоев, а пропуск или проверка шага ведут к следующему этапу без возврата в начало",
+        "В «Разборе аккаунта» можно переключаться между подключёнными профилями Instagram - разбор идёт по выбранному профилю",
+        "В «Разборе аккаунта» появилась кнопка «Отключить» с подтверждением: после отключения открывается оставшийся профиль",
+        "При загрузке готового ролика в медиаплан можно выбрать любой подключённый аккаунт Instagram и TikTok",
       ],
       en: [
-        "Fixed an OKI onboarding loop for new users: OKI no longer repeats the intro message and now completes cabinet and automation setup step by step right inside chat",
-        "Memory, niche, and autopilot schedule in OKI start guide now save reliably, and skipping or refreshing a step moves forward without resetting to step 1",
+        "Account analysis now lets you switch between connected Instagram profiles - the analysis runs for the selected profile",
+        "Account analysis has a Disconnect button with confirmation: after disconnecting, the remaining profile opens",
+        "When uploading a finished video to the media plan, you can choose any connected Instagram and TikTok account",
       ],
     },
   },
