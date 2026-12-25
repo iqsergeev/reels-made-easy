@@ -827,7 +827,7 @@ export function ProductionHubExpandedDrawer({
                   priority={idx < 4}
                 />
               ))
-            : CAROUSEL_STYLE_TEMPLATES.slice(0, 4).map((tpl) => (
+            : CAROUSEL_STYLE_TEMPLATES.map((tpl) => (
                 <HubCarouselTemplateCard
                   key={tpl.id}
                   template={tpl}

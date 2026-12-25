@@ -137,15 +137,17 @@ describe("carousel server PNG renderer", () => {
     expect(isSafeBackgroundUrl("https://10.0.0.1/internal.png")).toBe(false);
   }, 15_000);
 
-  it("renders all 6 minimalist photo carousel presets (cover, content, cta) to valid 1080x1350 PNGs", async () => {
-    expect(CAROUSEL_PRESETS).toHaveLength(6);
+  it("renders all 8 approved carousel templates (cover, alternating content, cta) to valid 1080x1350 PNGs", async () => {
+    expect(CAROUSEL_PRESETS).toHaveLength(8);
     expect(CAROUSEL_PRESET_IDS).toEqual([
       "editorial",
-      "clean-frame",
-      "dark-glass",
-      "split-story",
-      "polaroid",
-      "magazine",
+      "dark-cinema",
+      "iphone-notes",
+      "newspaper",
+      "swiss-poster",
+      "seamless",
+      "scrapbook",
+      "bento",
     ]);
 
     for (const preset of CAROUSEL_PRESETS) {
@@ -199,5 +201,5 @@ describe("carousel server PNG renderer", () => {
       expect(readPngDimensions(cta.png)).toEqual({ width: 1080, height: 1350 });
       expect(cta.png.byteLength).toBeGreaterThan(15_000);
     }
-  }, 60_000);
+  }, 90_000);
 });

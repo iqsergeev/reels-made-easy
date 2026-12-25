@@ -26,83 +26,107 @@ type HubCopy = {
   prompt: { ru: string; en: string };
 };
 
-/** Число слайдов совпадает со счётчиком на обложке превью. */
+/** 4 слайда превью на каждый шаблон: обложка, 2 разных внутренних слайда, финал с кодовым словом. */
 const HUB_COPY: Record<CarouselPresetId, HubCopy> = {
   editorial: {
-    titleEn: "Cinema frame",
+    titleEn: "Editorial spread",
     lead: {
-      ru: "Фото на весь экран, мягкий низ и крупный белый заголовок",
-      en: "Full-bleed photo, soft lower fade and a large white title",
+      ru: "Шапка издания, антиква с курсивом, фото + 2 колонки, цитата и финал с кодовым словом",
+      en: "Magazine masthead, serif + italic accent, photo + 2 columns, quote and keyword CTA",
     },
-    slidesCount: 5,
+    slidesCount: 4,
     prompt: {
-      ru: "Собери карусель в стиле «Кинокадр»: почему твои Reels досматривают только до 3-й секунды и какие 3 правки в первом кадре поднимают удержание",
-      en: "Create a Cinema frame carousel: why your Reels drop off by the 3rd second and 3 first-frame fixes that lift retention",
+      ru: "Собери карусель в стиле «Журнальный разворот»: почему тебя смотрят, но не запоминают, и как первые 2 секунды удерживают зрителя",
+      en: "Create an Editorial spread carousel: why people watch you but forget you, and how the first 2 seconds hold attention",
     },
   },
-  "clean-frame": {
-    titleEn: "White gallery",
+  "dark-cinema": {
+    titleEn: "Dark cinema",
     lead: {
-      ru: "Тёплый белый фон, фото в скруглённой рамке и спокойный текст снизу",
-      en: "Warm white canvas, photo in a rounded frame and calm type below",
+      ru: "Виньетка, красный акцент, таймкод, контактный лист из 3 кадров и красная плашка CTA",
+      en: "Vignette, red accent, timecode, 3-frame contact sheet and red CTA banner",
     },
-    slidesCount: 6,
+    slidesCount: 4,
     prompt: {
-      ru: "Собери карусель в стиле «Белая галерея»: контент-план на месяц за один утренний кофе - 4 рубрики, чтобы снимать без выгорания и стабильно получать заявки",
-      en: "Create a White gallery carousel: a monthly content plan in one morning coffee - 4 pillars so you can film without burnout and get steady leads",
+      ru: "Собери карусель в стиле «Тёмное кино»: почему твой рилс не цепляет и какие 3 кадра держат удержание до конца",
+      en: "Create a Dark cinema carousel: why your reel fails to hook and 3 frames that hold retention to the end",
     },
   },
-  "dark-glass": {
-    titleEn: "Dark glass",
+  "iphone-notes": {
+    titleEn: "Phone note",
     lead: {
-      ru: "Антрацит, живое фото и полупрозрачная плашка под текст",
-      en: "Charcoal, a live photo and a translucent plate for the copy",
+      ru: "Экран заметок телефона с жёлтым акцентом, чек-листом, выделением маркером и кодовым словом",
+      en: "Native phone notes UI with yellow accent, checklist, highlighter and keyword CTA",
     },
-    slidesCount: 5,
+    slidesCount: 4,
     prompt: {
-      ru: "Собери карусель в стиле «Тёмное стекло»: как дорогой визуал продаёт до того, как ты назвал цену, и как за 15 минут убрать лишний шум из ленты",
-      en: "Create a Dark glass carousel: how premium visuals sell before you name the price, and how to clear feed noise in 15 minutes",
+      ru: "Собери карусель в стиле «Заметка в телефоне»: чек-лист проверки рилса перед публикацией, чтобы не терять зрителя на 2-й секунде",
+      en: "Create a Phone note carousel: pre-publish checklist so you stop losing viewers at second 2",
     },
   },
-  "split-story": {
-    titleEn: "Two halves",
+  newspaper: {
+    titleEn: "Newspaper clipping",
     lead: {
-      ru: "Сверху чистое фото, снизу матовый фон и чёткий заголовок",
-      en: "Clean photo on top, matte field and a sharp title below",
+      ru: "Газетная шапка, колонки, ч/б фото, вырезка на скотче и финальное купонное объявление",
+      en: "Newspaper masthead, columns, B&W photo, taped clipping and final coupon ad",
     },
-    slidesCount: 5,
+    slidesCount: 4,
     prompt: {
-      ru: "Собери карусель в стиле «Две половины»: почему алгоритм любит не частоту, а ясную архитектуру блога - маршрут от первого ролика до подписки",
-      en: "Create a Two halves carousel: why the algorithm rewards a clear blog structure over posting frequency, from first reel to follow",
+      ru: "Собери карусель в стиле «Газетная вырезка»: мифы и факты о монтаже и почему однообразные слайды пролистывают",
+      en: "Create a Newspaper clipping carousel: myths and facts about editing and why repetitive slides get skipped",
     },
   },
-  polaroid: {
-    titleEn: "Airy card",
+  "swiss-poster": {
+    titleEn: "Swiss poster",
     lead: {
-      ru: "Широкие поля, фото-карточка по центру и короткий хук антиквой",
-      en: "Wide margins, a centered photo card and a short serif hook",
+      ru: "Сетка, гигантские номера 01-05, чередование светлых и красных слайдов, контрастный финал",
+      en: "Grid, giant numbers 01-05, alternating light and bold red slides, high-contrast finale",
     },
-    slidesCount: 5,
+    slidesCount: 4,
     prompt: {
-      ru: "Собери карусель в стиле «Карточка с воздухом»: почему тишина в кадре цепляет сильнее кричащего монтажа - 4 приёма чистого визуала",
-      en: "Create an Airy card carousel: why a quiet frame holds attention better than loud editing - 4 clean visual moves",
+      ru: "Собери карусель в стиле «Швейцарский плакат»: 5 ошибок в рилсах, которые ты повторяешь, с разбором «так не надо / так лучше»",
+      en: "Create a Swiss poster carousel: 5 reel mistakes you keep repeating with do/don't breakdown",
     },
   },
-  magazine: {
-    titleEn: "Cover 2026",
+  seamless: {
+    titleEn: "Seamless ribbon",
     lead: {
-      ru: "Полноэкранный портрет, тонкая шапка и крупный заголовок антиквой",
-      en: "Full-bleed portrait, a thin header and a large serif title",
+      ru: "Тёплая панорама со сквозной дорогой через стыки слайдов, фото-карточками и финалом",
+      en: "Warm panorama with a continuous road across slide seams, photo cards and CTA finish",
     },
-    slidesCount: 6,
+    slidesCount: 4,
     prompt: {
-      ru: "Собери карусель в стиле «Обложка 2026»: личный бренд, который хочется читать - как упаковать экспертность без шаблонов, пафоса и визуального шума",
-      en: "Create a Cover 2026 carousel: a personal brand people want to read - how to package expertise without templates, hype or visual noise",
+      ru: "Собери карусель в стиле «Бесшовная лента»: один путь из 4 шагов от идеи в заметках до готовой публикации",
+      en: "Create a Seamless ribbon carousel: one 4-step journey from a raw note to a published post",
+    },
+  },
+  scrapbook: {
+    titleEn: "Scrapbook",
+    lead: {
+      ru: "Полароиды под углом, скотч, стикеры, рукописные заголовки и финальная записка",
+      en: "Tilted polaroids, washi tape, stickers, handwritten headings and final note card",
+    },
+    slidesCount: 4,
+    prompt: {
+      ru: "Собери карусель в стиле «Скрапбук»: личный дневник рилсов - как снимать живые кадры без идеализации и выгорания",
+      en: "Create a Scrapbook carousel: personal reels diary - how to film authentic clips without perfectionism",
+    },
+  },
+  bento: {
+    titleEn: "Bento cards",
+    lead: {
+      ru: "Модульная бенто-сетка с иконками, блоком «До / После», чек-листом и финальной карточкой",
+      en: "Modular bento grid with icons, Before / After block, checklist and keyword finale card",
+    },
+    slidesCount: 4,
+    prompt: {
+      ru: "Собери карусель в стиле «Карточки-схемы»: как собрать карусель как схему - До/После, чек-лист и порядок сборки",
+      en: "Create a Bento cards carousel: how to structure a carousel like a system - Before/After, checklist and flow",
     },
   },
 };
 
-/** 6 фото-стилей генератора «Карусели» для витрины «Контент-завод». Без фиолетового и жёлтого. */
+/** 8 утверждённых шаблонов каруселей для витрины в «Новом чате» и редакторе каруселей. */
 export const CAROUSEL_STYLE_TEMPLATES: readonly CarouselStyleTemplate[] = CAROUSEL_PRESETS.map((preset) => {
   const copy = HUB_COPY[preset.id];
   return {
@@ -111,7 +135,7 @@ export const CAROUSEL_STYLE_TEMPLATES: readonly CarouselStyleTemplate[] = CAROUS
     title: { ru: preset.name, en: copy.titleEn },
     lead: copy.lead,
     badge: {
-      ru: "4:5 · " + copy.slidesCount + " слайдов",
+      ru: "4:5 · " + copy.slidesCount + " слайда",
       en: "4:5 · " + copy.slidesCount + " slides",
     },
     angle: preset.recommendedAngle,

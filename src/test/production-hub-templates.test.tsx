@@ -284,7 +284,7 @@ describe("Студия -> Контент-завод: экран «Что соз�
       doc: opts?.data?.doc,
     })) as typeof saveCarousel);
 
-    const tpl = CAROUSEL_STYLE_TEMPLATES.find((item) => item.preset === "dark-glass")!;
+    const tpl = CAROUSEL_STYLE_TEMPLATES.find((item) => item.preset === "dark-cinema")!;
     render(
       <LangProvider initialLang="ru" initialSource="saved">
         <ProductionEditor
@@ -313,7 +313,7 @@ describe("Студия -> Контент-завод: экран «Что соз�
     const saved = vi.mocked(saveCarousel).mock.calls[0]?.[0] as {
       data: { doc: { preset?: string; palette?: string; font?: string } };
     };
-    expect(saved.data.doc.preset).toBe("dark-glass");
+    expect(saved.data.doc.preset).toBe("dark-cinema");
     expect(saved.data.doc.palette).toBe(tpl.palette);
     expect(saved.data.doc.font).toBe(tpl.font);
     vi.useRealTimers();

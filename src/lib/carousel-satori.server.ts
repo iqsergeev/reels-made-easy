@@ -10,6 +10,7 @@ import type { AlignH, AlignV, CarouselDoc, CarouselPresetId, CarouselSlide, Font
 import { buildPresetSlideTree } from "./carousel-satori-presets.server";
 import { buildLayoutSlideTree, isStructuredLayout } from "./carousel-layout-render.server";
 import { sanitizeDashes } from "./hook-text";
+import { resolveSlideKind } from "./carousel-template-helpers";
 
 export type CarouselAspect = "4:5" | "1:1";
 export type SlideKind = "cover" | "content" | "cta";
@@ -133,7 +134,12 @@ export function loadCarouselFonts(): Font[] {
     { name: "Inter", data: load("Inter-ExtraBold.ttf"), weight: 800, style: "normal" },
     { name: "PT Serif", data: load("PTSerif-Regular.ttf"), weight: 400, style: "normal" },
     { name: "PT Serif", data: load("PTSerif-Bold.ttf"), weight: 700, style: "normal" },
+    { name: "PT Serif", data: load("PTSerif-Italic.ttf"), weight: 400, style: "italic" },
+    { name: "PT Serif", data: load("PTSerif-BoldItalic.ttf"), weight: 700, style: "italic" },
     { name: "Roboto Condensed", data: load("Narrow-Bold.ttf"), weight: 700, style: "normal" },
+    { name: "IBM Plex Mono", data: load("IBMPlexMono-Regular.ttf"), weight: 400, style: "normal" },
+    { name: "IBM Plex Mono", data: load("IBMPlexMono-Bold.ttf"), weight: 700, style: "normal" },
+    { name: "Bad Script", data: load("BadScript-Regular.ttf"), weight: 400, style: "normal" },
   ];
   return cachedFonts;
 }
@@ -813,21 +819,10 @@ export async function renderCarouselSlidePng(input: RenderSlideInput): Promise<R
   const aspect: CarouselAspect = input.aspect ?? "4:5";
   const { width, height } = getSlideDimensions(aspect);
   const resolvedBg = await resolveBackgroundDataUrl(input.backgroundUrl);
-  const slideKind = detectSlideKind(input.slide, input.index, input.total, input.slideKind);
-  const tree = isStructuredLayout(input.slide.layout)
-    ? buildLayoutSlideTree({
-        slide: input.slide,
-        index: input.index,
-        total: input.total,
-        label: input.label,
-        palette: input.palette,
-        font: input.font,
-        aspect,
-        width,
-        height,
-        resolvedBg,
-      })
-    : input.preset
+  const slideKind = input.preset
+    ? resolveSlideKind(input.slide, input.index, input.total, input.slideKind)
+    : detectSlideKind(input.slide, input.index, input.total, input.slideKind);
+  const tree = input.preset
     ? buildPresetSlideTree({
         preset: input.preset,
         slide: input.slide,
@@ -836,6 +831,19 @@ export async function renderCarouselSlidePng(input: RenderSlideInput): Promise<R
         label: input.label ?? "",
         aspect,
         kind: slideKind,
+        width,
+        height,
+        resolvedBg,
+      })
+    : isStructuredLayout(input.slide.layout)
+    ? buildLayoutSlideTree({
+        slide: input.slide,
+        index: input.index,
+        total: input.total,
+        label: input.label,
+        palette: input.palette,
+        font: input.font,
+        aspect,
         width,
         height,
         resolvedBg,

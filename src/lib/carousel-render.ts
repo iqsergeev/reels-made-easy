@@ -3,6 +3,7 @@
  */
 import { FONTS, PALETTES, slideFileName, type CarouselDoc, type CarouselSlide } from "./carousel";
 import { isStructuredLayout } from "./carousel-structure";
+import { drawPresetSlide } from "./carousel-canvas-presets";
 import { makePdf, makeZip } from "./carousel-export";
 
 export const SLIDE_W = 1080;
@@ -43,6 +44,10 @@ export type SlideBg = CanvasImageSource & { width: number; height: number };
 export function drawSlide(ctx: CanvasRenderingContext2D, doc: CarouselDoc, index: number, bg?: SlideBg | null): void {
   const s = doc.slides[index];
   if (!s) return;
+  if (doc.preset) {
+    drawPresetSlide(ctx, doc.preset, doc, index, bg);
+    return;
+  }
   if (isStructuredLayout(s.layout)) {
     drawStructuredSlide(ctx, doc, index, bg);
     return;
@@ -358,7 +363,35 @@ function drawStructuredSlide(ctx: CanvasRenderingContext2D, doc: CarouselDoc, in
 let fontsReady: Promise<unknown> | null = null;
 export function ensureSlideFonts(): Promise<unknown> {
   if (typeof document === "undefined" || !document.fonts) return Promise.resolve();
-  fontsReady ??= Promise.all([document.fonts.load('800 80px "Inter"', "Аа"), document.fonts.load('500 40px "Inter"', "Аа")]).catch(() => undefined);
+  if (!fontsReady) {
+    const defs: Array<[string, string, FontFaceDescriptors]> = [
+      ["PT Serif", "/fonts/carousel/PTSerif-Regular.ttf", { weight: "400", style: "normal" }],
+      ["PT Serif", "/fonts/carousel/PTSerif-Bold.ttf", { weight: "700", style: "normal" }],
+      ["PT Serif", "/fonts/carousel/PTSerif-Italic.ttf", { weight: "400", style: "italic" }],
+      ["PT Serif", "/fonts/carousel/PTSerif-BoldItalic.ttf", { weight: "700", style: "italic" }],
+      ["Roboto Condensed", "/fonts/carousel/Narrow-Bold.ttf", { weight: "700", style: "normal" }],
+      ["IBM Plex Mono", "/fonts/carousel/IBMPlexMono-Regular.ttf", { weight: "400", style: "normal" }],
+      ["IBM Plex Mono", "/fonts/carousel/IBMPlexMono-Bold.ttf", { weight: "700", style: "normal" }],
+      ["Bad Script", "/fonts/carousel/BadScript-Regular.ttf", { weight: "400", style: "normal" }],
+    ];
+    const register =
+      typeof FontFace !== "undefined"
+        ? defs.map(async ([family, url, desc]) => {
+            try {
+              const ff = new FontFace(family, `url(${url})`, desc);
+              const loaded = await ff.load();
+              document.fonts.add(loaded);
+            } catch {
+              // ignore font load errors in jsdom/offline
+            }
+          })
+        : [];
+    fontsReady = Promise.all([
+      ...register,
+      document.fonts.load('800 80px "Inter"', "Аа"),
+      document.fonts.load('500 40px "Inter"', "Аа"),
+    ]).catch(() => undefined);
+  }
   return fontsReady;
 }
 

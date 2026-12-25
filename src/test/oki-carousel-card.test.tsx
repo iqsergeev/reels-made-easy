@@ -79,7 +79,7 @@ describe("OkiCarouselCard", () => {
     expect(postBtn.className).toContain("bg-foreground");
 
     // Выбираем стиль и запускаем генерацию
-    fireEvent.click(screen.getByTestId("oki-carousel-style-dark-glass"));
+    fireEvent.click(screen.getByTestId("oki-carousel-style-dark-cinema"));
     fireEvent.click(screen.getByTestId("oki-carousel-submit"));
 
     await waitFor(() => {
@@ -88,7 +88,7 @@ describe("OkiCarouselCard", () => {
     const callArg = mocks.createCarouselFromChat.mock.calls[0]![0] as { data: { aspect: string; tool: string; doc: { preset: string } } };
     expect(callArg.data.aspect).toBe("4:5");
     expect(callArg.data.tool).toBe("designer");
-    expect(callArg.data.doc.preset).toBe("dark-glass");
+    expect(callArg.data.doc.preset).toBe("dark-cinema");
 
     await waitFor(() => {
       expect(screen.getByTestId("oki-carousel-result")).toBeTruthy();

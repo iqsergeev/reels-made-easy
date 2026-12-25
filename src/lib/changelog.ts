@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.657",
+    date: "2026-12-26",
+    bullets: {
+      ru: [
+        "8 новых шаблонов каруселей 4:5: Журнальный разворот, Тёмное кино, Заметка в телефоне, Газетная вырезка, Швейцарский плакат, Бесшовная лента, Скрапбук и Карточки-схемы",
+        "При нажатии на шаблон вся карусель подстраивается автоматически: обложка, чередование внутренних слайдов с акцентами и списками и финал с крупным кодовым словом",
+        "Все 8 шаблонов доступны в «Новом чате», в редакторе каруселей и при открытии готовой карусели в «Моём контенте»",
+      ],
+      en: [
+        "8 new 4:5 carousel templates: Editorial spread, Dark cinema, Phone note, Newspaper clipping, Swiss poster, Seamless ribbon, Scrapbook and Bento cards",
+        "Clicking any template adapts the entire carousel automatically: cover, alternating inner slide layouts with accents and checklists, and a bold keyword finale",
+        "All 8 templates are available in New chat, in the carousel editor, and when opening a saved carousel in My content",
+      ],
+    },
+  },
+  {
     version: "1.656",
     date: "2026-12-26",
     bullets: {
