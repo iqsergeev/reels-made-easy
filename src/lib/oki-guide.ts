@@ -199,6 +199,31 @@ export function nextGuideStep(steps: GuideStepsMap): GuideStep | null {
 }
 
 /**
+ * Следующий незавершённый шаг строго после текущего (без отката назад на шаг 1 при пропуске/переходе).
+ * Если впереди pending-шагов нет, ищем оставшиеся pending с начала, затем skipped (кроме самого afterStep, если есть другие).
+ */
+export function nextGuideStepAfter(steps: GuideStepsMap, afterStep: GuideStep): GuideStep | null {
+  const idx = GUIDE_STEPS.indexOf(afterStep);
+  for (let i = idx + 1; i < GUIDE_STEPS.length; i += 1) {
+    const s = GUIDE_STEPS[i]!;
+    if (steps[s] === "pending") return s;
+  }
+  for (let i = 0; i < idx; i += 1) {
+    const s = GUIDE_STEPS[i]!;
+    if (steps[s] === "pending") return s;
+  }
+  for (let i = idx + 1; i < GUIDE_STEPS.length; i += 1) {
+    const s = GUIDE_STEPS[i]!;
+    if (steps[s] === "skipped") return s;
+  }
+  for (let i = 0; i < idx; i += 1) {
+    const s = GUIDE_STEPS[i]!;
+    if (steps[s] === "skipped") return s;
+  }
+  return steps[afterStep] === "done" ? null : afterStep;
+}
+
+/**
  * Автозапуск гайда для нового пользователя при первом входе:
  * - гайд ещё не открывался автоматически (autoOpened = false);
  * - кабинет пустой (ни один из 6 шагов ещё не выполнен);

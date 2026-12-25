@@ -209,6 +209,7 @@ export function OkiStartGuide({
   const [error, setError] = useState<string | null>(null);
   const [stepsCollapsed, setStepsCollapsed] = useState(false);
   const feedEndRef = useRef<HTMLDivElement>(null);
+  const startedRef = useRef(false);
 
   const applyResult = useCallback(
     (res: GuideViewResult) => {
@@ -242,7 +243,15 @@ export function OkiStartGuide({
   );
 
   useEffect(() => {
+    if (initialView && (!view || (view.session.messages.length === 0 && initialView.session.messages.length > 0))) {
+      setView(initialView);
+    }
+  }, [initialView, view]);
+
+  useEffect(() => {
+    if (startedRef.current) return;
     if (!view || view.session.messages.length === 0) {
+      startedRef.current = true;
       void runOp({ op: "start" });
     }
   }, [view, runOp]);

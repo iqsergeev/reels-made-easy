@@ -2993,15 +2993,18 @@ function CabinetPage() {
           setGuideView(res);
           setShowStartGuideBtn(res.showButton);
           if (res.shouldAutoOpen && screen === "chat") {
-            setStartGuideOpen(true);
             void okiGuideAct({ data: { op: "mark_auto_opened" } })
               .then((r) => {
-                if (alive && r.ok) {
+                if (!alive) return;
+                if (r.ok) {
                   setGuideView(r);
                   setShowStartGuideBtn(r.showButton);
                 }
+                setStartGuideOpen(true);
               })
-              .catch(() => undefined);
+              .catch(() => {
+                if (alive) setStartGuideOpen(true);
+              });
           }
         }),
       )
