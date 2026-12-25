@@ -640,7 +640,7 @@ export const MCP_TOOLS: Tool[] = [
       if (!res.ok) return fail(mcpGenerationError(res, mcpModelName(req.model)));
       const balance = "creditsBalance" in res ? res.creditsBalance : undefined;
       const { contentCost } = await import("./content-models");
-      const charged = "stub" in res && res.stub ? 0 : contentCost(req.model, req.params);
+      const charged = "stub" in res && res.stub ? 0 : contentCost(req.model, { ...req.params, aspect: req.aspect });
       return ok({
         id: res.item.id,
         ids: res.items.map((it) => it.id),
