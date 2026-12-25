@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.661",
+    date: "2026-12-26",
+    bullets: {
+      ru: [
+        "Добавлены ещё 8 шаблонов каруселей 4:5 (всего 17): Ретро-окно, Вырезной коллаж, Кибер-HUD, Комикс, Доска расследований, Билет и штампы, Переписка и Карточка героя",
+        "Каждый шаблон автоматически перестраивает твою карусель целиком: обложку, чередующиеся внутренние слайды, списки, блоки До/После и финал с кодовым словом",
+        "Все 17 шаблонов доступны в «Новом чате», редакторе каруселей, «Моём контенте» и при автопубликации через «Медиаплан»",
+      ],
+      en: [
+        "8 more 4:5 carousel templates (17 total): Retro window, Cutout collage, Cyber HUD, Comic book, Investigation board, Boarding pass, Messenger chat and Hero card",
+        "Every template adapts your entire carousel automatically: cover, alternating inner slides, checklists, Before/After layouts and a bold keyword finale",
+        "All 17 templates work in New chat, the carousel editor, My content, and scheduled Mediaplan publishing",
+      ],
+    },
+  },
+  {
     version: "1.660",
     date: "2026-12-26",
     bullets: {

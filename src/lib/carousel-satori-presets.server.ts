@@ -25,6 +25,8 @@ import {
   splitTwoColumns,
 } from "./carousel-template-helpers";
 import type { CarouselAspect, SlideKind } from "./carousel-satori.server";
+import { renderComic, renderCutoutCollage, renderCyberHud, renderRetroOs } from "./carousel-satori-presets-batch2a.server";
+import { renderBoardingPass, renderInvestigationBoard, renderMessenger, renderRpgHero } from "./carousel-satori-presets-batch2b.server";
 
 export type VNode = {
   type: string;
@@ -2556,5 +2558,21 @@ export function buildPresetSlideTree(ctx: PresetRenderContext): VNode {
       return renderScrapbook(ctx);
     case "bento":
       return renderBento(ctx);
+    case "retro-os":
+      return renderRetroOs(ctx);
+    case "cutout-collage":
+      return renderCutoutCollage(ctx);
+    case "cyber-hud":
+      return renderCyberHud(ctx);
+    case "comic":
+      return renderComic(ctx);
+    case "investigation-board":
+      return renderInvestigationBoard(ctx);
+    case "boarding-pass":
+      return renderBoardingPass(ctx);
+    case "messenger":
+      return renderMessenger(ctx);
+    case "rpg-hero":
+      return renderRpgHero(ctx);
   }
 }

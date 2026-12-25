@@ -68,7 +68,7 @@ describe("carousel-template-helpers (auto-adaptation for all 8 templates)", () =
   });
 
   it("exposes all 8 approved templates with distinct photo pools and zero third-party mentions", () => {
-    expect(CAROUSEL_PRESETS).toHaveLength(9);
+    expect(CAROUSEL_PRESETS).toHaveLength(17);
     for (const p of CAROUSEL_PRESETS) {
       expect(p.photoPool.length).toBeGreaterThanOrEqual(4);
       const blob = JSON.stringify(p);
