@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.656",
+    date: "2026-12-26",
+    bullets: {
+      ru: [
+        "MCP-команда «Мой контент» отдаёт все твои видео, изображения и карусели, со счётчиками, фильтром по типу и страницами",
+        "При включённых «Действиях» через MCP доступен полный список команд, включая генерацию картинок и видео и постановку карусели в медиаплан",
+        "Ответы MCP-сервера больше не кэшируются, поэтому подключённый ассистент видит актуальный список команд",
+      ],
+      en: [
+        "The MCP My content command returns all your videos, images and carousels, with counts, a type filter and pages",
+        "With Actions turned on, MCP exposes the full list of commands, including image and video generation and scheduling a carousel",
+        "MCP server responses are no longer cached, so a connected assistant sees the current list of commands",
+      ],
+    },
+  },
+  {
     version: "1.655",
     date: "2026-12-26",
     bullets: {
