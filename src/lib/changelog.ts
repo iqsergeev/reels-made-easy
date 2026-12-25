@@ -33,6 +33,20 @@ export const CHANGELOG: ChangelogEntry[] = [
     },
   },
   {
+    version: "1.644",
+    date: "2026-12-25",
+    bullets: {
+      ru: [
+        "Исправлено зацикливание OKI при первой настройке кабинета у новых пользователей: OKI больше не повторяет приветствие по кругу, а шаг за шагом доводит настройку до конца прямо в чате",
+        "Память, ниша и расписание автопилота в стартовом гайде OKI теперь сохраняются сразу и без сбоев, а пропуск или проверка шага ведут к следующему этапу без возврата в начало",
+      ],
+      en: [
+        "Fixed an OKI onboarding loop for new users: OKI no longer repeats the intro message and now completes cabinet and automation setup step by step right inside chat",
+        "Memory, niche, and autopilot schedule in OKI start guide now save reliably, and skipping or refreshing a step moves forward without resetting to step 1",
+      ],
+    },
+  },
+  {
     version: "1.643",
     date: "2026-12-25",
     bullets: {
