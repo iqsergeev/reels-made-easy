@@ -20,7 +20,7 @@ function wrap(node: React.ReactNode, lang: "ru" | "en" = "ru") {
 }
 
 const fresh: ReferralSummary = {
-  code: "abcd1234", invited: 0, paid: 0, hold: 0, available: 0, review: 0, currency: "RUB", clicks: 0, earned: 0, percent: 20,
+  code: "abcd1234", invited: 0, paid: 0, hold: 0, available: 0, review: 0, currency: "RUB", clicks: 0, earned: 0, percent: 20, rewardRecurring: false,
 };
 
 afterEach(cleanup);
@@ -57,7 +57,7 @@ describe("«Пригласи друга»", () => {
     wrap(
       <ReferralScreenView
         summary={{ ...fresh, clicks: 5, invited: 2, paid: 1, hold: 318, earned: 318 }}
-        history={[{ at: "2026-11-20T10:00:00Z", amount: 318, payment: 1590, friend: "iq***@gmail.com", status: "hold", holdUntil: "2026-12-04T10:00:00Z" }]}
+        history={[{ at: "2026-11-20T10:00:00Z", amount: 318, payment: 1590, friend: "iq***@gmail.com", status: "hold", holdUntil: "2026-12-04T10:00:00Z", recurring: false }]}
         origin="https://xreels.fun"
         canShare
       />,
@@ -136,5 +136,48 @@ describe("«Пригласи друга»", () => {
     expect(btn).toHaveAttribute("aria-current", "page");
     fireEvent.click(btn);
     expect(onClick).toHaveBeenCalledOnce();
+  });
+});
+
+describe("«Пригласи друга»: условия с продлениями и подпись продления", () => {
+  const ambassador: ReferralSummary = { ...fresh, percent: 30, rewardRecurring: true };
+  const rows = [
+    { at: "2026-12-20T10:00:00Z", amount: 300, payment: 1000, friend: "aa***@mail.ru", status: "hold" as const, holdUntil: "2027-01-03T10:00:00Z", recurring: false },
+    { at: "2026-12-21T10:00:00Z", amount: 300, payment: 1000, friend: "bb***@mail.ru", status: "hold" as const, holdUntil: "2027-01-04T10:00:00Z", recurring: true },
+  ];
+
+  it("rewardRecurring=false: прежний текст условий", () => {
+    wrap(<ReferralScreenView summary={fresh} history={[]} origin="https://xreels.one" />);
+    expect(screen.getByText(/Когда друг впервые оплачивает подписку, тебе начисляется 20% от суммы\. Начисление одно на каждого друга, с продлений его нет\./)).toBeInTheDocument();
+    expect(screen.getByText(/Он впервые оплачивает подписку - тебе 20% от этой оплаты\. Продления не начисляются\./)).toBeInTheDocument();
+    expect(screen.queryByText(/с каждого продления/)).toBeNull();
+  });
+
+  it("rewardRecurring=true: текст условий с продлениями (ru)", () => {
+    wrap(<ReferralScreenView summary={ambassador} history={[]} origin="https://xreels.one" />);
+    expect(screen.getByText("Делись своей ссылкой. Когда друг оплачивает подписку и при каждом её продлении, тебе начисляется 30% от суммы.")).toBeInTheDocument();
+    expect(screen.getByText("Он оплачивает подписку - тебе 30% с первой оплаты и с каждого продления.")).toBeInTheDocument();
+    expect(screen.queryByText(/Продления не начисляются/)).toBeNull();
+    expect(screen.queryByText(/с продлений его нет/)).toBeNull();
+  });
+
+  it("rewardRecurring=true: текст условий с продлениями (en)", () => {
+    wrap(<ReferralScreenView summary={ambassador} history={[]} origin="https://xreels.one" />, "en");
+    expect(screen.getByText("Share your link. When a friend pays for a subscription and on every renewal, you get 30% of the amount.")).toBeInTheDocument();
+    expect(screen.getByText("They pay for a subscription - you get 30% of the first payment and of every renewal.")).toBeInTheDocument();
+  });
+
+  it("в истории продление подписано «Продление подписки», первая оплата - как раньше", () => {
+    wrap(<ReferralScreenView summary={ambassador} history={rows} origin="https://xreels.one" />);
+    const items = within(screen.getByTestId("referral-history")).getAllByRole("listitem");
+    expect(items[1]).toHaveTextContent("Продление подписки");
+    expect(items[1]).not.toHaveTextContent("Первая оплата");
+    expect(items[0]).toHaveTextContent("Первая оплата");
+  });
+
+  it("history renewal label in English", () => {
+    wrap(<ReferralScreenView summary={ambassador} history={rows} origin="https://xreels.one" />, "en");
+    expect(screen.getByText(/Subscription renewal/)).toBeInTheDocument();
+    expect(screen.getByText(/First payment/)).toBeInTheDocument();
   });
 });

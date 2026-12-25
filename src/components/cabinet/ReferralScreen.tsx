@@ -81,6 +81,7 @@ export function ReferralScreenView({ summary, history, origin, loading, canShare
   const [copied, setCopied] = useState<"ok" | "fail" | null>(null);
   const link = summary ? referralLink(origin, summary.code) : "";
   const percent = summary?.percent ?? 20;
+  const recurring = summary?.rewardRecurring === true;
 
   const copy = async () => {
     try {
@@ -140,7 +141,7 @@ export function ReferralScreenView({ summary, history, origin, loading, canShare
         <p className="mt-5 text-[15px] text-muted-foreground" data-testid="referral-unavailable">{r.unavailable}</p>
       ) : (
         <>
-          <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">{r.lead(percent)}</p>
+          <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">{recurring ? r.leadRecurring(percent) : r.lead(percent)}</p>
 
           <section className={cn("mt-5", card)} aria-label={r.linkLabel}>
             <label htmlFor="referral-link" className="text-[13px] font-medium text-muted-foreground">
@@ -179,7 +180,7 @@ export function ReferralScreenView({ summary, history, origin, loading, canShare
           <section className={cn("mt-4", card)} aria-label={r.howTitle}>
             <h2 className="text-[15px] font-semibold">{r.howTitle}</h2>
             <ol className="mt-3 flex flex-col gap-2 text-[14px] text-muted-foreground">
-              {r.how(percent).map((line, i) => (
+              {(recurring ? r.howRecurring(percent) : r.how(percent)).map((line, i) => (
                 <li key={line} className="flex gap-3">
                   <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-secondary text-[12px] font-bold text-foreground">
                     {i + 1}
@@ -228,7 +229,7 @@ export function ReferralScreenView({ summary, history, origin, loading, canShare
                     <div className="min-w-0">
                       <p className="truncate text-[14px] font-medium">{h.friend}</p>
                       <p className="text-[12px] text-muted-foreground">
-                        {formatDate(h.at, lang)} · {r.firstPayment}
+                        {formatDate(h.at, lang)} · {h.recurring ? r.renewal : r.firstPayment}
                         {h.payment > 0 ? ` ${formatRub(h.payment)}` : ""}
                       </p>
                       <p className="text-[12px] text-muted-foreground" data-status={h.status} data-testid="referral-status">

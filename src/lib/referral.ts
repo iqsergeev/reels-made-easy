@@ -138,6 +138,8 @@ export type ReferralSummary = {
   currency: string;
   /** Процент с первой оплаты друга. */
   percent: number;
+  /** Начисляется и с каждого продления подписки друга (персональная настройка). */
+  rewardRecurring: boolean;
 };
 
 function num(v: unknown): number {
@@ -162,6 +164,7 @@ export function parseReferralSummary(rows: unknown): ReferralSummary | null {
     earned: num(row["earned"]),
     currency: "RUB",
     percent: row["reward_percent"] == null ? REFERRAL_REWARD_PERCENT : num(row["reward_percent"]),
+    rewardRecurring: row["reward_recurring"] === true,
   };
 }
 
@@ -178,6 +181,8 @@ export type ReferralHistoryItem = {
   status: ReferralStatus;
   /** Когда закончится удержание. */
   holdUntil: string | null;
+  /** Начисление с продления подписки, а не с первой оплаты. */
+  recurring: boolean;
 };
 
 /** Почта друга для списка начислений: первые две буквы и домен. */
@@ -209,6 +214,7 @@ export function parseReferralHistory(rows: unknown): ReferralHistoryItem[] {
       friend,
       status,
       holdUntil: typeof row["hold_until"] === "string" ? row["hold_until"] : null,
+      recurring: row["is_recurring"] === true,
     });
   }
   return out.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
