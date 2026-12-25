@@ -59,14 +59,14 @@ describe("referral helpers", () => {
         { code: "abcd1234", clicks: 7, invited: 3, paid: 1, hold: "318.00", available: 0, review: 0, earned: "318.00", reversed: 0, reward_percent: 20 },
       ]),
     ).toEqual({
-      code: "abcd1234", clicks: 7, invited: 3, paid: 1, hold: 318, available: 0, review: 0, earned: 318, currency: "RUB", percent: 20,
+      code: "abcd1234", clicks: 7, invited: 3, paid: 1, hold: 318, available: 0, review: 0, earned: 318, currency: "RUB", percent: 20, rewardRecurring: false,
     });
     expect(
       parseReferralHistory([
         { created_at: "2026-12-11T10:00:00Z", amount: 318, payment_amount: 1590, currency: "RUB", status: "hold", hold_until: "2026-12-25T10:00:00Z", friend: "fr***@yandex.ru" },
       ]),
     ).toEqual([
-      { at: "2026-12-11T10:00:00Z", amount: 318, payment: 1590, friend: "fr***@yandex.ru", status: "hold", holdUntil: "2026-12-25T10:00:00Z" },
+      { at: "2026-12-11T10:00:00Z", amount: 318, payment: 1590, friend: "fr***@yandex.ru", status: "hold", holdUntil: "2026-12-25T10:00:00Z", recurring: false },
     ]);
     expect(formatRub(318)).toBe("318 ₽");
   });
@@ -210,5 +210,17 @@ describe("lava webhook referral accrual", () => {
     expect(paidCurrency("rub")).toBe("RUB");
     expect(paidCurrency(undefined)).toBe("RUB");
     expect(paidCurrency("EUR")).toBe("EUR");
+  });
+});
+
+describe("персональные продления в сводке и истории", () => {
+  it("читает reward_recurring и is_recurring", () => {
+    expect(parseReferralSummary([{ code: "abcd1234", reward_percent: 30, reward_recurring: true }])?.rewardRecurring).toBe(true);
+    expect(parseReferralSummary([{ code: "abcd1234", reward_percent: 20 }])?.rewardRecurring).toBe(false);
+    const h = parseReferralHistory([
+      { created_at: "2026-12-21T10:00:00Z", amount: 300, payment_amount: 1000, status: "hold", friend: "bb***@mail.ru", is_recurring: true },
+      { created_at: "2026-12-20T10:00:00Z", amount: 300, payment_amount: 1000, status: "hold", friend: "aa***@mail.ru", is_recurring: false },
+    ]);
+    expect(h.map((x) => x.recurring)).toEqual([true, false]);
   });
 });

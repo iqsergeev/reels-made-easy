@@ -449,6 +449,8 @@ export const en: CabinetDict = {
     title: "Invite a friend",
     lead: (p) =>
       `Share your link. When a friend pays for a subscription for the first time, you get ${p}% of the amount. One reward per friend, renewals don't count.`,
+    leadRecurring: (p) =>
+      `Share your link. When a friend pays for a subscription and on every renewal, you get ${p}% of the amount.`,
     linkLabel: "Your link",
     copy: "Copy",
     copied: "Copied",
@@ -461,6 +463,12 @@ export const en: CabinetDict = {
     how: (p) => [
       "Your friend opens your link and signs up. The link is remembered for 30 days.",
       `They pay for a subscription for the first time - you get ${p}% of that payment. Renewals don't count.`,
+      "For 14 days the reward is on hold: if the payment is refunded, it's cancelled. Then it becomes available.",
+      "Self-referrals, second accounts and fake sign-ups don't count; suspicious ones go to review.",
+    ],
+    howRecurring: (p) => [
+      "Your friend opens your link and signs up. The link is remembered for 30 days.",
+      `They pay for a subscription - you get ${p}% of the first payment and of every renewal.`,
       "For 14 days the reward is on hold: if the payment is refunded, it's cancelled. Then it becomes available.",
       "Self-referrals, second accounts and fake sign-ups don't count; suspicious ones go to review.",
     ],
@@ -482,6 +490,7 @@ export const en: CabinetDict = {
       reversed: "Cancelled",
     },
     firstPayment: "First payment",
+    renewal: "Subscription renewal",
     loading: "Loading…",
     unavailable: "This section isn't available yet. Try reloading a bit later.",
     payoutNote:
