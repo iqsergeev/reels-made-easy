@@ -26,7 +26,8 @@ const COPY = {
     access: "Доступ по разделам",
     read: "Чтение",
     write: "Запись",
-    writeNote: "Право записи сработает, только если у ключа включён переключатель «Действия» в списке ключей. У нового ключа он выключен.",
+    writeNote: "Аккаунт подключается с полными правами. При необходимости отдельные действия можно отключить в настройках ключа.",
+    fullAccess: "Полные права",
     expiry: "Срок действия",
     never: "Без срока",
     days: (d: number) => (d === 365 ? "1 год" : `${d} дней`),
@@ -43,7 +44,8 @@ const COPY = {
     access: "Access by section",
     read: "Read",
     write: "Write",
-    writeNote: "Write access works only if the Actions switch for the key is on in the key list. New keys start with it off.",
+    writeNote: "The account connects with full access. If needed, you can turn off individual actions in the key settings.",
+    fullAccess: "Full access",
     expiry: "Expires",
     never: "Never",
     days: (d: number) => (d === 365 ? "1 year" : `${d} days`),
@@ -154,7 +156,7 @@ export function McpKeyDialog({
                 className="text-[12.5px] font-medium text-foreground underline decoration-foreground/30 underline-offset-4"
                 onClick={() => setScopes(defaultScopes())}
               >
-                {c.allRead}
+                {c.fullAccess}
               </button>
             </div>
             <ul className="min-w-0 divide-y divide-border rounded-xl border border-border" data-testid="api-key-scopes">
@@ -168,7 +170,7 @@ export function McpKeyDialog({
                 </li>
               ))}
             </ul>
-            <p className="mt-2 text-[12.5px] leading-snug text-muted-foreground">{c.writeNote}</p>
+            <p className="mt-2 text-[12.5px] leading-snug text-muted-foreground" data-testid="api-key-full-access-note">{c.writeNote}</p>
           </div>
 
           <div className="min-w-0">

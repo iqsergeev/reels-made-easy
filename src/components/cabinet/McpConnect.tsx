@@ -176,8 +176,10 @@ const COPY = {
     keysLead:
       "Ключ даёт ассистенту доступ к разделам кабинета, которые ты выбрал. Не публикуй его; если ключ утёк - отзови его.",
     transport: "Транспорт: Streamable HTTP. Заголовок: Authorization: Bearer ТВОЙ_КЛЮЧ.",
+    fullAccessNote:
+      "Аккаунт подключается с полными правами. При необходимости отдельные действия можно отключить в настройках ключа.",
     writeOff:
-      "У каждого ключа есть переключатель «Действия»: он разрешает сборку и хуки. Действие проходит, только если у ключа включены действия и есть право записи на нужный раздел. У ключа, созданного здесь, действия выключены. При подключении через вход в ИИ-клиенте действия и запись в «Производство и сценарии» включены сразу.",
+      "Аккаунт подключается с полными правами. При необходимости отдельные действия можно отключить в настройках ключа. У каждого ключа есть переключатель «Действия»: действие проходит, только если у ключа включены действия и есть право записи на нужный раздел.",
     access: "Доступ",
     expires: "Действует до",
     noExpiry: "без срока",
@@ -326,8 +328,10 @@ const COPY = {
     keysLead:
       "A key gives the assistant access to the sections you choose. Do not share it; if a key leaks, revoke it.",
     transport: "Transport: Streamable HTTP. Header: Authorization: Bearer YOUR_KEY.",
+    fullAccessNote:
+      "The account connects with full access. If needed, you can turn off individual actions in the key settings.",
     writeOff:
-      "Each key has an Actions switch that allows builds and hooks. An action runs only if the key has actions on and write access to that section. Keys created here start with actions off. When you connect by signing in from an AI client, actions and write access to «Workshop and scripts» are on right away.",
+      "The account connects with full access. If needed, you can turn off individual actions in the key settings. Each key has an Actions switch: an action runs only if the key has actions on and write access to that section.",
     access: "Access",
     expires: "Valid until",
     noExpiry: "no expiry",
@@ -1074,6 +1078,12 @@ export function McpConnect() {
                   data-testid="api-key-scopes-text"
                 >
                   {c.access}: {scopesSummary(normalizeScopes(k.scopes ?? null), lang)}
+                </p>
+                <p
+                  className="mt-0.5 text-[12.5px] leading-snug text-muted-foreground"
+                  data-testid="api-key-full-access-note"
+                >
+                  {c.fullAccessNote}
                 </p>
               </div>
               {confirmId !== k.id && (
