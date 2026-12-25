@@ -27,6 +27,7 @@ import { canPublishGenerationAsTemplate, type MyPublishedTemplateStatus } from "
 import { listCommunityTemplates, listMyCommunityTemplates } from "@/lib/community-templates.functions";
 import { CommunityTemplatesSection } from "./CommunityTemplatesSection";
 import { TrendingVideoTemplatesSection } from "./TrendingVideoTemplatesSection";
+import { TrendingImageTemplatesSection } from "./TrendingImageTemplatesSection";
 import { carouselPublishStatusLabel, readCarouselPublishMeta } from "@/lib/carousel-publish";
 import { matchesLibraryFilter, sortLibrary, type LibraryFilter } from "@/lib/mediaplan";
 import { LibraryGrid, isReelReadyToPublish } from "./LibraryGrid";
@@ -926,6 +927,29 @@ export function MyContent({
                     ...(tpl.duration ? { duration: tpl.duration } : {}),
                     ...(typeof tpl.sound === "boolean" ? { sound: tpl.sound } : {}),
                   },
+                },
+                template: {
+                  id: tpl.id,
+                  title: tpl.title[langKey],
+                  inputSlots: tpl.inputSlots,
+                  inputHint: tpl.inputHint?.[langKey],
+                },
+              });
+            }}
+          />
+          <TrendingImageTemplatesSection
+            lang={t.locale.startsWith("en") ? "en" : "ru"}
+            onSelectTemplate={(tpl, styleSuffix) => {
+              const langKey = t.locale.startsWith("en") ? "en" : "ru";
+              const basePrompt = tpl.prompt[langKey];
+              const finalPrompt = styleSuffix ? `${basePrompt}, ${styleSuffix}` : basePrompt;
+              setIncomingPrompt({
+                seq: Date.now() + Math.random(),
+                item: {
+                  model: tpl.model ?? "nano-banana-2",
+                  prompt: finalPrompt,
+                  aspect: tpl.aspect,
+                  params: {},
                 },
                 template: {
                   id: tpl.id,

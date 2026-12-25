@@ -3,11 +3,17 @@ import { Play, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { contentModel } from "@/lib/content-models";
 import {
+  COMMUNITY_VIDEO_PROMPTS,
   TRENDING_VIDEO_TEMPLATES,
   VIDEO_TEMPLATE_CATEGORIES,
   type PromptTemplate,
   type VideoTemplateCategory,
 } from "@/lib/prompt-templates";
+
+const ALL_CURATED_VIDEO_TEMPLATES: readonly PromptTemplate[] = [
+  ...TRENDING_VIDEO_TEMPLATES,
+  ...COMMUNITY_VIDEO_PROMPTS,
+];
 
 let activeTrendingPreviewStop: (() => void) | null = null;
 
@@ -15,7 +21,10 @@ function inputBadgeLabel(tpl: PromptTemplate, en: boolean): string {
   const slots = tpl.inputSlots ?? [];
   if (slots.includes("lastFrame")) return en ? "2 frames" : "2 кадра";
   if (slots.includes("audioRefs")) return en ? "Photo + voice" : "Фото + голос";
-  return en ? "Photo" : "Фото";
+  if (slots.includes("videoRefs")) return en ? "Video + photo" : "Видео + фото";
+  if (slots.includes("imageRefs")) return en ? "References" : "Референсы";
+  if (slots.includes("firstFrame")) return en ? "Photo" : "Фото";
+  return en ? "Text" : "Текст";
 }
 
 function TrendingVideoCard({
@@ -213,8 +222,8 @@ export function TrendingVideoTemplatesSection({
   const visible = useMemo(
     () =>
       category === "all"
-        ? TRENDING_VIDEO_TEMPLATES
-        : TRENDING_VIDEO_TEMPLATES.filter((t) => t.category === category),
+        ? ALL_CURATED_VIDEO_TEMPLATES
+        : ALL_CURATED_VIDEO_TEMPLATES.filter((t) => t.category === category),
     [category],
   );
 
@@ -231,7 +240,7 @@ export function TrendingVideoTemplatesSection({
               {en ? "Trending video templates" : "Трендовые видеошаблоны"}
             </h3>
             <span className="rounded-full bg-[var(--pill)] px-2.5 py-0.5 text-[11px] font-medium text-foreground">
-              {TRENDING_VIDEO_TEMPLATES.length}
+              {ALL_CURATED_VIDEO_TEMPLATES.length}
             </span>
           </div>
           <p className="mt-0.5 text-[12.5px] leading-snug text-muted-foreground">
@@ -261,10 +270,10 @@ export function TrendingVideoTemplatesSection({
               : "bg-[var(--pill)] text-foreground hover:bg-muted",
           )}
         >
-          {en ? "All" : "Все"} ({TRENDING_VIDEO_TEMPLATES.length})
+          {en ? "All" : "Все"} ({ALL_CURATED_VIDEO_TEMPLATES.length})
         </button>
         {VIDEO_TEMPLATE_CATEGORIES.map((cat) => {
-          const count = TRENDING_VIDEO_TEMPLATES.filter((t) => t.category === cat.id).length;
+          const count = ALL_CURATED_VIDEO_TEMPLATES.filter((t) => t.category === cat.id).length;
           const selected = category === cat.id;
           return (
             <button

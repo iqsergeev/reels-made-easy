@@ -30,8 +30,8 @@ const wrapRu = (node: React.ReactNode) => render(<LangProvider initialLang="ru" 
 
 describe("шаблоны промптов (1.524)", () => {
   it("данные: 38 видео-шаблонов (18 базовых + 20 трендовых) и 16 картинок, без длинного тире, без «вы» и без запрещённых брендов, все медиафайлы на месте", () => {
-    expect(VIDEO_TEMPLATES).toHaveLength(38);
-    expect(IMAGE_TEMPLATES).toHaveLength(16);
+    expect(VIDEO_TEMPLATES).toHaveLength(54);
+    expect(IMAGE_TEMPLATES).toHaveLength(35);
     for (const list of [VIDEO_TEMPLATES, IMAGE_TEMPLATES]) {
       const all = JSON.stringify(list);
       expect(all).not.toContain("\u2014");
@@ -49,7 +49,7 @@ describe("шаблоны промптов (1.524)", () => {
       expect(existsSync(jpgPath), `Missing template poster: ${jpgPath}`).toBe(true);
       expect(statSync(jpgPath).size).toBeGreaterThan(5_000);
     }
-    expect(IMAGE_TEMPLATES).toHaveLength(16);
+    expect(IMAGE_TEMPLATES).toHaveLength(35);
     for (const t of IMAGE_TEMPLATES) {
       expect(t.imageUrl).toMatch(/^\/templates\/image\/.+\.(jpg|webp)$/);
       const filePath = path.join(process.cwd(), "public", t.imageUrl!);
