@@ -114,7 +114,7 @@ export function GeneratedPlanCard({
       data-testid="mediaplan-generated-card"
     >
       <div className="relative aspect-[9/16] w-[92px] shrink-0 overflow-hidden rounded-xl border border-border bg-black sm:w-[104px]">
-        <GeneratedPreview item={g} Icon={Icon} />
+        <GeneratedPreview item={g} Icon={Icon} locale={locale} />
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col gap-2 py-0.5">

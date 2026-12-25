@@ -6,7 +6,8 @@ import { GENERATED_PLAN_KEY, generatedPlannedAt } from "./mediaplan-send";
 import { PUBLISH_NETWORKS, type PublishNetwork } from "./publish-targets";
 export type SerializableParams = Record<string, string | number | boolean | string[]>;
 
-export const CAROUSEL_MAX_PUBLISH_SLIDES = 10;
+// Instagram принимает до 20 слайдов в карусели, у нас максимум карусели - 12 (SLIDES_MAX).
+export const CAROUSEL_MAX_PUBLISH_SLIDES = 12;
 
 export type CarouselPublishStatus =
   | "none"

@@ -3079,6 +3079,7 @@ function CabinetPage() {
   };
   const myContentActivity = useMyContentActivity();
   const onMyContentScreen = screen === "calendar" && libraryTab !== "calendar";
+  const onMediaplanScreen = screen === "calendar" && libraryTab === "calendar";
   // Пока генерация идёт, а пользователь ушёл в другой раздел кабинета - тихо опрашиваем статус,
   // чтобы спиннер в меню сразу сменился синей точкой по готовности.
   useEffect(() => {
@@ -3346,7 +3347,11 @@ function CabinetPage() {
                               // «Мой контент» на телефоне: без лишней полосы под шапкой меню, заголовок сразу под ней (~10px).
                               onMyContentScreen
                                 ? "mx-auto w-full min-w-0 max-w-[1080px] overflow-x-hidden px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-2.5 sm:px-6 max-lg:pt-[calc(env(safe-area-inset-top,0px)+4.125rem)] lg:pt-[4.75rem]"
-                                : "mx-auto w-full min-w-0 max-w-[1080px] overflow-x-hidden px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-8 sm:px-6 max-lg:pt-[calc(env(safe-area-inset-top,0px)+5.5rem)] lg:pt-[4.75rem]",
+                                  : onMediaplanScreen
+                                    ? // «Медиаплан» на телефоне: лента прокручивается внутри области под плавающей кнопкой меню,
+                                      // поэтому кнопка ≡ не наползает на сводку «В плане» при прокрутке.
+                                      "mx-auto w-full min-w-0 max-w-[1080px] overflow-x-hidden px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-8 sm:px-6 max-lg:mt-[calc(env(safe-area-inset-top,0px)+3.5rem)] max-lg:pt-3 lg:pt-[4.75rem]"
+                                  : "mx-auto w-full min-w-0 max-w-[1080px] overflow-x-hidden px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-8 sm:px-6 max-lg:pt-[calc(env(safe-area-inset-top,0px)+5.5rem)] lg:pt-[4.75rem]",
                             ),
                         screen !== "chat" && screen !== "unpack" && "min-h-0 flex-1 overflow-y-auto",
                       )}
