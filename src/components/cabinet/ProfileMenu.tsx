@@ -1,6 +1,19 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ChevronRight, CreditCard, FileText, HandCoins, Info, LifeBuoy, Lock, LogOut, MessageCircle, UserRound, type LucideIcon } from "lucide-react";
+import {
+  ChevronRight,
+  CreditCard,
+  FileText,
+  History,
+  HandCoins,
+  Info,
+  LifeBuoy,
+  Lock,
+  LogOut,
+  MessageCircle,
+  UserRound,
+  type LucideIcon,
+} from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -44,7 +57,8 @@ function useNarrow() {
   return narrow;
 }
 
-const ITEM_CLASS = "min-h-10 cursor-pointer gap-3 rounded-lg px-3 py-2 text-[14px] [&_svg]:size-[18px]";
+const ITEM_CLASS =
+  "min-h-10 cursor-pointer gap-3 rounded-lg px-3 py-2 text-[14px] [&_svg]:size-[18px]";
 
 /**
  * Пункт со стрелкой «>»: на компьютере - боковое подменю, на телефоне и планшете - список,
@@ -81,7 +95,10 @@ function MenuGroup({
         >
           <Icon aria-hidden="true" />
           {label}
-          <ChevronRight className={cn("ml-auto transition-transform", open && "rotate-90")} aria-hidden="true" />
+          <ChevronRight
+            className={cn("ml-auto transition-transform", open && "rotate-90")}
+            aria-hidden="true"
+          />
         </DropdownMenuItem>
         {open && (
           <div className="ml-6 border-l border-border pl-1" data-testid={`${testId}-list`}>
@@ -93,7 +110,10 @@ function MenuGroup({
   }
   return (
     <DropdownMenuSub>
-      <DropdownMenuSubTrigger className={cn(ITEM_CLASS, "[&>svg:last-child]:size-4")} data-testid={testId}>
+      <DropdownMenuSubTrigger
+        className={cn(ITEM_CLASS, "[&>svg:last-child]:size-4")}
+        data-testid={testId}
+      >
         <Icon aria-hidden="true" />
         {label}
       </DropdownMenuSubTrigger>
@@ -126,6 +146,7 @@ function Avatar({ email, className }: { email: string | null; className?: string
 export function ProfileMenu({
   onAccount,
   onBilling,
+  onHistory,
   onPartner,
   collapsed = false,
   locked = false,
@@ -136,6 +157,8 @@ export function ProfileMenu({
 }: {
   onAccount: () => void;
   onBilling: () => void;
+  /** «История генераций»: сразу под «Оплатой». */
+  onHistory?: () => void;
   onPartner: () => void;
   /** Свёрнутая панель: виден только аватар. */
   collapsed?: boolean;
@@ -174,7 +197,8 @@ export function ProfileMenu({
 
   const name = profileName(email);
   const itemClass = ITEM_CLASS;
-  const subItemClass = "min-h-10 cursor-pointer gap-3 rounded-lg px-3 py-2 text-[14px] [&_svg]:size-4";
+  const subItemClass =
+    "min-h-10 cursor-pointer gap-3 rounded-lg px-3 py-2 text-[14px] [&_svg]:size-4";
 
   return (
     <DropdownMenu modal={false} onOpenChange={(open) => open && loadVersion()}>
@@ -184,14 +208,25 @@ export function ProfileMenu({
         title={collapsed || avatarOnly ? (email ?? t.profileMenu.trigger) : undefined}
         className={cn(
           "flex cursor-pointer items-center rounded-xl text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-muted",
-          avatarOnly ? "size-10 justify-center rounded-full" : collapsed ? "size-10 justify-center" : "w-full gap-3 px-2 py-2",
+          avatarOnly
+            ? "size-10 justify-center rounded-full"
+            : collapsed
+              ? "size-10 justify-center"
+              : "w-full gap-3 px-2 py-2",
         )}
       >
-        <Avatar email={email} className={collapsed || avatarOnly ? "size-8 text-[13px]" : "size-9 text-[14px]"} />
+        <Avatar
+          email={email}
+          className={collapsed || avatarOnly ? "size-8 text-[13px]" : "size-9 text-[14px]"}
+        />
         {!collapsed && !avatarOnly && (
           <span className="min-w-0 flex-1" data-testid="profile-block-text">
-            <span className="block truncate text-[13px] font-semibold leading-4 tracking-wide">{name || t.account.loading}</span>
-            <span className="block truncate text-[12px] leading-4 text-muted-foreground">{email ?? ""}</span>
+            <span className="block truncate text-[13px] font-semibold leading-4 tracking-wide">
+              {name || t.account.loading}
+            </span>
+            <span className="block truncate text-[12px] leading-4 text-muted-foreground">
+              {email ?? ""}
+            </span>
           </span>
         )}
       </DropdownMenuTrigger>
@@ -210,7 +245,12 @@ export function ProfileMenu({
         // повторное нажатие на аватар закрывает его как обычно, через переключатель.
         onFocusOutside={(event) => {
           const target = event.detail.originalEvent.target as HTMLElement | null;
-          if (target?.closest?.('[data-testid="profile-menu-trigger"],[data-testid="profile-avatar-header"]')) event.preventDefault();
+          if (
+            target?.closest?.(
+              '[data-testid="profile-menu-trigger"],[data-testid="profile-avatar-header"]',
+            )
+          )
+            event.preventDefault();
         }}
       >
         {/* Аватар с именем и почтой в шапке меню - тоже кнопка: ведёт в «Мой аккаунт». */}
@@ -221,12 +261,18 @@ export function ProfileMenu({
         >
           <Avatar email={email} className="size-9 text-[14px]" />
           <div className="min-w-0">
-            <p className="truncate text-[13px] font-semibold leading-4 tracking-wide">{name || t.account.loading}</p>
+            <p className="truncate text-[13px] font-semibold leading-4 tracking-wide">
+              {name || t.account.loading}
+            </p>
             <p className="truncate text-[12px] leading-4 text-muted-foreground">{email ?? ""}</p>
           </div>
         </DropdownMenuItem>
         <DropdownMenuSeparator className="mx-1 my-1.5" />
-        <DropdownMenuItem onSelect={onAccount} className={itemClass} data-testid="profile-menu-account">
+        <DropdownMenuItem
+          onSelect={onAccount}
+          className={itemClass}
+          data-testid="profile-menu-account"
+        >
           <UserRound aria-hidden="true" />
           {t.profileMenu.account}
         </DropdownMenuItem>
@@ -241,8 +287,28 @@ export function ProfileMenu({
         >
           <CreditCard aria-hidden="true" />
           {t.profileMenu.billing}
-          {locked && <Lock className="ml-auto !size-4" aria-label={t.nav.lockedHint} data-testid="profile-menu-billing-lock" />}
+          {locked && (
+            <Lock
+              className="ml-auto !size-4"
+              aria-label={t.nav.lockedHint}
+              data-testid="profile-menu-billing-lock"
+            />
+          )}
         </DropdownMenuItem>
+        {onHistory && (
+          <DropdownMenuItem
+            onSelect={() => (locked ? onLocked?.() : onHistory())}
+            disabled={locked && !onLocked}
+            className={cn(itemClass, locked && "text-muted-foreground")}
+            data-testid="profile-menu-history"
+            data-locked={locked || undefined}
+            title={locked ? t.nav.lockedHint : undefined}
+          >
+            <History aria-hidden="true" />
+            {t.profileMenu.history}
+            {locked && <Lock className="ml-auto !size-4" aria-label={t.nav.lockedHint} />}
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem
           onSelect={() => (locked ? onLocked?.() : onPartner())}
           disabled={locked && !onLocked}
@@ -253,30 +319,67 @@ export function ProfileMenu({
         >
           <HandCoins aria-hidden="true" />
           {t.profileMenu.partner}
-          {locked && <Lock className="ml-auto !size-4" aria-label={t.nav.lockedHint} data-testid="profile-menu-partner-lock" />}
+          {locked && (
+            <Lock
+              className="ml-auto !size-4"
+              aria-label={t.nav.lockedHint}
+              data-testid="profile-menu-partner-lock"
+            />
+          )}
         </DropdownMenuItem>
-        <MenuGroup narrow={narrow} icon={LifeBuoy} label={t.profileMenu.support} testId="profile-menu-support" width="w-60">
+        <MenuGroup
+          narrow={narrow}
+          icon={LifeBuoy}
+          label={t.profileMenu.support}
+          testId="profile-menu-support"
+          width="w-60"
+        >
           {onSupport ? (
-            <DropdownMenuItem onSelect={onSupport} className={subItemClass} data-testid="profile-menu-support-chat">
+            <DropdownMenuItem
+              onSelect={onSupport}
+              className={subItemClass}
+              data-testid="profile-menu-support-chat"
+            >
               <MessageCircle aria-hidden="true" />
               {t.profileMenu.supportChat}
             </DropdownMenuItem>
           ) : (
             <DropdownMenuItem asChild className={subItemClass}>
-              <a href={SUPPORT_TELEGRAM_URL} target="_blank" rel="noopener noreferrer" data-testid="profile-menu-support-chat">
+              <a
+                href={SUPPORT_TELEGRAM_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="profile-menu-support-chat"
+              >
                 <MessageCircle aria-hidden="true" />
                 {t.profileMenu.supportChat}
               </a>
             </DropdownMenuItem>
           )}
-          <MenuGroup narrow={narrow} icon={FileText} label={t.profileMenu.documents} testId="profile-menu-documents" width="w-60">
+          <MenuGroup
+            narrow={narrow}
+            icon={FileText}
+            label={t.profileMenu.documents}
+            testId="profile-menu-documents"
+            width="w-60"
+          >
             <DropdownMenuItem asChild className={subItemClass}>
-              <a href="/oferta" target="_blank" rel="noopener noreferrer" data-testid="profile-menu-offer">
+              <a
+                href="/oferta"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="profile-menu-offer"
+              >
                 {t.settings.offer}
               </a>
             </DropdownMenuItem>
             <DropdownMenuItem asChild className={subItemClass}>
-              <a href="/privacy" target="_blank" rel="noopener noreferrer" data-testid="profile-menu-privacy">
+              <a
+                href="/privacy"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="profile-menu-privacy"
+              >
                 {t.settings.privacy}
               </a>
             </DropdownMenuItem>
@@ -293,7 +396,11 @@ export function ProfileMenu({
           </DropdownMenuItem>
         </MenuGroup>
         <DropdownMenuSeparator className="mx-1 my-1.5" />
-        <DropdownMenuItem onSelect={() => void onSignOut()} className={itemClass} data-testid="profile-menu-signout">
+        <DropdownMenuItem
+          onSelect={() => void onSignOut()}
+          className={itemClass}
+          data-testid="profile-menu-signout"
+        >
           <LogOut aria-hidden="true" />
           {t.profileMenu.signOut}
         </DropdownMenuItem>

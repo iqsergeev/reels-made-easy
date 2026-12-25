@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Coins, LoaderCircle } from "lucide-react";
+import { Coins, History, LoaderCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatCredits, type CreditsSummary } from "@/lib/credits";
 import {
@@ -15,6 +15,8 @@ import {
   type CreditTopupPackView,
 } from "@/lib/credit-topups.functions";
 import { checkoutPaymentUrl } from "./SubscriptionScreen";
+import { requestGenerationHistory } from "@/lib/generation-history-nav";
+import { useT } from "@/lib/cabinet-i18n";
 
 export type CreditTopupBlockProps = {
   /** Компактный вид (например, внутри окна баланса кредитов). */
@@ -44,6 +46,7 @@ export function CreditTopupBlock({
   skipFetch = false,
   className,
 }: CreditTopupBlockProps) {
+  const t = useT();
   const [credits, setCredits] = useState<CreditsSummary | null>(initialCredits);
   const [packs, setPacks] = useState<CreditTopupPackView[]>(initialPacks ?? DEFAULT_PACKS);
   const [busyPackId, setBusyPackId] = useState<CreditTopupPackId | null>(null);
@@ -134,13 +137,27 @@ export function CreditTopupBlock({
               {formatCredits(credits.balance)} кредитов
             </div>
             {topupBalance > 0 ? (
-              <div data-testid="credit-topup-reserve" className="text-[11px] tabular-nums text-muted-foreground">
+              <div
+                data-testid="credit-topup-reserve"
+                className="text-[11px] tabular-nums text-muted-foreground"
+              >
                 Несгораемых: {formatCredits(topupBalance)}
               </div>
             ) : null}
           </div>
         ) : null}
       </div>
+      {!compact ? (
+        <button
+          type="button"
+          data-testid="billing-history-link"
+          onClick={requestGenerationHistory}
+          className="mt-3 inline-flex cursor-pointer items-center gap-1.5 text-[13px] font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <History className="size-3.5" aria-hidden="true" />
+          {t.generationHistory.link}
+        </button>
+      ) : null}
 
       <div
         className={cn(
