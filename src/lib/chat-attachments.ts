@@ -1,6 +1,6 @@
 import { createVideoUpload } from "@/lib/resumable-upload";
 import { supabase } from "@/integrations/supabase/client";
-import { CHAT_ATTACH_BUCKET, STORAGE_REF_PREFIX, type ChatAttachKind } from "@/lib/chat-attachment-parse";
+import { CHAT_ATTACH_BUCKET, STORAGE_REF_PREFIX, storageSafeFileName, type ChatAttachKind } from "@/lib/chat-attachment-parse";
 
 /**
  * Вложения в «Чате» через меню «+»: картинка, файл, видео.
@@ -106,10 +106,9 @@ export async function uploadChatAttachment(
   const { data } = await supabase.auth.getSession();
   const uid = data.session?.user.id;
   if (!uid) throw new Error("no-session");
-  const safe = file.name
-    .replaceAll(/[\\/]/g, "_")
-    .replace(/[^\p{L}\p{N}._-]+/gu, "_")
-    .slice(-80);
+  // Хранилище принимает в ключе только латиницу, цифры и . _ - : кириллица в имени
+  // (частый случай для файлов с компьютера) давала 400 InvalidKey, и референс не загружался.
+  const safe = storageSafeFileName(file.name);
   const path = `${uid}/chat/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}-${safe}`;
   const upload = createVideoUpload({
     bucket: CHAT_ATTACH_BUCKET,

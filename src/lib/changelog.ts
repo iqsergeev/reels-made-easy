@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.646",
+    date: "2026-12-25",
+    bullets: {
+      ru: [
+        "Исправлена загрузка референсов с компьютера при создании изображений: картинки с русскими названиями файлов теперь загружаются во всех инструментах - в «Моём контенте», каруселях, раскадровке и чате OKI",
+      ],
+      en: [
+        "Fixed uploading references from a computer when creating images: pictures with non-Latin file names now upload in every tool - My content, carousels, storyboard and OKI chat",
+      ],
+    },
+  },
+  {
     version: "1.645",
     date: "2026-12-25",
     bullets: {

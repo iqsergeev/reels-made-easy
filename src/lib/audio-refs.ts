@@ -1,4 +1,5 @@
 import { CHAT_ATTACH_BUCKET, STORAGE_REF_PREFIX } from "./chat-attachment-parse";
+import { storageSafeFileName } from "./chat-attachment-parse";
 
 export const AUDIO_REFS_FOLDER = "audio-refs";
 
@@ -25,9 +26,10 @@ function formatShortMskDate(iso?: string | null): string {
 
 export function sanitizeAudioSlug(rawName: string): string {
   const withoutExt = rawName.replace(/\.[a-z0-9]{1,6}$/i, "").trim();
-  const clean = withoutExt
+  // Ключ в хранилище - только латиница: кириллица в имени даёт 400 InvalidKey.
+  const clean = storageSafeFileName(withoutExt)
     .replaceAll(/[\\/]/g, "-")
-    .replace(/[^\p{L}\p{N}._-]+/gu, "-")
+    .replace(/[^A-Za-z0-9._-]+/g, "-")
     .replace(/-+/g, "-")
     .replace(/^-|-$/g, "")
     .slice(0, 60);
