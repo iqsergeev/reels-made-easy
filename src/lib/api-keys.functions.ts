@@ -77,9 +77,9 @@ export async function insertApiKeyFor(
       key_hash: await hashApiKey(key),
       scopes,
       expires_at: expiryIso(opts.expiresInDays ?? null),
-      // Ключ из кабинета: действия выключены, включаются переключателем в списке.
-      // Ключ из входа через OAuth создаётся с включёнными действиями (mcp-oauth.functions).
-      actions_enabled: opts.actionsEnabled === true,
+      // С 1.645 любой новый ключ (из кабинета и из входа через OAuth) создаётся с включёнными действиями
+      // и полными правами; выключить отдельные действия можно переключателем в списке ключей.
+      actions_enabled: opts.actionsEnabled !== false,
     })
     .select(COLUMNS)
     .single();

@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.648",
+    date: "2026-12-25",
+    bullets: {
+      ru: [
+        "При подключении ассистента и при создании нового ключа действия и права записи теперь включены сразу",
+        "В окне создания ключа, на экране подключения и в карточке ключа есть подсказка: подключение идёт с полными правами, отдельные действия можно отключить в настройках ключа",
+      ],
+      en: [
+        "When you connect an assistant or create a new key, actions and write access are now on right away",
+        "The key creation window, the connection screen and the key card now note that the connection gets full access and individual actions can be turned off in the key settings",
+      ],
+    },
+  },
+  {
     version: "1.647",
     date: "2026-12-25",
     bullets: {

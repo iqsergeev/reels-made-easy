@@ -89,6 +89,9 @@ function AuthorizePage() {
             <p className="mt-2 text-center text-[14px] leading-snug text-muted-foreground">
               {clientName} получит доступ к твоему кабинету xReels: ролики, подложки, медиаплан и сборка роликов.
             </p>
+            <p className="mt-3 rounded-xl border border-border bg-muted/60 px-3 py-2 text-center text-[13px] leading-snug text-muted-foreground" data-testid="oauth-full-access-note">
+              Аккаунт подключается с полными правами. При необходимости отдельные действия можно отключить в настройках ключа.
+            </p>
 
             {email && (
               <div className="mt-5 space-y-2">

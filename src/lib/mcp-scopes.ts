@@ -27,23 +27,21 @@ export const MCP_AREA_LABEL: Record<McpArea, { ru: string; en: string }> = {
   chat: { ru: "Чат OKI", en: "OKI chat" },
 };
 
-/** По умолчанию в окне создания: чтение везде, запись выключена. */
+/**
+ * По умолчанию в окне создания (с 1.645): полные права - чтение и запись во всех разделах.
+ * Отдельные разделы можно выключить в окне создания или позже в настройках ключа.
+ * До 1.645 по умолчанию было только чтение.
+ */
 export function defaultScopes(): McpScopes {
-  return Object.fromEntries(MCP_AREAS.map((a) => [a, { read: true, write: false }])) as McpScopes;
+  return fullScopes();
 }
 
 /**
- * Ключ, созданный при входе через OAuth (Claude, ChatGPT, Grok): чтение везде и запись в «Цех и сценарии»,
- * «Мой контент» и «Медиаплан», чтобы новый человек сразу собирал ролики, хуки, генерировал картинки и видео
- * и ставил готовые карусели в медиаплан.
+ * Ключ, созданный при входе через OAuth (Claude, ChatGPT, Grok): с 1.645 полные права -
+ * чтение и запись во всех разделах, действия включены.
  */
 export function oauthScopes(): McpScopes {
-  return {
-    ...defaultScopes(),
-    workshop: { read: true, write: true },
-    content: { read: true, write: true },
-    plan: { read: true, write: true },
-  };
+  return fullScopes();
 }
 
 export function fullScopes(): McpScopes {

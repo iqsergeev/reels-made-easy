@@ -41,14 +41,29 @@ describe("ключ MCP из входа через OAuth (1.426)", () => {
       expect(res.item.scopes.content.write).toBe(true);
       expect(res.item.scopes.plan.write).toBe(true);
     }
-    expect(oauthScopes().profile).toEqual({ read: true, write: false });
+    expect(oauthScopes().profile).toEqual({ read: true, write: true });
   });
 
-  it("ключ из кабинета по-прежнему создаётся с выключенными действиями и только чтением", async () => {
+  it("ключ из кабинета создаётся с включёнными действиями и полными правами (1.645)", async () => {
     const { db, inserted } = fakeDb();
     const res = await insertApiKeyFor(db, "u1", "Мой ключ");
     expect(res.ok).toBe(true);
-    expect(inserted[0]!["actions_enabled"]).toBe(false);
+    expect(inserted[0]!["actions_enabled"]).toBe(true);
     expect(inserted[0]!["scopes"]).toEqual(defaultScopes());
+  });
+});
+
+describe("полные права по умолчанию (1.645)", () => {
+  it("новый ключ из кабинета и OAuth-ключ получают запись во всех разделах", async () => {
+    const { fullScopes } = await import("@/lib/mcp-scopes");
+    expect(defaultScopes()).toEqual(fullScopes());
+    expect(oauthScopes()).toEqual(fullScopes());
+    for (const a of Object.values(defaultScopes())) expect(a).toEqual({ read: true, write: true });
+  });
+
+  it("действия можно выключить явно при создании", async () => {
+    const { db, inserted } = fakeDb();
+    await insertApiKeyFor(db, "u1", "Мой ключ", { actionsEnabled: false });
+    expect(inserted[0]!["actions_enabled"]).toBe(false);
   });
 });

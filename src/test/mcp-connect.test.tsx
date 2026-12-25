@@ -185,7 +185,10 @@ describe("окно «Создать ключ»", () => {
     const dialog = await screen.findByTestId("api-key-dialog");
     expect(dialog.querySelectorAll("[data-testid^=scope-][data-testid$=-read]")).toHaveLength(7);
     expect(screen.getByTestId("scope-profile-read").getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByTestId("scope-profile-write").getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByTestId("scope-profile-write").getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByTestId("api-key-full-access-note").textContent).toContain("полными правами");
+    // Снимаем запись в «Нише», потом включаем обратно - проверяем переключение.
+    fireEvent.click(screen.getByTestId("scope-niche-write"));
     fireEvent.change(screen.getByTestId("api-key-name"), { target: { value: "Grok" } });
     for (const a of ["workshop", "content", "plan", "stats", "chat"]) fireEvent.click(screen.getByTestId(`scope-${a}-read`));
     fireEvent.click(screen.getByTestId("scope-niche-write"));
