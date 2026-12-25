@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.642",
+    date: "2026-12-25",
+    bullets: {
+      ru: ["В медиаплан можно загрузить готовый MP4, добавить описание и выбрать день, время и соцсети. Звук и видео сохраняются."],
+      en: ["Upload a finished MP4 in the media plan, add a caption and choose a slot and social networks. Original audio and video are preserved."],
+    },
+  },
+  {
     version: "1.641",
     date: "2026-12-24",
     bullets: {

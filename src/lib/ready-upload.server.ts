@@ -1,0 +1,104 @@
+import { execFile } from "node:child_process";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { supabaseAdmin as db } from "@/integrations/supabase/client.server";
+
+async function validVideo(file: Blob) {
+  const dir = await mkdtemp(join(tmpdir(), "plan-"));
+  try {
+    const path = join(dir, "video.mp4");
+    await writeFile(path, new Uint8Array(await file.arrayBuffer()));
+    const { stdout } = await promisify(execFile)(
+      "ffprobe",
+      [
+        "-v",
+        "error",
+        "-protocol_whitelist",
+        "file",
+        "-format_whitelist",
+        "mov",
+        "-select_streams",
+        "v:0",
+        "-show_entries",
+        "stream=codec_name,width,height:format=duration",
+        "-of",
+        "json",
+        path,
+      ],
+      { timeout: 12000 },
+    );
+    const { streams, format } = JSON.parse(stdout);
+    const v = streams?.[0];
+    return v?.codec_name === "h264" && v.width > 0 && v.height > 0 && Number(format.duration) > 0;
+  } catch {
+    return false;
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+export async function saveReady(
+  userId: string,
+  { file, caption, at }: { file: Blob; caption: string; at: string },
+) {
+  const { data: busy, error } = await db
+    .from("reel_batch_outputs")
+    .select("id,reel_batches!inner(user_id)")
+    .eq("reel_batches.user_id", userId)
+    .eq("scheduled_for", at)
+    .limit(1);
+  if (error) return { error: "save" } as const;
+  if (busy?.length) return { error: "busy" } as const;
+  if (!(await validVideo(file))) return { error: "video" } as const;
+  // A unique output id makes two simultaneous imports of the same slot mutually exclusive.
+  const hash = createHash("sha256")
+    .update(userId + "|ready|" + new Date(at).toISOString())
+    .digest("hex");
+  const id = [
+    hash.slice(0, 8),
+    hash.slice(8, 12),
+    "4" + hash.slice(13, 16),
+    "a" + hash.slice(17, 20),
+    hash.slice(20, 32),
+  ].join("-");
+  const batchId = randomUUID();
+  const path = userId + "/ready/" + batchId + ".mp4";
+  const storage = db.storage.from("reel-ready-videos");
+  const uploaded = await storage.upload(path, file, { contentType: "video/mp4", upsert: false });
+  if (uploaded.error) return { error: "storage" } as const;
+  const batch = await db
+    .from("reel_batches")
+    .insert({
+      id: batchId,
+      user_id: userId,
+      status: "ready",
+      source_count: 1,
+      kind: "cuts",
+      lang: "ru",
+    });
+  if (batch.error) {
+    await storage.remove([path]);
+    return { error: "batch" } as const;
+  }
+  const output = await db
+    .from("reel_batch_outputs")
+    .insert({
+      id,
+      batch_id: batchId,
+      object_path: path,
+      hook_text: "",
+      sequence: 1,
+      caption,
+      scheduled_for: at,
+      publish_status: "none",
+    });
+  if (output.error) {
+    await db.from("reel_batches").delete().eq("id", batchId).eq("user_id", userId);
+    await storage.remove([path]);
+    return { error: output.error.code === "23505" ? "busy" : "save" } as const;
+  }
+  return { id, batchId } as const;
+}
