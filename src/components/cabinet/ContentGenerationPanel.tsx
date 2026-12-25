@@ -330,6 +330,15 @@ export type IncomingContentPrompt = {
   item: Pick<GeneratedItem, "model" | "prompt" | "aspect" | "params">;
   /** Ремикс шаблона сообщества: id и название исходного шаблона. */
   remix?: { id: string; title: string } | undefined;
+  /** Выбранный видеошаблон из каталога: подсказка по слотам загрузки. */
+  template?:
+    | {
+        id: string;
+        title: string;
+        inputSlots?: readonly ContentSlot[] | undefined;
+        inputHint?: string | undefined;
+      }
+    | undefined;
 };
 export type IncomingContentRef = {
   seq: number;
@@ -668,11 +677,13 @@ export function ContentGenerationPanel({
 
   const lastPromptSeq = useRef<number | null>(null);
   const [remix, setRemix] = useState<{ id: string; title: string } | null>(null);
+  const [activeTemplate, setActiveTemplate] = useState<NonNullable<IncomingContentPrompt["template"]> | null>(null);
   useEffect(() => {
     if (!incomingPrompt || incomingPrompt.seq === lastPromptSeq.current) return;
     lastPromptSeq.current = incomingPrompt.seq;
     const it = incomingPrompt.item;
     setRemix(incomingPrompt.remix ?? null);
+    setActiveTemplate(incomingPrompt.template ?? null);
     const known = CONTENT_MODELS.some((m) => m.id === it.model);
     const target = known ? contentModel(it.model) : model;
     const usable = known && !target.later && groups.includes(target.group);
@@ -1490,7 +1501,12 @@ export function ContentGenerationPanel({
                         blurPromptOnMobile();
                         setSlotOpen(s);
                       }}
-                      className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-dashed border-border px-2.5 text-[12px] font-semibold text-muted-foreground hover:border-foreground/40 hover:text-foreground max-lg:size-20 max-lg:flex-col max-lg:justify-center max-lg:gap-1 max-lg:rounded-[8px] max-lg:border-0 max-lg:bg-white/[0.06] max-lg:px-1 max-lg:py-1.5 max-lg:text-[11px] max-lg:font-normal max-lg:text-white/70"
+                      className={cn(
+                        "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-dashed border-border px-2.5 text-[12px] font-semibold text-muted-foreground hover:border-foreground/40 hover:text-foreground max-lg:size-20 max-lg:flex-col max-lg:justify-center max-lg:gap-1 max-lg:rounded-[8px] max-lg:border-0 max-lg:bg-white/[0.06] max-lg:px-1 max-lg:py-1.5 max-lg:text-[11px] max-lg:font-normal max-lg:text-white/70",
+                        activeTemplate?.inputSlots?.includes(s) &&
+                          "border-foreground/60 text-foreground max-lg:border max-lg:border-dashed max-lg:border-white/50 max-lg:text-white",
+                      )}
+                      data-template-expected={activeTemplate?.inputSlots?.includes(s) ? "true" : undefined}
                       data-testid={`content-slot-${s}`}
                     >
                       <Plus className="size-3.5 max-lg:hidden" aria-hidden="true" />
@@ -1843,6 +1859,29 @@ export function ContentGenerationPanel({
                 aria-label="Скрыть подсказку"
                 onClick={() => setNeedFullAccess(false)}
                 className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
+              >
+                ×
+              </button>
+            </div>
+          ) : null}
+          {activeTemplate ? (
+            <div
+              data-testid="content-template-chip"
+              data-template-id={activeTemplate.id}
+              className="mb-2 flex min-w-0 max-w-full items-center justify-between gap-2 rounded-2xl border border-border bg-muted px-3 py-1.5 text-[12px] text-foreground"
+            >
+              <div className="min-w-0 flex-1">
+                <span className="font-semibold">Шаблон: {activeTemplate.title}</span>
+                {activeTemplate.inputHint ? (
+                  <span className="ml-1.5 text-muted-foreground">- {activeTemplate.inputHint}</span>
+                ) : null}
+              </div>
+              <button
+                type="button"
+                aria-label="Сбросить шаблон"
+                data-testid="content-template-chip-clear"
+                onClick={() => setActiveTemplate(null)}
+                className="inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
               >
                 ×
               </button>

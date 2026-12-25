@@ -29,8 +29,8 @@ afterEach(cleanup);
 const wrapRu = (node: React.ReactNode) => render(<LangProvider initialLang="ru" initialSource="saved">{node}</LangProvider>);
 
 describe("шаблоны промптов (1.524)", () => {
-  it("данные: 18 видео-шаблонов и 16 картинок, без длинного тире, без «вы» и без запрещённых брендов, все медиафайлы на месте", () => {
-    expect(VIDEO_TEMPLATES).toHaveLength(18);
+  it("данные: 38 видео-шаблонов (18 базовых + 20 трендовых) и 16 картинок, без длинного тире, без «вы» и без запрещённых брендов, все медиафайлы на месте", () => {
+    expect(VIDEO_TEMPLATES).toHaveLength(38);
     expect(IMAGE_TEMPLATES).toHaveLength(16);
     for (const list of [VIDEO_TEMPLATES, IMAGE_TEMPLATES]) {
       const all = JSON.stringify(list);

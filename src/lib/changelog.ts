@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.658",
+    date: "2026-12-26",
+    bullets: {
+      ru: [
+        "В разделе «Шаблоны» появилось 20 трендовых видеошаблонов 9:16 по 5 категориям: кино и VFX, вирусные хуки, персонаж, продукт и переходы",
+        "При клике на шаблон автоматически выбирается нужная модель генерации и подставляется промпт - остаётся загрузить своё фото и запустить ролик",
+        "Для «Перехода через волну» сразу открываются слоты первого и последнего кадра, а для «Рэп-клипа» - фото и опциональный голос со встроенным звуком",
+      ],
+      en: [
+        "Added 20 trending 9:16 video templates across 5 categories in Templates: Cinema & VFX, Viral hooks, Character, Product & ads, and Transitions",
+        "Clicking a template automatically picks the right video model and fills the prompt - just upload your photo and generate",
+        "Splash Transition highlights both first and last frame slots, and Rap Clip supports photo plus optional voice audio with built-in sound",
+      ],
+    },
+  },
+  {
     version: "1.657",
     date: "2026-12-26",
     bullets: {
