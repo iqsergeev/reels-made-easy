@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.647",
+    date: "2026-12-25",
+    bullets: {
+      ru: [
+        "В меню профиля сразу под «Оплатой» появилась «История генераций»: сводка списаний за месяц и список всех операций.",
+        "Неудавшиеся генерации отмечены «Не удалось (не списано)», кредиты за них не показаны как списанные.",
+        "В историю можно перейти и из баланса кредитов.",
+      ],
+      en: [
+        "Generation history is now in the profile menu right under Billing: a monthly summary and a list of all operations.",
+        "Failed generations are marked «Failed (not charged)» and do not count as spent credits.",
+        "You can also open the history from your credit balance.",
+      ],
+    },
+  },
+  {
     version: "1.646",
     date: "2026-12-25",
     bullets: {
