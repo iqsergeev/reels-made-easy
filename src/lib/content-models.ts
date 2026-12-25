@@ -117,6 +117,8 @@ export type GenerationSettings = {
   duration: number;
   videoQuality: string;
   sound: boolean;
+  /** Аватар: длина речи в секундах (определяет сервер по аудио). */
+  speechSeconds?: number;
 };
 
 export function defaultSettings(model: ContentModel): GenerationSettings {
@@ -161,46 +163,58 @@ export function adaptSettings(prev: GenerationSettings, model: ContentModel): Ge
 }
 
 /**
- * Оценка цены в кредитах - только для показа (опорные точки из образца).
- * Nano Banana 2 1K = 5, Nano Banana Pro 2K = 17, GPT Image 2 «Высокое» 1K = 20,
- * Seedance 2.0 Pro 5 с 720p со звуком = 96, Google Omni Flash 5 с 720p = 64, HeyGen ≈ 32.
+ * Цена генерации в кредитах - 1 к 1 с ценой провайдера генерации в его кредитах
+ * (публичный прайс провайдера, сверено 25.12.2026; Seedance - последний опубликованный прайс от 15.12 и 22.12.2026).
+ * Картинки - за штуку, видео - за секунду готового ролика, аватар - за секунду речи.
+ * Дробный итог округляем вверх до целого кредита.
  */
-const IMAGE_BASE: Record<string, number> = {
-  "nano-banana-2-lite": 3,
-  "nano-banana-2": 5,
-  "nano-banana-pro": 12,
-  "gpt-image-2": 20,
+const IMAGE_PRICE: Record<string, Record<string, number>> = {
+  "nano-banana-2-lite": { "1K": 4 },
+  "nano-banana-2": { "1K": 8, "2K": 12, "4K": 18 },
+  "nano-banana-pro": { "1K": 18, "2K": 18, "4K": 24 },
+  "gpt-image-2": { "1K": 6, "2K": 10, "4K": 16 },
 };
-const SIZE_MULT: Record<string, number> = { "1K": 1, "2K": 1.4, "4K": 2 };
-const GPT_QUALITY_MULT: Record<ImageQuality, number> = { low: 0.25, medium: 0.5, high: 1 };
-/** Цена секунды 720p со звуком. */
-const VIDEO_PER_SEC: Record<string, number> = {
-  "seedance-2-mini": 8,
-  "seedance-2-fast": 12,
-  "seedance-2-pro": 19.2,
-  "seedance-2-5": 22,
-  "google-omni-flash": 12.8,
-  "happywan": 16,
-  "happywan-prime": 22.4,
-  "muse-video-2": 4.8,
-  "seedance-2-6": 24.8,
+/** Видео: кредиты за секунду по разрешению (без видео на входе). */
+const VIDEO_PRICE_PER_SEC: Record<string, Record<string, number>> = {
+  "muse-video-2": { "720p": 6 },
+  "happywan": { "480p": 10, "720p": 20, "1080p": 40 },
+  "happywan-prime": { "480p": 13.6, "720p": 28, "1080p": 56, "4K": 102 },
+  "seedance-2-mini": { "720p": 8.2 },
+  "seedance-2-fast": { "720p": 24.8 },
+  "seedance-2-pro": { "720p": 41, "1080p": 102, "4K": 208 },
+  "seedance-2-5": { "720p": 63, "1080p": 158 },
+  "google-omni-flash": { "720p": 9 },
+  "seedance-2-6": { "720p": 66.5, "1080p": 167.5, "4K": 267 },
 };
-const AVATAR_COST: Record<string, number> = { "kling-avatar": 32, "heygen-avatar": 32 };
-const VIDEO_QUALITY_MULT: Record<string, number> = { "480p": 0.5, "720p": 1, "1080p": 1.5, "4K": 3 };
-const HAPPYWAN_QUALITY_MULT: Record<string, number> = { "480p": 0.5, "720p": 1, "1080p": 2, "4K": 4 };
+/** Kling Avatar Standard 720p: кредиты за секунду готового видео (= длина аудио). */
+export const AVATAR_PRICE_PER_SEC = 10.1;
+/** Если длину речи аватара определить не удалось, считаем по этой длине. */
+export const AVATAR_FALLBACK_SECONDS = 30;
+
+function ceilCredits(x: number): number {
+  return Math.max(1, Math.ceil(x - 1e-9));
+}
+
+/** Разрешение, которое реально уходит провайдеру: GPT Image 2 не умеет 2K в 4:5, такая картинка делается в 1K. */
+export function effectiveImageSize(model: ContentModel, size: string, aspect: string): string {
+  if (model.id === "gpt-image-2" && size === "2K" && aspect === "4:5") return "1K";
+  return size;
+}
 
 export function estimateCost(model: ContentModel, s: GenerationSettings): number {
-  if (model.group === "avatar") return AVATAR_COST[model.id] ?? 32;
-  if (model.group === "image") {
-    const base = IMAGE_BASE[model.id] ?? 5;
-    const q = model.quality ? GPT_QUALITY_MULT[s.quality] : 1;
-    return Math.max(1, Math.round(base * (SIZE_MULT[s.size] ?? 1) * q)) * s.count;
+  if (model.group === "avatar") {
+    const seconds = s.speechSeconds && s.speechSeconds > 0 ? s.speechSeconds : AVATAR_FALLBACK_SECONDS;
+    return ceilCredits(AVATAR_PRICE_PER_SEC * seconds);
   }
-  const perSec = VIDEO_PER_SEC[model.id] ?? 12;
-  const isHappyWan = model.id === "happywan" || model.id === "happywan-prime";
-  const qualityMult = isHappyWan ? (HAPPYWAN_QUALITY_MULT[s.videoQuality] ?? 1) : (VIDEO_QUALITY_MULT[s.videoQuality] ?? 1);
-  const sound = s.sound || model.id === "google-omni-flash" || model.id === "muse-video-2" || isHappyWan ? 1 : 0.8;
-  return Math.max(1, Math.round(perSec * s.duration * qualityMult * sound));
+  if (model.group === "image") {
+    const table = IMAGE_PRICE[model.id] ?? IMAGE_PRICE["nano-banana-2"]!;
+    const size = effectiveImageSize(model, s.size, s.aspect);
+    const price = table[size] ?? table["1K"] ?? 8;
+    return ceilCredits(price) * Math.max(1, s.count);
+  }
+  const table = VIDEO_PRICE_PER_SEC[model.id] ?? { "720p": 20 };
+  const perSec = table[s.videoQuality] ?? table["720p"] ?? Object.values(table)[0]!;
+  return ceilCredits(perSec * s.duration);
 }
 
 /** Собрать валидные настройки генерации из серверного словаря params (фолбэк - defaultSettings). */
@@ -208,6 +222,7 @@ export function settingsFromParams(model: ContentModel, params: Record<string, u
   const def = defaultSettings(model);
   const rawSize = typeof params["size"] === "string" ? params["size"] : "";
   const size = rawSize && (!model.sizes || model.sizes.includes(rawSize)) ? rawSize : def.size;
+  const aspect = typeof params["aspect"] === "string" && params["aspect"] ? (params["aspect"] as string) : def.aspect;
   const rawQuality = params["quality"];
   const quality: ImageQuality =
     model.quality && (rawQuality === "low" || rawQuality === "medium" || rawQuality === "high")
@@ -228,7 +243,9 @@ export function settingsFromParams(model: ContentModel, params: Record<string, u
   const sound = typeof params["sound"] === "boolean" ? params["sound"] : def.sound;
   const rawCount = Number(params["count"]);
   const count = model.group === "image" && Number.isFinite(rawCount) ? Math.min(4, Math.max(1, Math.floor(rawCount))) : 1;
-  return { ...def, size, quality, videoQuality, duration, sound, count };
+  const rawSpeech = Number(params["speechSeconds"]);
+  const speechSeconds = model.group === "avatar" && Number.isFinite(rawSpeech) && rawSpeech > 0 ? rawSpeech : undefined;
+  return { ...def, aspect, size, quality, videoQuality, duration, sound, count, ...(speechSeconds ? { speechSeconds } : {}) };
 }
 
 /** Стоимость одной единицы генерации (1 картинка / 1 видео / 1 аватар) в кредитах. */

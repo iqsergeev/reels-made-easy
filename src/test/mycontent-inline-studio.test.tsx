@@ -196,7 +196,7 @@ describe("«Мой контент»: встроенная нижняя плаш�
     expect(screen.getByTestId("content-slot-audioRefs")).toBeTruthy();
     expect(screen.queryByTestId("content-slot-lastFrame")).toBeNull();
     expect(screen.getByTestId("content-sound-builtin").textContent).toContain("Звук встроен");
-    expect(screen.getByTestId("content-cost").textContent).toContain("29");
+    expect(screen.getByTestId("content-cost").textContent).toContain("36");
 
     // Переключаемся на Google Omni Flash -> только firstFrame и imageRefs
     fireEvent.click(screen.getByTestId("content-model"));
@@ -205,7 +205,7 @@ describe("«Мой контент»: встроенная нижняя плаш�
     expect(screen.getByTestId("content-slot-imageRefs")).toBeTruthy();
     expect(screen.queryByTestId("content-slot-lastFrame")).toBeNull();
     expect(screen.queryByTestId("content-slot-audioRefs")).toBeNull();
-    expect(screen.getByTestId("content-cost").textContent).toContain("77");
+    expect(screen.getByTestId("content-cost").textContent).toContain("54");
   });
 
   it("подставляет референс с карточки («Использовать как референс») и из галереи, и запускает генерацию прямо в сетку", async () => {
