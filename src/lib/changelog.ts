@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.655",
+    date: "2026-12-26",
+    bullets: {
+      ru: [
+        "На телефоне в «Медиаплане» одно расписание с переключателем «По дням | Списком» вместо двух похожих лент подряд",
+        "Компактные карточки на телефоне: превью, время, площадки и пара строк текста, а свободные слоты дня - пунктирной карточкой «Поставить ролик»",
+        "В шапке «Медиаплана» на телефоне появилась кнопка «+ Добавить», сводка показывает «В плане» и «Вышло» рядом",
+      ],
+      en: [
+        "On phones, the Media plan now has one schedule with a By day | List switch instead of two similar feeds in a row",
+        "Compact cards on phones: preview, time, platforms and a couple of lines of text, plus free slots of the day as a dashed Add a reel card",
+        "The Media plan header on phones now has a + Add button, and the summary shows Planned and Published side by side",
+      ],
+    },
+  },
+  {
     version: "1.654",
     date: "2026-12-26",
     bullets: {

@@ -1,12 +1,12 @@
 import { useMemo, useRef, useState, type DragEvent, type ReactNode, type TouchEvent } from "react";
-import { ChevronLeft, ChevronRight, GripVertical, Play, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, GripVertical, Pencil, Play, Plus } from "lucide-react";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
 import type { MediaplanCalendarItem } from "@/lib/mediaplan-generated-item";
 import { GeneratedPreview } from "./MediaplanGenerated";
 import { generatedKindIcon } from "./GeneratedPlanCard";
-import { formatSlotDay, formatSlotTime, shiftMoscowDateKey } from "@/lib/calendar-slots";
+import { formatSlotDay, formatSlotTime, shiftMoscowDateKey, type SlotTimes } from "@/lib/calendar-slots";
 import {
   PLAN_PLATFORMS,
   countForTab,
@@ -209,6 +209,7 @@ export function MediaPlan({
   onCreate,
   autopilotHold,
   onMoveReel,
+  slots,
 }: {
   items: MediaplanCalendarItem[];
   nowMs: number;
@@ -223,6 +224,8 @@ export function MediaPlan({
   onCreate: () => void;
   autopilotHold?: AutopilotHold | null;
   onMoveReel?: (id: string, targetDayKey: string) => Promise<{ ok: true } | { ok: false; error?: string }>;
+  /** Времена публикации по Москве - для свободных слотов в мобильном расписании. */
+  slots?: SlotTimes;
 }) {
   const t = useT();
   const m = t.mediaplan;
@@ -230,6 +233,7 @@ export function MediaPlan({
   const [view, setView] = useState<MediaPlanView>("week");
   const [weekStart, setWeekStart] = useState(() => weekStartKey(today));
   const [mobileDay, setMobileDay] = useState<string>(today);
+  const [mobileMode, setMobileMode] = useState<"days" | "list">("days");
   const [daysShown, setDaysShown] = useState(DAY_PAGE);
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropDay, setDropDay] = useState<string | null>(null);
@@ -433,48 +437,111 @@ export function MediaPlan({
     </div>
   );
 
+  /** Тип выхода для компактной мобильной карточки. */
+  const mobileKindLabel = (it: MediaplanCalendarItem): string => {
+    const g = it.generated;
+    if (g) {
+      if (g.kind === "carousel") return m.kindCarousel;
+      if (g.kind === "image") return m.kindImage;
+      if (g.kind === "avatar") return m.kindAvatar;
+      return m.kindVideo;
+    }
+    return m.kindReel;
+  };
+
+  const longDayLabel = (dayKey: string): string => {
+    const text = new Date(`${dayKey}T12:00:00+03:00`).toLocaleDateString(t.locale, {
+      timeZone: "Europe/Moscow",
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+    });
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  };
+
+  /** Компактная карточка выхода на телефоне: превью, время, тип, статус, площадки и 2 строки текста. */
   const renderMobileReelCard = (it: MediaplanCalendarItem, dayKey: string) => {
     const st = planStatus(it, nowMs);
     const platforms = itemPlatforms(it, connected);
     const movable = canMoveItem(it);
+    const isCarousel = it.generated?.kind === "carousel";
+    const scenario = !it.generated && it.style === "scenario";
+    const open = () => onOpenDay(dayKey);
     return (
       <div
         key={it.id}
-        className="flex min-w-0 gap-3 rounded-2xl border border-border bg-card p-2.5"
+        className="flex min-w-0 max-w-full cursor-pointer gap-3 rounded-[20px] border border-border bg-card p-3"
+        data-testid="mediaplan-mobile-card"
+        onClick={open}
       >
-        <button
-          type="button"
-          onClick={() => onOpenDay(dayKey)}
-          className="w-[104px] shrink-0 cursor-pointer text-left focus-visible:outline-none"
+        <div
+          className={cn("shrink-0", isCarousel ? "w-[96px]" : "w-[70px]")}
+          onClick={(e) => {
+            if (isCarousel) e.stopPropagation();
+          }}
         >
-          <ReelThumb916 item={it} className="w-[104px]" />
-        </button>
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5 py-0.5">
-          <div className="flex items-center justify-between gap-1.5">
-            <span className="text-[15px] font-bold tabular-nums">
+          <div className="relative">
+            <ReelThumb916
+              item={it}
+              className={cn("w-full rounded-[14px]", isCarousel && "aspect-[4/5]")}
+            />
+            {!isCarousel && (it.url || it.posterUrl || it.generated) && (
+              <span
+                className="pointer-events-none absolute left-1/2 top-1/2 z-[3] flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-black"
+                aria-hidden="true"
+              >
+                <Play className="size-3 fill-current" />
+              </span>
+            )}
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="mr-0.5 text-[18px] font-semibold tabular-nums leading-none">
               {formatSlotTime(it.scheduledFor, t.locale)}
             </span>
-            <StatusPill status={st} labels={statusLabels} />
+            <span className="inline-flex shrink-0 items-center rounded-full border border-border bg-[var(--pill)] px-2 py-0.5 text-[11px] font-medium leading-none text-foreground">
+              {mobileKindLabel(it)}
+            </span>
+            <span className="ml-auto shrink-0">
+              <StatusPill status={st} labels={statusLabels} />
+            </span>
           </div>
-          <PlatformBadges platforms={platforms} />
-          <p className="line-clamp-3 text-[13px] leading-snug text-foreground">
+          {(platforms.length > 0 || scenario) && (
+            <div className="mt-2 flex min-w-0 items-center gap-1.5 overflow-hidden text-[12px] text-muted-foreground">
+              {platforms.map((pl, i) => {
+                const handle = handles[pl];
+                return (
+                  <span key={pl} className="inline-flex min-w-0 items-center gap-1">
+                    {i > 0 && <span className="text-muted-foreground/60">·</span>}
+                    <span className="inline-flex h-[18px] shrink-0 items-center rounded-[6px] border border-border bg-[var(--pill)] px-1 text-[9px] font-bold leading-none text-foreground">
+                      {PLATFORM_SHORT[pl]}
+                    </span>
+                    {handle && platforms.length === 1 && (
+                      <span className="truncate">@{handle.replace(/^@/, "")}</span>
+                    )}
+                  </span>
+                );
+              })}
+              {scenario && (
+                <span className="inline-flex min-w-0 items-center gap-1 truncate">
+                  {platforms.length > 0 && <span className="text-muted-foreground/60">·</span>}
+                  <span className="truncate">{t.calendar.typeScenario}</span>
+                </span>
+              )}
+            </div>
+          )}
+          <p className="mt-1.5 line-clamp-2 break-words text-[13.5px] leading-snug text-foreground">
             {it.hook || it.caption || t.calendar.typeRegular}
           </p>
-          <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-1">
-            <button
-              type="button"
-              onClick={() => onOpenDay(dayKey)}
-              className="inline-flex h-7 cursor-pointer items-center rounded-lg border border-border bg-[var(--pill)] px-2.5 text-[11px] font-semibold text-foreground hover:bg-muted"
-            >
-              {m.openCard}
-            </button>
-            {movable && (
-              <>
+          <div className="mt-auto flex min-w-0 items-center justify-between gap-1.5 pt-2">
+            {movable ? (
+              <span className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
                 <button
                   type="button"
                   disabled={movingId === it.id}
                   onClick={() => void handleMove(it.id, shiftMoscowDateKey(dayKey, -1))}
-                  className="inline-flex h-7 cursor-pointer items-center rounded-lg border border-border bg-background px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"
+                  className="inline-flex h-7 cursor-pointer items-center rounded-full border border-border bg-background px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"
                 >
                   {m.movePrevDay}
                 </button>
@@ -482,17 +549,115 @@ export function MediaPlan({
                   type="button"
                   disabled={movingId === it.id}
                   onClick={() => void handleMove(it.id, shiftMoscowDateKey(dayKey, 1))}
-                  className="inline-flex h-7 cursor-pointer items-center rounded-lg border border-border bg-background px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"
+                  className="inline-flex h-7 cursor-pointer items-center rounded-full border border-border bg-background px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"
                 >
                   {m.moveNextDay}
                 </button>
-              </>
+              </span>
+            ) : (
+              <span className="truncate text-[12px] text-muted-foreground">{m.tapToOpen}</span>
             )}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                open();
+              }}
+              className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border bg-[var(--pill)] px-2.5 text-[12px] font-medium text-foreground hover:bg-muted"
+            >
+              <Pencil className="size-3" aria-hidden="true" />
+              {m.editCard}
+            </button>
           </div>
         </div>
       </div>
     );
   };
+
+  /** Свободные слоты выбранного дня (сегодня - только будущие). */
+  const mobileFreeSlots = (() => {
+    if (!slots?.length || activeMobileDay < today) return [] as string[];
+    const taken = new Set(
+      mobileItems.map((it) => formatSlotTime(it.scheduledFor, "ru-RU")),
+    );
+    return slots.filter((time) => {
+      if (taken.has(time)) return false;
+      if (activeMobileDay === today) {
+        return Date.parse(`${activeMobileDay}T${time}:00+03:00`) > nowMs;
+      }
+      return true;
+    });
+  })();
+
+  const renderMobileFreeSlot = (time: string) => (
+    <div
+      key={`slot-${time}`}
+      className="flex min-w-0 items-center gap-2.5 rounded-[20px] border border-dashed border-foreground/20 px-3 py-2.5"
+      data-testid="mediaplan-mobile-free-slot"
+    >
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-dashed border-foreground/20 text-muted-foreground">
+        <Plus className="size-4" aria-hidden="true" />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col text-[14px] font-semibold leading-tight">
+        <span>{time}</span>
+        <span className="text-[12px] font-medium text-muted-foreground">{m.freeSlot}</span>
+      </span>
+      <button
+        type="button"
+        onClick={() => onOpenDay(activeMobileDay)}
+        className="ml-auto inline-flex h-[34px] shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border bg-[var(--pill)] px-2.5 text-[12px] font-medium text-foreground hover:bg-muted"
+      >
+        <Plus className="size-3.5" aria-hidden="true" />
+        {m.putReel}
+      </button>
+    </div>
+  );
+
+  const renderMobileList = () => (
+    <div className="flex min-w-0 flex-col" data-testid="mediaplan-mobile-list">
+      {byDay.length === 0 ? (
+        <p className="rounded-2xl border border-dashed border-border px-4 py-5 text-[13px] text-muted-foreground">
+          {m.listEmpty}
+        </p>
+      ) : (
+        byDay.slice(0, daysShown).map((day) => {
+          const rel = relativeDay(day.date);
+          return (
+            <div key={day.date} className="mt-3 min-w-0 first:mt-0">
+              <div className="flex min-w-0 items-baseline justify-between gap-2 px-0.5">
+                <button
+                  type="button"
+                  onClick={() => onOpenDay(day.date)}
+                  className="min-w-0 cursor-pointer truncate text-left text-[15px] font-semibold"
+                >
+                  {rel ? `${rel}, ` : ""}
+                  {dayLabel(day.date, t.locale)}
+                </button>
+                <span className="shrink-0 text-[12px] text-muted-foreground">{m.dayOuts(day.items.length)}</span>
+              </div>
+              {autopilotHold && day.items.some((it) => planStatus(it, nowMs) === "planned") && (
+                <div className="mt-1">
+                  <AutopilotHoldNote hold={autopilotHold} />
+                </div>
+              )}
+              <div className="mt-2 flex min-w-0 flex-col gap-2.5">
+                {day.items.map((it) => renderMobileReelCard(it, day.date))}
+              </div>
+            </div>
+          );
+        })
+      )}
+      {byDay.length > daysShown && (
+        <Button
+          variant="outline"
+          className="mt-4 self-start rounded-full"
+          onClick={() => setDaysShown((n) => n + DAY_PAGE)}
+        >
+          {m.listMore(byDay.slice(daysShown).reduce((a, d) => a + d.items.length, 0))}
+        </Button>
+      )}
+    </div>
+  );
 
   const renderFeedPreview = () => (
     <section className="min-w-0" aria-label={m.feedTitle} data-testid="mediaplan-feed">
@@ -705,7 +870,7 @@ export function MediaPlan({
       {/* Сводка: компактная 2-рядная сетка на 390px, чтобы на первом экране сразу были дни и карточка 9:16 */}
       <div className="mt-3 grid min-w-0 grid-cols-2 gap-2 sm:mt-4 sm:grid-cols-3 sm:gap-3">
         <div
-          className="col-span-2 min-w-0 rounded-2xl border border-border bg-card px-3 py-2.5 sm:col-span-1 sm:p-3.5"
+          className="col-span-2 hidden min-w-0 rounded-2xl border border-border bg-card px-3 py-2.5 sm:col-span-1 sm:block sm:p-3.5"
           data-testid="mediaplan-next"
         >
           <div className={cardLabel}>{m.nextTitle}</div>
@@ -799,7 +964,7 @@ export function MediaPlan({
       {/* Основная рабочая область: Неделя / Сетка / По площадкам */}
       {view === "week" && (
         <section className="mt-4 min-w-0 sm:mt-5" aria-label={m.weekTitle} data-testid="mediaplan-week">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="hidden flex-wrap items-center justify-between gap-2 md:flex">
             <div className="min-w-0">
               <h2 className="text-[16px] font-semibold sm:text-[17px]">{m.weekTitle}</h2>
               {onMoveReel && (
@@ -971,40 +1136,118 @@ export function MediaPlan({
             </div>
           </div>
 
-          {/* Мобильная версия (< md, 390px): полоса дней Пн..Вс + свайп влево/вправо + лента карточек 9:16 */}
+          {/* Мобильная версия (< md): единый блок расписания с переключателем «По дням | Списком» */}
           <div
-            className="mt-2.5 md:hidden"
+            className="mt-1 min-w-0 rounded-[22px] border border-border bg-card/40 p-2 md:hidden"
             data-testid="mediaplan-mobile-week"
-            onTouchStart={onMobileTouchStart}
-            onTouchEnd={onMobileTouchEnd}
+            onTouchStart={mobileMode === "days" ? onMobileTouchStart : undefined}
+            onTouchEnd={mobileMode === "days" ? onMobileTouchEnd : undefined}
           >
-            {renderMobileDayStrip()}
-
-            <div className="mt-2.5 flex flex-col gap-2.5">
-              {mobileItems.length === 0 ? (
-                <div className="flex flex-col items-start gap-2.5 rounded-2xl border border-dashed border-border bg-card/60 px-4 py-4">
-                  <p className="text-[13px] text-muted-foreground">{m.dayEmptyShort}</p>
-                  <Button
+            <div className="flex min-w-0 flex-col gap-2">
+              <div
+                role="tablist"
+                aria-label={m.mobileModeAria}
+                className="inline-flex shrink-0 items-center self-start rounded-full border border-border bg-background p-[3px]"
+                data-testid="mediaplan-mobile-mode"
+              >
+                {(
+                  [
+                    { id: "days", label: m.mobileByDays },
+                    { id: "list", label: m.mobileList },
+                  ] as const
+                ).map((x) => {
+                  const active = mobileMode === x.id;
+                  return (
+                    <button
+                      key={x.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setMobileMode(x.id)}
+                      className={cn(
+                        "cursor-pointer whitespace-nowrap rounded-full px-2.5 py-1.5 text-[12px] font-medium transition-colors",
+                        active ? "bg-foreground font-semibold text-background" : "text-muted-foreground",
+                      )}
+                    >
+                      {x.label}
+                    </button>
+                  );
+                })}
+              </div>
+              {mobileMode === "days" && (
+                <div className="flex min-w-0 items-center justify-between gap-1">
+                  <button
                     type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 rounded-full px-3.5 text-[12px]"
-                    onClick={() => onOpenDay(activeMobileDay)}
+                    aria-label={m.weekPrev}
+                    onClick={() => setWeekStart((w) => shiftMoscowDateKey(w, -7))}
+                    className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border bg-[var(--pill)] text-foreground"
                   >
-                    {m.openDay}
-                  </Button>
+                    <ChevronLeft className="size-4" aria-hidden="true" />
+                  </button>
+                  <span className="whitespace-nowrap px-0.5 text-[12px] font-medium">{weekRangeText}</span>
+                  <button
+                    type="button"
+                    aria-label={m.weekNext}
+                    onClick={() => setWeekStart((w) => shiftMoscowDateKey(w, 7))}
+                    className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border bg-[var(--pill)] text-foreground"
+                  >
+                    <ChevronRight className="size-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWeekStart(weekStartKey(today));
+                      setMobileDay(today);
+                    }}
+                    className="inline-flex h-7 shrink-0 cursor-pointer items-center rounded-full border border-border bg-[var(--pill)] px-2 text-[12px] font-medium text-foreground"
+                  >
+                    {m.weekToday}
+                  </button>
                 </div>
-              ) : (
-                mobileItems.map((it) => renderMobileReelCard(it, activeMobileDay))
               )}
             </div>
+
+            {mobileMode === "days" ? (
+              <>
+                <div className="mt-3">{renderMobileDayStrip()}</div>
+                <div className="mt-3 flex items-baseline justify-between gap-2 px-0.5">
+                  <b className="min-w-0 truncate text-[15px] font-semibold">{longDayLabel(activeMobileDay)}</b>
+                  <span className="shrink-0 text-[12px] text-muted-foreground">{m.dayOuts(mobileItems.length)}</span>
+                </div>
+                {autopilotHold && mobileItems.some((it) => planStatus(it, nowMs) === "planned") && (
+                  <div className="mt-1.5">
+                    <AutopilotHoldNote hold={autopilotHold} />
+                  </div>
+                )}
+                <div className="mt-2 flex min-w-0 flex-col gap-2.5">
+                  {mobileItems.length === 0 && mobileFreeSlots.length === 0 && (
+                    <div className="flex flex-col items-start gap-2.5 rounded-2xl border border-dashed border-border bg-card/60 px-4 py-4">
+                      <p className="text-[13px] text-muted-foreground">{m.dayEmptyShort}</p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-8 rounded-full px-3.5 text-[12px]"
+                        onClick={() => onOpenDay(activeMobileDay)}
+                      >
+                        {m.openDay}
+                      </Button>
+                    </div>
+                  )}
+                  {mobileItems.map((it) => renderMobileReelCard(it, activeMobileDay))}
+                  {mobileFreeSlots.map((time) => renderMobileFreeSlot(time))}
+                </div>
+              </>
+            ) : (
+              <div className="mt-3">{renderMobileList()}</div>
+            )}
           </div>
 
           <p className="mt-2.5 text-[12px] text-muted-foreground">{slotsText}</p>
 
           {/* Ниже недельной доски оставляем быструю ленту дней и превью сетки для редактирования подписей и публикации */}
           <div className="mt-6 grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_340px]">
-            {renderChronologicalList()}
+            <div className="hidden min-w-0 md:block">{renderChronologicalList()}</div>
             <div className="min-w-0 lg:sticky lg:top-4 lg:self-start">
               <h2 className="mb-3 text-[17px] font-semibold">{m.feedTitle}</h2>
               {renderFeedPreview()}
