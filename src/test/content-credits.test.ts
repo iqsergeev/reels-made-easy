@@ -7,22 +7,23 @@ import { refundCredits } from "@/lib/credits.server";
 describe("contentCost / contentUnitCost", () => {
   it("computes image cost with size and count", () => {
     const model = contentModel("nano-banana-2");
-    expect(contentUnitCost(model, { size: "1K", count: 3 })).toBe(5);
-    expect(contentCost(model, { size: "1K", count: 3 })).toBe(15);
-    expect(contentCost(model, { size: "2K", count: 2 })).toBe(14);
+    expect(contentUnitCost(model, { size: "1K", count: 3 })).toBe(8);
+    expect(contentCost(model, { size: "1K", count: 3 })).toBe(24);
+    expect(contentCost(model, { size: "2K", count: 2 })).toBe(24);
   });
 
   it("computes video cost with duration, quality and sound", () => {
     const muse = contentModel("muse-video-2");
-    expect(contentCost(muse, { duration: 6, quality: "720p", sound: true })).toBe(29);
+    expect(contentCost(muse, { duration: 6, quality: "720p", sound: true })).toBe(36);
     const pro = contentModel("seedance-2-pro");
-    expect(contentCost(pro, { duration: 5, quality: "720p", sound: true })).toBe(96);
-    expect(contentCost(pro, { duration: 5, quality: "1080p", sound: true })).toBe(144);
+    expect(contentCost(pro, { duration: 5, quality: "720p", sound: true })).toBe(205);
+    expect(contentCost(pro, { duration: 5, quality: "1080p", sound: true })).toBe(510);
   });
 
   it("computes avatar cost", () => {
     const avatar = contentModel("kling-avatar");
-    expect(contentCost(avatar, {})).toBe(32);
+    expect(contentCost(avatar, {})).toBe(303); // 10.1 x 30 с, если длина речи неизвестна
+    expect(contentCost(avatar, { speechSeconds: 12.4 })).toBe(126); // ceil(10.1 x 12.4)
   });
 });
 
@@ -69,7 +70,7 @@ describe("runLiveContentGeneration (debit & immediate refund)", () => {
       { debit, refund, createTask, insertRow, poll },
     );
 
-    expect(debit).toHaveBeenCalledWith("u1", 10, "content:nano-banana-2:2");
+    expect(debit).toHaveBeenCalledWith("u1", 16, "content:nano-banana-2:2");
     expect(refund).not.toHaveBeenCalled();
     expect(createTask).toHaveBeenCalledTimes(2);
     expect(res.ok).toBe(true);
@@ -77,7 +78,7 @@ describe("runLiveContentGeneration (debit & immediate refund)", () => {
       expect(res.creditsBalance).toBe(90);
       expect(res.items).toHaveLength(2);
       // Internal billing keys are stored in DB but stripped from client item
-      expect(inserted[0]?.["_credits_charged"]).toBe(5);
+      expect(inserted[0]?.["_credits_charged"]).toBe(8);
       expect(inserted[0]?.["_credits_refunded"]).toBe(false);
       expect(res.item.params["_credits_charged"]).toBeUndefined();
     }
@@ -95,7 +96,7 @@ describe("runLiveContentGeneration (debit & immediate refund)", () => {
       { debit, refund, createTask, insertRow, poll },
     );
 
-    expect(res).toEqual({ ok: false, error: "insufficient_credits", cost: 5 });
+    expect(res).toEqual({ ok: false, error: "insufficient_credits", cost: 8 });
     expect(createTask).not.toHaveBeenCalled();
     expect(insertRow).not.toHaveBeenCalled();
     expect(refund).not.toHaveBeenCalled();
@@ -115,7 +116,7 @@ describe("runLiveContentGeneration (debit & immediate refund)", () => {
 
     expect(res).toEqual({ ok: false, error: "unavailable", creditsBalance: 100 });
     expect(refund).toHaveBeenCalledTimes(1);
-    expect(refund).toHaveBeenCalledWith("u1", 5, "content_start_refund:nano-banana-2");
+    expect(refund).toHaveBeenCalledWith("u1", 8, "content_start_refund:nano-banana-2");
   });
 
   it("refunds only uncreated items when batch partially fails", async () => {
@@ -160,7 +161,7 @@ describe("runLiveContentGeneration (debit & immediate refund)", () => {
 
     expect(res.ok).toBe(true);
     expect(refund).toHaveBeenCalledTimes(1);
-    expect(refund).toHaveBeenCalledWith("u1", 10, "content_start_refund:nano-banana-2");
+    expect(refund).toHaveBeenCalledWith("u1", 16, "content_start_refund:nano-banana-2");
     if (res.ok) {
       expect(res.items).toHaveLength(1);
       expect(res.creditsBalance).toBe(95);

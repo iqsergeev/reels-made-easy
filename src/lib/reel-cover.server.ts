@@ -71,7 +71,7 @@ export async function generateAndSaveReelCover(params: {
   signedTtl?: number | undefined;
 }): Promise<
   | { ok: true; coverPath: string; coverUrl: string }
-  | { ok: false; error: "unavailable" | "busy" | "timeout" | "failed" | "save" | "not_ready" }
+  | { ok: false; error: "unavailable" | "busy" | "timeout" | "failed" | "save" | "not_ready" | "no_credits" }
 > {
   const { buildKieTask, createKieTask, getKieTask, isKieConfigured } = await import("./kie-client.server");
   if (!isKieConfigured()) return { ok: false, error: "unavailable" };
@@ -85,8 +85,17 @@ export async function generateAndSaveReelCover(params: {
   });
   if (!built.ok) return { ok: false, error: "unavailable" };
 
+  // Обложка - картинка Nano Banana 2 1K: списываем цену этой картинки со всех аккаунтов, включая админов.
+  const { contentModel, contentUnitCost } = await import("./content-models");
+  const { debitCredits, refundCredits } = await import("./credits.server");
+  const coverCost = contentUnitCost(contentModel(COVER_AI_MODEL), { size: "1K" });
+  const coverDebit = await debitCredits(params.admin as never, params.userId, coverCost, "cover:" + COVER_AI_MODEL);
+  if (!coverDebit.ok) return { ok: false, error: coverDebit.reason === "insufficient" ? "no_credits" : "save" };
+  const refundCover = () => refundCredits(params.admin as never, params.userId, coverCost, "cover_refund:" + COVER_AI_MODEL).catch(() => undefined);
+
   const created = await createKieTask(built.body);
   if (!created.ok) {
+    await refundCover();
     return {
       ok: false,
       error: created.error === "busy" ? "busy" : "failed",
@@ -102,26 +111,35 @@ export async function generateAndSaveReelCover(params: {
       break;
     }
     if (state.state === "fail") {
+      await refundCover();
       return { ok: false, error: "failed" };
     }
   }
-  if (!imageUrl) return { ok: false, error: "timeout" };
+  if (!imageUrl) {
+    await refundCover();
+    return { ok: false, error: "timeout" };
+  }
 
   let bytes: Uint8Array;
   try {
     const res = await fetch(imageUrl, { signal: AbortSignal.timeout(25_000) });
-    if (!res.ok) return { ok: false, error: "failed" };
+    if (!res.ok) {
+      await refundCover();
+      return { ok: false, error: "failed" };
+    }
     const ab = await res.arrayBuffer();
     bytes = new Uint8Array(ab);
   } catch {
+    await refundCover();
     return { ok: false, error: "failed" };
   }
 
   if (bytes.length < 200 || bytes.length > COVER_MAX_BYTES) {
+    await refundCover();
     return { ok: false, error: "failed" };
   }
   const ext = detectImageExt(bytes) ?? "jpg";
-  return saveCoverBytes({
+  const saved = await saveCoverBytes({
     admin: params.admin,
     userId: params.userId,
     outputId: params.outputId,
@@ -131,4 +149,6 @@ export async function generateAndSaveReelCover(params: {
     contentType: mimeForCoverExt(ext),
     signedTtl: params.signedTtl,
   });
+  if (!saved.ok) await refundCover();
+  return saved;
 }

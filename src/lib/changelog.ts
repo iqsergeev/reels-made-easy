@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.649",
+    date: "2026-12-25",
+    bullets: {
+      ru: [
+        "Обновлена стоимость генерации видео и картинок в кредитах.",
+        "Цена на кнопке генерации сразу учитывает модель, разрешение, длительность и количество.",
+        "Обложка ролика и экспертное видео с аватаром теперь списывают кредиты за генерацию, при сбое кредиты возвращаются.",
+      ],
+      en: [
+        "Updated credit cost of video and image generation.",
+        "The price on the generation button reflects the model, resolution, duration and count.",
+        "Reel covers and expert avatar videos now charge credits for generation, and credits are returned if it fails.",
+      ],
+    },
+  },
+  {
     version: "1.648",
     date: "2026-12-25",
     bullets: {

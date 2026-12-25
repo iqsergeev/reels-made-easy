@@ -15,24 +15,48 @@ describe("«Мой контент»: каталог моделей", () => {
     expect(contentModel("heygen-avatar").later).toBe(true);
   });
 
-  it("оценка цены совпадает с опорными точками", () => {
+  it("цена генерации совпадает 1 к 1 с ценой провайдера в кредитах", () => {
     const s = (id: string, patch = {}) => estimateCost(contentModel(id), { ...defaultSettings(contentModel(id)), ...patch });
-    expect(s("nano-banana-2")).toBe(5);
-    expect(s("nano-banana-pro", { size: "2K" })).toBe(17);
-    expect(s("gpt-image-2")).toBe(20);
-    expect(s("seedance-2-pro")).toBe(115); // 1.443: по умолчанию 6 с
-    expect(s("google-omni-flash")).toBe(77);
-    expect(s("heygen-avatar")).toBe(32);
-    expect(s("happywan", { duration: 10, videoQuality: "480p" })).toBe(80);
-    expect(s("happywan", { duration: 10, videoQuality: "720p" })).toBe(160);
-    expect(s("happywan", { duration: 10, videoQuality: "1080p" })).toBe(320);
-    expect(s("happywan-prime", { duration: 10, videoQuality: "720p" })).toBe(224);
-    expect(s("happywan-prime", { duration: 10, videoQuality: "4K" })).toBe(896);
-    expect(s("muse-video-2", { duration: 6, videoQuality: "720p" })).toBe(29);
-    expect(s("muse-video-2", { duration: 10, videoQuality: "720p", sound: false })).toBe(48);
-    expect(s("muse-video-2", { duration: 30, videoQuality: "720p" })).toBe(144);
-    expect(s("seedance-2-6", { duration: 6, videoQuality: "720p" })).toBe(149);
-    expect(s("seedance-2-6", { duration: 6, videoQuality: "4K" })).toBe(446);
+    // Картинки
+    expect(s("nano-banana-2-lite")).toBe(4);
+    expect(s("nano-banana-2")).toBe(8);
+    expect(s("nano-banana-2", { size: "2K" })).toBe(12);
+    expect(s("nano-banana-2", { size: "4K" })).toBe(18);
+    expect(s("nano-banana-pro")).toBe(18);
+    expect(s("nano-banana-pro", { size: "2K" })).toBe(18);
+    expect(s("nano-banana-pro", { size: "4K" })).toBe(24);
+    expect(s("gpt-image-2")).toBe(6);
+    expect(s("gpt-image-2", { size: "2K", aspect: "9:16" })).toBe(10);
+    expect(s("gpt-image-2", { size: "2K", aspect: "4:5" })).toBe(6); // 2K в 4:5 делается в 1K
+    expect(s("gpt-image-2", { size: "4K" })).toBe(16);
+    expect(s("nano-banana-2", { count: 3 })).toBe(24);
+    // Видео: цена за секунду x длительность, дробный итог вверх
+    expect(s("muse-video-2", { duration: 6 })).toBe(36);
+    expect(s("muse-video-2", { duration: 30, sound: false })).toBe(180);
+    expect(s("happywan", { duration: 10, videoQuality: "480p" })).toBe(100);
+    expect(s("happywan", { duration: 10, videoQuality: "720p" })).toBe(200);
+    expect(s("happywan", { duration: 10, videoQuality: "1080p" })).toBe(400);
+    expect(s("happywan-prime", { duration: 10, videoQuality: "480p" })).toBe(136);
+    expect(s("happywan-prime", { duration: 10, videoQuality: "720p" })).toBe(280);
+    expect(s("happywan-prime", { duration: 10, videoQuality: "1080p" })).toBe(560);
+    expect(s("happywan-prime", { duration: 10, videoQuality: "4K" })).toBe(1020);
+    expect(s("seedance-2-mini", { duration: 5 })).toBe(41);
+    expect(s("seedance-2-mini", { duration: 6 })).toBe(50); // 49.2 -> 50
+    expect(s("seedance-2-fast", { duration: 5 })).toBe(124);
+    expect(s("seedance-2-pro", { duration: 5 })).toBe(205);
+    expect(s("seedance-2-pro", { duration: 5, videoQuality: "1080p" })).toBe(510);
+    expect(s("seedance-2-pro", { duration: 5, videoQuality: "4K" })).toBe(1040);
+    expect(s("seedance-2-5", { duration: 5 })).toBe(315);
+    expect(s("seedance-2-5", { duration: 5, videoQuality: "1080p" })).toBe(790);
+    expect(s("google-omni-flash", { duration: 5 })).toBe(45);
+    expect(s("seedance-2-6", { duration: 6 })).toBe(399);
+    expect(s("seedance-2-6", { duration: 6, videoQuality: "1080p" })).toBe(1005);
+    expect(s("seedance-2-6", { duration: 6, videoQuality: "4K" })).toBe(1602);
+    // Звук не меняет цену провайдера
+    expect(s("seedance-2-6", { duration: 6, sound: false })).toBe(399);
+    // Аватар: за секунду речи
+    expect(s("kling-avatar", { speechSeconds: 10 })).toBe(101);
+    expect(s("kling-avatar")).toBe(303);
   });
 
   it("поиск по названию и описанию, у каждой модели есть описание", () => {

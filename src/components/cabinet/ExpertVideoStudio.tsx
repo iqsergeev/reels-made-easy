@@ -11,13 +11,13 @@ import {
   EXPERT_PHOTO_MAX,
   EXPERT_SCRIPT_MAX,
   EXPERT_TOPIC_MAX,
-  EXPERT_VIDEO_COST,
   EXPERT_VIDEO_MODEL,
   expertDurationHint,
   expertSpeechSeconds,
   expertWordCount,
   isExpertPhotoType,
 } from "@/lib/expert-video";
+import { contentModel, contentUnitCost } from "@/lib/content-models";
 import { createExpertVideoFn, generateExpertScriptFn, listExpertPortraitsFn } from "@/lib/expert-video.functions";
 import { OKI_DEFAULT_VOICE_ID, OKI_VOICES } from "@/lib/oki-voices";
 
@@ -33,6 +33,7 @@ const ERR: Record<string, { ru: string; en: string }> = {
   busy: { ru: "Сервис сейчас занят. Попробуй через минуту.", en: "The service is busy. Try again in a minute." },
   save: { ru: "Не получилось сохранить ролик. Попробуй ещё раз.", en: "Could not save the video. Try again." },
   later: { ru: "Этот формат открывается с подпиской.", en: "This format opens with a subscription." },
+  no_credits: { ru: "Не хватает кредитов для генерации.", en: "Not enough credits for this generation." },
   topic: { ru: "Напиши тему ролика.", en: "Write the video topic." },
   failed: { ru: "Не получилось написать сценарий. Попробуй ещё раз.", en: "Could not write the script. Try again." },
 };
@@ -65,6 +66,7 @@ export function ExpertVideoStudio({ onCreated, preview = false }: { onCreated?: 
 
   const words = expertWordCount(script);
   const seconds = expertSpeechSeconds(script);
+  const expertCost = contentUnitCost(contentModel("kling-avatar"), { speechSeconds: seconds || undefined });
   const readyItem = results.find((r) => r.status === "ready" && r.url);
   const pending = results.some((r) => r.status === "processing" || r.status === "queued");
 
@@ -316,11 +318,11 @@ export function ExpertVideoStudio({ onCreated, preview = false }: { onCreated?: 
           {c.create}
           <span className="inline-flex items-center gap-1 text-[13px] font-semibold opacity-80">
             <Coins className="size-3.5" aria-hidden="true" />
-            {EXPERT_VIDEO_COST}
+            {expertCost}
           </span>
         </button>
         <p className="text-[12px] text-muted-foreground">
-          {credits == null ? c.costHint(EXPERT_VIDEO_COST) : c.costWithBalance(EXPERT_VIDEO_COST, credits)}
+          {credits == null ? c.costHint(expertCost) : c.costWithBalance(expertCost, credits)}
         </p>
         {(busy || pending) && (
           <p className="flex items-center gap-2 text-[13px] text-muted-foreground" data-testid="expert-progress">

@@ -191,7 +191,7 @@ export async function runLiveContentGeneration(
   },
   deps: LiveGenerationDeps,
 ) {
-  const unitCost = contentUnitCost(input.model, input.params);
+  const unitCost = contentUnitCost(input.model, { ...input.params, aspect: input.aspect });
   const totalCost = unitCost * input.want;
   const debit = await deps.debit(input.userId, totalCost, `content:${input.model.id}:${input.want}`);
   if (!debit.ok) {
@@ -385,6 +385,18 @@ export async function runCreateGeneration(data: CreateGenerationInput, context: 
     }
     const built = buildKieTask({ model: model.id, prompt: data.prompt, aspect: data.aspect, params: normalizedParams, refs });
     if (!built.ok) return { ok: false as const, error: built.error };
+
+    // Аватар считается за секунду речи: длину берём из самого аудио, а не из параметров клиента.
+    delete normalizedParams["speechSeconds"];
+    if (model.group === "avatar") {
+      const speechRef = normalizedParams["ref_speech"];
+      const ref = typeof speechRef === "string" ? speechRef : Array.isArray(speechRef) ? speechRef[0] : undefined;
+      if (typeof ref === "string") {
+        const { refDurationSeconds } = await import("./media-duration.server");
+        const seconds = await refDurationSeconds(ref, context.userId);
+        if (seconds) normalizedParams["speechSeconds"] = seconds;
+      }
+    }
 
     const { debitCredits, refundCredits } = await import("./credits.server");
     return runLiveContentGeneration(

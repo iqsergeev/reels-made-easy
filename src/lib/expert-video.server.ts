@@ -28,7 +28,8 @@ export type ExpertCreateError =
   | "script"
   | "busy"
   | "save"
-  | "later";
+  | "later"
+  | "no_credits";
 
 function siteVoiceKey(): string | null {
   const key = process.env["ELEVENLABS_API_KEY"]?.trim();
@@ -137,8 +138,21 @@ export async function startExpertVideo(opts: {
   });
   if (!built.ok) return { ok: false, error: "photo" };
 
+  // Цена аватара - за секунду речи, 1 к 1 с ценой провайдера. Списываем со всех аккаунтов, включая админов.
+  const { probeDurationSeconds } = await import("./media-duration.server");
+  const { contentModel, contentUnitCost } = await import("./content-models");
+  const speechSeconds = (await probeDurationSeconds(tts.audio)) ?? expertSpeechSeconds(script);
+  const cost = contentUnitCost(contentModel(EXPERT_VIDEO_MODEL), { speechSeconds });
+  const { supabaseAdmin: creditsDb } = await import("@/integrations/supabase/client.server");
+  const { debitCredits, refundCredits } = await import("./credits.server");
+  const debit = await debitCredits(creditsDb as never, opts.userId, cost, `content:${EXPERT_VIDEO_MODEL}:expert`);
+  if (!debit.ok) return { ok: false, error: debit.reason === "insufficient" ? "no_credits" : "save" };
+
   const task = await gen.createKieTask(built.body);
-  if (!task.ok) return { ok: false, error: task.error === "busy" ? "busy" : "unavailable" };
+  if (!task.ok) {
+    await refundCredits(creditsDb as never, opts.userId, cost, `content_start_refund:${EXPERT_VIDEO_MODEL}`).catch(() => undefined);
+    return { ok: false, error: task.error === "busy" ? "busy" : "unavailable" };
+  }
 
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: row, error } = await supabaseAdmin
@@ -154,7 +168,10 @@ export async function startExpertVideo(opts: {
         speech_ref: speechRef,
         voice_id: resolveExpertVoiceId(opts.voiceId),
         captions: opts.captions,
-        seconds: expertSpeechSeconds(script),
+        seconds: Math.round(speechSeconds),
+        speechSeconds,
+        _credits_charged: cost,
+        _credits_refunded: false,
       },
       status: "processing",
       aspect: "9:16",
@@ -164,6 +181,7 @@ export async function startExpertVideo(opts: {
     .single();
   if (error || !row) {
     console.error("expert video insert failed", error?.message);
+    await refundCredits(creditsDb as never, opts.userId, cost, `content_start_refund:${EXPERT_VIDEO_MODEL}`).catch(() => undefined);
     return { ok: false, error: "save" };
   }
   const id = (row as { id: string }).id;

@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
+import { useLang } from "@/lib/i18n";
 import { resolveBrowserStorageUrl } from "@/integrations/supabase/browser-url";
 import {
   COVER_ALLOWED_MIME,
@@ -77,11 +78,13 @@ export function ReelCoverDialog({
     setPrompt((prev) => (prev.trim() ? prev : buildDefaultCoverPrompt(caption, hook)));
   }, [open, caption, hook]);
 
+  const { lang } = useLang();
   function errorText(code: string): string {
     if (code === "invalid_file") return t.calendar.coverErrorInvalid;
     if (code === "unavailable") return t.calendar.coverErrorUnavailable;
     if (code === "busy") return t.calendar.coverErrorBusy;
     if (code === "not_ready") return t.calendar.coverErrorNotReady;
+    if (code === "no_credits") return lang === "en" ? "Not enough credits for this generation." : "Не хватает кредитов для генерации.";
     if (code === "failed" || code === "timeout") return t.calendar.coverErrorFailed;
     return t.calendar.coverErrorSave;
   }

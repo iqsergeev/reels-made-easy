@@ -121,7 +121,7 @@ function useIsMobileLayout(): boolean {
   return mobile;
 }
 
-type SlotRef = { id: string; name: string; ref: string; previewUrl?: string | undefined };
+type SlotRef = { id: string; name: string; ref: string; previewUrl?: string | undefined; durationSec?: number | undefined };
 type RefsMap = Partial<Record<ContentSlot, SlotRef[]>>;
 type AtMentionState = { start: number; end: number; query: string };
 type AtRefOption =
@@ -158,14 +158,39 @@ type AtRefOption =
   | { kind: "upload"; id: "upload"; title: string };
 
 let refItemSeq = 0;
-function makeSlotRef(name: string, ref: string, previewUrl?: string): SlotRef {
+function makeSlotRef(name: string, ref: string, previewUrl?: string, durationSec?: number): SlotRef {
   refItemSeq += 1;
   return {
     id: `ref-${refItemSeq}`,
     name,
     ref,
     previewUrl: previewUrl ?? (/^https?:\/\//.test(ref) ? ref : undefined),
+    ...(durationSec && durationSec > 0 ? { durationSec } : {}),
   };
+}
+
+/** Длина аудиофайла в секундах (для цены аватара). null - определить не удалось. */
+function audioFileDuration(file: File): Promise<number | null> {
+  return new Promise((resolve) => {
+    if (typeof Audio === "undefined" || typeof URL === "undefined") return resolve(null);
+    const url = URL.createObjectURL(file);
+    const audio = new Audio();
+    const done = (v: number | null) => {
+      URL.revokeObjectURL(url);
+      resolve(v);
+    };
+    const timer = window.setTimeout(() => done(null), 5000);
+    audio.preload = "metadata";
+    audio.onloadedmetadata = () => {
+      window.clearTimeout(timer);
+      done(Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : null);
+    };
+    audio.onerror = () => {
+      window.clearTimeout(timer);
+      done(null);
+    };
+    audio.src = url;
+  });
 }
 
 
@@ -439,7 +464,8 @@ export function ContentGenerationPanel({
   const { collapsed, toggle: toggleCollapsed } = useCollapsibleBar(rootRef, mobile, true);
   const refCount = Object.values(refs).reduce((sum, list) => sum + (list?.length ?? 0), 0);
 
-  const cost = estimateCost(model, settings);
+  const speechSeconds = model.group === "avatar" ? refs.speech?.[0]?.durationSec : undefined;
+  const cost = estimateCost(model, speechSeconds ? { ...settings, speechSeconds } : settings);
   const models = useMemo(
     () =>
       filterModels(modelQuery, modelTab, (id) => c.modelDesc[id] ?? "", groups).filter(
@@ -658,7 +684,8 @@ export function ContentGenerationPanel({
             : await uploadChatAttachment(file);
           const previewUrl = useAudioEndpoint ? undefined : createPreviewUrl(file);
           if (previewUrl) objectUrlsRef.current.push(previewUrl);
-          return makeSlotRef(file.name, storageRef(path), previewUrl);
+          const durationSec = useAudioEndpoint ? await audioFileDuration(file) : null;
+          return makeSlotRef(file.name, storageRef(path), previewUrl, durationSec ?? undefined);
         } catch {
           return null;
         }
