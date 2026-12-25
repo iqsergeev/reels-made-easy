@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LangProvider } from "@/lib/i18n";
 import { CONTENT_MODELS, contentModel } from "@/lib/content-models";
-import { TRENDING_VIDEO_TEMPLATES, VIDEO_TEMPLATES, VIDEO_TEMPLATE_CATEGORIES } from "@/lib/prompt-templates";
+import { COMMUNITY_VIDEO_PROMPTS, TRENDING_VIDEO_TEMPLATES, VIDEO_TEMPLATES, VIDEO_TEMPLATE_CATEGORIES } from "@/lib/prompt-templates";
 
 vi.mock("@/lib/content.functions", () => ({
   listGeneratedContent: async () => ({ ok: true, items: [] }),
@@ -132,16 +132,27 @@ describe("20 трендовых видеошаблонов", () => {
   it("фильтрует по категориям и при клике автоматически выбирает модель, промпт и нужные слоты", async () => {
     render(<Harness />);
 
-    expect(screen.getByTestId("trending-video-grid").children).toHaveLength(20);
+    expect(screen.getByTestId("trending-video-grid").children).toHaveLength(36);
 
     // Фильтр по категориям
+    const allCurated = [...TRENDING_VIDEO_TEMPLATES, ...COMMUNITY_VIDEO_PROMPTS];
+    expect(COMMUNITY_VIDEO_PROMPTS).toHaveLength(16);
+    for (const tpl of COMMUNITY_VIDEO_PROMPTS) {
+      expect(VIDEO_TEMPLATES.some((v) => v.id === tpl.id)).toBe(true);
+      expect(CONTENT_MODELS.some((m) => m.id === tpl.model)).toBe(true);
+      expect(existsSync(path.join(process.cwd(), "public", tpl.videoUrl!.replace(/^\//, "")))).toBe(true);
+      expect(existsSync(path.join(process.cwd(), "public", tpl.posterUrl!.replace(/^\//, "")))).toBe(true);
+    }
+    const proSerialized = JSON.stringify(COMMUNITY_VIDEO_PROMPTS);
+    expect(proSerialized).not.toMatch(/higgsfield|kling|virale|pinterest|runway|midjourney|chatplace|supabase|zernio|lionsgate/i);
+
     for (const cat of VIDEO_TEMPLATE_CATEGORIES) {
       fireEvent.click(screen.getByTestId("trending-video-cat-" + cat.id));
-      const expected = TRENDING_VIDEO_TEMPLATES.filter((t) => t.category === cat.id).length;
+      const expected = allCurated.filter((t) => t.category === cat.id).length;
       expect(screen.getByTestId("trending-video-grid").children).toHaveLength(expected);
     }
     fireEvent.click(screen.getByTestId("trending-video-cat-all"));
-    expect(screen.getByTestId("trending-video-grid").children).toHaveLength(20);
+    expect(screen.getByTestId("trending-video-grid").children).toHaveLength(36);
 
     // Клик по splash-transition -> Seedance 2.0 Pro + слоты firstFrame и lastFrame
     const splash = TRENDING_VIDEO_TEMPLATES.find((t) => t.id === "splash-transition")!;

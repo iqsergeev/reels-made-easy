@@ -1,9 +1,32 @@
+import { COMMUNITY_VIDEO_PROMPTS } from "./community-video-prompts";
+import {
+  IMAGE_MOODBOARDS,
+  IMAGE_STYLE_PRESETS,
+  IMAGE_TEMPLATE_CATEGORIES,
+  TRENDING_IMAGE_TEMPLATES,
+  type ImageMoodboardPreset,
+  type ImageStylePreset,
+  type ImageTemplateCategory,
+} from "./trending-image-templates";
+
+export {
+  COMMUNITY_VIDEO_PROMPTS,
+  IMAGE_MOODBOARDS,
+  IMAGE_STYLE_PRESETS,
+  IMAGE_TEMPLATE_CATEGORIES,
+  TRENDING_IMAGE_TEMPLATES,
+  type ImageMoodboardPreset,
+  type ImageStylePreset,
+  type ImageTemplateCategory,
+};
+
 export type VideoTemplateCategory =
   | "cinema"
   | "viral"
   | "character"
   | "product"
-  | "transitions";
+  | "transitions"
+  | "pro-prompts";
 
 export const VIDEO_TEMPLATE_CATEGORIES: readonly {
   id: VideoTemplateCategory;
@@ -14,9 +37,10 @@ export const VIDEO_TEMPLATE_CATEGORIES: readonly {
   { id: "character", label: { ru: "Персонаж и аватар", en: "Character & avatar" } },
   { id: "product", label: { ru: "Продукт и реклама", en: "Product & ads" } },
   { id: "transitions", label: { ru: "Переходы", en: "Transitions" } },
+  { id: "pro-prompts", label: { ru: "Про-промпты и раскадровки", en: "Pro prompts & storyboards" } },
 ];
 
-export type TemplateInputSlot = "firstFrame" | "lastFrame" | "audioRefs";
+export type TemplateInputSlot = "firstFrame" | "lastFrame" | "imageRefs" | "videoRefs" | "audioRefs" | "refs";
 
 /** Готовые шаблоны промптов для «Видео с нейросетями» и «Картинок» (1.524). */
 export type PromptTemplate = {
@@ -40,6 +64,8 @@ export type PromptTemplate = {
   model?: string;
   /** Категория трендового видеошаблона. */
   category?: VideoTemplateCategory;
+  /** Категория трендового фотошаблона. */
+  imageCategory?: ImageTemplateCategory;
   /** Какие слоты загрузки ожидает шаблон (например фото, 2 кадра или фото + голос). */
   inputSlots?: readonly TemplateInputSlot[];
   /** Короткая подсказка пользователю, что загрузить перед запуском. */
@@ -853,6 +879,7 @@ export const VIDEO_TEMPLATES: PromptTemplate[] = [
     },
   },
   ...TRENDING_VIDEO_TEMPLATES,
+  ...COMMUNITY_VIDEO_PROMPTS,
 ];
 
 export const IMAGE_TEMPLATES: PromptTemplate[] = [
@@ -1064,4 +1091,5 @@ export const IMAGE_TEMPLATES: PromptTemplate[] = [
       en: "Contemporary 2026 luxury editorial mixed-media art collage: monochrome fashion portrait profile layered with torn cream archival cotton paper, brushed gold foil geometric accents, a vivid crimson orchid blossom and subtle botanical shadows on warm ivory linen",
     },
   },
+  ...TRENDING_IMAGE_TEMPLATES,
 ];

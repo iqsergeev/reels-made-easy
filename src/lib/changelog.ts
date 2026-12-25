@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.660",
+    date: "2026-12-26",
+    bullets: {
+      ru: [
+        "В разделе «Шаблоны» появился блок «Трендовые фотошаблоны» - 19 готовых фото-сцен по 5 категориям, плюс 13 стилевых пресетов и 7 световых мудбордов",
+        "В видеошаблоны добавлено 16 про-промптов и таймкод-раскадровок: техника референс-листа, говорящий маскот со звуком, перенос движения и вирусные хуки",
+        "При клике на любой фото- или видеошаблон автоматически подставляются модель, формат, промпт и подсветка нужных слотов загрузки",
+      ],
+      en: [
+        "Added Trending photo templates in Templates - 19 curated photo templates across 5 categories, plus 13 style presets and 7 lighting moodboards",
+        "Added 16 pro video prompts and timecode storyboards: reference-sheet battle, talking mascot with sound, motion transfer, and viral hooks",
+        "Clicking any photo or video template automatically sets the model, aspect ratio, prompt, and highlights the required upload slots",
+      ],
+    },
+  },
+  {
     version: "1.659",
     date: "2026-12-26",
     bullets: {
