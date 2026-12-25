@@ -219,10 +219,17 @@ export async function refreshGeneration(row: PendingRow): Promise<boolean> {
       const { saveGeneratedPosterFromBuffer } = await import("./content-poster.server");
       await saveGeneratedPosterFromBuffer(row.user_id, row.id, buf, ext).catch(() => undefined);
     }
-    await db
+    const { data: readyRows } = await db
       .from("generated_content")
       .update({ status: "ready", file_path: path, finished_at: new Date().toISOString() } as never)
-      .eq("id", row.id);
+      .eq("id", row.id)
+      .in("status", ["queued", "processing"])
+      .select("id");
+    // Видео готово: пуш и дубль в Telegram - один раз на видео, в фоне.
+    if (isVideo && readyRows && readyRows.length > 0) {
+      const { notifyVideoReadyInBackground } = await import("./video-ready-notify.server");
+      notifyVideoReadyInBackground(row.user_id, "gen:" + row.id);
+    }
     return true;
   } catch (e) {
     console.error("generation refresh error", row.id, e instanceof Error ? e.message : "unknown");

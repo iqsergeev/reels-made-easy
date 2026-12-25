@@ -400,6 +400,18 @@ export async function handleRenderWorker(
       } catch (error) {
         (deps.log ?? console.error)(`Render batch ${batch.id}: autopilot place failed`);
       }
+      // Пуш «Видео готово - от OKI» в браузеры (один раз на сборку). Ролики в Telegram уже шлёт notifyBatchReady ниже.
+      if (batch.kind !== "cuts") {
+        try {
+          const { notifyVideoReadyInBackground } = await import("./video-ready-notify.server");
+          notifyVideoReadyInBackground(batch.user_id, "batch:" + batch.id, {
+            lang: batch.lang === "en" ? "en" : "ru",
+            telegram: false,
+          });
+        } catch {
+          (deps.log ?? console.error)(`Render batch ${batch.id}: push notify failed`);
+        }
+      }
       // Готовые ролики - и в Telegram, если человек подключил бота. Воркеру не ждать отправки.
       try {
         const { telegramConfig } = await import("./telegram/config.server");

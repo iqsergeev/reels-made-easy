@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.650",
+    date: "2026-12-25",
+    bullets: {
+      ru: [
+        "Когда видео или сборка роликов готовы, приходит уведомление «Видео готово - от OKI», нажатие открывает «Мой контент»",
+        "Если подключён Telegram, такое же сообщение приходит в бот xReels",
+        "Уведомления в браузере включаются в настройках аккаунта: «Уведомления о готовности видео»",
+      ],
+      en: [
+        "When a video or reel build is ready, you get a “Video is ready - from OKI” notification; tapping it opens My content",
+        "If Telegram is connected, the same message arrives in the xReels bot",
+        "Browser notifications can be turned on in account settings: “Video ready notifications”",
+      ],
+    },
+  },
+  {
     version: "1.649",
     date: "2026-12-25",
     bullets: {
