@@ -17,7 +17,7 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "1.646",
+    version: "1.647",
     date: "2026-12-25",
     bullets: {
       ru: [
@@ -27,6 +27,18 @@ export const CHANGELOG: ChangelogEntry[] = [
       en: [
         "When you connect an assistant or create a new key, actions and write access are now on right away",
         "The key creation window, the connection screen and the key card now note that the connection gets full access and individual actions can be turned off in the key settings",
+      ],
+    },
+  },
+  {
+    version: "1.646",
+    date: "2026-12-25",
+    bullets: {
+      ru: [
+        "Исправлена загрузка референсов с компьютера при создании изображений: картинки с русскими названиями файлов теперь загружаются во всех инструментах - в «Моём контенте», каруселях, раскадровке и чате OKI",
+      ],
+      en: [
+        "Fixed uploading references from a computer when creating images: pictures with non-Latin file names now upload in every tool - My content, carousels, storyboard and OKI chat",
       ],
     },
   },

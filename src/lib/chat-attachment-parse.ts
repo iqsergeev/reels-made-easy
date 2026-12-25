@@ -71,3 +71,38 @@ export const STORAGE_REF_PREFIX = `storage://${CHAT_ATTACH_BUCKET}/`;
 export function storageRef(path: string): string {
   return `${STORAGE_REF_PREFIX}${path}`;
 }
+
+const CYRILLIC_LATIN: Record<string, string> = {
+  а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ё: "e", ж: "zh", з: "z", и: "i", й: "y",
+  к: "k", л: "l", м: "m", н: "n", о: "o", п: "p", р: "r", с: "s", т: "t", у: "u", ф: "f",
+  х: "h", ц: "ts", ч: "ch", ш: "sh", щ: "sch", ъ: "", ы: "y", ь: "", э: "e", ю: "yu", я: "ya",
+  є: "ye", і: "i", ї: "yi", ґ: "g", ў: "u",
+};
+
+/**
+ * Имя файла, безопасное для ключа в хранилище: только A-Z a-z 0-9 . _ -
+ * Кириллица транслитерируется, прочие символы заменяются на "_", расширение сохраняется.
+ */
+export function storageSafeFileName(name: string): string {
+  const translit = Array.from(name.normalize("NFC"))
+    .map((ch) => {
+      const lower = ch.toLowerCase();
+      const mapped = CYRILLIC_LATIN[lower];
+      if (mapped === undefined) return ch;
+      return ch !== lower && mapped ? mapped[0]!.toUpperCase() + mapped.slice(1) : mapped;
+    })
+    .join("")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "");
+  const dot = translit.lastIndexOf(".");
+  const rawExt = dot > 0 ? translit.slice(dot + 1) : "";
+  const ext = rawExt.replace(/[^A-Za-z0-9]/g, "").slice(0, 10).toLowerCase();
+  let base = (dot > 0 ? translit.slice(0, dot) : translit)
+    .replace(/[^A-Za-z0-9._-]+/g, "_")
+    .replace(/_{2,}/g, "_")
+    .replace(/^[._-]+|[._-]+$/g, "");
+  if (!base) base = "file";
+  const suffix = ext ? `.${ext}` : "";
+  base = base.slice(0, Math.max(1, 80 - suffix.length));
+  return `${base}${suffix}`;
+}
