@@ -136,6 +136,102 @@ const HUB_COPY: Record<CarouselPresetId, HubCopy> = {
       en: "Create a Bento cards carousel: how to structure a carousel like a system - Before/After, checklist and flow",
     },
   },
+  "retro-os": {
+    titleEn: "Retro window",
+    lead: {
+      ru: "Окна Windows 95, проводник со списком, системный диалог с прогресс-баром и финал OKI.txt",
+      en: "Windows 95 bevel windows, file explorer list, system dialog with progress bar and OKI.txt finale",
+    },
+    slidesCount: 4,
+    prompt: {
+      ru: "Собери карусель в стиле «Ретро-окно»: 4 приёма, которые держат внимание от обложки до финального кодового слова",
+      en: "Create a Retro window carousel: 4 techniques that hold attention from cover to final keyword",
+    },
+  },
+  "cutout-collage": {
+    titleEn: "Cutout collage",
+    lead: {
+      ru: "Яркий поп-арт фон, фото с белой обводкой, рваная бумага, стикеры, блок До/После и финал CTA",
+      en: "Bold pop-art backdrop, white-outlined photo, torn paper, stickers, Before/After and CTA finale",
+    },
+    slidesCount: 4,
+    prompt: {
+      ru: "Собери карусель в стиле «Вырезной коллаж»: как сделать карусель, которую сохраняют, с примером До и После",
+      en: "Create a Cutout collage carousel: how to make a carousel people save, with a Before and After breakdown",
+    },
+  },
+  "cyber-hud": {
+    titleEn: "Cyber HUD",
+    lead: {
+      ru: "Тёмный сканер с прицелом, неоновая телеметрия с полосами, схема-маршрут и экран «ДОСТУП ОТКРЫТ»",
+      en: "Dark scanner reticle, neon telemetry bars, node route map and ACCESS GRANTED keyword screen",
+    },
+    slidesCount: 4,
+    prompt: {
+      ru: "Собери карусель в стиле «Кибер-HUD»: разбор контента под сканером - метрики удержания и маршрут зрителя",
+      en: "Create a Cyber HUD carousel: content under the scanner - retention telemetry and viewer route",
+    },
+  },
+  comic: {
+    titleEn: "Comic book",
+    lead: {
+      ru: "Панели с жирной чёрной обводкой, облачка речи, акценты «БАМ!» и взрывная звезда с кодовым словом",
+      en: "Bold black-bordered comic panels, speech bubbles, BAM accents and starburst keyword finale",
+    },
+    slidesCount: 4,
+    prompt: {
+      ru: "Собери карусель в стиле «Комикс»: почему карусель листают мимо и как исправить это в 3 кадра",
+      en: "Create a Comic book carousel: why viewers swipe past your carousel and how to fix it in 3 frames",
+    },
+  },
+  "investigation-board": {
+    titleEn: "Investigation board",
+    lead: {
+      ru: "Пробковая доска, фото-улики на кнопках, красная нить, стикеры с мифами и штамп «РАСКРЫТО»",
+      en: "Corkboard, pinned photo clues, red string connections, sticky-note myths and SOLVED stamp finale",
+    },
+    slidesCount: 4,
+    prompt: {
+      ru: "Собери карусель в стиле «Доска расследований»: почему карусели не сохраняют - 3 улики, мифы и главная разгадка",
+      en: "Create an Investigation board carousel: why carousels get no saves - 3 clues, myths and the reveal",
+    },
+  },
+  "boarding-pass": {
+    titleEn: "Boarding pass",
+    lead: {
+      ru: "Посадочный талон с перфорацией, визовые штампы маршрута, разворот «Было / Стало» и отрывной корешок",
+      en: "Perforated boarding pass, visa stamp route, Before / After spread and tear-off keyword stub",
+    },
+    slidesCount: 4,
+    prompt: {
+      ru: "Собери карусель в стиле «Билет и штампы»: маршрут от скучных слайдов к высоким сохранениям - Было и Стало",
+      en: "Create a Boarding pass carousel: route from dull slides to high saves - Before and After",
+    },
+  },
+  messenger: {
+    titleEn: "Messenger chat",
+    lead: {
+      ru: "Экран чата с пузырями диалога, реакциями, голосовым с расшифровкой и крупным пузырём кодового слова",
+      en: "Chat UI with dialog bubbles, reactions, voice note transcript and bold gradient keyword bubble",
+    },
+    slidesCount: 4,
+    prompt: {
+      ru: "Собери карусель в стиле «Переписка»: разбор вопроса клиента в 4 сообщениях с главным выводом и призывом",
+      en: "Create a Messenger chat carousel: answering a client question in 4 messages with key takeaway and CTA",
+    },
+  },
+  "rpg-hero": {
+    titleEn: "Hero card",
+    lead: {
+      ru: "RPG-карточка с золотой рамкой, уровнем, шкалами навыков, картой квеста и легендарной наградой",
+      en: "Gold-framed RPG character card, level badge, skill bars, quest map and legendary reward finale",
+    },
+    slidesCount: 4,
+    prompt: {
+      ru: "Собери карусель в стиле «Карточка героя»: как прокачать карусель до легендарной - навыки, этапы квеста и награда",
+      en: "Create a Hero card carousel: level up your carousel to legendary - skills, quest stages and reward",
+    },
+  },
 };
 
 /** 8 утверждённых шаблонов каруселей для витрины в «Новом чате» и редакторе каруселей. */

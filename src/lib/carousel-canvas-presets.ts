@@ -3,6 +3,7 @@
  * Повторяет композицию серверного Satori-рендерера: обложка, чередование внутренних слайдов и финал CTA.
  */
 import type { CarouselDoc, CarouselPresetId } from "./carousel";
+import { drawBoardingPass, drawComic, drawCutoutCollage, drawCyberHud, drawInvestigationBoard, drawMessenger, drawRetroOs, drawRpgHero } from "./carousel-canvas-presets-batch2";
 import { sanitizeDashes } from "./hook-text";
 import {
   extractCompareBlock,
@@ -1191,6 +1192,30 @@ export function drawPresetSlide(
       break;
     case "bento":
       drawBento(ctx, doc, index);
+      break;
+    case "retro-os":
+      drawRetroOs(ctx, doc, index, bg);
+      break;
+    case "cutout-collage":
+      drawCutoutCollage(ctx, doc, index, bg);
+      break;
+    case "cyber-hud":
+      drawCyberHud(ctx, doc, index, bg);
+      break;
+    case "comic":
+      drawComic(ctx, doc, index, bg);
+      break;
+    case "investigation-board":
+      drawInvestigationBoard(ctx, doc, index, bg);
+      break;
+    case "boarding-pass":
+      drawBoardingPass(ctx, doc, index, bg);
+      break;
+    case "messenger":
+      drawMessenger(ctx, doc, index);
+      break;
+    case "rpg-hero":
+      drawRpgHero(ctx, doc, index, bg);
       break;
   }
   ctx.restore();

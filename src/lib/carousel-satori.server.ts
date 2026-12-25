@@ -144,6 +144,8 @@ export function loadCarouselFonts(): Font[] {
     { name: "Onest", data: load("Onest-Regular.ttf"), weight: 400, style: "normal" },
     { name: "Onest", data: load("Onest-SemiBold.ttf"), weight: 600, style: "normal" },
     { name: "Onest", data: load("Onest-Bold.ttf"), weight: 700, style: "normal" },
+    { name: "Press Start 2P", data: load("PressStart2P-Regular.ttf"), weight: 400, style: "normal" },
+    { name: "Russo One", data: load("RussoOne-Regular.ttf"), weight: 400, style: "normal" },
   ];
   return cachedFonts;
 }
