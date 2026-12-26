@@ -50,10 +50,24 @@ export type McpReelRow = {
   videoOptions: unknown;
 };
 
+export type McpGeneratedRow = {
+  id: string;
+  kind: string;
+  status: string;
+  hidden: boolean;
+  params: Record<string, unknown>;
+};
+
 export type McpScheduleReelDeps = {
   loadReel: (userId: string, reelId: string) => Promise<McpReelRow | null>;
   /** true - это материал из «Моего контента», а не готовый ролик из сборки. */
   isGenerated: (userId: string, id: string) => Promise<boolean>;
+  /** AI-ролик из «Моего контента» (1.669): строка generated_content. */
+  loadGenerated?: (userId: string, id: string) => Promise<McpGeneratedRow | null>;
+  /** Записать params AI-ролика целиком (описание и, если передано, слот). */
+  saveGeneratedParams?: (userId: string, id: string, params: Record<string, unknown>) => Promise<boolean>;
+  /** Режим Reels аккаунта: trial или feed. */
+  accountMode?: (userId: string) => Promise<string>;
   loadAccounts: (userId: string) => Promise<McpAccountOption[]>;
   slotTaken: (userId: string, iso: string, exceptId: string) => Promise<boolean>;
   save: (
@@ -78,11 +92,89 @@ export type McpScheduleReelOutcome =
 
 const normHandle = (s: string) => s.trim().replace(/^@/, "").toLowerCase();
 
+
+/**
+ * AI-ролик из «Моего контента»: правка описания (caption) и, если передано время, перенос слота.
+ * Без времени меняется только описание: слот, режим и звук остаются как были.
+ */
+async function scheduleGeneratedReelForMcp(
+  userId: string,
+  args: McpScheduleReelArgs,
+  gen: McpGeneratedRow,
+  deps: McpScheduleReelDeps,
+  hasMoment: boolean,
+): Promise<McpScheduleReelOutcome> {
+  const { generatedPlannedAt } = await import("./mediaplan-send");
+  const cap = await import("./generated-caption");
+  if (!cap.isGeneratedReelKind(gen.kind)) {
+    return {
+      ok: false,
+      text: "Этот материал - генерация из «Моего контента», а не AI-ролик. Передай id AI-ролика из get_calendar (source: ai).",
+    };
+  }
+  const currentAt = generatedPlannedAt(gen.params);
+  if (!currentAt) {
+    return { ok: false, text: "Этот AI-ролик не стоит в медиаплане. Сначала поставь его в медиаплан в кабинете." };
+  }
+  const status = typeof gen.params["publish_status"] === "string" ? (gen.params["publish_status"] as string) : "";
+  if (status === "published" || status === "partial") return { ok: false, text: "Этот AI-ролик уже опубликован." };
+  if (status === "publishing") return { ok: false, text: "Этот AI-ролик сейчас публикуется, менять его нельзя." };
+  if (!hasMoment && args.caption === undefined && !args.reelsMode) {
+    return {
+      ok: false,
+      text: "Передай caption (описание) или новое время: scheduledFor либо пару date и time.",
+    };
+  }
+  let nextAt = currentAt;
+  if (hasMoment) {
+    const moment = resolveScheduleMoment(
+      {
+        ...(args.date ? { date: args.date } : {}),
+        ...(args.time ? { time: args.time } : {}),
+        ...(args.scheduledFor || args.at ? { scheduledFor: (args.scheduledFor ?? args.at)! } : {}),
+      },
+      deps.nowMs ? deps.nowMs() : Date.now(),
+    );
+    if (!moment.ok) return { ok: false, text: moment.error };
+    nextAt = moment.iso;
+  }
+  let next: Record<string, unknown> = { ...gen.params };
+  if (args.caption !== undefined) next = cap.withGeneratedCaption(next, args.caption);
+  if (args.reelsMode) next[cap.GENERATED_MODE_KEY] = args.reelsMode;
+  if (hasMoment) next["mediaplan_at"] = nextAt;
+  const saved = deps.saveGeneratedParams ? await deps.saveGeneratedParams(userId, gen.id, next) : false;
+  if (!saved) return { ok: false, text: "Не получилось сохранить AI-ролик. Попробуй ещё раз." };
+  const accountMode = deps.accountMode ? await deps.accountMode(userId).catch(() => "feed") : "feed";
+  const mode = cap.generatedOwnMode(next) ?? accountMode;
+  return {
+    ok: true,
+    payload: {
+      reelId: gen.id,
+      source: "ai",
+      scheduledFor: new Date(nextAt).toISOString(),
+      scheduledMoscow: moscowLabel(new Date(nextAt).toISOString()) + " МСК",
+      placedInMediaplan: true,
+      moved: hasMoment && Date.parse(nextAt) !== Date.parse(currentAt),
+      captionOnly: !hasMoment,
+      publishStatus: status || "none",
+      reelsMode: mode,
+      sound: next["music"] === "trending" ? "music" : "original",
+      caption: cap.generatedCaption(next),
+    },
+  };
+}
+
 export async function scheduleReelForMcp(
   userId: string,
   args: McpScheduleReelArgs,
   deps: McpScheduleReelDeps,
 ): Promise<McpScheduleReelOutcome> {
+  const hasMoment = Boolean(args.scheduledFor || args.at || (args.date && args.time));
+  const reel = await deps.loadReel(userId, args.reelId);
+  if (!reel && deps.loadGenerated) {
+    const gen = await deps.loadGenerated(userId, args.reelId);
+    if (gen) return scheduleGeneratedReelForMcp(userId, args, gen, deps, hasMoment);
+  }
   const moment = resolveScheduleMoment(
     {
       ...(args.date ? { date: args.date } : {}),
@@ -93,7 +185,6 @@ export async function scheduleReelForMcp(
   );
   if (!moment.ok) return { ok: false, text: moment.error };
 
-  const reel = await deps.loadReel(userId, args.reelId);
   if (!reel) {
     if (await deps.isGenerated(userId, args.reelId)) {
       return {
@@ -261,6 +352,53 @@ export async function realScheduleReelDeps(): Promise<McpScheduleReelDeps> {
         .eq("user_id", userId)
         .maybeSingle();
       return Boolean(data);
+    },
+    loadGenerated: async (userId, id) => {
+      const { data } = await supabaseAdmin
+        .from("generated_content")
+        .select("id, kind, status, hidden, params")
+        .eq("id", id)
+        .eq("user_id", userId)
+        .maybeSingle();
+      const g = data as unknown as {
+        id: string;
+        kind: string;
+        status: string;
+        hidden: boolean | null;
+        params: unknown;
+      } | null;
+      if (!g) return null;
+      return {
+        id: g.id,
+        kind: g.kind,
+        status: g.status,
+        hidden: g.hidden === true,
+        params:
+          g.params && typeof g.params === "object" && !Array.isArray(g.params)
+            ? { ...(g.params as Record<string, unknown>) }
+            : {},
+      };
+    },
+    saveGeneratedParams: async (userId, id, params) => {
+      const { data, error } = await supabaseAdmin
+        .from("generated_content")
+        .update({ params: params as never })
+        .eq("id", id)
+        .eq("user_id", userId)
+        .select("id");
+      if (error) {
+        console.error("mcp schedule_reel generated save failed", error.message);
+        return false;
+      }
+      return Boolean(data?.length);
+    },
+    accountMode: async (userId) => {
+      const { data } = await supabaseAdmin
+        .from("profiles")
+        .select("instagram_reels_mode")
+        .eq("user_id", userId)
+        .maybeSingle();
+      return (data as { instagram_reels_mode?: string | null } | null)?.instagram_reels_mode === "trial" ? "trial" : "feed";
     },
     loadAccounts: async (userId) =>
       (await (await import("./carousel-publish.server")).loadCarouselPublishAccounts(admin as never, userId)).accounts,

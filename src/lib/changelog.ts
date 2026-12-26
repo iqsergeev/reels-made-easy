@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.669",
+    date: "2026-12-26",
+    bullets: {
+      ru: [
+        "AI-ролики из «Моего контента» снова видны в медиаплане через MCP get_calendar: с id, датой, статусом, режимом, звуком и описанием",
+        "В карточке AI-ролика в медиаплане можно посмотреть и изменить описание, дата, режим и звук при этом не меняются",
+        "Через MCP schedule_reel можно обновить описание AI-ролика, передав только описание",
+      ],
+      en: [
+        "AI videos from My content are back in the media plan via MCP get_calendar, with id, date, status, mode, sound and caption",
+        "The AI video card in the media plan shows and edits the caption without changing the date, mode or sound",
+        "MCP schedule_reel can update an AI video caption by sending only the caption",
+      ],
+    },
+  },
+  {
     version: "1.668",
     date: "2026-12-26",
     bullets: {

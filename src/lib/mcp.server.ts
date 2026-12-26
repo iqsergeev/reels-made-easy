@@ -394,7 +394,7 @@ export const MCP_TOOLS: Tool[] = [
     name: "get_calendar",
     title: "Медиаплан",
     description:
-      "Медиаплан (календарь публикаций): запланированные ролики с датой и временем, статус публикации и время публикаций по Москве. Можно ограничить датами from и to (ГГГГ-ММ-ДД). Только чтение.",
+      "Медиаплан (календарь публикаций): запланированные ролики с датой и временем, статус публикации и время публикаций по Москве. В списке есть и обычные ролики из сборок (source: reel), и AI-ролики из «Моего контента» (source: ai) - у них id, дата, статус, режим reelsMode (trial - пробный, feed - в ленту), звук sound (original - оригинальный, music - музыка) и описание caption. Можно ограничить датами from и to (ГГГГ-ММ-ДД). Только чтение.",
     inputSchema: {
       type: "object",
       properties: {
@@ -428,7 +428,42 @@ export const MCP_TOOLS: Tool[] = [
           publishStatus: r.publishStatus,
           networks: (r.publications ?? []).map((p) => ({ platform: p.platform, status: p.status })),
         }));
-      return ok({ postingSlotsMoscow: state.postingSlots, planned });
+      // AI-ролики из «Моего контента» (generated_content, слот в params.mediaplan_at) - наравне с обычными.
+      let ai: import("./generated-caption").GeneratedCalendarEntry[] = [];
+      try {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { generatedCalendarEntries } = await import("./generated-caption");
+        const [{ data, error }, prof] = await Promise.all([
+          supabaseAdmin
+            .from("generated_content")
+            .select("id, kind, model, prompt, params, status, hidden, created_at")
+            .eq("user_id", scope.userId)
+            .in("kind", ["video", "avatar"])
+            .not("params->>mediaplan_at", "is", null)
+            .limit(500),
+          supabaseAdmin
+            .from("profiles")
+            .select("instagram_reels_mode")
+            .eq("user_id", scope.userId)
+            .maybeSingle(),
+        ]);
+        if (error) console.error("mcp calendar generated failed", error.code ?? "error");
+        const accountMode =
+          (prof.data as { instagram_reels_mode?: string | null } | null)?.instagram_reels_mode === "trial"
+            ? "trial"
+            : "feed";
+        ai = generatedCalendarEntries(
+          (data ?? []) as unknown as import("./generated-caption").GeneratedCalendarSource[],
+          { accountMode, ...(args.from ? { from: args.from } : {}), ...(args.to ? { to: args.to } : {}) },
+        );
+      } catch (e) {
+        console.error("mcp calendar generated failed", e instanceof Error ? e.message : "error");
+      }
+      const merged = [
+        ...planned.map((r) => ({ ...r, source: "reel" as const })),
+        ...ai,
+      ].sort((a, b) => a.scheduledFor.localeCompare(b.scheduledFor));
+      return ok({ postingSlotsMoscow: state.postingSlots, planned: merged });
     },
   },
   {
@@ -853,11 +888,11 @@ export const MCP_TOOLS: Tool[] = [
     name: "schedule_reel",
     title: "Поставить ролик в медиаплан",
     description:
-      "Ставит готовый ролик из сборки (id из list_library, поле reels) в медиаплан на дату и время: scheduledFor или at (ISO 8601 с часовым поясом) либо пара date (ГГГГ-ММ-ДД) и time (ЧЧ:ММ, по Москве). Необязательный reelsMode задаёт режим Reels в Instagram для этого ролика: «trial» - пробный ролик (Trial Reels, сначала его видят только те, кто не подписан), «feed» - в основную ленту. Без reelsMode остаётся прежний выбор ролика или режим аккаунта. Необязательные account (id или username подключённого аккаунта) и caption (описание). Если включены автопилот и «Публиковать сам», ролик сразу уходит в отложенную публикацию; иначе ждёт в медиаплане, и публикуешь его кнопкой «Опубликовать». Если ролик уже стоит в отложенной публикации, он переносится на новое время вместе с отложенным постом; описание, звук и режим сохраняются, меняется только то, что передано. Можно поставить дополнительный ролик на любое свободное время, даже если три слота дня уже заняты.",
+      "Ставит готовый ролик из сборки (id из list_library, поле reels) в медиаплан на дату и время: scheduledFor или at (ISO 8601 с часовым поясом) либо пара date (ГГГГ-ММ-ДД) и time (ЧЧ:ММ, по Москве). Необязательный reelsMode задаёт режим Reels в Instagram для этого ролика: «trial» - пробный ролик (Trial Reels, сначала его видят только те, кто не подписан), «feed» - в основную ленту. Без reelsMode остаётся прежний выбор ролика или режим аккаунта. Необязательные account (id или username подключённого аккаунта) и caption (описание). Если включены автопилот и «Публиковать сам», ролик сразу уходит в отложенную публикацию; иначе ждёт в медиаплане, и публикуешь его кнопкой «Опубликовать». Если ролик уже стоит в отложенной публикации, он переносится на новое время вместе с отложенным постом; описание, звук и режим сохраняются, меняется только то, что передано. Можно поставить дополнительный ролик на любое свободное время, даже если три слота дня уже заняты. Для AI-ролика из «Моего контента» (id из get_calendar, source: ai) можно передать только reelId и caption: поменяется одно описание, а дата, режим и звук останутся прежними; если передать ещё и время, AI-ролик перенесётся на него.",
     inputSchema: {
       type: "object",
       properties: {
-        reelId: { type: "string", description: "id готового ролика из list_library (поле reels)" },
+        reelId: { type: "string", description: "id готового ролика из list_library (поле reels) или id AI-ролика из get_calendar (source: ai)" },
         scheduledFor: {
           type: "string",
           description: "Дата и время в ISO 8601 с часовым поясом, например 2026-12-30T18:00:00+03:00",
