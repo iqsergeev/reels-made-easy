@@ -26,16 +26,25 @@ export function useSmoothPingPongAutoScroll(ref: RefObject<HTMLElement | null>, 
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     if (reduced) return;
     let hovered = false, visible = true, idleUntil = 0, raf = 0, last = 0;
+    // Ширина прокрутки кэшируется: чтение scrollWidth на каждом кадре после записи scrollLeft
+    // заставляло браузер пересчитывать layout каждый кадр на каждом слайдере.
+    let max = el.scrollWidth - el.clientWidth;
+    let written = -1;
     state.current.pos = el.scrollLeft;
     const tick = (t: number) => {
       const dt = last ? t - last : 16;
       last = t;
-      const max = el.scrollWidth - el.clientWidth;
+      // Пока прокручивать нечего (контент ещё не разложен или нет ResizeObserver) - перемеряем.
+      if (max <= 2) max = el.scrollWidth - el.clientWidth;
       const running = !hovered && visible && !document.hidden && Date.now() >= idleUntil && max > 2;
       if (running) {
         if (Math.abs(el.scrollLeft - state.current.pos) > 2) state.current.pos = el.scrollLeft;
         state.current = stepPingPong(state.current, dt, max, speed, edgePauseMs);
-        el.scrollLeft = state.current.pos;
+        // Пишем только когда позиция сдвинулась хотя бы на полпикселя.
+        if (Math.abs(state.current.pos - written) >= 0.5) {
+          el.scrollLeft = state.current.pos;
+          written = state.current.pos;
+        }
       }
       raf = requestAnimationFrame(tick);
     };
@@ -50,10 +59,23 @@ export function useSmoothPingPongAutoScroll(ref: RefObject<HTMLElement | null>, 
     el.addEventListener("touchmove", manual, { passive: true });
     const io = typeof IntersectionObserver !== "undefined" ? new IntersectionObserver((e) => { visible = e[0]?.isIntersecting ?? true; }) : null;
     io?.observe(el);
+    const remeasure = () => { max = el.scrollWidth - el.clientWidth; };
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(remeasure) : null;
+    ro?.observe(el);
+    for (const child of Array.from(el.children)) ro?.observe(child);
+    const mo = typeof MutationObserver !== "undefined" && ro ? new MutationObserver(() => {
+      for (const child of Array.from(el.children)) ro.observe(child);
+      remeasure();
+    }) : null;
+    mo?.observe(el, { childList: true });
+    window.addEventListener("resize", remeasure);
     raf = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(raf);
       io?.disconnect();
+      ro?.disconnect();
+      mo?.disconnect();
+      window.removeEventListener("resize", remeasure);
       el.removeEventListener("mouseenter", enter);
       el.removeEventListener("mouseleave", leave);
       el.removeEventListener("focusin", enter);

@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.665",
+    date: "2026-12-26",
+    bullets: {
+      ru: [
+        "Слайдер шаблонов в «Новом чате» и витрины шаблонов в «Моём контенте» теперь прокручиваются плавно, без тормозов",
+      ],
+      en: [
+        "The template slider in New chat and the template showcases in My content now scroll smoothly, without lag",
+      ],
+    },
+  },
+  {
     version: "1.664",
     date: "2026-12-26",
     bullets: {

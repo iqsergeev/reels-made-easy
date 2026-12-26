@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import { Eye, Sparkles, SlidersHorizontal, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTemplateRotation } from "@/lib/template-rotation";
@@ -20,7 +20,7 @@ function imageInputBadge(tpl: PromptTemplate, en: boolean): string {
   return en ? "Text" : "Текст";
 }
 
-function TrendingImageCard({
+const TrendingImageCard = memo(function TrendingImageCard({
   tpl,
   lang,
   onSelect,
@@ -39,7 +39,7 @@ function TrendingImageCard({
       data-testid={"trending-image-card-" + tpl.id}
       data-template={tpl.id}
       data-model={tpl.model ?? ""}
-      className="group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card transition-all duration-200 hover:border-foreground/40"
+      className="group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card transition-all duration-200 [contain:layout_style_paint] hover:border-foreground/40"
     >
       <div
         role="button"
@@ -66,7 +66,7 @@ function TrendingImageCard({
         ) : null}
 
         <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-1.5 p-2">
-          <span className="rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-medium leading-none text-white backdrop-blur-sm">
+          <span className="rounded-full bg-black/80 px-2 py-0.5 text-[10px] font-medium leading-none text-white">
             {imageInputBadge(tpl, en)}
           </span>
         </div>
@@ -79,7 +79,7 @@ function TrendingImageCard({
           }}
           aria-label={en ? "Preview image" : "Смотреть превью"}
           data-testid={"trending-image-preview-" + tpl.id}
-          className="absolute right-2 top-2 z-10 inline-flex size-7 cursor-pointer items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-sm transition-colors hover:bg-black/85"
+          className="absolute right-2 top-2 z-10 inline-flex size-7 cursor-pointer items-center justify-center rounded-full bg-black/80 text-white transition-colors hover:bg-black/85"
         >
           <Eye className="size-3.5" aria-hidden="true" />
         </button>
@@ -112,7 +112,7 @@ function TrendingImageCard({
       </div>
     </div>
   );
-}
+});
 
 export function TrendingImageTemplatesSection({
   lang,
@@ -144,9 +144,12 @@ export function TrendingImageTemplatesSection({
     return parts.length ? parts.join(", ") : undefined;
   }, [activePreset, activeMoodboard, lang]);
 
-  const handleSelect = (tpl: PromptTemplate) => {
-    onSelectTemplate(tpl, combinedStyleSuffix);
-  };
+  const handleSelect = useCallback(
+    (tpl: PromptTemplate) => {
+      onSelectTemplate(tpl, combinedStyleSuffix);
+    },
+    [onSelectTemplate, combinedStyleSuffix],
+  );
 
   const handleApplyStyleOnly = () => {
     if (!combinedStyleSuffix) return;
