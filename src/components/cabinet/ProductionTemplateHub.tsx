@@ -2,6 +2,7 @@ import { Children, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUpRight, Check, ChevronLeft, ChevronRight, Copy, Lock, Play, Sparkles, X } from "lucide-react";
 import { resolveBrowserVideoUrl } from "@/integrations/supabase/browser-url";
 import { cn } from "@/lib/utils";
+import { useTemplateRotation } from "@/lib/template-rotation";
 import { useSmoothPingPongAutoScroll } from "@/hooks/use-smooth-ping-pong-auto-scroll";
 import { IMAGE_TEMPLATES, VIDEO_TEMPLATES, type PromptTemplate } from "@/lib/prompt-templates";
 import { CAROUSEL_STYLE_TEMPLATES, type CarouselStyleTemplate } from "@/lib/carousel-style-templates";
@@ -864,6 +865,11 @@ export function ProductionHubGalleries({
   admin?: boolean;
 }) {
   const [modal, setModal] = useState<ModalTarget>(null);
+  // Каждый заход в «Новый чат» / витрины - новый порядок шаблонов, внутри захода порядок стабилен.
+  const rotate = useTemplateRotation("hub-galleries");
+  const videoTemplates = rotate(VIDEO_TEMPLATES, undefined, "video");
+  const imageTemplates = rotate(IMAGE_TEMPLATES, undefined, "images");
+  const carouselTemplates = rotate(CAROUSEL_STYLE_TEMPLATES, undefined, "carousels");
   const en = lang === "en";
   const neuralLocked = Boolean(lockedKinds?.neural);
   const carouselsLocked = Boolean(lockedKinds?.carousels);
@@ -918,7 +924,7 @@ export function ProductionHubGalleries({
           </button>
         </div>
         <TemplateSlider testId="hub-slider-neural">
-          {VIDEO_TEMPLATES.map((tpl, idx) => (
+          {videoTemplates.map((tpl, idx) => (
             <HubMediaTemplateCard
               key={tpl.id}
               kind="neural"
@@ -981,7 +987,7 @@ export function ProductionHubGalleries({
           </button>
         </div>
         <TemplateSlider testId="hub-slider-carousels">
-          {CAROUSEL_STYLE_TEMPLATES.map((tpl) => (
+          {carouselTemplates.map((tpl) => (
             <HubCarouselTemplateCard
               key={tpl.id}
               template={tpl}
@@ -1033,7 +1039,7 @@ export function ProductionHubGalleries({
           </button>
         </div>
         <TemplateSlider testId="hub-slider-images">
-          {IMAGE_TEMPLATES.map((tpl, idx) => (
+          {imageTemplates.map((tpl, idx) => (
             <HubMediaTemplateCard
               key={tpl.id}
               kind="images"

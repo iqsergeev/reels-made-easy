@@ -3,6 +3,7 @@ import { Check, Loader2, Lock, Play, Repeat2, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { resolveBrowserVideoUrl } from "@/integrations/supabase/browser-url";
 import { cn } from "@/lib/utils";
+import { useTemplateRotation } from "@/lib/template-rotation";
 import {
   formatRemixCount,
   toCommunityPromptTemplate,
@@ -261,7 +262,10 @@ export function CommunityTemplatesSection({
   onLockedClick?: (() => void) | undefined;
 }) {
   const en = lang === "en";
-  const [templates, setTemplates] = useState<CommunityVideoTemplate[]>([]);
+  const [loadedTemplates, setTemplates] = useState<CommunityVideoTemplate[]>([]);
+  // Каждый заход - новый порядок шаблонов сообщества, внутри захода порядок стабилен.
+  const rotate = useTemplateRotation("community-templates");
+  const templates = rotate(loadedTemplates);
   const [pending, setPending] = useState<CommunityVideoTemplate[]>([]);
   const [serverAdmin, setServerAdmin] = useState(false);
   const [loaded, setLoaded] = useState(false);
