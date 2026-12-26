@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.667",
+    date: "2026-12-26",
+    bullets: {
+      ru: [
+        "В «Подложках» на шаге выбора типа текста снова можно выбрать «Простой» или «Сценарный»",
+        "Для «Простого» доступны подачи «По твоей нише», «Анекдот» и «Простая мысль», а свою тему можно написать в поле темы",
+      ],
+      en: [
+        "In Backings, the text type step lets you choose Simple or Scenario again",
+        "For Simple you can pick Your niche, Joke or Simple thought, and write your own topic in the topic field",
+      ],
+    },
+  },
+  {
     version: "1.666",
     date: "2026-12-26",
     bullets: {

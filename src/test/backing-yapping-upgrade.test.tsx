@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HookModeSwitch } from "@/components/cabinet/HookModeSwitch";
 import { ReelStylePicker } from "@/components/cabinet/ReelStylePicker";
@@ -82,7 +82,7 @@ describe("Сценарные подложки, массовая загрузка
     expect(ctx.memoryFacts).toContain("Практическая психология без воды");
   });
 
-  it("HookModeSwitch и ReelStylePicker показывают единый сценарный формат без шаблона «Простой»", () => {
+  it("HookModeSwitch и ReelStylePicker снова дают выбор «Простой» / «Сценарный»", () => {
     const onHook = vi.fn();
     const onStyle = vi.fn();
     render(
@@ -91,11 +91,16 @@ describe("Сценарные подложки, массовая загрузка
         <ReelStylePicker value="simple" onChange={onStyle} />
       </LangProvider>,
     );
+    expect(screen.getByTestId("hook-mode-switch-simple")).toHaveAttribute("aria-checked", "true");
     expect(screen.getByTestId("hook-mode-switch-scenario")).toBeInTheDocument();
-    expect(screen.queryByTestId("hook-mode-switch-simple")).toBeNull();
+    expect(screen.getByTestId("reel-style-simple")).toHaveAttribute("aria-checked", "true");
     expect(screen.getByTestId("reel-style-scenario")).toBeInTheDocument();
-    expect(screen.queryByTestId("reel-style-simple")).toBeNull();
+    // «Простой» больше не переключается принудительно на «Сценарный».
+    expect(onHook).not.toHaveBeenCalledWith("scenario");
+    expect(onStyle).not.toHaveBeenCalledWith("scenario");
+    fireEvent.click(screen.getByTestId("hook-mode-switch-scenario"));
     expect(onHook).toHaveBeenCalledWith("scenario");
+    fireEvent.click(screen.getByTestId("reel-style-scenario"));
     expect(onStyle).toHaveBeenCalledWith("scenario");
   });
 

@@ -147,9 +147,9 @@ describe("OkiOverlayFunnelEntry - direct Step 1 entry without 4-question brief",
     fireEvent.click(screen.getByTestId("overlay-funnel-pick-ov-1"));
     fireEvent.click(screen.getByTestId("overlay-funnel-next-mode"));
 
-    // Step 2: unified scenario-only format (no simple template choice)
+    // Step 2: выбор типа текста - «Простой» и «Сценарный»
     expect(screen.getByTestId("oki-overlay-funnel-step-2")).toBeInTheDocument();
-    expect(screen.queryByTestId("overlay-funnel-mode-simple")).toBeNull();
+    expect(screen.getByTestId("overlay-funnel-mode-simple")).toBeInTheDocument();
     expect(screen.getByTestId("overlay-funnel-mode-scenario")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("overlay-funnel-start-generation"));
 
@@ -160,6 +160,7 @@ describe("OkiOverlayFunnelEntry - direct Step 1 entry without 4-question brief",
     // Step 4: Create video -> ready reel + upsell card
     await waitFor(() => expect(screen.getByTestId("oki-scenario-create-video")).toBeEnabled());
     fireEvent.click(screen.getByTestId("oki-scenario-create-video"));
-    await screen.findByTestId("oki-overlay-upsell-card");
+    // Карточка апселла после готового ролика убрана в #931 - проверяем готовый ролик.
+    await screen.findByTestId("oki-podlozhka-ready-card");
   });
 });
