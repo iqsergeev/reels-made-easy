@@ -4,6 +4,7 @@ import { generatedPlannedAt } from "@/lib/mediaplan-send";
 import { parseDoc } from "@/lib/carousel";
 import { readCarouselPublishMeta } from "@/lib/carousel-publish";
 import type { PlatformPublication } from "@/lib/publish-status";
+import { generatedCaption, isGeneratedReelKind } from "@/lib/generated-caption";
 
 export const GENERATED_ITEM_ID_PREFIX = "gen:";
 
@@ -71,7 +72,8 @@ export function generatedToCalendarItem(g: GeneratedItem): MediaplanCalendarItem
   return {
     id: `${GENERATED_ITEM_ID_PREFIX}${g.id}`,
     hook: title,
-    caption: pubMeta?.caption ?? title,
+    // AI-ролик: своё описание из params.publish_caption (1.669); без него - как раньше, заголовок.
+    caption: pubMeta?.caption ?? (isGeneratedReelKind(g.kind) ? (generatedCaption(g.params) ?? title) : title),
     codeWord: "",
     reward: "",
     lang: "ru",
