@@ -458,7 +458,8 @@ export async function stitchAndTranscribeVideos(input: {
 
     const draftId = randomUUID();
     const draftStoragePath = `${input.userId}/${DRAFT_PREFIX}/${draftId}.mp4`;
-    const stitchedBuf = await fs.readFile(stitchedPath);
+    const { stripVideoMetadataBytes } = await import("./video-metadata-strip.server");
+    const stitchedBuf = stripVideoMetadataBytes(new Uint8Array(await fs.readFile(stitchedPath)), "stitch-draft");
     const { error: upErr } = await supabaseAdmin.storage
       .from(GENERATED_BUCKET)
       .upload(draftStoragePath, stitchedBuf, { contentType: "video/mp4", upsert: true });
@@ -588,7 +589,8 @@ export async function renderSubtitledVideo(input: {
 
     const newId = randomUUID();
     const finalStoragePath = `${input.userId}/${newId}.mp4`;
-    const finalBuf = await fs.readFile(finalPath);
+    const { stripVideoMetadataBytes: stripFinalMetadata } = await import("./video-metadata-strip.server");
+    const finalBuf = stripFinalMetadata(new Uint8Array(await fs.readFile(finalPath)), "stitch-final");
     const { error: upErr } = await supabaseAdmin.storage
       .from(GENERATED_BUCKET)
       .upload(finalStoragePath, finalBuf, { contentType: "video/mp4", upsert: true });

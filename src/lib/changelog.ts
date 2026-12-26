@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.670",
+    date: "2026-12-26",
+    bullets: {
+      ru: [
+        "Видео теперь сохраняются и публикуются без скрытых служебных метаданных исходного файла",
+        "Очистка срабатывает автоматически при сохранении AI-видео, загрузке готового MP4 и перед публикацией ролика",
+        "Картинка и звук ролика, включая оригинальный звук, остаются без изменений",
+      ],
+      en: [
+        "Videos are now saved and published without hidden technical metadata from the source file",
+        "Cleanup runs automatically when an AI video is saved, a ready MP4 is uploaded and before a reel is published",
+        "The picture and sound of the reel, including the original sound, stay unchanged",
+      ],
+    },
+  },
+  {
     version: "1.669",
     date: "2026-12-26",
     bullets: {

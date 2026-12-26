@@ -87,7 +87,10 @@ export async function saveReady(
     originalSound: keepOriginal,
   };
   const storage = db.storage.from("reel-ready-videos");
-  const uploaded = await storage.upload(path, file, { contentType: "video/mp4", upsert: false });
+  // Загруженный MP4 сохраняем без скрытых метаданных исходника (метки ИИ, теги, гео).
+  const { stripVideoMetadataBlob } = await import("./video-metadata-strip.server");
+  const cleanFile = await stripVideoMetadataBlob(file, "ready-upload:" + batchId);
+  const uploaded = await storage.upload(path, cleanFile, { contentType: "video/mp4", upsert: false });
   if (uploaded.error) return { error: "storage" } as const;
   const batch = await db
     .from("reel_batches")
