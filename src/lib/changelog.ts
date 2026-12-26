@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.668",
+    date: "2026-12-26",
+    bullets: {
+      ru: [
+        "У загруженного MP4 в медиаплане появилась кнопка «Опубликовать», а при загрузке - переключатель «Сохранить оригинальный звук»: ролик выходит со своей звуковой дорожкой, без трендовой музыки",
+        "В карточке ролика в медиаплане можно изменить дату и любое время публикации, в том числе поставить дополнительный ролик в день, где три слота уже заняты",
+        "Через MCP можно перенести уже запланированный ролик на новую дату и время, описание, звук и режим пробного ролика сохраняются",
+      ],
+      en: [
+        "An uploaded MP4 in the media plan now has a Publish button, and upload has a Keep original sound switch: the video goes out with its own audio, without trending music",
+        "A video card in the media plan lets you change the publication date and any time, including adding an extra video on a day where all three slots are taken",
+        "MCP can move an already scheduled video to a new date and time, keeping its caption, sound and trial mode",
+      ],
+    },
+  },
+  {
     version: "1.667",
     date: "2026-12-26",
     bullets: {

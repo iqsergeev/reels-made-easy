@@ -16,7 +16,7 @@ import { parseReelStyle, type ReelStyle } from "./scenario-reels";
 import { PUBLISH_NETWORKS, publishIdempotencyKey, type PublishNetwork } from "./publish-targets";
 import { AUDIO_ID_RE, audioConfiguration } from "./instagram-music";
 import { TRIAL_GRADUATIONS } from "./instagram-trial";
-import { type VideoOptions, VIDEO_MODES, effectiveMode, instagramPlan, musicSettingFor, planKeyPart } from "./video-mode";
+import { type VideoOptions, VIDEO_MODES, effectiveMode, instagramPlan, isReadyUploadPath, keepsOriginalSound, musicSettingFor, planKeyPart } from "./video-mode";
 import { aggregatePublishStatus, availableAccountTargets, publicationsFromZernioPost, publishErrorCode, replacePublications, scheduledZernioPostIds, type PlatformPublication } from "./publish-status";
 import { NICHE_IDS, cleanSubtype, normalizeNicheId, type HookLang } from "./cabinet-content";
 import { isMissingColumn } from "./reel-batches.functions";
@@ -110,6 +110,8 @@ export type CabinetCalendarItem = {
    * false - ждёт проверки в «Цехе», слота нет (scheduledFor пустой). Без поля (до миграции) - как раньше.
    */
   approved?: boolean;
+  /** Загруженный пользователем MP4 («Загрузить свой ролик», путь <user>/ready/...). */
+  readyUpload?: boolean;
 };
 
 export type CabinetBatch = {
@@ -718,6 +720,7 @@ export async function cabinetStateFor(context: UserScope) {
           ...(r.created_at ? { createdAt: r.created_at } : {}),
           ...(own ? { videoOptions: own } : {}),
           ...(approval.persistable ? { approved: isApproved(r) } : {}),
+          ...(isReadyUploadPath(r.object_path) ? { readyUpload: true } : {}),
         };
       });
     }
@@ -1253,7 +1256,16 @@ export const publishOutputs = createServerFn({ method: "POST" })
     let lastError: string | undefined;
     for (const row of rows) {
       const currentPubs = byOutput.get(row.id) ?? [];
-      const open = availableAccountTargets(allowedAccounts, currentPubs);
+      // Загруженный MP4 уже стоит в очереди сети на свой слот: «Опубликовать» выкладывает его сейчас,
+      // поставленный пост снимается ниже. Занятыми остаются только вышедшие и выходящие.
+      const publishQueuedNow =
+        data.mode === "now" &&
+        isReadyUploadPath(row.object_path) &&
+        currentPubs.some((pub) => pub.status === "scheduled");
+      const blockingPubs = publishQueuedNow
+        ? currentPubs.filter((pub) => pub.status !== "scheduled")
+        : currentPubs;
+      const open = availableAccountTargets(allowedAccounts, blockingPubs);
       if (!open.length) continue;
       attempted += 1;
       const stored = row.scheduled_for && Date.parse(row.scheduled_for) > Date.now() ? row.scheduled_for : null;
@@ -1318,7 +1330,11 @@ export const publishOutputs = createServerFn({ method: "POST" })
         : null;
       const instagramTrial = plan?.trial;
       let rowMusic: Awaited<ReturnType<typeof import("./autopilot-music.server").resolveAutopilotPublishMusic>> = {};
-      if (accountMusic && own?.music === "trending") {
+      if (
+        accountMusic &&
+        own?.music === "trending" &&
+        !keepsOriginalSound(isReadyUploadPath(row.object_path), own)
+      ) {
         const { resolveAutopilotPublishMusic } = await import("./autopilot-music.server");
         try {
           rowMusic = await resolveAutopilotPublishMusic({

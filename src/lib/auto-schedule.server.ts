@@ -8,7 +8,14 @@ import { splitIntoPosts } from "./social-accounts";
 import { isMissingColumn } from "./reel-batches.functions";
 import { isAutopilotScriptedOutput } from "./gallery-autopilot";
 import { hasActiveSubscription } from "./subscription";
-import { effectiveMode, instagramPlan, musicSettingFor, planKeyPart } from "./video-mode";
+import {
+  effectiveMode,
+  instagramPlan,
+  isReadyUploadPath,
+  keepsOriginalSound,
+  musicSettingFor,
+  planKeyPart,
+} from "./video-mode";
 import { accountCovered } from "./account-addons";
 import type { HookLang } from "./cabinet-content";
 import { loadPublications, upsertPublications, updateOutputPublishStatus } from "./publish-status.server";
@@ -381,7 +388,10 @@ export async function autoScheduleFreshOutputs(p: {
       const instagramTrial = rowPlan?.trial;
       const music = await resolveAutopilotPublishMusic({
         key,
-        setting: musicSettingFor(own, musicSetting),
+        // Загруженный MP4 с оригинальным звуком выходит со своей дорожкой, без трендовой музыки.
+        setting: keepsOriginalSound(isReadyUploadPath(row.object_path), own)
+          ? { ...musicSetting, mode: "none" as const }
+          : musicSettingFor(own, musicSetting),
         instagramAccountId: ids.instagram ?? null,
         tiktokAccountId: ids.tiktok ?? null,
         index: musicIndex,

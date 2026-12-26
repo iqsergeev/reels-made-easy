@@ -60,6 +60,11 @@ export type McpScheduleReelDeps = {
     reelId: string,
     patch: { scheduledFor: string; videoOptions?: VideoOptions; caption?: string },
   ) => Promise<boolean>;
+  /** Правка описания и режима уже перенесённого ролика без смены времени и статуса. */
+  saveParams?: (
+    reelId: string,
+    patch: { videoOptions?: VideoOptions; caption?: string },
+  ) => Promise<boolean>;
   accountGraduation: (userId: string) => Promise<TrialGraduation>;
   /** Отложенная публикация роликов, стоящих в медиаплане, если включено «Публиковать сам». */
   autoPublish: (userId: string) => Promise<void>;
@@ -99,10 +104,58 @@ export async function scheduleReelForMcp(
     return { ok: false, text: "Ролик не найден среди твоих готовых роликов. Возьми id из list_library (поле reels)." };
   }
   if (reel.publishStatus === "published") return { ok: false, text: "Этот ролик уже опубликован." };
+  if (reel.publishStatus === "publishing") {
+    return { ok: false, text: "Этот ролик сейчас публикуется, перенести его нельзя." };
+  }
   if (reel.publishStatus === "scheduled") {
+    // Уже в отложенной публикации: переносим сам отложенный пост на новое время.
+    // Сначала записываем переданные описание и режим, чтобы перенесённый пост ушёл уже с ними.
+    let movedOptions: VideoOptions | undefined;
+    if (args.reelsMode) {
+      const prev = parseVideoOptions(reel.videoOptions) ?? {};
+      movedOptions = { ...prev, mode: args.reelsMode };
+      if (args.reelsMode === "trial")
+        movedOptions.graduation = prev.graduation ?? (await deps.accountGraduation(userId));
+      else delete movedOptions.graduation;
+    }
+    if (movedOptions || args.caption) {
+      await deps.saveParams?.(reel.id, {
+        ...(movedOptions ? { videoOptions: movedOptions } : {}),
+        ...(args.caption ? { caption: args.caption } : {}),
+      });
+    }
+    const { rescheduleReelOutput } = await import("./reel-reschedule.server");
+    const moved = await rescheduleReelOutput({
+      userId,
+      outputId: reel.id,
+      scheduledFor: moment.iso,
+    });
+    if (!moved.ok) {
+      const why =
+        moved.error === "busy"
+          ? "Это время уже занято другим роликом в медиаплане. Выбери другое время."
+          : moved.error === "past"
+            ? "Выбери время в будущем."
+            : moved.error === "locked"
+              ? "Этот ролик уже выходит или вышел, перенести его нельзя."
+              : "Не получилось перенести отложенную публикацию. Ролик остался на прежнем времени.";
+      return { ok: false, text: why };
+    }
+    const storedMoved = movedOptions ?? parseVideoOptions(reel.videoOptions);
     return {
-      ok: false,
-      text: "Этот ролик уже стоит в отложенной публикации. Перенести его можно в медиаплане.",
+      ok: true,
+      payload: {
+        reelId: reel.id,
+        scheduledFor: moved.scheduledFor,
+        scheduledMoscow: moscowLabel(moved.scheduledFor) + " МСК",
+        placedInMediaplan: true,
+        moved: true,
+        previousScheduledFor: reel.scheduledFor,
+        publishStatus: moved.publishStatus,
+        autoPublishScheduled: moved.publishStatus === "scheduled",
+        ...(storedMoved?.mode ? { reelsMode: storedMoved.mode } : {}),
+        ...(args.caption ? { caption: args.caption } : {}),
+      },
     };
   }
   if (!reel.approvedAt && !reel.scheduledFor) {
@@ -224,6 +277,22 @@ export async function realScheduleReelDeps(): Promise<McpScheduleReelDeps> {
       return ((data ?? []) as { scheduled_for: string | null }[]).some(
         (r) => r.scheduled_for && Date.parse(r.scheduled_for) === t,
       );
+    },
+    saveParams: async (reelId, patch) => {
+      const update: Record<string, unknown> = {};
+      if (patch.videoOptions) update["video_options"] = patch.videoOptions;
+      if (patch.caption) update["caption"] = patch.caption;
+      if (!Object.keys(update).length) return true;
+      const { error } = await supabaseAdmin
+        .from("reel_batch_outputs")
+        .update(update as never)
+        .eq("id", reelId)
+        .neq("publish_status", "published");
+      if (error) {
+        console.error("mcp schedule_reel params save failed", error.message);
+        return false;
+      }
+      return true;
     },
     save: async (reelId, patch) => {
       const update: Record<string, unknown> = { scheduled_for: patch.scheduledFor };

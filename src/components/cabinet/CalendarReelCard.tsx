@@ -54,6 +54,7 @@ import { usePublishAccess } from "./publish-access-context";
 import { lockedNetworks, withoutLocked } from "@/lib/account-addons";
 import { useReelsModeDefault } from "./reels-mode-context";
 import { useResolvedVideoOptions } from "./VideoOptionsPicker";
+import { keepsOriginalSound } from "@/lib/video-mode";
 import type { InstagramMusicApi, MusicChoice } from "@/lib/instagram-music";
 import type { InstagramReelsSetting } from "@/lib/instagram-trial";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -200,7 +201,21 @@ export function CalendarReelCard({
   const publishNetworks = withoutLocked(networks, locked) as ConnectedNetworks;
   const buttonState = publishButtonState(publishNetworks, publications);
   const addonPrompt = locked.length > 0 && buttonState === "hidden" && !published && !scheduled;
-  const canPublish = Boolean(onPublish && item.batchId && buttonState === "publish");
+  // Загруженный MP4 сразу встаёт в очередь сети на свой слот, поэтому кнопки не было.
+  // Для него «Опубликовать» выкладывает ролик сейчас: поставленный пост снимается перед публикацией.
+  const queuedPublications = publications.filter((p) => p.status === "scheduled");
+  const publishQueuedUpload = Boolean(
+    item.readyUpload &&
+    buttonState === "scheduled" &&
+    !published &&
+    !publications.some((p) => p.status === "publishing") &&
+    queuedPublications.length > 0 &&
+    queuedPublications.every((p) => !p.scheduledFor || Date.parse(p.scheduledFor) > nowMs),
+  );
+  const canPublish = Boolean(
+    onPublish && item.batchId && (buttonState === "publish" || publishQueuedUpload),
+  );
+  const originalSound = keepsOriginalSound(Boolean(item.readyUpload), item.videoOptions);
 
   async function removeReel() {
     if (!onDelete) return;
@@ -265,7 +280,7 @@ export function CalendarReelCard({
         platforms,
         ...(accountIds?.length ? { accountIds } : {}),
         mode: "now",
-        ...(track ? { music: track } : {}),
+        ...(track && !originalSound ? { music: track } : {}),
         ...(reels ? { reels } : {}),
       });
       if (!res.ok) {
@@ -465,7 +480,8 @@ export function CalendarReelCard({
             error={publishError}
             onConfirm={(platforms, track, reels, accountIds) => void sendPublish(platforms, track, reels, accountIds)}
             {...(reelsDefault ? { reelsDefault } : {})}
-            {...(music ? { music, musicNeedFacebook } : {})}
+            {...(music && !originalSound ? { music, musicNeedFacebook } : {})}
+            {...(publishQueuedUpload ? { allowScheduled: true } : {})}
             {...(onOpenProfile ? { onOpenProfile: () => onOpenProfile("instagram") } : {})}
           />
         )}
@@ -867,7 +883,8 @@ export function CalendarReelCard({
             error={publishError}
             onConfirm={(platforms, track, reels, accountIds) => void sendPublish(platforms, track, reels, accountIds)}
             {...(reelsDefault ? { reelsDefault } : {})}
-            {...(music ? { music, musicNeedFacebook } : {})}
+            {...(music && !originalSound ? { music, musicNeedFacebook } : {})}
+            {...(publishQueuedUpload ? { allowScheduled: true } : {})}
             {...(onOpenProfile ? { onOpenProfile: () => onOpenProfile("instagram") } : {})}
           />
         </div>

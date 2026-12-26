@@ -33,6 +33,11 @@ export type VideoOptions = {
   music?: VideoMusicChoice;
   /** Для трендовой музыки: оставить звук ролика (музыка 50 / видео 100). Нет значения - как в аккаунте. */
   keepVideoSound?: boolean;
+  /**
+   * Загруженный свой MP4 (1.668): true - «Сохранить оригинальный звук», трендовая музыка не подставляется;
+   * false - пользователь выключил, музыка как обычно. Нет значения - у загруженного MP4 тоже оригинал.
+   */
+  originalSound?: boolean;
 };
 
 export function isVideoMode(v: unknown): v is VideoMode {
@@ -53,7 +58,8 @@ export function parseVideoOptions(raw: unknown): VideoOptions | null {
     if (r["music"] === "trending" && typeof r["keepVideoSound"] === "boolean")
       out.keepVideoSound = r["keepVideoSound"];
   }
-  return out.mode || out.music ? out : null;
+  if (typeof r["originalSound"] === "boolean") out.originalSound = r["originalSound"];
+  return out.mode || out.music || out.originalSound !== undefined ? out : null;
 }
 
 /** То, что пишем в базу: без пустых полей, graduation только у пробного. */
@@ -150,4 +156,23 @@ export function resolveVideoOptions(
         ? own.keepVideoSound
         : accountMusic.keepVideoSound,
   };
+}
+
+/** Путь загруженного пользователем MP4 в хранилище: <user>/ready/<batch>.mp4. */
+export function isReadyUploadPath(path: string | null | undefined): boolean {
+  return typeof path === "string" && /\/ready\/[^/]+\.mp4$/i.test(path);
+}
+
+/**
+ * Ролик выходит со своим звуком, без трендовой музыки: загруженный MP4 с включённым
+ * «Сохранить оригинальный звук» (по умолчанию включён), если сам ролик не переключён на «Трендовую».
+ */
+export function keepsOriginalSound(
+  readyUpload: boolean,
+  own: VideoOptions | null | undefined,
+): boolean {
+  if (own?.originalSound === false) return false;
+  if (own?.music === "trending") return false;
+  if (own?.originalSound === true) return true;
+  return readyUpload;
 }

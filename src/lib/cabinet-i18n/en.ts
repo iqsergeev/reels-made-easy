@@ -1088,6 +1088,7 @@ export const en: CabinetDict = {
     musicTrending: "Trending music",
     musicTrendingHint: "We'll pick a track from Instagram trends",
     musicCustom: "Your track from settings",
+    originalSound: "Original sound",
     keepSound: "Keep the reel's sound",
     buildTitle: "How to post these reels",
     buildHint: "You can change it for each reel separately until you approve it.",

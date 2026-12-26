@@ -56,6 +56,7 @@ export function PublishTargetsDialog({
   allowEmpty = false,
   emptyHint,
   children,
+  allowScheduled = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -93,11 +94,20 @@ export function PublishTargetsDialog({
   emptyHint?: string;
   /** Блок над списком сетей (например, выбор дня и времени). */
   children?: ReactNode;
+  /**
+   * Загруженный MP4 уже в очереди сети: сети «в очереди» можно выбрать для «Опубликовать сейчас»
+   * (поставленный пост снимается перед немедленной публикацией). Вышедшие и выходящие остаются занятыми.
+   */
+  allowScheduled?: boolean;
 }) {
   const t = useT();
   const { lang } = useLang();
   const openConnected = useMemo(() => withoutLocked(connected, locked) as ConnectedNetworks, [connected, locked]);
-  const openTargets = availablePublishTargets(openConnected, publications);
+  const blocking = useMemo(
+    () => (allowScheduled ? publications.filter((row) => row.status !== "scheduled") : publications),
+    [allowScheduled, publications],
+  );
+  const openTargets = availablePublishTargets(openConnected, blocking);
   const [selected, setSelected] = useState<PublishNetwork[]>(() => defaultPublishTargets(openConnected).filter((n) => openTargets.includes(n)));
 
   // Несколько аккаунтов Instagram или TikTok (0046): выбор по аккаунтам, а не по сетям.
@@ -116,12 +126,17 @@ export function PublishTargetsDialog({
   );
   const accountState = (acc: SocialAccountItem) => {
     const pub = publications.find((row) => publicationMatchesAccount(row, acc));
-    const taken = Boolean(pub && (pub.status === "published" || pub.status === "scheduled" || pub.status === "publishing"));
+    const taken = Boolean(
+      pub &&
+        (pub.status === "published" ||
+          pub.status === "publishing" ||
+          (pub.status === "scheduled" && !allowScheduled)),
+    );
     const isLocked = !accountCovered(access, acc.id);
     return { pub, taken, isLocked, enabled: !taken && !isLocked };
   };
   const freeAccountIds = () =>
-    availableAccountTargets(accountRows, publications)
+    availableAccountTargets(accountRows, blocking)
       .filter((acc) => accountCovered(access, acc.id))
       .map((acc) => acc.id);
   const [selectedAccounts, setSelectedAccounts] = useState<string[]>(freeAccountIds);
@@ -145,7 +160,7 @@ export function PublishTargetsDialog({
   const [reels, setReels] = useState<InstagramReelsSetting | undefined>(reelsDefault);
 
   useEffect(() => {
-    if (open) setSelected(availablePublishTargets(openConnected, publications));
+    if (open) setSelected(availablePublishTargets(openConnected, blocking));
   }, [open, openConnected, publications]);
 
   useEffect(() => {
@@ -212,7 +227,12 @@ export function PublishTargetsDialog({
           ).map((network) => {
             const account = connected[network] ?? null;
             const pub = publications.find((row) => row.platform === network);
-            const taken = Boolean(pub && (pub.status === "published" || pub.status === "scheduled" || pub.status === "publishing"));
+            const taken = Boolean(
+      pub &&
+        (pub.status === "published" ||
+          pub.status === "publishing" ||
+          (pub.status === "scheduled" && !allowScheduled)),
+    );
             const isLocked = locked.includes(network);
             const enabled = Boolean(account) && !taken && !isLocked;
             const checked = enabled && selected.includes(network);

@@ -81,3 +81,58 @@ describe("MCP schedule_reel", () => {
     expect(busy.saved).toEqual([]);
   });
 });
+
+const rescheduleMock = vi.fn(
+  async (_p: { userId: string; outputId: string; scheduledFor: string }) => ({
+    ok: true as const,
+    scheduledFor: "2026-12-27T12:30:00.000Z",
+    publishStatus: "scheduled",
+  }),
+);
+vi.mock("@/lib/reel-reschedule.server", () => ({
+  rescheduleReelOutput: (p: { userId: string; outputId: string; scheduledFor: string }) =>
+    rescheduleMock(p),
+}));
+
+describe("MCP schedule_reel: перенос уже запланированного ролика", () => {
+  it("переносит ролик из отложенной публикации на новое время и не трогает параметры без аргументов", async () => {
+    rescheduleMock.mockClear();
+    const saveParams = vi.fn(async () => true);
+    const { d } = deps(
+      {
+        publishStatus: "scheduled",
+        scheduledFor: "2026-12-28T10:00:00.000Z",
+        videoOptions: { mode: "trial", music: "none", originalSound: true },
+      },
+      { saveParams },
+    );
+    const res = await scheduleReelForMcp(
+      "u1",
+      { reelId: REEL, date: "2026-12-27", time: "15:30" },
+      d,
+    );
+    expect(res.ok).toBe(true);
+    expect(rescheduleMock).toHaveBeenCalledWith({
+      userId: "u1",
+      outputId: REEL,
+      scheduledFor: "2026-12-27T12:30:00.000Z",
+    });
+    expect(saveParams).not.toHaveBeenCalled();
+    if (res.ok) {
+      expect(res.payload["moved"]).toBe(true);
+      expect(res.payload["reelsMode"]).toBe("trial");
+    }
+  });
+
+  it("занятое время: понятный отказ, ролик остаётся на месте", async () => {
+    rescheduleMock.mockResolvedValueOnce({ ok: false as const, error: "busy" } as never);
+    const { d } = deps({ publishStatus: "scheduled", scheduledFor: "2026-12-28T10:00:00.000Z" });
+    const res = await scheduleReelForMcp(
+      "u1",
+      { reelId: REEL, date: "2026-12-27", time: "13:00" },
+      d,
+    );
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.text).toContain("занято");
+  });
+});

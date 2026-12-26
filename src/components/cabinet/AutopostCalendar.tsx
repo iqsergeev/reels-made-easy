@@ -1,4 +1,6 @@
 import { ReadyUpload } from "./ReadyUpload";
+import { ReelRescheduleControl } from "./ReelRescheduleControl";
+import { rescheduleCalendarReel } from "@/lib/calendar-reel.functions";
 import type React from "react";
 import { PageHeader } from "@/components/cabinet/PageHeader";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -41,7 +43,7 @@ import { GENERATED_ITEM_ID_PREFIX, generatedToCalendarItem, type MediaplanCalend
 import { GeneratedPlanCard } from "./GeneratedPlanCard";
 import { ReelVideoOptionsRow, type SaveReelVideoOptions } from "./ReelVideoOptionsRow";
 import type { PlanReels } from "./UnplannedReels";
-import type { VideoOptions } from "@/lib/video-mode";
+import { keepsOriginalSound, type VideoOptions } from "@/lib/video-mode";
 import type { ReelViewsResult } from "@/lib/reel-views.functions";
 import { planStatus, publishedPostKeys, viewsKey, type PlanPlatform } from "@/lib/mediaplan";
 
@@ -199,6 +201,7 @@ export function AutopostCalendar({
   const autopilotSupply = autopilot ? evaluateAutopilotSupply(autopilot) : null;
   const autopilotWarning = Boolean(autopilot && autopilot.enabled && !autopilot.locked && autopilotSupply?.warning);
   const saveCaption = useServerFn(saveCalendarReelCaption);
+  const rescheduleReel = useServerFn(rescheduleCalendarReel);
   const nowMs = now?.getTime() ?? Date.now();
   const today = moscowDateKey(now);
   // Автопилот выключен или закрыт: ролики с датой, которых нет в очереди сетей, сами не выйдут.
@@ -494,13 +497,28 @@ export function AutopostCalendar({
             {...(mode !== "library"
               ? {
                   footer: (
-                    <ReelVideoOptionsRow
-                      outputId={item.id}
-                      options={item.videoOptions ?? null}
-                      editable={!published && !scheduled && !(item.publications ?? []).some((p) => p.status === "scheduled" || p.status === "publishing" || p.status === "published")}
-                      save={saveVideoOptions}
-                      onSaved={onVideoOptionsSaved}
-                    />
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <ReelVideoOptionsRow
+                        outputId={item.id}
+                        options={item.videoOptions ?? null}
+                        editable={!published && !scheduled && !(item.publications ?? []).some((p) => p.status === "scheduled" || p.status === "publishing" || p.status === "published")}
+                        save={saveVideoOptions}
+                        onSaved={onVideoOptionsSaved}
+                        originalSound={keepsOriginalSound(Boolean(item.readyUpload), item.videoOptions)}
+                      />
+                      {!published &&
+                        Boolean(item.scheduledFor) &&
+                        Date.parse(item.scheduledFor) > nowMs &&
+                        !(item.publications ?? []).some((p) => p.status === "publishing" || p.status === "published") && (
+                          <ReelRescheduleControl
+                            outputId={item.id}
+                            scheduledFor={item.scheduledFor}
+                            today={today}
+                            en={t.locale.startsWith("en")}
+                            reschedule={rescheduleReel}
+                          />
+                        )}
+                    </div>
                   ),
                 }
               : {})}

@@ -51,6 +51,8 @@ export function ReadyUpload({ day, today, slots, busyTimes, connected, en, publi
     [caption, setCaption] = useState("");
   const [date, setDate] = useState(day),
     [slot, setSlot] = useState("");
+  // Своё время (1.668): дополнительный ролик на день, где стандартные слоты уже заняты.
+  const [customTime, setCustomTime] = useState("");
   const [targets, setTargets] = useState<PublishNetwork[]>([]);
   const [accountIds, setAccountIds] = useState<string[]>([]);
   const [error, setError] = useState("");
@@ -60,6 +62,8 @@ export function ReadyUpload({ day, today, slots, busyTimes, connected, en, publi
     DEFAULT_REELS_SETTING.mode === "feed" ? "feed" : "trial",
   );
   const [graduation, setGraduation] = useState<TrialGraduation>(DEFAULT_REELS_SETTING.graduation);
+  // «Сохранить оригинальный звук» загруженного MP4: включён по умолчанию, трендовая музыка не подставляется.
+  const [originalSound, setOriginalSound] = useState(true);
   const instagramPicked =
     targets.includes("instagram") ||
     accountChoices.some((acc) => acc.platform === "instagram" && accountIds.includes(acc.id));
@@ -84,13 +88,17 @@ export function ReadyUpload({ day, today, slots, busyTimes, connected, en, publi
     !!t &&
     validPlanDate(readyDate(d, t)) &&
     !busyTimes.some((x) => Date.parse(x) === Date.parse(readyDate(d, t)));
+  const time = customTime || slot;
+  const timeTaken =
+    !!date && !!time && busyTimes.some((x) => Date.parse(x) === Date.parse(readyDate(date, time)));
+  const timeOk = !!date && /^([01]\d|2[0-3]):[0-5]\d$/.test(time) && free(date, time);
   function changeDate(d: string) {
     setDate(d);
     setSlot(slots.find((t) => free(d, t)) || "");
   }
   const label = tr("Загрузить свой ролик", "Upload your video");
   async function submit() {
-    if (!file || lock.current || (!targets.length && !accountIds.length) || !caption.trim() || !free(date, slot)) return;
+    if (!file || lock.current || (!targets.length && !accountIds.length) || !caption.trim() || !timeOk) return;
     lock.current = true;
     setBusy(true);
     setError("");
@@ -98,8 +106,9 @@ export function ReadyUpload({ day, today, slots, busyTimes, connected, en, publi
       const form = new FormData();
       form.set("video", file);
       form.set("caption", caption.trim());
-      form.set("at", readyDate(date, slot));
+      form.set("at", readyDate(date, time));
       if (instagramPicked) form.set("reelsMode", reelsMode);
+      form.set("originalSound", originalSound ? "true" : "false");
       const saved = await importReady({ data: form });
       if (!("id" in saved) || !saved.id) {
         setError(
@@ -163,6 +172,7 @@ export function ReadyUpload({ day, today, slots, busyTimes, connected, en, publi
           setTargets(names);
           setAccountIds(accountChoices.map((acc) => acc.id));
           changeDate(day < today ? today : day);
+          setCustomTime("");
           setError("");
           setOpen(true);
         }}
@@ -229,13 +239,37 @@ export function ReadyUpload({ day, today, slots, busyTimes, connected, en, publi
                   aria-pressed={t === slot}
                   disabled={!free(date, t)}
                   variant={t === slot ? "default" : "outline"}
-                  onClick={() => setSlot(t)}
+                  onClick={() => {
+                    setSlot(t);
+                    setCustomTime("");
+                  }}
                 >
                   {t}
                 </Button>
               ))}
             </div>
-            {!slot && (
+            <label className="block" data-testid="ready-upload-custom-time">
+              {tr("Своё время по Москве", "Custom time, Moscow")}
+              <input
+                type="time"
+                className={field}
+                value={customTime}
+                onChange={(e) => setCustomTime(e.target.value)}
+                data-testid="ready-upload-custom-time-input"
+              />
+              <span className="mt-1 block text-[12px] leading-snug text-muted-foreground">
+                {tr(
+                  "Можно поставить дополнительный ролик на любое время, даже если все слоты дня заняты.",
+                  "You can add an extra video at any time, even if all slots of the day are taken.",
+                )}
+              </span>
+            </label>
+            {timeTaken && (
+              <p role="alert">
+                {tr("Это время занято. Выбери другое.", "This time is taken. Choose another.")}
+              </p>
+            )}
+            {!slot && !customTime && (
               <p>
                 {tr(
                   "Нет свободного времени. Выбери другой день.",
@@ -328,6 +362,30 @@ export function ReadyUpload({ day, today, slots, busyTimes, connected, en, publi
                 </div>
               </div>
             )}
+            <label className="flex items-start gap-2" data-testid="ready-upload-original-sound">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-4"
+                checked={originalSound}
+                onChange={(e) => setOriginalSound(e.target.checked)}
+              />
+              <span className="min-w-0">
+                <span className="block text-[13px] font-semibold leading-tight">
+                  {tr("Сохранить оригинальный звук", "Keep original sound")}
+                </span>
+                <span className="mt-0.5 block text-[12px] leading-snug text-muted-foreground">
+                  {originalSound
+                    ? tr(
+                        "Ролик выйдет со своей звуковой дорожкой, трендовая музыка не добавится.",
+                        "The video keeps its own audio, no trending music is added.",
+                      )
+                    : tr(
+                        "Музыка будет как у остальных роликов в медиаплане.",
+                        "Music will be the same as for your other planned videos.",
+                      )}
+                </span>
+              </span>
+            </label>
             {error && (
               <p role="alert" className="text-destructive">
                 {error}
@@ -335,7 +393,7 @@ export function ReadyUpload({ day, today, slots, busyTimes, connected, en, publi
             )}
             <Button
               className="w-full"
-              disabled={busy || !file || (!targets.length && !accountIds.length) || !caption.trim() || !free(date, slot)}
+              disabled={busy || !file || (!targets.length && !accountIds.length) || !caption.trim() || !timeOk}
               onClick={submit}
             >
               {busy ? tr("Загружаю…", "Uploading…") : tr("Запланировать", "Schedule")}

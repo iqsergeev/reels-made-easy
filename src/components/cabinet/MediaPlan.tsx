@@ -337,7 +337,13 @@ export function MediaPlan({
   const canMoveItem = (it: MediaplanCalendarItem) => {
     if (!onMoveReel) return false;
     const st = planStatus(it, nowMs);
-    return st !== "published" && st !== "queued";
+    if (st === "published") return false;
+    // Ролик в отложенной публикации тоже можно перенести: сервер переставит отложенный пост.
+    if (st === "queued") {
+      const pubs = it.publications ?? [];
+      return !pubs.some((p) => p.status === "publishing" || p.status === "published");
+    }
+    return true;
   };
 
   async function handleMove(id: string, targetDayKey: string) {
