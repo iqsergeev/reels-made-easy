@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import { toast } from "sonner";
 import { Upload } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -9,6 +9,9 @@ import {
   type PublishNetwork,
 } from "@/lib/publish-targets";
 import { importReady } from "@/lib/ready-upload.functions";
+import { getInstagramReelsMode } from "@/lib/instagram-trial.functions";
+import { DEFAULT_REELS_SETTING, type TrialGraduation } from "@/lib/instagram-trial";
+import { useServerFn } from "@tanstack/react-start";
 import { readyDate, readyLimit, validPlanDate } from "@/lib/ready-upload";
 import { usePublishAccess } from "./publish-access-context";
 import type { SocialAccountItem } from "@/lib/social-accounts";
@@ -27,6 +30,8 @@ type Props = {
     /** Конкретные аккаунты, если выбраны отдельные профили. */
     accountIds?: string[];
     mode: "schedule";
+    /** Режим выхода в Instagram для этого ролика: «Пробный» или «В ленту». */
+    reels?: { mode: "trial" | "feed"; graduation: TrialGraduation };
   }) => Promise<{ ok: true } | { ok: false; error: string }>;
 };
 export function ReadyUpload({ day, today, slots, busyTimes, connected, en, publish }: Props) {
@@ -49,6 +54,30 @@ export function ReadyUpload({ day, today, slots, busyTimes, connected, en, publi
   const [targets, setTargets] = useState<PublishNetwork[]>([]);
   const [accountIds, setAccountIds] = useState<string[]>([]);
   const [error, setError] = useState("");
+  // Режим Reels в Instagram для этого ролика: по умолчанию - режим аккаунта.
+  const readReelsMode = useServerFn(getInstagramReelsMode);
+  const [reelsMode, setReelsMode] = useState<"trial" | "feed">(
+    DEFAULT_REELS_SETTING.mode === "feed" ? "feed" : "trial",
+  );
+  const [graduation, setGraduation] = useState<TrialGraduation>(DEFAULT_REELS_SETTING.graduation);
+  const instagramPicked =
+    targets.includes("instagram") ||
+    accountChoices.some((acc) => acc.platform === "instagram" && accountIds.includes(acc.id));
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    void readReelsMode()
+      .then((res) => {
+        if (cancelled) return;
+        setReelsMode(res.setting.mode === "feed" ? "feed" : "trial");
+        setGraduation(res.setting.graduation);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
   const lock = useRef(false);
   const free = (d: string, t: string) =>
     !!d &&
@@ -70,6 +99,7 @@ export function ReadyUpload({ day, today, slots, busyTimes, connected, en, publi
       form.set("video", file);
       form.set("caption", caption.trim());
       form.set("at", readyDate(date, slot));
+      if (instagramPicked) form.set("reelsMode", reelsMode);
       const saved = await importReady({ data: form });
       if (!("id" in saved) || !saved.id) {
         setError(
@@ -94,6 +124,7 @@ export function ReadyUpload({ day, today, slots, busyTimes, connected, en, publi
         platforms,
         ...(picked.length ? { accountIds: picked.map((acc) => acc.id) } : {}),
         mode: "schedule",
+        ...(instagramPicked ? { reels: { mode: reelsMode, graduation } } : {}),
       });
       if (result.ok) toast.success(tr("Ролик добавлен в медиаплан", "Video added to your plan"));
       else
@@ -249,6 +280,53 @@ export function ReadyUpload({ day, today, slots, busyTimes, connected, en, publi
               <p>
                 {tr("Подключи соцсеть в профиле.", "Connect a social account in your profile.")}
               </p>
+            )}
+            {instagramPicked && (
+              <div className="min-w-0" data-testid="ready-upload-reels-mode">
+                <p className="text-[13px] font-semibold leading-tight">
+                  {tr("Как выложить в Instagram", "How to post on Instagram")}
+                </p>
+                <div
+                  role="radiogroup"
+                  aria-label={tr("Режим Reels в Instagram", "Instagram Reels mode")}
+                  className="mt-2 grid min-w-0 grid-cols-2 gap-2"
+                >
+                  {(
+                    [
+                      ["trial", tr("Пробный", "Trial"), tr("Сначала видят только те, кто на тебя не подписан", "Shown first only to people who do not follow you")],
+                      ["feed", tr("В ленту", "To feed"), tr("Сразу видят подписчики, ролик есть в профиле", "Followers see it right away, it appears on your profile")],
+                    ] as const
+                  ).map(([mode, title, hint]) => {
+                    const active = reelsMode === mode;
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        data-testid={`ready-upload-reels-${mode}`}
+                        onClick={() => setReelsMode(mode)}
+                        className={
+                          "min-w-0 cursor-pointer break-words rounded-xl border px-3 py-2 text-left transition-colors " +
+                          (active
+                            ? "border-foreground bg-foreground text-background"
+                            : "border-border bg-[var(--pill)] text-foreground hover:bg-muted")
+                        }
+                      >
+                        <span className="block text-[13px] font-semibold">{title}</span>
+                        <span
+                          className={
+                            "mt-0.5 block text-[12px] font-normal leading-snug " +
+                            (active ? "text-background/80" : "text-muted-foreground")
+                          }
+                        >
+                          {hint}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             )}
             {error && (
               <p role="alert" className="text-destructive">

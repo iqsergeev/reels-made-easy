@@ -21,6 +21,7 @@ export const importReady = createServerFn({ method: "POST" })
       file,
       at: z.string().datetime().parse(input.get("at")),
       caption: z.string().trim().min(1).max(2200).parse(input.get("caption")),
+      reelsMode: z.enum(["trial", "feed"]).optional().parse(input.get("reelsMode") ?? undefined),
     };
   })
   .handler(async ({ context, data }) => {
