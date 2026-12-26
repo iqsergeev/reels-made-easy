@@ -42,7 +42,20 @@ async function validVideo(file: Blob) {
 
 export async function saveReady(
   userId: string,
-  { file, caption, at, reelsMode }: { file: Blob; caption: string; at: string; reelsMode?: "trial" | "feed" | undefined },
+  {
+    file,
+    caption,
+    at,
+    reelsMode,
+    originalSound,
+  }: {
+    file: Blob;
+    caption: string;
+    at: string;
+    reelsMode?: "trial" | "feed" | undefined;
+    /** «Сохранить оригинальный звук» (по умолчанию включён): без трендовой музыки. */
+    originalSound?: boolean | undefined;
+  },
 ) {
   const { data: busy, error } = await db
     .from("reel_batch_outputs")
@@ -66,6 +79,13 @@ export async function saveReady(
   ].join("-");
   const batchId = randomUUID();
   const path = userId + "/ready/" + batchId + ".mp4";
+  // Оригинальный звук включён по умолчанию: пишем music «none», чтобы трендовая музыка не подставилась.
+  const keepOriginal = originalSound !== false;
+  const videoOptions: { mode?: "trial" | "feed"; music?: "none"; originalSound: boolean } = {
+    ...(reelsMode ? { mode: reelsMode } : {}),
+    ...(keepOriginal ? { music: "none" as const } : {}),
+    originalSound: keepOriginal,
+  };
   const storage = db.storage.from("reel-ready-videos");
   const uploaded = await storage.upload(path, file, { contentType: "video/mp4", upsert: false });
   if (uploaded.error) return { error: "storage" } as const;
@@ -94,8 +114,8 @@ export async function saveReady(
       caption,
       scheduled_for: at,
       publish_status: "none",
-      // Режим выхода в Instagram для этого ролика (video_options): его берут публикация и автопостановка.
-      ...(reelsMode ? { video_options: { mode: reelsMode } } : {}),
+      // Режим выхода в Instagram и звук этого ролика (video_options): их берут публикация и автопостановка.
+      ...(Object.keys(videoOptions).length ? { video_options: videoOptions } : {}),
     });
   if (output.error && reelsMode) {
     const { isMissingColumn } = await import("./reel-batches.functions");

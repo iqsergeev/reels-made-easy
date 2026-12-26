@@ -28,7 +28,10 @@ export function useResolvedVideoOptions(
   );
 }
 
-export function useVideoSummary(own: VideoOptions | null | undefined): string {
+export function useVideoSummary(
+  own: VideoOptions | null | undefined,
+  originalSound = false,
+): string {
   const t = useT();
   const r = useResolvedVideoOptions(own);
   const v = t.videoOptions;
@@ -38,6 +41,7 @@ export function useVideoSummary(own: VideoOptions | null | undefined): string {
       : r.mode === "trial"
         ? t.reelsMode.trial
         : t.reelsMode.feed;
+  if (originalSound) return `${mode} · ${v.originalSound}`;
   const music =
     r.music === "none" ? v.musicNone : r.music === "custom" ? v.musicCustom : v.musicTrending;
   return v.summary(mode, music);

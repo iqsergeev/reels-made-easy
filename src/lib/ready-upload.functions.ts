@@ -22,6 +22,8 @@ export const importReady = createServerFn({ method: "POST" })
       at: z.string().datetime().parse(input.get("at")),
       caption: z.string().trim().min(1).max(2200).parse(input.get("caption")),
       reelsMode: z.enum(["trial", "feed"]).optional().parse(input.get("reelsMode") ?? undefined),
+      // «Сохранить оригинальный звук»: без поля - включён.
+      originalSound: input.get("originalSound") === null ? true : input.get("originalSound") !== "false",
     };
   })
   .handler(async ({ context, data }) => {

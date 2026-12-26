@@ -19,6 +19,7 @@ export function ReelVideoOptionsRow({
   editable,
   save,
   onSaved,
+  originalSound = false,
 }: {
   outputId: string;
   options: VideoOptions | null;
@@ -26,13 +27,15 @@ export function ReelVideoOptionsRow({
   /** setReelVideoOptions. Без него строка только показывает выбор. */
   save?: SaveReelVideoOptions | undefined;
   onSaved?: ((id: string, options: VideoOptions | null) => void) | undefined;
+  /** Загруженный MP4 со своим звуком: показываем только режим выхода, без трендовой музыки. */
+  originalSound?: boolean;
 }) {
   const t = useT();
   const v = t.videoOptions;
   const [own, setOwn] = useState<VideoOptions | null>(options);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState(false);
-  const summary = useVideoSummary(own);
+  const summary = useVideoSummary(own, originalSound);
 
   async function change(next: VideoOptions) {
     if (!save) return;

@@ -1067,6 +1067,7 @@ export const ru = {
     musicTrending: "Трендовая музыка",
     musicTrendingHint: "Подберём трек из трендов Instagram",
     musicCustom: "Свой трек из настроек",
+    originalSound: "Оригинальный звук",
     keepSound: "Оставить звук ролика",
     buildTitle: "Как выложить эти ролики",
     buildHint: "Для каждого ролика можно поменять отдельно, пока ты его не подтвердил.",
