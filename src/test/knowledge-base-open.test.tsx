@@ -72,6 +72,8 @@ describe("«База знаний о тебе» открывается сраз�
   it("кабинет не открывает старую «Распаковку» перед разделом базы знаний", () => {
     const cabinet = readFileSync("src/routes/_authenticated/cabinet.tsx", "utf8");
     expect(cabinet).not.toMatch(/setScreen\("unpack"\)/);
-    expect(cabinet).toMatch(/setScreen\("analysis"\)/);
+    // С 1.664 базовый /cabinet открывает «Новый чат»; «Разбор аккаунта» открывается по разделу и через go("analysis").
+    expect(cabinet).toMatch(/go\("analysis"\)/);
+    expect(cabinet).toContain('screen === "analysis"');
   });
 });

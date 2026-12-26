@@ -25,6 +25,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { getAuthUser } from "@/lib/auth-user";
 import { notifyOkiConversationChanged, requestNewChat } from "@/lib/chat-session";
 import { startOkiConversation } from "@/lib/oki-new-chat";
+import { shouldOpenEntryNewChat } from "@/lib/entry-new-chat";
 import { OkiChatList } from "@/components/cabinet/OkiChatList";
 import { batchStatusesChanged } from "@/lib/batch-status-diff";
 import { isPendingPublishState } from "@/lib/publish-status";
@@ -649,6 +650,28 @@ function CabinetPage() {
   const [buildRetry, setBuildRetry] = useState(0);
   /** Пока не знаем, что в базе, не показываем ни онбординг, ни загрузку. */
   const [loaded, setLoaded] = useState(false);
+  /**
+   * Открытие сайта (1.664): на базовом /cabinet и /cabinet?section=chat при загрузке страницы
+   * заранее открываем свежий «Новый чат» (как кнопка «Новый чат»: прошлый диалог остаётся в «Мои чаты»,
+   * пустой новый там не показывается). Чат рисуем только после этого, чтобы не мелькнул старый диалог.
+   */
+  const [entryNewChatReady, setEntryNewChatReady] = useState(false);
+  useEffect(() => {
+    if (!shouldOpenEntryNewChat(window.location.pathname, window.location.search)) {
+      setEntryNewChatReady(true);
+      return;
+    }
+    let alive = true;
+    const done = () => {
+      if (alive) setEntryNewChatReady(true);
+    };
+    void Promise.resolve()
+      .then(() => startOkiConversation())
+      .then(done, done);
+    return () => {
+      alive = false;
+    };
+  }, []);
   // Раздел, где человек был: из «Чата» OKI может точечно спросить про него (1.239, правка 1.242). Пока кабинет грузится,
   // экран по умолчанию («Цех») не запоминаем - иначе он затрёт раздел, куда человек реально пришёл.
   useEffect(() => {
@@ -1770,22 +1793,15 @@ function CabinetPage() {
               applyBriefFrom(ws);
               const fresh =
                 !ws.niche && !ws.batch && !ws.readyBatch && ws.activeBatches.length === 0;
-              if (fresh) {
-                // Сразу «Разбор аккаунта» / «База знаний о тебе»: экран unpack больше не рисуем, иначе мелькает старая распаковка.
-                setScreen("analysis");
-                window.history.replaceState(
-                  window.history.state,
-                  "",
-                  unpackSectionUrl(window.location.pathname, window.location.search),
-                );
-              } else {
-                setScreen("chat");
-                window.history.replaceState(
-                  window.history.state,
-                  "",
-                  okiChatSectionUrl(window.location.pathname, window.location.search),
-                );
-              }
+              // Открытие сайта (1.664): и новый, и вернувшийся пользователь на базовом /cabinet попадает в чат OKI («Новый чат»),
+              // а не в «Разбор аккаунта».
+              void fresh;
+              setScreen("chat");
+              window.history.replaceState(
+                window.history.state,
+                "",
+                okiChatSectionUrl(window.location.pathname, window.location.search),
+              );
               earlyPicked = true;
               setLoaded(true);
             })
@@ -4096,7 +4112,7 @@ function CabinetPage() {
                         /></Suspense>
                       )}
 
-                      {loaded && screen === "chat" && !startGuideOpen && (
+                      {loaded && entryNewChatReady && screen === "chat" && !startGuideOpen && (
                         <Suspense fallback={<SectionLoading />}><AssistantChat
                           onReady={onChatReady}
                           onOpenSection={openChatSection}

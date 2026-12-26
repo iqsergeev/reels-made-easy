@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.664",
+    date: "2026-12-26",
+    bullets: {
+      ru: [
+        "При открытии сайта ты сразу попадаешь в «Новый чат» - прошлые диалоги остаются в «Мои чаты»",
+      ],
+      en: [
+        "When you open the site, you land straight in New chat - past conversations stay in My chats",
+      ],
+    },
+  },
+  {
     version: "1.663",
     date: "2026-12-26",
     bullets: {
