@@ -211,6 +211,10 @@ export async function refreshGeneration(row: PendingRow): Promise<boolean> {
     if (isVideo && ext === "mp4") {
       const { ensureMp4Faststart } = await import("./mp4-faststart.server");
       buf = new Uint8Array(await ensureMp4Faststart(buf));
+      // Скрытые метки происхождения генератора (C2PA, AIGC, теги) убираем после faststart:
+      // повторный прогон ffmpeg мог бы снова записать имя кодировщика.
+      const { stripVideoMetadataBytes } = await import("./video-metadata-strip.server");
+      buf = new Uint8Array(stripVideoMetadataBytes(buf, "generated:" + row.id));
     }
     const path = `${row.user_id}/${row.id}.${ext}`;
     const up = await db.storage.from(GENERATED_BUCKET).upload(path, buf, { contentType, upsert: true });

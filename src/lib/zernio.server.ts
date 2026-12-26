@@ -200,9 +200,14 @@ export async function mirrorMediaToZernio(
   if (!mediaRes.ok) {
     throw new Error(`Zernio media mirror: source fetch ${mediaRes.status}`);
   }
-  const bytes = await mediaRes.arrayBuffer();
+  let bytes: ArrayBuffer | Uint8Array = await mediaRes.arrayBuffer();
   if (bytes.byteLength === 0) {
     throw new Error("Zernio media mirror: empty source file");
+  }
+  if (kind === "video") {
+    // Последняя точка перед публикацией: даже старые сохранённые ролики уходят без скрытых метаданных.
+    const { stripVideoMetadataBytes } = await import("./video-metadata-strip.server");
+    bytes = stripVideoMetadataBytes(new Uint8Array(bytes), "publish-mirror");
   }
   const { filename, contentType } = inferMediaMeta(
     sourceUrl,
@@ -231,7 +236,7 @@ export async function mirrorMediaToZernio(
   const putRes = await fetch(uploadUrl, {
     method: "PUT",
     headers: { "Content-Type": contentType },
-    body: bytes,
+    body: bytes as BodyInit,
     signal: AbortSignal.timeout(120_000),
   });
   if (!putRes.ok) {
