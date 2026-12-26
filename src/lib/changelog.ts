@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.663",
+    date: "2026-12-26",
+    bullets: {
+      ru: [
+        "Шаблоны в «Моём контенте» и в «Новом чате» теперь чередуются: при каждом заходе сверху показываются разные видеошаблоны, фотошаблоны и шаблоны каруселей",
+      ],
+      en: [
+        "Templates in My content and New chat now rotate: every visit shows different video, photo and carousel templates at the top",
+      ],
+    },
+  },
+  {
     version: "1.662",
     date: "2026-12-26",
     bullets: {
@@ -27,18 +39,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       en: [
         "Fixed launching video and photo templates in OKI New chat - picking a template now continues straight in its scene without triggering generic onboarding",
         "Template prompts in chat now ask to attach photos via «+» right in the chat instead of showing My content panel slot instructions",
-      ],
-    },
-  },
-  {
-    version: "1.663",
-    date: "2026-12-26",
-    bullets: {
-      ru: [
-        "Шаблоны в «Моём контенте» и в «Новом чате» теперь чередуются: при каждом заходе сверху показываются разные видеошаблоны, фотошаблоны и шаблоны каруселей",
-      ],
-      en: [
-        "Templates in My content and New chat now rotate: every visit shows different video, photo and carousel templates at the top",
       ],
     },
   },
