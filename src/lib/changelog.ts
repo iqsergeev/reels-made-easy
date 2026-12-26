@@ -27,6 +27,8 @@ export const CHANGELOG: ChangelogEntry[] = [
       en: [
         "In Backings, the text type step lets you choose Simple or Scenario again",
         "For Simple you can pick Your niche, Joke or Simple thought, and write your own topic in the topic field",
+      ],
+    },
   },
   {
     version: "1.666",
