@@ -144,12 +144,40 @@ export function isFullTextContentRequest(text: string): boolean {
   return false;
 }
 
+const TEMPLATE_OR_VISUAL_GEN_RE = new RegExp(
+  [
+    "по\\s+шаблону",
+    "из\\s+шаблона",
+    "шаблон[а-я]*\\s+[«\"']",
+    "в\\s+стиле\\s+[«\"']",
+    "видео\\s+с\\s+нейросет",
+    "нейровидео",
+    "видеошаблон",
+    "фотошаблон",
+    "картинк[ауиоей]\\s+(?:по\\s+шаблону|для\\s+поста|с\\s+нуля)",
+    "сдела(?:й|ть)\\s+(?:картинк|фото\\s+по\\s+шаблону)",
+    "сгенериру[йя]\\S*\\s+(?:фото|картинк|изображени|видео\\s+по\\s+шаблону)",
+    "using\\s+the\\s+[\"«'].+?[\"»']\\s+template",
+    "in\\s+the\\s+[\"«'].+?[\"»']\\s+style",
+    "\\bai\\s+video\\b",
+    "\\bcreate\\s+an?\\s+(?:ai\\s+video|image)\\b",
+  ].join("|"),
+  "i",
+);
+
+/** Запрос пришёл с клика по видео-/фото-/карусельному шаблону или просит генерацию нейровидео/фото прямо в чате. */
+export function isTemplateOrVisualGenRequest(text: string): boolean {
+  const clean = text.trim().toLowerCase().replace(/ё/g, "е");
+  if (!clean) return false;
+  return TEMPLATE_OR_VISUAL_GEN_RE.test(clean);
+}
+
 /**
  * Такие запросы нельзя перехватывать виджетом 3 хуков («Боль / Миф / История») или кнопками запуска сборки:
  * они должны уходить в полноценный текстовый ответ OKI.
  */
 export function shouldBypassOkiHookWidget(text: string): boolean {
-  return hasNoContentCreationDirective(text) || isFullTextContentRequest(text);
+  return hasNoContentCreationDirective(text) || isFullTextContentRequest(text) || isTemplateOrVisualGenRequest(text);
 }
 
 /**
@@ -270,6 +298,9 @@ export function shouldSkipOkiActOnboardingStub(ctx: OkiActChoiceContext): boolea
 
   const prevUser = prevUserFromHistory ?? ctx.pendingUserText ?? null;
   if (prevUser && (shouldBypassOkiHookWidget(prevUser) || detectOkiAction(prevUser) === null)) {
+    return true;
+  }
+  if (history.slice(-6).some((m) => m.role === "user" && isTemplateOrVisualGenRequest(m.text))) {
     return true;
   }
 

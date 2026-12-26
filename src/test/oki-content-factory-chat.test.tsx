@@ -139,4 +139,39 @@ describe("Перенос «Контент-завода» в чаты OKI", () =>
       expect(text).not.toMatch(/—|тариф|цех|контент-завод/i);
     }
   });
+
+  it("клик по видеошаблону «Комикс» и любым видео-/фотошаблонам в Новом чате не вставляет копирайт панели «Мой контент» («Первый кадр» / «Сгенерировать»)", () => {
+    const comic = VIDEO_TEMPLATES.find((t) => t.id === "comic-book");
+    expect(comic).toBeTruthy();
+    const comicPrompt = buildOkiTemplatePrompt({ kind: "neural", template: comic! }, "ru");
+    expect(comicPrompt).toContain("Комикс");
+    expect(comicPrompt).toContain("9:16");
+    expect(comicPrompt).toContain("«+»");
+    expect(comicPrompt).not.toMatch(/Первый кадр|Последний кадр|нажми «Сгенерировать»/i);
+
+    const wave = VIDEO_TEMPLATES.find((t) => t.inputSlots?.includes("lastFrame"));
+    expect(wave).toBeTruthy();
+    const wavePrompt = buildOkiTemplatePrompt({ kind: "neural", template: wave! }, "ru");
+    expect(wavePrompt).toContain("«+»");
+    expect(wavePrompt).not.toMatch(/Первый кадр|Последний кадр|нажми «Сгенерировать»/i);
+
+    for (const lang of ["ru", "en"] as const) {
+      for (const tpl of VIDEO_TEMPLATES) {
+        const text = buildOkiTemplatePrompt({ kind: "neural", template: tpl }, lang);
+        expect(text, `video:${tpl.id}:${lang}`).not.toMatch(
+          /«Первый кадр»|«Последний кадр»|нажми «Сгенерировать»|«First frame»|«Last frame»|press «Generate»|[—–]/i,
+        );
+        const attachLine = text.split("\n").find((l) => /^(Что прикрепить|What to attach):/.test(l)) ?? "";
+        expect(attachLine, `video-attach:${tpl.id}:${lang}`).not.toMatch(
+          /Первый кадр|Последний кадр|Сгенерировать|First frame|Last frame|Generate/i,
+        );
+      }
+      for (const tpl of IMAGE_TEMPLATES) {
+        const text = buildOkiTemplatePrompt({ kind: "images", template: tpl }, lang);
+        expect(text, `image:${tpl.id}:${lang}`).not.toMatch(
+          /Первый кадр|Последний кадр|нажми «Сгенерировать»|First frame|Last frame|press «Generate»|[—–]/i,
+        );
+      }
+    }
+  });
 });

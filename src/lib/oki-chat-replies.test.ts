@@ -302,6 +302,70 @@ describe("описание к готовому ролику и «Сделай т
     expect(res.answer.text).toContain("Готово: вот сильное описание");
     expect(res.answer.text).not.toContain("Прикрепи через «+» видео");
   });
+
+  it("клик по видеошаблону «Комикс» и последующее «Сделай ты» не триггерят онбординг ask_act и заглушку про видео в кадре", async () => {
+    const { VIDEO_TEMPLATES } = await import("./prompt-templates");
+    const { buildOkiTemplatePrompt } = await import("./oki-template-prompt");
+    const comic = VIDEO_TEMPLATES.find((t) => t.id === "comic-book")!;
+    const comicPrompt = buildOkiTemplatePrompt({ kind: "neural", template: comic }, "ru");
+
+    actMock.lastAskAct = null;
+    actMock.withoutAsking = false;
+    provider.call.mockResolvedValueOnce(
+      JSON.stringify({
+        intent: "help",
+        day: null,
+        period: null,
+        answer: "Беру шаблон «Комикс» (9:16). Прикрепи своё фото через «+» прямо здесь в чате - сделаем живую страницу комикса.",
+      }),
+    );
+
+    const firstRes = await answerHelp({ question: comicPrompt, context: ctx }, "u-comic-template");
+    expect(provider.call).toHaveBeenCalledTimes(1);
+    const firstCallArg = (provider.call.mock.calls as unknown[][])[0]?.[0] as { instructions?: string } | string | undefined;
+    const firstCallInstructions = typeof firstCallArg === "string" ? firstCallArg : String(firstCallArg?.instructions ?? "");
+    expect(firstCallInstructions).toContain("КОНТЕКСТ ШАБЛОНА В ЧАТЕ");
+    expect(firstRes.ok).toBe(true);
+    if (!firstRes.ok || firstRes.answer.kind !== "text") throw new Error("expected text");
+    expect(firstRes.answer.text).toContain("Комикс");
+    expect(firstRes.answer.text).not.toContain("Хочешь сделать сам");
+
+    // Даже если пользователь всё равно ответит «Сделай ты» при старом pendingAction="collect"
+    actMock.lastAskAct = {
+      action: "collect",
+      userText: comicPrompt,
+      hasWorkshopReel: false,
+    };
+    provider.call.mockResolvedValueOnce(
+      JSON.stringify({
+        intent: "help",
+        day: null,
+        period: null,
+        answer: "Сделаю по шаблону «Комикс» прямо здесь - прикрепи фото через «+», чтобы я сохранил твоё лицо в кадре.",
+      }),
+    );
+
+    const secondRes = await answerHelp(
+      {
+        question: "Сделай ты",
+        context: {
+          section: "chat" as const,
+          history: [
+            { role: "user", text: comicPrompt },
+            { role: "assistant", text: "Хочешь сделать сам, или сделать мне?" },
+          ],
+        },
+      },
+      "u-comic-template",
+    );
+    actMock.lastAskAct = null;
+    expect(provider.call).toHaveBeenCalledTimes(2);
+    expect(secondRes.ok).toBe(true);
+    if (!secondRes.ok || secondRes.answer.kind !== "text") throw new Error("expected text");
+    expect(secondRes.answer.text).toContain("Комикс");
+    expect(secondRes.answer.text).not.toContain("видео, где ты в кадре");
+    expect(secondRes.answer.text).not.toContain("Договорились, веду я");
+  });
 });
 
 describe("защита от списания кредитов при ошибке сервера", () => {
