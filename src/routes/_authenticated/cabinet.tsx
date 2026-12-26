@@ -397,6 +397,7 @@ function CabinetPage() {
   /** Подложки есть только из воронки: автопилот их не берёт, ему нужны новые. */
   const [autopilotFunnelOnly, setAutopilotFunnelOnly] = useState(false);
   const [autopilotBusy, setAutopilotBusy] = useState(false);
+  const autopilotResumeGen = useRef(0);
   const [autopilotNotice, setAutopilotNotice] = useState<string | null>(null);
   const [autopilotPending, setAutopilotPending] = useState(false);
   const [brief, setBrief] = useState<Brief>(EMPTY_BRIEF);
@@ -736,7 +737,10 @@ function CabinetPage() {
   }, [loaded, screen]);
 
   useEffect(() => {
-    if (!loaded || !galleryAutopilot || !autopilotPending || autopilotBusy) return;
+    if (!loaded || !galleryAutopilot || !autopilotPending) return;
+    // Поколение досборки: если эффект перезапустился или снялся, пока шёл запрос, «занято»
+    // всё равно снимает последний запуск - иначе тумблеры автопилота остаются неактивными.
+    const gen = ++autopilotResumeGen.current;
     let cancelled = false;
     const run = async () => {
       setAutopilotBusy(true);
@@ -750,7 +754,7 @@ function CabinetPage() {
       } catch (e) {
         console.error("resume autopilot failed", e);
       } finally {
-        if (!cancelled) setAutopilotBusy(false);
+        if (autopilotResumeGen.current === gen) setAutopilotBusy(false);
       }
     };
     void run();
@@ -2851,7 +2855,7 @@ function CabinetPage() {
     accountIds?: string[];
     mode: "now" | "schedule";
     music?: MusicChoice;
-    reels?: InstagramReelsSetting;
+    reels?: InstagramReelsSetting | { mode: "trial" | "feed"; graduation: InstagramReelsSetting["graduation"] };
   }) => {
     const res = await publishReels({
       data: {

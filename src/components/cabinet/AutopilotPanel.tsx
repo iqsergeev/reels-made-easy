@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Switch } from "@/components/ui/switch";
 import { cabinetPrimaryPillClass } from "@/components/ui/button";
 import { useT } from "@/lib/cabinet-i18n";
@@ -71,6 +71,10 @@ export function AutopilotPanel({
 }) {
   const t = useT();
   const [confirmPublish, setConfirmPublish] = useState(false);
+  const confirmRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (confirmPublish && !state.publish) confirmRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [confirmPublish, state.publish]);
   const supply = evaluateAutopilotSupply(state);
   const supplyMessage = useAutopilotSupplyMessage(supply, {
     funnelOnly: state.funnelOnly,
@@ -167,13 +171,14 @@ export function AutopilotPanel({
           {notice}
         </p>
       )}
-      {planOnly && onTogglePublish && !locked && (
+      {/* «Публиковать сам» виден всегда, когда панель открыта: и при включённом автопилоте без режима «только в медиаплан». */}
+      {onTogglePublish && !locked && (
         <div className="mt-4 min-w-0 border-t border-border pt-4" data-testid="autopilot-publish">
           <div className="flex min-w-0 items-center gap-2">
             <p className="text-[13px] font-semibold leading-tight">{t.backings.autopilotPublish}</p>
             <Switch
               checked={Boolean(state.publish)}
-              disabled={state.busy || state.publishBusy}
+              disabled={state.publishBusy}
               onCheckedChange={(next) => {
                 if (next) setConfirmPublish(true);
                 else {
@@ -198,6 +203,7 @@ export function AutopilotPanel({
               aria-labelledby="autopilot-publish-confirm-title"
               aria-describedby="autopilot-publish-confirm-text"
               data-testid="autopilot-publish-confirm"
+              ref={confirmRef}
               className="mt-3 min-w-0 rounded-xl border border-border bg-muted/40 p-3"
             >
               <p id="autopilot-publish-confirm-title" className="text-[14px] font-semibold leading-tight">

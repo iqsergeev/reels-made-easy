@@ -42,7 +42,7 @@ async function validVideo(file: Blob) {
 
 export async function saveReady(
   userId: string,
-  { file, caption, at }: { file: Blob; caption: string; at: string },
+  { file, caption, at, reelsMode }: { file: Blob; caption: string; at: string; reelsMode?: "trial" | "feed" | undefined },
 ) {
   const { data: busy, error } = await db
     .from("reel_batch_outputs")
@@ -94,7 +94,27 @@ export async function saveReady(
       caption,
       scheduled_for: at,
       publish_status: "none",
+      // Режим выхода в Instagram для этого ролика (video_options): его берут публикация и автопостановка.
+      ...(reelsMode ? { video_options: { mode: reelsMode } } : {}),
     });
+  if (output.error && reelsMode) {
+    const { isMissingColumn } = await import("./reel-batches.functions");
+    if (isMissingColumn(output.error)) {
+      const retry = await db
+        .from("reel_batch_outputs")
+        .insert({
+          id,
+          batch_id: batchId,
+          object_path: path,
+          hook_text: "",
+          sequence: 1,
+          caption,
+          scheduled_for: at,
+          publish_status: "none",
+        });
+      if (!retry.error) return { id, batchId } as const;
+    }
+  }
   if (output.error) {
     await db.from("reel_batches").delete().eq("id", batchId).eq("user_id", userId);
     await storage.remove([path]);

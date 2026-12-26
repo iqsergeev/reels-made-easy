@@ -169,10 +169,12 @@ describe("права ключа и выключенные действия", () 
     const noWrite = async () => ({ ok: true as const, userId: "u1", scopes: readOnly, actionsEnabled: true });
     const nw = await handleMcpRequest(call("start_reel_build", { backings: [] }), { auth: noWrite, scope });
     expect(((await nw.json()) as { result: { content: { text: string }[] } }).result.content[0]!.text).toContain("нет права на запись");
-    // Заглушки остаются выключенными и с действиями.
-    for (const name of ["schedule_reel"]) {
-      const res = await handleMcpRequest(call(name), { auth: on, scope });
-      expect(((await res.json()) as { result: { content: { text: string }[] } }).result.content[0]!.text).toBe(TOOL_DISABLED_TEXT);
+    // schedule_reel больше не заглушка: без параметров отвечает ошибкой параметров, а не «выключен».
+    {
+      const res = await handleMcpRequest(call("schedule_reel"), { auth: on, scope });
+      const text = ((await res.json()) as { result: { content: { text: string }[] } }).result.content[0]!.text;
+      expect(text).not.toBe(TOOL_DISABLED_TEXT);
+      expect(text).toContain("Неверные параметры");
     }
     expect(toolList().find((t) => t.name === "start_reel_build")!.description).toContain("Сейчас выключен");
     expect(toolList(undefined, true).find((t) => t.name === "start_reel_build")!.description).not.toContain("выключен");

@@ -17,6 +17,7 @@ import { CHANGELOG } from "./changelog";
 import { UPLOAD_MAX } from "./upload-limits";
 import { MCP_AREA_LABEL, canUse, fullScopes, type McpArea, type McpScopes } from "./mcp-scopes";
 import { mcpScheduleCarouselArgs } from "./mcp-carousel";
+import { mcpScheduleReelArgs } from "./mcp-reel";
 
 export const MCP_PROTOCOL_VERSIONS = [
   "2025-11-25",
@@ -850,23 +851,43 @@ export const MCP_TOOLS: Tool[] = [
   },
   {
     name: "schedule_reel",
-    title: "Запланировать публикацию",
-    description: "Ставит готовый ролик в медиаплан на дату и время. Пока выключено.",
+    title: "Поставить ролик в медиаплан",
+    description:
+      "Ставит готовый ролик из сборки (id из list_library, поле reels) в медиаплан на дату и время: scheduledFor или at (ISO 8601 с часовым поясом) либо пара date (ГГГГ-ММ-ДД) и time (ЧЧ:ММ, по Москве). Необязательный reelsMode задаёт режим Reels в Instagram для этого ролика: «trial» - пробный ролик (Trial Reels, сначала его видят только те, кто не подписан), «feed» - в основную ленту. Без reelsMode остаётся прежний выбор ролика или режим аккаунта. Необязательные account (id или username подключённого аккаунта) и caption (описание). Если включены автопилот и «Публиковать сам», ролик сразу уходит в отложенную публикацию; иначе ждёт в медиаплане, и публикуешь его кнопкой «Опубликовать».",
     inputSchema: {
       type: "object",
       properties: {
-        reelId: { type: "string", description: "id ролика из list_library" },
-        at: { type: "string", description: "Дата и время, ISO 8601" },
+        reelId: { type: "string", description: "id готового ролика из list_library (поле reels)" },
+        scheduledFor: {
+          type: "string",
+          description: "Дата и время в ISO 8601 с часовым поясом, например 2026-12-30T18:00:00+03:00",
+        },
+        at: { type: "string", description: "То же, что scheduledFor: ISO 8601 с часовым поясом" },
+        date: { type: "string", description: "Дата публикации, ГГГГ-ММ-ДД (вместе с time, по Москве)" },
+        time: { type: "string", description: "Время публикации, ЧЧ:ММ по Москве" },
+        reelsMode: {
+          type: "string",
+          enum: ["trial", "feed"],
+          description:
+            "Режим Reels в Instagram: trial - пробный ролик (Trial Reels), feed - в основную ленту. Необязательно.",
+        },
+        account: {
+          type: "string",
+          description: "Необязательно: подключённый аккаунт, id или username (можно с @)",
+        },
+        caption: { type: "string", description: "Необязательно: описание публикации, до 2200 символов" },
       },
+      required: ["reelId"],
       additionalProperties: false,
     },
-    args: z
-      .object({ reelId: z.string().max(100).optional(), at: z.string().max(40).optional() })
-      .passthrough(),
+    args: mcpScheduleReelArgs,
     readOnly: false,
     area: "plan",
-    stub: true,
-    run: async () => fail(TOOL_DISABLED_TEXT),
+    run: async (scope, args: import("./mcp-reel").McpScheduleReelArgs) => {
+      const { scheduleReelForMcp, realScheduleReelDeps } = await import("./mcp-reel");
+      const res = await scheduleReelForMcp(scope.userId, args, await realScheduleReelDeps());
+      return res.ok ? ok(res.payload) : fail(res.text);
+    },
   },
 ];
 
@@ -930,7 +951,7 @@ export function toolList(
 }
 
 const INSTRUCTIONS =
-  "xReels - сервис, который собирает Reels из твоих видео. Здесь можно прочитать профиль и базу знаний о тебе (get_profile), нишу (get_niche), подложки (list_backings), готовые ролики (list_library), медиаплан (get_calendar) и статус сборок (get_build_status). Действия (генерация хуков, сборка роликов, генерация картинок и видео через generate_media) работают, если у ключа включён переключатель «Действия» и есть право записи на раздел; статус генерации - get_media_status, постановка готовой карусели в медиаплан - schedule_carousel. Доступ ограничен правами ключа по разделам.";
+  "xReels - сервис, который собирает Reels из твоих видео. Здесь можно прочитать профиль и базу знаний о тебе (get_profile), нишу (get_niche), подложки (list_backings), готовые ролики (list_library), медиаплан (get_calendar) и статус сборок (get_build_status). Действия (генерация хуков, сборка роликов, генерация картинок и видео через generate_media) работают, если у ключа включён переключатель «Действия» и есть право записи на раздел; статус генерации - get_media_status, постановка готовой карусели в медиаплан - schedule_carousel, постановка готового ролика в медиаплан с выбором пробного ролика или основной ленты - schedule_reel. Доступ ограничен правами ключа по разделам.";
 
 async function callTool(
   scope: Scope,
