@@ -6,9 +6,14 @@ import {
   okiActSelfText,
   okiActPerformText,
   OKI_ACT_QUESTION_RU,
+  isTemplateOrVisualGenRequest,
   shouldBypassOkiHookWidget,
   shouldSkipOkiActOnboardingStub,
 } from "@/lib/oki-act";
+import { buildOkiFromScratchPrompt, buildOkiTemplatePrompt } from "@/lib/oki-template-prompt";
+import { IMAGE_TEMPLATES, VIDEO_TEMPLATES } from "@/lib/prompt-templates";
+import { CAROUSEL_STYLE_TEMPLATES } from "@/lib/carousel-style-templates";
+import { okiChatSuggestionChips } from "@/lib/oki-next-steps";
 import { buildReadyReelSuggestions } from "@/lib/oki-ready-reel-suggestions";
 import { ru } from "@/lib/cabinet-i18n/ru";
 import { en } from "@/lib/cabinet-i18n/en";
@@ -174,5 +179,58 @@ describe("готовый ролик, описание, CTA и «Сделай т�
         ],
       }),
     ).toBe(false);
+  });
+});
+
+describe("видео-, фото- и карусельные шаблоны в чате OKI не триггерят онбординг", () => {
+  it("ни один шаблон из каталога не вызывает «Хочешь сделать сам, или сделать мне?» и общие чипы", () => {
+    for (const lang of ["ru", "en"] as const) {
+      for (const tpl of VIDEO_TEMPLATES) {
+        const prompt = buildOkiTemplatePrompt({ kind: "neural", template: tpl }, lang);
+        expect(isTemplateOrVisualGenRequest(prompt), `video:${tpl.id}:${lang}`).toBe(true);
+        expect(detectOkiAction(prompt), `video:${tpl.id}:${lang}`).toBeNull();
+        expect(shouldBypassOkiHookWidget(prompt), `video:${tpl.id}:${lang}`).toBe(true);
+      }
+      for (const tpl of IMAGE_TEMPLATES) {
+        const prompt = buildOkiTemplatePrompt({ kind: "images", template: tpl }, lang);
+        expect(isTemplateOrVisualGenRequest(prompt), `image:${tpl.id}:${lang}`).toBe(true);
+        expect(detectOkiAction(prompt), `image:${tpl.id}:${lang}`).toBeNull();
+        expect(shouldBypassOkiHookWidget(prompt), `image:${tpl.id}:${lang}`).toBe(true);
+      }
+      for (const tpl of CAROUSEL_STYLE_TEMPLATES) {
+        const prompt = buildOkiTemplatePrompt({ kind: "carousels", template: tpl }, lang);
+        expect(detectOkiAction(prompt), `carousel:${tpl.id}:${lang}`).toBeNull();
+        expect(shouldBypassOkiHookWidget(prompt), `carousel:${tpl.id}:${lang}`).toBe(true);
+      }
+      for (const kind of ["neural", "images", "carousels"] as const) {
+        const scratch = buildOkiFromScratchPrompt(kind, lang);
+        expect(detectOkiAction(scratch), `scratch:${kind}:${lang}`).toBeNull();
+        expect(shouldBypassOkiHookWidget(scratch), `scratch:${kind}:${lang}`).toBe(true);
+      }
+    }
+
+    const comic = VIDEO_TEMPLATES.find((t) => t.id === "comic-book")!;
+    const comicPrompt = buildOkiTemplatePrompt({ kind: "neural", template: comic }, "ru");
+    expect(
+      okiChatSuggestionChips("ru", comicPrompt, {
+        lastAnswer: "Отличный выбор - шаблон «Комикс». Прикрепи своё фото через «+» прямо здесь в чате.",
+      }),
+    ).toEqual([]);
+  });
+
+  it("«Сделай ты» в треде после выбора шаблона «Комикс» пропускает стартовую онбординг-заглушку", () => {
+    const comic = VIDEO_TEMPLATES.find((t) => t.id === "comic-book")!;
+    const comicPrompt = buildOkiTemplatePrompt({ kind: "neural", template: comic }, "ru");
+    expect(
+      shouldSkipOkiActOnboardingStub({
+        pendingAction: "collect",
+        pendingUserText: comicPrompt,
+        hasWorkshopReel: false,
+        history: [
+          { role: "user", text: comicPrompt },
+          { role: "assistant", text: OKI_ACT_QUESTION_RU },
+        ],
+      }),
+    ).toBe(true);
   });
 });

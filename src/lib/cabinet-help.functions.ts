@@ -11,7 +11,7 @@ import { loadPublications } from "./publish-status.server";
 import { loadSocialAccounts } from "./social-accounts.server";
 import { formatSlotTime } from "./calendar-slots";
 import { ASSISTANT_IDENTITY_EN, ASSISTANT_IDENTITY_RU, startInChatAnswer, connectedAccountsPromptRule, unknownAccountsPromptRule, verifiedConnectedAccounts, isAck, isGreeting, isHelpSection, looksLikeUnpackGate, rewriteDirectionToNiche, isIdentityQuestion, mentionsProvider, type HelpAnswer, type HelpBilling, type HelpCardItem, type HelpContext } from "./cabinet-help";
-import { detectOkiAction, hasNoContentCreationDirective, okiActPerformText, okiActQuestion, okiActSelfText, parseOkiActChoice, questionLang, shouldBypassOkiHookWidget, shouldSkipOkiActOnboardingStub } from "./oki-act";
+import { detectOkiAction, hasNoContentCreationDirective, isTemplateOrVisualGenRequest, okiActPerformText, okiActQuestion, okiActSelfText, parseOkiActChoice, questionLang, shouldBypassOkiHookWidget, shouldSkipOkiActOnboardingStub } from "./oki-act";
 import { loadLastAskAct, loadOkiActWithoutAsking } from "./oki-act.server";
 import type { AccountFacts } from "./next-step";
 import { describeStateRu } from "./chat-proactive";
@@ -527,11 +527,13 @@ async function answerHelpPaid(
           )
         : null;
       const carouselRule = carouselContextRule(data.question, data.context.history, lang);
+      const templateRule = templateContextRule(data.question, data.context.history, images.length > 0, lang);
       const audienceRule = isAudienceUnpackRequest(data.question) ? audienceUnpackPromptRule(lang) : null;
       const extraRule =
         [
           overlayRule,
           carouselRule,
+          templateRule,
           audienceRule,
           baseRule,
           videoRule,
@@ -707,6 +709,43 @@ function carouselContextRule(
     .join("\n");
   if (!isCarouselRequest(question) && !isCarouselRequest(recent)) return null;
   return [...carouselStructureRules(lang), carouselChatFormatRule(lang)].join("\n");
+}
+
+/** Правила работы с выбранным видео-/фотошаблоном прямо в чате OKI (без онбординга и без увода в другие разделы). */
+function templateContextRule(
+  question: string,
+  history: readonly { role?: string; text?: string; content?: string }[] | undefined,
+  hasAttachedImages: boolean,
+  lang: "ru" | "en",
+): string | null {
+  const recentUser = (history ?? [])
+    .slice(-6)
+    .filter((h) => h.role === "user")
+    .map((h) => String(h.text ?? h.content ?? ""))
+    .join("\n");
+  const isTemplate = isTemplateOrVisualGenRequest(question) || isTemplateOrVisualGenRequest(recentUser);
+  if (!isTemplate || isCarouselRequest(question)) return null;
+  if (lang === "en") {
+    const mediaLine = hasAttachedImages
+      ? "- The user already attached an image - use it with the chosen template and immediately provide the adapted scene/prompt and next concrete step right here in chat."
+      : "- If this template needs a photo/reference (hero, portrait, product, or 2 photos for a start-to-end transition) and none is attached yet, briefly confirm the template (optionally 1-2 lines adapted to their niche) and ask them to attach their photo via «+» right here in chat so you can proceed immediately.";
+    return [
+      "TEMPLATE CONTEXT IN CHAT: the user picked a specific video or photo template and wants to work on it right here in this chat.",
+      "- Stay strictly on the chosen template, keep it concise and practical, never ask 'Want to do it yourself, or should I do it?', never ask for 'a clip where you're on camera', never drop into generic onboarding ('Come up with hooks / Write a script / Build a content plan'), and never send the user to another cabinet page.",
+      mediaLine,
+      "- If the user replies 'You do it' in this template thread, stay on this exact template: ask specifically for the photo via «+» if still missing, or deliver the adapted template result immediately if no photo is missing.",
+    ].join("\n");
+  }
+  const mediaLine = hasAttachedImages
+    ? "- Фото уже прикреплено - опирайся именно на него и выбранный шаблон, сразу выдай адаптированную сцену/промпт и конкретный следующий шаг по шаблону прямо здесь в чате."
+    : "- Если для этого шаблона нужно фото/референс (фото героя, портрет, продукт или 2 кадра для перехода) и фото ещё не прикреплено - коротко подтверди шаблон (при желании адаптируй 1-2 строками под нишу пользователя) и попроси прикрепить фото через «+» прямо здесь в чате (или 2 фото, если нужен стартовый и конечный кадр), чтобы сразу продолжить.";
+  return [
+    "КОНТЕКСТ ШАБЛОНА В ЧАТЕ: пользователь выбрал конкретный видео- или фотошаблон и работает с ним прямо здесь в чате.",
+    "- Отвечай строго по выбранному шаблону, коротко и по делу, на «ты», с коротким тире (-), без общего онбординга.",
+    "- НИКОГДА не спрашивай «Хочешь сделать сам, или сделать мне?», НИКОГДА не проси «видео, где ты в кадре», НИКОГДА не сбрасывайся в общие шаги («Придумать хуки / Написать сценарий / Собрать контент-план») и НИКОГДА не отправляй пользователя в «Мой контент» или на другие страницы кабинета - всё делаем прямо в этом чате.",
+    mediaLine,
+    "- Если пользователь написал «Сделай ты» в этом треде - продолжай строго этот же шаблон: если нужное фото ещё не прикреплено, конкретно попроси прикрепить его через «+» для этого шаблона; если фото уже есть или не требуется - сразу выдай готовый результат по шаблону.",
+  ].join("\n");
 }
 
 export function isLongOkiRequest(question: string): boolean {
@@ -938,7 +977,7 @@ async function streamAnswerHelpVoiceInner(
     return;
   }
   // «Сам или мне?» и «Делать без спроса» работают и в голосовом режиме.
-  const acted = await resolveOkiAction(userId, data.question);
+  const acted = await resolveOkiAction(userId, data.question, data.context);
   timer.mark("act");
   if (acted) {
     emit({ type: "sentence", text: acted.answer.kind === "cards" ? acted.answer.summary : acted.answer.text });

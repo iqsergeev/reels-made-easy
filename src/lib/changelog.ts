@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.662",
+    date: "2026-12-26",
+    bullets: {
+      ru: [
+        "Починили запуск видео- и фотошаблонов в «Новом чате» OKI - выбор шаблона сразу ведёт работу по его сцене без перехвата общим онбордингом",
+        "Подсказки в запросе шаблона адаптированы для чата: просим прикрепить фото через «+» прямо здесь вместо слотов панели «Мой контент»",
+      ],
+      en: [
+        "Fixed launching video and photo templates in OKI New chat - picking a template now continues straight in its scene without triggering generic onboarding",
+        "Template prompts in chat now ask to attach photos via «+» right in the chat instead of showing My content panel slot instructions",
+      ],
+    },
+  },
+  {
     version: "1.661",
     date: "2026-12-26",
     bullets: {

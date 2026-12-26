@@ -1,4 +1,4 @@
-import { hasNoContentCreationDirective } from "./oki-act";
+import { hasNoContentCreationDirective, isTemplateOrVisualGenRequest } from "./oki-act";
 import { isShortApprovalFollowUp, isWhyConnectSocialsQuestion } from "./oki-approved-rules";
 import { isScenarioAnswersBrief } from "./oki-scenario-cards";
 import { analysisBranchText, questionsBranchText } from "./oki-dec20-funnel";
@@ -121,7 +121,7 @@ export type OkiChatChipContext = {
 /** Сообщение человека - выбор действия (чип, интент или прикреплённое видео). */
 export function isOkiActionChoice(text: string | undefined): boolean {
   if (!text) return false;
-  return detectOkiNextFromUser(text) !== null || chatMessageHasVideo(text);
+  return detectOkiNextFromUser(text) !== null || chatMessageHasVideo(text) || isTemplateOrVisualGenRequest(text);
 }
 
 export type OkiDialogueStage = "strategy" | "content" | "production" | "other";
