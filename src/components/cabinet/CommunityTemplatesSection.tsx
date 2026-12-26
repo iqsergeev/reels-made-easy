@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { Check, Loader2, Lock, Play, Repeat2, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { resolveBrowserVideoUrl } from "@/integrations/supabase/browser-url";
@@ -15,7 +15,7 @@ import {
 } from "@/lib/community-templates.functions";
 import type { PromptTemplate } from "@/lib/prompt-templates";
 
-function CommunityTemplateCard({
+const CommunityTemplateCard = memo(function CommunityTemplateCard({
   tpl,
   lang,
   locked,
@@ -33,6 +33,9 @@ function CommunityTemplateCard({
   const en = lang === "en";
   const [hovered, setHovered] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
+  // <video> монтируется только пока карточка под курсором/в фокусе: десятки видео-элементов
+  // в слайдере держат декодеры и тормозят прокрутку. Без постера оставляем видео как превью.
+  const showVideo = Boolean(tpl.videoUrl) && (hovered || !tpl.posterUrl);
 
   useEffect(() => {
     const v = videoRef.current;
@@ -47,13 +50,24 @@ function CommunityTemplateCard({
         /* ignore */
       }
     }
-  }, [hovered, tpl.videoUrl]);
+  }, [hovered, showVideo, tpl.videoUrl]);
+
+  useEffect(() => {
+    if (!hovered) return;
+    const onVisibility = () => {
+      if (document.hidden) setHovered(false);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [hovered]);
 
   return (
     <div
-      className="group relative flex w-full min-w-0 flex-col overflow-hidden rounded-[20px] border border-border bg-card shadow-sm transition-[border-color,transform] hover:-translate-y-0.5 hover:border-foreground/40"
+      className="group relative flex w-full min-w-0 flex-col overflow-hidden rounded-[20px] border border-border bg-card shadow-sm transition-[border-color,transform] [contain:layout_style_paint] hover:-translate-y-0.5 hover:border-foreground/40"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
+      onFocus={() => setHovered(true)}
+      onBlur={() => setHovered(false)}
       data-testid={"community-template-card-" + tpl.id}
     >
       <button
@@ -71,7 +85,7 @@ function CommunityTemplateCard({
             className="absolute inset-0 size-full object-cover"
           />
         ) : null}
-        {tpl.videoUrl ? (
+        {showVideo && tpl.videoUrl ? (
           <video
             ref={videoRef}
             src={resolveBrowserVideoUrl(tpl.videoUrl)}
@@ -92,14 +106,14 @@ function CommunityTemplateCard({
         {tpl.remixCount > 0 ? (
           <span
             data-testid={"community-template-remix-count-" + tpl.id}
-            className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/70 px-2 py-0.5 text-[10.5px] font-medium text-white backdrop-blur-sm"
+            className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/80 px-2 py-0.5 text-[10.5px] font-medium text-white"
           >
             <Repeat2 className="size-3" aria-hidden="true" />
             <span>{formatRemixCount(tpl.remixCount, lang)}</span>
           </span>
         ) : null}
 
-        <span className="pointer-events-none absolute right-2 top-2 inline-flex size-7 items-center justify-center rounded-full bg-black/55 text-white/90 backdrop-blur-sm">
+        <span className="pointer-events-none absolute right-2 top-2 inline-flex size-7 items-center justify-center rounded-full bg-black/75 text-white/90">
           <Play className="size-3.5 fill-current" aria-hidden="true" />
         </span>
 
@@ -126,7 +140,7 @@ function CommunityTemplateCard({
       </div>
     </div>
   );
-}
+});
 
 function CommunityTemplatePreviewModal({
   tpl,
@@ -321,10 +335,13 @@ export function CommunityTemplatesSection({
     }
   };
 
-  const handleRemix = (tpl: CommunityVideoTemplate) => {
-    if (onRemixCommunity) onRemixCommunity(tpl);
-    else onRemixTemplate?.(toCommunityPromptTemplate(tpl));
-  };
+  const handleRemix = useCallback(
+    (tpl: CommunityVideoTemplate) => {
+      if (onRemixCommunity) onRemixCommunity(tpl);
+      else onRemixTemplate?.(toCommunityPromptTemplate(tpl));
+    },
+    [onRemixCommunity, onRemixTemplate],
+  );
 
   const scrollBy = (dir: -1 | 1) => {
     const el = scrollerRef.current;
@@ -454,7 +471,7 @@ export function CommunityTemplatesSection({
             data-testid="hub-slider-community-scroller"
           >
             {templates.map((tpl) => (
-              <div key={tpl.id} className="w-[44%] shrink-0 sm:w-[30%] lg:w-[23%]">
+              <div key={tpl.id} className="w-[44%] shrink-0 [contain:layout_style_paint] sm:w-[30%] lg:w-[23%]">
                 <CommunityTemplateCard
                   tpl={tpl}
                   lang={lang}

@@ -1,4 +1,4 @@
-import { Children, useEffect, useRef, useState, type ReactNode } from "react";
+import { Children, memo, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUpRight, Check, ChevronLeft, ChevronRight, Copy, Lock, Play, Sparkles, X } from "lucide-react";
 import { resolveBrowserVideoUrl } from "@/integrations/supabase/browser-url";
 import { cn } from "@/lib/utils";
@@ -39,7 +39,7 @@ function TemplateSlider({ children, testId }: { children: ReactNode; testId: str
         data-testid={testId + "-scroller"}
       >
         {items.map((child, i) => (
-          <div key={i} className="w-[44%] shrink-0 sm:w-[30%] lg:w-[23%]">
+          <div key={i} className="w-[44%] shrink-0 [contain:layout_style_paint] sm:w-[30%] lg:w-[23%]">
             {child}
           </div>
         ))}
@@ -49,7 +49,7 @@ function TemplateSlider({ children, testId }: { children: ReactNode; testId: str
 }
 
 /** Живое превью 4:5 нового фото-стиля карусели из генератора. */
-export function CarouselSlidePreview({
+const CarouselSlidePreviewInner = function CarouselSlidePreview({
   template,
   lang,
 }: {
@@ -83,8 +83,8 @@ export function CarouselSlidePreview({
       />
     </div>
   );
-}
-
+};
+export const CarouselSlidePreview = memo(CarouselSlidePreviewInner);
 
 /** Интерактивный просмотр всех слайдов шаблона карусели: свайп, стрелки, клавиши и точки. */
 function CarouselTemplateSlideViewer({
@@ -192,7 +192,7 @@ function CarouselTemplateSlideViewer({
               disabled={safeIndex === 0}
               aria-label={en ? "Previous slide" : "Предыдущий слайд"}
               data-testid="hub-template-carousel-prev"
-              className="absolute left-2 top-1/2 z-10 inline-flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-black/70 text-white backdrop-blur-sm transition-opacity hover:bg-black/90 disabled:cursor-default disabled:opacity-25"
+              className="absolute left-2 top-1/2 z-10 inline-flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-black/80 text-white transition-opacity hover:bg-black/90 disabled:cursor-default disabled:opacity-25"
             >
               <ChevronLeft className="size-5" aria-hidden="true" />
             </button>
@@ -202,7 +202,7 @@ function CarouselTemplateSlideViewer({
               disabled={safeIndex >= total - 1}
               aria-label={en ? "Next slide" : "Следующий слайд"}
               data-testid="hub-template-carousel-next"
-              className="absolute right-2 top-1/2 z-10 inline-flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-black/70 text-white backdrop-blur-sm transition-opacity hover:bg-black/90 disabled:cursor-default disabled:opacity-25"
+              className="absolute right-2 top-1/2 z-10 inline-flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-black/80 text-white transition-opacity hover:bg-black/90 disabled:cursor-default disabled:opacity-25"
             >
               <ChevronRight className="size-5" aria-hidden="true" />
             </button>
@@ -243,7 +243,7 @@ function CarouselTemplateSlideViewer({
 
 let activeHubPreviewStop: (() => void) | null = null;
 
-function HubMediaTemplateCard({
+const HubMediaTemplateCard = memo(function HubMediaTemplateCard({
   kind,
   template,
   lang,
@@ -322,6 +322,15 @@ function HubMediaTemplateCard({
     };
   }, []);
 
+  useEffect(() => {
+    if (!isVideo || !active) return;
+    const onVisibility = () => {
+      if (document.hidden) stopRef.current();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [isVideo, active]);
+
   const activate = () => {
     if (isVideo) {
       if (activeHubPreviewStop && activeHubPreviewStop !== stopRef.current) {
@@ -349,7 +358,7 @@ function HubMediaTemplateCard({
     <div
       ref={cardRef}
       className={cn(
-        "group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card transition-all duration-200 hover:border-foreground/40",
+        "group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card transition-all duration-200 [contain:layout_style_paint] hover:border-foreground/40",
         locked && "opacity-70 hover:opacity-90",
       )}
       data-testid={testIdPrefix + "-card"}
@@ -383,7 +392,7 @@ function HubMediaTemplateCard({
             alt={template.title[lang]}
             loading={priority ? "eager" : "lazy"}
             decoding="async"
-            fetchPriority={priority ? "high" : undefined}
+            fetchPriority={priority ? "high" : "low"}
             onLoad={() => setPosterLoaded(true)}
             onError={() => setPosterLoaded(true)}
             className={cn(
@@ -413,25 +422,25 @@ function HubMediaTemplateCard({
         ) : null}
         <span className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
         <span className="absolute left-2 top-2 flex flex-wrap gap-1">
-          <span className="rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">
+          <span className="rounded-full bg-black/80 px-2 py-0.5 text-[10px] font-semibold text-white">
             {template.aspect}
           </span>
           {template.duration ? (
-            <span className="rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">
+            <span className="rounded-full bg-black/80 px-2 py-0.5 text-[10px] font-semibold text-white">
               {en ? template.duration + "s" : template.duration + " с"}
             </span>
           ) : null}
         </span>
         {locked ? (
           <span
-            className="absolute right-2 top-2 flex size-7 items-center justify-center rounded-full bg-black/75 text-white backdrop-blur-sm"
+            className="absolute right-2 top-2 flex size-7 items-center justify-center rounded-full bg-black/85 text-white"
             data-testid={testIdPrefix + "-lock"}
             aria-hidden="true"
           >
             <Lock className="size-3.5" />
           </span>
         ) : isVideo && !active ? (
-          <span className="absolute right-2 top-2 flex size-7 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-sm">
+          <span className="absolute right-2 top-2 flex size-7 items-center justify-center rounded-full bg-black/80 text-white">
             <Play className="size-3.5 fill-current" aria-hidden="true" />
           </span>
         ) : null}
@@ -471,9 +480,9 @@ function HubMediaTemplateCard({
       </div>
     </div>
   );
-}
+});
 
-function HubCarouselTemplateCard({
+const HubCarouselTemplateCard = memo(function HubCarouselTemplateCard({
   template,
   lang,
   onPreview,
@@ -497,7 +506,7 @@ function HubCarouselTemplateCard({
   return (
     <div
       className={cn(
-        "group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card transition-all duration-200 hover:border-foreground/40",
+        "group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card transition-all duration-200 [contain:layout_style_paint] hover:border-foreground/40",
         locked && "opacity-70 hover:opacity-90",
       )}
       data-testid={testIdPrefix + "-card"}
@@ -516,7 +525,7 @@ function HubCarouselTemplateCard({
         <CarouselSlidePreview template={template} lang={lang} compact={compact} />
         {locked ? (
           <span
-            className="absolute right-2 top-2 flex size-7 items-center justify-center rounded-full bg-black/75 text-white backdrop-blur-sm"
+            className="absolute right-2 top-2 flex size-7 items-center justify-center rounded-full bg-black/85 text-white"
             data-testid={testIdPrefix + "-lock"}
             aria-hidden="true"
           >
@@ -564,7 +573,7 @@ function HubCarouselTemplateCard({
       </div>
     </div>
   );
-}
+});
 
 function HubTemplateModal({
   target,
@@ -874,6 +883,13 @@ export function ProductionHubGalleries({
   const neuralLocked = Boolean(lockedKinds?.neural);
   const carouselsLocked = Boolean(lockedKinds?.carousels);
   const imagesLocked = Boolean(lockedKinds?.images);
+  const lockedNeural = useCallback(() => onLockedClick?.("neural"), [onLockedClick]);
+  const lockedCarousels = useCallback(() => onLockedClick?.("carousels"), [onLockedClick]);
+  const lockedImages = useCallback(() => onLockedClick?.("images"), [onLockedClick]);
+  const remixCommunity = useCallback(
+    (template: PromptTemplate) => onUseTemplate({ kind: "neural", template }),
+    [onUseTemplate],
+  );
 
   const lockBadge = (kind: HubTemplateKind) => (
     <span
@@ -935,7 +951,7 @@ export function ProductionHubGalleries({
               testIdPrefix={"hub-gallery-neural-" + tpl.id}
               priority={idx < 4}
               locked={neuralLocked}
-              onLockedClick={onLockedClick ? () => onLockedClick("neural") : undefined}
+              onLockedClick={onLockedClick ? lockedNeural : undefined}
             />
           ))}
         </TemplateSlider>
@@ -946,8 +962,8 @@ export function ProductionHubGalleries({
         lang={lang}
         admin={admin}
         locked={neuralLocked}
-        onRemixTemplate={(template) => onUseTemplate({ kind: "neural", template })}
-        onLockedClick={onLockedClick ? () => onLockedClick("neural") : undefined}
+        onRemixTemplate={remixCommunity}
+        onLockedClick={onLockedClick ? lockedNeural : undefined}
       />
 
       {/* 2. Шаблоны: Карусели */}
@@ -996,7 +1012,7 @@ export function ProductionHubGalleries({
               onUse={onUseTemplate}
               testIdPrefix={"hub-gallery-carousels-" + tpl.id}
               locked={carouselsLocked}
-              onLockedClick={onLockedClick ? () => onLockedClick("carousels") : undefined}
+              onLockedClick={onLockedClick ? lockedCarousels : undefined}
             />
           ))}
         </TemplateSlider>
@@ -1050,7 +1066,7 @@ export function ProductionHubGalleries({
               testIdPrefix={"hub-gallery-images-" + tpl.id}
               priority={idx < 4}
               locked={imagesLocked}
-              onLockedClick={onLockedClick ? () => onLockedClick("images") : undefined}
+              onLockedClick={onLockedClick ? lockedImages : undefined}
             />
           ))}
         </TemplateSlider>

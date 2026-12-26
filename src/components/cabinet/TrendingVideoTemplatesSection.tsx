@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Play, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { contentModel } from "@/lib/content-models";
@@ -28,7 +28,7 @@ function inputBadgeLabel(tpl: PromptTemplate, en: boolean): string {
   return en ? "Text" : "Текст";
 }
 
-function TrendingVideoCard({
+const TrendingVideoCard = memo(function TrendingVideoCard({
   tpl,
   lang,
   onSelect,
@@ -86,6 +86,15 @@ function TrendingVideoCard({
     };
   }, []);
 
+  useEffect(() => {
+    if (!active) return;
+    const onVisibility = () => {
+      if (document.hidden) stopRef.current();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [active]);
+
   const activate = () => {
     if (activeTrendingPreviewStop && activeTrendingPreviewStop !== stopRef.current) {
       activeTrendingPreviewStop();
@@ -115,7 +124,7 @@ function TrendingVideoCard({
       data-model={tpl.model ?? ""}
       onMouseEnter={activate}
       onMouseLeave={deactivate}
-      className="group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card transition-all duration-200 hover:border-foreground/40"
+      className="group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card transition-all duration-200 [contain:layout_style_paint] hover:border-foreground/40"
     >
       <div
         role="button"
@@ -150,7 +159,7 @@ function TrendingVideoCard({
             muted
             loop
             playsInline
-            preload="auto"
+            preload="metadata"
             onLoadedData={() => setVideoReady(true)}
             className={cn(
               "absolute inset-0 h-full w-full object-cover transition-opacity duration-200",
@@ -161,7 +170,7 @@ function TrendingVideoCard({
         ) : null}
 
         <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-1.5 p-2">
-          <span className="rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-medium leading-none text-white backdrop-blur-sm">
+          <span className="rounded-full bg-black/80 px-2 py-0.5 text-[10px] font-medium leading-none text-white">
             {inputBadgeLabel(tpl, en)}
           </span>
         </div>
@@ -174,7 +183,7 @@ function TrendingVideoCard({
           }}
           aria-label={en ? "Preview video" : "Смотреть превью"}
           data-testid={"trending-video-preview-" + tpl.id}
-          className="absolute right-2 top-2 z-10 inline-flex size-7 cursor-pointer items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-sm transition-colors hover:bg-black/85"
+          className="absolute right-2 top-2 z-10 inline-flex size-7 cursor-pointer items-center justify-center rounded-full bg-black/80 text-white transition-colors hover:bg-black/85"
         >
           <Play className="size-3.5 fill-current" aria-hidden="true" />
         </button>
@@ -207,7 +216,7 @@ function TrendingVideoCard({
       </div>
     </div>
   );
-}
+});
 
 export function TrendingVideoTemplatesSection({
   lang,
