@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Play, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { contentModel } from "@/lib/content-models";
+import { useTemplateRotation } from "@/lib/template-rotation";
 import {
   COMMUNITY_VIDEO_PROMPTS,
   TRENDING_VIDEO_TEMPLATES,
@@ -219,12 +220,13 @@ export function TrendingVideoTemplatesSection({
   const [category, setCategory] = useState<VideoTemplateCategory | "all">("all");
   const [preview, setPreview] = useState<PromptTemplate | null>(null);
 
+  // Каждый заход в «Шаблоны» - новый порядок карточек, внутри захода порядок стабилен.
+  const rotate = useTemplateRotation("my-content-video-templates");
+  const rotated = rotate(ALL_CURATED_VIDEO_TEMPLATES);
+
   const visible = useMemo(
-    () =>
-      category === "all"
-        ? ALL_CURATED_VIDEO_TEMPLATES
-        : ALL_CURATED_VIDEO_TEMPLATES.filter((t) => t.category === category),
-    [category],
+    () => (category === "all" ? rotated : rotated.filter((t) => t.category === category)),
+    [category, rotated],
   );
 
   return (

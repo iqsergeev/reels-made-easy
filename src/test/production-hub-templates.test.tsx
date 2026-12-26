@@ -358,9 +358,23 @@ describe("Студия -> Контент-завод: экран «Что соз�
       // При открытии Контент-завода ни один <video> не монтируется - 0 байт MP4 на старте
       expect(container.querySelectorAll("video")).toHaveLength(0);
 
-      const firstTpl = VIDEO_TEMPLATES[0]!;
-      const secondTpl = VIDEO_TEMPLATES[1]!;
-      const fifthTpl = VIDEO_TEMPLATES[4]!;
+      // Порядок витрины чередуется при каждом заходе, поэтому берём карточки по позиции на экране.
+      const shownIds = Array.from(
+        container.querySelectorAll<HTMLElement>(
+          '[data-testid^="hub-gallery-neural-"][data-testid$="-card"]',
+        ),
+      ).map((el) =>
+        el
+          .getAttribute("data-testid")!
+          .replace(/^hub-gallery-neural-/, "")
+          .replace(/-card$/, ""),
+      );
+      expect(shownIds).toHaveLength(VIDEO_TEMPLATES.length);
+      expect(new Set(shownIds).size).toBe(VIDEO_TEMPLATES.length);
+      const byId = new Map(VIDEO_TEMPLATES.map((t) => [t.id, t]));
+      const firstTpl = byId.get(shownIds[0]!)!;
+      const secondTpl = byId.get(shownIds[1]!)!;
+      const fifthTpl = byId.get(shownIds[4]!)!;
 
       // Скелетон на монохромных токенах bg-muted + animate-pulse виден до onLoad постера
       const firstSkel = screen.getByTestId(`hub-gallery-neural-${firstTpl.id}-skeleton`);

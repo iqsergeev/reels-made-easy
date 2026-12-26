@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Eye, Sparkles, SlidersHorizontal, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useTemplateRotation } from "@/lib/template-rotation";
 import { contentModel } from "@/lib/content-models";
 import {
   IMAGE_MOODBOARDS,
@@ -127,12 +128,15 @@ export function TrendingImageTemplatesSection({
   const [activeMoodboard, setActiveMoodboard] = useState<ImageMoodboardPreset | null>(null);
   const [preview, setPreview] = useState<PromptTemplate | null>(null);
 
+  // Каждый заход в «Шаблоны» - новый порядок карточек, внутри захода порядок стабилен.
+  const rotate = useTemplateRotation("my-content-image-templates");
+  const rotated = rotate(TRENDING_IMAGE_TEMPLATES);
+  const rotatedPresets = rotate(IMAGE_STYLE_PRESETS, undefined, "presets");
+  const rotatedMoodboards = rotate(IMAGE_MOODBOARDS, undefined, "moodboards");
+
   const visible = useMemo(
-    () =>
-      category === "all"
-        ? TRENDING_IMAGE_TEMPLATES
-        : TRENDING_IMAGE_TEMPLATES.filter((t) => t.imageCategory === category),
-    [category],
+    () => (category === "all" ? rotated : rotated.filter((t) => t.imageCategory === category)),
+    [category, rotated],
   );
 
   const combinedStyleSuffix = useMemo(() => {
@@ -249,7 +253,7 @@ export function TrendingImageTemplatesSection({
             ) : null}
           </div>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            {IMAGE_STYLE_PRESETS.map((preset) => {
+            {rotatedPresets.map((preset) => {
               const selected = activePreset?.id === preset.id;
               return (
                 <button
@@ -275,7 +279,7 @@ export function TrendingImageTemplatesSection({
             {en ? "7 lighting moodboards" : "7 световых мудбордов"}
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            {IMAGE_MOODBOARDS.map((mb) => {
+            {rotatedMoodboards.map((mb) => {
               const selected = activeMoodboard?.id === mb.id;
               return (
                 <button

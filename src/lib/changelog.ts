@@ -31,6 +31,18 @@ export const CHANGELOG: ChangelogEntry[] = [
     },
   },
   {
+    version: "1.663",
+    date: "2026-12-26",
+    bullets: {
+      ru: [
+        "Шаблоны в «Моём контенте» и в «Новом чате» теперь чередуются: при каждом заходе сверху показываются разные видеошаблоны, фотошаблоны и шаблоны каруселей",
+      ],
+      en: [
+        "Templates in My content and New chat now rotate: every visit shows different video, photo and carousel templates at the top",
+      ],
+    },
+  },
+  {
     version: "1.661",
     date: "2026-12-26",
     bullets: {
