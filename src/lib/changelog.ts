@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.666",
+    date: "2026-12-26",
+    bullets: {
+      ru: [
+        "Тумблер «Публиковать сам» в окне «Автопилот» больше не остаётся неактивным после сборки роликов и виден при включённом автопилоте",
+        "При загрузке своего MP4 в медиаплан можно выбрать, как выложить ролик в Instagram: «Пробный» или «В ленту»",
+        "Через MCP-подключение можно поставить готовый ролик в медиаплан и выбрать для него пробный режим или основную ленту",
+      ],
+      en: [
+        "The Publish automatically toggle in the Autopilot window no longer stays inactive after reels are assembled and is shown while autopilot is on",
+        "When you upload your own MP4 to the media plan, you can choose how to post it on Instagram: Trial or Feed",
+        "Via the MCP connection you can put a ready reel into the media plan and choose trial mode or the main feed for it",
+      ],
+    },
+  },
+  {
     version: "1.665",
     date: "2026-12-26",
     bullets: {
