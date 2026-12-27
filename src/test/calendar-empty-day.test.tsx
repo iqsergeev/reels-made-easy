@@ -13,7 +13,7 @@ vi.mock("@tanstack/react-start", () => ({
 }));
 vi.mock("@/lib/posting-slots.functions", () => ({ savePostingSlots: vi.fn() }));
 vi.mock("@/lib/calendar-caption.functions", () => ({ saveCalendarReelCaption: vi.fn() }));
-vi.mock("@/lib/calendar-reel.functions", () => ({ rescheduleCalendarReel: vi.fn(), deleteCalendarReel: vi.fn() }));
+vi.mock("@/lib/calendar-reel.functions", () => ({ rescheduleCalendarReel: vi.fn(), unscheduleCalendarReel: vi.fn(), deleteCalendarReel: vi.fn() }));
 
 import { AutopostCalendar } from "@/components/cabinet/AutopostCalendar";
 import { LangProvider } from "@/lib/i18n";

@@ -85,6 +85,8 @@ describe("mcp server", () => {
       "get_media_status",
       "schedule_carousel",
       "schedule_reel",
+      "unschedule_reel",
+      "cancel_reel",
     ]);
   });
 
