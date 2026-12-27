@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.676",
+    date: "2026-12-27",
+    bullets: {
+      ru: [
+        "Оплата подписки и пакетов кредитов теперь надёжно привязывается к аккаунту регистрации, даже если в форме оплаты указать другую почту",
+        "Устранили сбой автоматической активации подписки после оплаты, когда платёжный чек приходит без поля срока окончания, и гарантировали начисление реферальных 20%",
+      ],
+      en: [
+        "Subscription and credit pack payments now stay bound to your registered account even if a different email is entered at checkout",
+        "Fixed automatic subscription activation when a payment receipt omits subscription expiration details, ensuring instant access and 20% referral rewards",
+      ],
+    },
+  },
+  {
     version: "1.675",
     date: "2026-12-27",
     bullets: {

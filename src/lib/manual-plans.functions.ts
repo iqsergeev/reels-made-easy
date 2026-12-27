@@ -59,14 +59,28 @@ export const createManualPlanInvoice = createServerFn({ method: "POST" })
       .eq("user_id", context.userId)
       .maybeSingle();
     if (error || !profile) return { ok: false as const, error: "Оплата временно недоступна" };
-    return startManualPlanCheckout({
-      plan: data.plan,
-      origin: data.origin,
-      email,
-      expiresAt: profile.subscription_expires_at,
-      returnTo: data.returnTo,
-      autoRenew: data.autoRenew,
-    });
+    const { saveLavaCheckoutBinding } = await import("./lava-binding.server");
+    return startManualPlanCheckout(
+      {
+        plan: data.plan,
+        origin: data.origin,
+        email,
+        expiresAt: profile.subscription_expires_at,
+        returnTo: data.returnTo,
+        autoRenew: data.autoRenew,
+      },
+      {
+        onInvoiceCreated: async (invoiceId) => {
+          if (!email) return;
+          await saveLavaCheckoutBinding(admin, {
+            invoiceId,
+            userId: context.userId,
+            accountEmail: email,
+            kind: "subscription",
+          });
+        },
+      },
+    );
   });
 
 export const cancelSubscriptionAutoRenew = createServerFn({ method: "POST" })

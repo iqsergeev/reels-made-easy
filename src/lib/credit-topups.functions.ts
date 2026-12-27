@@ -92,5 +92,14 @@ export const createCreditTopupCheckout = createServerFn({ method: "POST" })
     if (!result.ok) {
       return { ok: false, reason: "failed", error: result.error };
     }
+    if (result.id) {
+      const { saveLavaCheckoutBinding } = await import("./lava-binding.server");
+      await saveLavaCheckoutBinding(admin as unknown as SupabaseClient, {
+        invoiceId: result.id,
+        userId: context.userId,
+        accountEmail: email,
+        kind: "credit_topup",
+      });
+    }
     return { ok: true, paymentUrl: result.paymentUrl };
   });

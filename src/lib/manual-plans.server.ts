@@ -156,6 +156,7 @@ type CheckoutDeps = {
   env?: Record<string, string | undefined>;
   loadOffers?: (apiKey: string, productOrOfferId: string) => Promise<LavaOfferInfo[]>;
   createInvoice?: typeof createLavaInvoiceRequest;
+  onInvoiceCreated?: (invoiceId: string) => Promise<void> | void;
 };
 
 export async function startManualPlanCheckout(
@@ -204,6 +205,7 @@ export async function startManualPlanCheckout(
       ...invoiceReturnUrls(input.origin, input.returnTo),
     });
     if (!result.ok || !result.paymentUrl) return { ok: false, error: result.ok ? FAILED : result.error };
+    if (result.id && deps.onInvoiceCreated) await deps.onInvoiceCreated(result.id);
     return { ok: true, paymentUrl: result.paymentUrl };
   }
 
@@ -226,5 +228,6 @@ export async function startManualPlanCheckout(
     ...invoiceReturnUrls(input.origin, input.returnTo),
   });
   if (!result.ok || !result.paymentUrl) return { ok: false, error: result.ok ? FAILED : result.error };
+  if (result.id && deps.onInvoiceCreated) await deps.onInvoiceCreated(result.id);
   return { ok: true, paymentUrl: result.paymentUrl };
 }
