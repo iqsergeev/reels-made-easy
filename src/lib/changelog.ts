@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.671",
+    date: "2026-12-27",
+    bullets: {
+      ru: [
+        "Ролики на разных аккаунтах теперь можно планировать на одно и то же время",
+        "На одном аккаунте одно время по-прежнему занимает только один ролик",
+      ],
+      en: [
+        "Videos for different accounts can now be scheduled at the same time",
+        "On one account, one time is still used by only one video",
+      ],
+    },
+  },
+  {
     version: "1.670",
     date: "2026-12-26",
     bullets: {
