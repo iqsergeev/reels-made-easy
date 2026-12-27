@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import {
   ChevronRight,
+  Coins,
   CreditCard,
   FileText,
   History,
@@ -356,6 +357,17 @@ export function ProfileMenu({
               </a>
             </DropdownMenuItem>
           )}
+          <DropdownMenuItem asChild className={subItemClass}>
+            <a
+              href="/credits-pricing"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="profile-menu-credits-pricing"
+            >
+              <Coins aria-hidden="true" />
+              {t.profileMenu.creditsPricing}
+            </a>
+          </DropdownMenuItem>
           <MenuGroup
             narrow={narrow}
             icon={FileText}

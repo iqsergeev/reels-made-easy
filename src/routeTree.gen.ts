@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as CreditsPricingRouteImport } from './routes/credits-pricing'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as LoginRouteImport } from './routes/login'
@@ -43,6 +44,7 @@ import { Route as ApiContentDownloadRouteImport } from './routes/api/content/dow
 import { Route as ApiContentPosterRouteImport } from './routes/api/content/poster'
 import { Route as ApiOverlaysThumbnailRouteImport } from './routes/api/overlays/thumbnail'
 import { Route as ApiPublicAppReleaseRouteImport } from './routes/api/public/app-release'
+import { Route as ApiPublicCreditsPricingRouteImport } from './routes/api/public/credits-pricing'
 import { Route as ApiPublicLavaOfferRouteImport } from './routes/api/public/lava-offer'
 import { Route as ApiPublicLavaWebhookRouteImport } from './routes/api/public/lava-webhook'
 import { Route as ApiPublicMaintenanceRouteImport } from './routes/api/public/maintenance'
@@ -81,6 +83,11 @@ const IndexRoute = IndexRouteImport.update({
 } as any)
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CreditsPricingRoute = CreditsPricingRouteImport.update({
+  id: '/credits-pricing',
+  path: '/credits-pricing',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FaqRoute = FaqRouteImport.update({
@@ -241,6 +248,11 @@ const ApiOverlaysThumbnailRoute = ApiOverlaysThumbnailRouteImport.update({
 const ApiPublicAppReleaseRoute = ApiPublicAppReleaseRouteImport.update({
   id: '/api/public/app-release',
   path: '/api/public/app-release',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicCreditsPricingRoute = ApiPublicCreditsPricingRouteImport.update({
+  id: '/api/public/credits-pricing',
+  path: '/api/public/credits-pricing',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicLavaOfferRoute = ApiPublicLavaOfferRouteImport.update({
@@ -408,6 +420,7 @@ const LovableEmailTransactionalPreviewRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/credits-pricing': typeof CreditsPricingRoute
   '/faq': typeof FaqRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
@@ -440,6 +453,7 @@ export interface FileRoutesByFullPath {
   '/api/content/poster': typeof ApiContentPosterRoute
   '/api/overlays/thumbnail': typeof ApiOverlaysThumbnailRoute
   '/api/public/app-release': typeof ApiPublicAppReleaseRoute
+  '/api/public/credits-pricing': typeof ApiPublicCreditsPricingRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
   '/api/public/maintenance': typeof ApiPublicMaintenanceRoute
@@ -473,6 +487,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/credits-pricing': typeof CreditsPricingRoute
   '/faq': typeof FaqRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
@@ -505,6 +520,7 @@ export interface FileRoutesByTo {
   '/api/content/poster': typeof ApiContentPosterRoute
   '/api/overlays/thumbnail': typeof ApiOverlaysThumbnailRoute
   '/api/public/app-release': typeof ApiPublicAppReleaseRoute
+  '/api/public/credits-pricing': typeof ApiPublicCreditsPricingRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
   '/api/public/maintenance': typeof ApiPublicMaintenanceRoute
@@ -540,6 +556,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/credits-pricing': typeof CreditsPricingRoute
   '/faq': typeof FaqRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
@@ -572,6 +589,7 @@ export interface FileRoutesById {
   '/api/content/poster': typeof ApiContentPosterRoute
   '/api/overlays/thumbnail': typeof ApiOverlaysThumbnailRoute
   '/api/public/app-release': typeof ApiPublicAppReleaseRoute
+  '/api/public/credits-pricing': typeof ApiPublicCreditsPricingRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
   '/api/public/maintenance': typeof ApiPublicMaintenanceRoute
@@ -607,6 +625,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/credits-pricing'
     | '/faq'
     | '/forgot-password'
     | '/login'
@@ -639,6 +658,7 @@ export interface FileRouteTypes {
     | '/api/content/poster'
     | '/api/overlays/thumbnail'
     | '/api/public/app-release'
+    | '/api/public/credits-pricing'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
     | '/api/public/maintenance'
@@ -672,6 +692,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/credits-pricing'
     | '/faq'
     | '/forgot-password'
     | '/login'
@@ -704,6 +725,7 @@ export interface FileRouteTypes {
     | '/api/content/poster'
     | '/api/overlays/thumbnail'
     | '/api/public/app-release'
+    | '/api/public/credits-pricing'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
     | '/api/public/maintenance'
@@ -738,6 +760,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/credits-pricing'
     | '/faq'
     | '/forgot-password'
     | '/login'
@@ -770,6 +793,7 @@ export interface FileRouteTypes {
     | '/api/content/poster'
     | '/api/overlays/thumbnail'
     | '/api/public/app-release'
+    | '/api/public/credits-pricing'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
     | '/api/public/maintenance'
@@ -805,6 +829,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  CreditsPricingRoute: typeof CreditsPricingRoute
   FaqRoute: typeof FaqRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   LoginRoute: typeof LoginRoute
@@ -835,6 +860,7 @@ export interface RootRouteChildren {
   ApiContentPosterRoute: typeof ApiContentPosterRoute
   ApiOverlaysThumbnailRoute: typeof ApiOverlaysThumbnailRoute
   ApiPublicAppReleaseRoute: typeof ApiPublicAppReleaseRoute
+  ApiPublicCreditsPricingRoute: typeof ApiPublicCreditsPricingRoute
   ApiPublicLavaOfferRoute: typeof ApiPublicLavaOfferRoute
   ApiPublicLavaWebhookRoute: typeof ApiPublicLavaWebhookRoute
   ApiPublicMaintenanceRoute: typeof ApiPublicMaintenanceRoute
@@ -881,6 +907,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/credits-pricing': {
+      id: '/credits-pricing'
+      path: '/credits-pricing'
+      fullPath: '/credits-pricing'
+      preLoaderRoute: typeof CreditsPricingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/faq': {
@@ -1105,6 +1138,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/app-release'
       fullPath: '/api/public/app-release'
       preLoaderRoute: typeof ApiPublicAppReleaseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/credits-pricing': {
+      id: '/api/public/credits-pricing'
+      path: '/api/public/credits-pricing'
+      fullPath: '/api/public/credits-pricing'
+      preLoaderRoute: typeof ApiPublicCreditsPricingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/lava-offer': {
@@ -1336,6 +1376,7 @@ const AuthenticatedRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  CreditsPricingRoute: CreditsPricingRoute,
   FaqRoute: FaqRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   LoginRoute: LoginRoute,
@@ -1366,6 +1407,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiContentPosterRoute: ApiContentPosterRoute,
   ApiOverlaysThumbnailRoute: ApiOverlaysThumbnailRoute,
   ApiPublicAppReleaseRoute: ApiPublicAppReleaseRoute,
+  ApiPublicCreditsPricingRoute: ApiPublicCreditsPricingRoute,
   ApiPublicLavaOfferRoute: ApiPublicLavaOfferRoute,
   ApiPublicLavaWebhookRoute: ApiPublicLavaWebhookRoute,
   ApiPublicMaintenanceRoute: ApiPublicMaintenanceRoute,

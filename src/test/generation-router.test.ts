@@ -7,8 +7,12 @@ import {
   getMarkupMultiplier,
   getModelPricingTier,
 } from "@/lib/providers/provider-routes";
+import { buildPublicCreditsPricingCatalog } from "@/lib/credits-pricing-catalog";
 import {
+  CLIENT_PRICE_FLOOR_RATIO,
+  MAX_CLIENT_DISCOUNT,
   MAX_FALLBACK_COST_RATIO,
+  applyClientDiscountFloor,
   buildRoutingDecision,
   calculateClientCredits,
   calculateTotalClientCredits,
@@ -65,24 +69,27 @@ describe("MODEL_PRICING_TIER & markup rules (2.0x base / 2.5x top)", () => {
     expect(Object.keys(MODEL_PRICING_TIER)).toHaveLength(14);
   });
 
-  it("calculates client credits with 2.0x for base and 2.5x for top, rounding up", () => {
-    // Base: reAPI muse-video-2 $0.01/s * 100 * 2.0 = 2 кр/с
+  it("calculates client credits with 2.0x/2.5x markup and 80% floor (max 20% discount)", () => {
+    // Base: muse-video-2 baseline 6 кр/с -> 80% floor = round(4.8) = 5 кр/с (reAPI raw = 2 кр/с)
     const museReapi = resolveBestOffer("muse-video-2", { variant: "720p" }, ["kie", "reapi", "fal"])!;
     expect(museReapi.provider).toBe("reapi");
-    expect(calculateClientCredits(museReapi, undefined, 100)).toBe(2);
+    expect(calculateClientCredits(museReapi, undefined, 100)).toBe(5);
+    // Без базового пола (baseline = null) чистая закупка * 2.0 = 2 кр/с
+    expect(calculateClientCredits(museReapi, undefined, 100, null)).toBe(2);
 
-    // Top: reAPI nano-banana-pro 4K $0.03 * 100 * 2.5 = 7.5 -> ceil = 8 кр
+    // Top: nano-banana-pro 4K baseline 24 кр -> 80% floor = round(19.2) = 19 кр (reAPI raw = 7.5 -> 8 кр)
     const nbProReapi = resolveBestOffer("nano-banana-pro", { variant: "4K" }, ["kie", "reapi", "fal"])!;
     expect(nbProReapi.provider).toBe("reapi");
-    expect(calculateClientCredits(nbProReapi, undefined, 100)).toBe(8);
+    expect(calculateClientCredits(nbProReapi, undefined, 100)).toBe(19);
+    expect(calculateClientCredits(nbProReapi, undefined, 100, null)).toBe(8);
 
-    // Top: reAPI gpt-image-2 4K $0.01 * 100 * 2.5 = 2.5 -> ceil = 3 кр (whereas 1K is base 2.0x = 2 кр)
+    // Top: gpt-image-2 1K baseline 6 -> floor 5; 4K baseline 16 -> floor 13
     const gpt1k = resolveBestOffer("gpt-image-2", { variant: "1K" }, ["kie", "reapi"])!;
     const gpt4k = resolveBestOffer("gpt-image-2", { variant: "4K" }, ["kie", "reapi"])!;
-    expect(calculateClientCredits(gpt1k, undefined, 100)).toBe(2);
-    expect(calculateClientCredits(gpt4k, undefined, 100)).toBe(3);
+    expect(calculateClientCredits(gpt1k, undefined, 100)).toBe(5);
+    expect(calculateClientCredits(gpt4k, undefined, 100)).toBe(13);
 
-    // Top: reAPI seedance-2-5 720p $0.20 * 100 * 2.5 = 50 кр/с
+    // Top: reAPI seedance-2-5 720p baseline 63 -> floor round(50.4) = 50; raw $0.20 * 100 * 2.5 = 50 кр/с
     const sd25 = resolveBestOffer("seedance-2-5", { variant: "720p" }, ["kie", "reapi", "fal"])!;
     expect(sd25.provider).toBe("reapi");
     expect(calculateClientCredits(sd25, undefined, 100)).toBe(50);
@@ -91,9 +98,58 @@ describe("MODEL_PRICING_TIER & markup rules (2.0x base / 2.5x top)", () => {
     expect(generationUsdRubRate({ USD_TO_RUB: "95" })).toBe(95);
     expect(generationUsdRubRate({ AI_USD_RUB_RATE: "92.5" })).toBe(92.5);
     expect(generationUsdRubRate({})).toBe(100);
-    // $0.015 * 95 * 2.0 = 2.85 -> ceil = 3 кр
+    // baseline 4 -> floor round(3.2) = 3; $0.015 * 95 * 2.0 = 2.85 -> 3 кр
     const nbLite = resolveBestOffer("nano-banana-2-lite", { variant: "1K" }, ["kie", "reapi"])!;
     expect(calculateClientCredits(nbLite, "base", 95)).toBe(3);
+  });
+
+  it("enforces 20% max discount floor (80% of baseline) across drop, moderate discount and price increase", () => {
+    expect(MAX_CLIENT_DISCOUNT).toBe(0.2);
+    expect(CLIENT_PRICE_FLOOR_RATIO).toBe(0.8);
+
+    // Кейс 1: закупка упала на 90% (baseline 100, закупка * markup = 10) -> пол 80% от базовой = 80
+    expect(applyClientDiscountFloor(10, 100)).toBe(80);
+    const deepDropOffer: ProviderOffer = {
+      provider: "reapi",
+      modelId: "custom-model",
+      providerModelId: "custom-model",
+      variant: "720p",
+      unit: "second",
+      costUsd: 0.05, // 0.05 * 100 * 2.0 = 10 кр при базовой 100 кр (скидка 90%)
+      priority: 50,
+    };
+    expect(calculateClientCredits(deepDropOffer, "base", 100, 100)).toBe(80);
+
+    // Кейс 2: закупка даёт скидку 10% (baseline 100, закупка * markup = 90) -> отдаём 90%
+    expect(applyClientDiscountFloor(90, 100)).toBe(90);
+    const mildDropOffer: ProviderOffer = {
+      ...deepDropOffer,
+      costUsd: 0.45, // 0.45 * 100 * 2.0 = 90 кр при базовой 100 кр (скидка 10%)
+    };
+    expect(calculateClientCredits(mildDropOffer, "base", 100, 100)).toBe(90);
+
+    // Кейс 3: закупка выросла -> цена поднимается по 2.0x (base) и 2.5x (top)
+    expect(applyClientDiscountFloor(130, 100)).toBe(130);
+    const risingOffer: ProviderOffer = {
+      ...deepDropOffer,
+      costUsd: 0.65, // base 2.0x = 130 кр, top 2.5x = 163 кр
+    };
+    expect(calculateClientCredits(risingOffer, "base", 100, 100)).toBe(130);
+    expect(calculateClientCredits(risingOffer, "top", 100, 100)).toBe(163);
+  });
+
+  it("builds public daily credits pricing catalog without leaking provider names or forbidden words", () => {
+    const payload = buildPublicCreditsPricingCatalog({
+      activeProviders: ["kie", "fal", "reapi"],
+      fxRate: 100,
+      now: new Date("2026-12-28T09:00:00+03:00"),
+    });
+    expect(payload.asOfDateMsk).toBe("2026-12-28");
+    expect(payload.asOfLabel.ru).toBe("28 декабря 2026");
+    expect(payload.categories.map((c) => c.id)).toEqual(["video", "image", "avatar", "assistant"]);
+    const rawJson = JSON.stringify(payload);
+    expect(rawJson).not.toMatch(/\b(kie|fal|reapi|poyo|apimart|runware|higgsfield|zernio)\b/i);
+    expect(rawJson).not.toMatch(/тариф|Цех|Производство|Контент-завод/i);
   });
 
   it("picks cheapest active provider per model across Kie, reAPI, PoYo, fal", () => {
@@ -113,8 +169,8 @@ describe("MODEL_PRICING_TIER & markup rules (2.0x base / 2.5x top)", () => {
   it("computes total video/image/avatar credits via estimateRoutedCost", () => {
     const sd25 = contentModel("seedance-2-5");
     const settings = { ...defaultSettings(sd25), duration: 5, videoQuality: "720p" };
-    // reAPI $0.20/s * 5s * 100 * 2.5 = 250 кр
-    expect(estimateRoutedCost(sd25, settings, ["kie", "reapi", "fal"], 100)).toBe(250);
+    // baseline 63 * 5 = 315 -> 80% floor = round(252) = 252 кр (reAPI raw = 250 кр)
+    expect(estimateRoutedCost(sd25, settings, ["kie", "reapi", "fal"], 100)).toBe(252);
     // Legacy estimateCost remains unchanged (63 * 5 = 315)
     expect(estimateCost(sd25, settings)).toBe(315);
 

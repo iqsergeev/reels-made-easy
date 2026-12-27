@@ -22,6 +22,14 @@ import type {
  */
 export const MAX_FALLBACK_COST_RATIO = 1.3;
 
+/**
+ * Максимальная скидка для клиента от базовой (100%) цены модели - 20%.
+ * Клиентская цена не может быть ниже 80% от базовой: дополнительная экономия
+ * от дешёвой закупки остаётся в маржу платформы.
+ */
+export const MAX_CLIENT_DISCOUNT = 0.2;
+export const CLIENT_PRICE_FLOOR_RATIO = 1 - MAX_CLIENT_DISCOUNT; // 0.8
+
 export type OfferResolveOptions = {
   /** Разрешение/вариант ("1K", "2K", "4K", "480p", "720p", "1080p"). */
   variant?: string;
@@ -47,6 +55,27 @@ export function ceilCredits(value: number): number {
   return Math.max(1, Math.ceil(value - 1e-9));
 }
 
+/**
+ * Применяет правило пола скидки:
+ * clientPrice = max(round(baselinePrice * 0.80), round(lowestProcurementCost * markup)).
+ *
+ * - Если закупка упала на 90%, клиент платит 80% от базовой цены (макс. скидка 20%).
+ * - Если закупка даёт скидку 10%, клиент получает 90% от базовой цены.
+ * - Если закупка выросла, клиентская цена поднимается по формуле 2.0x / 2.5x.
+ */
+export function applyClientDiscountFloor(
+  rawProcurementCredits: number,
+  baselineCredits?: number | null,
+  floorRatio: number = CLIENT_PRICE_FLOOR_RATIO,
+): number {
+  const procurementPrice = Math.max(1, Math.round(rawProcurementCredits));
+  if (baselineCredits == null || !Number.isFinite(baselineCredits) || baselineCredits <= 0) {
+    return procurementPrice;
+  }
+  const floorPrice = Math.max(1, Math.round(baselineCredits * floorRatio));
+  return Math.max(floorPrice, procurementPrice);
+}
+
 function normalizeVariant(modelId: string, variant?: string): string {
   const v = (variant ?? "").trim();
   if (v) return v;
@@ -60,6 +89,35 @@ function normalizeVariant(modelId: string, variant?: string): string {
     return "1K";
   }
   return "720p";
+}
+
+/**
+ * Возвращает базовое (100% legacy) предложение для модели и варианта.
+ */
+export function resolveBaselineOffer(
+  modelId: string,
+  variant?: string,
+  offers: readonly ProviderOffer[] = PROVIDER_OFFERS,
+): ProviderOffer | null {
+  const v = normalizeVariant(modelId, variant);
+  return (
+    offers.find((o) => o.provider === "kie" && o.modelId === modelId && o.variant === v) ??
+    offers.find((o) => o.provider === "kie" && o.modelId === modelId) ??
+    null
+  );
+}
+
+/**
+ * Базовая (100%) цена за 1 единицу в кредитах xReels (legacy 2.0x при базовом курсе 100).
+ */
+export function resolveBaselineUnitCredits(
+  modelId: string,
+  variant?: string,
+  offers: readonly ProviderOffer[] = PROVIDER_OFFERS,
+): number | null {
+  const base = resolveBaselineOffer(modelId, variant, offers);
+  if (!base) return null;
+  return (base.costUsd * DEFAULT_USD_RUB_RATE * 2.0) / RUB_PER_CREDIT;
 }
 
 /**
@@ -103,22 +161,26 @@ export function resolveBestOffer(
 }
 
 /**
- * Клиентская цена за 1 единицу (1 картинку или 1 секунду) в кредитах xReels,
- * округлённая вверх до целого кредита.
+ * Клиентская цена за 1 единицу (1 картинку или 1 секунду) в кредитах xReels
+ * с учётом наценки (2.0x / 2.5x) и пола скидки (не ниже 80% от базовой цены модели).
  */
 export function calculateClientCredits(
   offer: ProviderOffer,
   tier: PricingTier = getModelPricingTier(offer.modelId, offer.variant),
   fxRate: number = generationUsdRubRate(),
+  baselineUnitCredits?: number | null,
 ): number {
   const markup = getMarkupMultiplier(tier);
-  const rub = offer.costUsd * fxRate * markup;
-  return ceilCredits(rub / RUB_PER_CREDIT);
+  const raw = (offer.costUsd * fxRate * markup) / RUB_PER_CREDIT;
+  const baseline =
+    baselineUnitCredits !== undefined
+      ? baselineUnitCredits
+      : resolveBaselineUnitCredits(offer.modelId, offer.variant);
+  return applyClientDiscountFloor(raw, baseline);
 }
 
 /**
- * Дробная клиентская ставка за 1 единицу (до округления вверх) - нужна для точного расчёта
- * многосекундного видео (округляем итог вверх один раз, как в content-models.ts).
+ * Дробная клиентская ставка за 1 единицу (до округления и пола) - нужна для точных промежуточных расчётов.
  */
 export function calculateExactUnitCredits(
   costUsd: number,
@@ -140,47 +202,55 @@ export type GenerationBillingInput = {
   speechSeconds?: number;
 };
 
+function computeOfferTotalUsd(offer: ProviderOffer, billing: GenerationBillingInput): number {
+  if (offer.modelId === "kling-avatar") {
+    const seconds = billing.speechSeconds && billing.speechSeconds > 0 ? billing.speechSeconds : 30;
+    return offer.costUsd * seconds;
+  }
+  const duration = Math.max(1, billing.duration ?? 5);
+  const inputSec = billing.inputVideoSeconds && billing.inputVideoSeconds > 0 ? billing.inputVideoSeconds : 0;
+  if (inputSec > 0) {
+    if (offer.modelId === "happywan-prime") {
+      const inUsd = offer.inputVideoCostUsd ?? offer.costUsd * 0.6;
+      return offer.costUsd * duration + inUsd * inputSec;
+    }
+    if (offer.modelId === "happywan") {
+      return offer.costUsd * (duration + inputSec);
+    }
+    if (offer.withVideoCostUsd !== undefined) {
+      return offer.withVideoCostUsd * (duration + inputSec);
+    }
+  }
+  return offer.costUsd * duration;
+}
+
 /**
- * Полная клиентская цена генерации в кредитах xReels для выбранного предложения.
+ * Полная клиентская цена генерации в кредитах xReels для выбранного предложения
+ * с учётом наценки (2.0x / 2.5x) и правила пола скидки (макс. скидка 20% от базовой цены).
  */
 export function calculateTotalClientCredits(
   offer: ProviderOffer,
   billing: GenerationBillingInput = {},
   tier: PricingTier = getModelPricingTier(offer.modelId, offer.variant),
   fxRate: number = generationUsdRubRate(),
+  baselineTotalCredits?: number | null,
 ): number {
   const markup = getMarkupMultiplier(tier);
   if (offer.unit === "image") {
-    const unit = ceilCredits((offer.costUsd * fxRate * markup) / RUB_PER_CREDIT);
+    const unit = calculateClientCredits(offer, tier, fxRate, baselineTotalCredits);
     const count = Math.max(1, Math.floor(billing.count ?? 1));
     return unit * count;
   }
 
-  // Аватар
-  if (offer.modelId === "kling-avatar") {
-    const seconds = billing.speechSeconds && billing.speechSeconds > 0 ? billing.speechSeconds : 30;
-    return ceilCredits((offer.costUsd * seconds * fxRate * markup) / RUB_PER_CREDIT);
+  const rawTotal = (computeOfferTotalUsd(offer, billing) * fxRate * markup) / RUB_PER_CREDIT;
+  let baseline = baselineTotalCredits;
+  if (baseline === undefined) {
+    const baseOffer = resolveBaselineOffer(offer.modelId, offer.variant);
+    baseline = baseOffer
+      ? (computeOfferTotalUsd(baseOffer, billing) * DEFAULT_USD_RUB_RATE * 2.0) / RUB_PER_CREDIT
+      : null;
   }
-
-  // Видео
-  const duration = Math.max(1, billing.duration ?? 5);
-  const inputSec = billing.inputVideoSeconds && billing.inputVideoSeconds > 0 ? billing.inputVideoSeconds : 0;
-  if (inputSec > 0) {
-    if (offer.modelId === "happywan-prime") {
-      const inUsd = offer.inputVideoCostUsd ?? offer.costUsd * 0.6;
-      const totalUsd = offer.costUsd * duration + inUsd * inputSec;
-      return ceilCredits((totalUsd * fxRate * markup) / RUB_PER_CREDIT);
-    }
-    if (offer.modelId === "happywan") {
-      const totalUsd = offer.costUsd * (duration + inputSec);
-      return ceilCredits((totalUsd * fxRate * markup) / RUB_PER_CREDIT);
-    }
-    if (offer.withVideoCostUsd !== undefined) {
-      const totalUsd = offer.withVideoCostUsd * (duration + inputSec);
-      return ceilCredits((totalUsd * fxRate * markup) / RUB_PER_CREDIT);
-    }
-  }
-  return ceilCredits((offer.costUsd * duration * fxRate * markup) / RUB_PER_CREDIT);
+  return applyClientDiscountFloor(rawTotal, baseline);
 }
 
 /**
@@ -200,13 +270,14 @@ export function buildRoutingDecision(
 
   const tier = getModelPricingTier(modelId, bestOffer.variant);
   const markupMultiplier = getMarkupMultiplier(tier);
+  const baseline = resolveBaselineUnitCredits(modelId, bestOffer.variant, options.offers);
 
   const candidates: RoutingCandidate[] = offers.map((offer) => {
     const ratioToBest = bestOffer.costUsd > 0 ? offer.costUsd / bestOffer.costUsd : 1;
     const withinFallbackCap = ratioToBest <= maxFallbackCostRatio + 1e-9;
     return {
       offer,
-      clientCreditsPerUnit: calculateClientCredits(offer, tier, fxRate),
+      clientCreditsPerUnit: calculateClientCredits(offer, tier, fxRate, baseline),
       ratioToBest: Math.round(ratioToBest * 1000) / 1000,
       withinFallbackCap,
     };
@@ -238,7 +309,7 @@ export type PricingComparisonRow = {
   bestProvider: ProviderId;
   /** Минимальная закупка в USD. */
   bestCostUsd: number;
-  /** Новая расчётная цена за 1 единицу в кредитах xReels (с учётом 2.0x / 2.5x). */
+  /** Новая расчётная цена за 1 единицу в кредитах xReels (с учётом 2.0x / 2.5x и пола 80%). */
   newCreditsPerUnit: number;
   /** Изменение в кредитах (отрицательное = дешевле для клиента). */
   deltaCredits: number;
@@ -248,7 +319,7 @@ export type PricingComparisonRow = {
 
 /**
  * Сравнивает текущую (legacy Kie 2.0x) цену всех 14 моделей с новой динамической ценой
- * (2.0x base / 2.5x top от минимума среди activeProviders).
+ * (2.0x base / 2.5x top от минимума среди activeProviders с полом 80% от базовой цены).
  */
 export function comparePricingWithLegacy(
   activeProviders: readonly ProviderId[],
@@ -263,10 +334,10 @@ export function comparePricingWithLegacy(
     if (!best) continue;
     const tier = getModelPricingTier(kie.modelId, kie.variant);
     const markupMultiplier = getMarkupMultiplier(tier);
-    // Legacy: 1 кредит Kie = $0.005, 1 кредит xReels = 1 ₽ при курсе 100 -> ровно 2.0x от Kie
-    const legacyExact = (kie.costUsd * 100 * 2.0) / RUB_PER_CREDIT;
+    // Legacy: 1 кредит = 1 ₽ при курсе 100 -> ровно 2.0x от базовой закупки
+    const legacyExact = (kie.costUsd * DEFAULT_USD_RUB_RATE * 2.0) / RUB_PER_CREDIT;
     const legacyCreditsPerUnit = Math.round(legacyExact * 100) / 100;
-    const newCreditsPerUnit = calculateClientCredits(best, tier, fxRate);
+    const newCreditsPerUnit = calculateClientCredits(best, tier, fxRate, legacyExact);
     const deltaCredits = Math.round((newCreditsPerUnit - legacyCreditsPerUnit) * 100) / 100;
     const deltaPct =
       legacyCreditsPerUnit > 0
