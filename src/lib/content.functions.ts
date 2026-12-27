@@ -137,10 +137,10 @@ export const listGeneratedContent = createServerFn({ method: "GET" })
     return {
       ok: true as const,
       items: rows.map((r) => {
-        const isVideoRow = r.kind === "video" || r.kind === "avatar";
+        const hasPosterRow = r.kind === "video" || r.kind === "avatar" || r.kind === "image";
         const poster =
           posters.get(r.id) ??
-          (r.status === "ready" && r.file_path && isVideoRow
+          (r.status === "ready" && r.file_path && hasPosterRow
             ? signContentPosterUrl({ kind: "gen", id: r.id, userId: context.userId })
             : null);
         return toItem(

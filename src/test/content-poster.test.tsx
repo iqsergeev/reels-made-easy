@@ -8,6 +8,7 @@ import { promisify } from "node:util";
 import {
   extractPosterJpegFromBuffer,
   handleContentPoster,
+  isImagePosterExt,
   isValidJpegBytes,
   posterStoragePath,
   signContentPosterUrl,
@@ -174,6 +175,31 @@ describe("content-poster.server (HMAC + endpoint + caching)", () => {
       const mp4 = new Uint8Array(await readFile(mp4Path));
       const jpeg = await extractPosterJpegFromBuffer(mp4, "mp4");
       expect(isValidJpegBytes(jpeg)).toBe(true);
+    } finally {
+      await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+    }
+  });
+
+  it("resizes a 4K image buffer into a lightweight JPEG preview via ffmpeg", async () => {
+    expect(isImagePosterExt("jpg")).toBe(true);
+    expect(isImagePosterExt(".PNG")).toBe(true);
+    expect(isImagePosterExt("webp")).toBe(true);
+    expect(isImagePosterExt("mp4")).toBe(false);
+    expect(isImagePosterExt("mov")).toBe(false);
+
+    const dir = await mkdtemp(join(tmpdir(), "xreels-img-thumb-test-"));
+    try {
+      const pngPath = join(dir, "sample-4k.png");
+      await execFileAsync(
+        "ffmpeg",
+        ["-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=2160x3840:duration=1", "-vframes", "1", pngPath],
+        { timeout: 15_000 },
+      );
+      const raw = new Uint8Array(await readFile(pngPath));
+      const thumb = await extractPosterJpegFromBuffer(raw, "png");
+      expect(isValidJpegBytes(thumb)).toBe(true);
+      expect(thumb!.byteLength).toBeLessThan(raw.byteLength);
+      expect(thumb!.byteLength).toBeLessThan(200_000);
     } finally {
       await rm(dir, { recursive: true, force: true }).catch(() => undefined);
     }

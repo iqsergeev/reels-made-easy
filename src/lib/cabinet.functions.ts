@@ -217,15 +217,30 @@ export async function loadProfileParts(
   return out as unknown as ProfileParts;
 }
 
-type BatchRow = { id: string; status: string; created_at: string; source_count: number; lang?: string | null; kind?: string | null };
+type BatchRow = {
+  id: string;
+  status: string;
+  created_at: string;
+  source_count: number;
+  lang?: string | null;
+  kind?: string | null;
+  reel_style?: string | null;
+  skipped_sources?: unknown;
+};
 
-/** Последние партии человека (BATCH_WINDOW). До миграции 0042 колонки kind нет - читаем без неё. */
-async function loadCabinetBatches(
+async function queryCabinetBatches(
   db: Pick<SupabaseClient, "from">,
   userId: string,
-): Promise<{ data: BatchRow[] | null; error: { code?: string; message?: string } | null }> {
-  // Зависшую в «монтаже» партию (воркер упал) помечаем сбоем до чтения: «Цех» не покажет её вечно (1.391).
-  await import("./stale-batches.server").then((m) => m.failStaleBatches(userId));
+): Promise<{ data: BatchRow[] | null; error: { code?: string; message?: string } | null; hasDetails: boolean }> {
+  const full = await db
+    .from("reel_batches")
+    .select("id, status, created_at, source_count, lang, kind, reel_style, skipped_sources")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(BATCH_WINDOW);
+  if (!full.error || !isMissingColumn(full.error)) {
+    return { data: (full.data ?? null) as BatchRow[] | null, error: full.error, hasDetails: !full.error };
+  }
   const withKind = await db
     .from("reel_batches")
     .select("id, status, created_at, source_count, lang, kind")
@@ -233,7 +248,7 @@ async function loadCabinetBatches(
     .order("created_at", { ascending: false })
     .limit(BATCH_WINDOW);
   if (!withKind.error || !isMissingColumn(withKind.error)) {
-    return { data: (withKind.data ?? null) as BatchRow[] | null, error: withKind.error };
+    return { data: (withKind.data ?? null) as BatchRow[] | null, error: withKind.error, hasDetails: false };
   }
   const plain = await db
     .from("reel_batches")
@@ -241,7 +256,24 @@ async function loadCabinetBatches(
     .eq("user_id", userId)
     .order("created_at", { ascending: false })
     .limit(BATCH_WINDOW);
-  return { data: (plain.data ?? null) as BatchRow[] | null, error: plain.error };
+  return { data: (plain.data ?? null) as BatchRow[] | null, error: plain.error, hasDetails: false };
+}
+
+/** Последние партии человека (BATCH_WINDOW). Зависшие в «монтаже» закрываем только если такие партии есть. */
+async function loadCabinetBatches(
+  db: Pick<SupabaseClient, "from">,
+  userId: string,
+): Promise<{ data: BatchRow[] | null; error: { code?: string; message?: string } | null; hasDetails: boolean }> {
+  const first = await queryCabinetBatches(db, userId);
+  if (first.error || !first.data?.some((b) => b.status === "processing")) {
+    return first;
+  }
+  // Зависшую в «монтаже» партию (воркер упал) помечаем сбоем: «Цех» не покажет её вечно (1.391).
+  const failed = await import("./stale-batches.server").then((m) => m.failStaleBatches(userId));
+  if (failed > 0) {
+    return queryCabinetBatches(db, userId);
+  }
+  return first;
 }
 
 /**
@@ -371,6 +403,12 @@ export async function cabinetStateFor(context: UserScope) {
     const stylesPromise = (async () => {
       const styleByBatch = new Map<string, ReelStyle>();
       if (!batches?.length) return styleByBatch;
+      if (batchesResult.hasDetails) {
+        for (const row of batches) {
+          if (parseReelStyle(row.reel_style) === "scenario") styleByBatch.set(row.id, "scenario");
+        }
+        return styleByBatch;
+      }
       const { data: styleRows, error: styleError } = await db
         .from("reel_batches")
         .select("id, reel_style")
@@ -396,6 +434,7 @@ export async function cabinetStateFor(context: UserScope) {
     // Пропущенные битые видео в последней готовой сборке (0022). До миграции колонки нет - 0.
     const skippedPromise = (async () => {
       if (!ready) return 0;
+      if (batchesResult.hasDetails) return parseSkippedSources(ready.skipped_sources);
       const { data: skippedRow, error: skippedError } = await db
         .from("reel_batches")
         .select("skipped_sources")
@@ -913,6 +952,7 @@ export async function workshopStateFor(context: UserScope) {
       })(),
       (async () => {
         if (!ready) return 0;
+        if (batchesResult.hasDetails) return parseSkippedSources(ready.skipped_sources);
         const { data, error } = await db.from("reel_batches").select("skipped_sources").eq("id", ready.id).maybeSingle();
         if (error && !isMissingColumn(error)) console.error("workshop skipped sources failed", error);
         return parseSkippedSources(error ? null : data?.skipped_sources);

@@ -24,6 +24,13 @@ const NO_STORE_CACHE = "private, no-store";
 
 export type PosterKind = "gen" | "reel";
 
+const IMAGE_EXTS = new Set(["jpg", "jpeg", "png", "webp", "avif", "heic", "heif", "gif", "bmp", "tif", "tiff"]);
+
+/** Проверяет, что расширение файла относится к статичному изображению (не видео). */
+export function isImagePosterExt(ext: string): boolean {
+  return IMAGE_EXTS.has(ext.trim().replace(/^\./, "").toLowerCase());
+}
+
 /** Детерминированный путь кешированного JPEG-постера в бакете generated-content. */
 export function posterStoragePath(userId: string, id: string): string {
   return `${userId}/posters/${id}.jpg`;
@@ -82,7 +89,13 @@ export function isValidJpegBytes(bytes: Uint8Array | null | undefined): bytes is
   return Boolean(bytes && bytes.length >= 200 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff);
 }
 
-async function runFfmpegFrame(input: string, outputPath: string, seekSec: number | null, timeoutMs: number): Promise<Uint8Array | null> {
+async function runFfmpegFrame(
+  input: string,
+  outputPath: string,
+  seekSec: number | null,
+  timeoutMs: number,
+  quality = 3,
+): Promise<Uint8Array | null> {
   const args = ["-y", "-loglevel", "error"];
   if (seekSec !== null) args.push("-ss", String(seekSec));
   args.push(
@@ -91,7 +104,7 @@ async function runFfmpegFrame(input: string, outputPath: string, seekSec: number
     "-vframes",
     "1",
     "-q:v",
-    "3",
+    String(quality),
     "-vf",
     "scale='min(720,iw)':-2",
     outputPath,
@@ -106,37 +119,46 @@ async function runFfmpegFrame(input: string, outputPath: string, seekSec: number
   }
 }
 
-/** Извлекает JPEG первого кадра из буфера видео через ffmpeg (с фолбэком на кадр 0). */
-export async function extractPosterJpegFromBuffer(videoBytes: Uint8Array, ext = "mp4"): Promise<Uint8Array | null> {
-  if (!videoBytes.length) return null;
+/** Извлекает лёгкий JPEG-постер из буфера видео (кадр 0.1 с -> 0) или уменьшенное превью для фото (до 720px). */
+export async function extractPosterJpegFromBuffer(mediaBytes: Uint8Array, ext = "mp4"): Promise<Uint8Array | null> {
+  if (!mediaBytes.length) return null;
   const dir = await mkdtemp(join(tmpdir(), "xreels-poster-"));
   try {
     const safeExt = ext.replace(/[^a-z0-9]/gi, "").toLowerCase() || "mp4";
     const inputPath = join(dir, `input.${safeExt}`);
     const outputPath = join(dir, "poster.jpg");
-    await fsWriteFile(inputPath, videoBytes);
-    const atPointOne = await runFfmpegFrame(inputPath, outputPath, 0.1, 15_000);
+    await fsWriteFile(inputPath, mediaBytes);
+    if (isImagePosterExt(safeExt)) {
+      return await runFfmpegFrame(inputPath, outputPath, null, 15_000, 4);
+    }
+    const atPointOne = await runFfmpegFrame(inputPath, outputPath, 0.1, 15_000, 3);
     if (atPointOne) return atPointOne;
-    return await runFfmpegFrame(inputPath, outputPath, null, 15_000);
+    return await runFfmpegFrame(inputPath, outputPath, null, 15_000, 3);
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => undefined);
   }
 }
 
-/** Извлекает JPEG первого кадра по подписанной URL видео: сначала напрямую через ffmpeg, при сбое - через скачивание. */
-export async function extractPosterJpegFromUrl(signedVideoUrl: string, ext = "mp4"): Promise<Uint8Array | null> {
+/** Извлекает лёгкий JPEG-постер по подписанной URL видео или фото: сначала напрямую через ffmpeg, при сбое - через скачивание. */
+export async function extractPosterJpegFromUrl(signedMediaUrl: string, ext = "mp4"): Promise<Uint8Array | null> {
+  const isImage = isImagePosterExt(ext);
   const dir = await mkdtemp(join(tmpdir(), "xreels-poster-url-"));
   try {
     const outputPath = join(dir, "poster.jpg");
-    const direct = await runFfmpegFrame(signedVideoUrl, outputPath, 0.1, 15_000);
-    if (direct) return direct;
-    const directZero = await runFfmpegFrame(signedVideoUrl, outputPath, null, 15_000);
-    if (directZero) return directZero;
+    if (isImage) {
+      const directImg = await runFfmpegFrame(signedMediaUrl, outputPath, null, 15_000, 4);
+      if (directImg) return directImg;
+    } else {
+      const direct = await runFfmpegFrame(signedMediaUrl, outputPath, 0.1, 15_000, 3);
+      if (direct) return direct;
+      const directZero = await runFfmpegFrame(signedMediaUrl, outputPath, null, 15_000, 3);
+      if (directZero) return directZero;
+    }
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => undefined);
   }
   try {
-    const res = await fetch(signedVideoUrl, { signal: AbortSignal.timeout(30_000) });
+    const res = await fetch(signedMediaUrl, { signal: AbortSignal.timeout(30_000) });
     if (!res.ok) return null;
     const buf = new Uint8Array(await res.arrayBuffer());
     return await extractPosterJpegFromBuffer(buf, ext);
@@ -213,7 +235,7 @@ async function createRealDeps(): Promise<ContentPosterDeps> {
         .maybeSingle();
       if (error || !data) return null;
       const row = data as { kind: string; model: string; file_path: string | null };
-      if (!row.file_path || (row.kind !== "video" && row.kind !== "avatar")) return null;
+      if (!row.file_path || (row.kind !== "video" && row.kind !== "avatar" && row.kind !== "image")) return null;
       const bucket = row.model === YAPPING_RECORDING_MODEL ? YAPPING_RECORDING_BUCKET : GENERATED_BUCKET;
       return { bucket, filePath: row.file_path };
     },
