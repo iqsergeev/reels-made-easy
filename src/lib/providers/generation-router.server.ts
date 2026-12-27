@@ -10,9 +10,12 @@
  *  4. Поллинг задачи идёт через адаптер того провайдера, который создал задачу.
  */
 import { contentModel, effectiveImageSize, videoQualities } from "../content-models";
+import { apimartAdapter } from "./adapters/apimart.adapter";
 import { falAdapter } from "./adapters/fal.adapter";
 import { kieAdapter } from "./adapters/kie.adapter";
+import { poyoAdapter } from "./adapters/poyo.adapter";
 import { reapiAdapter } from "./adapters/reapi.adapter";
+import { runwareAdapter } from "./adapters/runware.adapter";
 import {
   MAX_FALLBACK_COST_RATIO,
   buildRoutingDecision,
@@ -37,6 +40,9 @@ export const DEFAULT_ADAPTERS: Readonly<Partial<Record<ProviderId, ProviderAdapt
   kie: kieAdapter,
   fal: falAdapter,
   reapi: reapiAdapter,
+  poyo: poyoAdapter,
+  apimart: apimartAdapter,
+  runware: runwareAdapter,
 };
 
 export function isProviderDisabled(

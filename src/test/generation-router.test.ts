@@ -22,6 +22,7 @@ import {
   isAnyGenerationProviderConfigured,
   resolveProviderForTask,
   routeAndCreateTask,
+  DEFAULT_ADAPTERS,
 } from "@/lib/providers/generation-router.server";
 import {
   extractFalBaseAppPath,
@@ -30,6 +31,9 @@ import {
   parseFalStoredTaskId,
 } from "@/lib/providers/adapters/fal.adapter";
 import { reapiAdapter } from "@/lib/providers/adapters/reapi.adapter";
+import { poyoAdapter } from "@/lib/providers/adapters/poyo.adapter";
+import { apimartAdapter } from "@/lib/providers/adapters/apimart.adapter";
+import { runwareAdapter } from "@/lib/providers/adapters/runware.adapter";
 import type { ProviderAdapter, ProviderOffer } from "@/lib/providers/types";
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -491,5 +495,207 @@ describe("fal.ai & reAPI adapter HTTP contracts", () => {
       if (prevKey === undefined) delete process.env["REAPI_API_KEY"];
       else process.env["REAPI_API_KEY"] = prevKey;
     }
+  });
+});
+
+
+describe("PoYo, APIMart and Runware adapters", () => {
+  function withEnv<T>(name: string, value: string, fn: () => Promise<T>): Promise<T> {
+    const prev = process.env[name];
+    process.env[name] = value;
+    return fn().finally(() => {
+      if (prev === undefined) delete process.env[name];
+      else process.env[name] = prev;
+    });
+  }
+
+  it("registers poyo, apimart and runware in the router only when their keys are set", () => {
+    expect(getActiveProviders({ KIE_API_KEY: "k" })).toEqual(["kie"]);
+    expect(
+      getActiveProviders({ KIE_API_KEY: "k", POYO_API_KEY: "p", APIMART_API_KEY: "a", RUNWARE_API_KEY: "r" }),
+    ).toEqual(["kie", "poyo", "apimart", "runware"]);
+    expect(
+      getActiveProviders({
+        KIE_API_KEY: "k",
+        POYO_API_KEY: "p",
+        APIMART_API_KEY: "a",
+        RUNWARE_API_KEY: "r",
+        DISABLED_PROVIDERS: "poyo",
+        PROVIDER_RUNWARE_DISABLED: "1",
+      }),
+    ).toEqual(["kie", "apimart"]);
+  });
+
+  it("poyoAdapter submits to /api/generate/submit, polls status and reads /api/user/balance", async () => {
+    await withEnv("POYO_API_KEY", "poyo-test", async () => {
+      const calls: { url: string; method: string; body: unknown }[] = [];
+      const mockFetch = vi.fn(async (url: string, init?: RequestInit) => {
+        const headers = (init?.headers ?? {}) as Record<string, string>;
+        expect(headers["Authorization"]).toBe("Bearer poyo-test");
+        calls.push({ url, method: init?.method ?? "GET", body: init?.body ? JSON.parse(String(init.body)) : null });
+        if (url.endsWith("/api/generate/submit")) {
+          return jsonResponse({ code: 200, data: { task_id: "task-unified-1", status: "not_started" } });
+        }
+        if (url.endsWith("/api/generate/status/task-unified-1")) {
+          return jsonResponse({
+            code: 200,
+            data: { task_id: "task-unified-1", status: "finished", files: [{ file_url: "https://storage.poyo.ai/v.mp4", file_type: "video" }] },
+          });
+        }
+        if (url.endsWith("/api/user/balance")) {
+          return jsonResponse({ code: 200, data: { credits_amount: 17276 } });
+        }
+        return jsonResponse({ code: 404 }, 404);
+      });
+
+      const offer = PROVIDER_OFFERS.find((o) => o.provider === "poyo" && o.modelId === "happywan" && o.variant === "720p")!;
+      const created = await poyoAdapter.createTask(
+        { model: "happywan", prompt: "fox", aspect: "9:16", params: { duration: 5, quality: "720p", sound: true }, refs: {} },
+        offer,
+        mockFetch,
+      );
+      expect(created).toEqual({ ok: true, provider: "poyo", taskId: "task-unified-1", storedTaskId: "poyo:task-unified-1" });
+      expect(calls[0]?.body).toMatchObject({ model: "happywan", input: { resolution: "720p", aspect_ratio: "9:16", duration: 5 } });
+
+      const polled = await getRoutedTask("poyo:task-unified-1", { _provider: "poyo" }, { fetchImpl: mockFetch });
+      expect(polled).toEqual({ state: "success", urls: ["https://storage.poyo.ai/v.mp4"] });
+
+      const bal = await poyoAdapter.getBalance!(mockFetch);
+      expect(bal).toMatchObject({ available: true, rawCredits: 17276 });
+    });
+  });
+
+  it("poyoAdapter maps 401/402/429 to auth/no_credits/busy and marks them retryable", async () => {
+    await withEnv("POYO_API_KEY", "poyo-test", async () => {
+      const offer = PROVIDER_OFFERS.find((o) => o.provider === "poyo" && o.modelId === "happywan" && o.variant === "720p")!;
+      const req = { model: "happywan", prompt: "fox", aspect: "9:16", params: {}, refs: {} };
+      for (const [status, error] of [[401, "auth"], [402, "no_credits"], [429, "busy"]] as const) {
+        const res = await poyoAdapter.createTask(req, offer, async () =>
+          jsonResponse({ code: status, error: { message: "x" } }, status),
+        );
+        expect(res).toMatchObject({ ok: false, provider: "poyo", error, retryable: true });
+      }
+    });
+  });
+
+  it("apimartAdapter submits video, reads data[0].task_id, polls /v1/tasks and reads /v1/user/balance", async () => {
+    await withEnv("APIMART_API_KEY", "apimart-test", async () => {
+      const calls: { url: string; body: unknown }[] = [];
+      const mockFetch = vi.fn(async (url: string, init?: RequestInit) => {
+        const headers = (init?.headers ?? {}) as Record<string, string>;
+        expect(headers["Authorization"]).toBe("Bearer apimart-test");
+        calls.push({ url, body: init?.body ? JSON.parse(String(init.body)) : null });
+        if (url.endsWith("/v1/videos/generations")) {
+          return jsonResponse({ code: 200, data: [{ status: "submitted", task_id: "task_am_1" }] });
+        }
+        if (url.includes("/v1/tasks/task_am_1")) {
+          return jsonResponse({
+            code: 200,
+            data: { id: "task_am_1", status: "completed", result: { videos: [{ url: ["https://upload.apimart.ai/v.mp4"] }] } },
+          });
+        }
+        if (url.endsWith("/v1/user/balance")) {
+          return jsonResponse({ success: true, remain_balance: 12.5, used_balance: 1 });
+        }
+        return jsonResponse({}, 404);
+      });
+
+      const offer = PROVIDER_OFFERS.find((o) => o.provider === "apimart" && o.modelId === "happywan" && o.variant === "720p")!;
+      const created = await apimartAdapter.createTask(
+        { model: "happywan", prompt: "kitten", aspect: "16:9", params: { duration: 5, quality: "720p" }, refs: {} },
+        offer,
+        mockFetch,
+      );
+      expect(created).toEqual({ ok: true, provider: "apimart", taskId: "task_am_1", storedTaskId: "apimart:task_am_1" });
+      expect(calls[0]?.url).toBe("https://api.apimart.ai/v1/videos/generations");
+      expect(calls[0]?.body).toMatchObject({ model: "happywan", resolution: "720P", aspect_ratio: "16:9", duration: 5 });
+
+      const polled = await getRoutedTask("task_am_1", { _provider: "apimart", _provider_task_id: "task_am_1" }, { fetchImpl: mockFetch });
+      expect(polled).toEqual({ state: "success", urls: ["https://upload.apimart.ai/v.mp4"] });
+
+      const bal = await apimartAdapter.getBalance!(mockFetch);
+      expect(bal).toMatchObject({ available: true, balanceUsd: 12.5 });
+    });
+  });
+
+  it("runwareAdapter posts async task array with Bearer auth, polls getResponse and reads account balance", async () => {
+    await withEnv("RUNWARE_API_KEY", "runware-test", async () => {
+      const bodies: Record<string, unknown>[][] = [];
+      const mockFetch = vi.fn(async (url: string, init?: RequestInit) => {
+        expect(url).toBe("https://api.runware.ai/v1");
+        const headers = (init?.headers ?? {}) as Record<string, string>;
+        expect(headers["Authorization"]).toBe("Bearer runware-test");
+        const body = JSON.parse(String(init?.body)) as Record<string, unknown>[];
+        bodies.push(body);
+        const task = body[0]!;
+        if (task["taskType"] === "imageInference") {
+          return jsonResponse({ data: [{ taskType: "imageInference", taskUUID: task["taskUUID"] }] });
+        }
+        if (task["taskType"] === "getResponse") {
+          return jsonResponse({ data: [{ taskType: "imageInference", taskUUID: task["taskUUID"], status: "success", imageURL: "https://im.runware.ai/i.jpg" }] });
+        }
+        if (task["taskType"] === "accountManagement") {
+          return jsonResponse({ data: [{ taskType: "accountManagement", operation: "getDetails", balance: 0 }] });
+        }
+        return jsonResponse({}, 400);
+      });
+
+      const offer = PROVIDER_OFFERS.find((o) => o.provider === "runware" && o.modelId === "nano-banana-2" && o.variant === "1K")!;
+      const created = await runwareAdapter.createTask(
+        { model: "nano-banana-2", prompt: "cat", aspect: "4:5", params: { size: "1K" }, refs: {} },
+        offer,
+        mockFetch,
+      );
+      expect(created.ok).toBe(true);
+      if (!created.ok) return;
+      expect(created.storedTaskId).toBe(`runware:${created.taskId}`);
+      expect(bodies[0]?.[0]).toMatchObject({ taskType: "imageInference", deliveryMethod: "async", model: offer.providerModelId });
+
+      const polled = await getRoutedTask(created.storedTaskId, {}, { fetchImpl: mockFetch });
+      expect(polled).toEqual({ state: "success", urls: ["https://im.runware.ai/i.jpg"] });
+
+      const bal = await runwareAdapter.getBalance!(mockFetch);
+      expect(bal).toMatchObject({ available: true, balanceUsd: 0 });
+    });
+  });
+
+  it("falls back from poyo to kie within the 1.3x cap using default adapters registry", async () => {
+    const prev = { poyo: process.env["POYO_API_KEY"], kie: process.env["KIE_API_KEY"] };
+    process.env["POYO_API_KEY"] = "p";
+    process.env["KIE_API_KEY"] = "k";
+    try {
+      expect(DEFAULT_ADAPTERS.poyo).toBe(poyoAdapter);
+      expect(DEFAULT_ADAPTERS.apimart).toBe(apimartAdapter);
+      expect(DEFAULT_ADAPTERS.runware).toBe(runwareAdapter);
+    } finally {
+      if (prev.poyo === undefined) delete process.env["POYO_API_KEY"];
+      else process.env["POYO_API_KEY"] = prev.poyo;
+      if (prev.kie === undefined) delete process.env["KIE_API_KEY"];
+      else process.env["KIE_API_KEY"] = prev.kie;
+    }
+
+    // happywan 720p: poyo $0.08, kie $0.10 (1.25x <= 1.3)
+    const poyoCreate = vi.fn(async () => ({
+      ok: false as const,
+      provider: "poyo" as const,
+      error: "no_credits" as const,
+      httpStatus: 402,
+      message: "402",
+      retryable: true,
+    }));
+    const kieCreate = vi.fn(async () => ({ ok: true as const, provider: "kie" as const, taskId: "kie-2", storedTaskId: "kie-2" }));
+    const stub = (id: "poyo" | "kie", createTask: ProviderAdapter["createTask"]): ProviderAdapter => ({
+      id,
+      isConfigured: () => true,
+      supportsModel: () => true,
+      createTask,
+      getTask: async () => ({ state: "pending" }),
+    });
+    const res = await routeAndCreateTask(
+      { model: "happywan", prompt: "x", aspect: "9:16", params: { duration: 6, quality: "720p" }, refs: {} },
+      { activeProviders: ["poyo", "kie"], adapters: { poyo: stub("poyo", poyoCreate), kie: stub("kie", kieCreate) } },
+    );
+    expect(res.ok).toBe(true);
+    if (res.ok) expect(res.provider).toBe("kie");
   });
 });
