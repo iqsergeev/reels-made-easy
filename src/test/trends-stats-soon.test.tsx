@@ -30,11 +30,11 @@ function itemBlock(src: string, id: string) {
 describe("меню: «В тренде» и «Медиаплан» поменялись местами, «скоро» у «В тренде» и «Статистики»", () => {
   it("порядок в группе «Мой контент»: Мой контент, Медиаплан, В тренде, Статистика", () => {
     const ids = menuIds(menu);
-    expect(ids.slice(0, 5)).toEqual(["studio", "ready", "calendar", "trends", "stats"]);
+    expect(ids.slice(0, 4)).toEqual(["ready", "calendar", "trends", "stats"]);
   });
 
-  it("у «В тренде» пометка «Скоро», у «Медиаплана» и живой «Статистики» её нет", () => {
-    expect(itemBlock(menu, "trends")).toContain("mark: t.myContent.soon");
+  it("у живых разделов «В тренде», «Медиаплан» и «Статистика» нет пометки «Скоро»", () => {
+    expect(itemBlock(menu, "trends")).not.toContain("mark:");
     expect(itemBlock(menu, "stats")).not.toContain("mark:");
     expect(itemBlock(menu, "calendar")).not.toContain("mark:");
   });
@@ -74,21 +74,10 @@ describe("«Статистика» и «В тренде»: плашка свер
     expect(wrap.innerHTML).not.toContain("absolute inset-0");
   });
 
-  it("«В тренде» открывается той же плашкой, что и «Статистика»", () => {
-    expect(cab).toContain('<StatsStub testId="trends-stub">');
-    expect(cab).toContain("<TrendsPreview />");
+  it("в cabinet.tsx раздел «В тренде» открывает живой TrendsSection без заглушки", () => {
+    expect(cab).toContain("<TrendsSection");
+    expect(cab).not.toContain('<StatsStub testId="trends-stub">');
     expect(cab).not.toContain("<TrendsSoon");
-    render(
-      <LangProvider initialLang="ru" initialSource="saved">
-        <StatsStub testId="trends-stub">
-          <TrendsPreview />
-        </StatsStub>
-      </LangProvider>,
-    );
-    expect(screen.getByTestId("trends-stub-note").textContent).toBe(
-      "Раздел в разработке. Скоро откроем",
-    );
-    expect(screen.getByTestId("trends-section")).toBeTruthy();
   });
 });
 
