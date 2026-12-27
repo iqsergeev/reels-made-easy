@@ -422,15 +422,25 @@ export const MCP_TOOLS: Tool[] = [
             (!args.to || day(r.scheduledFor) <= args.to),
         )
         .sort((a, b) => a.scheduledFor.localeCompare(b.scheduledFor))
-        .map((r) => ({
-          id: r.id,
-          scheduledFor: r.scheduledFor,
-          dayMoscow: day(r.scheduledFor),
-          hook: r.hook,
-          caption: r.caption,
-          publishStatus: r.publishStatus,
-          networks: (r.publications ?? []).map((p) => ({ platform: p.platform, status: p.status })),
-        }));
+        .map((r) => {
+          const reelMode = r.videoOptions?.mode ?? null;
+          return {
+            id: r.id,
+            scheduledFor: r.scheduledFor,
+            dayMoscow: day(r.scheduledFor),
+            hook: r.hook,
+            caption: r.caption,
+            publishStatus: r.publishStatus,
+            ...(reelMode ? { reelsMode: reelMode } : {}),
+            networks: formatCalendarNetworks(r.publications ?? [], {
+              socialAccounts: state.socialAccounts ?? [],
+              instagram: state.instagram ?? null,
+              tiktok: state.tiktok ?? null,
+              facebook: state.facebook ?? null,
+              reelMode,
+            }),
+          };
+        });
       // AI-ролики из «Моего контента» (generated_content, слот в params.mediaplan_at) - наравне с обычными.
       let ai: import("./generated-caption").GeneratedCalendarEntry[] = [];
       try {
@@ -1204,4 +1214,46 @@ export async function handleMcpRequest(
   }
   const res = await handleRpc(scope, body as JsonRpcMessage);
   return res ? json(res) : new Response(null, { status: 202, headers: CORS });
+}
+
+export function formatCalendarNetworks(
+  publications: readonly {
+    platform: string;
+    status: string;
+    accountId?: string | null;
+    postUrl?: string | null;
+    zernioPostId?: string | null;
+  }[],
+  ctx: {
+    socialAccounts?: readonly { id: string; username?: string | null }[];
+    instagram?: { username?: string | null } | null;
+    tiktok?: { username?: string | null } | null;
+    facebook?: { pageName?: string | null } | null;
+    reelMode?: string | null;
+  },
+) {
+  const accountById = new Map((ctx.socialAccounts ?? []).map((acc) => [acc.id, acc]));
+  const primaryUsername = (platform: string): string | null => {
+    if (platform === "instagram") return ctx.instagram?.username?.replace(/^@/, "") || null;
+    if (platform === "tiktok") return ctx.tiktok?.username?.replace(/^@/, "") || null;
+    if (platform === "facebook") return ctx.facebook?.pageName || null;
+    return null;
+  };
+  return publications.map((p) => {
+    const matched = p.accountId ? accountById.get(p.accountId) : undefined;
+    const username = matched?.username
+      ? matched.username.replace(/^@/, "")
+      : !p.accountId
+        ? primaryUsername(p.platform)
+        : null;
+    return {
+      platform: p.platform,
+      accountId: p.accountId ?? null,
+      username,
+      mode: p.platform === "instagram" ? (ctx.reelMode ?? null) : null,
+      status: p.status,
+      postUrl: p.postUrl ?? null,
+      taskId: p.zernioPostId ?? null,
+    };
+  });
 }

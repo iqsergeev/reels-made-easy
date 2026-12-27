@@ -278,7 +278,7 @@ export function CalendarReelCard({
         id: item.id,
         batchId: item.batchId,
         platforms,
-        ...(accountIds?.length ? { accountIds } : {}),
+        ...(accountIds !== undefined ? { accountIds } : {}),
         mode: "now",
         ...(track && !originalSound ? { music: track } : {}),
         ...(reels ? { reels } : {}),
@@ -724,7 +724,9 @@ export function CalendarReelCard({
           }}
           canRetry={Boolean(onPublish && item.batchId)}
           retryBusy={publishBusy}
-          onRetry={(platform) => void sendPublish([platform])}
+          onRetry={(platform, accountId) =>
+            void sendPublish([platform], undefined, undefined, accountId ? [accountId] : undefined)
+          }
         />
         {!publications.length && (published || scheduled) && (
           <div className="mt-1.5">
@@ -935,7 +937,7 @@ function PlatformPublishStatusList({
   };
   canRetry: boolean;
   retryBusy: boolean;
-  onRetry: (platform: PublishNetwork) => void;
+  onRetry: (platform: PublishNetwork, accountId?: string | null) => void;
 }) {
   const visible = publications.filter((row) => row.status !== "none");
   // Несколько аккаунтов одной сети (0046): подписываем строку @username аккаунта.
@@ -979,7 +981,10 @@ function PlatformPublishStatusList({
             key={`${row.platform}:${row.accountId ?? ""}`}
             className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 text-[11px] leading-snug"
           >
-            <span className="inline-flex min-w-0 max-w-full items-center gap-1 font-semibold text-foreground">
+            <span
+              className="inline-flex min-w-0 max-w-full items-center gap-1 font-semibold text-foreground"
+              title={row.accountId ? `${name} · ID: ${row.accountId}` : name}
+            >
               <PlatformIcon platform={row.platform} />
               <span className="min-w-0 truncate">{account ? `@${account.username.replace(/^@/, "")}` : name}</span>
             </span>
@@ -998,7 +1003,13 @@ function PlatformPublishStatusList({
                 <PublishStateBadge label={chip} />
               )
             ) : row.status === "scheduled" || row.status === "publishing" ? (
-              <PublishStateBadge label={chip ?? labels.scheduled} />
+              <PublishStateBadge
+                label={
+                  row.zernioPostId
+                    ? `${chip ?? labels.scheduled} · #${row.zernioPostId.slice(-6)}`
+                    : (chip ?? labels.scheduled)
+                }
+              />
             ) : (
               <span className="min-w-0 max-w-full break-words text-destructive">
                 <span className="inline-flex h-6 items-center rounded-full bg-destructive/10 px-2 text-[10px] font-semibold">
@@ -1012,7 +1023,7 @@ function PlatformPublishStatusList({
                       type="button"
                       className="font-semibold underline underline-offset-2 disabled:opacity-60"
                       disabled={retryBusy}
-                      onClick={() => onRetry(row.platform)}
+                      onClick={() => onRetry(row.platform, row.accountId)}
                     >
                       {labels.retry}
                     </button>

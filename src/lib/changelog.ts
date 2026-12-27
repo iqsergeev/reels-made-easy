@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.675",
+    date: "2026-12-27",
+    bullets: {
+      ru: [
+        "При ручной и отложенной публикации ролик теперь уходит строго в выбранные аккаунты без сброса галочек и без подстановки других аккаунтов",
+        "Добавили серверную сверку получателей перед отправкой и блок «Куда уйдёт публикация» с точными @username и ID аккаунтов",
+        "В MCP get_calendar теперь видны точные получатели: аккаунт, платформа, режим, статус, ссылка на пост и ID задания",
+      ],
+      en: [
+        "Manual and scheduled publishing now sends strictly to explicitly selected accounts with no checkbox reset or fallback to other accounts",
+        "Added server-side target verification before sending and a Publish targets preview with exact @username and account IDs",
+        "MCP get_calendar now returns exact recipients: account, platform, mode, status, post URL and task ID",
+      ],
+    },
+  },
+  {
     version: "1.674",
     date: "2026-12-27",
     bullets: {

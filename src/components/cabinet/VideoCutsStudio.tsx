@@ -357,6 +357,7 @@ function CutJobCard({
     platforms: PublishNetwork[],
     track?: MusicChoice,
     reels?: InstagramReelsSetting,
+    accountIds?: string[],
   ) => {
     if (!toPlace.length) return;
     setBusy(true);
@@ -391,6 +392,7 @@ function CutJobCard({
             mode: "schedule",
             periodDays: 7,
             platforms,
+            ...(accountIds !== undefined ? { accountIds } : {}),
             ...(track
               ? { music: { audioId: track.audioId, keepVideoSound: track.keepVideoSound } }
               : {}),
@@ -417,6 +419,7 @@ function CutJobCard({
     platforms: PublishNetwork[],
     track?: MusicChoice,
     reels?: InstagramReelsSetting,
+    accountIds?: string[],
   ) => {
     if (!toPublish.length) return;
     if (!platforms.length) {
@@ -442,6 +445,7 @@ function CutJobCard({
           mode: "now",
           periodDays: 7,
           platforms,
+          ...(accountIds !== undefined ? { accountIds } : {}),
           ...(track
             ? { music: { audioId: track.audioId, keepVideoSound: track.keepVideoSound } }
             : {}),
@@ -675,7 +679,7 @@ function CutJobCard({
             mode="schedule"
             busy={busy}
             error={dialogError}
-            onConfirm={(platforms, track, reels) => void toCalendar(platforms, track, reels)}
+            onConfirm={(platforms, track, reels, accountIds) => void toCalendar(platforms, track, reels, accountIds)}
             {...(reelsDefault ? { reelsDefault } : {})}
             {...(publish.music ? { music: publish.music, musicNeedFacebook } : {})}
             {...(publish.onOpenNetworks ? { onOpenProfile: publish.onOpenNetworks } : {})}
@@ -743,7 +747,7 @@ function CutJobCard({
             mode="now"
             busy={busy}
             error={dialogError}
-            onConfirm={(platforms, track, reels) => void publishNow(platforms, track, reels)}
+            onConfirm={(platforms, track, reels, accountIds) => void publishNow(platforms, track, reels, accountIds)}
             {...(reelsDefault ? { reelsDefault } : {})}
             {...(publish.music ? { music: publish.music, musicNeedFacebook } : {})}
             {...(publish.onOpenNetworks ? { onOpenProfile: publish.onOpenNetworks } : {})}

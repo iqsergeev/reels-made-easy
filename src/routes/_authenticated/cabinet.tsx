@@ -2864,7 +2864,7 @@ function CabinetPage() {
         mode,
         periodDays: 7,
         platforms,
-        ...(accountIds?.length ? { accountIds } : {}),
+        ...(accountIds !== undefined ? { accountIds } : {}),
         ...(music ? { music: { audioId: music.audioId, keepVideoSound: music.keepVideoSound } } : {}),
         ...(reels ? { reels } : {}),
       },
