@@ -25,9 +25,9 @@ export const Route = createFileRoute("/api/trends/accounts")({
         const auth = await authorizeOkiVoiceRequest(request);
         if (!auth.ok) return Response.json({ error: auth.error }, { status: auth.status });
 
-        let body: { platform?: unknown; handle?: unknown } = {};
+        let body: { platform?: unknown; handle?: unknown; niche?: unknown } = {};
         try {
-          body = (await request.json()) as { platform?: unknown; handle?: unknown };
+          body = (await request.json()) as { platform?: unknown; handle?: unknown; niche?: unknown };
         } catch {
           return Response.json({ ok: false, error: "invalid_json" }, { status: 400 });
         }
@@ -43,7 +43,12 @@ export const Route = createFileRoute("/api/trends/accounts")({
         const { trendsServiceRequest } = await import("@/lib/trends.server");
         const res = await trendsServiceRequest<{ ok: boolean; account: unknown }>("/accounts", {
           method: "POST",
-          body: { user_id: auth.userId, platform, handle },
+          body: {
+            user_id: auth.userId,
+            platform,
+            handle,
+            ...(typeof body.niche === "string" && body.niche.trim() ? { niche: body.niche.trim().slice(0, 64) } : {}),
+          },
         });
         if (!res.ok) {
           return Response.json({ ok: false, error: res.error }, { status: res.status });

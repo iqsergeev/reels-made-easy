@@ -39,7 +39,17 @@ export type TrackedAccount = {
   top_outlier: number | null;
 };
 
+export type TrendNiche = {
+  id: string;
+  label: string;
+  label_en: string;
+  count?: number;
+};
+
 export type TrendFeedItem = {
+  niche?: string | null;
+  niche_label?: string | null;
+  niche_label_en?: string | null;
   id: number;
   account_id: number;
   account_handle: string;

@@ -37,11 +37,57 @@ const SAMPLE_TEMPLATES = [
   },
 ];
 
+const SAMPLE_FEED = [
+  {
+    id: 28,
+    account_id: 4,
+    account_handle: "sportclip",
+    platform: "instagram",
+    url: "https://example.com/reel/28",
+    caption: "Big game moment",
+    thumbnail_url: "https://cdn.example.com/28.jpg",
+    published_at: new Date().toISOString(),
+    views: 120000,
+    likes: 4000,
+    niche: "sport",
+    niche_label: "Спорт и развлечения",
+    niche_label_en: "Sports and entertainment",
+    outlier_ratio: 4.2,
+    velocity_per_hour: 900,
+    engagement_rate: 3.1,
+  },
+];
+
+const NICHES = [
+  { id: "sport", label: "Спорт и развлечения", label_en: "Sports and entertainment", count: 1 },
+  { id: "humor_lifestyle", label: "Юмор и лайфстайл", label_en: "Humor and lifestyle", count: 2 },
+];
+
+function mockApi(feedCalls: string[]) {
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const url = String(input);
+    if (url.includes("/api/trends/templates")) {
+      return new Response(JSON.stringify({ ok: true, templates: SAMPLE_TEMPLATES }), { status: 200 });
+    }
+    if (url.includes("/api/trends/accounts")) {
+      return new Response(JSON.stringify({ ok: true, accounts: [] }), { status: 200 });
+    }
+    if (url.includes("/api/trends/feed")) {
+      feedCalls.push(url);
+      const global = url.includes("scope=global");
+      return new Response(
+        JSON.stringify({ ok: true, items: global ? SAMPLE_FEED : [], niches: global ? NICHES : [] }),
+        { status: 200 },
+      );
+    }
+    return new Response(JSON.stringify({ ok: true }), { status: 200 });
+  });
+}
+
 describe("TrendsSection", () => {
-  it("renders Repeat a trend templates and sends prompt to OKI on click", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      new Response(JSON.stringify({ ok: true, templates: SAMPLE_TEMPLATES }), { status: 200 }),
-    );
+  it("opens the global trend feed first with vertical reel cards and niche pills", async () => {
+    const feedCalls: string[] = [];
+    mockApi(feedCalls);
     const onOpenInOki = vi.fn();
 
     render(
@@ -50,32 +96,40 @@ describe("TrendsSection", () => {
       </LangProvider>,
     );
 
-    await waitFor(() => {
-      expect(screen.getAllByTestId("trend-template-card").length).toBe(1);
-    });
-    expect(screen.getByText("Разрушение мифа за 2 секунды")).toBeTruthy();
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs.map((t) => t.textContent)).toEqual(["Лента трендов", "Отслеживаемые аккаунты", "Повтори тренд"]);
+    expect(screen.getByTestId("trends-tab-feed").getAttribute("aria-selected")).toBe("true");
 
-    fireEvent.click(screen.getByTestId("trend-repeat-btn"));
-    expect(onOpenInOki).toHaveBeenCalledWith(SAMPLE_TEMPLATES[0]!.prompt_template);
+    await waitFor(() => {
+      expect(screen.getAllByTestId("trend-feed-card").length).toBe(1);
+    });
+    expect(feedCalls[0]).toContain("scope=global");
+
+    const card = screen.getByTestId("trend-feed-card");
+    expect(card.querySelector(".aspect-\\[9\\/16\\]")).toBeTruthy();
+    const img = card.querySelector("img");
+    expect(img?.getAttribute("referrerpolicy")).toBe("no-referrer");
+    expect(card.textContent).toContain("Outlier");
+    expect(card.textContent).toContain("4.2x");
+
+    const nicheBar = screen.getByTestId("trends-niche-filter-global");
+    expect(nicheBar.className).toContain("overflow-x-auto");
+    expect(nicheBar.textContent).toContain("Все ниши");
+    fireEvent.click(screen.getByRole("button", { name: /Спорт и развлечения/ }));
+    await waitFor(() => {
+      expect(feedCalls.some((u) => u.includes("niche=sport") && u.includes("scope=global"))).toBe(true);
+    });
+
+    fireEvent.click(screen.getByTestId("trend-feed-oki-btn"));
+    expect(onOpenInOki).toHaveBeenCalledTimes(1);
 
     const html = screen.getByTestId("trends-section").innerHTML;
-    expect(html).not.toMatch(/#2[Ee]2[Ee]2[Ee]|violet|purple|emerald|yellow|[–—]/);
+    expect(html).not.toMatch(/#2[Ee]2[Ee]2[Ee]|violet|purple|emerald|yellow|[\u2013\u2014]/);
   });
 
-  it("switches to Tracked accounts tab and shows clean empty state", async () => {
-    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-      const url = String(input);
-      if (url.includes("/api/trends/templates")) {
-        return new Response(JSON.stringify({ ok: true, templates: SAMPLE_TEMPLATES }), { status: 200 });
-      }
-      if (url.includes("/api/trends/accounts")) {
-        return new Response(JSON.stringify({ ok: true, accounts: [] }), { status: 200 });
-      }
-      if (url.includes("/api/trends/feed")) {
-        return new Response(JSON.stringify({ ok: true, items: [] }), { status: 200 });
-      }
-      return new Response(JSON.stringify({ ok: true }), { status: 200 });
-    });
+  it("shows tracked accounts tab with its own tracked feed and clean empty state", async () => {
+    const feedCalls: string[] = [];
+    mockApi(feedCalls);
 
     render(
       <LangProvider initialLang="ru" initialSource="saved">
@@ -88,6 +142,26 @@ describe("TrendsSection", () => {
     await waitFor(() => {
       expect(screen.getByTestId("trends-feed-empty")).toBeTruthy();
     });
+    expect(feedCalls.some((u) => u.includes("scope=tracked"))).toBe(true);
     expect(screen.getByTestId("trends-feed-empty").textContent).toContain("Пока нет отслеживаемых аккаунтов");
+  });
+
+  it("renders Repeat a trend templates on the third tab and sends prompt to OKI on click", async () => {
+    const feedCalls: string[] = [];
+    mockApi(feedCalls);
+    const onOpenInOki = vi.fn();
+
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <TrendsSection onOpenInOki={onOpenInOki} />
+      </LangProvider>,
+    );
+
+    fireEvent.click(screen.getByTestId("trends-tab-repeat"));
+    await waitFor(() => {
+      expect(screen.getAllByTestId("trend-template-card").length).toBe(1);
+    });
+    fireEvent.click(screen.getByTestId("trend-repeat-btn"));
+    expect(onOpenInOki).toHaveBeenCalledWith(SAMPLE_TEMPLATES[0]!.prompt_template);
   });
 });
