@@ -287,9 +287,10 @@ const McpConnect = lazyNamed(() => import("@/components/cabinet/McpConnect"), "M
 const ZernioSection = lazyNamed(() => import("@/components/cabinet/ModulesList"), "ZernioSection");
 const ModulesSection = lazyNamed(() => import("@/components/cabinet/ModulesList"), "ModulesSection");
 const AuthorUnpack = lazyNamed(() => import("@/components/cabinet/AuthorUnpack"), "AuthorUnpack");
+const TrendsSection = lazyNamed(() => import("@/components/cabinet/TrendsSection"), "TrendsSection");
 /** Показывать ли «Автопилот публикации» внизу левого меню. Скрыт по просьбе владельца. */
 const SHOW_AUTOPILOT_IN_MENU = false;
-const LAZY_SECTIONS = [CabinetSettingsSheet, KeywordBotsScreen, AutopilotSheet, AssistantChat, ConnectAccountPicker, ReachStudio, DirectionDialog, ExpertReelsStub, VideoCutsStudio, AutopostCalendar, ProfileSettings, StatsScreen, AuthorUnpack];
+const LAZY_SECTIONS = [CabinetSettingsSheet, KeywordBotsScreen, AutopilotSheet, AssistantChat, ConnectAccountPicker, ReachStudio, DirectionDialog, ExpertReelsStub, VideoCutsStudio, AutopostCalendar, ProfileSettings, StatsScreen, AuthorUnpack, TrendsSection];
 /** Подгрузить разделы заранее, когда браузер свободен: переход в них потом без ожидания. */
 function preloadCabinetSections() {
   for (const c of LAZY_SECTIONS) void c.preload();
@@ -345,6 +346,7 @@ function CabinetPage() {
   // Главный экран кабинета - чат OKI: после входа и регистрации человек попадает туда, а не в убранный «Контент-завод».
   const [screen, setScreen] = useState<Screen>("chat");
   const [startGuideOpen, setStartGuideOpen] = useState(false);
+  const [okiPrefill, setOkiPrefill] = useState<{ id: number; text: string } | null>(null);
   const [showStartGuideBtn, setShowStartGuideBtn] = useState(false);
   const [guideView, setGuideView] = useState<Extract<import("@/lib/oki-guide.server").GuideViewResult, { ok: true }> | null>(null);
   const guideLoadedRef = useRef(false);
@@ -3157,7 +3159,6 @@ function CabinetPage() {
         go("trends");
         window.scrollTo({ top: 0 });
       },
-      mark: t.myContent.soon,
       group: t.nav.production,
     },
     {
@@ -3934,13 +3935,17 @@ function CabinetPage() {
 
                       </div>
 
-                      {/* «В тренде»: превью будущего раздела (карточки рилсов с меткой «вирал», фильтры, пример-данные)
-                          под плашкой «Раздел в разработке. Скоро откроем» - как в «Статистике». Сборка охватных роликов
-                          (ReachStudio) пока не открывается отсюда: раздел закрыт для всех. */}
                       {loaded && screen === "trends" && (
-                        <StatsStub testId="trends-stub">
-                          <TrendsPreview />
-                        </StatsStub>
+                        <Suspense fallback={<SectionLoading />}>
+                          <TrendsSection
+                            onOpenInOki={(prompt) => {
+                              setOkiPrefill({ id: Date.now(), text: prompt });
+                              setStartGuideOpen(false);
+                              go("chat");
+                              window.scrollTo({ top: 0 });
+                            }}
+                          />
+                        </Suspense>
                       )}
 
                       {effectiveStudioKind === "expert" &&
@@ -4147,6 +4152,7 @@ function CabinetPage() {
                             );
                           }}
                           subscriptionExpiresAt={subscriptionExpiresAt}
+                          prefillPrompt={okiPrefill}
                         /></Suspense>
                       )}
 

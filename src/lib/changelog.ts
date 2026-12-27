@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.679",
+    date: "2026-12-28",
+    bullets: {
+      ru: [
+        "Открыли раздел «В тренде» с готовыми форматами «Повтори тренд» - выбери шаблон, и OKI сразу адаптирует его под твою нишу",
+        "Добавили вкладку «Отслеживаемые аккаунты» для Instagram и TikTok: следи за авторами и разбирай залётные ролики по Outlier и скорости набора прямо в OKI",
+      ],
+      en: [
+        "Launched the Trending section with ready-to-use Repeat a trend formats - pick a template and adapt it for your niche in OKI",
+        "Added Tracked accounts for Instagram and TikTok to follow creators and break down breakout videos by Outlier and velocity in OKI",
+      ],
+    },
+  },
+  {
     version: "1.678",
     date: "2026-12-28",
     bullets: {

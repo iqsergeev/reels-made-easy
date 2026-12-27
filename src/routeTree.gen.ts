@@ -25,6 +25,7 @@ import { Route as ShowcaseRouteImport } from './routes/showcase'
 import { Route as DotwellKnownSplatRouteImport } from './routes/[.]well-known/$'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedCabinetRouteImport } from './routes/_authenticated/cabinet'
+import { Route as AuthenticatedTrendsRouteImport } from './routes/_authenticated/trends'
 import { Route as ApiOkiChatStreamRouteImport } from './routes/api/oki-chat-stream'
 import { Route as ApiOkiSpeechRouteImport } from './routes/api/oki-speech'
 import { Route as ApiOkiSttRouteImport } from './routes/api/oki-stt'
@@ -57,6 +58,9 @@ import { Route as ApiSupportMessagesRouteImport } from './routes/api/support/mes
 import { Route as ApiSupportTicketsRouteImport } from './routes/api/support/tickets'
 import { Route as ApiSupportUploadRouteImport } from './routes/api/support/upload'
 import { Route as ApiTelegramSupportWebhookRouteImport } from './routes/api/telegram/support-webhook'
+import { Route as ApiTrendsAccountsRouteImport } from './routes/api/trends/accounts'
+import { Route as ApiTrendsFeedRouteImport } from './routes/api/trends/feed'
+import { Route as ApiTrendsTemplatesRouteImport } from './routes/api/trends/templates'
 import { Route as EnGuidesIndexRouteImport } from './routes/en.guides.index'
 import { Route as EnGuidesSlugRouteImport } from './routes/en.guides.$slug'
 import { Route as ApiPublicWorkerAutopilotRefillRouteImport } from './routes/api/public/worker/autopilot-refill'
@@ -72,9 +76,11 @@ import { Route as ApiPublicWorkerReachCompleteAnalysisRouteImport } from './rout
 import { Route as ApiPublicWorkerScenarioSampleCollectRouteImport } from './routes/api/public/worker/scenario-sample-collect'
 import { Route as ApiPublicWorkerScenarioSamplesRouteImport } from './routes/api/public/worker/scenario-samples'
 import { Route as ApiPublicWorkerUploadUrlRouteImport } from './routes/api/public/worker/upload-url'
+import { Route as ApiTrendsAccountsIdRouteImport } from './routes/api/trends/accounts.$id'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
+import { Route as ApiTrendsAccountsIdSyncRouteImport } from './routes/api/trends/accounts.$id.sync'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -153,6 +159,11 @@ const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
 const AuthenticatedCabinetRoute = AuthenticatedCabinetRouteImport.update({
   id: '/cabinet',
   path: '/cabinet',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedTrendsRoute = AuthenticatedTrendsRouteImport.update({
+  id: '/trends',
+  path: '/trends',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const ApiOkiChatStreamRoute = ApiOkiChatStreamRouteImport.update({
@@ -317,6 +328,21 @@ const ApiTelegramSupportWebhookRoute =
     path: '/api/telegram/support-webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiTrendsAccountsRoute = ApiTrendsAccountsRouteImport.update({
+  id: '/api/trends/accounts',
+  path: '/api/trends/accounts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTrendsFeedRoute = ApiTrendsFeedRouteImport.update({
+  id: '/api/trends/feed',
+  path: '/api/trends/feed',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTrendsTemplatesRoute = ApiTrendsTemplatesRouteImport.update({
+  id: '/api/trends/templates',
+  path: '/api/trends/templates',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EnGuidesIndexRoute = EnGuidesIndexRouteImport.update({
   id: '/en/guides/',
   path: '/en/guides/',
@@ -401,6 +427,11 @@ const ApiPublicWorkerUploadUrlRoute =
     path: '/api/public/worker/upload-url',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiTrendsAccountsIdRoute = ApiTrendsAccountsIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => ApiTrendsAccountsRoute,
+} as any)
 const LovableEmailAuthPreviewRoute = LovableEmailAuthPreviewRouteImport.update({
   id: '/lovable/email/auth/preview',
   path: '/lovable/email/auth/preview',
@@ -417,6 +448,11 @@ const LovableEmailTransactionalPreviewRoute =
     path: '/lovable/email/transactional/preview',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiTrendsAccountsIdSyncRoute = ApiTrendsAccountsIdSyncRouteImport.update({
+  id: '/sync',
+  path: '/sync',
+  getParentRoute: () => ApiTrendsAccountsIdRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -434,6 +470,7 @@ export interface FileRoutesByFullPath {
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/cabinet': typeof AuthenticatedCabinetRoute
+  '/trends': typeof AuthenticatedTrendsRoute
   '/api/oki-chat-stream': typeof ApiOkiChatStreamRoute
   '/api/oki-speech': typeof ApiOkiSpeechRoute
   '/api/oki-stt': typeof ApiOkiSttRoute
@@ -466,6 +503,9 @@ export interface FileRoutesByFullPath {
   '/api/support/tickets': typeof ApiSupportTicketsRoute
   '/api/support/upload': typeof ApiSupportUploadRoute
   '/api/telegram/support-webhook': typeof ApiTelegramSupportWebhookRoute
+  '/api/trends/accounts': typeof ApiTrendsAccountsRouteWithChildren
+  '/api/trends/feed': typeof ApiTrendsFeedRoute
+  '/api/trends/templates': typeof ApiTrendsTemplatesRoute
   '/en/guides/$slug': typeof EnGuidesSlugRoute
   '/en/guides/': typeof EnGuidesIndexRoute
   '/api/public/worker/autopilot-refill': typeof ApiPublicWorkerAutopilotRefillRoute
@@ -481,9 +521,11 @@ export interface FileRoutesByFullPath {
   '/api/public/worker/scenario-sample-collect': typeof ApiPublicWorkerScenarioSampleCollectRoute
   '/api/public/worker/scenario-samples': typeof ApiPublicWorkerScenarioSamplesRoute
   '/api/public/worker/upload-url': typeof ApiPublicWorkerUploadUrlRoute
+  '/api/trends/accounts/$id': typeof ApiTrendsAccountsIdRouteWithChildren
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
+  '/api/trends/accounts/$id/sync': typeof ApiTrendsAccountsIdSyncRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -501,6 +543,7 @@ export interface FileRoutesByTo {
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/cabinet': typeof AuthenticatedCabinetRoute
+  '/trends': typeof AuthenticatedTrendsRoute
   '/api/oki-chat-stream': typeof ApiOkiChatStreamRoute
   '/api/oki-speech': typeof ApiOkiSpeechRoute
   '/api/oki-stt': typeof ApiOkiSttRoute
@@ -533,6 +576,9 @@ export interface FileRoutesByTo {
   '/api/support/tickets': typeof ApiSupportTicketsRoute
   '/api/support/upload': typeof ApiSupportUploadRoute
   '/api/telegram/support-webhook': typeof ApiTelegramSupportWebhookRoute
+  '/api/trends/accounts': typeof ApiTrendsAccountsRouteWithChildren
+  '/api/trends/feed': typeof ApiTrendsFeedRoute
+  '/api/trends/templates': typeof ApiTrendsTemplatesRoute
   '/en/guides/$slug': typeof EnGuidesSlugRoute
   '/en/guides': typeof EnGuidesIndexRoute
   '/api/public/worker/autopilot-refill': typeof ApiPublicWorkerAutopilotRefillRoute
@@ -548,9 +594,11 @@ export interface FileRoutesByTo {
   '/api/public/worker/scenario-sample-collect': typeof ApiPublicWorkerScenarioSampleCollectRoute
   '/api/public/worker/scenario-samples': typeof ApiPublicWorkerScenarioSamplesRoute
   '/api/public/worker/upload-url': typeof ApiPublicWorkerUploadUrlRoute
+  '/api/trends/accounts/$id': typeof ApiTrendsAccountsIdRouteWithChildren
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
+  '/api/trends/accounts/$id/sync': typeof ApiTrendsAccountsIdSyncRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -570,6 +618,7 @@ export interface FileRoutesById {
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/cabinet': typeof AuthenticatedCabinetRoute
+  '/_authenticated/trends': typeof AuthenticatedTrendsRoute
   '/api/oki-chat-stream': typeof ApiOkiChatStreamRoute
   '/api/oki-speech': typeof ApiOkiSpeechRoute
   '/api/oki-stt': typeof ApiOkiSttRoute
@@ -602,6 +651,9 @@ export interface FileRoutesById {
   '/api/support/tickets': typeof ApiSupportTicketsRoute
   '/api/support/upload': typeof ApiSupportUploadRoute
   '/api/telegram/support-webhook': typeof ApiTelegramSupportWebhookRoute
+  '/api/trends/accounts': typeof ApiTrendsAccountsRouteWithChildren
+  '/api/trends/feed': typeof ApiTrendsFeedRoute
+  '/api/trends/templates': typeof ApiTrendsTemplatesRoute
   '/en/guides/$slug': typeof EnGuidesSlugRoute
   '/en/guides/': typeof EnGuidesIndexRoute
   '/api/public/worker/autopilot-refill': typeof ApiPublicWorkerAutopilotRefillRoute
@@ -617,9 +669,11 @@ export interface FileRoutesById {
   '/api/public/worker/scenario-sample-collect': typeof ApiPublicWorkerScenarioSampleCollectRoute
   '/api/public/worker/scenario-samples': typeof ApiPublicWorkerScenarioSamplesRoute
   '/api/public/worker/upload-url': typeof ApiPublicWorkerUploadUrlRoute
+  '/api/trends/accounts/$id': typeof ApiTrendsAccountsIdRouteWithChildren
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
+  '/api/trends/accounts/$id/sync': typeof ApiTrendsAccountsIdSyncRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -639,6 +693,7 @@ export interface FileRouteTypes {
     | '/.well-known/$'
     | '/admin'
     | '/cabinet'
+    | '/trends'
     | '/api/oki-chat-stream'
     | '/api/oki-speech'
     | '/api/oki-stt'
@@ -671,6 +726,9 @@ export interface FileRouteTypes {
     | '/api/support/tickets'
     | '/api/support/upload'
     | '/api/telegram/support-webhook'
+    | '/api/trends/accounts'
+    | '/api/trends/feed'
+    | '/api/trends/templates'
     | '/en/guides/$slug'
     | '/en/guides/'
     | '/api/public/worker/autopilot-refill'
@@ -686,9 +744,11 @@ export interface FileRouteTypes {
     | '/api/public/worker/scenario-sample-collect'
     | '/api/public/worker/scenario-samples'
     | '/api/public/worker/upload-url'
+    | '/api/trends/accounts/$id'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
+    | '/api/trends/accounts/$id/sync'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -706,6 +766,7 @@ export interface FileRouteTypes {
     | '/.well-known/$'
     | '/admin'
     | '/cabinet'
+    | '/trends'
     | '/api/oki-chat-stream'
     | '/api/oki-speech'
     | '/api/oki-stt'
@@ -738,6 +799,9 @@ export interface FileRouteTypes {
     | '/api/support/tickets'
     | '/api/support/upload'
     | '/api/telegram/support-webhook'
+    | '/api/trends/accounts'
+    | '/api/trends/feed'
+    | '/api/trends/templates'
     | '/en/guides/$slug'
     | '/en/guides'
     | '/api/public/worker/autopilot-refill'
@@ -753,9 +817,11 @@ export interface FileRouteTypes {
     | '/api/public/worker/scenario-sample-collect'
     | '/api/public/worker/scenario-samples'
     | '/api/public/worker/upload-url'
+    | '/api/trends/accounts/$id'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
+    | '/api/trends/accounts/$id/sync'
   id:
     | '__root__'
     | '/'
@@ -774,6 +840,7 @@ export interface FileRouteTypes {
     | '/.well-known/$'
     | '/_authenticated/admin'
     | '/_authenticated/cabinet'
+    | '/_authenticated/trends'
     | '/api/oki-chat-stream'
     | '/api/oki-speech'
     | '/api/oki-stt'
@@ -806,6 +873,9 @@ export interface FileRouteTypes {
     | '/api/support/tickets'
     | '/api/support/upload'
     | '/api/telegram/support-webhook'
+    | '/api/trends/accounts'
+    | '/api/trends/feed'
+    | '/api/trends/templates'
     | '/en/guides/$slug'
     | '/en/guides/'
     | '/api/public/worker/autopilot-refill'
@@ -821,9 +891,11 @@ export interface FileRouteTypes {
     | '/api/public/worker/scenario-sample-collect'
     | '/api/public/worker/scenario-samples'
     | '/api/public/worker/upload-url'
+    | '/api/trends/accounts/$id'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
+    | '/api/trends/accounts/$id/sync'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -873,6 +945,9 @@ export interface RootRouteChildren {
   ApiSupportTicketsRoute: typeof ApiSupportTicketsRoute
   ApiSupportUploadRoute: typeof ApiSupportUploadRoute
   ApiTelegramSupportWebhookRoute: typeof ApiTelegramSupportWebhookRoute
+  ApiTrendsAccountsRoute: typeof ApiTrendsAccountsRouteWithChildren
+  ApiTrendsFeedRoute: typeof ApiTrendsFeedRoute
+  ApiTrendsTemplatesRoute: typeof ApiTrendsTemplatesRoute
   EnGuidesSlugRoute: typeof EnGuidesSlugRoute
   EnGuidesIndexRoute: typeof EnGuidesIndexRoute
   ApiPublicWorkerAutopilotRefillRoute: typeof ApiPublicWorkerAutopilotRefillRoute
@@ -1005,6 +1080,13 @@ declare module '@tanstack/react-router' {
       path: '/cabinet'
       fullPath: '/cabinet'
       preLoaderRoute: typeof AuthenticatedCabinetRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/trends': {
+      id: '/_authenticated/trends'
+      path: '/trends'
+      fullPath: '/trends'
+      preLoaderRoute: typeof AuthenticatedTrendsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/api/oki-chat-stream': {
@@ -1231,6 +1313,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTelegramSupportWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/trends/accounts': {
+      id: '/api/trends/accounts'
+      path: '/api/trends/accounts'
+      fullPath: '/api/trends/accounts'
+      preLoaderRoute: typeof ApiTrendsAccountsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/trends/feed': {
+      id: '/api/trends/feed'
+      path: '/api/trends/feed'
+      fullPath: '/api/trends/feed'
+      preLoaderRoute: typeof ApiTrendsFeedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/trends/templates': {
+      id: '/api/trends/templates'
+      path: '/api/trends/templates'
+      fullPath: '/api/trends/templates'
+      preLoaderRoute: typeof ApiTrendsTemplatesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/en/guides/': {
       id: '/en/guides/'
       path: '/en/guides'
@@ -1336,6 +1439,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWorkerUploadUrlRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/trends/accounts/$id': {
+      id: '/api/trends/accounts/$id'
+      path: '/$id'
+      fullPath: '/api/trends/accounts/$id'
+      preLoaderRoute: typeof ApiTrendsAccountsIdRouteImport
+      parentRoute: typeof ApiTrendsAccountsRoute
+    }
     '/lovable/email/auth/preview': {
       id: '/lovable/email/auth/preview'
       path: '/lovable/email/auth/preview'
@@ -1357,21 +1467,52 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LovableEmailTransactionalPreviewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/trends/accounts/$id/sync': {
+      id: '/api/trends/accounts/$id/sync'
+      path: '/sync'
+      fullPath: '/api/trends/accounts/$id/sync'
+      preLoaderRoute: typeof ApiTrendsAccountsIdSyncRouteImport
+      parentRoute: typeof ApiTrendsAccountsIdRoute
+    }
   }
 }
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedCabinetRoute: typeof AuthenticatedCabinetRoute
+  AuthenticatedTrendsRoute: typeof AuthenticatedTrendsRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedCabinetRoute: AuthenticatedCabinetRoute,
+  AuthenticatedTrendsRoute: AuthenticatedTrendsRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
+
+interface ApiTrendsAccountsIdRouteChildren {
+  ApiTrendsAccountsIdSyncRoute: typeof ApiTrendsAccountsIdSyncRoute
+}
+
+const ApiTrendsAccountsIdRouteChildren: ApiTrendsAccountsIdRouteChildren = {
+  ApiTrendsAccountsIdSyncRoute: ApiTrendsAccountsIdSyncRoute,
+}
+
+const ApiTrendsAccountsIdRouteWithChildren =
+  ApiTrendsAccountsIdRoute._addFileChildren(ApiTrendsAccountsIdRouteChildren)
+
+interface ApiTrendsAccountsRouteChildren {
+  ApiTrendsAccountsIdRoute: typeof ApiTrendsAccountsIdRouteWithChildren
+}
+
+const ApiTrendsAccountsRouteChildren: ApiTrendsAccountsRouteChildren = {
+  ApiTrendsAccountsIdRoute: ApiTrendsAccountsIdRouteWithChildren,
+}
+
+const ApiTrendsAccountsRouteWithChildren =
+  ApiTrendsAccountsRoute._addFileChildren(ApiTrendsAccountsRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
@@ -1420,6 +1561,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSupportTicketsRoute: ApiSupportTicketsRoute,
   ApiSupportUploadRoute: ApiSupportUploadRoute,
   ApiTelegramSupportWebhookRoute: ApiTelegramSupportWebhookRoute,
+  ApiTrendsAccountsRoute: ApiTrendsAccountsRouteWithChildren,
+  ApiTrendsFeedRoute: ApiTrendsFeedRoute,
+  ApiTrendsTemplatesRoute: ApiTrendsTemplatesRoute,
   EnGuidesSlugRoute: EnGuidesSlugRoute,
   EnGuidesIndexRoute: EnGuidesIndexRoute,
   ApiPublicWorkerAutopilotRefillRoute: ApiPublicWorkerAutopilotRefillRoute,

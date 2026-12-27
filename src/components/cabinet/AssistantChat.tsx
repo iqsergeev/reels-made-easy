@@ -472,6 +472,7 @@ export function AssistantChat({
   onConnectPlatform,
   subscriptionExpiresAt,
   podlozhkaApi,
+  prefillPrompt,
 }: {
   onOpenSection?: ((id: ChatSectionId) => void) | undefined;
   /** Карточка «Возможностей» под стартовым экраном: открыть редактор вида или модуль, платную генерацию не запускает. */
@@ -502,6 +503,8 @@ export function AssistantChat({
   subscriptionExpiresAt?: string | null | undefined;
   /** Тесты и макет: подмена сети флоу «Подложки». */
   podlozhkaApi?: PodlozhkaApi | undefined;
+  /** Предзаполненный промпт при переходе из раздела «В тренде». */
+  prefillPrompt?: { id: number; text: string } | null | undefined;
 }) {
   const t = useT();
   const { lang } = useLang();
@@ -840,6 +843,16 @@ export function AssistantChat({
   const [streamingText, setStreamingText] = useState<Record<string, string>>({});
   const feedRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const lastPrefillIdRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!prefillPrompt?.text || lastPrefillIdRef.current === prefillPrompt.id) return;
+    lastPrefillIdRef.current = prefillPrompt.id;
+    setText(prefillPrompt.text);
+    requestAnimationFrame(() => {
+      resizeComposerInput(inputRef.current);
+      inputRef.current?.focus();
+    });
+  }, [prefillPrompt]);
   const readyRef = useRef(false);
   /** Номер диалога: растёт при каждой смене («Новый чат», выбор из списка). Запоздавший ответ про прежний диалог в ленту не попадает. */
   const convGenRef = useRef(0);
