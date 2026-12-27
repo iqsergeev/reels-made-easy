@@ -135,6 +135,8 @@ export function mcpGenerationError(
       return `Промпт слишком длинный для «${modelName}»${res.maxChars ? `: максимум ${res.maxChars} символов` : ""}.`;
     case "refs":
       return "Для этой модели нужны референсы - запусти её в «Моём контенте».";
+    case "already_in_progress":
+      return "Такая же генерация уже в работе - дождись её завершения, чтобы не списать кредиты дважды.";
     default:
       return "Не получилось сохранить генерацию. Попробуй ещё раз.";
   }

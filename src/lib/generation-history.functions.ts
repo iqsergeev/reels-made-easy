@@ -48,7 +48,7 @@ export const getMyGenerationHistory = createServerFn({ method: "POST" })
         readAll<GenerationInput>((from, to) =>
           supabaseAdmin
             .from("generated_content" as never)
-            .select("id, kind, model, status, created_at, params")
+            .select("id, kind, model, status, created_at, params, error")
             .eq("user_id", userId)
             .order("created_at", { ascending: false })
             .range(from, to),

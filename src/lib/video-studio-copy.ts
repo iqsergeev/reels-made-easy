@@ -66,6 +66,7 @@ export const videoStudioRu = {
   download: "Скачать",
   needSubscription: "Генерация видео доступна с подпиской",
   insufficientCredits: "Недостаточно кредитов для генерации. Открой раздел «Подписка», чтобы пополнить баланс.",
+  alreadyInProgress: "Такая же генерация уже в работе - дождись её завершения.",
   unavailable: "Генерация сейчас недоступна, попробуй позже",
   error: "Что-то пошло не так, попробуй ещё раз",
   examples: [
@@ -133,6 +134,7 @@ export const videoStudioEn: VideoStudioCopy = {
   download: "Download",
   needSubscription: "Video generation needs a subscription",
   insufficientCredits: "Not enough credits for this generation. Open «Subscription» to top up your balance.",
+  alreadyInProgress: "The same generation is already in progress - wait for it to finish.",
   unavailable: "Generation is unavailable right now, try later",
   error: "Something went wrong, try again",
   examples: ["Morning cafe, steam over a cup, slow camera push-in, 9:16", "A cat watching snow through a window, 6 seconds", "An expert walks through an office smiling at the camera, vertical"],

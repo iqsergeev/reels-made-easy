@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.674",
+    date: "2026-12-27",
+    bullets: {
+      ru: [
+        "Для длинных роликов Happy One (от 25 сек) увеличен порог ожидания до 60 минут с гарантированным закрытием по таймауту и возвратом кредитов",
+        "В «Истории генераций» при таймауте и возврате теперь сразу видна причина и сумма возвращённых кредитов",
+        "Добавлена защита от повторного запуска того же промпта, пока предыдущая генерация ещё в работе",
+      ],
+      en: [
+        "Long Happy One videos (25+ sec) now wait up to 60 minutes with guaranteed timeout close and credit refund",
+        "Generation history now clearly shows timeout and the exact refunded credit amount",
+        "Added duplicate protection so the same prompt cannot be started twice while still in progress",
+      ],
+    },
+  },
+  {
     version: "1.673",
     date: "2026-12-27",
     bullets: {

@@ -444,7 +444,9 @@ export function MyContent({
         toast.error(
           err === "insufficient_credits"
             ? en ? "Not enough credits" : "Не хватает кредитов"
-            : err === "subscription" || err === "later"
+            : err === "already_in_progress"
+              ? c.alreadyInProgress
+              : err === "subscription" || err === "later"
               ? en ? "Needs a subscription" : "Нужна подписка"
               : en ? "Could not start, try again later" : "Не получилось запустить, попробуй чуть позже",
         );

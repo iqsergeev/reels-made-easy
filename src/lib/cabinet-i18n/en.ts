@@ -333,6 +333,11 @@ export const en: CabinetDict = {
     statusDone: "Done",
     statusProcessing: "In progress",
     statusFailed: "Failed (not charged)",
+    statusTimeout: "Timeout (not charged)",
+    statusTimeoutRefunded: (amount: string, count: number): string =>
+      `Timeout, ${amount} ${count === 1 ? "credit" : "credits"} refunded`,
+    statusFailedRefunded: (amount: string, count: number): string =>
+      `Failed, ${amount} ${count === 1 ? "credit" : "credits"} refunded`,
     statusRefund: "Refund",
     statusCredited: "Added",
     opVideo: "Video",
@@ -1769,6 +1774,7 @@ export const en: CabinetDict = {
     failed: "Couldn't generate",
     needSubscription: "Generation is part of the subscription.",
     insufficientCredits: "Not enough credits for this generation. Open «Subscription» to top up your balance.",
+    alreadyInProgress: "The same generation is already in progress - wait for it to finish.",
     dailyLimit: "Today's generation limit is used up - back tomorrow.",
     needAvatarFiles: "Add a speaker portrait and a speech audio.",
     unavailable: "Generation is unavailable right now. Try again a bit later.",

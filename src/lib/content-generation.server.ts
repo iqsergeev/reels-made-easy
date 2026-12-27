@@ -8,8 +8,25 @@
 import { createKieTask, getKieTask, isKieConfigured, type KieTaskBody } from "./kie-client.server";
 
 export const GENERATED_BUCKET = "generated-content";
-/** Сколько ждём провайдера, потом считаем генерацию неудачной. */
-const MAX_WAIT_MS = 45 * 60_000;
+/** Сколько ждём провайдера по умолчанию, потом считаем генерацию неудачной. */
+export const MAX_WAIT_MS = 45 * 60_000;
+/** Для длинных роликов Happy One (25-60 сек) даём больше времени на очередь и рендер. */
+export const LONG_HAPPYONE_WAIT_MS = 60 * 60_000;
+/** Порог для однократной диагностической записи в лог о затянувшейся генерации. */
+export const LONG_WAIT_NOTICE_MS = 20 * 60_000;
+
+export function generationMaxWaitMs(row: { model?: string | null; params?: unknown }): number {
+  const model = row.model ?? "";
+  if (model === "happywan" || model === "happywan-prime") {
+    const p =
+      row.params && typeof row.params === "object" && !Array.isArray(row.params)
+        ? (row.params as Record<string, unknown>)
+        : null;
+    const dur = Number(p?.["duration"]);
+    if (Number.isFinite(dur) && dur >= 25) return LONG_HAPPYONE_WAIT_MS;
+  }
+  return MAX_WAIT_MS;
+}
 
 export type GenerationBlock = "subscription" | "not_configured";
 
@@ -106,6 +123,7 @@ const EXT_BY_TYPE: Record<string, string> = {
 };
 
 const inFlight = new Set<string>();
+const slowLogged = new Set<string>();
 
 
 export const CREDITS_CHARGED_PARAM = "_credits_charged";
@@ -170,33 +188,62 @@ export async function markFailedAndRefund(
   return { failed: true, refunded: 0 };
 }
 
-type PendingRow = { id: string; user_id: string; kind: string; task_id: string | null; status: string; created_at: string };
+export type PendingRow = {
+  id: string;
+  user_id: string;
+  kind: string;
+  model?: string | null;
+  params?: unknown;
+  task_id: string | null;
+  status: string;
+  created_at: string;
+};
+
+export type RefreshGenerationDeps = {
+  getTask?: typeof getKieTask;
+  getDb?: () => Promise<Admin>;
+  now?: () => number;
+  markFailed?: typeof markFailedAndRefund;
+};
 
 /**
  * Один шаг: спросить провайдера о задаче; готово - скачать файл и положить в своё хранилище.
  * Возвращает true, если строка больше не ждёт (готово или ошибка).
  */
-export async function refreshGeneration(row: PendingRow): Promise<boolean> {
+export async function refreshGeneration(row: PendingRow, deps?: RefreshGenerationDeps): Promise<boolean> {
   if (!row.task_id || (row.status !== "processing" && row.status !== "queued")) return true;
   // Видео с аватаром (модуль HeyGen) опрашивает avatar-video.server.ts, не этот провайдер.
   if (row.task_id.startsWith("heygen:")) return true;
   if (inFlight.has(row.id)) return false;
   inFlight.add(row.id);
-  const db = await admin();
+  const getTaskFn = deps?.getTask ?? getKieTask;
+  const nowFn = deps?.now ?? Date.now;
+  const markFailedFn = deps?.markFailed ?? markFailedAndRefund;
+  const db = deps?.getDb ? await deps.getDb() : await admin();
   try {
-    const st = await getKieTask(row.task_id);
+    const st = await getTaskFn(row.task_id);
+    const maxWaitMs = generationMaxWaitMs(row);
     if (st.state === "pending") {
-      if (Date.now() - Date.parse(row.created_at) > MAX_WAIT_MS) {
-        await markFailedAndRefund(db, row, "timeout");
+      const elapsed = nowFn() - Date.parse(row.created_at);
+      if (elapsed > maxWaitMs) {
+        console.warn("generation timeout", row.id, row.model ?? row.kind, Math.round(elapsed / 60_000) + "m");
+        slowLogged.delete(row.id);
+        await markFailedFn(db, row, "timeout");
         return true;
+      }
+      if (elapsed >= LONG_WAIT_NOTICE_MS && !slowLogged.has(row.id)) {
+        slowLogged.add(row.id);
+        console.warn("generation slow", row.id, row.model ?? row.kind, Math.round(elapsed / 60_000) + "m");
       }
       return false;
     }
     if (st.state === "fail") {
       console.error("generation failed", row.id, st.message);
-      await markFailedAndRefund(db, row, st.message);
+      slowLogged.delete(row.id);
+      await markFailedFn(db, row, st.message);
       return true;
     }
+    slowLogged.delete(row.id);
     const res = await fetch(st.urls[0]!, { signal: AbortSignal.timeout(120_000) });
     if (!res.ok) throw new Error(`download ${res.status}`);
     const type = (res.headers.get("content-type") ?? "").split(";")[0]!.trim();
@@ -243,12 +290,13 @@ export async function refreshGeneration(row: PendingRow): Promise<boolean> {
   }
 }
 
-/** Фоновый опрос в процессе сервера: 4 с, потом реже, до MAX_WAIT_MS. После перезапуска досматривает список. */
+/** Фоновый опрос в процессе сервера: 4 с, потом реже, до порога модели. После перезапуска досматривает список. */
 export function pollInBackground(row: PendingRow): void {
   let delay = 4000;
+  const maxWaitMs = generationMaxWaitMs(row);
   const tick = async () => {
     const done = await refreshGeneration(row).catch(() => false);
-    if (done || Date.now() - Date.parse(row.created_at) > MAX_WAIT_MS + 60_000) return;
+    if (done || Date.now() - Date.parse(row.created_at) > maxWaitMs + 60_000) return;
     delay = Math.min(15_000, Math.round(delay * 1.3));
     setTimeout(() => void tick(), delay);
   };

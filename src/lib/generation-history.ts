@@ -23,6 +23,7 @@ export type GenerationInput = {
   status: string;
   created_at: string;
   params?: Record<string, unknown> | null;
+  error?: string | null;
 };
 
 export type HistoryOp =
@@ -42,6 +43,8 @@ export type HistoryOp =
 
 export type HistoryStatus = "done" | "processing" | "failed" | "refund" | "credited";
 
+export type HistoryFailReason = "timeout" | "error";
+
 export type HistoryItem = {
   id: string;
   at: string;
@@ -53,7 +56,15 @@ export type HistoryItem = {
   status: HistoryStatus;
   /** Списано (отрицательное) или начислено (положительное). null - не списано, показываем «-». */
   credits: number | null;
+  /** Причина сбоя (например, timeout), если известна. */
+  failReason?: HistoryFailReason | null;
+  /** Сколько кредитов вернули за неудавшуюся операцию (при полном возврате). */
+  refundedCredits?: number | null;
 };
+
+function isTimeoutError(err: string | null | undefined): boolean {
+  return Boolean(err && /timeout/i.test(err));
+}
 
 export type MonthSummary = {
   operations: number;
@@ -253,6 +264,14 @@ export function buildGenerationHistory(
     const pending = d.gens.some((g) => g.status === "queued" || g.status === "processing");
     if (d.fullRefund || allFailed) {
       for (const g of d.gens) usedGen.add(g.id);
+      const debitAt = ts(d.row.created_at);
+      const inferredTimeout =
+        d.gens.some((g) => isTimeoutError(g.error)) ||
+        (d.gens.length === 0 &&
+          d.refundRows.some(
+            (rr) =>
+              rr.reason.startsWith("content_refund:") && ts(rr.created_at) - debitAt >= 44 * 60_000,
+          ));
       items.push({
         id: "l" + d.row.id,
         at: d.row.created_at,
@@ -261,6 +280,8 @@ export function buildGenerationHistory(
         count: d.count,
         status: "failed",
         credits: null,
+        failReason: inferredTimeout ? "timeout" : "error",
+        refundedCredits: d.refunded > 0 ? d.refunded : null,
       });
       continue;
     }
@@ -296,6 +317,8 @@ export function buildGenerationHistory(
       count: 1,
       status: "failed",
       credits: null,
+      failReason: isTimeoutError(g.error) ? "timeout" : "error",
+      refundedCredits: null,
     });
   }
   return items.sort((a, b) => ts(b.at) - ts(a.at));

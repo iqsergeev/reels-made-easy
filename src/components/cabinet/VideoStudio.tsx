@@ -470,7 +470,9 @@ export function VideoStudio({
             ? c.needSubscription
             : res.error === "insufficient_credits"
               ? c.insufficientCredits
-              : res.error === "save" || res.error === "refs"
+              : res.error === "already_in_progress"
+                ? c.alreadyInProgress
+                : res.error === "save" || res.error === "refs"
                 ? c.error
                 : c.unavailable;
         patch(e.id, { state: "draft", error: msg }, !e.memoryScope);

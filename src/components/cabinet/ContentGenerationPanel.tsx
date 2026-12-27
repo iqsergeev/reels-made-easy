@@ -909,6 +909,8 @@ export function ContentGenerationPanel({
               ? c.needSubscription
               : res.error === "insufficient_credits"
                 ? c.insufficientCredits
+                : res.error === "already_in_progress"
+                  ? c.alreadyInProgress
                   : res.error === "prompt_too_long"
                     ? c.promptTooLong((res as { maxChars?: number }).maxChars ?? promptMax)
                     : res.error === "refs"
