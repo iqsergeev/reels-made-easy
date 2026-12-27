@@ -333,6 +333,7 @@ export const ru = {
   /** Меню профиля внизу боковой панели (вместо шестерёнки). */
   profileMenu: {
     supportChat: "Чат с поддержкой",
+    creditsPricing: "Прайс моделей",
     documents: "Документы",
     about: "О программе",
     trigger: "Меню профиля",

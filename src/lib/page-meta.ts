@@ -6,7 +6,7 @@ export const SITE_ORIGIN = "https://xreels.one";
 export const HOME_OG_IMAGE = `${SITE_ORIGIN}/og-share.png`;
 
 type PageId =
-  "home" | "login" | "register" | "oferta" | "privacy" | "forgot-password" | "reset-password";
+  "home" | "login" | "register" | "oferta" | "privacy" | "credits-pricing" | "forgot-password" | "reset-password";
 
 export const PAGE_PATH: Record<PageId, string> = {
   home: "/",
@@ -14,6 +14,7 @@ export const PAGE_PATH: Record<PageId, string> = {
   register: "/register",
   oferta: "/oferta",
   privacy: "/privacy",
+  "credits-pricing": "/credits-pricing",
   "forgot-password": "/forgot-password",
   "reset-password": "/reset-password",
 };
@@ -86,6 +87,11 @@ const META: Record<
       description: "Какие данные собирает сервис xReels и как они используются.",
       ogTitle: "Политика конфиденциальности - xReels",
     },
+    "credits-pricing": {
+      title: "Прайс моделей в кредитах - xReels",
+      description: "Актуальная стоимость моделей xReels в кредитах на текущий день: видео, изображения, аватары и ответы OKI.",
+      ogTitle: "Прайс моделей в кредитах - xReels",
+    },
     "forgot-password": {
       title: "Восстановление пароля - xReels",
       description: "Восстанови доступ к кабинету xReels.",
@@ -123,6 +129,11 @@ const META: Record<
       title: "Privacy policy - xReels",
       description: "What data xReels collects and how it is used.",
       ogTitle: "Privacy policy - xReels",
+    },
+    "credits-pricing": {
+      title: "Model pricing in credits - xReels",
+      description: "Up-to-date daily xReels model prices in credits: video, images, avatars and OKI replies.",
+      ogTitle: "Model pricing in credits - xReels",
     },
     "forgot-password": {
       title: "Reset your password - xReels",

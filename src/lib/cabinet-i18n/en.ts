@@ -365,6 +365,7 @@ export const en: CabinetDict = {
   /** Profile menu at the bottom of the sidebar (replaces the gear). */
   profileMenu: {
     supportChat: "Support chat",
+    creditsPricing: "Model pricing",
     documents: "Documents",
     about: "About",
     trigger: "Profile menu",

@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.677",
+    date: "2026-12-28",
+    bullets: {
+      ru: [
+        "Добавили отдельную страницу с актуальным прайсом генераций в кредитах на текущий день",
+        "Ссылку на актуальный прайс теперь можно открыть прямо из раздела «Поддержка» в меню профиля",
+        "Цены обновляются ежедневно и всегда совпадают с фактическим списанием кредитов в кабинете",
+      ],
+      en: [
+        "Added a dedicated page with up-to-date daily generation prices in credits",
+        "You can now open the current price list directly from the Support menu in your profile",
+        "Prices refresh daily and always match actual credit charges in your dashboard",
+      ],
+    },
+  },
+  {
     version: "1.676",
     date: "2026-12-27",
     bullets: {
