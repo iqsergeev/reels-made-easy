@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.680",
+    date: "2026-12-28",
+    bullets: {
+      ru: [
+        "В разделе «В тренде» первой открывается «Лента трендов» с общими залётными роликами в вертикальных карточках как у рилсов",
+        "Добавили фильтр по нишам: выбирай нишу и смотри тренды именно в ней, плюс фильтр по платформе и сортировку",
+        "Личные отслеживаемые аккаунты теперь в отдельной вкладке, а готовые форматы - во вкладке «Повтори тренд»",
+      ],
+      en: [
+        "The Trending section now opens on the Trend feed with shared breakout videos in vertical reel-style cards",
+        "Added a niche filter: pick a niche to see trends in it, plus platform filter and sorting",
+        "Your tracked accounts now live in a separate tab, and ready-made formats are in the Repeat a trend tab",
+      ],
+    },
+  },
+  {
     version: "1.679",
     date: "2026-12-28",
     bullets: {

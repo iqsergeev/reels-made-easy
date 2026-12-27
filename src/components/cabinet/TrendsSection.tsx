@@ -4,6 +4,7 @@ import {
   Clock,
   Flame,
   LoaderCircle,
+  Play,
   Plus,
   RefreshCw,
   Sparkles,
@@ -15,11 +16,23 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useLang } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import type { TrackedAccount, TrendFeedItem, TrendTemplate } from "@/lib/trends.server";
+import type { TrackedAccount, TrendFeedItem, TrendNiche, TrendTemplate } from "@/lib/trends.server";
 
-export type TrendsTab = "repeat" | "accounts";
+export type TrendsTab = "feed" | "accounts" | "repeat";
 export type TrendsPlatformFilter = "all" | "instagram" | "tiktok";
 export type TrendsSort = "outlier" | "velocity" | "recent";
+type FeedScope = "global" | "tracked";
+
+const NICHE_OPTIONS: TrendNiche[] = [
+  { id: "business", label: "Бизнес и маркетинг", label_en: "Business and marketing" },
+  { id: "ai", label: "ИИ и нейросети", label_en: "AI and neural nets" },
+  { id: "personal_brand", label: "Личный бренд", label_en: "Personal brand" },
+  { id: "humor_lifestyle", label: "Юмор и лайфстайл", label_en: "Humor and lifestyle" },
+  { id: "sport", label: "Спорт и развлечения", label_en: "Sports and entertainment" },
+  { id: "travel", label: "Путешествия и отдых", label_en: "Travel and leisure" },
+  { id: "food", label: "Еда и рецепты", label_en: "Food and recipes" },
+  { id: "beauty_fashion", label: "Красота и мода", label_en: "Beauty and fashion" },
+];
 
 async function authHeaders(): Promise<Record<string, string>> {
   const { data } = await supabase.auth.getSession();
@@ -80,9 +93,125 @@ function buildFeedOkiPrompt(item: TrendFeedItem, en: boolean): string {
     .join("\n");
 }
 
+/** Вертикальная обложка рилса: без referrer, с аккуратной заглушкой, если обложка не загрузилась. */
+function ReelCover({ src, handle }: { src: string | null; handle: string }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+  if (!src || failed) {
+    return (
+      <div
+        data-testid="trend-cover-fallback"
+        className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[var(--pill)] px-2 text-center text-muted-foreground"
+      >
+        <Play className="h-6 w-6" />
+        <span className="max-w-full truncate text-[11px]">@{handle}</span>
+      </div>
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt={`@${handle}`}
+      loading="lazy"
+      decoding="async"
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+      className="h-full w-full object-cover"
+    />
+  );
+}
+
+function ReelCard({
+  item,
+  en,
+  onOpenInOki,
+}: {
+  item: TrendFeedItem;
+  en: boolean;
+  onOpenInOki: (prompt: string) => void;
+}) {
+  const outlier = formatOutlier(item.outlier_ratio);
+  const nicheLabel = en ? item.niche_label_en : item.niche_label;
+  const vel =
+    item.velocity_per_hour !== null && item.velocity_per_hour > 0
+      ? `${formatCompact(item.velocity_per_hour, en)}/${en ? "hr" : "ч"}`
+      : null;
+
+  return (
+    <article
+      data-testid="trend-feed-card"
+      className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card"
+    >
+      <div className="relative aspect-[9/16] w-full overflow-hidden bg-[var(--pill)]">
+        <ReelCover src={item.thumbnail_url} handle={item.account_handle} />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/75 to-transparent" />
+        <div className="absolute left-1.5 top-1.5 flex max-w-[calc(100%-0.75rem)] flex-wrap gap-1">
+          <span className="rounded-full bg-black/75 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-white">
+            {item.platform === "tiktok" ? "TikTok" : "Reels"}
+          </span>
+          {outlier && (
+            <span className="inline-flex items-center gap-0.5 rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-black">
+              <Flame className="h-3 w-3" />
+              Outlier {outlier}
+            </span>
+          )}
+        </div>
+        <div className="absolute inset-x-1.5 bottom-1.5 flex flex-wrap items-center gap-1">
+          <span className="rounded-full bg-black/75 px-2 py-0.5 text-[10px] font-medium text-white">
+            {formatCompact(item.views, en)} {en ? "views" : "просм."}
+          </span>
+          {vel && <span className="rounded-full bg-black/70 px-2 py-0.5 text-[10px] text-white">{vel}</span>}
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-2.5">
+        <div className="flex min-w-0 items-center justify-between gap-1.5 text-[11px] text-muted-foreground">
+          <span className="truncate font-medium text-foreground">@{item.account_handle}</span>
+          <span className="shrink-0">{formatRelativeDate(item.published_at, en)}</span>
+        </div>
+        {nicheLabel && (
+          <span className="w-fit max-w-full truncate rounded-full bg-[var(--pill)] px-2 py-0.5 text-[10px] text-muted-foreground">
+            {nicheLabel}
+          </span>
+        )}
+        <p className="line-clamp-2 min-h-[2rem] break-words text-[11px] leading-snug text-muted-foreground">
+          {item.caption?.trim() || (en ? "No caption" : "Без описания")}
+        </p>
+        <div className="mt-auto flex items-center gap-1.5 pt-1">
+          <button
+            type="button"
+            data-testid="trend-feed-oki-btn"
+            onClick={() => onOpenInOki(buildFeedOkiPrompt(item, en))}
+            className="inline-flex min-w-0 flex-1 items-center justify-center gap-1 rounded-xl bg-foreground px-2 py-2 text-[11px] font-medium text-background transition-opacity hover:opacity-90"
+          >
+            <Sparkles className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">{en ? "Break down in OKI" : "Разобрать в OKI"}</span>
+          </button>
+          {item.url && (
+            <a
+              href={item.url}
+              target="_blank"
+              rel="noreferrer"
+              title={en ? "Open original" : "Открыть оригинал"}
+              aria-label={en ? "Open original" : "Открыть оригинал"}
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--pill)] text-foreground transition-colors hover:bg-muted"
+            >
+              <ArrowUpRight className="h-4 w-4" />
+            </a>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+const REEL_GRID = "grid min-w-0 grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4";
+
 export function TrendsSection({
   onOpenInOki,
-  initialTab = "repeat",
+  initialTab = "feed",
 }: {
   onOpenInOki: (prompt: string) => void;
   initialTab?: TrendsTab;
@@ -99,15 +228,22 @@ export function TrendsSection({
   const [accounts, setAccounts] = useState<TrackedAccount[]>([]);
   const [accountsLoading, setAccountsLoading] = useState(false);
   const [addPlatform, setAddPlatform] = useState<"instagram" | "tiktok">("instagram");
+  const [addNiche, setAddNiche] = useState<string>("");
   const [handleInput, setHandleInput] = useState("");
   const [addingAccount, setAddingAccount] = useState(false);
   const [syncingId, setSyncingId] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
-  const [feed, setFeed] = useState<TrendFeedItem[]>([]);
-  const [feedLoading, setFeedLoading] = useState(false);
-  const [platformFilter, setPlatformFilter] = useState<TrendsPlatformFilter>("all");
-  const [sort, setSort] = useState<TrendsSort>("outlier");
+  // Отдельное состояние ленты для общих трендов и для личных отслеживаемых аккаунтов.
+  const [feeds, setFeeds] = useState<Record<FeedScope, TrendFeedItem[]>>({ global: [], tracked: [] });
+  const [feedLoading, setFeedLoading] = useState<Record<FeedScope, boolean>>({ global: true, tracked: false });
+  const [nichesByScope, setNichesByScope] = useState<Record<FeedScope, TrendNiche[]>>({ global: [], tracked: [] });
+  const [platformFilter, setPlatformFilter] = useState<Record<FeedScope, TrendsPlatformFilter>>({
+    global: "all",
+    tracked: "all",
+  });
+  const [sort, setSort] = useState<Record<FeedScope, TrendsSort>>({ global: "outlier", tracked: "outlier" });
+  const [nicheFilter, setNicheFilter] = useState<Record<FeedScope, string>>({ global: "all", tracked: "all" });
 
   const loadTemplates = useCallback(async () => {
     setTemplatesLoading(true);
@@ -140,25 +276,38 @@ export function TrendsSection({
     }
   }, []);
 
-  const loadFeed = useCallback(async (pf: TrendsPlatformFilter, s: TrendsSort) => {
-    setFeedLoading(true);
-    try {
-      const headers = await authHeaders();
-      const qs = new URLSearchParams({ platform: pf, sort: s });
-      const resp = await fetch(`/api/trends/feed?${qs.toString()}`, { headers });
-      if (!resp.ok) throw new Error("load_failed");
-      const data = (await resp.json()) as { ok?: boolean; items?: TrendFeedItem[] };
-      setFeed(Array.isArray(data.items) ? data.items : []);
-    } catch {
-      setFeed([]);
-    } finally {
-      setFeedLoading(false);
-    }
-  }, []);
+  const loadFeed = useCallback(
+    async (scope: FeedScope, pf: TrendsPlatformFilter, s: TrendsSort, niche: string) => {
+      setFeedLoading((prev) => ({ ...prev, [scope]: true }));
+      try {
+        const headers = await authHeaders();
+        const qs = new URLSearchParams({ scope, platform: pf, sort: s });
+        if (niche && niche !== "all") qs.set("niche", niche);
+        const resp = await fetch(`/api/trends/feed?${qs.toString()}`, { headers });
+        if (!resp.ok) throw new Error("load_failed");
+        const data = (await resp.json()) as { ok?: boolean; items?: TrendFeedItem[]; niches?: TrendNiche[] };
+        setFeeds((prev) => ({ ...prev, [scope]: Array.isArray(data.items) ? data.items : [] }));
+        if (Array.isArray(data.niches)) {
+          const list = data.niches;
+          setNichesByScope((prev) => ({ ...prev, [scope]: list }));
+        }
+      } catch {
+        setFeeds((prev) => ({ ...prev, [scope]: [] }));
+      } finally {
+        setFeedLoading((prev) => ({ ...prev, [scope]: false }));
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     void loadTemplates();
   }, [loadTemplates]);
+
+  useEffect(() => {
+    if (tab !== "feed") return;
+    void loadFeed("global", platformFilter.global, sort.global, nicheFilter.global);
+  }, [tab, platformFilter.global, sort.global, nicheFilter.global, loadFeed]);
 
   useEffect(() => {
     if (tab !== "accounts") return;
@@ -167,8 +316,8 @@ export function TrendsSection({
 
   useEffect(() => {
     if (tab !== "accounts") return;
-    void loadFeed(platformFilter, sort);
-  }, [tab, platformFilter, sort, loadFeed]);
+    void loadFeed("tracked", platformFilter.tracked, sort.tracked, nicheFilter.tracked);
+  }, [tab, platformFilter.tracked, sort.tracked, nicheFilter.tracked, loadFeed]);
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -183,6 +332,9 @@ export function TrendsSection({
     return templates.filter((tpl) => (en ? tpl.category_en : tpl.category) === categoryFilter);
   }, [templates, categoryFilter, en]);
 
+  const reloadTracked = () =>
+    Promise.all([loadAccounts(), loadFeed("tracked", platformFilter.tracked, sort.tracked, nicheFilter.tracked)]);
+
   const handleAddAccount = async (e: FormEvent) => {
     e.preventDefault();
     const raw = handleInput.trim();
@@ -193,7 +345,7 @@ export function TrendsSection({
       const resp = await fetch("/api/trends/accounts", {
         method: "POST",
         headers,
-        body: JSON.stringify({ platform: addPlatform, handle: raw }),
+        body: JSON.stringify({ platform: addPlatform, handle: raw, ...(addNiche ? { niche: addNiche } : {}) }),
       });
       const data = (await resp.json().catch(() => ({}))) as {
         ok?: boolean;
@@ -213,20 +365,15 @@ export function TrendsSection({
         return;
       }
       setHandleInput("");
-      toast.success(
-        en
-          ? `Added @${data.account.handle}`
-          : `Добавили @${data.account.handle} в отслеживание`,
-      );
+      toast.success(en ? `Added @${data.account.handle}` : `Добавили @${data.account.handle} в отслеживание`);
       await loadAccounts();
-      // Сразу пробуем запустить первый снимок в фоне.
       setSyncingId(data.account.id);
       try {
         await fetch(`/api/trends/accounts/${data.account.id}/sync`, {
           method: "POST",
           headers: await authHeaders(),
         });
-        await Promise.all([loadAccounts(), loadFeed(platformFilter, sort)]);
+        await reloadTracked();
       } finally {
         setSyncingId(null);
       }
@@ -265,7 +412,7 @@ export function TrendsSection({
             : `Обновили @${account.handle} (роликов: ${data.synced_count ?? 0})`,
         );
       }
-      await Promise.all([loadAccounts(), loadFeed(platformFilter, sort)]);
+      await reloadTracked();
     } finally {
       setSyncingId(null);
     }
@@ -284,71 +431,328 @@ export function TrendsSection({
         return;
       }
       setAccounts((prev) => prev.filter((a) => a.id !== account.id));
-      setFeed((prev) => prev.filter((item) => item.account_id !== account.id));
+      setFeeds((prev) => ({ ...prev, tracked: prev.tracked.filter((item) => item.account_id !== account.id) }));
       toast.success(en ? `Removed @${account.handle}` : `Убрали @${account.handle}`);
     } finally {
       setDeletingId(null);
     }
   };
 
+  const nichePills = (scope: FeedScope) => {
+    const list = nichesByScope[scope];
+    if (list.length === 0 && nicheFilter[scope] === "all") return null;
+    const all = { id: "all", label: "Все ниши", label_en: "All niches" };
+    return (
+      <div
+        data-testid={`trends-niche-filter-${scope}`}
+        className="-mx-1 flex min-w-0 max-w-full gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {[all, ...list].map((n) => {
+          const active = nicheFilter[scope] === n.id;
+          const count = "count" in n && typeof n.count === "number" ? n.count : null;
+          return (
+            <button
+              key={n.id}
+              type="button"
+              onClick={() => setNicheFilter((prev) => ({ ...prev, [scope]: n.id }))}
+              className={cn(
+                "shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
+                active ? "bg-foreground text-background" : "bg-[var(--pill)] text-foreground hover:bg-muted",
+              )}
+            >
+              {en ? n.label_en : n.label}
+              {count !== null ? ` ${count}` : ""}
+            </button>
+          );
+        })}
+      </div>
+    );
+  };
+
+  const platformAndSort = (scope: FeedScope) => (
+    <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        {(["all", "instagram", "tiktok"] as const).map((pf) => (
+          <button
+            key={pf}
+            type="button"
+            onClick={() => setPlatformFilter((prev) => ({ ...prev, [scope]: pf }))}
+            className={cn(
+              "rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
+              platformFilter[scope] === pf
+                ? "bg-foreground text-background"
+                : "bg-[var(--pill)] text-foreground hover:bg-muted",
+            )}
+          >
+            {pf === "all" ? (en ? "All" : "Все") : pf === "instagram" ? "Instagram" : "TikTok"}
+          </button>
+        ))}
+      </div>
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        {(
+          [
+            { id: "outlier", ru: "Outlier x", en: "Outlier x" },
+            { id: "velocity", ru: "Скорость", en: "Velocity" },
+            { id: "recent", ru: "Новизна", en: "Recent" },
+          ] as const
+        ).map((opt) => (
+          <button
+            key={opt.id}
+            type="button"
+            onClick={() => setSort((prev) => ({ ...prev, [scope]: opt.id }))}
+            className={cn(
+              "rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
+              sort[scope] === opt.id
+                ? "bg-foreground text-background"
+                : "bg-[var(--pill)] text-foreground hover:bg-muted",
+            )}
+          >
+            {en ? opt.en : opt.ru}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
+  const feedGrid = (scope: FeedScope) => {
+    const items = feeds[scope];
+    if (feedLoading[scope] && items.length === 0) {
+      return (
+        <div className={REEL_GRID}>
+          {Array.from({ length: 8 }).map((_, idx) => (
+            <div key={idx} className="aspect-[9/16] animate-pulse rounded-2xl border border-border bg-card" />
+          ))}
+        </div>
+      );
+    }
+    if (items.length === 0) {
+      const filtered = nicheFilter[scope] !== "all" || platformFilter[scope] !== "all";
+      return (
+        <div data-testid="trends-feed-empty" className="rounded-2xl border border-border bg-card px-6 py-10 text-center">
+          <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-[var(--pill)] text-foreground">
+            {scope === "global" ? <TrendingUp className="h-5 w-5" /> : <Users className="h-5 w-5" />}
+          </div>
+          <p className="text-sm font-medium text-foreground">
+            {filtered
+              ? en
+                ? "No videos match these filters yet"
+                : "Под эти фильтры пока нет роликов"
+              : scope === "global"
+                ? en
+                  ? "Trend feed is being collected"
+                  : "Лента трендов собирается"
+                : accounts.length === 0
+                  ? en
+                    ? "No tracked accounts yet"
+                    : "Пока нет отслеживаемых аккаунтов"
+                  : en
+                    ? "Waiting for the first video snapshots"
+                    : "Ждём первые снимки роликов"}
+          </p>
+          <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-muted-foreground">
+            {filtered
+              ? en
+                ? "Try another niche or platform - new breakout videos appear here as they are collected."
+                : "Попробуй другую нишу или платформу - новые залётные ролики появятся здесь по мере сбора."
+              : scope === "global"
+                ? en
+                  ? "Breakout videos from different niches will show up here soon."
+                  : "Скоро здесь появятся залётные ролики из разных ниш."
+                : accounts.length === 0
+                  ? en
+                    ? "Add competitor or creator profiles above - their breakout reels will appear here."
+                    : "Добавь выше профили конкурентов или авторов - их залётные ролики появятся здесь."
+                  : en
+                    ? "Accounts are saved. As soon as the first snapshots are collected, their videos will appear here."
+                    : "Аккаунты сохранены. Как только соберутся первые снимки, их ролики появятся здесь."}
+          </p>
+        </div>
+      );
+    }
+    return (
+      <div className={REEL_GRID}>
+        {items.map((item) => (
+          <ReelCard key={item.id} item={item} en={en} onOpenInOki={onOpenInOki} />
+        ))}
+      </div>
+    );
+  };
+
+  const tabs: Array<{ id: TrendsTab; ru: string; en: string }> = [
+    { id: "feed", ru: "Лента трендов", en: "Trend feed" },
+    { id: "accounts", ru: "Отслеживаемые аккаунты", en: "Tracked accounts" },
+    { id: "repeat", ru: "Повтори тренд", en: "Repeat a trend" },
+  ];
+
   return (
     <section
       data-testid="trends-section"
-      className="mx-auto w-full max-w-[1040px] min-w-0 overflow-x-hidden pb-12"
+      className="mx-auto w-full max-w-[1120px] min-w-0 overflow-x-hidden pb-12"
     >
-      <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <header className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
           <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-full bg-[var(--pill)] px-2.5 py-1 text-[11px] font-medium text-foreground">
             <TrendingUp className="h-3.5 w-3.5" />
             <span>{en ? "Trend radar" : "Радар трендов"}</span>
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            {en ? "Trending" : "В тренде"}
-          </h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{en ? "Trending" : "В тренде"}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {en
-              ? "Pick a proven format to repeat in OKI or track creators to catch breakout videos early."
-              : "Выбирай готовый формат для повтора в OKI или отслеживай аккаунты конкурентов и лови залётные ролики."}
+              ? "Watch breakout videos by niche, track creators, and adapt any format in OKI."
+              : "Смотри залётные ролики по нишам, отслеживай авторов и адаптируй любой формат в OKI."}
           </p>
         </div>
 
         <div
           role="tablist"
           aria-label={en ? "Trends views" : "Вкладки раздела В тренде"}
-          className="inline-flex w-full shrink-0 rounded-xl border border-border bg-card p-1 sm:w-auto"
+          className="flex w-full min-w-0 shrink-0 rounded-xl border border-border bg-card p-1 lg:w-auto"
         >
-          <button
-            type="button"
-            role="tab"
-            data-testid="trends-tab-repeat"
-            aria-selected={tab === "repeat"}
-            onClick={() => setTab("repeat")}
-            className={cn(
-              "flex-1 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors sm:flex-initial",
-              tab === "repeat"
-                ? "bg-foreground text-background"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {en ? "Repeat a trend" : "Повтори тренд"}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            data-testid="trends-tab-accounts"
-            aria-selected={tab === "accounts"}
-            onClick={() => setTab("accounts")}
-            className={cn(
-              "flex-1 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors sm:flex-initial",
-              tab === "accounts"
-                ? "bg-foreground text-background"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {en ? "Tracked accounts" : "Отслеживаемые аккаунты"}
-          </button>
+          {tabs.map((tb) => (
+            <button
+              key={tb.id}
+              type="button"
+              role="tab"
+              data-testid={`trends-tab-${tb.id}`}
+              aria-selected={tab === tb.id}
+              onClick={() => setTab(tb.id)}
+              className={cn(
+                "min-w-0 flex-1 truncate rounded-lg px-2 py-2 text-[11px] font-medium transition-colors sm:px-3.5 sm:text-xs lg:flex-initial",
+                tab === tb.id ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {en ? tb.en : tb.ru}
+            </button>
+          ))}
         </div>
       </header>
+
+      {tab === "feed" && (
+        <div className="min-w-0 space-y-3" data-testid="trends-feed-tab">
+          {nichePills("global")}
+          {platformAndSort("global")}
+          {feedGrid("global")}
+        </div>
+      )}
+
+      {tab === "accounts" && (
+        <div className="min-w-0 space-y-4" data-testid="trends-accounts-tab">
+          <form onSubmit={handleAddAccount} className="rounded-2xl border border-border bg-card p-3.5">
+            <p className="text-xs font-medium text-foreground">
+              {en ? "Add an Instagram or TikTok account to track" : "Добавить аккаунт Instagram или TikTok для отслеживания"}
+            </p>
+            <div className="mt-2.5 flex flex-col gap-2 sm:flex-row">
+              <div className="inline-flex shrink-0 rounded-xl border border-border bg-background p-1">
+                {(["instagram", "tiktok"] as const).map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setAddPlatform(p)}
+                    className={cn(
+                      "flex-1 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors sm:flex-initial",
+                      addPlatform === p ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {p === "instagram" ? "Instagram" : "TikTok"}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="text"
+                value={handleInput}
+                onChange={(e) => setHandleInput(e.target.value)}
+                placeholder={en ? "@username or profile link" : "@username или ссылка на профиль"}
+                aria-label={en ? "Account handle or URL" : "Ник или ссылка на профиль"}
+                className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3.5 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-foreground/50 focus:outline-none"
+              />
+              <select
+                value={addNiche}
+                onChange={(e) => setAddNiche(e.target.value)}
+                aria-label={en ? "Account niche" : "Ниша аккаунта"}
+                className="min-w-0 shrink-0 rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground focus:border-foreground/50 focus:outline-none sm:max-w-[200px]"
+              >
+                <option value="">{en ? "Niche (optional)" : "Ниша (необязательно)"}</option>
+                {NICHE_OPTIONS.map((n) => (
+                  <option key={n.id} value={n.id}>
+                    {en ? n.label_en : n.label}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="submit"
+                disabled={addingAccount || !handleInput.trim()}
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-foreground px-4 py-2 text-xs font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-50"
+              >
+                {addingAccount ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+                <span>{en ? "Add" : "Добавить"}</span>
+              </button>
+            </div>
+          </form>
+
+          {accountsLoading ? (
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <LoaderCircle className="h-4 w-4 animate-spin" />
+              <span>{en ? "Loading tracked accounts..." : "Загружаем отслеживаемые аккаунты..."}</span>
+            </div>
+          ) : accounts.length > 0 ? (
+            <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {accounts.map((acc) => {
+                const outlier = formatOutlier(acc.top_outlier);
+                const isSyncing = syncingId === acc.id;
+                const isDeleting = deletingId === acc.id;
+                return (
+                  <div
+                    key={acc.id}
+                    data-testid="tracked-account-card"
+                    className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <span className="truncate text-sm font-medium text-foreground">@{acc.handle}</span>
+                        <span className="shrink-0 rounded-full bg-[var(--pill)] px-2 py-0.5 text-[10px] uppercase text-muted-foreground">
+                          {acc.platform === "tiktok" ? "TikTok" : "IG"}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                        {en ? `Videos: ${acc.items_count}` : `Роликов: ${acc.items_count}`}
+                        {outlier ? ` - max ${outlier}` : ""}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void handleSyncAccount(acc)}
+                        disabled={isSyncing}
+                        title={en ? "Refresh" : "Обновить"}
+                        aria-label={en ? `Refresh @${acc.handle}` : `Обновить @${acc.handle}`}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--pill)] text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+                      >
+                        <RefreshCw className={cn("h-3.5 w-3.5", isSyncing && "animate-spin")} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteAccount(acc)}
+                        disabled={isDeleting}
+                        title={en ? "Remove" : "Удалить"}
+                        aria-label={en ? `Remove @${acc.handle}` : `Удалить @${acc.handle}`}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--pill)] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
+
+          <div className="min-w-0 space-y-3">
+            {nichePills("tracked")}
+            {platformAndSort("tracked")}
+            {feedGrid("tracked")}
+          </div>
+        </div>
+      )}
 
       {tab === "repeat" && (
         <div className="min-w-0 space-y-5">
@@ -485,338 +889,6 @@ export function TrendsSection({
               })}
             </div>
           )}
-        </div>
-      )}
-
-      {tab === "accounts" && (
-        <div className="min-w-0 space-y-6">
-          <form
-            onSubmit={handleAddAccount}
-            className="rounded-2xl border border-border bg-card p-4"
-          >
-            <p className="text-xs font-medium text-foreground">
-              {en
-                ? "Add an Instagram or TikTok account to track"
-                : "Добавить аккаунт Instagram или TikTok для отслеживания"}
-            </p>
-            <div className="mt-3 flex flex-col gap-2.5 sm:flex-row">
-              <div className="inline-flex shrink-0 rounded-xl border border-border bg-background p-1">
-                <button
-                  type="button"
-                  onClick={() => setAddPlatform("instagram")}
-                  className={cn(
-                    "flex-1 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors sm:flex-initial",
-                    addPlatform === "instagram"
-                      ? "bg-foreground text-background"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  Instagram
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAddPlatform("tiktok")}
-                  className={cn(
-                    "flex-1 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors sm:flex-initial",
-                    addPlatform === "tiktok"
-                      ? "bg-foreground text-background"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  TikTok
-                </button>
-              </div>
-
-              <input
-                type="text"
-                value={handleInput}
-                onChange={(e) => setHandleInput(e.target.value)}
-                placeholder={
-                  en
-                    ? "@username or profile link"
-                    : "@username или ссылка на профиль"
-                }
-                aria-label={en ? "Account handle or URL" : "Ник или ссылка на профиль"}
-                className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3.5 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-foreground/50 focus:outline-none"
-              />
-
-              <button
-                type="submit"
-                disabled={addingAccount || !handleInput.trim()}
-                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-foreground px-4 py-2 text-xs font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-50"
-              >
-                {addingAccount ? (
-                  <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Plus className="h-3.5 w-3.5" />
-                )}
-                <span>{en ? "Add" : "Добавить"}</span>
-              </button>
-            </div>
-          </form>
-
-          {accountsLoading ? (
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <LoaderCircle className="h-4 w-4 animate-spin" />
-              <span>{en ? "Loading tracked accounts..." : "Загружаем отслеживаемые аккаунты..."}</span>
-            </div>
-          ) : accounts.length > 0 ? (
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-medium text-foreground">
-                  {en ? `Tracked (${accounts.length})` : `Отслеживаемые (${accounts.length})`}
-                </h2>
-              </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {accounts.map((acc) => {
-                  const outlier = formatOutlier(acc.top_outlier);
-                  const isSyncing = syncingId === acc.id;
-                  const isDeleting = deletingId === acc.id;
-
-                  return (
-                    <div
-                      key={acc.id}
-                      data-testid="tracked-account-card"
-                      className="flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-border bg-card px-3.5 py-3"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="truncate text-sm font-medium text-foreground">
-                            @{acc.handle}
-                          </span>
-                          <span className="shrink-0 rounded-full bg-[var(--pill)] px-2 py-0.5 text-[10px] uppercase text-muted-foreground">
-                            {acc.platform === "tiktok" ? "TikTok" : "IG"}
-                          </span>
-                        </div>
-                        <p className="mt-0.5 text-[11px] text-muted-foreground">
-                          {en
-                            ? `Videos: ${acc.items_count}`
-                            : `Роликов: ${acc.items_count}`}
-                          {outlier ? ` - max ${outlier}` : ""}
-                        </p>
-                      </div>
-
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => void handleSyncAccount(acc)}
-                          disabled={isSyncing}
-                          title={en ? "Refresh" : "Обновить"}
-                          aria-label={en ? `Refresh @${acc.handle}` : `Обновить @${acc.handle}`}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--pill)] text-foreground transition-colors hover:bg-muted disabled:opacity-50"
-                        >
-                          <RefreshCw className={cn("h-3.5 w-3.5", isSyncing && "animate-spin")} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteAccount(acc)}
-                          disabled={isDeleting}
-                          title={en ? "Remove" : "Удалить"}
-                          aria-label={en ? `Remove @${acc.handle}` : `Удалить @${acc.handle}`}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--pill)] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ) : null}
-
-          <div className="space-y-4">
-            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {(["all", "instagram", "tiktok"] as const).map((pf) => (
-                  <button
-                    key={pf}
-                    type="button"
-                    onClick={() => setPlatformFilter(pf)}
-                    className={cn(
-                      "rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
-                      platformFilter === pf
-                        ? "bg-foreground text-background"
-                        : "bg-[var(--pill)] text-foreground hover:bg-muted",
-                    )}
-                  >
-                    {pf === "all" ? (en ? "All" : "Все") : pf === "instagram" ? "Instagram" : "TikTok"}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                {(
-                  [
-                    { id: "outlier", ru: "Outlier x", en: "Outlier x" },
-                    { id: "velocity", ru: "Скорость", en: "Velocity" },
-                    { id: "recent", ru: "Новизна", en: "Recent" },
-                  ] as const
-                ).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setSort(opt.id)}
-                    className={cn(
-                      "rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
-                      sort === opt.id
-                        ? "bg-foreground text-background"
-                        : "bg-[var(--pill)] text-foreground hover:bg-muted",
-                    )}
-                  >
-                    {en ? opt.en : opt.ru}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {feedLoading ? (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {Array.from({ length: 3 }).map((_, idx) => (
-                  <div
-                    key={idx}
-                    className="h-56 animate-pulse rounded-2xl border border-border bg-card p-4"
-                  />
-                ))}
-              </div>
-            ) : feed.length === 0 ? (
-              <div
-                data-testid="trends-feed-empty"
-                className="rounded-2xl border border-border bg-card px-6 py-10 text-center"
-              >
-                <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-[var(--pill)] text-foreground">
-                  <Users className="h-5 w-5" />
-                </div>
-                <p className="text-sm font-medium text-foreground">
-                  {accounts.length === 0
-                    ? en
-                      ? "No tracked accounts yet"
-                      : "Пока нет отслеживаемых аккаунтов"
-                    : en
-                      ? "Waiting for the first video snapshots"
-                      : "Ждём первые снимки роликов"}
-                </p>
-                <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-muted-foreground">
-                  {accounts.length === 0
-                    ? en
-                      ? "Add competitor or creator profiles above - we will surface breakout reels with outlier and velocity metrics."
-                      : "Добавь выше профили конкурентов или авторов из твоей ниши - покажем ролики, которые выстрелили выше обычного, с метриками Outlier и скоростью набора."
-                    : en
-                      ? "Accounts are saved. As soon as the first snapshots are collected, breakout videos will appear here ready to break down in OKI."
-                      : "Аккаунты сохранены. Как только соберутся первые снимки просмотров, здесь появятся залётные ролики с кнопкой разбора в OKI."}
-                </p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {feed.map((item) => {
-                  const outlier = formatOutlier(item.outlier_ratio);
-                  const vel =
-                    item.velocity_per_hour !== null && item.velocity_per_hour > 0
-                      ? `${formatCompact(item.velocity_per_hour, en)}/${en ? "hr" : "ч"}`
-                      : null;
-                  const er =
-                    item.engagement_rate !== null && Number.isFinite(item.engagement_rate)
-                      ? `ER ${item.engagement_rate.toFixed(1)}%`
-                      : null;
-
-                  return (
-                    <article
-                      key={item.id}
-                      data-testid="trend-feed-card"
-                      className="flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-border bg-card"
-                    >
-                      <div className="min-w-0">
-                        <div className="relative aspect-[16/10] w-full overflow-hidden bg-[var(--pill)]">
-                          {item.thumbnail_url ? (
-                            <img
-                              src={item.thumbnail_url}
-                              alt={`@${item.account_handle}`}
-                              loading="lazy"
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
-                              @{item.account_handle}
-                            </div>
-                          )}
-                          <div className="absolute left-2.5 top-2.5 flex flex-wrap gap-1.5">
-                            {outlier && (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-black/75 px-2.5 py-0.5 text-[11px] font-semibold text-white">
-                                <Flame className="h-3 w-3" />
-                                Outlier {outlier}
-                              </span>
-                            )}
-                            {vel && (
-                              <span className="rounded-full bg-black/70 px-2 py-0.5 text-[11px] text-white">
-                                {vel}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="space-y-2.5 p-4">
-                          <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                            <span className="truncate font-medium text-foreground">
-                              @{item.account_handle}
-                            </span>
-                            <span className="shrink-0">
-                              {formatRelativeDate(item.published_at, en)}
-                            </span>
-                          </div>
-
-                          <p className="line-clamp-3 break-words text-xs leading-relaxed text-muted-foreground">
-                            {item.caption?.trim() ||
-                              (en ? "No caption provided" : "Без текстового описания")}
-                          </p>
-
-                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                            <span className="rounded-full bg-[var(--pill)] px-2.5 py-0.5 text-[11px] text-foreground">
-                              {formatCompact(item.views, en)} {en ? "views" : "просм."}
-                            </span>
-                            {item.likes !== null && (
-                              <span className="rounded-full bg-[var(--pill)] px-2.5 py-0.5 text-[11px] text-muted-foreground">
-                                {formatCompact(item.likes, en)} {en ? "likes" : "лайк."}
-                              </span>
-                            )}
-                            {er && (
-                              <span className="rounded-full bg-[var(--pill)] px-2.5 py-0.5 text-[11px] text-muted-foreground">
-                                {er}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2 border-t border-border/70 p-3">
-                        <button
-                          type="button"
-                          onClick={() => onOpenInOki(buildFeedOkiPrompt(item, en))}
-                          className="inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl bg-foreground px-3 py-2 text-xs font-medium text-background transition-opacity hover:opacity-90"
-                        >
-                          <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                          <span className="truncate">
-                            {en ? "Break down in OKI" : "Разобрать и повторить в OKI"}
-                          </span>
-                        </button>
-                        {item.url && (
-                          <a
-                            href={item.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            title={en ? "Open original" : "Открыть оригинал"}
-                            aria-label={en ? "Open original" : "Открыть оригинал"}
-                            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--pill)] text-foreground transition-colors hover:bg-muted"
-                          >
-                            <ArrowUpRight className="h-4 w-4" />
-                          </a>
-                        )}
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-          </div>
         </div>
       )}
     </section>
