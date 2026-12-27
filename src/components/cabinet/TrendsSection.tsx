@@ -11,6 +11,8 @@ import {
   Trash2,
   TrendingUp,
   Users,
+  SlidersHorizontal,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -20,19 +22,82 @@ import type { TrackedAccount, TrendFeedItem, TrendNiche, TrendTemplate } from "@
 
 export type TrendsTab = "feed" | "accounts" | "repeat";
 export type TrendsPlatformFilter = "all" | "instagram" | "tiktok";
-export type TrendsSort = "outlier" | "velocity" | "recent";
+export type TrendsSort = "outlier" | "velocity" | "views" | "recent";
+export type TrendsLanguage = "all" | "ru" | "en";
+export type TrendsPeriod = "7d" | "30d" | "all";
+export type TrendsAudience = "all" | "micro" | "mid" | "macro" | "mega";
+export type TrendsDuration = "all" | "short" | "medium" | "long";
+export type TrendsMinOutlier = "all" | "3" | "5" | "10";
+
+type FeedFilters = {
+  platform: TrendsPlatformFilter;
+  sort: TrendsSort;
+  niche: string;
+  language: TrendsLanguage;
+  period: TrendsPeriod;
+  audience: TrendsAudience;
+  duration: TrendsDuration;
+  minOutlier: TrendsMinOutlier;
+};
+
+const DEFAULT_FILTERS: FeedFilters = {
+  platform: "all",
+  sort: "outlier",
+  niche: "all",
+  language: "all",
+  period: "7d",
+  audience: "all",
+  duration: "all",
+  minOutlier: "all",
+};
 type FeedScope = "global" | "tracked";
 
 const NICHE_OPTIONS: TrendNiche[] = [
-  { id: "business", label: "Бизнес и маркетинг", label_en: "Business and marketing" },
-  { id: "ai", label: "ИИ и нейросети", label_en: "AI and neural nets" },
-  { id: "personal_brand", label: "Личный бренд", label_en: "Personal brand" },
-  { id: "humor_lifestyle", label: "Юмор и лайфстайл", label_en: "Humor and lifestyle" },
-  { id: "sport", label: "Спорт и развлечения", label_en: "Sports and entertainment" },
-  { id: "travel", label: "Путешествия и отдых", label_en: "Travel and leisure" },
-  { id: "food", label: "Еда и рецепты", label_en: "Food and recipes" },
-  { id: "beauty_fashion", label: "Красота и мода", label_en: "Beauty and fashion" },
+  { id: "real_estate", label: "Недвижимость", label_en: "Real Estate" },
+  { id: "beauty_health", label: "Красота и здоровье", label_en: "Beauty & Health" },
+  { id: "business_marketing", label: "Бизнес и маркетинг", label_en: "Business & Marketing" },
+  { id: "experts_education", label: "Эксперты и обучение", label_en: "Experts & Education" },
+  { id: "ai_tech", label: "ИИ и нейросети", label_en: "AI & Tech" },
+  { id: "finance_investing", label: "Финансы и инвестиции", label_en: "Finance & Investing" },
+  { id: "mlm_network", label: "Сетевой бизнес", label_en: "MLM & Affiliate" },
+  { id: "psychology_relationships", label: "Психология и отношения", label_en: "Psychology & Relationships" },
+  { id: "fitness_nutrition", label: "Фитнес и питание", label_en: "Fitness & Nutrition" },
+  { id: "ecommerce_products", label: "E-commerce и товары", label_en: "E-commerce & Products" },
+  { id: "personal_lifestyle", label: "Личный бренд и лайфстайл", label_en: "Personal Brand & Lifestyle" },
+  { id: "auto", label: "Авто", label_en: "Cars" },
+  { id: "food_cooking", label: "Еда и рецепты", label_en: "Food & Cooking" },
+  { id: "humor_entertainment", label: "Юмор и развлечения", label_en: "Humor & Entertainment" },
 ];
+
+/** Направление из профиля -> ниша ленты трендов. */
+export function profileNicheToTrendNiche(niche: string | null | undefined, subtype: string | null | undefined): string | null {
+  if (niche === "realty") return "real_estate";
+  if (niche === "mlm") return "mlm_network";
+  if (niche === "blog") {
+    if (subtype === "psychologist" || subtype === "tarot") return "psychology_relationships";
+    return "personal_lifestyle";
+  }
+  return null;
+}
+
+const LANGUAGE_LABELS: Record<string, { ru: string; en: string }> = {
+  ru: { ru: "Русский", en: "Russian" },
+  en: { ru: "Английский", en: "English" },
+  other: { ru: "Другой", en: "Other" },
+};
+
+const DURATION_LABELS: Record<string, { ru: string; en: string }> = {
+  short: { ru: "до 15 с", en: "under 15s" },
+  medium: { ru: "15-60 с", en: "15-60s" },
+  long: { ru: "60 с+", en: "60s+" },
+};
+
+const AUDIENCE_LABELS: Record<string, { ru: string; en: string }> = {
+  micro: { ru: "До 10 тыс.", en: "Under 10K" },
+  mid: { ru: "10-100 тыс.", en: "10K-100K" },
+  macro: { ru: "100 тыс. - 1 млн", en: "100K - 1M" },
+  mega: { ru: "1 млн+", en: "1M+" },
+};
 
 async function authHeaders(): Promise<Record<string, string>> {
   const { data } = await supabase.auth.getSession();
@@ -66,16 +131,19 @@ function formatRelativeDate(iso: string | null, en: boolean): string {
 function buildFeedOkiPrompt(item: TrendFeedItem, en: boolean): string {
   const platformLabel = item.platform === "tiktok" ? "TikTok" : "Instagram Reels";
   const parts: string[] = [];
-  if (item.outlier_ratio && item.outlier_ratio > 0) parts.push(`Outlier ${item.outlier_ratio.toFixed(1)}x`);
+  if (item.outlier_ratio && item.outlier_ratio > 0) parts.push(`${en ? "Outlier" : "Взлёт"} ${item.outlier_ratio.toFixed(1)}x`);
   if (item.views) parts.push(`${formatCompact(item.views, en)} ${en ? "views" : "просмотров"}`);
   if (item.velocity_per_hour && item.velocity_per_hour > 0) {
     parts.push(`${formatCompact(item.velocity_per_hour, en)}/${en ? "hr" : "ч"}`);
   }
   const metrics = parts.length ? ` (${parts.join(", ")})` : "";
   const snippet = (item.caption ?? "").trim().slice(0, 260);
+  const nicheName = en ? item.niche_label_en : item.niche_label;
+  const nicheOk = nicheName && item.niche !== "unclassified";
   if (en) {
     return [
       `Break down and adapt this viral ${platformLabel} video from @${item.account_handle}${metrics} for my niche.`,
+      nicheOk ? `Trend niche: ${nicheName}.` : "",
       item.url ? `Link: ${item.url}` : "",
       snippet ? `Caption: "${snippet}"` : "",
       "Give me: why it worked, 3 adapted hooks for my niche, a second-by-second script, on-screen text, and a caption.",
@@ -85,6 +153,7 @@ function buildFeedOkiPrompt(item: TrendFeedItem, en: boolean): string {
   }
   return [
     `Разбери и адаптируй под мою нишу этот залётный ролик из ${platformLabel} от @${item.account_handle}${metrics}.`,
+    nicheOk ? `Ниша ролика: ${nicheName}.` : "",
     item.url ? `Ссылка: ${item.url}` : "",
     snippet ? `Описание ролика: «${snippet}»` : "",
     "Распиши: за счёт чего сработал хук, 3 варианта адаптации под мою нишу, готовый сценарий по секундам, текст на экран и подпись к посту.",
@@ -127,10 +196,12 @@ function ReelCard({
   item,
   en,
   onOpenInOki,
+  onOpenDetails,
 }: {
   item: TrendFeedItem;
   en: boolean;
   onOpenInOki: (prompt: string) => void;
+  onOpenDetails: (item: TrendFeedItem) => void;
 }) {
   const outlier = formatOutlier(item.outlier_ratio);
   const nicheLabel = en ? item.niche_label_en : item.niche_label;
@@ -144,7 +215,13 @@ function ReelCard({
       data-testid="trend-feed-card"
       className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card"
     >
-      <div className="relative aspect-[9/16] w-full overflow-hidden bg-[var(--pill)]">
+      <button
+        type="button"
+        data-testid="trend-feed-card-open"
+        onClick={() => onOpenDetails(item)}
+        aria-label={en ? "Open video breakdown" : "Открыть разбор ролика"}
+        className="relative block aspect-[9/16] w-full overflow-hidden bg-muted text-left"
+      >
         <ReelCover src={item.thumbnail_url} handle={item.account_handle} />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/75 to-transparent" />
         <div className="absolute left-1.5 top-1.5 flex max-w-[calc(100%-0.75rem)] flex-wrap gap-1">
@@ -154,7 +231,7 @@ function ReelCard({
           {outlier && (
             <span className="inline-flex items-center gap-0.5 rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-black">
               <Flame className="h-3 w-3" />
-              Outlier {outlier}
+              {en ? "Outlier" : "Взлёт"} {outlier}
             </span>
           )}
         </div>
@@ -164,14 +241,14 @@ function ReelCard({
           </span>
           {vel && <span className="rounded-full bg-black/70 px-2 py-0.5 text-[10px] text-white">{vel}</span>}
         </div>
-      </div>
+      </button>
 
       <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-2.5">
         <div className="flex min-w-0 items-center justify-between gap-1.5 text-[11px] text-muted-foreground">
           <span className="truncate font-medium text-foreground">@{item.account_handle}</span>
           <span className="shrink-0">{formatRelativeDate(item.published_at, en)}</span>
         </div>
-        {nicheLabel && (
+        {nicheLabel && item.niche !== "unclassified" && (
           <span className="w-fit max-w-full truncate rounded-full bg-[var(--pill)] px-2 py-0.5 text-[10px] text-muted-foreground">
             {nicheLabel}
           </span>
@@ -207,6 +284,132 @@ function ReelCard({
   );
 }
 
+
+function TrendDetails({
+  item,
+  en,
+  onClose,
+  onOpenInOki,
+}: {
+  item: TrendFeedItem;
+  en: boolean;
+  onClose: () => void;
+  onOpenInOki: (prompt: string) => void;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const outlier = formatOutlier(item.outlier_ratio);
+  const lang = item.language ? LANGUAGE_LABELS[item.language] : undefined;
+  const dur = item.duration_bucket ? DURATION_LABELS[item.duration_bucket] : undefined;
+  const tier = item.audience_tier ? AUDIENCE_LABELS[item.audience_tier] : undefined;
+  const nicheName = item.niche && item.niche !== "unclassified" ? (en ? item.niche_label_en : item.niche_label) : null;
+  const num = (v: number | null | undefined) => (v === null || v === undefined ? (en ? "No data" : "Нет данных") : formatCompact(v, en));
+  const rows: Array<[string, string]> = [
+    [
+      en ? "Outlier" : "Взлёт",
+      outlier
+        ? outlier + (item.qualification_type === "niche" ? (en ? " vs niche median" : " к медиане ниши") : item.qualification_type === "author" ? (en ? " vs author median" : " к медиане автора") : "")
+        : "-",
+    ],
+    [en ? "Views" : "Просмотры", num(item.views)],
+    [en ? "Engagement" : "Вовлечённость", item.engagement_rate === null || item.engagement_rate === undefined ? (en ? "No data" : "Нет данных") : item.engagement_rate.toFixed(1) + "%"],
+    [en ? "Views per hour" : "Скорость в час", item.velocity_per_hour && item.velocity_per_hour > 0 ? num(item.velocity_per_hour) : en ? "No data" : "Нет данных"],
+    [en ? "Likes" : "Лайки", num(item.likes)],
+    [en ? "Comments" : "Комментарии", num(item.comments)],
+    [en ? "Shares" : "Репосты", num(item.shares)],
+    [en ? "Saves" : "Сохранения", num(item.saves)],
+    [en ? "Language" : "Язык", lang ? (en ? lang.en : lang.ru) : "-"],
+    [en ? "Niche" : "Ниша", nicheName ?? (en ? "Not classified" : "Не определена")],
+    [en ? "Duration" : "Длительность", item.duration_sec ? Math.round(item.duration_sec) + (en ? " s" : " с") + (dur ? " (" + (en ? dur.en : dur.ru) + ")" : "") : "-"],
+    [en ? "Author size" : "Размер автора", tier ? (en ? tier.en : tier.ru) : en ? "No data" : "Нет данных"],
+    [en ? "Published" : "Опубликован", formatRelativeDate(item.published_at, en) || "-"],
+  ];
+
+  return (
+    <div
+      data-testid="trend-details"
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 sm:items-center sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        className="flex max-h-[92dvh] w-full max-w-3xl min-w-0 flex-col overflow-hidden rounded-t-2xl border border-border bg-card sm:rounded-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
+          <p className="truncate text-sm font-medium text-foreground">
+            {en ? "Video breakdown" : "Разбор ролика"} - @{item.account_handle}
+          </p>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={en ? "Close" : "Закрыть"}
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border text-foreground hover:bg-muted"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto p-4 sm:grid-cols-[220px_minmax(0,1fr)]">
+          <div className="relative mx-auto aspect-[9/16] w-full max-w-[220px] overflow-hidden rounded-xl bg-muted">
+            <ReelCover src={item.thumbnail_url} handle={item.account_handle} />
+            {outlier && (
+              <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-black">
+                <Flame className="h-3 w-3" />
+                {en ? "Outlier" : "Взлёт"} {outlier}
+              </span>
+            )}
+          </div>
+          <div className="flex min-w-0 flex-col gap-3">
+            <div>
+              <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{en ? "Caption" : "Описание"}</p>
+              <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-foreground">
+                {item.caption?.trim() || (en ? "No caption" : "Без описания")}
+              </p>
+            </div>
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+              {rows.map(([k, v]) => (
+                <div key={k} className="flex min-w-0 items-baseline justify-between gap-2 border-b border-border/60 pb-1">
+                  <dt className="shrink-0 text-muted-foreground">{k}</dt>
+                  <dd className="min-w-0 truncate text-right font-medium text-foreground">{v}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="mt-auto flex flex-col gap-2 pt-1 sm:flex-row">
+              <button
+                type="button"
+                data-testid="trend-details-oki-btn"
+                onClick={() => onOpenInOki(buildFeedOkiPrompt(item, en))}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-foreground px-3.5 py-2.5 text-xs font-medium text-background transition-opacity hover:opacity-90"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                {en ? "Break down and repeat in OKI" : "Разобрать и повторить в OKI"}
+              </button>
+              {item.url && (
+                <a
+                  href={item.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border px-3.5 py-2.5 text-xs font-medium text-foreground hover:bg-muted"
+                >
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                  {en ? "Open original" : "Открыть оригинал"}
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const REEL_GRID = "grid min-w-0 grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4";
 
 export function TrendsSection({
@@ -228,7 +431,6 @@ export function TrendsSection({
   const [accounts, setAccounts] = useState<TrackedAccount[]>([]);
   const [accountsLoading, setAccountsLoading] = useState(false);
   const [addPlatform, setAddPlatform] = useState<"instagram" | "tiktok">("instagram");
-  const [addNiche, setAddNiche] = useState<string>("");
   const [handleInput, setHandleInput] = useState("");
   const [addingAccount, setAddingAccount] = useState(false);
   const [syncingId, setSyncingId] = useState<number | null>(null);
@@ -238,12 +440,36 @@ export function TrendsSection({
   const [feeds, setFeeds] = useState<Record<FeedScope, TrendFeedItem[]>>({ global: [], tracked: [] });
   const [feedLoading, setFeedLoading] = useState<Record<FeedScope, boolean>>({ global: true, tracked: false });
   const [nichesByScope, setNichesByScope] = useState<Record<FeedScope, TrendNiche[]>>({ global: [], tracked: [] });
-  const [platformFilter, setPlatformFilter] = useState<Record<FeedScope, TrendsPlatformFilter>>({
-    global: "all",
-    tracked: "all",
+  const [filters, setFilters] = useState<Record<FeedScope, FeedFilters>>({
+    global: { ...DEFAULT_FILTERS },
+    tracked: { ...DEFAULT_FILTERS, period: "all" },
   });
-  const [sort, setSort] = useState<Record<FeedScope, TrendsSort>>({ global: "outlier", tracked: "outlier" });
-  const [nicheFilter, setNicheFilter] = useState<Record<FeedScope, string>>({ global: "all", tracked: "all" });
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [details, setDetails] = useState<TrendFeedItem | null>(null);
+  const [profileNiche, setProfileNiche] = useState<string | null>(null);
+
+  const setFilter = <K extends keyof FeedFilters>(scope: FeedScope, key: K, value: FeedFilters[K]) =>
+    setFilters((prev) => ({ ...prev, [scope]: { ...prev[scope], [key]: value } }));
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const { data: u } = await supabase.auth.getUser();
+        const uid = u.user?.id;
+        if (!uid) return;
+        const { data } = await supabase.from("profiles").select("niche, niche_subtype").eq("user_id", uid).maybeSingle();
+        if (cancelled || !data) return;
+        const row = data as { niche?: string | null; niche_subtype?: string | null };
+        setProfileNiche(profileNicheToTrendNiche(row.niche, row.niche_subtype));
+      } catch {
+        /* ниша профиля не обязательна для ленты */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const loadTemplates = useCallback(async () => {
     setTemplatesLoading(true);
@@ -277,12 +503,21 @@ export function TrendsSection({
   }, []);
 
   const loadFeed = useCallback(
-    async (scope: FeedScope, pf: TrendsPlatformFilter, s: TrendsSort, niche: string) => {
+    async (scope: FeedScope, f: FeedFilters) => {
       setFeedLoading((prev) => ({ ...prev, [scope]: true }));
       try {
         const headers = await authHeaders();
-        const qs = new URLSearchParams({ scope, platform: pf, sort: s });
-        if (niche && niche !== "all") qs.set("niche", niche);
+        const qs = new URLSearchParams({
+          scope,
+          platform: f.platform,
+          sort: f.sort,
+          language: f.language,
+          period: f.period,
+          audience_tier: f.audience,
+          duration: f.duration,
+        });
+        if (f.niche && f.niche !== "all") qs.set("niche", f.niche);
+        if (f.minOutlier !== "all") qs.set("min_outlier", f.minOutlier);
         const resp = await fetch(`/api/trends/feed?${qs.toString()}`, { headers });
         if (!resp.ok) throw new Error("load_failed");
         const data = (await resp.json()) as { ok?: boolean; items?: TrendFeedItem[]; niches?: TrendNiche[] };
@@ -306,8 +541,8 @@ export function TrendsSection({
 
   useEffect(() => {
     if (tab !== "feed") return;
-    void loadFeed("global", platformFilter.global, sort.global, nicheFilter.global);
-  }, [tab, platformFilter.global, sort.global, nicheFilter.global, loadFeed]);
+    void loadFeed("global", filters.global);
+  }, [tab, filters.global, loadFeed]);
 
   useEffect(() => {
     if (tab !== "accounts") return;
@@ -316,8 +551,8 @@ export function TrendsSection({
 
   useEffect(() => {
     if (tab !== "accounts") return;
-    void loadFeed("tracked", platformFilter.tracked, sort.tracked, nicheFilter.tracked);
-  }, [tab, platformFilter.tracked, sort.tracked, nicheFilter.tracked, loadFeed]);
+    void loadFeed("tracked", filters.tracked);
+  }, [tab, filters.tracked, loadFeed]);
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -333,7 +568,7 @@ export function TrendsSection({
   }, [templates, categoryFilter, en]);
 
   const reloadTracked = () =>
-    Promise.all([loadAccounts(), loadFeed("tracked", platformFilter.tracked, sort.tracked, nicheFilter.tracked)]);
+    Promise.all([loadAccounts(), loadFeed("tracked", filters.tracked)]);
 
   const handleAddAccount = async (e: FormEvent) => {
     e.preventDefault();
@@ -345,7 +580,7 @@ export function TrendsSection({
       const resp = await fetch("/api/trends/accounts", {
         method: "POST",
         headers,
-        body: JSON.stringify({ platform: addPlatform, handle: raw, ...(addNiche ? { niche: addNiche } : {}) }),
+        body: JSON.stringify({ platform: addPlatform, handle: raw }),
       });
       const data = (await resp.json().catch(() => ({}))) as {
         ok?: boolean;
@@ -438,30 +673,36 @@ export function TrendsSection({
     }
   };
 
-  const nichePills = (scope: FeedScope) => {
-    const list = nichesByScope[scope];
-    if (list.length === 0 && nicheFilter[scope] === "all") return null;
+  const chip = (active: boolean) =>
+    cn(
+      "shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
+      active ? "border-foreground bg-foreground text-background" : "border-border bg-transparent text-foreground hover:bg-muted",
+    );
+
+  const nichePills = () => {
+    const counts = new Map(nichesByScope.global.map((n) => [n.id, n.count]));
     const all = { id: "all", label: "Все ниши", label_en: "All niches" };
+    const current = filters.global.niche;
     return (
       <div
-        data-testid={`trends-niche-filter-${scope}`}
+        data-testid="trends-niche-filter-global"
         className="-mx-1 flex min-w-0 max-w-full gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {[all, ...list].map((n) => {
-          const active = nicheFilter[scope] === n.id;
-          const count = "count" in n && typeof n.count === "number" ? n.count : null;
+        {[all, ...NICHE_OPTIONS].map((n) => {
+          const active = current === n.id;
+          const mine = profileNiche === n.id;
+          const count = counts.get(n.id);
           return (
             <button
               key={n.id}
               type="button"
-              onClick={() => setNicheFilter((prev) => ({ ...prev, [scope]: n.id }))}
-              className={cn(
-                "shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
-                active ? "bg-foreground text-background" : "bg-[var(--pill)] text-foreground hover:bg-muted",
-              )}
+              onClick={() => setFilter("global", "niche", n.id)}
+              title={mine ? (en ? "Your niche" : "Твоя ниша") : undefined}
+              data-profile-niche={mine ? "true" : undefined}
+              className={cn(chip(active), mine && !active && "border-foreground", mine && "underline decoration-dotted underline-offset-4")}
             >
               {en ? n.label_en : n.label}
-              {count !== null ? ` ${count}` : ""}
+              {typeof count === "number" && count > 0 ? " " + count : ""}
             </button>
           );
         })}
@@ -469,50 +710,115 @@ export function TrendsSection({
     );
   };
 
-  const platformAndSort = (scope: FeedScope) => (
-    <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-        {(["all", "instagram", "tiktok"] as const).map((pf) => (
+  const platformAndSort = () => {
+    const f = filters.global;
+    const moreCount = (f.audience !== "all" ? 1 : 0) + (f.duration !== "all" ? 1 : 0) + (f.minOutlier !== "all" ? 1 : 0);
+    const group = "flex min-w-0 shrink-0 items-center gap-1.5";
+    const label = "shrink-0 text-[11px] text-muted-foreground";
+    return (
+      <div className="min-w-0 space-y-2">
+        <div
+          data-testid="trends-filters-global"
+          className="-mx-1 flex min-w-0 max-w-full items-center gap-3 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          <div className={group}>
+            <span className={label}>{en ? "Platform" : "Платформа"}</span>
+            {(["all", "instagram", "tiktok"] as const).map((pf) => (
+              <button key={pf} type="button" onClick={() => setFilter("global", "platform", pf)} className={chip(f.platform === pf)}>
+                {pf === "all" ? (en ? "All" : "Все") : pf === "instagram" ? "Instagram" : "TikTok"}
+              </button>
+            ))}
+          </div>
+          <div className={group}>
+            <span className={label}>{en ? "Language" : "Язык"}</span>
+            {(["all", "ru", "en"] as const).map((lg) => (
+              <button key={lg} type="button" onClick={() => setFilter("global", "language", lg)} className={chip(f.language === lg)}>
+                {lg === "all" ? (en ? "All" : "Все") : lg === "ru" ? (en ? "Russian" : "Русский") : en ? "English" : "Английский"}
+              </button>
+            ))}
+          </div>
+          <div className={group}>
+            <span className={label}>{en ? "Period" : "Период"}</span>
+            {(
+              [
+                { id: "7d", ru: "7 дней", en: "7 days" },
+                { id: "30d", ru: "30 дней", en: "30 days" },
+                { id: "all", ru: "Всё время", en: "All time" },
+              ] as const
+            ).map((opt) => (
+              <button key={opt.id} type="button" onClick={() => setFilter("global", "period", opt.id)} className={chip(f.period === opt.id)}>
+                {en ? opt.en : opt.ru}
+              </button>
+            ))}
+          </div>
+          <div className={group}>
+            <span className={label}>{en ? "Sort" : "Сортировка"}</span>
+            {(
+              [
+                { id: "outlier", ru: "Виральность", en: "Outlier x" },
+                { id: "velocity", ru: "Скорость", en: "Velocity" },
+                { id: "views", ru: "Просмотры", en: "Views" },
+                { id: "recent", ru: "Новизна", en: "Recent" },
+              ] as const
+            ).map((opt) => (
+              <button key={opt.id} type="button" onClick={() => setFilter("global", "sort", opt.id)} className={chip(f.sort === opt.id)}>
+                {en ? opt.en : opt.ru}
+              </button>
+            ))}
+          </div>
           <button
-            key={pf}
             type="button"
-            onClick={() => setPlatformFilter((prev) => ({ ...prev, [scope]: pf }))}
-            className={cn(
-              "rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
-              platformFilter[scope] === pf
-                ? "bg-foreground text-background"
-                : "bg-[var(--pill)] text-foreground hover:bg-muted",
-            )}
+            data-testid="trends-more-filters-global"
+            aria-expanded={moreOpen}
+            onClick={() => setMoreOpen((v) => !v)}
+            className={cn(chip(moreOpen || moreCount > 0), "inline-flex items-center gap-1")}
           >
-            {pf === "all" ? (en ? "All" : "Все") : pf === "instagram" ? "Instagram" : "TikTok"}
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            {en ? "More filters" : "Ещё фильтры"}
+            {moreCount > 0 ? " " + moreCount : ""}
           </button>
-        ))}
-      </div>
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-        {(
-          [
-            { id: "outlier", ru: "Outlier x", en: "Outlier x" },
-            { id: "velocity", ru: "Скорость", en: "Velocity" },
-            { id: "recent", ru: "Новизна", en: "Recent" },
-          ] as const
-        ).map((opt) => (
-          <button
-            key={opt.id}
-            type="button"
-            onClick={() => setSort((prev) => ({ ...prev, [scope]: opt.id }))}
-            className={cn(
-              "rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
-              sort[scope] === opt.id
-                ? "bg-foreground text-background"
-                : "bg-[var(--pill)] text-foreground hover:bg-muted",
+        </div>
+
+        {moreOpen && (
+          <div data-testid="trends-more-panel-global" className="flex min-w-0 flex-col gap-2 rounded-2xl border border-border bg-card p-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <span className={label}>{en ? "Author size" : "Размер автора"}</span>
+              {(["all", "micro", "mid", "macro", "mega"] as const).map((t) => (
+                <button key={t} type="button" onClick={() => setFilter("global", "audience", t)} className={chip(f.audience === t)}>
+                  {t === "all" ? (en ? "Any" : "Любой") : en ? AUDIENCE_LABELS[t]!.en : AUDIENCE_LABELS[t]!.ru}
+                </button>
+              ))}
+            </div>
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <span className={label}>{en ? "Duration" : "Длительность"}</span>
+              {(["all", "short", "medium", "long"] as const).map((d) => (
+                <button key={d} type="button" onClick={() => setFilter("global", "duration", d)} className={chip(f.duration === d)}>
+                  {d === "all" ? (en ? "Any" : "Любая") : en ? DURATION_LABELS[d]!.en : DURATION_LABELS[d]!.ru}
+                </button>
+              ))}
+            </div>
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <span className={label}>{en ? "Min. Outlier" : "Мин. взлёт"}</span>
+              {(["all", "3", "5", "10"] as const).map((m) => (
+                <button key={m} type="button" onClick={() => setFilter("global", "minOutlier", m)} className={chip(f.minOutlier === m)}>
+                  {m === "all" ? (en ? "Any" : "Любой") : m + "x"}
+                </button>
+              ))}
+            </div>
+            {moreCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setFilters((prev) => ({ ...prev, global: { ...prev.global, audience: "all", duration: "all", minOutlier: "all" } }))}
+                className="w-fit text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+              >
+                {en ? "Reset extra filters" : "Сбросить дополнительные фильтры"}
+              </button>
             )}
-          >
-            {en ? opt.en : opt.ru}
-          </button>
-        ))}
+          </div>
+        )}
       </div>
-    </div>
-  );
+    );
+  };
 
   const feedGrid = (scope: FeedScope) => {
     const items = feeds[scope];
@@ -526,7 +832,8 @@ export function TrendsSection({
       );
     }
     if (items.length === 0) {
-      const filtered = nicheFilter[scope] !== "all" || platformFilter[scope] !== "all";
+      const ff = filters[scope];
+      const filtered = ff.niche !== "all" || ff.platform !== "all" || ff.language !== "all" || ff.audience !== "all" || ff.duration !== "all" || ff.minOutlier !== "all";
       return (
         <div data-testid="trends-feed-empty" className="rounded-2xl border border-border bg-card px-6 py-10 text-center">
           <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-[var(--pill)] text-foreground">
@@ -572,7 +879,7 @@ export function TrendsSection({
     return (
       <div className={REEL_GRID}>
         {items.map((item) => (
-          <ReelCard key={item.id} item={item} en={en} onOpenInOki={onOpenInOki} />
+          <ReelCard key={item.id} item={item} en={en} onOpenInOki={onOpenInOki} onOpenDetails={setDetails} />
         ))}
       </div>
     );
@@ -629,8 +936,8 @@ export function TrendsSection({
 
       {tab === "feed" && (
         <div className="min-w-0 space-y-3" data-testid="trends-feed-tab">
-          {nichePills("global")}
-          {platformAndSort("global")}
+          {nichePills()}
+          {platformAndSort()}
           {feedGrid("global")}
         </div>
       )}
@@ -665,19 +972,6 @@ export function TrendsSection({
                 aria-label={en ? "Account handle or URL" : "Ник или ссылка на профиль"}
                 className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3.5 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-foreground/50 focus:outline-none"
               />
-              <select
-                value={addNiche}
-                onChange={(e) => setAddNiche(e.target.value)}
-                aria-label={en ? "Account niche" : "Ниша аккаунта"}
-                className="min-w-0 shrink-0 rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground focus:border-foreground/50 focus:outline-none sm:max-w-[200px]"
-              >
-                <option value="">{en ? "Niche (optional)" : "Ниша (необязательно)"}</option>
-                {NICHE_OPTIONS.map((n) => (
-                  <option key={n.id} value={n.id}>
-                    {en ? n.label_en : n.label}
-                  </option>
-                ))}
-              </select>
               <button
                 type="submit"
                 disabled={addingAccount || !handleInput.trim()}
@@ -715,7 +1009,7 @@ export function TrendsSection({
                       </div>
                       <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
                         {en ? `Videos: ${acc.items_count}` : `Роликов: ${acc.items_count}`}
-                        {outlier ? ` - max ${outlier}` : ""}
+                        {outlier ? ` - ${en ? "max" : "макс."} ${en ? "Outlier" : "взлёт"} ${outlier}` : ""}
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
@@ -747,8 +1041,6 @@ export function TrendsSection({
           ) : null}
 
           <div className="min-w-0 space-y-3">
-            {nichePills("tracked")}
-            {platformAndSort("tracked")}
             {feedGrid("tracked")}
           </div>
         </div>
@@ -890,6 +1182,17 @@ export function TrendsSection({
             </div>
           )}
         </div>
+      )}
+      {details && (
+        <TrendDetails
+          item={details}
+          en={en}
+          onClose={() => setDetails(null)}
+          onOpenInOki={(prompt) => {
+            setDetails(null);
+            onOpenInOki(prompt);
+          }}
+        />
       )}
     </section>
   );
