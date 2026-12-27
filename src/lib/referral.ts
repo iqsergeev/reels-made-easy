@@ -13,7 +13,7 @@ export const REF_STORAGE_KEY = "reels.ref";
 export const REF_COOKIE = "reels_ref";
 /** Сколько дней помним код из ссылки, если человек не зарегистрировался сразу. */
 export const REF_TTL_DAYS = REFERRAL_CONFIG.cookieDays;
-/** Доля блогера с ПЕРВОЙ оплаты приглашённого (src/lib/referral-config.ts). */
+/** Базовая доля блогера с первой оплаты подписки приглашённого и с каждого её продления (src/lib/referral-config.ts). */
 export const REFERRAL_REWARD_PERCENT = REFERRAL_CONFIG.rewardPercent;
 /** Случайный id браузера для лимита регистраций с одного устройства (в базу - только хеш). */
 export const REF_DEVICE_KEY = "reels.device";
@@ -107,7 +107,7 @@ export function referralShareMessage(offer: string, link: string): string {
   return `${offer}\n${link}`;
 }
 
-/** Начисление пригласившему в копейках: 20% от суммы оплаты (сумма сначала округляется до копейки). */
+/** Начисление пригласившему в копейках: базовая ставка от суммы оплаты (сумма сначала округляется до копейки). */
 export function referralRewardKopecks(amount: number, percent: number = REFERRAL_REWARD_PERCENT): number {
   if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(percent) || percent <= 0) return 0;
   const kopecks = Math.round(amount * 100);

@@ -66,7 +66,7 @@ export const Route = createFileRoute("/api/public/lava-webhook")({
               return data;
             },
             onPaid: async (paid) => {
-              // Реферальное начисление: 20% только с первой оплаты (0087, пороги - referral-config.ts).
+              // Реферальное начисление: базовая ставка с первой оплаты и каждого продления подписки (0116, пороги - referral-config.ts).
               const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
               const { REFERRAL_CONFIG: c } = await import("@/lib/referral-config");
               const { data: rewardStatus, error } = await supabaseAdmin.rpc("record_referral_first_payment", {

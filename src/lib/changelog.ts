@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.678",
+    date: "2026-12-28",
+    bullets: {
+      ru: [
+        "Обновили условия партнёрской программы: 15% с первой оплаты подписки друга и с каждого её продления",
+        "В разделе «Пригласи друга» условия теперь описывают начисления с продлений, а партнёры с индивидуальной ставкой видят свою ставку",
+      ],
+      en: [
+        "Updated the partner program terms: 15% of your friend's first subscription payment and of every renewal",
+        "The Invite a friend section now describes rewards for renewals, and partners with an individual rate see their own rate",
+      ],
+    },
+  },
+  {
     version: "1.677",
     date: "2026-12-28",
     bullets: {

@@ -20,13 +20,13 @@ function wrap(node: React.ReactNode, lang: "ru" | "en" = "ru") {
 }
 
 const fresh: ReferralSummary = {
-  code: "abcd1234", invited: 0, paid: 0, hold: 0, available: 0, review: 0, currency: "RUB", clicks: 0, earned: 0, percent: 20, rewardRecurring: false,
+  code: "abcd1234", invited: 0, paid: 0, hold: 0, available: 0, review: 0, currency: "RUB", clicks: 0, earned: 0, percent: 15, rewardRecurring: false,
 };
 
 afterEach(cleanup);
 
 describe("«Пригласи друга»", () => {
-  it("new user: link, copy, 20% explanation, zero stats and an empty history", () => {
+  it("new user: link, copy, 15% explanation, zero stats and an empty history", () => {
     wrap(<ReferralScreenView summary={fresh} history={[]} origin="https://xreels.fun" />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Пригласи друга");
     const input = screen.getByTestId("referral-link") as HTMLInputElement;
@@ -35,7 +35,8 @@ describe("«Пригласи друга»", () => {
     expect(input.className).toMatch(/text-\[16px\]/);
     expect(screen.getByRole("button", { name: "Скопировать" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Поделиться" })).toBeInTheDocument();
-    expect(screen.getAllByText(/20%/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/15%/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/20%/)).toBeNull();
     const stats = screen.getByTestId("referral-stats");
     for (const label of ["Переходы", "Регистрации", "Оплатили", "На удержании", "Доступно", "Всего начислено"]) {
       expect(within(stats).getByText(label)).toBeInTheDocument();
@@ -146,11 +147,14 @@ describe("«Пригласи друга»: условия с продления�
     { at: "2026-12-21T10:00:00Z", amount: 300, payment: 1000, friend: "bb***@mail.ru", status: "hold" as const, holdUntil: "2027-01-04T10:00:00Z", recurring: true },
   ];
 
-  it("rewardRecurring=false: прежний текст условий", () => {
+  it("обычный пользователь: 15% с первой оплаты и каждого продления, без текста про неоплату продлений", () => {
     wrap(<ReferralScreenView summary={fresh} history={[]} origin="https://xreels.one" />);
-    expect(screen.getByText(/Когда друг впервые оплачивает подписку, тебе начисляется 20% от суммы\. Начисление одно на каждого друга, с продлений его нет\./)).toBeInTheDocument();
-    expect(screen.getByText(/Он впервые оплачивает подписку - тебе 20% от этой оплаты\. Продления не начисляются\./)).toBeInTheDocument();
-    expect(screen.queryByText(/с каждого продления/)).toBeNull();
+    expect(screen.getByText("Делись своей ссылкой. Когда друг оплачивает подписку и при каждом её продлении, тебе начисляется 15% от суммы.")).toBeInTheDocument();
+    expect(screen.getByText("Он оплачивает подписку - тебе 15% с первой оплаты и с каждого продления.")).toBeInTheDocument();
+    expect(screen.queryByText(/Продления не начисляются/)).toBeNull();
+    expect(screen.queryByText(/с продлений его нет/)).toBeNull();
+    expect(screen.queryByText(/повторные платежи не оплачиваются/i)).toBeNull();
+    expect(screen.queryByText(/20%/)).toBeNull();
   });
 
   it("rewardRecurring=true: текст условий с продлениями (ru)", () => {
