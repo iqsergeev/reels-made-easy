@@ -1,7 +1,8 @@
 import { ReadyUpload } from "./ReadyUpload";
 import { ReelRescheduleControl } from "./ReelRescheduleControl";
+import { ReelUnscheduleControl } from "./ReelUnscheduleControl";
 import { accountsFromPublications } from "@/lib/account-time-conflict";
-import { rescheduleCalendarReel } from "@/lib/calendar-reel.functions";
+import { rescheduleCalendarReel, unscheduleCalendarReel } from "@/lib/calendar-reel.functions";
 import type React from "react";
 import { PageHeader } from "@/components/cabinet/PageHeader";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -203,6 +204,7 @@ export function AutopostCalendar({
   const autopilotWarning = Boolean(autopilot && autopilot.enabled && !autopilot.locked && autopilotSupply?.warning);
   const saveCaption = useServerFn(saveCalendarReelCaption);
   const rescheduleReel = useServerFn(rescheduleCalendarReel);
+  const unscheduleReel = useServerFn(unscheduleCalendarReel);
   const nowMs = now?.getTime() ?? Date.now();
   const today = moscowDateKey(now);
   // Автопилот выключен или закрыт: ролики с датой, которых нет в очереди сетей, сами не выйдут.
@@ -518,6 +520,14 @@ export function AutopostCalendar({
                             en={t.locale.startsWith("en")}
                             reschedule={rescheduleReel}
                           />
+                        )}
+                      {Boolean(item.readyUpload) &&
+                        !published &&
+                        (scheduled ||
+                          (Boolean(item.scheduledFor) && Date.parse(item.scheduledFor) > nowMs) ||
+                          (item.publications ?? []).some((p) => p.status === "scheduled")) &&
+                        !(item.publications ?? []).some((p) => p.status === "publishing" || p.status === "published") && (
+                          <ReelUnscheduleControl outputId={item.id} en={t.locale.startsWith("en")} unschedule={unscheduleReel} />
                         )}
                     </div>
                   ),

@@ -80,3 +80,12 @@ export const rescheduleCalendarReel = createServerFn({ method: "POST" })
       scheduledFor: data.scheduledFor,
     });
   });
+
+/** «Убрать из плана» (1.673): отменяет отложенную публикацию и снимает ролик с медиаплана, файл остаётся в «Моём контенте». */
+export const unscheduleCalendarReel = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ outputId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { unscheduleReelForUser } = await import("./reel-unschedule.server");
+    return unscheduleReelForUser(context.userId, data.outputId);
+  });

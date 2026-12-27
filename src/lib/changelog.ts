@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.673",
+    date: "2026-12-27",
+    bullets: {
+      ru: [
+        "У запланированного загруженного MP4 в «Медиаплане» появилась кнопка «Убрать из плана»",
+        "Отложенная публикация отменяется, а сам файл остаётся в «Моём контенте»",
+        "Через MCP ролик можно снять с плана инструментами unschedule_reel и cancel_reel",
+      ],
+      en: [
+        "A scheduled uploaded MP4 in the Media plan now has a Remove from plan button",
+        "The scheduled publication is cancelled and the file stays in My content",
+        "Via MCP a video can be removed from the plan with unschedule_reel and cancel_reel",
+      ],
+    },
+  },
+  {
     version: "1.672",
     date: "2026-12-27",
     bullets: {

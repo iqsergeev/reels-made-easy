@@ -41,7 +41,7 @@ vi.mock("@/lib/content.functions", () => ({
   updateCarousel: vi.fn(),
   scheduleGeneratedContent: vi.fn(async ({ data }: { data: { scheduledFor: string | null } }) => ({ ok: true, scheduledFor: data.scheduledFor })),
 }));
-vi.mock("@/lib/calendar-reel.functions", () => ({
+vi.mock("@/lib/calendar-reel.functions", () => ({ unscheduleCalendarReel: vi.fn(),
   rescheduleCalendarReel: vi.fn(async ({ data }: { data: { scheduledFor: string } }) => ({ ok: true, scheduledFor: data.scheduledFor })),
 }));
 

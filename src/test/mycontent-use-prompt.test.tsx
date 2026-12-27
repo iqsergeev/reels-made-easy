@@ -89,7 +89,7 @@ vi.mock("@/lib/chat-attachments", () => ({
   storageRef: (path: string) => `storage://chat-attachments/${path}`,
 }));
 
-vi.mock("@/lib/calendar-reel.functions", () => ({
+vi.mock("@/lib/calendar-reel.functions", () => ({ unscheduleCalendarReel: vi.fn(),
   rescheduleCalendarReel: vi.fn(async () => ({ ok: true, scheduledFor: "2026-12-23T09:00:00Z" })),
 }));
 

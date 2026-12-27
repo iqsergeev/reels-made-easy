@@ -18,6 +18,7 @@ import { UPLOAD_MAX } from "./upload-limits";
 import { MCP_AREA_LABEL, canUse, fullScopes, type McpArea, type McpScopes } from "./mcp-scopes";
 import { mcpScheduleCarouselArgs } from "./mcp-carousel";
 import { mcpScheduleReelArgs } from "./mcp-reel";
+import { mcpUnscheduleReelArgs } from "./mcp-unschedule-reel";
 
 export const MCP_PROTOCOL_VERSIONS = [
   "2025-11-25",
@@ -924,6 +925,31 @@ export const MCP_TOOLS: Tool[] = [
       return res.ok ? ok(res.payload) : fail(res.text);
     },
   },
+  {
+    name: "unschedule_reel",
+    title: "Убрать ролик из плана",
+    description:
+      "Снимает запланированный ролик с медиаплана: отменяет его отложенную публикацию и переводит ролик в статус «не в плане». Сам файл не удаляется и остаётся в «Моём контенте», ролик можно снова поставить в план через schedule_reel. Подходит для готовых роликов и загруженных MP4 (id из get_calendar) и для AI-роликов из «Моего контента» (source: ai). Уже опубликованный ролик снять нельзя. Второе имя этого же инструмента - cancel_reel.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        reelId: {
+          type: "string",
+          description: "id ролика из get_calendar или list_library (поле reels), в том числе загруженного MP4, или id AI-ролика (source: ai)",
+        },
+      },
+      required: ["reelId"],
+      additionalProperties: false,
+    },
+    args: mcpUnscheduleReelArgs,
+    readOnly: false,
+    area: "plan",
+    run: async (scope, args: import("./mcp-unschedule-reel").McpUnscheduleReelArgs) => {
+      const { unscheduleReelForMcp, realUnscheduleReelDeps } = await import("./mcp-unschedule-reel");
+      const res = await unscheduleReelForMcp(scope.userId, args, await realUnscheduleReelDeps());
+      return res.ok ? ok(res.payload) : fail(res.text);
+    },
+  },
 ];
 
 /** Инструмент сейчас выключен: заглушка или запись без флага сервера. */
@@ -967,7 +993,11 @@ export function toolList(
   actionsOn = false,
   flagOn = writeToolsEnabled(),
 ) {
-  return MCP_TOOLS.filter((t) => canUse(scopes, t.area, t.readOnly ? "read" : "write")).map(
+  const visible = MCP_TOOLS.filter((t) => canUse(scopes, t.area, t.readOnly ? "read" : "write"));
+  // cancel_reel - второе имя unschedule_reel: показываем оба, чтобы работал любой вызов.
+  const unschedule = visible.find((t) => t.name === "unschedule_reel");
+  const listed = unschedule ? [...visible, { ...unschedule, name: "cancel_reel" }] : visible;
+  return listed.map(
     (t) => ({
       name: t.name,
       title: t.title,
@@ -993,7 +1023,9 @@ async function callTool(
   params: Record<string, unknown> | undefined,
 ): Promise<ToolResult | null> {
   const name = typeof params?.["name"] === "string" ? params["name"] : "";
-  const tool = MCP_TOOLS.find((t) => t.name === name);
+  const tool =
+    MCP_TOOLS.find((t) => t.name === name) ??
+    (name === "cancel_reel" ? MCP_TOOLS.find((t) => t.name === "unschedule_reel") : undefined);
   if (!tool) return null;
   const need = tool.readOnly ? "read" : "write";
   if (!canUse(scope.scopes ?? fullScopes(), tool.area, need)) {
