@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { LoaderCircle } from "lucide-react";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -140,11 +140,24 @@ export function PublishTargetsDialog({
       .filter((acc) => accountCovered(access, acc.id))
       .map((acc) => acc.id);
   const [selectedAccounts, setSelectedAccounts] = useState<string[]>(freeAccountIds);
+  const wasOpenRef = useRef(open);
   useEffect(() => {
-    if (open) setSelectedAccounts(freeAccountIds());
-    // freeAccountIds читает только аккаунты, публикации и доступ из этих зависимостей.
+    const justOpened = open && !wasOpenRef.current;
+    wasOpenRef.current = open;
+    if (justOpened) {
+      setSelectedAccounts(freeAccountIds());
+      setSelected(availablePublishTargets(openConnected, blocking));
+      setReels(reelsDefault);
+    } else if (open) {
+      // Пока окно открыто, фоновое обновление publications/accountRows НЕ сбрасывает выбор пользователя:
+      // только убираем аккаунты/сети, которые стали недоступны.
+      const allowedIds = new Set(freeAccountIds());
+      setSelectedAccounts((cur) => cur.filter((id) => allowedIds.has(id)));
+      const allowedNets = new Set(availablePublishTargets(openConnected, blocking));
+      setSelected((cur) => cur.filter((net) => allowedNets.has(net)));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, accountRows, publications]);
+  }, [open, accountRows, publications, openConnected, reelsDefault]);
   const toggleAccount = (id: string, on: boolean) =>
     setSelectedAccounts((cur) => (on ? [...new Set([...cur, id])] : cur.filter((item) => item !== id)));
   const multiNetworks: PublishNetwork[] = multiMode
@@ -160,17 +173,8 @@ export function PublishTargetsDialog({
   const [reels, setReels] = useState<InstagramReelsSetting | undefined>(reelsDefault);
 
   useEffect(() => {
-    if (open) setSelected(availablePublishTargets(openConnected, blocking));
-  }, [open, openConnected, publications]);
-
-  useEffect(() => {
     if (!open) setTrack(null);
   }, [open]);
-
-  // Каждое открытие окна начинается с режима из «Профиля».
-  useEffect(() => {
-    if (open) setReels(reelsDefault);
-  }, [open, reelsDefault]);
 
   const withInstagram = multiNetworks.includes("instagram");
 
@@ -179,7 +183,49 @@ export function PublishTargetsDialog({
     setSelected((cur) => (on ? [...new Set([...cur, network])] : cur.filter((item) => item !== network)));
   };
 
-  const canSubmit = (allowEmpty || multiNetworks.length > 0) && !busy;
+  const chosenAccounts = useMemo(
+    () =>
+      multiMode
+        ? accountRows.filter((acc) => selectedAccounts.includes(acc.id) && accountState(acc).enabled)
+        : socialAccounts.filter((acc) => selected.includes(acc.platform) && accountCovered(access, acc.id)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [multiMode, accountRows, selectedAccounts, socialAccounts, selected, access, publications, allowScheduled],
+  );
+  const previewTargets = useMemo(() => {
+    const rows: { key: string; platform: PublishNetwork; label: string; accountId?: string }[] = [];
+    if (multiMode) {
+      for (const acc of chosenAccounts) {
+        rows.push({
+          key: acc.platform + ":" + acc.id,
+          platform: acc.platform,
+          label: handle(acc.platform, acc.username || acc.id),
+          accountId: acc.id,
+        });
+      }
+      if (selected.includes("facebook") && openConnected.facebook && openTargets.includes("facebook")) {
+        rows.push({
+          key: "facebook",
+          platform: "facebook",
+          label: handle("facebook", openConnected.facebook.username),
+        });
+      }
+    } else {
+      for (const network of selected) {
+        const netAcc = openConnected[network];
+        if (!netAcc || !openTargets.includes(network)) continue;
+        const matched = socialAccounts.find((acc) => acc.platform === network && accountCovered(access, acc.id));
+        rows.push({
+          key: matched ? network + ":" + matched.id : network,
+          platform: network,
+          label: handle(network, matched?.username || netAcc.username),
+          ...(matched ? { accountId: matched.id } : {}),
+        });
+      }
+    }
+    return rows;
+  }, [multiMode, chosenAccounts, selected, openConnected, openTargets, socialAccounts, access]);
+
+  const canSubmit = (allowEmpty || (multiMode ? previewTargets.length > 0 : multiNetworks.length > 0)) && !busy;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -287,6 +333,39 @@ export function PublishTargetsDialog({
         {allowEmpty && emptyHint && multiNetworks.length === 0 && (
           <p className="text-[13px] leading-snug text-muted-foreground">{emptyHint}</p>
         )}
+        {previewTargets.length > 0 && (
+          <div
+            data-testid="publish-recipients-preview"
+            className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-[12px] leading-snug text-muted-foreground"
+          >
+            <div className="font-medium text-foreground">
+              {lang === "en" ? "Publish targets" : "Куда уйдёт публикация"}
+            </div>
+            <ul className="mt-1 flex flex-col gap-0.5">
+              {previewTargets.map((item) => {
+                const modeLabel =
+                  item.platform === "instagram" && reels
+                    ? reels.mode === "trial"
+                      ? lang === "en"
+                        ? "Trial"
+                        : "Пробный"
+                      : lang === "en"
+                        ? "Feed"
+                        : "В ленту"
+                    : null;
+                return (
+                  <li key={item.key} className="break-all text-foreground">
+                    {item.label +
+                      " - " +
+                      networkTitle(t, item.platform) +
+                      (modeLabel ? " (" + modeLabel + ")" : "") +
+                      (item.accountId ? " · ID: " + item.accountId : "")}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {error}
@@ -302,10 +381,11 @@ export function PublishTargetsDialog({
             const reelsChoice = reels && withInstagram ? reels : undefined;
             const trackChoice = music && withInstagram && track ? track : undefined;
             if (multiMode) {
-              const ids = accountRows
-                .filter((acc) => selectedAccounts.includes(acc.id) && accountState(acc).enabled)
-                .map((acc) => acc.id);
+              const ids = chosenAccounts.map((acc) => acc.id);
               onConfirm(multiNetworks, trackChoice, reelsChoice, ids);
+            } else if (chosenAccounts.length > 0) {
+              const ids = chosenAccounts.map((acc) => acc.id);
+              onConfirm(selected, trackChoice, reelsChoice, ids);
             } else if (reelsChoice) onConfirm(selected, trackChoice, reelsChoice);
             else if (trackChoice) onConfirm(selected, trackChoice);
             else onConfirm(selected);

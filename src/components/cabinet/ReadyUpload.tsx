@@ -152,7 +152,7 @@ export function ReadyUpload({ day, today, slots, busyTimes, busySlots, connected
         id: saved.id,
         batchId: saved.batchId,
         platforms,
-        ...(picked.length ? { accountIds: picked.map((acc) => acc.id) } : {}),
+        ...(accountChoices.length ? { accountIds: picked.map((acc) => acc.id) } : {}),
         mode: "schedule",
         ...(instagramPicked ? { reels: { mode: reelsMode, graduation } } : {}),
       });

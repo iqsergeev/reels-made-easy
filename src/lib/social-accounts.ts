@@ -132,15 +132,24 @@ export function pickPublishAccounts(p: {
   own: PublishAccount[];
   accountIds?: string[] | undefined;
   platforms: PublishNetwork[];
+  /** Строгий режим: при переданном accountIds не подставлять дефолтные аккаунты даже для Facebook. */
+  strictAccounts?: boolean;
 }): PublishAccount[] {
   const out: PublishAccount[] = [];
-  if (p.accountIds?.length) {
+  if (p.accountIds !== undefined) {
+    if (!p.accountIds.length) return [];
     const wanted = new Set(p.accountIds);
     for (const acc of p.own) {
       if (wanted.has(acc.id) && !out.some((other) => other.id === acc.id)) out.push(acc);
     }
+    // Facebook не хранится в social_accounts (одна страница в profiles): разрешаем только если явно выбран в platforms.
+    if (!p.strictAccounts && p.platforms.includes("facebook") && !out.some((acc) => acc.platform === "facebook")) {
+      const fb = p.own.find((acc) => acc.platform === "facebook");
+      if (fb) out.push(fb);
+    }
+    return out;
   }
-  // Сети без выбранного аккаунта (Facebook, старые клиенты) - основной аккаунт сети.
+  // Старые клиенты без accountIds - основной аккаунт выбранной сети.
   for (const platform of p.platforms) {
     if (out.some((acc) => acc.platform === platform)) continue;
     const list = p.own.filter((acc) => acc.platform === platform);
@@ -148,6 +157,58 @@ export function pickPublishAccounts(p: {
     if (main && !out.some((acc) => acc.platform === platform)) out.push(main);
   }
   return out;
+}
+
+export type PublishTargetVerification =
+  | { ok: true; accounts: PublishAccount[] }
+  | {
+      ok: false;
+      error: "empty_accounts" | "account_mismatch";
+      expectedIds: string[];
+      actualIds: string[];
+    };
+
+/**
+ * Серверная сверка получателей перед фактической отправкой:
+ * при явно переданном списке accountIds фактический список получателей должен
+ * совпадать с выбранным 1-в-1 (без лишних аккаунтов и без подмены на дефолтные).
+ */
+export function verifyPublishTargets(p: {
+  requestedAccountIds?: readonly string[] | undefined;
+  resolvedAccounts: readonly PublishAccount[];
+  /** Разрешить страницу Facebook, если она выбрана отдельно от social_accounts. */
+  allowFacebookFallback?: boolean;
+}): PublishTargetVerification {
+  const actualAccounts = [...p.resolvedAccounts];
+  const actualIds = [...new Set(actualAccounts.map((acc) => acc.id))];
+  if (p.requestedAccountIds !== undefined) {
+    const expectedIds = [...new Set(p.requestedAccountIds.filter(Boolean))];
+    if (!expectedIds.length || !actualIds.length) {
+      return { ok: false, error: "empty_accounts", expectedIds, actualIds };
+    }
+    const expectedSet = new Set(expectedIds);
+    const checkedIds = p.allowFacebookFallback
+      ? [
+          ...new Set(
+            actualAccounts
+              .filter((acc) => acc.platform !== "facebook" || expectedSet.has(acc.id))
+              .map((acc) => acc.id),
+          ),
+        ]
+      : actualIds;
+    const checkedSet = new Set(checkedIds);
+    if (
+      checkedIds.length !== expectedIds.length ||
+      !expectedIds.every((id) => checkedSet.has(id))
+    ) {
+      return { ok: false, error: "account_mismatch", expectedIds, actualIds };
+    }
+    return { ok: true, accounts: actualAccounts };
+  }
+  if (!actualIds.length) {
+    return { ok: false, error: "empty_accounts", expectedIds: [], actualIds: [] };
+  }
+  return { ok: true, accounts: actualAccounts };
 }
 
 /**

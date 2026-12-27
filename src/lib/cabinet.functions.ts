@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { ADDON_REQUIRED_ERROR, accountCovered, type PublishAccess } from "./account-addons";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { pickPublishAccounts, splitIntoPosts, type SocialAccountItem } from "./social-accounts";
+import { pickPublishAccounts, splitIntoPosts, verifyPublishTargets, type SocialAccountItem } from "./social-accounts";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasActiveSubscription, isSubscriptionAutoRenewCancelled } from "./subscription";
@@ -1140,8 +1140,8 @@ export const publishOutputs = createServerFn({ method: "POST" })
         mode: z.enum(["now", "schedule"]),
         periodDays: z.union([z.literal(7), z.literal(14), z.literal(30)]),
         platforms: z.array(z.enum(["instagram", "tiktok", "facebook"])).min(1).max(3).optional(),
-        /** Конкретные аккаунты (0046): только свои id, чужие отбрасываются. Без них - основной аккаунт сети. */
-        accountIds: z.array(z.string().regex(/^[A-Za-z0-9_-]{1,64}$/)).min(1).max(200).optional(),
+        /** Конкретные аккаунты (0046): при передаче публикуем строго в них, без фолбэка на дефолтные. */
+        accountIds: z.array(z.string().regex(/^[A-Za-z0-9_-]{1,64}$/)).max(200).optional(),
         /** Трек из каталога Instagram: уходит только в запись instagram, видео не меняется. */
         music: z
           .object({ audioId: z.string().regex(AUDIO_ID_RE), keepVideoSound: z.boolean().default(true) })
@@ -1245,13 +1245,46 @@ export const publishOutputs = createServerFn({ method: "POST" })
     // Доплата за аккаунт (0039): без неё в аккаунт не публикуем. Пока доплата не включена - как раньше.
     const { loadPublishAccess } = await import("./account-addons.server");
     const access = await loadPublishAccess(supabaseAdmin, context.userId, ids, undefined, own.map((acc) => acc.id));
+    if (data.accountIds !== undefined && data.accountIds.length === 0) {
+      return { ok: false as const, error: "Выбери хотя бы один аккаунт для публикации." };
+    }
     const requestedPlatforms: PublishNetwork[] =
       data.platforms ?? PUBLISH_NETWORKS.filter((network) => own.some((acc) => acc.platform === network));
     const picked = pickPublishAccounts({ own, accountIds: data.accountIds, platforms: requestedPlatforms });
     const allowedAccounts = picked.filter((acc) => accountCovered(access, acc.id));
     if (!allowedAccounts.length) {
       if (picked.length) return { ok: false as const, error: ADDON_REQUIRED_ERROR };
+      if (data.accountIds !== undefined) {
+        return {
+          ok: false as const,
+          error: "Выбранные аккаунты не найдены или отключены. Обнови страницу и выбери аккаунт заново.",
+        };
+      }
       return { ok: false as const, error: "Подключи Instagram, TikTok или Facebook в «Профиле», чтобы публиковать." };
+    }
+    const allowFacebookFallback = Boolean(
+      data.accountIds !== undefined &&
+        requestedPlatforms.includes("facebook") &&
+        !own.some((acc) => acc.platform === "facebook" && data.accountIds!.includes(acc.id)),
+    );
+    const verifiedTargets = verifyPublishTargets({
+      requestedAccountIds: data.accountIds,
+      resolvedAccounts: allowedAccounts,
+      allowFacebookFallback,
+    });
+    if (!verifiedTargets.ok) {
+      console.error("publishReels target verification failed", {
+        error: verifiedTargets.error,
+        expectedIds: verifiedTargets.expectedIds,
+        actualIds: verifiedTargets.actualIds,
+      });
+      return {
+        ok: false as const,
+        error:
+          verifiedTargets.error === "empty_accounts"
+            ? "Выбери хотя бы один аккаунт для публикации."
+            : "Список выбранных аккаунтов не совпадает с получателями. Отправка отменена.",
+      };
     }
     const requested = [...new Set(allowedAccounts.map((acc) => acc.platform))];
     const firstInstagram =
@@ -1390,6 +1423,28 @@ export const publishOutputs = createServerFn({ method: "POST" })
         autoMusicIndex += 1;
       }
       const rowInstagramAudio = instagramAudio ?? rowMusic.instagramAudio;
+      // Страховка перед фактической отправкой: все получатели ролика должны входить в подтверждённый список.
+      const allowedIdSet = new Set(allowedAccounts.map((acc) => acc.id));
+      const requestedIdSet = data.accountIds ? new Set(data.accountIds) : null;
+      const unexpectedTarget = open.find(
+        (acc) =>
+          !allowedIdSet.has(acc.id) ||
+          (requestedIdSet !== null &&
+            !(allowFacebookFallback && acc.platform === "facebook") &&
+            !requestedIdSet.has(acc.id)),
+      );
+      if (unexpectedTarget) {
+        console.error("publishReels pre-send mismatch", {
+          rowId: row.id,
+          unexpectedId: unexpectedTarget.id,
+          requestedIds: data.accountIds,
+          openIds: open.map((a) => a.id),
+        });
+        return {
+          ok: false as const,
+          error: "Обнаружено расхождение получателей перед отправкой. Публикация отменена.",
+        };
+      }
       // В одном посте Zernio - не больше одного аккаунта каждой сети (статистика по аккаунтам).
       const groups = splitIntoPosts(open);
       for (const [index, group] of groups.entries()) {
