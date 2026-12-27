@@ -68,7 +68,7 @@ function toItem(
     params:
       r.params && typeof r.params === "object" && !Array.isArray(r.params)
         ? Object.fromEntries(
-            Object.entries(r.params as ContentParams).filter(([k]) => !k.startsWith("_credits_")),
+            Object.entries(r.params as ContentParams).filter(([k]) => !k.startsWith("_credits_") && !k.startsWith("_provider")),
           )
         : {},
     status: (["queued", "processing", "ready", "failed"].includes(r.status) ? r.status : "queued") as GeneratedItem["status"],
@@ -159,7 +159,10 @@ export const listGeneratedContent = createServerFn({ method: "GET" })
 export type LiveGenerationDeps = {
   debit: (userId: string, amount: number, reason: string) => Promise<{ ok: true; balance: number } | { ok: false; reason: "insufficient" | "invalid" | "error" }>;
   refund: (userId: string, amount: number, reason: string) => Promise<{ ok: true; balance: number } | { ok: false; reason: "insufficient" | "invalid" | "error" }>;
-  createTask: () => Promise<{ ok: true; taskId: string } | { ok: false; error: string; message?: string }>;
+  createTask: () => Promise<
+    | { ok: true; taskId: string; provider?: string; providerTaskId?: string }
+    | { ok: false; error: string; message?: string }
+  >;
   insertRow: (row: {
     user_id: string;
     kind: string;
@@ -255,6 +258,8 @@ export async function runLiveContentGeneration(
       ...input.params,
       _credits_charged: unitCost,
       _credits_refunded: false,
+      ...(task.provider ? { _provider: task.provider } : {}),
+      ...(task.providerTaskId ? { _provider_task_id: task.providerTaskId } : {}),
     };
     const { data: row, error } = await deps.insertRow({
       user_id: input.userId,
@@ -500,7 +505,14 @@ export async function runCreateGeneration(data: CreateGenerationInput, context: 
         },
         debit: (uid, amount, reason) => debitCredits(supabaseAdmin as never, uid, amount, reason),
         refund: (uid, amount, reason) => refundCredits(supabaseAdmin as never, uid, amount, reason),
-        createTask: () => gen.createKieTask(built.body),
+        createTask: () =>
+          gen.routeAndCreateTask({
+            model: model.id,
+            prompt: data.prompt,
+            aspect: data.aspect,
+            params: normalizedParams,
+            refs,
+          }),
         insertRow: async (payload) => {
           const { data: row, error } = await supabaseAdmin
             .from("generated_content")
