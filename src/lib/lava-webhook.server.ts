@@ -141,7 +141,7 @@ export function isAddonOffer(offer: string | null | undefined, addonOfferName: s
 
 /**
  * Успешная оплата подписки (проверена по счёту lava.top) - для начисления блогеру.
- * Начисляется только первая оплата (payment.success); продления отсекает база.
+ * Начисляются первая оплата (payment.success) и каждое продление подписки (0116).
  */
 export type PaidEvent = {
   email: string;

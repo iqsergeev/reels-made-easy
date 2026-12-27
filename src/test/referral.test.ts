@@ -29,15 +29,15 @@ describe("referral helpers", () => {
   it("keeps cookie TTL and percent from the shared config", () => {
     expect(REF_TTL_DAYS).toBe(REFERRAL_CONFIG.cookieDays);
     expect(REFERRAL_REWARD_PERCENT).toBe(REFERRAL_CONFIG.rewardPercent);
-    expect(REFERRAL_CONFIG.rewardPercent).toBe(20);
+    expect(REFERRAL_CONFIG.rewardPercent).toBe(15);
     expect(REFERRAL_CONFIG.holdDays).toBe(14);
     expect(REFERRAL_CONFIG.minPaymentRub).toBe(500);
   });
 
-  it("computes 20% of 1590 ₽ as 318 ₽", () => {
-    expect(referralReward(1590)).toBe(318);
-    expect(referralRewardKopecks(1590)).toBe(31_800);
-    expect(firstPaymentReward({ eventType: "payment.success", amount: 1590, currency: "RUB", alreadyRewarded: false })).toBe(318);
+  it("computes the base 15% of 1590 ₽ as 238,50 ₽", () => {
+    expect(referralReward(1590)).toBe(238.5);
+    expect(referralRewardKopecks(1590)).toBe(23_850);
+    expect(firstPaymentReward({ eventType: "payment.success", amount: 1590, currency: "RUB", alreadyRewarded: false })).toBe(238.5);
   });
 
   it("accrues only the first subscription payment above the minimum", () => {
@@ -191,7 +191,7 @@ describe("lava webhook referral accrual", () => {
       s.onPaid.mockImplementation(store);
       expect((await handleLavaWebhook(s.request, s.deps)).status).toBe(200);
     }
-    expect([...recorded.entries()]).toEqual([[contractId, 318]]);
+    expect([...recorded.entries()]).toEqual([[contractId, 238.5]]);
   });
 
   it("never changes the webhook answer when accrual fails", async () => {

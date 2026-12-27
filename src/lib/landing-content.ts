@@ -97,7 +97,7 @@ const ru = {
     },
     {
       tab: "Друзья",
-      text: "Делись своей ссылкой: когда друг оплачивает подписку, тебе на баланс приходит **20% от суммы** с каждой его оплаты. Баланс идёт на твою подписку.",
+      text: "Делись своей ссылкой: когда друг оплачивает подписку, тебе на баланс приходит **15% от суммы** с его первой оплаты и с каждого продления подписки. Баланс идёт на твою подписку.",
     },
   ],
   mathEyebrow: "Как собираются ролики",
@@ -463,7 +463,7 @@ const en: Content = {
     },
     {
       tab: "Friends",
-      text: "Share your link: when a friend pays for a subscription, **20% of the amount** lands on your balance with every payment. The balance goes toward your own subscription.",
+      text: "Share your link: when a friend pays for a subscription, **15% of the amount** lands on your balance from the first payment and from every subscription renewal. The balance goes toward your own subscription.",
     },
   ],
   mathEyebrow: "How reels are built",
