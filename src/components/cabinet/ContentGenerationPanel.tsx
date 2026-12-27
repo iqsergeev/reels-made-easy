@@ -1778,7 +1778,7 @@ export function ContentGenerationPanel({
                       >
                         <span className="relative inline-flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-[#1C1C1C] text-white/60">
                           {opt.previewUrl ? (
-                            <img src={opt.previewUrl} alt="" className="size-full object-cover" />
+                            <img src={opt.previewUrl} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
                           ) : opt.mediaKind === "video" ? (
                             <Film className="size-4" aria-hidden="true" />
                           ) : opt.mediaKind === "audio" ? (
@@ -2551,7 +2551,16 @@ export function ContentGenerationPanel({
                       className="size-full"
                     />
                   ) : (
-                    <img src={it.url!} alt="" className="size-full object-cover" />
+                    <img
+                      src={it.posterUrl || it.url!}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      onError={(e) => {
+                        if (it.url && e.currentTarget.src !== it.url) e.currentTarget.src = it.url;
+                      }}
+                      className="size-full object-cover"
+                    />
                   )}
                   {it.aspect ? (
                     <span className="absolute bottom-1 left-1 rounded-full bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white">

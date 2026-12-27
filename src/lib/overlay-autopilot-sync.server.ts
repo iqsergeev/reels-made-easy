@@ -37,8 +37,21 @@ export function overlaysMissingFromBackings(
   );
 }
 
+const SYNC_THROTTLE_MS = 5 * 60_000;
+const lastFullSyncAt = new Map<string, number>();
+
+export function resetOverlaySyncThrottle(): void {
+  lastFullSyncAt.clear();
+}
+
 /** Копирует новые подложки в user_backings. Возвращает, сколько добавлено. Ошибки не бросает. */
 export async function syncOverlaysToAutopilot(userId: string, overlayIds?: readonly string[]): Promise<number> {
+  const isFullSync = !overlayIds?.length;
+  const now = Date.now();
+  if (isFullSync) {
+    const prev = lastFullSyncAt.get(userId);
+    if (prev !== undefined && now - prev < SYNC_THROTTLE_MS) return 0;
+  }
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const db = supabaseAdmin as unknown as SupabaseClient;
@@ -51,7 +64,9 @@ export async function syncOverlaysToAutopilot(userId: string, overlayIds?: reado
       .limit(200);
     if (overlayIds?.length) q = q.in("id", [...overlayIds]);
     const { data: overlays, error } = await q;
-    if (error || !overlays?.length) return 0;
+    if (error) return 0;
+    if (isFullSync) lastFullSyncAt.set(userId, now);
+    if (!overlays?.length) return 0;
     const { data: existing } = await db
       .from("user_backings")
       .select("object_path")

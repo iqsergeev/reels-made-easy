@@ -188,8 +188,17 @@ export function GeneratedPreview({
   if (failed === "all") return icon;
   const isVideo = g.kind === "video" || g.kind === "avatar";
   if (!isVideo) {
-    return g.url ? (
-      <img src={g.url} alt="" loading="lazy" decoding="async" onError={() => setFailed("all")} className="size-full object-cover" data-testid="mediaplan-generated-preview" />
+    const imgSrc = g.posterUrl && failed === "none" ? g.posterUrl : g.url;
+    return imgSrc ? (
+      <img
+        src={imgSrc}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailed(g.posterUrl && failed === "none" && g.url ? "poster" : "all")}
+        className="size-full object-cover"
+        data-testid="mediaplan-generated-preview"
+      />
     ) : icon;
   }
   if (g.posterUrl && failed === "none") {

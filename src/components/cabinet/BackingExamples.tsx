@@ -83,7 +83,7 @@ function ExampleVideo({ name, caption }: { name: string; caption: string }) {
           muted
           loop
           playsInline
-          preload={near ? "auto" : "none"}
+          preload={near ? "metadata" : "none"}
           aria-label={caption}
           className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-200 ${
             ready ? "opacity-100" : "opacity-0"

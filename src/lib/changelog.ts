@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.672",
+    date: "2026-12-27",
+    bullets: {
+      ru: [
+        "Фото, включая 4К, теперь открываются в сетке «Моего контента» и медиаплане через облегчённые превью с кешированием, а полный оригинал грузится при просмотре и скачивании",
+        "Убрали лишнюю полную предзагрузку видео в примерах подложек и добавили ленивую загрузку превью",
+        "Ускорили открытие кабинета: сократили лишние запросы к базе данных и добавили индекс для истории сборок",
+      ],
+      en: [
+        "Photos, including 4K, now load via cached lightweight previews in My Content and Mediaplan grids while keeping full originals on open and download",
+        "Removed eager full video preloading in backing examples and enabled lazy preview loading",
+        "Sped up cabinet loading by cutting redundant database queries and adding a batch history index",
+      ],
+    },
+  },
+  {
     version: "1.671",
     date: "2026-12-27",
     bullets: {

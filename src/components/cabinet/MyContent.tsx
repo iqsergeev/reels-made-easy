@@ -68,6 +68,23 @@ function aspectClass(aspect: string | null | undefined): string {
 }
 
 /** Карточка записи Яппинга: сначала JPEG-кадр, видео грузится только при просмотре. */
+function ImageThumb({ src, fallbackSrc }: { src: string; fallbackSrc: string }) {
+  const [useFallback, setUseFallback] = useState(false);
+  const effective = useFallback || !src ? fallbackSrc : src;
+  return (
+    <img
+      src={effective}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      onError={() => {
+        if (!useFallback && src !== fallbackSrc) setUseFallback(true);
+      }}
+      className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+    />
+  );
+}
+
 function YappingThumb({ item }: { item: GeneratedItem }) {
   const local = readYappingPreview(item.id);
   const poster = local?.poster ?? item.posterUrl ?? undefined;
@@ -529,12 +546,7 @@ export function MyContent({
               </span>
             ) : g.url ? (
               g.kind === "image" ? (
-                <img
-                  src={g.url}
-                  alt=""
-                  loading="lazy"
-                  className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                />
+                <ImageThumb src={g.posterUrl || g.url} fallbackSrc={g.url} />
               ) : isYappingRecording(g) ? (
                 <YappingThumb item={g} />
               ) : (

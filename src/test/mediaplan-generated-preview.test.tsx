@@ -26,5 +26,13 @@ describe("GeneratedPreview в Медиаплане", () => {
     const { container } = render(<GeneratedPreview item={item} Icon={Film} />);
     expect(container.querySelector("img")?.getAttribute("src")).toBe("https://x/i.png");
   });
+  it("картинка с posterUrl сначала показывает лёгкое превью и при ошибке падает на оригинал", () => {
+    const item = { ...base, kind: "image", url: "https://x/i-4k.jpg", posterUrl: "/api/content/poster?kind=gen&id=1" } as GeneratedItem;
+    const { container } = render(<GeneratedPreview item={item} Icon={Film} />);
+    const img = container.querySelector("img")!;
+    expect(img.getAttribute("src")).toBe("/api/content/poster?kind=gen&id=1");
+    fireEvent.error(img);
+    expect(container.querySelector("img")?.getAttribute("src")).toBe("https://x/i-4k.jpg");
+  });
 });
 
