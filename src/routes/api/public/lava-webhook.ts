@@ -50,6 +50,11 @@ export const Route = createFileRoute("/api/public/lava-webhook")({
               if (error) throw new Error("Credit topup grant failed");
               return data === null || data === undefined ? null : Number(data);
             },
+            resolveAccountEmail: async (contractIds) => {
+              const { resolveLavaBindingEmail } = await import("@/lib/lava-binding.server");
+              const bound = await resolveLavaBindingEmail(admin, contractIds);
+              return bound?.email ?? null;
+            },
             webhookKey: process.env["LAVA_WEBHOOK_KEY"],
             apiKey: process.env["LAVA_API_KEY"],
             fetchInvoice: fetch,

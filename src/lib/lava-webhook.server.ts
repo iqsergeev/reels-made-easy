@@ -42,8 +42,11 @@ const oneTimeInvoiceSchema = z.object({
 const invoiceSchema = z.object({
   status: z.literal("COMPLETED"),
   buyer: z.object({ email: z.string().email() }),
+  datetime: date.nullable().optional(),
   subscriptionStatus: z.enum(["ACTIVE", "CANCELLED", "FAILED"]),
-  subscriptionDetails: z.object({ expiredAt: date }),
+  // Для активного первичного инвойса Lava.top не всегда отдаёт subscriptionDetails.expiredAt;
+  // в этом случае вычисляем +1 месяц от даты оплаты (fallbackSubscriptionExpiresAt).
+  subscriptionDetails: z.object({ expiredAt: date.nullable().optional() }).partial().nullable().optional(),
   // Название оффера: распознаём доплату за аккаунт, оплаченную по прямой ссылке.
   product: z.object({ offer: z.string().max(500).nullable().optional() }).partial().nullable().optional(),
   parentInvoice: z.object({ id: z.string().uuid().nullable().optional() }).partial().nullable().optional(),
@@ -54,6 +57,19 @@ const invoiceSchema = z.object({
 });
 
 /** Старый оффер подписки: вебхук открывает доступ как раньше, без записи новой покупки. */
+/** Запасной срок окончания месячной подписки, если Lava.top не прислал subscriptionDetails.expiredAt. */
+export function resolveSubscriptionExpiresAt(
+  expiredAt: string | null | undefined,
+  anchorIso: string,
+): string {
+  if (expiredAt && !Number.isNaN(Date.parse(expiredAt))) return expiredAt;
+  const anchor = new Date(anchorIso);
+  const base = Number.isNaN(anchor.getTime()) ? new Date() : anchor;
+  const next = new Date(base.getTime());
+  next.setUTCMonth(next.getUTCMonth() + 1);
+  return next.toISOString();
+}
+
 export const LEGACY_SUBSCRIPTION_OFFER = "xReels - подписка";
 export const PRODUCTION_OFFER_PRICE_RUB = { backings: 1690, full: 4990 } as const;
 export type ProductionTier = keyof typeof PRODUCTION_OFFER_PRICE_RUB;
@@ -189,6 +205,8 @@ type Dependencies = {
   creditTopupOffers?: Record<string, string | undefined>;
   /** Идемпотентное зачисление разового пакета кредитов (RPC grant_lava_credit_topup). */
   applyCreditTopup?: ((grant: CreditTopupGrant) => Promise<number | null>) | undefined;
+  /** Привязка contractId / parentContractId к почте аккаунта регистрации (независимо от почты в платёжке). */
+  resolveAccountEmail?: ((contractIds: string[]) => Promise<string | null>) | undefined;
 };
 
 export async function handleLavaWebhook(request: Request, deps: Dependencies): Promise<Response> {
@@ -219,9 +237,24 @@ export async function handleLavaWebhook(request: Request, deps: Dependencies): P
   let addon: AddonUpdate | null = null;
   let productionTier: ProductionTier | null = null;
   let productionOfferId: string | null = null;
+  const resolveTargetEmail = async (extraContractIds: Array<string | null | undefined> = []): Promise<string> => {
+    if (!deps.resolveAccountEmail) return event.buyer.email;
+    const ids = uniqueIds([event.contractId, event.parentContractId, ...extraContractIds]);
+    if (ids.length === 0) return event.buyer.email;
+    try {
+      const bound = await deps.resolveAccountEmail(ids);
+      const trimmed = bound?.trim();
+      if (trimmed) return trimmed;
+    } catch {
+      // Фолбэк на почту плательщика из вебхука.
+    }
+    return event.buyer.email;
+  };
+
   if (event.eventType === "subscription.cancelled") {
+    const accountEmail = await resolveTargetEmail();
     addon = {
-      p_email: event.buyer.email,
+      p_email: accountEmail,
       p_contract_ids: uniqueIds([event.parentContractId, event.contractId]),
       p_status: "cancelled",
       p_expires_at: event.willExpireAt,
@@ -231,7 +264,7 @@ export async function handleLavaWebhook(request: Request, deps: Dependencies): P
       p_by_offer: false,
     };
     update = {
-      p_email: event.buyer.email, p_status: "cancelled", p_expires_at: event.willExpireAt,
+      p_email: accountEmail, p_status: "cancelled", p_expires_at: event.willExpireAt,
       p_event_at: event.cancelledAt, p_contract_id: event.contractId,
     };
   } else {
@@ -254,8 +287,9 @@ export async function handleLavaWebhook(request: Request, deps: Dependencies): P
         if (!creditTopupInvoiceMatchesPrice(pack, oneTime.data.receipt)) {
           return new Response("Manual review", { status: 200 });
         }
+        const accountEmail = await resolveTargetEmail();
         const grantedBalance = await deps.applyCreditTopup({
-          email: event.buyer.email,
+          email: accountEmail,
           invoiceId: event.contractId,
           offerId: configuredCreditTopupOfferId(pack.id, deps.creditTopupOffers ?? {}),
           offerName: offerName?.trim() || pack.offerName,
@@ -295,14 +329,19 @@ export async function handleLavaWebhook(request: Request, deps: Dependencies): P
         return new Response("Offer verification unavailable", { status: 503 });
       }
     }
+    const accountEmail = await resolveTargetEmail([invoice.data.parentInvoice?.id]);
+    const expiresAt = resolveSubscriptionExpiresAt(
+      invoice.data.subscriptionDetails?.expiredAt,
+      invoice.data.datetime ?? event.timestamp,
+    );
     update = {
-      p_email: event.buyer.email,
+      p_email: accountEmail,
       p_status: invoice.data.subscriptionStatus === "ACTIVE" ? "active" : "cancelled",
-      p_expires_at: invoice.data.subscriptionDetails.expiredAt,
+      p_expires_at: expiresAt,
       p_event_at: event.timestamp, p_contract_id: event.contractId,
     };
     addon = {
-      p_email: event.buyer.email,
+      p_email: accountEmail,
       p_contract_ids: uniqueIds([invoice.data.parentInvoice?.id, event.parentContractId, event.contractId]),
       p_status: update.p_status,
       p_expires_at: update.p_expires_at,
@@ -311,11 +350,14 @@ export async function handleLavaWebhook(request: Request, deps: Dependencies): P
       p_currency: typeof event.currency === "undefined" ? null : paidCurrency(event.currency),
       p_by_offer: isAddonOffer(invoice.data.product?.offer, deps.addonOfferName),
     };
-    const amount = paidAmount(event.amount);
+    const amount = paidAmount(event.amount) ?? paidAmount(invoice.data.receipt?.amount);
+    const currency = typeof event.currency === "undefined"
+      ? paidCurrency(invoice.data.receipt?.currency)
+      : paidCurrency(event.currency);
     if (update.p_status === "active" && amount !== null) {
       paid = {
-        email: event.buyer.email, paymentId: event.contractId, eventType: event.eventType,
-        amount, currency: paidCurrency(event.currency), paidAt: event.timestamp,
+        email: accountEmail, paymentId: event.contractId, eventType: event.eventType,
+        amount, currency, paidAt: event.timestamp,
       };
     }
   }
