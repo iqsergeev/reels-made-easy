@@ -1,3 +1,4 @@
+import { GEO_100_RU_GUIDES } from "@/lib/guides-geo";
 /**
  * Статьи и FAQ для поиска и ИИ-ассистентов (GEO/AEO): /guides, /faq и английские /en/guides, /en/faq.
  * Правила текста: только короткое тире "-", обращение на «ты», без названий сторонних сервисов,
@@ -34,7 +35,7 @@ export type Guide = {
   keywords: string[];
 };
 
-export const GUIDES_UPDATED = "2026-12-05";
+export const GUIDES_UPDATED = "2026-12-27";
 
 export const RU_DISCLAIMER =
   "Instagram и Facebook - продукты компании Meta, деятельность которой признана экстремистской и запрещена на территории РФ.";
@@ -7040,7 +7041,7 @@ const EN_GUIDES: Guide[] = [
   },
 ];
 
-export const GUIDES: Record<GuideLang, Guide[]> = { ru: RU_GUIDES, en: EN_GUIDES };
+export const GUIDES: Record<GuideLang, Guide[]> = { ru: [...RU_GUIDES, ...GEO_100_RU_GUIDES], en: EN_GUIDES };
 
 export function findGuide(lang: GuideLang, slug: string): Guide | undefined {
   return GUIDES[lang].find((g) => g.slug === slug);
