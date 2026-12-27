@@ -68,6 +68,14 @@ export type TrendFeedItem = {
   outlier_ratio: number | null;
   velocity_per_hour: number | null;
   engagement_rate: number | null;
+  language?: string | null;
+  duration_bucket?: string | null;
+  audience_tier?: string | null;
+  trend_status?: string | null;
+  qualification_type?: string | null;
+  niche_outlier_ratio?: number | null;
+  author_outlier_ratio?: number | null;
+  followers_count?: number | null;
 };
 
 function serviceConfig(): { url: string; token: string } | null {

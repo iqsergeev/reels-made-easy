@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.681",
+    date: "2026-12-28",
+    bullets: {
+      ru: [
+        "В «Ленте трендов» появились 14 ниш и фильтры по языку (Все / Русский / Английский), периоду и сортировке, а в «Ещё фильтры» - размер автора, длительность и минимальный взлёт",
+        "Нажми на карточку ролика, чтобы открыть разбор: обложка, подпись, взлёт, просмотры, вовлечённость, язык и ниша, ссылка на оригинал и кнопка «Разобрать и повторить в OKI»",
+        "Во вкладке «Отслеживаемые аккаунты» больше не нужно выбирать нишу: просто вставь ник или ссылку и добавь аккаунт",
+      ],
+      en: [
+        "The Trend feed now has 14 niches and filters for language (All / Russian / English), period and sorting, plus author size, duration and minimum outlier under More filters",
+        "Tap a video card to open its breakdown: cover, caption, outlier, views, engagement, language and niche, a link to the original and the Break down and repeat in OKI button",
+        "The Tracked accounts tab no longer asks for a niche: just paste a handle or link and add the account",
+      ],
+    },
+  },
+  {
     version: "1.680",
     date: "2026-12-28",
     bullets: {

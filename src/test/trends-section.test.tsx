@@ -49,9 +49,13 @@ const SAMPLE_FEED = [
     published_at: new Date().toISOString(),
     views: 120000,
     likes: 4000,
-    niche: "sport",
-    niche_label: "Спорт и развлечения",
-    niche_label_en: "Sports and entertainment",
+    niche: "real_estate",
+    niche_label: "Недвижимость",
+    niche_label_en: "Real estate",
+    language: "ru",
+    duration_sec: 22,
+    duration_bucket: "medium",
+    audience_tier: "mid",
     outlier_ratio: 4.2,
     velocity_per_hour: 900,
     engagement_rate: 3.1,
@@ -59,7 +63,7 @@ const SAMPLE_FEED = [
 ];
 
 const NICHES = [
-  { id: "sport", label: "Спорт и развлечения", label_en: "Sports and entertainment", count: 1 },
+  { id: "real_estate", label: "Недвижимость", label_en: "Real estate", count: 1 },
   { id: "humor_lifestyle", label: "Юмор и лайфстайл", label_en: "Humor and lifestyle", count: 2 },
 ];
 
@@ -109,19 +113,31 @@ describe("TrendsSection", () => {
     expect(card.querySelector(".aspect-\\[9\\/16\\]")).toBeTruthy();
     const img = card.querySelector("img");
     expect(img?.getAttribute("referrerpolicy")).toBe("no-referrer");
-    expect(card.textContent).toContain("Outlier");
+    expect(card.textContent).toContain("Взлёт");
+    expect(card.textContent).not.toContain("Outlier");
     expect(card.textContent).toContain("4.2x");
 
     const nicheBar = screen.getByTestId("trends-niche-filter-global");
     expect(nicheBar.className).toContain("overflow-x-auto");
     expect(nicheBar.textContent).toContain("Все ниши");
-    fireEvent.click(screen.getByRole("button", { name: /Спорт и развлечения/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Недвижимость/ }));
     await waitFor(() => {
-      expect(feedCalls.some((u) => u.includes("niche=sport") && u.includes("scope=global"))).toBe(true);
+      expect(feedCalls.some((u) => u.includes("niche=real_estate") && u.includes("scope=global"))).toBe(true);
     });
 
     fireEvent.click(screen.getByTestId("trend-feed-oki-btn"));
     expect(onOpenInOki).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByTestId("trends-more-filters-global"));
+    expect(screen.getByTestId("trends-more-panel-global").textContent).toContain("Мин. взлёт");
+    expect(screen.getByTestId("trends-filters-global").textContent).toContain("Русский");
+    expect(screen.getByTestId("trends-filters-global").textContent).toContain("Виральность");
+
+    fireEvent.click(screen.getByTestId("trend-feed-card-open"));
+    const details = screen.getByTestId("trend-details");
+    expect(details.textContent).toContain("Вовлечённость");
+    expect(details.textContent).toContain("Разбор ролика");
+    fireEvent.click(screen.getByRole("button", { name: "Закрыть" }));
 
     const html = screen.getByTestId("trends-section").innerHTML;
     expect(html).not.toMatch(/#2[Ee]2[Ee]2[Ee]|violet|purple|emerald|yellow|[\u2013\u2014]/);
@@ -144,6 +160,11 @@ describe("TrendsSection", () => {
     });
     expect(feedCalls.some((u) => u.includes("scope=tracked"))).toBe(true);
     expect(screen.getByTestId("trends-feed-empty").textContent).toContain("Пока нет отслеживаемых аккаунтов");
+    const accounts = screen.getByTestId("trends-accounts-tab");
+    expect(accounts.querySelector("select")).toBeNull();
+    expect(accounts.querySelector('[data-testid^="trends-niche-filter"]')).toBeNull();
+    expect(accounts.querySelector('[data-testid^="trends-filters"]')).toBeNull();
+    expect(accounts.textContent).not.toContain("Ниша");
   });
 
   it("renders Repeat a trend templates on the third tab and sends prompt to OKI on click", async () => {
