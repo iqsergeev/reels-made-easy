@@ -44,8 +44,16 @@ function statusLabel(s: Dict, item: HistoryItem): string {
   switch (item.status) {
     case "processing":
       return s.statusProcessing;
-    case "failed":
+    case "failed": {
+      const refunded = typeof item.refundedCredits === "number" && item.refundedCredits > 0 ? item.refundedCredits : 0;
+      if (item.failReason === "timeout") {
+        return refunded > 0 ? s.statusTimeoutRefunded(formatCredits(refunded), refunded) : s.statusTimeout;
+      }
+      if (refunded > 0) {
+        return s.statusFailedRefunded(formatCredits(refunded), refunded);
+      }
       return s.statusFailed;
+    }
     case "refund":
       return s.statusRefund;
     case "credited":

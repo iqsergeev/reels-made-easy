@@ -747,7 +747,9 @@ export function ImageStudio({
             ? c.needSubscription
             : res.error === "insufficient_credits"
               ? c.insufficientCredits
-              : res.error === "unavailable" || res.error === "not_configured" || res.error === "busy" || res.error === "later"
+              : res.error === "already_in_progress"
+                ? c.alreadyInProgress
+                : res.error === "unavailable" || res.error === "not_configured" || res.error === "busy" || res.error === "later"
                 ? c.unavailable
                 : c.error;
         toast.error(msg);

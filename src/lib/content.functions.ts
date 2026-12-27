@@ -105,7 +105,7 @@ export const listGeneratedContent = createServerFn({ method: "GET" })
       if (pending.length) {
         await Promise.all(
           pending.slice(0, 5).map((r) =>
-            gen.refreshGeneration({ id: r.id, user_id: context.userId, kind: r.kind, task_id: r.task_id ?? null, status: r.status, created_at: r.created_at }),
+            gen.refreshGeneration({ id: r.id, user_id: context.userId, kind: r.kind, model: r.model, params: r.params, task_id: r.task_id ?? null, status: r.status, created_at: r.created_at }),
           ),
         );
         const again = await context.supabase.from("generated_content").select(COLS).order("created_at", { ascending: false }).limit(200);
@@ -172,8 +172,30 @@ export type LiveGenerationDeps = {
     source_template_id?: string | null;
   }) => Promise<{ data: Row | null; error: { message?: string } | null }>;
   onRemixRecorded?: (generationId: string, sourceTemplateId: string) => Promise<void>;
-  poll: (row: { id: string; user_id: string; kind: string; task_id: string; status: string; created_at: string }) => void;
+  /** Проверка активного дубля (queued/processing с тем же промптом и параметрами) до списания кредитов. */
+  findActiveDuplicate?: () => Promise<{ id: string } | null>;
+  poll: (row: { id: string; user_id: string; kind: string; model?: string | null; params?: unknown; task_id: string; status: string; created_at: string }) => void;
 };
+
+/** Стабильный ключ генерации для защиты от повторного запуска того же промпта, пока предыдущий в работе. */
+export function generationFingerprint(input: {
+  model: string;
+  prompt: string;
+  aspect: string;
+  params: Record<string, unknown>;
+}): string {
+  const cleanParams: Record<string, unknown> = {};
+  for (const k of Object.keys(input.params).sort()) {
+    if (k.startsWith("_")) continue;
+    cleanParams[k] = input.params[k];
+  }
+  return JSON.stringify({
+    model: input.model,
+    prompt: input.prompt.trim(),
+    aspect: input.aspect,
+    params: cleanParams,
+  });
+}
 
 /**
  * Атомарно списывает кредиты перед запуском генерации, создаёт задачи у провайдера
@@ -191,6 +213,13 @@ export async function runLiveContentGeneration(
   },
   deps: LiveGenerationDeps,
 ) {
+  if (deps.findActiveDuplicate) {
+    const dup = await deps.findActiveDuplicate().catch(() => null);
+    if (dup) {
+      return { ok: false as const, error: "already_in_progress" as const, activeId: dup.id };
+    }
+  }
+
   const unitCost = contentUnitCost(input.model, { ...input.params, aspect: input.aspect });
   const totalCost = unitCost * input.want;
   const debit = await deps.debit(input.userId, totalCost, `content:${input.model.id}:${input.want}`);
@@ -253,7 +282,7 @@ export async function runLiveContentGeneration(
     if (input.sourceTemplateId && deps.onRemixRecorded) {
       await deps.onRemixRecorded(row.id, input.sourceTemplateId).catch(() => undefined);
     }
-    deps.poll({ id: row.id, user_id: input.userId, kind: row.kind, task_id: task.taskId, status: "processing", created_at: row.created_at });
+    deps.poll({ id: row.id, user_id: input.userId, kind: row.kind, model: row.model, params: rowParams, task_id: task.taskId, status: "processing", created_at: row.created_at });
     items.push(toItem(row));
   }
 
@@ -435,6 +464,36 @@ export async function runCreateGeneration(data: CreateGenerationInput, context: 
         sourceTemplateId: data.sourceTemplateId ?? null,
       },
       {
+        findActiveDuplicate: async () => {
+          const wantFp = generationFingerprint({
+            model: model.id,
+            prompt: data.prompt,
+            aspect: data.aspect,
+            params: normalizedParams,
+          });
+          const since = new Date(
+            Date.now() - gen.generationMaxWaitMs({ model: model.id, params: normalizedParams }),
+          ).toISOString();
+          const { data: activeRows } = await supabaseAdmin
+            .from("generated_content")
+            .select("id, model, prompt, aspect, params")
+            .eq("user_id", context.userId)
+            .eq("model", model.id)
+            .in("status", ["queued", "processing"])
+            .gte("created_at", since)
+            .limit(20);
+          for (const r of (activeRows ?? []) as { id: string; model: string; prompt: string; aspect: string | null; params: unknown }[]) {
+            const rp = r.params && typeof r.params === "object" && !Array.isArray(r.params) ? (r.params as Record<string, unknown>) : {};
+            const fp = generationFingerprint({
+              model: r.model,
+              prompt: r.prompt,
+              aspect: r.aspect ?? "9:16",
+              params: rp,
+            });
+            if (fp === wantFp) return { id: r.id };
+          }
+          return null;
+        },
         onRemixRecorded: async (generationId, templateId) => {
           const { recordTemplateRemix } = await import("./community-templates.server");
           await recordTemplateRemix({ templateId, remixUserId: context.userId, generationId });

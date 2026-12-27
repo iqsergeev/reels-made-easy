@@ -291,6 +291,21 @@ export const ru = {
     statusDone: "Готово",
     statusProcessing: "В работе",
     statusFailed: "Не удалось (не списано)",
+    statusTimeout: "Таймаут (не списано)",
+    statusTimeoutRefunded: (amount: string, count: number): string => {
+      const m10 = count % 10;
+      const m100 = count % 100;
+      const word = m10 === 1 && m100 !== 11 ? "кредит" : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? "кредита" : "кредитов";
+      const verb = m10 === 1 && m100 !== 11 ? "возвращён" : "возвращено";
+      return `Таймаут, ${amount} ${word} ${verb}`;
+    },
+    statusFailedRefunded: (amount: string, count: number): string => {
+      const m10 = count % 10;
+      const m100 = count % 100;
+      const word = m10 === 1 && m100 !== 11 ? "кредит" : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? "кредита" : "кредитов";
+      const verb = m10 === 1 && m100 !== 11 ? "возвращён" : "возвращено";
+      return `Не удалось, ${amount} ${word} ${verb}`;
+    },
     statusRefund: "Возврат",
     statusCredited: "Начислено",
     opVideo: "Видео",
@@ -1764,6 +1779,7 @@ export const ru = {
     failed: "Не получилось сгенерировать",
     needSubscription: "Генерация доступна на подписке.",
     insufficientCredits: "Недостаточно кредитов для генерации. Открой раздел «Подписка», чтобы пополнить баланс.",
+    alreadyInProgress: "Такая же генерация уже в работе - дождись её завершения.",
     dailyLimit: "На сегодня лимит генераций исчерпан - продолжим завтра.",
     needAvatarFiles: "Добавь портрет спикера и аудио речи.",
     unavailable: "Генерация сейчас недоступна. Попробуй чуть позже.",
