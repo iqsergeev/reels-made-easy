@@ -224,7 +224,7 @@ export async function scheduleReelForMcp(
     if (!moved.ok) {
       const why =
         moved.error === "busy"
-          ? "Это время уже занято другим роликом в медиаплане. Выбери другое время."
+          ? "Это время уже занято другим роликом на этом аккаунте в медиаплане. Выбери другое время."
           : moved.error === "past"
             ? "Выбери время в будущем."
             : moved.error === "locked"
@@ -268,7 +268,7 @@ export async function scheduleReelForMcp(
   }
 
   if (await deps.slotTaken(userId, moment.iso, reel.id)) {
-    return { ok: false, text: "Это время уже занято другим роликом в медиаплане. Выбери другое время." };
+    return { ok: false, text: "Это время уже занято другим роликом на этом аккаунте в медиаплане. Выбери другое время." };
   }
 
   let videoOptions: VideoOptions | undefined;
@@ -405,16 +405,12 @@ export async function realScheduleReelDeps(): Promise<McpScheduleReelDeps> {
     slotTaken: async (userId, iso, exceptId) => {
       const ids = await ownBatchIds(userId);
       if (!ids.length) return false;
-      const { data } = await supabaseAdmin
-        .from("reel_batch_outputs")
-        .select("id, scheduled_for")
-        .in("batch_id", ids)
-        .neq("id", exceptId)
-        .not("scheduled_for", "is", null);
-      const t = Date.parse(iso);
-      return ((data ?? []) as { scheduled_for: string | null }[]).some(
-        (r) => r.scheduled_for && Date.parse(r.scheduled_for) === t,
-      );
+      // Одно и то же время можно занять на разных аккаунтах (1.671); внутри одного аккаунта - нельзя.
+      const { loadBusySlots, loadOutputAccounts } = await import("./account-time-conflict.server");
+      const { hasAccountTimeConflict } = await import("./account-time-conflict");
+      const busy = await loadBusySlots(admin, ids, exceptId);
+      const own = await loadOutputAccounts(admin, exceptId);
+      return hasAccountTimeConflict({ at: iso, accounts: own, busy });
     },
     saveParams: async (reelId, patch) => {
       const update: Record<string, unknown> = {};

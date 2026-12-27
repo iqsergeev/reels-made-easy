@@ -78,22 +78,19 @@ export async function rescheduleReelOutput(p: {
   if (row.publish_status === "published" || row.publish_status === "publishing")
     return { ok: false, error: "locked" };
 
-  // То же самое время у другого ролика этого человека занимать нельзя; другой день и любое свободное время - можно.
-  const { data: others } = await admin
-    .from("reel_batch_outputs")
-    .select("id, scheduled_for")
-    .in(
-      "batch_id",
-      own.map((b) => b.id),
-    )
-    .neq("id", row.id)
-    .not("scheduled_for", "is", null);
+  // То же самое время у другого ролика этого человека на том же аккаунте занимать нельзя; другой день и любое свободное время - можно.
+  // Одно и то же время можно занять на разных аккаунтах (1.671); внутри одного аккаунта - нельзя.
+  // Ролик без известных аккаунтов (общий слот) конфликтует с любым роликом на это время.
   const nextMs = Date.parse(nextIso);
-  if (
-    ((others ?? []) as { scheduled_for: string | null }[]).some(
-      (o) => o.scheduled_for && Date.parse(o.scheduled_for) === nextMs,
-    )
-  )
+  const { loadBusySlots, loadOutputAccounts } = await import("./account-time-conflict.server");
+  const { hasAccountTimeConflict } = await import("./account-time-conflict");
+  const others = await loadBusySlots(
+    admin,
+    own.map((b) => b.id),
+    row.id,
+  );
+  const ownAccounts = await loadOutputAccounts(admin, row.id);
+  if (hasAccountTimeConflict({ at: nextIso, accounts: ownAccounts, busy: others }))
     return { ok: false, error: "busy" };
 
   const { loadPublications, upsertPublications } = await import("./publish-status.server");

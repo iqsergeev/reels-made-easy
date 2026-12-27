@@ -69,8 +69,8 @@ export function ReelRescheduleControl({
         setError(
           res.error === "busy"
             ? tr(
-                "Это время уже занято другим роликом. Выбери другое.",
-                "This time is taken by another video.",
+                "Это время уже занято другим роликом на этом аккаунте. Выбери другое время.",
+                "This time is already taken by another video on this account. Choose another time.",
               )
             : res.error === "locked"
               ? tr(

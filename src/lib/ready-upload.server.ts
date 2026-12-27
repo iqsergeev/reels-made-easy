@@ -4,7 +4,14 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin as db } from "@/integrations/supabase/client.server";
+import {
+  accountsKeyPart,
+  hasAccountTimeConflict,
+  type SlotAccounts,
+} from "./account-time-conflict";
+import { loadBusySlots } from "./account-time-conflict.server";
 
 async function validVideo(file: Blob) {
   const dir = await mkdtemp(join(tmpdir(), "plan-"));
@@ -48,27 +55,31 @@ export async function saveReady(
     at,
     reelsMode,
     originalSound,
+    accounts,
   }: {
     file: Blob;
     caption: string;
     at: string;
+    /** Целевые аккаунты загрузки (1.671). Нет - общий слот, конфликт со всеми роликами на это время. */
+    accounts?: SlotAccounts;
     reelsMode?: "trial" | "feed" | undefined;
     /** «Сохранить оригинальный звук» (по умолчанию включён): без трендовой музыки. */
     originalSound?: boolean | undefined;
   },
 ) {
-  const { data: busy, error } = await db
-    .from("reel_batch_outputs")
-    .select("id,reel_batches!inner(user_id)")
-    .eq("reel_batches.user_id", userId)
-    .eq("scheduled_for", at)
-    .limit(1);
+  const { data: ownBatches, error } = await db.from("reel_batches").select("id").eq("user_id", userId);
   if (error) return { error: "save" } as const;
-  if (busy?.length) return { error: "busy" } as const;
+  const target: SlotAccounts = accounts?.length ? accounts : null;
+  // Одно и то же время можно занять на разных аккаунтах; внутри одного аккаунта - нельзя.
+  const busySlots = await loadBusySlots(
+    db as unknown as SupabaseClient,
+    ((ownBatches ?? []) as { id: string }[]).map((b) => b.id),
+  );
+  if (hasAccountTimeConflict({ at, accounts: target, busy: busySlots })) return { error: "busy" } as const;
   if (!(await validVideo(file))) return { error: "video" } as const;
   // A unique output id makes two simultaneous imports of the same slot mutually exclusive.
   const hash = createHash("sha256")
-    .update(userId + "|ready|" + new Date(at).toISOString())
+    .update(userId + "|ready|" + new Date(at).toISOString() + accountsKeyPart(target))
     .digest("hex");
   const id = [
     hash.slice(0, 8),

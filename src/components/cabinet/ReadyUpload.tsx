@@ -15,12 +15,21 @@ import { useServerFn } from "@tanstack/react-start";
 import { readyDate, readyLimit, validPlanDate } from "@/lib/ready-upload";
 import { usePublishAccess } from "./publish-access-context";
 import type { SocialAccountItem } from "@/lib/social-accounts";
+import {
+  hasAccountTimeConflict,
+  platformAccount,
+  type BusySlot,
+  type SlotAccount,
+} from "@/lib/account-time-conflict";
 
 type Props = {
   day: string;
   today: string;
   slots: readonly string[];
-  busyTimes: string[];
+  /** Прежний список занятых времён: каждое считается общим слотом (занято для всех аккаунтов). */
+  busyTimes?: string[];
+  /** Занятые времена с аккаунтами роликов (1.671): одно время свободно для другого аккаунта. */
+  busySlots?: BusySlot[];
   connected: ConnectedNetworks;
   en: boolean;
   publish: (p: {
@@ -34,7 +43,7 @@ type Props = {
     reels?: { mode: "trial" | "feed"; graduation: TrialGraduation };
   }) => Promise<{ ok: true } | { ok: false; error: string }>;
 };
-export function ReadyUpload({ day, today, slots, busyTimes, connected, en, publish }: Props) {
+export function ReadyUpload({ day, today, slots, busyTimes, busySlots, connected, en, publish }: Props) {
   const tr = (ru: string, eng: string) => (en ? eng : ru);
   // Все активные подключённые аккаунты Instagram и TikTok (social_accounts), а не только основной из profiles.
   const access = usePublishAccess();
@@ -83,14 +92,21 @@ export function ReadyUpload({ day, today, slots, busyTimes, connected, en, publi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
   const lock = useRef(false);
-  const free = (d: string, t: string) =>
-    !!d &&
-    !!t &&
-    validPlanDate(readyDate(d, t)) &&
-    !busyTimes.some((x) => Date.parse(x) === Date.parse(readyDate(d, t)));
+  // Выбранные целевые аккаунты: конкретные профили + сети без отдельного профиля (основной аккаунт сети).
+  const selectedAccounts: SlotAccount[] = [
+    ...accountChoices.filter((acc) => accountIds.includes(acc.id)).map((acc) => ({ id: acc.id, platform: acc.platform })),
+    ...targets.filter((n) => !accountChoices.some((acc) => acc.platform === n && accountIds.includes(acc.id))).map((n) => platformAccount(n)),
+  ];
+  const busySlotList: BusySlot[] = busySlots ?? (busyTimes ?? []).map((at) => ({ at, accounts: null }));
+  const takenFor = (d: string, t: string) =>
+    hasAccountTimeConflict({
+      at: readyDate(d, t),
+      accounts: selectedAccounts.length ? selectedAccounts : null,
+      busy: busySlotList,
+    });
+  const free = (d: string, t: string) => !!d && !!t && validPlanDate(readyDate(d, t)) && !takenFor(d, t);
   const time = customTime || slot;
-  const timeTaken =
-    !!date && !!time && busyTimes.some((x) => Date.parse(x) === Date.parse(readyDate(date, time)));
+  const timeTaken = !!date && !!time && takenFor(date, time);
   const timeOk = !!date && /^([01]\d|2[0-3]):[0-5]\d$/.test(time) && free(date, time);
   function changeDate(d: string) {
     setDate(d);
@@ -108,12 +124,17 @@ export function ReadyUpload({ day, today, slots, busyTimes, connected, en, publi
       form.set("caption", caption.trim());
       form.set("at", readyDate(date, time));
       if (instagramPicked) form.set("reelsMode", reelsMode);
+      if (accountIds.length) form.set("accountIds", accountIds.join(","));
+      if (targets.length) form.set("platforms", targets.join(","));
       form.set("originalSound", originalSound ? "true" : "false");
       const saved = await importReady({ data: form });
       if (!("id" in saved) || !saved.id) {
         setError(
           saved.error === "busy"
-            ? tr("Это время занято. Выбери другое.", "This slot is taken.")
+            ? tr(
+                "Это время уже занято другим роликом на этом аккаунте. Выбери другое время.",
+                "This time is already taken by another video on this account. Choose another time.",
+              )
             : saved.error === "subscription"
               ? tr("Для публикации нужна активная подписка.", "Active subscription required.")
               : saved.error === "video"
@@ -266,7 +287,10 @@ export function ReadyUpload({ day, today, slots, busyTimes, connected, en, publi
             </label>
             {timeTaken && (
               <p role="alert">
-                {tr("Это время занято. Выбери другое.", "This time is taken. Choose another.")}
+                {tr(
+                  "Это время уже занято другим роликом на этом аккаунте. Выбери другое время.",
+                  "This time is already taken by another video on this account. Choose another time.",
+                )}
               </p>
             )}
             {!slot && !customTime && (
