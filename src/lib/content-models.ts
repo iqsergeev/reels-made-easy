@@ -1,3 +1,8 @@
+import {
+  calculateTotalClientCredits,
+  resolveBestOffer,
+} from "./providers/generation-pricing";
+import type { ProviderId } from "./providers/types";
 /**
  * «Мой контент» (1.367): каталог моделей генерации в порядке, как в образце.
  * Реальная генерация (1.400, kie-client.server.ts): у каждой модели свой id у провайдера.
@@ -308,6 +313,37 @@ export function contentUnitCost(model: ContentModel, params: Record<string, unkn
 export function contentCost(model: ContentModel, params: Record<string, unknown>): number {
   const s = settingsFromParams(model, params);
   return estimateCost(model, s);
+}
+
+/**
+ * Динамический расчёт стоимости генерации по минимальной закупочной цене среди активных провайдеров
+ * (2.0x для базовых моделей, 2.5x для топовых). При отсутствии предложений откатывается к estimateCost.
+ */
+export function estimateRoutedCost(
+  model: ContentModel,
+  s: GenerationSettings,
+  activeProviders: readonly ProviderId[],
+  fxRate?: number,
+): number {
+  const variant =
+    model.group === "image"
+      ? effectiveImageSize(model, s.size, s.aspect)
+      : model.group === "avatar"
+        ? "720p"
+        : s.videoQuality;
+  const best = resolveBestOffer(model.id, { variant }, activeProviders);
+  if (!best) return estimateCost(model, s);
+  return calculateTotalClientCredits(
+    best,
+    {
+      count: s.count,
+      duration: s.duration,
+      ...(billsInputVideo(model) && s.inputVideoSeconds !== undefined ? { inputVideoSeconds: s.inputVideoSeconds } : {}),
+      ...(s.speechSeconds !== undefined ? { speechSeconds: s.speechSeconds } : {}),
+    },
+    undefined,
+    fxRate,
+  );
 }
 
 /**

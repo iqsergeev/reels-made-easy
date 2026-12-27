@@ -6,6 +6,13 @@
  * Готовый файл сразу копируем в своё хранилище (бакет generated-content, миграция 0085).
  */
 import { createKieTask, getKieTask, isKieConfigured, type KieTaskBody } from "./kie-client.server";
+import {
+  PROVIDER_PARAM,
+  PROVIDER_TASK_ID_PARAM,
+  getRoutedTask,
+  isAnyGenerationProviderConfigured,
+  routeAndCreateTask,
+} from "./providers/generation-router.server";
 
 export const GENERATED_BUCKET = "generated-content";
 /** Сколько ждём провайдера по умолчанию, потом считаем генерацию неудачной. */
@@ -50,7 +57,7 @@ const realDeps: GenerationGateDeps = {
       return false;
     }
   },
-  isConfigured: isKieConfigured,
+  isConfigured: () => isAnyGenerationProviderConfigured() || isKieConfigured(),
 };
 
 /** null - можно генерировать; иначе причина отказа (провайдер не вызывается). */
@@ -111,7 +118,7 @@ export async function resolveRefUrl(ref: string, userId: string): Promise<string
   return null;
 }
 
-export { createKieTask };
+export { createKieTask, routeAndCreateTask, getRoutedTask, PROVIDER_PARAM, PROVIDER_TASK_ID_PARAM };
 export type { KieTaskBody };
 
 const EXT_BY_TYPE: Record<string, string> = {
@@ -216,7 +223,7 @@ export async function refreshGeneration(row: PendingRow, deps?: RefreshGeneratio
   if (row.task_id.startsWith("heygen:")) return true;
   if (inFlight.has(row.id)) return false;
   inFlight.add(row.id);
-  const getTaskFn = deps?.getTask ?? getKieTask;
+  const getTaskFn = deps?.getTask ?? ((taskId: string) => getRoutedTask(taskId, row.params));
   const nowFn = deps?.now ?? Date.now;
   const markFailedFn = deps?.markFailed ?? markFailedAndRefund;
   const db = deps?.getDb ? await deps.getDb() : await admin();
