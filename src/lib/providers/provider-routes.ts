@@ -158,7 +158,7 @@ export const PROVIDER_OFFERS: readonly ProviderOffer[] = [
   // =========================================================================
   ...img("kie", "nano-banana-2", "nano-banana-2", { "1K": 0.04, "2K": 0.06, "4K": 0.09 }),
   ...img("reapi", "nano-banana-2", "nano-banana-2-1", { "1K": 0.025, "2K": 0.045, "4K": 0.025 }),
-  ...img("poyo", "nano-banana-2", "nano-banana-2", { "1K": 0.025, "2K": 0.04, "4K": 0.06 }),
+  ...img("poyo", "nano-banana-2", "nano-banana-2-new", { "1K": 0.025, "2K": 0.04, "4K": 0.06 }),
   ...img("fal", "nano-banana-2", "fal-ai/nano-banana-2", { "1K": 0.05, "2K": 0.075, "4K": 0.11 }),
   ...img("runware", "nano-banana-2", "google:nano-banana-2", { "1K": 0.045, "2K": 0.07, "4K": 0.10 }),
 
@@ -176,7 +176,7 @@ export const PROVIDER_OFFERS: readonly ProviderOffer[] = [
   // =========================================================================
   ...vid("kie", "muse-video-2", "muse/video-2-0", { "720p": 0.03 }),
   ...vid("reapi", "muse-video-2", "muse-video-2", { "720p": 0.01 }),
-  ...vid("apimart", "muse-video-2", "muse-video-2", { "720p": 0.012 }, { channelNote: "Ext" }),
+  ...vid("apimart", "muse-video-2", "muse-video-2-ext", { "720p": 0.012 }, { channelNote: "Ext" }),
   ...vid("fal", "muse-video-2", "fal-ai/muse-video-2", { "720p": 0.04 }),
 
   // =========================================================================

@@ -68,7 +68,7 @@ function toItem(
     params:
       r.params && typeof r.params === "object" && !Array.isArray(r.params)
         ? Object.fromEntries(
-            Object.entries(r.params as ContentParams).filter(([k]) => !k.startsWith("_credits_")),
+            Object.entries(r.params as ContentParams).filter(([k]) => !k.startsWith("_credits_") && !k.startsWith("_provider")),
           )
         : {},
     status: (["queued", "processing", "ready", "failed"].includes(r.status) ? r.status : "queued") as GeneratedItem["status"],
