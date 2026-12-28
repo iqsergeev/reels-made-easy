@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.688",
+    date: "2026-12-28",
+    bullets: {
+      ru: [
+        "В «Моём контенте -> Шаблоны» добавили 5 новых видео-шаблонов в 1 клик: «Прогулка 3D - динамичный», «Когда…», «За рулём», «Переписка на экране» и «Комментарий как старт»",
+        "Сборка роликов по шаблонам теперь поддерживает смену планов, переходы со вспышкой, звуковые акценты, вырезание пауз и мягкий фоновый бит",
+      ],
+      en: [
+        "Added 5 new 1-click video templates in My Content -> Templates: Walk & Talk 3D Dynamic, When..., In-car situational, On-screen chat dialogue, and Comment reply opener",
+        "Template rendering now supports multi-scene camera zoom, flash transitions, sound accents, silence trimming, and a subtle background beat",
+      ],
+    },
+  },
+  {
     version: "1.687",
     date: "2026-12-28",
     bullets: {

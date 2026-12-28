@@ -1,6 +1,11 @@
 import { z } from "zod";
 import kostyaStarter from "./examples/kostya-montazh-01.json";
 import walkTalk3dStarter from "./examples/walk-talk-3d-bold-v1.json";
+import walkTalk3dV2Starter from "./examples/walk_talk_3d_bold_v2.json";
+import whenPunchlineStarter from "./examples/when_punchline_v1.json";
+import inCarSituationalStarter from "./examples/in_car_situational_v1.json";
+import screenChatDialogueStarter from "./examples/screen_chat_dialogue_v1.json";
+import commentHookReplyStarter from "./examples/comment_hook_reply_v1.json";
 
 const HexColorSchema = z
   .string()
@@ -143,11 +148,27 @@ export const TemplateAudioSfxSchema = z.object({
   gain_db: z.number().min(-40).max(12).default(-10),
 });
 
+export const TemplateTrimSilencesSchema = z.object({
+  enabled: z.boolean().default(false),
+  minSilenceSec: z.number().min(0.08).max(2).default(0.22),
+  noiseDb: z.number().min(-60).max(-10).default(-32),
+  padSec: z.number().min(0).max(0.15).default(0.04),
+});
+
+export const TemplateBackgroundBeatSchema = z.object({
+  enabled: z.boolean().default(false),
+  bpm: z.number().min(60).max(200).default(120),
+  gainDb: z.number().min(-40).max(0).default(-18),
+  style: z.enum(["soft_pulse", "lo_fi", "electronic"]).default("soft_pulse"),
+});
+
 export const TemplateAudioSchema = z.object({
   music_gain_db: z.number().min(-48).max(0).default(-22),
   duck_under_voice: z.boolean().default(true),
   loudness_lufs: z.number().min(-24).max(-8).default(-14),
   sfx: z.array(TemplateAudioSfxSchema).default([]),
+  trimSilences: TemplateTrimSilencesSchema.optional(),
+  backgroundBeat: TemplateBackgroundBeatSchema.optional(),
 });
 
 export const TemplateUniquificationSchema = z.object({
@@ -374,4 +395,9 @@ export function validateVideoTemplate(raw: unknown): TemplateValidationResult {
 export const STARTER_VIDEO_TEMPLATES: VideoTemplate[] = [
   VideoTemplateSchema.parse(convertContentFactoryTemplate(walkTalk3dStarter as Record<string, unknown>)),
   VideoTemplateSchema.parse(kostyaStarter),
+  VideoTemplateSchema.parse(walkTalk3dV2Starter),
+  VideoTemplateSchema.parse(whenPunchlineStarter),
+  VideoTemplateSchema.parse(inCarSituationalStarter),
+  VideoTemplateSchema.parse(screenChatDialogueStarter),
+  VideoTemplateSchema.parse(commentHookReplyStarter),
 ];

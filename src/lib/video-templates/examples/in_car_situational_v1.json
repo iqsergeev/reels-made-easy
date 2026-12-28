@@ -1,0 +1,208 @@
+{
+  "template_id": "in_car_situational_v1",
+  "version": 1,
+  "name": "«За рулём»: салон авто, ситуативный текст и визуальный панчлайн",
+  "description": "8–12 с, 9:16. Статичный план салона авто/руля, белый ситуативный текст сверху с первой секунды (быстрый хук), на 5–6 с резкая смена плана (жёсткая склейка + punch-in на реакцию автора) и смена текста на короткий панчлайн. Реакция — сам автор или его аватар, без чужих мемов.",
+  "canvas": {
+    "w": 1080,
+    "h": 1920,
+    "fps": 30
+  },
+  "duration": {
+    "mode": "follow_voice",
+    "min_s": 8,
+    "max_s": 12,
+    "target_s": 10
+  },
+  "slots": {
+    "avatar_video": {
+      "type": "video",
+      "required": true,
+      "label": "Видео автора в салоне авто (руль, водительское место)"
+    },
+    "voice": {
+      "type": "audio",
+      "required": false,
+      "label": "Озвучка или голос в видео"
+    },
+    "script_text": {
+      "type": "text",
+      "required": true,
+      "label": "Утверждённый текст ролика",
+      "default_value": "Когда записал десять роликов на неделю вперёд. И вспомнил, что забыл включить микрофон!"
+    },
+    "music": {
+      "type": "audio",
+      "required": false,
+      "label": "Фоновая музыка"
+    },
+    "brand": {
+      "logo": null,
+      "colors": {},
+      "font": null
+    },
+    "extra": {
+      "ttsText": {
+        "type": "text",
+        "required": false,
+        "label": "Текст для озвучки: ударения U+0301 и знаки ? ! . для интонации",
+        "default_value": "Когда́ записа́л де́сять ро́ликов на неде́лю вперёд. И вспо́мнил, что забы́л включи́ть микрофо́н!"
+      },
+      "captionText": {
+        "type": "text",
+        "required": false,
+        "label": "Чистый текст для титров и выравнивания, без знаков ударения",
+        "default_value": "Когда записал десять роликов на неделю вперёд. И вспомнил, что забыл включить микрофон!"
+      },
+      "situation_text": {
+        "type": "text",
+        "required": true,
+        "label": "Ситуативный текст сверху (сетап)",
+        "default_value": "Когда записал десять роликов на неделю вперёд"
+      },
+      "punchline_text": {
+        "type": "text",
+        "required": true,
+        "label": "Короткий текст панчлайна",
+        "default_value": "И вспомнил, что забыл включить микрофон!"
+      },
+      "reaction_video": {
+        "type": "video",
+        "required": false,
+        "label": "Своя реакция автора в машине на панчлайн (иначе avatar_video с punch-in)"
+      }
+    }
+  },
+  "scenes": [
+    {
+      "id": "car_setup",
+      "start": 0,
+      "end": 5.6,
+      "source": "avatar_video",
+      "camera": {
+        "punch_in": 1
+      },
+      "transition_out": {
+        "type": "hard_cut",
+        "duration_frames": 0
+      }
+    },
+    {
+      "id": "reaction_punchline",
+      "start": 5.6,
+      "end": 10,
+      "source": "reaction_video",
+      "camera": {
+        "punch_in": 1.25,
+        "pan_y": -0.04
+      },
+      "transition_out": {
+        "type": "hard_cut"
+      }
+    }
+  ],
+  "captions": {
+    "style": "clean_bold",
+    "font": {
+      "family": "Montserrat",
+      "weight": 800,
+      "size_px": 60,
+      "case": "none"
+    },
+    "colors": {
+      "base": "#FFFFFF",
+      "active": "#FFFFFF",
+      "stroke": "#000000",
+      "stroke_px": 6
+    },
+    "position": {
+      "anchor": "lower_third",
+      "y_pct": 76,
+      "avoid_face": true
+    },
+    "safe_zone": {
+      "top_pct": 12,
+      "bottom_pct": 20,
+      "right_pct": 15,
+      "left_pct": 6
+    },
+    "grouping": {
+      "max_words": 4,
+      "max_chars": 28
+    },
+    "animation": {
+      "in": "none",
+      "in_ms": 0,
+      "per_word": false,
+      "highlight": "none"
+    },
+    "timing_source": "whisperx_alignment_of_script"
+  },
+  "overlays": [
+    {
+      "id": "situation",
+      "type": "title",
+      "text_slot": "situation_text",
+      "text": "Когда записал десять роликов на неделю вперёд",
+      "start": 0,
+      "end": 5.6,
+      "animation": "none",
+      "position": {
+        "x_pct": 8,
+        "y_pct": 14
+      },
+      "style": {
+        "bg_color": "#00000000",
+        "text_color": "#FFFFFF",
+        "font_size_px": 66
+      }
+    },
+    {
+      "id": "punchline",
+      "type": "title",
+      "text_slot": "punchline_text",
+      "text": "И вспомнил, что забыл включить микрофон!",
+      "start": 5.6,
+      "end": 10,
+      "animation": "pop",
+      "position": {
+        "x_pct": 8,
+        "y_pct": 14
+      },
+      "style": {
+        "bg_color": "#00000000",
+        "text_color": "#FFFFFF",
+        "font_size_px": 70
+      }
+    }
+  ],
+  "audio": {
+    "music_gain_db": -18,
+    "duck_under_voice": true,
+    "loudness_lufs": -14,
+    "sfx": [
+      {
+        "id": "cut_hit_reaction",
+        "at_s": 5.6,
+        "gain_db": -12
+      }
+    ]
+  },
+  "uniquification": {
+    "enabled": true,
+    "crf_range": [
+      18,
+      21
+    ],
+    "brightness_jitter": 0.012,
+    "contrast_jitter": 0.02,
+    "saturation_jitter": 0.025,
+    "noise_strength": 2,
+    "audio_tempo_jitter": 0.004,
+    "strip_metadata": true
+  },
+  "qa": {
+    "no_caption_on_face": true,
+    "music_not_shorter_than_video": true
+  }
+}

@@ -307,6 +307,28 @@ export function validateTemplate(rawInput) {
       duck_under_voice: raw.audio?.duck_under_voice !== false,
       loudness_lufs: Number(raw.audio?.loudness_lufs ?? -14),
       sfx: Array.isArray(raw.audio?.sfx) ? raw.audio.sfx : [],
+      ...(isObject(raw.audio?.trimSilences)
+        ? {
+            trimSilences: {
+              enabled: Boolean(raw.audio.trimSilences.enabled),
+              minSilenceSec: Math.max(0.08, Math.min(2, Number(raw.audio.trimSilences.minSilenceSec ?? 0.22))),
+              noiseDb: Math.max(-60, Math.min(-10, Number(raw.audio.trimSilences.noiseDb ?? -32))),
+              padSec: Math.max(0, Math.min(0.15, Number(raw.audio.trimSilences.padSec ?? 0.04))),
+            },
+          }
+        : {}),
+      ...(isObject(raw.audio?.backgroundBeat)
+        ? {
+            backgroundBeat: {
+              enabled: Boolean(raw.audio.backgroundBeat.enabled),
+              bpm: Math.max(60, Math.min(200, Number(raw.audio.backgroundBeat.bpm ?? 120))),
+              gainDb: Math.max(-40, Math.min(0, Number(raw.audio.backgroundBeat.gainDb ?? -18))),
+              style: ["soft_pulse", "lo_fi", "electronic"].includes(raw.audio.backgroundBeat.style)
+                ? raw.audio.backgroundBeat.style
+                : "soft_pulse",
+            },
+          }
+        : {}),
     },
     uniquification: {
       enabled: uniq.enabled !== false,
@@ -398,7 +420,10 @@ export function resolveTemplateTimeline(template, { words = [], voiceDurationSec
       end: round3(Math.min(durationSec, end)),
       source: s.source,
       punch_in: Number(s.camera?.punch_in ?? 1),
+      pan_x: Number(s.camera?.pan_x ?? 0),
+      pan_y: Number(s.camera?.pan_y ?? 0),
       transition_out: s.transition_out?.type ?? "hard_cut",
+      transition_frames: Number(s.transition_out?.duration_frames ?? 0),
     };
   });
 
@@ -422,6 +447,13 @@ export function resolveTemplateTimeline(template, { words = [], voiceDurationSec
   });
 
   const captionGroups = groupWordsIntoCaptions(words, template.captions.grouping);
+  const sfx = (template.audio?.sfx ?? [])
+    .map((item) => ({
+      id: String(item.id ?? "pop"),
+      at_s: round3(Math.min(durationSec, Math.max(0, Number(item.at_s ?? 0) * scale))),
+      gain_db: Number(item.gain_db ?? -12),
+    }))
+    .filter((item) => item.at_s < durationSec);
 
   return {
     durationSec,
@@ -429,5 +461,6 @@ export function resolveTemplateTimeline(template, { words = [], voiceDurationSec
     scenes,
     overlays,
     captionGroups,
+    sfx,
   };
 }

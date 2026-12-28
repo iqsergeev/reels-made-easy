@@ -1,0 +1,297 @@
+{
+  "template_id": "comment_hook_reply_v1",
+  "version": 1,
+  "name": "«Комментарий как хук»: плашка комментария и ответ спикера",
+  "description": "15–28 с, 9:16. В первые 3–4 с сверху всплывает плашка комментария зрителя (pop + звук), спикер сразу отвечает. Дальше динамичный ответ: jump-cut punch-in каждые ~2,5 с, blur_flash на смене мысли, пословные строчные титры с подсветкой активного слова, финальная плашка CTA.",
+  "canvas": {
+    "w": 1080,
+    "h": 1920,
+    "fps": 30
+  },
+  "duration": {
+    "mode": "follow_voice",
+    "min_s": 15,
+    "max_s": 28,
+    "target_s": 22
+  },
+  "slots": {
+    "avatar_video": {
+      "type": "video",
+      "required": true,
+      "label": "Видео спикера или аватара, отвечающего на комментарий"
+    },
+    "voice": {
+      "type": "audio",
+      "required": true,
+      "label": "Озвучка или голос в видео"
+    },
+    "script_text": {
+      "type": "text",
+      "required": true,
+      "label": "Утверждённый текст ролика",
+      "default_value": "А если у меня маленький город, кому мне там продавать через видео? В маленьком городе вас и так все знают. Видео просто делает это знакомство быстрее и понятнее. Человек смотрит три ваших ролика и уже понимает, как вы работаете. И на встречу приходит не с нуля, а с доверием. Снимите один ролик про свой район — и проверьте сами."
+    },
+    "music": {
+      "type": "audio",
+      "required": false,
+      "label": "Фоновая музыка"
+    },
+    "brand": {
+      "logo": null,
+      "colors": {},
+      "font": null
+    },
+    "extra": {
+      "ttsText": {
+        "type": "text",
+        "required": false,
+        "label": "Текст для озвучки: ударения U+0301 и знаки ? ! . для интонации",
+        "default_value": "А е́сли у меня́ ма́ленький го́род, кому́ мне там продава́ть че́рез ви́део? В ма́леньком го́роде вас и так все зна́ют. Ви́део про́сто де́лает э́то знако́мство быстре́е и поня́тнее. Челове́к смо́трит три ва́ших ро́лика и уже́ понима́ет, как вы рабо́таете. И на встре́чу прихо́дит не с нуля́, а с дове́рием. Сними́те оди́н ро́лик про свой райо́н — и прове́рьте са́ми."
+      },
+      "captionText": {
+        "type": "text",
+        "required": false,
+        "label": "Чистый текст для титров и выравнивания, без знаков ударения",
+        "default_value": "А если у меня маленький город, кому мне там продавать через видео? В маленьком городе вас и так все знают. Видео просто делает это знакомство быстрее и понятнее. Человек смотрит три ваших ролика и уже понимает, как вы работаете. И на встречу приходит не с нуля, а с доверием. Снимите один ролик про свой район — и проверьте сами."
+      },
+      "comment_text": {
+        "type": "text",
+        "required": true,
+        "label": "Текст комментария зрителя (хук)",
+        "default_value": "А если у меня маленький город, кому мне там продавать через видео?"
+      },
+      "comment_author": {
+        "type": "text",
+        "required": false,
+        "label": "Имя автора комментария",
+        "default_value": "Подписчик"
+      },
+      "cta_text": {
+        "type": "text",
+        "required": false,
+        "label": "Финальная плашка CTA",
+        "default_value": "Задайте свой вопрос в комментариях"
+      }
+    }
+  },
+  "scenes": [
+    {
+      "id": "comment_hook",
+      "start": 0,
+      "end": 3.6,
+      "source": "avatar_video",
+      "camera": {
+        "punch_in": 1
+      },
+      "transition_out": {
+        "type": "blur_flash",
+        "duration_frames": 7
+      }
+    },
+    {
+      "id": "reply_1",
+      "start": 3.6,
+      "end": 6.1,
+      "source": "avatar_video",
+      "camera": {
+        "punch_in": 1.14
+      },
+      "transition_out": {
+        "type": "hard_cut"
+      }
+    },
+    {
+      "id": "reply_2",
+      "start": 6.1,
+      "end": 8.6,
+      "source": "avatar_video",
+      "camera": {
+        "punch_in": 1
+      },
+      "transition_out": {
+        "type": "hard_cut"
+      }
+    },
+    {
+      "id": "reply_3",
+      "start": 8.6,
+      "end": 11.1,
+      "source": "avatar_video",
+      "camera": {
+        "punch_in": 1.2
+      },
+      "transition_out": {
+        "type": "blur_flash",
+        "duration_frames": 7
+      }
+    },
+    {
+      "id": "reply_4",
+      "start": 11.1,
+      "end": 13.6,
+      "source": "avatar_video",
+      "camera": {
+        "punch_in": 1.06
+      },
+      "transition_out": {
+        "type": "hard_cut"
+      }
+    },
+    {
+      "id": "reply_5",
+      "start": 13.6,
+      "end": 16.1,
+      "source": "avatar_video",
+      "camera": {
+        "punch_in": 1.18
+      },
+      "transition_out": {
+        "type": "hard_cut"
+      }
+    },
+    {
+      "id": "reply_6",
+      "start": 16.1,
+      "end": 18.8,
+      "source": "avatar_video",
+      "camera": {
+        "punch_in": 1
+      },
+      "transition_out": {
+        "type": "flash",
+        "duration_frames": 4
+      }
+    },
+    {
+      "id": "cta",
+      "start": 18.8,
+      "end": 22,
+      "source": "avatar_video",
+      "camera": {
+        "punch_in": 1.12
+      },
+      "transition_out": {
+        "type": "hard_cut"
+      }
+    }
+  ],
+  "captions": {
+    "style": "word_pop",
+    "font": {
+      "family": "Montserrat",
+      "weight": 900,
+      "size_px": 86,
+      "case": "lower"
+    },
+    "colors": {
+      "base": "#FFFFFF",
+      "active": "#1E90FF",
+      "stroke": "#000000",
+      "stroke_px": 4
+    },
+    "position": {
+      "anchor": "below_chin",
+      "y_pct": 60,
+      "avoid_face": true
+    },
+    "safe_zone": {
+      "top_pct": 12,
+      "bottom_pct": 20,
+      "right_pct": 14,
+      "left_pct": 6
+    },
+    "grouping": {
+      "max_words": 2,
+      "max_chars": 18
+    },
+    "animation": {
+      "in": "slide_up_pop",
+      "in_ms": 110,
+      "per_word": true,
+      "highlight": "active_word"
+    },
+    "timing_source": "whisperx_alignment_of_script"
+  },
+  "overlays": [
+    {
+      "id": "comment-card",
+      "type": "badge",
+      "text_slot": "comment_text",
+      "text": "А если у меня маленький город, кому мне там продавать через видео?",
+      "start": 0.2,
+      "end": 6.1,
+      "animation": "pop",
+      "position": {
+        "x_pct": 8,
+        "y_pct": 14
+      },
+      "style": {
+        "bg_color": "#FFFFFFF2",
+        "text_color": "#111111",
+        "font_size_px": 46
+      }
+    },
+    {
+      "id": "cta-badge",
+      "type": "badge",
+      "text_slot": "cta_text",
+      "text": "Задайте свой вопрос в комментариях",
+      "start": 18.8,
+      "end": 22,
+      "animation": "slide_up_pop",
+      "position": {
+        "x_pct": 12,
+        "y_pct": 76
+      },
+      "style": {
+        "bg_color": "#FF6B1AF2",
+        "text_color": "#FFFFFF",
+        "font_size_px": 46
+      }
+    }
+  ],
+  "audio": {
+    "music_gain_db": -22,
+    "duck_under_voice": true,
+    "loudness_lufs": -14,
+    "sfx": [
+      {
+        "id": "pop_comment",
+        "at_s": 0.2,
+        "gain_db": -14
+      },
+      {
+        "id": "whoosh_reply_start",
+        "at_s": 3.6,
+        "gain_db": -16
+      },
+      {
+        "id": "whoosh_mid",
+        "at_s": 11.1,
+        "gain_db": -17
+      },
+      {
+        "id": "pop_cta",
+        "at_s": 18.8,
+        "gain_db": -15
+      }
+    ]
+  },
+  "uniquification": {
+    "enabled": true,
+    "crf_range": [
+      18,
+      21
+    ],
+    "brightness_jitter": 0.012,
+    "contrast_jitter": 0.02,
+    "saturation_jitter": 0.025,
+    "noise_strength": 2,
+    "audio_tempo_jitter": 0.004,
+    "strip_metadata": true
+  },
+  "qa": {
+    "no_caption_on_face": true,
+    "music_not_shorter_than_video": true
+  }
+}

@@ -31,7 +31,7 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
   const [selectedId, setSelectedId] = useState<string>(VIDEO_TEMPLATE_CATALOG[0]!.id);
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [scriptText, setScriptText] = useState("");
-  const [hookText, setHookText] = useState("");
+  const [slotInputs, setSlotInputs] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [renders, setRenders] = useState<RenderHistoryItem[]>([]);
   const [loadingList, setLoadingList] = useState(true);
@@ -102,8 +102,9 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
       }
 
       const slotValues: Record<string, string> = {};
-      if (selected.supportsHookTitle) {
-        slotValues["hook_text"] = hookText.trim() || selected.defaultHookTitle[lang];
+      for (const field of selected.slotFields) {
+        const val = (slotInputs[field.key] ?? "").trim();
+        slotValues[field.key] = val || field.defaultValue[lang];
       }
 
       const enqRes = await fetch("/api/video-templates/renders", {
@@ -146,7 +147,7 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
       );
       setVideoFile(null);
       setScriptText("");
-      setHookText("");
+      setSlotInputs({});
       if (fileInputRef.current) fileInputRef.current.value = "";
       await fetchRenders();
     } catch (err) {
@@ -191,7 +192,7 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
         </div>
       </div>
 
-      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {VIDEO_TEMPLATE_CATALOG.map((tpl) => {
           const active = tpl.id === selected.id;
           return (
@@ -199,7 +200,10 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
               key={tpl.id}
               type="button"
               data-testid={`video-template-card-${tpl.id}`}
-              onClick={() => setSelectedId(tpl.id)}
+              onClick={() => {
+                setSelectedId(tpl.id);
+                setSlotInputs({});
+              }}
               className={cn(
                 "flex cursor-pointer flex-col justify-between rounded-xl border p-4 text-left transition-colors",
                 active
@@ -269,19 +273,31 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
         </div>
 
         <div className="flex flex-col gap-3 lg:col-span-8">
-          {selected.supportsHookTitle ? (
-            <div>
-              <label className="mb-1.5 block text-[12.5px] font-medium text-foreground">
-                {en ? "Intro title (optional)" : "Заголовок в начале ролика (необязательно)"}
-              </label>
-              <input
-                type="text"
-                value={hookText}
-                onChange={(e) => setHookText(e.target.value)}
-                placeholder={selected.defaultHookTitle[lang]}
-                maxLength={120}
-                className="h-10 w-full rounded-xl border border-border bg-background px-3 text-[13px] text-foreground placeholder:text-muted-foreground focus:border-foreground focus:outline-none"
-              />
+          {selected.slotFields.length > 0 ? (
+            <div
+              className={cn(
+                "grid grid-cols-1 gap-2.5",
+                selected.slotFields.length >= 2 ? "sm:grid-cols-2" : "",
+              )}
+            >
+              {selected.slotFields.map((field) => (
+                <div key={field.key}>
+                  <label className="mb-1 block text-[12px] font-medium text-foreground">
+                    {field.label[lang]}
+                  </label>
+                  <input
+                    type="text"
+                    value={slotInputs[field.key] ?? ""}
+                    onChange={(e) =>
+                      setSlotInputs((prev) => ({ ...prev, [field.key]: e.target.value }))
+                    }
+                    placeholder={field.placeholder[lang]}
+                    maxLength={field.maxLength ?? 180}
+                    data-testid={`video-template-slot-${field.key}`}
+                    className="h-9 w-full rounded-xl border border-border bg-background px-3 text-[12.5px] text-foreground placeholder:text-muted-foreground focus:border-foreground focus:outline-none"
+                  />
+                </div>
+              ))}
             </div>
           ) : null}
 

@@ -1,0 +1,688 @@
+{
+  "template_id": "walk_talk_3d_bold_v2",
+  "version": 2,
+  "name": "Walk & Talk 3D Bold v2 — динамичный",
+  "description": "Обновление эталона v1 по правкам к Aurora v2: паузы >0,22 с вырезаются, 17 jump-cut punch-in 1.00×–1.30× каждые ~2 с, 8 whip/zoom-blur (blur_flash) со вспышками, ч/б хук-флэш, пружинистые строчные 3D-титры, 12 неоновых иконок, плашка CTA, бит 120 BPM с дакингом, -14 LUFS.",
+  "canvas": {
+    "w": 1080,
+    "h": 1920,
+    "fps": 30
+  },
+  "duration": {
+    "mode": "follow_voice",
+    "min_s": 20,
+    "max_s": 45,
+    "target_s": 33.5
+  },
+  "slots": {
+    "avatar_video": {
+      "type": "video",
+      "required": true,
+      "label": "Видео спикера или аватара (говорящая голова / walk-and-talk)"
+    },
+    "voice": {
+      "type": "audio",
+      "required": true,
+      "label": "Озвучка или голос в видео"
+    },
+    "script_text": {
+      "type": "text",
+      "required": true,
+      "label": "Утверждённый текст ролика",
+      "default_value": "Рынок недвижимости изменился. А ваш контент? Сегодня покупатель знакомится с брокером задолго до первой встречи. Он смотрит его соцсети, оценивает экспертность, стиль подачи и решает, кому доверять. Обычных фотографий квартир и сухих объявлений уже недостаточно. Пора менять подход. Современные брокеры превращают соцсети в медиа. Динамичное видео, стильная графика, экспертный контент помогают выделяться среди конкурентов. Этот ролик тоже создан с помощью ИИ. Хотите такое оформление для своего аккаунта? Напишите ОКИ в комментариях, пришлю ссылку на наш сервис."
+    },
+    "music": {
+      "type": "audio",
+      "required": false,
+      "label": "Фоновая музыка"
+    },
+    "brand": {
+      "logo": null,
+      "colors": {},
+      "font": null
+    },
+    "extra": {
+      "ttsText": {
+        "type": "text",
+        "required": false,
+        "label": "Текст для озвучки: ударения U+0301 и знаки ? ! . для интонации",
+        "default_value": "Ры́нок недви́жимости измени́лся. А ваш конте́нт? Сего́дня покупа́тель знако́мится с бро́кером задо́лго до пе́рвой встре́чи. Он смо́трит его́ соцсе́ти, оце́нивает экспе́ртность, стиль пода́чи и реша́ет, кому́ доверя́ть. Обы́чных фотогра́фий кварти́р и сухи́х объявле́ний уже́ недоста́точно. Пора́ меня́ть подхо́д. Совреме́нные бро́керы превраща́ют соцсе́ти в ме́диа. Динами́чное ви́део, сти́льная гра́фика, экспе́ртный конте́нт помога́ют выделя́ться среди́ конкуре́нтов. Э́тот ро́лик то́же со́здан с по́мощью ИИ. Хоти́те тако́е оформле́ние для своего́ акка́унта? Напиши́те О́КИ в коммента́риях, пришлю́ ссы́лку на наш се́рвис."
+      },
+      "captionText": {
+        "type": "text",
+        "required": false,
+        "label": "Чистый текст для титров и выравнивания, без знаков ударения",
+        "default_value": "Рынок недвижимости изменился. А ваш контент? Сегодня покупатель знакомится с брокером задолго до первой встречи. Он смотрит его соцсети, оценивает экспертность, стиль подачи и решает, кому доверять. Обычных фотографий квартир и сухих объявлений уже недостаточно. Пора менять подход. Современные брокеры превращают соцсети в медиа. Динамичное видео, стильная графика, экспертный контент помогают выделяться среди конкурентов. Этот ролик тоже создан с помощью ИИ. Хотите такое оформление для своего аккаунта? Напишите ОКИ в комментариях, пришлю ссылку на наш сервис."
+      },
+      "cta_text": {
+        "type": "text",
+        "required": false,
+        "label": "Финальная плашка CTA",
+        "default_value": "напиши ОКИ ↓"
+      },
+      "accent_keywords": {
+        "type": "text",
+        "required": false,
+        "label": "Ключевые слова для гигантских 3D-акцентов, через запятую",
+        "default_value": "недвижимости, контент?, соцсети, доверять, видео, ИИ, ОКИ"
+      }
+    }
+  },
+  "scenes": [
+    {
+      "id": "hook",
+      "start": 0,
+      "end": 2,
+      "source": "avatar_video",
+      "camera": {
+        "punch_in": 1
+      },
+      "transition_out": {
+        "type": "flash",
+        "duration_frames": 4
+      }
+    },
+    {
+      "id": "beat-2",
+      "start": 2,
+      "end": 3.9,
+      "source": "avatar_video",
+      "camera": {
+        "punch_in": 1.16
+      },
+      "transition_out": {
+        "type": "blur_flash",
+        "duration_frames": 8
+      }
+    },
+    {
+      "id": "beat-3",
+      "start": 3.9,
+      "end": 6,
+      "source": "avatar_video",
+      "camera": {
+        "punch_in": 1.04
+      },
+      "transition_out": {
+        "type": "hard_cut"
+      }
+    },
+    {
+      "id": "beat-4",
+      "start": 6,
+      "end": 8.1,
+      "source": "avatar_video",
+      "camera": {
+        "punch_in": 1.22
+      },
+      "transition_out": {
+        "type": "blur_flash",
+        "duration_frames": 8
+      }
+    },
+    {
+      "id": "beat-5",
+      "start": 8.1,
+      "end": 10,
+      "source": "avatar_video",
+      "camera": {
+        "punch_in": 1
+      },
+      "transition_out": {
+        "type": "hard_cut"
+      }
+    },
+    {
+      "id": "beat-6",
+      "start": 10,
+      "end": 12.2,
+      "source": "avatar_video",
+      "camera": {
+        "punch_in": 1.18
+      },
+      "transition_out": {
+        "type": "blur_flash",
+        "duration_frames": 8
+      }
+    },
+    {
+      "id": "beat-7",
+      "start": 12.2,
+      "end": 14.1,
+      "source": "avatar_video",
+      "camera": {
+        "punch_in": 1.08
+      },
+      "transition_out": {
+        "type": "hard_cut"
+      }
+    },
+    {
+      "id": "beat-8",
+      "start": 14.1,
+      "end": 16,
+      "source": "avatar_video",
+      "camera": {
+        "punch_in": 1.26
+      },
+      "transition_out": {
+        "type": "blur_flash",
+        "duration_frames": 8
+      }
+    },
+    {
+      "id": "beat-9",
+      "start": 16,
+      "end": 18.2,
+      "source": "avatar_video",
+      "camera": {
+        "punch_in": 1
+      },
+      "transition_out": {
+        "type": "hard_cut"
+      }
+    },
+    {
+      "id": "beat-10",
+      "start": 18.2,
+      "end": 20.1,
+      "source": "avatar_video",
+      "camera": {
+        "punch_in": 1.2
+      },
+      "transition_out": {
+        "type": "blur_flash",
+        "duration_frames": 8
+      }
+    },
+    {
+      "id": "beat-11",
+      "start": 20.1,
+      "end": 22,
+      "source": "avatar_video",
+      "camera": {
+        "punch_in": 1.06
+      },
+      "transition_out": {
+        "type": "hard_cut"
+      }
+    },
+    {
+      "id": "beat-12",
+      "start": 22,
+      "end": 24.2,
+      "source": "avatar_video",
+      "camera": {
+        "punch_in": 1.3
+      },
+      "transition_out": {
+        "type": "blur_flash",
+        "duration_frames": 8
+      }
+    },
+    {
+      "id": "beat-13",
+      "start": 24.2,
+      "end": 26.1,
+      "source": "avatar_video",
+      "camera": {
+        "punch_in": 1
+      },
+      "transition_out": {
+        "type": "hard_cut"
+      }
+    },
+    {
+      "id": "beat-14",
+      "start": 26.1,
+      "end": 28,
+      "source": "avatar_video",
+      "camera": {
+        "punch_in": 1.17
+      },
+      "transition_out": {
+        "type": "blur_flash",
+        "duration_frames": 8
+      }
+    },
+    {
+      "id": "beat-15",
+      "start": 28,
+      "end": 30.1,
+      "source": "avatar_video",
+      "camera": {
+        "punch_in": 1.1
+      },
+      "transition_out": {
+        "type": "hard_cut"
+      }
+    },
+    {
+      "id": "beat-16",
+      "start": 30.1,
+      "end": 32,
+      "source": "avatar_video",
+      "camera": {
+        "punch_in": 1.24
+      },
+      "transition_out": {
+        "type": "blur_flash",
+        "duration_frames": 8
+      }
+    },
+    {
+      "id": "beat-17",
+      "start": 32,
+      "end": 33.5,
+      "source": "avatar_video",
+      "camera": {
+        "punch_in": 1.14
+      },
+      "transition_out": {
+        "type": "hard_cut"
+      }
+    }
+  ],
+  "captions": {
+    "style": "word_pop",
+    "font": {
+      "family": "Montserrat",
+      "weight": 900,
+      "size_px": 93,
+      "case": "lower"
+    },
+    "colors": {
+      "base": "#FFFFFF",
+      "active": "#1E90FF",
+      "stroke": "#062356",
+      "stroke_px": 3
+    },
+    "position": {
+      "anchor": "below_chin",
+      "y_pct": 56,
+      "avoid_face": true
+    },
+    "safe_zone": {
+      "top_pct": 12,
+      "bottom_pct": 20,
+      "right_pct": 14,
+      "left_pct": 6
+    },
+    "grouping": {
+      "max_words": 2,
+      "max_chars": 18
+    },
+    "animation": {
+      "in": "slide_up_pop",
+      "in_ms": 140,
+      "per_word": true,
+      "highlight": "scale"
+    },
+    "timing_source": "whisperx_alignment_of_script"
+  },
+  "overlays": [
+    {
+      "id": "icon-house",
+      "type": "sticker",
+      "text": "недвижимость",
+      "start": 1.2,
+      "end": 3.6,
+      "animation": "pop",
+      "position": {
+        "x_pct": 78,
+        "y_pct": 30
+      },
+      "style": {
+        "bg_color": "#00000000",
+        "text_color": "#FF6B1A",
+        "font_size_px": 40
+      }
+    },
+    {
+      "id": "icon-question",
+      "type": "sticker",
+      "text": "контент?",
+      "start": 3.9,
+      "end": 5.8,
+      "animation": "pop",
+      "position": {
+        "x_pct": 16,
+        "y_pct": 30
+      },
+      "style": {
+        "bg_color": "#00000000",
+        "text_color": "#1E90FF",
+        "font_size_px": 40
+      }
+    },
+    {
+      "id": "icon-buyer",
+      "type": "sticker",
+      "text": "покупатель",
+      "start": 6.2,
+      "end": 8,
+      "animation": "pop",
+      "position": {
+        "x_pct": 78,
+        "y_pct": 44
+      },
+      "style": {
+        "bg_color": "#00000000",
+        "text_color": "#22C55E",
+        "font_size_px": 40
+      }
+    },
+    {
+      "id": "icon-instagram",
+      "type": "sticker",
+      "text": "соцсети",
+      "start": 10.2,
+      "end": 12,
+      "animation": "pop",
+      "position": {
+        "x_pct": 16,
+        "y_pct": 44
+      },
+      "style": {
+        "bg_color": "#00000000",
+        "text_color": "#E1306C",
+        "font_size_px": 40
+      }
+    },
+    {
+      "id": "icon-star",
+      "type": "sticker",
+      "text": "экспертность",
+      "start": 12.3,
+      "end": 14,
+      "animation": "pop",
+      "position": {
+        "x_pct": 78,
+        "y_pct": 30
+      },
+      "style": {
+        "bg_color": "#00000000",
+        "text_color": "#FFB020",
+        "font_size_px": 40
+      }
+    },
+    {
+      "id": "icon-handshake",
+      "type": "sticker",
+      "text": "доверять",
+      "start": 14.3,
+      "end": 15.9,
+      "animation": "pop",
+      "position": {
+        "x_pct": 16,
+        "y_pct": 30
+      },
+      "style": {
+        "bg_color": "#00000000",
+        "text_color": "#1E90FF",
+        "font_size_px": 40
+      }
+    },
+    {
+      "id": "icon-photo",
+      "type": "sticker",
+      "text": "фотографии",
+      "start": 16.2,
+      "end": 18,
+      "animation": "pop",
+      "position": {
+        "x_pct": 78,
+        "y_pct": 44
+      },
+      "style": {
+        "bg_color": "#00000000",
+        "text_color": "#FFFFFF",
+        "font_size_px": 40
+      }
+    },
+    {
+      "id": "icon-refresh",
+      "type": "sticker",
+      "text": "менять подход",
+      "start": 18.4,
+      "end": 20,
+      "animation": "pop",
+      "position": {
+        "x_pct": 16,
+        "y_pct": 44
+      },
+      "style": {
+        "bg_color": "#00000000",
+        "text_color": "#22C55E",
+        "font_size_px": 40
+      }
+    },
+    {
+      "id": "icon-media",
+      "type": "sticker",
+      "text": "медиа",
+      "start": 22.2,
+      "end": 24,
+      "animation": "pop",
+      "position": {
+        "x_pct": 78,
+        "y_pct": 30
+      },
+      "style": {
+        "bg_color": "#00000000",
+        "text_color": "#1E90FF",
+        "font_size_px": 40
+      }
+    },
+    {
+      "id": "icon-clapper",
+      "type": "sticker",
+      "text": "видео",
+      "start": 24.3,
+      "end": 26,
+      "animation": "pop",
+      "position": {
+        "x_pct": 16,
+        "y_pct": 30
+      },
+      "style": {
+        "bg_color": "#00000000",
+        "text_color": "#FF6B1A",
+        "font_size_px": 40
+      }
+    },
+    {
+      "id": "icon-chart",
+      "type": "sticker",
+      "text": "конкурентов",
+      "start": 28.2,
+      "end": 30,
+      "animation": "pop",
+      "position": {
+        "x_pct": 78,
+        "y_pct": 44
+      },
+      "style": {
+        "bg_color": "#00000000",
+        "text_color": "#22C55E",
+        "font_size_px": 40
+      }
+    },
+    {
+      "id": "icon-ai",
+      "type": "sticker",
+      "text": "ИИ",
+      "start": 30.2,
+      "end": 31.9,
+      "animation": "pop",
+      "position": {
+        "x_pct": 16,
+        "y_pct": 44
+      },
+      "style": {
+        "bg_color": "#00000000",
+        "text_color": "#22C55E",
+        "font_size_px": 40
+      }
+    },
+    {
+      "id": "cta-badge",
+      "type": "badge",
+      "text_slot": "cta_text",
+      "text": "напиши ОКИ ↓",
+      "start": 31.6,
+      "end": 33.5,
+      "animation": "slide_up_pop",
+      "position": {
+        "x_pct": 22,
+        "y_pct": 74
+      },
+      "style": {
+        "bg_color": "#FF6B1AF8",
+        "text_color": "#FFFFFF",
+        "font_size_px": 56
+      }
+    }
+  ],
+  "audio": {
+    "music_gain_db": -21,
+    "duck_under_voice": true,
+    "loudness_lufs": -14,
+    "sfx": [
+      {
+        "id": "pop_icon_house",
+        "at_s": 1.2,
+        "gain_db": -21
+      },
+      {
+        "id": "whoosh_1",
+        "at_s": 3.9,
+        "gain_db": -18
+      },
+      {
+        "id": "pop_icon_question",
+        "at_s": 3.9,
+        "gain_db": -21
+      },
+      {
+        "id": "pop_icon_buyer",
+        "at_s": 6.2,
+        "gain_db": -21
+      },
+      {
+        "id": "whoosh_2",
+        "at_s": 8.1,
+        "gain_db": -18
+      },
+      {
+        "id": "pop_icon_instagram",
+        "at_s": 10.2,
+        "gain_db": -21
+      },
+      {
+        "id": "whoosh_3",
+        "at_s": 12.2,
+        "gain_db": -18
+      },
+      {
+        "id": "pop_icon_star",
+        "at_s": 12.3,
+        "gain_db": -21
+      },
+      {
+        "id": "pop_icon_handshake",
+        "at_s": 14.3,
+        "gain_db": -21
+      },
+      {
+        "id": "whoosh_4",
+        "at_s": 16,
+        "gain_db": -18
+      },
+      {
+        "id": "pop_icon_photo",
+        "at_s": 16.2,
+        "gain_db": -21
+      },
+      {
+        "id": "pop_icon_refresh",
+        "at_s": 18.4,
+        "gain_db": -21
+      },
+      {
+        "id": "whoosh_5",
+        "at_s": 20.1,
+        "gain_db": -18
+      },
+      {
+        "id": "pop_icon_media",
+        "at_s": 22.2,
+        "gain_db": -21
+      },
+      {
+        "id": "whoosh_6",
+        "at_s": 24.2,
+        "gain_db": -18
+      },
+      {
+        "id": "pop_icon_clapper",
+        "at_s": 24.3,
+        "gain_db": -21
+      },
+      {
+        "id": "whoosh_7",
+        "at_s": 28,
+        "gain_db": -18
+      },
+      {
+        "id": "pop_icon_chart",
+        "at_s": 28.2,
+        "gain_db": -21
+      },
+      {
+        "id": "pop_icon_ai",
+        "at_s": 30.2,
+        "gain_db": -21
+      },
+      {
+        "id": "pop_cta",
+        "at_s": 31.6,
+        "gain_db": -15
+      },
+      {
+        "id": "whoosh_8",
+        "at_s": 32,
+        "gain_db": -18
+      }
+    ],
+    "trimSilences": {
+      "enabled": true,
+      "minSilenceSec": 0.22,
+      "noiseDb": -32,
+      "padSec": 0.04
+    },
+    "backgroundBeat": {
+      "enabled": true,
+      "bpm": 120,
+      "gainDb": -21,
+      "style": "soft_pulse"
+    }
+  },
+  "uniquification": {
+    "enabled": true,
+    "crf_range": [
+      18,
+      21
+    ],
+    "brightness_jitter": 0.012,
+    "contrast_jitter": 0.02,
+    "saturation_jitter": 0.025,
+    "noise_strength": 2,
+    "audio_tempo_jitter": 0.004,
+    "strip_metadata": true
+  },
+  "qa": {
+    "no_caption_on_face": true,
+    "music_not_shorter_than_video": true
+  }
+}

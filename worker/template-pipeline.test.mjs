@@ -86,3 +86,106 @@ describe("worker 1-click template modules", () => {
     expect(u1.brightness !== u2.brightness || u1.contrast !== u2.contrast || u1.audioTempo !== u2.audioTempo).toBe(true);
   });
 });
+
+import {
+  buildBackgroundBeatFilter,
+  buildMultiSceneVideoPlan,
+  buildSfxFilterExpression,
+  classifySfxKind,
+  computeKeepSegments,
+  mapTransitionToXfade,
+  parseSilencedetectOutput,
+  remapTimeAfterTrim,
+} from "./template-render.mjs";
+
+const packTemplateFiles = [
+  "walk_talk_3d_bold_v2.json",
+  "when_punchline_v1.json",
+  "in_car_situational_v1.json",
+  "screen_chat_dialogue_v1.json",
+  "comment_hook_reply_v1.json",
+];
+
+describe("worker 5-template pack & upgraded render features", () => {
+  it("validates all 5 new JSON templates in worker runtime and resolves scaled SFX", () => {
+    for (const file of packTemplateFiles) {
+      const raw = JSON.parse(readFileSync(resolve("src/lib/video-templates/examples", file), "utf8"));
+      const res = validateTemplate(raw);
+      expect(res.ok, `${file} failed: ${JSON.stringify(res)}`).toBe(true);
+      const tl = resolveTemplateTimeline(res.template, {
+        voiceDurationSec: 12,
+        words: [{ word: "Тест", start: 0.1, end: 0.6 }],
+      });
+      expect(tl.scenes.length).toBeGreaterThanOrEqual(2);
+      expect(tl.sfx.length).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it("parses silencedetect output, builds keep segments and remaps timestamps", () => {
+    const stderr = [
+      "[silencedetect @ 0x1] silence_start: 1.500",
+      "[silencedetect @ 0x1] silence_end: 2.300 | silence_duration: 0.800",
+      "[silencedetect @ 0x1] silence_start: 4.000",
+      "[silencedetect @ 0x1] silence_end: 4.600 | silence_duration: 0.600",
+    ].join("\n");
+    const silences = parseSilencedetectOutput(stderr, 6.0);
+    expect(silences).toEqual([
+      { start: 1.5, end: 2.3 },
+      { start: 4.0, end: 4.6 },
+    ]);
+    const keep = computeKeepSegments(6.0, silences, { padSec: 0.04 });
+    expect(keep.length).toBe(3);
+    expect(keep[0]).toEqual({ start: 0, end: 1.54 });
+    expect(keep[1]).toEqual({ start: 2.26, end: 4.04 });
+    expect(keep[2]).toEqual({ start: 4.56, end: 6.0 });
+    expect(remapTimeAfterTrim(1.0, keep)).toBe(1.0);
+    expect(remapTimeAfterTrim(2.5, keep)).toBeCloseTo(1.78, 2);
+  });
+
+  it("builds multi-scene video plan with per-scene zoom, source switching and xfade transitions", () => {
+    const plan = buildMultiSceneVideoPlan({
+      scenes: [
+        { id: "s1", start: 0, end: 3, source: "avatar_video", punch_in: 1.0, pan_x: 0, pan_y: 0, transition_out: "flash", transition_frames: 6 },
+        { id: "s2", start: 3, end: 6, source: "punchline_video", punch_in: 1.3, pan_x: 0.05, pan_y: -0.05, transition_out: "blur_flash", transition_frames: 8 },
+        { id: "s3", start: 6, end: 9, source: "missing_clip", punch_in: 1.15, pan_x: 0, pan_y: 0, transition_out: "hard_cut", transition_frames: 0 },
+      ],
+      avatarVideoPath: "/tmp/avatar.mp4",
+      sceneSources: { punchline_video: "/tmp/punch.mp4" },
+      sourceDurations: { "/tmp/avatar.mp4": 10, "/tmp/punch.mp4": 5 },
+      w: 1080,
+      h: 1920,
+      fps: 30,
+      durationSec: 9,
+      uniq: { enabled: true, brightness: 0.005, contrast: 1.01, saturation: 1.01, noiseStrength: 1 },
+    });
+    expect(plan.sceneCount).toBe(3);
+    expect(plan.videoInputs.length).toBe(3);
+    expect(plan.videoInputs[1].path).toBe("/tmp/punch.mp4");
+    expect(plan.videoInputs[2].path).toBe("/tmp/avatar.mp4"); // fallback
+    expect(plan.transitionsUsed).toEqual(["fadewhite", "hblur"]);
+    const joined = plan.filterParts.join(";");
+    expect(joined).toContain("scale=1404:2496"); // 1.3x zoom on scene 2
+    expect(joined).toContain("xfade=transition=fadewhite");
+    expect(joined).toContain("xfade=transition=hblur");
+  });
+
+  it("maps transitions, classifies SFX and synthesizes 120 BPM beat filter", () => {
+    expect(mapTransitionToXfade("flash")).toBe("fadewhite");
+    expect(mapTransitionToXfade("blur_flash")).toBe("hblur");
+    expect(mapTransitionToXfade("dissolve")).toBe("dissolve");
+    expect(mapTransitionToXfade("wipe")).toBe("wipeleft");
+    expect(mapTransitionToXfade("hard_cut")).toBeNull();
+
+    expect(classifySfxKind("whoosh_punchline")).toBe("whoosh");
+    expect(classifySfxKind("pop_icon_house")).toBe("pop");
+    expect(classifySfxKind("cut_hit_reaction")).toBe("hit");
+    expect(classifySfxKind("ding_alert")).toBe("ding");
+    expect(buildSfxFilterExpression("whoosh")).toContain("anoisesrc");
+    expect(buildSfxFilterExpression("pop")).toContain("aevalsrc");
+
+    const beat = buildBackgroundBeatFilter({ bpm: 120, gainDb: -21, durationSec: 10 });
+    expect(beat).toContain("aevalsrc=");
+    expect(beat).toContain("0.5"); // 60 / 120 BPM = 0.5s beat period
+    expect(beat).toContain("volume=-21dB");
+  });
+});
