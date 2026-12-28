@@ -7,6 +7,7 @@ import { CLUSTER_5_CONTENT_FACTORY } from "./cluster-5-content-factory";
 import { CLUSTER_6_VIBECODING } from "./cluster-6-vibecoding";
 import { CLUSTER_7_XREELS_FEATURES } from "./cluster-7-xreels-features";
 import { CLUSTER_8_AI_MODELS } from "./cluster-8-ai-models";
+import { AI_NEWS_GUIDES } from "./ai-news";
 
 export const GEO_100_RU_GUIDES: Guide[] = [
   ...CLUSTER_1_PLATFORMS,
@@ -17,4 +18,5 @@ export const GEO_100_RU_GUIDES: Guide[] = [
   ...CLUSTER_6_VIBECODING,
   ...CLUSTER_7_XREELS_FEATURES,
   ...CLUSTER_8_AI_MODELS,
+  ...AI_NEWS_GUIDES,
 ];
