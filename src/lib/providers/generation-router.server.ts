@@ -81,15 +81,19 @@ export function isAnyGenerationProviderConfigured(
 export function resolveRequestVariant(req: ProviderTaskRequest): string {
   const model = contentModel(req.model);
   if (model.group === "image") {
-    const rawSize = typeof req.params["size"] === "string" && req.params["size"] ? req.params["size"] : "1K";
+    const rawSize =
+      typeof req.params["size"] === "string" && req.params["size"] ? req.params["size"] : "1K";
     return effectiveImageSize(model, rawSize, req.aspect);
   }
   if (model.group === "avatar") {
     return "720p";
   }
   const qualities = videoQualities(model);
-  const rawQ = typeof req.params["quality"] === "string" && req.params["quality"] ? req.params["quality"] : "720p";
-  return qualities.includes(rawQ) ? rawQ : qualities[0] ?? "720p";
+  const rawQ =
+    typeof req.params["quality"] === "string" && req.params["quality"]
+      ? req.params["quality"]
+      : "720p";
+  return qualities.includes(rawQ) ? rawQ : (qualities[0] ?? "720p");
 }
 
 export type RouteAttempt = {
@@ -180,6 +184,12 @@ export async function routeAndCreateTask(
     };
   }
 
+  // Русские ударения в промпте видео со встроенной речью: только копия для провайдера, в БД остаётся исходный промпт.
+  if (contentModel(req.model).group === "video" && /[а-яёА-ЯЁ]/.test(req.prompt)) {
+    const { applyRussianStress } = await import("../russian-stress");
+    req = { ...req, prompt: await applyRussianStress(req.prompt, { format: "unicode" }) };
+  }
+
   const eligible = [decision.candidates[0]!, ...decision.fallbackCandidates];
   const attempts: RouteAttempt[] = [];
   let lastError: ProviderErrorCode = "provider";
@@ -193,7 +203,12 @@ export async function routeAndCreateTask(
     }
 
     if (options.checkBalanceBeforeSubmit && adapter.getBalance) {
-      const bal = await adapter.getBalance(fetchImpl).catch((): { available: false; balanceUsd?: number; checkedAt: string } => ({ available: false, checkedAt: "" }));
+      const bal = await adapter
+        .getBalance(fetchImpl)
+        .catch((): { available: false; balanceUsd?: number; checkedAt: string } => ({
+          available: false,
+          checkedAt: "",
+        }));
       if (bal.available && typeof bal.balanceUsd === "number" && bal.balanceUsd <= 0) {
         attempts.push({
           provider: offer.provider,
@@ -277,7 +292,8 @@ export function resolveProviderForTask(
     if (provider === "fal") {
       return { provider, rawTaskId: taskId };
     }
-    const metaRawId = typeof p?.[PROVIDER_TASK_ID_PARAM] === "string" ? p[PROVIDER_TASK_ID_PARAM] : "";
+    const metaRawId =
+      typeof p?.[PROVIDER_TASK_ID_PARAM] === "string" ? p[PROVIDER_TASK_ID_PARAM] : "";
     return { provider, rawTaskId: metaRawId || taskId };
   }
 

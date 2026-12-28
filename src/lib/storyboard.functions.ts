@@ -135,14 +135,18 @@ async function hydrateStoryboard(sb: SbRow, refreshProcessing: boolean): Promise
 
   const { data: frameData } = await supabaseAdmin
     .from("storyboard_frames" as never)
-    .select("id, storyboard_id, user_id, idx, scene_text, prompt, content_id, status, selected, version")
+    .select(
+      "id, storyboard_id, user_id, idx, scene_text, prompt, content_id, status, selected, version",
+    )
     .eq("storyboard_id", sb.id)
     .order("idx", { ascending: true });
 
   const frameRows = (frameData ?? []) as unknown as FrameRow[];
   const contentIds = Array.from(
     new Set(
-      [...frameRows.map((f) => f.content_id), sb.video_content_id].filter((id): id is string => Boolean(id)),
+      [...frameRows.map((f) => f.content_id), sb.video_content_id].filter((id): id is string =>
+        Boolean(id),
+      ),
     ),
   );
 
@@ -200,7 +204,9 @@ async function hydrateStoryboard(sb: SbRow, refreshProcessing: boolean): Promise
   for (const f of frameRows) {
     const g = f.content_id ? genMap.get(f.content_id) : undefined;
     let status: StoryboardFrameDTO["status"] =
-      f.status === "ready" || f.status === "processing" || f.status === "failed" ? f.status : "draft";
+      f.status === "ready" || f.status === "processing" || f.status === "failed"
+        ? f.status
+        : "draft";
     if (g) {
       if (g.status === "ready") status = "ready";
       else if (g.status === "failed") status = "failed";
@@ -325,7 +331,10 @@ export const createStoryboardAndGenerateFrames = createServerFn({ method: "POST"
         chatId: z.string().max(120).nullable().optional(),
         messageId: z.string().max(120).nullable().optional(),
         script: z.string().trim().min(10).max(8000),
-        framesCount: z.number().int().refine((n) => (STORYBOARD_FRAME_COUNTS as readonly number[]).includes(n)),
+        framesCount: z
+          .number()
+          .int()
+          .refine((n) => (STORYBOARD_FRAME_COUNTS as readonly number[]).includes(n)),
         aspect: z.enum(STORYBOARD_ASPECTS),
         style: z.string().max(40).default("cinematic"),
         characterRef: z.string().max(500).nullable().optional(),
@@ -333,14 +342,19 @@ export const createStoryboardAndGenerateFrames = createServerFn({ method: "POST"
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const [{ supabaseAdmin }, gen, { debitCredits, ensureUserCredits, refundCredits }, { callAiModelText, stripJsonFence }, { buildKieTask }] =
-      await Promise.all([
-        import("@/integrations/supabase/client.server"),
-        import("./content-generation.server"),
-        import("./credits.server"),
-        import("./ai-model-call.server"),
-        import("./kie-client.server"),
-      ]);
+    const [
+      { supabaseAdmin },
+      gen,
+      { debitCredits, ensureUserCredits, refundCredits },
+      { callAiModelText, stripJsonFence },
+      { buildKieTask },
+    ] = await Promise.all([
+      import("@/integrations/supabase/client.server"),
+      import("./content-generation.server"),
+      import("./credits.server"),
+      import("./ai-model-call.server"),
+      import("./kie-client.server"),
+    ]);
 
     const block = await gen.checkGenerationAccess(context.userId);
     if (block) return { ok: false as const, error: block };
@@ -350,13 +364,25 @@ export const createStoryboardAndGenerateFrames = createServerFn({ method: "POST"
     const totalCost = STORYBOARD_SPLIT_COST + framesCost;
 
     // 1. Проверяем, хватит ли баланса на разбивку + все кадры до начала работы.
-    const summaryBefore = await ensureUserCredits(supabaseAdmin as never, context.userId).catch(() => null);
+    const summaryBefore = await ensureUserCredits(supabaseAdmin as never, context.userId).catch(
+      () => null,
+    );
     if (summaryBefore && summaryBefore.balance < totalCost) {
-      return { ok: false as const, error: "no_credits" as const, cost: totalCost, balance: summaryBefore.balance };
+      return {
+        ok: false as const,
+        error: "no_credits" as const,
+        cost: totalCost,
+        balance: summaryBefore.balance,
+      };
     }
 
     // 2. Списываем 1 кредит за разбивку сценария (включая админов).
-    const splitDebit = await debitCredits(supabaseAdmin as never, context.userId, STORYBOARD_SPLIT_COST, "storyboard:split");
+    const splitDebit = await debitCredits(
+      supabaseAdmin as never,
+      context.userId,
+      STORYBOARD_SPLIT_COST,
+      "storyboard:split",
+    );
     if (!splitDebit.ok) {
       const s = await ensureUserCredits(supabaseAdmin as never, context.userId).catch(() => null);
       return {
@@ -386,15 +412,27 @@ export const createStoryboardAndGenerateFrames = createServerFn({ method: "POST"
         call: { surface: "responses", model: "openai/gpt-5.4-mini" },
         instructions,
         input: `Формат: ${data.aspect}. Стиль: ${data.style}.\n\nСценарий:\n${data.script}`,
-        json: { name: "storyboard_breakdown", schema: BREAKDOWN_SCHEMA as unknown as Record<string, unknown> },
+        json: {
+          name: "storyboard_breakdown",
+          schema: BREAKDOWN_SCHEMA as unknown as Record<string, unknown>,
+        },
         maxOutputTokens: Math.min(8000, 1200 + data.framesCount * 160),
         userId: context.userId,
         kind: "storyboard-breakdown",
       });
-      parsedBreakdown = normalizeStoryboardBreakdown(JSON.parse(stripJsonFence(aiText)), data.framesCount, data.script);
+      parsedBreakdown = normalizeStoryboardBreakdown(
+        JSON.parse(stripJsonFence(aiText)),
+        data.framesCount,
+        data.script,
+      );
     } catch (e) {
       console.error("storyboard split ai failed", e instanceof Error ? e.message : "unknown");
-      const ref = await refundCredits(supabaseAdmin as never, context.userId, STORYBOARD_SPLIT_COST, "storyboard:split_refund").catch(() => null);
+      const ref = await refundCredits(
+        supabaseAdmin as never,
+        context.userId,
+        STORYBOARD_SPLIT_COST,
+        "storyboard:split_refund",
+      ).catch(() => null);
       if (ref?.ok) currentBalance = ref.balance;
       return { ok: false as const, error: "split_failed" as const, creditsBalance: currentBalance };
     }
@@ -422,7 +460,12 @@ export const createStoryboardAndGenerateFrames = createServerFn({ method: "POST"
       .single();
 
     if (sbErr || !sbInserted) {
-      const ref = await refundCredits(supabaseAdmin as never, context.userId, STORYBOARD_SPLIT_COST, "storyboard:save_refund").catch(() => null);
+      const ref = await refundCredits(
+        supabaseAdmin as never,
+        context.userId,
+        STORYBOARD_SPLIT_COST,
+        "storyboard:save_refund",
+      ).catch(() => null);
       if (ref?.ok) currentBalance = ref.balance;
       return { ok: false as const, error: "save" as const, creditsBalance: currentBalance };
     }
@@ -442,7 +485,9 @@ export const createStoryboardAndGenerateFrames = createServerFn({ method: "POST"
     const { data: insertedFrames, error: frErr } = await supabaseAdmin
       .from("storyboard_frames" as never)
       .insert(frameInserts as never)
-      .select("id, storyboard_id, user_id, idx, scene_text, prompt, content_id, status, selected, version")
+      .select(
+        "id, storyboard_id, user_id, idx, scene_text, prompt, content_id, status, selected, version",
+      )
       .order("idx", { ascending: true });
 
     if (frErr || !insertedFrames) {
@@ -471,7 +516,9 @@ export const createStoryboardAndGenerateFrames = createServerFn({ method: "POST"
     }
     currentBalance = framesDebit.balance;
 
-    const heroUrl = data.characterRef ? await gen.resolveRefUrl(data.characterRef, context.userId) : null;
+    const heroUrl = data.characterRef
+      ? await gen.resolveRefUrl(data.characterRef, context.userId)
+      : null;
     const frameModel = contentModel(STORYBOARD_FRAME_MODEL_ID);
     let failedStarts = 0;
 
@@ -540,10 +587,20 @@ export const createStoryboardAndGenerateFrames = createServerFn({ method: "POST"
             return;
           }
 
-          const g = genRow as unknown as { id: string; user_id: string; kind: "image"; status: string; created_at: string };
+          const g = genRow as unknown as {
+            id: string;
+            user_id: string;
+            kind: "image";
+            status: string;
+            created_at: string;
+          };
           await supabaseAdmin
             .from("storyboard_frames" as never)
-            .update({ content_id: g.id, status: "processing", updated_at: new Date().toISOString() } as never)
+            .update({
+              content_id: g.id,
+              status: "processing",
+              updated_at: new Date().toISOString(),
+            } as never)
             .eq("id", f.id);
 
           gen.pollInBackground({
@@ -640,7 +697,12 @@ export const regenerateStoryboardFrame = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const [{ supabaseAdmin }, gen, { debitCredits, ensureUserCredits, refundCredits }, { buildKieTask }] = await Promise.all([
+    const [
+      { supabaseAdmin },
+      gen,
+      { debitCredits, ensureUserCredits, refundCredits },
+      { buildKieTask },
+    ] = await Promise.all([
       import("@/integrations/supabase/client.server"),
       import("./content-generation.server"),
       import("./credits.server"),
@@ -651,7 +713,12 @@ export const regenerateStoryboardFrame = createServerFn({ method: "POST" })
     if (block) return { ok: false as const, error: block };
 
     const [{ data: sbData }, { data: frData }] = await Promise.all([
-      supabaseAdmin.from("storyboards" as never).select("*").eq("id", data.storyboardId).eq("user_id", context.userId).single(),
+      supabaseAdmin
+        .from("storyboards" as never)
+        .select("*")
+        .eq("id", data.storyboardId)
+        .eq("user_id", context.userId)
+        .single(),
       supabaseAdmin
         .from("storyboard_frames" as never)
         .select("*")
@@ -666,7 +733,12 @@ export const regenerateStoryboardFrame = createServerFn({ method: "POST" })
     const frame = frData as unknown as FrameRow;
 
     const unitCost = storyboardFrameUnitCost();
-    const debit = await debitCredits(supabaseAdmin as never, context.userId, unitCost, "storyboard:regen");
+    const debit = await debitCredits(
+      supabaseAdmin as never,
+      context.userId,
+      unitCost,
+      "storyboard:regen",
+    );
     if (!debit.ok) {
       const s = await ensureUserCredits(supabaseAdmin as never, context.userId).catch(() => null);
       return {
@@ -679,7 +751,9 @@ export const regenerateStoryboardFrame = createServerFn({ method: "POST" })
 
     let currentBalance = debit.balance;
     const cleanPrompt = sanitizeDashes(data.prompt);
-    const heroUrl = sb.character_ref ? await gen.resolveRefUrl(sb.character_ref, context.userId) : null;
+    const heroUrl = sb.character_ref
+      ? await gen.resolveRefUrl(sb.character_ref, context.userId)
+      : null;
     const fullPrompt = buildStoryboardFramePrompt({
       scenePrompt: cleanPrompt,
       characterDesc: sb.character_desc,
@@ -696,14 +770,24 @@ export const regenerateStoryboardFrame = createServerFn({ method: "POST" })
       refs: heroUrl ? { refs: [heroUrl] } : {},
     });
     if (!built.ok) {
-      const ref = await refundCredits(supabaseAdmin as never, context.userId, unitCost, "storyboard:regen_refund").catch(() => null);
+      const ref = await refundCredits(
+        supabaseAdmin as never,
+        context.userId,
+        unitCost,
+        "storyboard:regen_refund",
+      ).catch(() => null);
       if (ref?.ok) currentBalance = ref.balance;
       return { ok: false as const, error: "unavailable" as const, creditsBalance: currentBalance };
     }
 
     const task = await gen.createKieTask(built.body);
     if (!task.ok) {
-      const ref = await refundCredits(supabaseAdmin as never, context.userId, unitCost, "storyboard:regen_refund").catch(() => null);
+      const ref = await refundCredits(
+        supabaseAdmin as never,
+        context.userId,
+        unitCost,
+        "storyboard:regen_refund",
+      ).catch(() => null);
       if (ref?.ok) currentBalance = ref.balance;
       return { ok: false as const, error: "unavailable" as const, creditsBalance: currentBalance };
     }
@@ -730,12 +814,23 @@ export const regenerateStoryboardFrame = createServerFn({ method: "POST" })
       .single();
 
     if (genErr || !genRow) {
-      const ref = await refundCredits(supabaseAdmin as never, context.userId, unitCost, "storyboard:regen_refund").catch(() => null);
+      const ref = await refundCredits(
+        supabaseAdmin as never,
+        context.userId,
+        unitCost,
+        "storyboard:regen_refund",
+      ).catch(() => null);
       if (ref?.ok) currentBalance = ref.balance;
       return { ok: false as const, error: "save" as const, creditsBalance: currentBalance };
     }
 
-    const g = genRow as unknown as { id: string; user_id: string; kind: "image"; status: string; created_at: string };
+    const g = genRow as unknown as {
+      id: string;
+      user_id: string;
+      kind: "image";
+      status: string;
+      created_at: string;
+    };
     const nextVersion = (frame.version ?? 1) + 1;
     await supabaseAdmin
       .from("storyboard_frames" as never)
@@ -758,7 +853,12 @@ export const regenerateStoryboardFrame = createServerFn({ method: "POST" })
     });
 
     const dto = await hydrateStoryboard(sb, false);
-    return { ok: true as const, storyboard: dto, creditsBalance: currentBalance, creditsCharged: unitCost };
+    return {
+      ok: true as const,
+      storyboard: dto,
+      creditsBalance: currentBalance,
+      creditsCharged: unitCost,
+    };
   });
 
 export const generateStoryboardVideo = createServerFn({ method: "POST" })
@@ -803,7 +903,9 @@ export const generateStoryboardVideo = createServerFn({ method: "POST" })
     const sb = sbData as unknown as SbRow;
 
     const hydrated = await hydrateStoryboard(sb, true);
-    const selectedReady = hydrated.frames.filter((f) => f.selected && f.status === "ready" && f.imageUrl);
+    const selectedReady = hydrated.frames.filter(
+      (f) => f.selected && f.status === "ready" && f.imageUrl,
+    );
     if (!selectedReady.length) {
       return { ok: false as const, error: "no_frames" as const };
     }
@@ -841,9 +943,10 @@ export const generateStoryboardVideo = createServerFn({ method: "POST" })
       storyboard_id: sb.id,
     };
 
+    const { applyRussianStress } = await import("./russian-stress");
     const built = buildKieTask({
       model: videoModel.id,
-      prompt: payload.prompt,
+      prompt: await applyRussianStress(payload.prompt, { format: "unicode" }),
       aspect: payload.aspect,
       params: videoParams,
       refs: { imageRefs: payload.imageUrls },
@@ -871,7 +974,9 @@ export const generateStoryboardVideo = createServerFn({ method: "POST" })
           const { data: row, error } = await supabaseAdmin
             .from("generated_content")
             .insert(rowPayload as never)
-            .select("id, kind, model, prompt, params, status, aspect, file_path, poster_path, error, created_at, hidden, source_template_id")
+            .select(
+              "id, kind, model, prompt, params, status, aspect, file_path, poster_path, error, created_at, hidden, source_template_id",
+            )
             .single();
           return { data: (row as never) ?? null, error };
         },
