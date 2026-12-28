@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.691",
+    date: "2026-12-28",
+    bullets: {
+      ru: [
+        "В режиме «Консилиум» и при выборе отдельной флагманской нейросети чат больше не показывает черновик OKI: пока идёт работа, виден статус «Консилиум собирает ответ...», затем сразу итоговый ответ",
+        "Короткие запросы вроде «что делаем?» теперь тоже проходят через выбранный режим, а OKI и Консилиум учитывают твою нишу и профиль и сразу предлагают 2-3 конкретные темы с хуками",
+        "«Консилиум» входит в платную подписку за 1 690 ₽ и включён по умолчанию у подписчиков",
+      ],
+      en: [
+        "In Consilium mode and with a single flagship neural network selected, the chat no longer shows the OKI draft: while the answer is being prepared you see a status, then the final answer right away",
+        "Short requests like «what shall we do?» now go through the selected mode too, and OKI and Consilium use your niche and profile to suggest 2-3 specific topics with hooks",
+        "Consilium is included in the paid 1,690 ₽ subscription and is on by default for subscribers",
+      ],
+    },
+  },
+  {
     version: "1.690",
     date: "2026-12-28",
     bullets: {

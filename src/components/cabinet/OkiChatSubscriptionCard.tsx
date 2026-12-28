@@ -20,8 +20,8 @@ export const OKI_CHAT_PLANS: readonly {
     nameRu: "Базовый",
     nameEn: "Basic",
     priceRu: LAUNCH_SUBSCRIPTION_RUB.backings,
-    includesRu: "Автоподложки и Яппинг",
-    includesEn: "Auto-backings and Yapping",
+    includesRu: "Автоподложки, Яппинг и Консилиум 4 флагманских нейросетей в чате OKI",
+    includesEn: "Auto-backings, Yapping and Consilium of 4 flagship neural networks in the OKI chat",
   },
   {
     id: "full",

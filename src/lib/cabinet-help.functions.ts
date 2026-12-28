@@ -41,6 +41,9 @@ import {
   whyConnectSocialsPromptRule,
 } from "./oki-approved-rules";
 import { formatOverlayStateForPrompt } from "./oki-overlay-flow";
+import { okiProfileTopicsRule, shouldRunChatModelChoice } from "./chat-model-choice";
+
+export { shouldRunChatModelChoice } from "./chat-model-choice";
 import { isConnectAccountQuestion, isNeuralVideoQuestion, okiChipGuideAnswer, parseInstagramHandle, stripOkiNextMarkup } from "./oki-next-steps";
 
 /** Есть ли подписка (или владелец) - для ответа про видео нейросетями без вызова модели. */
@@ -375,7 +378,10 @@ export async function answerHelp(
   }
   const ref: CreditsRef = { admin: false };
   return withCharge(userId, turnId, ref, async () => {
-    let res = data.voice ? await answerHelpVoice(data, userId, ref) : await answerHelpPaid(data, userId, ref, onDelta);
+    // Консилиум или отдельный флагман: сырой черновик OKI в поток не отдаём - клиент видит статус ожидания,
+    // а затем сразу финальный усиленный ответ с реальным списанием.
+    const draftDelta = onDelta && (await suppressDraftStream(data, userId)) ? undefined : onDelta;
+    let res = data.voice ? await answerHelpVoice(data, userId, ref) : await answerHelpPaid(data, userId, ref, draftDelta);
     // Память: после ответа - фоном достать факты о человеке из его сообщения (только платным, проверка внутри).
     // Вызов внутри сбора: если модель памяти ответит позже, он попадёт в журнал с 0 кредитов.
     const accountId = data.context.chatAccount?.id ?? null;
@@ -392,14 +398,36 @@ export async function answerHelp(
   });
 }
 
-const CONSILIUM_SKIP_RE = /^(привет|здравствуй|здравствуйте|хай|hi|hello|спасибо|благодарю|ок|окей|ok|да|нет|ага|понял|понятно|хорошо|thanks|thank you)[!.\s]*$/i;
-
 const SINGLE_MODEL_LABEL: Record<string, string> = {
   "grok-4.7": "Grok 4.7",
   "gpt-6.3-astra": "GPT-6.3 Astra",
   "claude-opus-5-6": "Claude Opus 5.6",
   "gemini-3.1-pro": "Gemini 3.1 Pro",
 };
+
+/** Активная платная подписка (от 1 690 ₽) или владелец - условие доступа к «Консилиуму». */
+export async function consiliumSubscriptionAllowed(userId: string): Promise<boolean> {
+  return loadNeuralPaid(userId);
+}
+
+/** Подавлять ли поток сырого черновика OKI: выбран режим, он настроен, запрос подходит и (для Консилиума) есть платная подписка. */
+async function suppressDraftStream(
+  data: { question: string; context: z.infer<typeof contextSchema>; voice?: boolean | undefined; model?: string | undefined },
+  userId: string,
+): Promise<boolean> {
+  try {
+    if (data.voice || data.context.section !== "chat") return false;
+    const pricing = await import("./consilium-pricing");
+    const choice = pricing.normalizeChatModel(data.model);
+    if (choice === "own" || !shouldRunChatModelChoice(data.question, choice)) return false;
+    const consilium = await import("./consilium.server");
+    if (!consilium.consiliumConfigured()) return false;
+    if (choice === "consilium" && !(await consiliumSubscriptionAllowed(userId))) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 async function applyChatModelChoice<R extends HelpResult>(
   res: R,
@@ -415,16 +443,19 @@ async function applyChatModelChoice<R extends HelpResult>(
   if (!res.ok || res.intent !== "help" || res.answer.kind !== "text") return res;
   if (!isBillableHelpResult(res)) return res;
   const q = data.question.trim();
-  if (q.length < 12 || CONSILIUM_SKIP_RE.test(q) || isIdentityQuestion(q) || isGreeting(q) || isAck(q)) return res;
+  if (!shouldRunChatModelChoice(q, choice)) return res;
+  // «Консилиум» - только с активной платной подпиской от 1 690 ₽ (и владельцу). Без неё - обычный ответ OKI.
+  if (choice === "consilium" && !(await consiliumSubscriptionAllowed(userId))) return res;
   const draft = res.answer.text;
-  if (draft.trim().length < 40) return res;
+  if (!draft.trim()) return res;
   const lang = helpLang(data);
+  const memoryContext = await okiMemory(userId, 1200, data.context.chatAccount?.id ?? null).catch(() => null);
   const usageApi = await import("./ai-usage.server");
   let text: string;
   let note: string;
   let extraUsage: Array<{ model: string; promptTokens: number; completionTokens: number; ok: boolean }> = [];
   if (choice === "consilium") {
-    const out = await consilium.runConsilium({ question: q, draft, history: data.context.history, lang });
+    const out = await consilium.runConsilium({ question: q, draft, history: data.context.history, lang, memoryContext });
     if (!out.applied) return res;
     text = out.text;
     extraUsage = out.usage;
@@ -433,7 +464,7 @@ async function applyChatModelChoice<R extends HelpResult>(
         ? "Consilium: " + out.experts + " of " + out.total + " participants worked on this answer."
         : "Консилиум: над ответом работали " + out.experts + " из " + out.total + " участников.";
   } else {
-    const out = await consilium.runSingleModel(choice, { question: q, draft, history: data.context.history, lang });
+    const out = await consilium.runSingleModel(choice, { question: q, draft, history: data.context.history, lang, memoryContext });
     if (!out.applied) return res;
     text = out.text;
     extraUsage = out.usage;
@@ -627,6 +658,7 @@ async function answerHelpPaid(
           reelRule ?? reelFallbackRule,
           topicRule,
           accountsRule,
+          data.context.section === "chat" ? okiProfileTopicsRule(lang) : null,
         ]
           .filter(Boolean)
           .join("\n") || null;

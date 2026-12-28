@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Plug, Users } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Check, ChevronDown, Lock, Plug, Users } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useT } from "@/lib/cabinet-i18n";
 import { CHAT_MODEL_IDS, normalizeChatModel, type ChatModelId } from "@/lib/consilium-pricing";
@@ -47,17 +47,51 @@ function readViewport() {
   return { top: 0, bottom: window.innerHeight, left: 0, right: window.innerWidth };
 }
 
-/** Выбор нейросети в «Чате»: «Консилиум» по умолчанию, 4 флагмана по отдельности или своя нейросеть. */
-export function readChatAnswerMode(): ChatAnswerMode {
+const MODE_EVENT = "xreels:chat-answer-mode";
+
+/**
+ * Выбор нейросети в «Чате»: «Консилиум» по умолчанию при активной платной подписке (от 1 690 ₽) и у владельца,
+ * иначе доступная «Своя нейросеть». 4 флагмана по отдельности или своя нейросеть - по выбору.
+ * consiliumAllowed = false: сохранённый «Консилиум» тоже превращается в доступный режим.
+ */
+export function readChatAnswerMode(consiliumAllowed = true): ChatAnswerMode {
+  const fallback: ChatAnswerMode = consiliumAllowed ? "consilium" : "own";
   try {
-    return typeof localStorage !== "undefined" ? normalizeChatModel(localStorage.getItem(STORAGE_KEY)) : "consilium";
+    if (typeof localStorage === "undefined") return fallback;
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return fallback;
+    const mode = normalizeChatModel(raw);
+    return mode === "consilium" && !consiliumAllowed ? "own" : mode;
   } catch {
-    return "consilium";
+    return fallback;
   }
 }
 
-export function ChatModelPicker({ onOpenMcp, compact }: {
+function subscribeMode(cb: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener(MODE_EVENT, cb);
+  window.addEventListener("storage", cb);
+  return () => {
+    window.removeEventListener(MODE_EVENT, cb);
+    window.removeEventListener("storage", cb);
+  };
+}
+
+/** Текущий режим ответа с учётом подписки - для статуса ожидания в ленте чата. */
+export function useChatAnswerMode(consiliumAllowed: boolean): ChatAnswerMode {
+  return useSyncExternalStore(
+    subscribeMode,
+    () => readChatAnswerMode(consiliumAllowed),
+    () => (consiliumAllowed ? "consilium" : "own"),
+  );
+}
+
+export function ChatModelPicker({ onOpenMcp, onOpenSubscription, consiliumAllowed = true, compact }: {
   onOpenMcp?: (() => void) | undefined;
+  /** Клик по «Консилиуму» без платной подписки: открыть оформление подписки. */
+  onOpenSubscription?: (() => void) | undefined;
+  /** Активная платная подписка от 1 690 ₽ или владелец. */
+  consiliumAllowed?: boolean;
   compact?: boolean;
 }) {
   const { modelPicker: M } = useT().assistantChat;
@@ -92,11 +126,20 @@ export function ChatModelPicker({ onOpenMcp, compact }: {
       vv?.removeEventListener("scroll", updatePlacement);
     };
   }, [open, updatePlacement]);
-  const [mode, setMode] = useState<ChatAnswerMode>("consilium");
+  const [mode, setModeState] = useState<ChatAnswerMode>(consiliumAllowed ? "consilium" : "own");
   useEffect(() => {
-    setMode(readChatAnswerMode());
-  }, []);
+    setModeState(readChatAnswerMode(consiliumAllowed));
+  }, [consiliumAllowed]);
+  const setMode = (next: ChatAnswerMode) => {
+    setModeState(next);
+    if (typeof window !== "undefined") window.dispatchEvent(new Event(MODE_EVENT));
+  };
   const choose = (next: ChatAnswerMode) => {
+    if (next === "consilium" && !consiliumAllowed) {
+      setOpen(false);
+      onOpenSubscription?.();
+      return;
+    }
     setMode(next);
     try {
       localStorage.setItem(STORAGE_KEY, next);
@@ -176,14 +219,24 @@ export function ChatModelPicker({ onOpenMcp, compact }: {
               role="radio"
               aria-checked={mode === m}
               data-testid={"chat-mode-" + m}
+              data-locked={m === "consilium" && !consiliumAllowed ? "true" : undefined}
               onClick={() => choose(m)}
               className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2 py-1 text-left hover:bg-muted"
             >
               <span className="min-w-0">
                 <span className="block text-sm font-medium">{names[m]}</span>
                 <span className="block text-[12px] leading-snug text-muted-foreground">{hints[m]}</span>
+                {m === "consilium" && !consiliumAllowed && (
+                  <span
+                    data-testid="chat-mode-consilium-locked"
+                    className="mt-1 inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-foreground"
+                  >
+                    <Lock className="size-3 shrink-0" aria-hidden="true" />
+                    {M.consiliumLocked}
+                  </span>
+                )}
               </span>
-              {mode === m && <Check className="size-4 shrink-0" aria-hidden="true" />}
+              {mode === m && !(m === "consilium" && !consiliumAllowed) && <Check className="size-4 shrink-0" aria-hidden="true" />}
             </button>
           ))}
         </div>
