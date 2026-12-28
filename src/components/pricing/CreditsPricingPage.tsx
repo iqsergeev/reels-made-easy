@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowUpRight, CalendarDays } from "lucide-react";
 import { Site } from "@/components/landing/site/Site";
 import "@/components/landing/site/reading.css";
 import { useLang } from "@/lib/i18n";
+import { SubscriptionTiersSection } from "@/components/pricing/SubscriptionTiersSection";
 import type {
   PublicCreditsPricingPayload,
   PublicPricingCategoryId,
@@ -68,17 +69,19 @@ export function CreditsPricingPage({ data }: { data: PublicCreditsPricingPayload
       <main className="wrap reading" style={{ maxWidth: 1020 }}>
         <div
           className="reading-crumbs"
-          style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12 }}
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+          }}
         >
           <Link to="/" className="reading-back">
             <ArrowLeft className="size-4" aria-hidden />
             {en ? "Back to home" : "На главную"}
           </Link>
-          <Link
-            to="/cabinet"
-            className="reading-back"
-            style={{ color: "#f5f5f5" }}
-          >
+          <Link to="/cabinet" className="reading-back" style={{ color: "#f5f5f5" }}>
             {en ? "Open cabinet" : "Перейти в кабинет"}
             <ArrowUpRight className="size-4" aria-hidden />
           </Link>
@@ -117,6 +120,8 @@ export function CreditsPricingPage({ data }: { data: PublicCreditsPricingPayload
               : "Здесь ты можешь посмотреть актуальную стоимость генераций в кредитах на сегодня. Прайс обновляется каждый день и полностью совпадает со списанием в кабинете."}
           </p>
         </header>
+
+        <SubscriptionTiersSection lang={lang} />
 
         <div
           role="tablist"
