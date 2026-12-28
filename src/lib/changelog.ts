@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.684",
+    date: "2026-12-28",
+    bullets: {
+      ru: [
+        "В «Ленте трендов» убрали строку быстрого выбора ниши под списком «Ниша» - ниша выбирается в самом списке",
+        "Ниша сетевого бизнеса в списке теперь называется «Сетевой бизнес (МЛМ)»",
+      ],
+      en: [
+        "Removed the quick niche pick row under the Niche list in the trend feed - pick a niche in the list itself",
+        "The network business niche in the list is now called MLM & Network Business",
+      ],
+    },
+  },
+  {
     version: "1.683",
     date: "2026-12-28",
     bullets: {

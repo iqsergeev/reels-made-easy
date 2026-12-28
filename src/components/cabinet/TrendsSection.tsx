@@ -685,7 +685,7 @@ export function TrendsSection({
     if (id === "all") return en ? "All niches" : "Все ниши";
     const n = NICHE_OPTIONS.find((x) => x.id === id);
     if (!n) return id;
-    if (n.id === "mlm_network") return en ? "MLM & Network Business" : "MLM и сетевой бизнес";
+    if (n.id === "mlm_network") return en ? "MLM & Network Business" : "Сетевой бизнес (МЛМ)";
     return en ? n.label_en : n.label;
   };
 
@@ -858,24 +858,6 @@ export function TrendsSection({
               {selectField(en ? "Niche" : "Ниша", "trends-niche-select", nicheSelectOptions, f.niche, (v) =>
                 setFilter("global", "niche", v),
               )}
-              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                <span className="text-[11px] text-muted-foreground">{en ? "Quick pick:" : "Быстрый выбор:"}</span>
-                {priority.map((id) => {
-                  const active = f.niche === id;
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      aria-pressed={active}
-                      data-profile-niche={profileNiche === id ? "true" : undefined}
-                      onClick={() => setFilter("global", "niche", active ? "all" : id)}
-                      className={cn(chip(active), "px-2.5 py-1 text-[11px]")}
-                    >
-                      {nicheName(id)}
-                    </button>
-                  );
-                })}
-              </div>
             </div>
             {segmented(en ? "Language" : "Язык", "trends-language-filter", LANGUAGE_OPTS, f.language, (v) =>
               setFilter("global", "language", v),
