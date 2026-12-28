@@ -8,6 +8,8 @@ import {
 import { groupWordsIntoCaptions, resolveTemplateTimeline, splitScriptTextChannels, stripStressMarks } from "@/lib/video-templates/timeline";
 import kostyaStarter from "@/lib/video-templates/examples/kostya-montazh-01.json";
 import walkTalk3d from "@/lib/video-templates/examples/walk-talk-3d-bold-v1.json";
+import { VIDEO_TEMPLATE_CATALOG, VIDEO_TEMPLATE_RENDER_CREDITS } from "@/lib/video-templates/catalog";
+import { buildPublicCreditsPricingCatalog } from "@/lib/credits-pricing-catalog";
 
 describe("video-templates schema & timeline", () => {
   it("validates canonical starter template kostya-montazh-01", () => {
@@ -96,5 +98,24 @@ describe("video-templates schema & timeline", () => {
     });
     expect(split.ttsText).toBe("икс-ри\u0301лс и +оки");
     expect(split.captionText).toBe("икс-рилс и оки");
+  });
+
+  it("exposes client-safe Russian template catalog without third-party engine names or em-dashes", () => {
+    expect(VIDEO_TEMPLATE_RENDER_CREDITS).toBe(15);
+    expect(VIDEO_TEMPLATE_CATALOG.map((t) => t.id)).toEqual(["walk_talk_3d_bold_v1", "kostya-montazh-01"]);
+    const allText = JSON.stringify(VIDEO_TEMPLATE_CATALOG);
+    expect(allText).not.toMatch(/hyperframes|whisperx|ffmpeg|pyscenedetect|remotion/i);
+    expect(allText).not.toContain("—");
+    expect(VIDEO_TEMPLATE_CATALOG[0]!.title.ru).toBe("Прогулка и 3D-титры");
+    expect(VIDEO_TEMPLATE_CATALOG[1]!.title.ru).toBe("Динамичный монтаж");
+  });
+
+  it("lists 1-click video template flat credit price in /credits-pricing catalog", () => {
+    const pricing = buildPublicCreditsPricingCatalog();
+    const videoCat = pricing.categories.find((c) => c.id === "video");
+    const item = videoCat?.items.find((i) => i.modelId === "video-template-1click");
+    expect(item).toBeDefined();
+    expect(item?.creditsPerUnit).toBe(VIDEO_TEMPLATE_RENDER_CREDITS);
+    expect(item?.exampleCredits).toBe(VIDEO_TEMPLATE_RENDER_CREDITS);
   });
 });

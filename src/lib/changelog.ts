@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.685",
+    date: "2026-12-28",
+    bullets: {
+      ru: [
+        "В разделе «Мой контент» -> «Шаблоны» появился монтаж видео по шаблонам в 1 клик («Прогулка и 3D-титры» и «Динамичный монтаж») - загрузи ролик, вставь текст и забери готовый MP4 с титрами, звуком и уникализацией",
+        "Стоимость сборки - 15 кредитов за ролик, при ошибке кредиты возвращаются автоматически; тариф добавлен в прайс кредитов",
+      ],
+      en: [
+        "Added 1-click video templates in My Content -> Templates (Walk & Talk 3D and Dynamic Reels Edit) - upload a video, paste your script, and download a finished MP4 with captions, sound, and unique export",
+        "Flat price of 15 credits per reel with automatic credit refund on failure; added to the credits pricing page",
+      ],
+    },
+  },
+  {
     version: "1.684",
     date: "2026-12-28",
     bullets: {

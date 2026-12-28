@@ -4,6 +4,7 @@
  * не раскрывая внутренних названий провайдеров и закупочных цен.
  */
 import { RUB_PER_CREDIT } from "./ai-pricing";
+import { VIDEO_TEMPLATE_RENDER_CREDITS } from "./video-templates/catalog";
 import {
   AVATAR_FALLBACK_SECONDS,
   CONTENT_MODELS,
@@ -210,6 +211,20 @@ export function buildPublicCreditsPricingCatalog(options?: {
     else if (model.group === "image") imageItems.push(...rows);
     else if (model.group === "avatar") avatarItems.push(...rows);
   }
+
+  videoItems.push({
+    modelId: "video-template-1click",
+    name: "Монтаж по видео-шаблону в 1 клик",
+    category: "video",
+    variant: "9:16 (1080x1920)",
+    unit: "second",
+    creditsPerUnit: VIDEO_TEMPLATE_RENDER_CREDITS,
+    exampleCredits: VIDEO_TEMPLATE_RENDER_CREDITS,
+    note: {
+      ru: "Фиксированная цена за готовый ролик с титрами, звуком и уникализацией; при ошибке кредиты возвращаются автоматически",
+      en: "Flat price per finished reel with captions, audio mix and unique export; automatic credit refund on failure",
+    },
+  });
 
   const assistantItems: PublicPricingItem[] = [
     {
