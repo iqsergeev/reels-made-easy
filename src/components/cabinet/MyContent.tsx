@@ -27,6 +27,7 @@ import { canPublishGenerationAsTemplate, type MyPublishedTemplateStatus } from "
 import { listCommunityTemplates, listMyCommunityTemplates } from "@/lib/community-templates.functions";
 import { CommunityTemplatesSection } from "./CommunityTemplatesSection";
 import { TrendingVideoTemplatesSection } from "./TrendingVideoTemplatesSection";
+import { OneClickVideoTemplatesSection } from "./OneClickVideoTemplatesSection";
 import { TrendingImageTemplatesSection } from "./TrendingImageTemplatesSection";
 import { carouselPublishStatusLabel, readCarouselPublishMeta } from "@/lib/carousel-publish";
 import { matchesLibraryFilter, sortLibrary, type LibraryFilter } from "@/lib/mediaplan";
@@ -927,6 +928,7 @@ export function MyContent({
 
       {showTemplates ? (
         <div className="mt-5 min-w-0" data-testid="my-content-templates">
+          <OneClickVideoTemplatesSection lang={t.locale.startsWith("en") ? "en" : "ru"} />
           <TrendingVideoTemplatesSection
             lang={t.locale.startsWith("en") ? "en" : "ru"}
             onSelectTemplate={(tpl) => {

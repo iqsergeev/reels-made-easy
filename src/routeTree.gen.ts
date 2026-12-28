@@ -62,6 +62,8 @@ import { Route as ApiTrendsAccountsRouteImport } from './routes/api/trends/accou
 import { Route as ApiTrendsFeedRouteImport } from './routes/api/trends/feed'
 import { Route as ApiTrendsTemplatesRouteImport } from './routes/api/trends/templates'
 import { Route as ApiVideoTemplatesIndexRouteImport } from './routes/api/video-templates/index'
+import { Route as ApiVideoTemplatesRendersRouteImport } from './routes/api/video-templates/renders'
+import { Route as ApiVideoTemplatesUploadUrlRouteImport } from './routes/api/video-templates/upload-url'
 import { Route as EnGuidesIndexRouteImport } from './routes/en.guides.index'
 import { Route as EnGuidesSlugRouteImport } from './routes/en.guides.$slug'
 import { Route as ApiPublicWorkerAutopilotRefillRouteImport } from './routes/api/public/worker/autopilot-refill'
@@ -76,6 +78,9 @@ import { Route as ApiPublicWorkerReachClaimAnalysisRouteImport } from './routes/
 import { Route as ApiPublicWorkerReachCompleteAnalysisRouteImport } from './routes/api/public/worker/reach-complete-analysis'
 import { Route as ApiPublicWorkerScenarioSampleCollectRouteImport } from './routes/api/public/worker/scenario-sample-collect'
 import { Route as ApiPublicWorkerScenarioSamplesRouteImport } from './routes/api/public/worker/scenario-samples'
+import { Route as ApiPublicWorkerTemplateClaimRouteImport } from './routes/api/public/worker/template-claim'
+import { Route as ApiPublicWorkerTemplateCompleteRouteImport } from './routes/api/public/worker/template-complete'
+import { Route as ApiPublicWorkerTemplateFailRouteImport } from './routes/api/public/worker/template-fail'
 import { Route as ApiPublicWorkerUploadUrlRouteImport } from './routes/api/public/worker/upload-url'
 import { Route as ApiTrendsAccountsIdRouteImport } from './routes/api/trends/accounts.$id'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
@@ -349,6 +354,18 @@ const ApiVideoTemplatesIndexRoute = ApiVideoTemplatesIndexRouteImport.update({
   path: '/api/video-templates/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiVideoTemplatesRendersRoute =
+  ApiVideoTemplatesRendersRouteImport.update({
+    id: '/api/video-templates/renders',
+    path: '/api/video-templates/renders',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiVideoTemplatesUploadUrlRoute =
+  ApiVideoTemplatesUploadUrlRouteImport.update({
+    id: '/api/video-templates/upload-url',
+    path: '/api/video-templates/upload-url',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const EnGuidesIndexRoute = EnGuidesIndexRouteImport.update({
   id: '/en/guides/',
   path: '/en/guides/',
@@ -425,6 +442,24 @@ const ApiPublicWorkerScenarioSamplesRoute =
   ApiPublicWorkerScenarioSamplesRouteImport.update({
     id: '/api/public/worker/scenario-samples',
     path: '/api/public/worker/scenario-samples',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicWorkerTemplateClaimRoute =
+  ApiPublicWorkerTemplateClaimRouteImport.update({
+    id: '/api/public/worker/template-claim',
+    path: '/api/public/worker/template-claim',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicWorkerTemplateCompleteRoute =
+  ApiPublicWorkerTemplateCompleteRouteImport.update({
+    id: '/api/public/worker/template-complete',
+    path: '/api/public/worker/template-complete',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicWorkerTemplateFailRoute =
+  ApiPublicWorkerTemplateFailRouteImport.update({
+    id: '/api/public/worker/template-fail',
+    path: '/api/public/worker/template-fail',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicWorkerUploadUrlRoute =
@@ -512,6 +547,8 @@ export interface FileRoutesByFullPath {
   '/api/trends/accounts': typeof ApiTrendsAccountsRouteWithChildren
   '/api/trends/feed': typeof ApiTrendsFeedRoute
   '/api/trends/templates': typeof ApiTrendsTemplatesRoute
+  '/api/video-templates/renders': typeof ApiVideoTemplatesRendersRoute
+  '/api/video-templates/upload-url': typeof ApiVideoTemplatesUploadUrlRoute
   '/en/guides/$slug': typeof EnGuidesSlugRoute
   '/api/video-templates/': typeof ApiVideoTemplatesIndexRoute
   '/en/guides/': typeof EnGuidesIndexRoute
@@ -527,6 +564,9 @@ export interface FileRoutesByFullPath {
   '/api/public/worker/reach-complete-analysis': typeof ApiPublicWorkerReachCompleteAnalysisRoute
   '/api/public/worker/scenario-sample-collect': typeof ApiPublicWorkerScenarioSampleCollectRoute
   '/api/public/worker/scenario-samples': typeof ApiPublicWorkerScenarioSamplesRoute
+  '/api/public/worker/template-claim': typeof ApiPublicWorkerTemplateClaimRoute
+  '/api/public/worker/template-complete': typeof ApiPublicWorkerTemplateCompleteRoute
+  '/api/public/worker/template-fail': typeof ApiPublicWorkerTemplateFailRoute
   '/api/public/worker/upload-url': typeof ApiPublicWorkerUploadUrlRoute
   '/api/trends/accounts/$id': typeof ApiTrendsAccountsIdRouteWithChildren
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -586,6 +626,8 @@ export interface FileRoutesByTo {
   '/api/trends/accounts': typeof ApiTrendsAccountsRouteWithChildren
   '/api/trends/feed': typeof ApiTrendsFeedRoute
   '/api/trends/templates': typeof ApiTrendsTemplatesRoute
+  '/api/video-templates/renders': typeof ApiVideoTemplatesRendersRoute
+  '/api/video-templates/upload-url': typeof ApiVideoTemplatesUploadUrlRoute
   '/en/guides/$slug': typeof EnGuidesSlugRoute
   '/api/video-templates': typeof ApiVideoTemplatesIndexRoute
   '/en/guides': typeof EnGuidesIndexRoute
@@ -601,6 +643,9 @@ export interface FileRoutesByTo {
   '/api/public/worker/reach-complete-analysis': typeof ApiPublicWorkerReachCompleteAnalysisRoute
   '/api/public/worker/scenario-sample-collect': typeof ApiPublicWorkerScenarioSampleCollectRoute
   '/api/public/worker/scenario-samples': typeof ApiPublicWorkerScenarioSamplesRoute
+  '/api/public/worker/template-claim': typeof ApiPublicWorkerTemplateClaimRoute
+  '/api/public/worker/template-complete': typeof ApiPublicWorkerTemplateCompleteRoute
+  '/api/public/worker/template-fail': typeof ApiPublicWorkerTemplateFailRoute
   '/api/public/worker/upload-url': typeof ApiPublicWorkerUploadUrlRoute
   '/api/trends/accounts/$id': typeof ApiTrendsAccountsIdRouteWithChildren
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -662,6 +707,8 @@ export interface FileRoutesById {
   '/api/trends/accounts': typeof ApiTrendsAccountsRouteWithChildren
   '/api/trends/feed': typeof ApiTrendsFeedRoute
   '/api/trends/templates': typeof ApiTrendsTemplatesRoute
+  '/api/video-templates/renders': typeof ApiVideoTemplatesRendersRoute
+  '/api/video-templates/upload-url': typeof ApiVideoTemplatesUploadUrlRoute
   '/en/guides/$slug': typeof EnGuidesSlugRoute
   '/api/video-templates/': typeof ApiVideoTemplatesIndexRoute
   '/en/guides/': typeof EnGuidesIndexRoute
@@ -677,6 +724,9 @@ export interface FileRoutesById {
   '/api/public/worker/reach-complete-analysis': typeof ApiPublicWorkerReachCompleteAnalysisRoute
   '/api/public/worker/scenario-sample-collect': typeof ApiPublicWorkerScenarioSampleCollectRoute
   '/api/public/worker/scenario-samples': typeof ApiPublicWorkerScenarioSamplesRoute
+  '/api/public/worker/template-claim': typeof ApiPublicWorkerTemplateClaimRoute
+  '/api/public/worker/template-complete': typeof ApiPublicWorkerTemplateCompleteRoute
+  '/api/public/worker/template-fail': typeof ApiPublicWorkerTemplateFailRoute
   '/api/public/worker/upload-url': typeof ApiPublicWorkerUploadUrlRoute
   '/api/trends/accounts/$id': typeof ApiTrendsAccountsIdRouteWithChildren
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -738,6 +788,8 @@ export interface FileRouteTypes {
     | '/api/trends/accounts'
     | '/api/trends/feed'
     | '/api/trends/templates'
+    | '/api/video-templates/renders'
+    | '/api/video-templates/upload-url'
     | '/en/guides/$slug'
     | '/api/video-templates/'
     | '/en/guides/'
@@ -753,6 +805,9 @@ export interface FileRouteTypes {
     | '/api/public/worker/reach-complete-analysis'
     | '/api/public/worker/scenario-sample-collect'
     | '/api/public/worker/scenario-samples'
+    | '/api/public/worker/template-claim'
+    | '/api/public/worker/template-complete'
+    | '/api/public/worker/template-fail'
     | '/api/public/worker/upload-url'
     | '/api/trends/accounts/$id'
     | '/lovable/email/auth/preview'
@@ -812,6 +867,8 @@ export interface FileRouteTypes {
     | '/api/trends/accounts'
     | '/api/trends/feed'
     | '/api/trends/templates'
+    | '/api/video-templates/renders'
+    | '/api/video-templates/upload-url'
     | '/en/guides/$slug'
     | '/api/video-templates'
     | '/en/guides'
@@ -827,6 +884,9 @@ export interface FileRouteTypes {
     | '/api/public/worker/reach-complete-analysis'
     | '/api/public/worker/scenario-sample-collect'
     | '/api/public/worker/scenario-samples'
+    | '/api/public/worker/template-claim'
+    | '/api/public/worker/template-complete'
+    | '/api/public/worker/template-fail'
     | '/api/public/worker/upload-url'
     | '/api/trends/accounts/$id'
     | '/lovable/email/auth/preview'
@@ -887,6 +947,8 @@ export interface FileRouteTypes {
     | '/api/trends/accounts'
     | '/api/trends/feed'
     | '/api/trends/templates'
+    | '/api/video-templates/renders'
+    | '/api/video-templates/upload-url'
     | '/en/guides/$slug'
     | '/api/video-templates/'
     | '/en/guides/'
@@ -902,6 +964,9 @@ export interface FileRouteTypes {
     | '/api/public/worker/reach-complete-analysis'
     | '/api/public/worker/scenario-sample-collect'
     | '/api/public/worker/scenario-samples'
+    | '/api/public/worker/template-claim'
+    | '/api/public/worker/template-complete'
+    | '/api/public/worker/template-fail'
     | '/api/public/worker/upload-url'
     | '/api/trends/accounts/$id'
     | '/lovable/email/auth/preview'
@@ -960,6 +1025,8 @@ export interface RootRouteChildren {
   ApiTrendsAccountsRoute: typeof ApiTrendsAccountsRouteWithChildren
   ApiTrendsFeedRoute: typeof ApiTrendsFeedRoute
   ApiTrendsTemplatesRoute: typeof ApiTrendsTemplatesRoute
+  ApiVideoTemplatesRendersRoute: typeof ApiVideoTemplatesRendersRoute
+  ApiVideoTemplatesUploadUrlRoute: typeof ApiVideoTemplatesUploadUrlRoute
   EnGuidesSlugRoute: typeof EnGuidesSlugRoute
   ApiVideoTemplatesIndexRoute: typeof ApiVideoTemplatesIndexRoute
   EnGuidesIndexRoute: typeof EnGuidesIndexRoute
@@ -975,6 +1042,9 @@ export interface RootRouteChildren {
   ApiPublicWorkerReachCompleteAnalysisRoute: typeof ApiPublicWorkerReachCompleteAnalysisRoute
   ApiPublicWorkerScenarioSampleCollectRoute: typeof ApiPublicWorkerScenarioSampleCollectRoute
   ApiPublicWorkerScenarioSamplesRoute: typeof ApiPublicWorkerScenarioSamplesRoute
+  ApiPublicWorkerTemplateClaimRoute: typeof ApiPublicWorkerTemplateClaimRoute
+  ApiPublicWorkerTemplateCompleteRoute: typeof ApiPublicWorkerTemplateCompleteRoute
+  ApiPublicWorkerTemplateFailRoute: typeof ApiPublicWorkerTemplateFailRoute
   ApiPublicWorkerUploadUrlRoute: typeof ApiPublicWorkerUploadUrlRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
@@ -1354,6 +1424,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiVideoTemplatesIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/video-templates/renders': {
+      id: '/api/video-templates/renders'
+      path: '/api/video-templates/renders'
+      fullPath: '/api/video-templates/renders'
+      preLoaderRoute: typeof ApiVideoTemplatesRendersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/video-templates/upload-url': {
+      id: '/api/video-templates/upload-url'
+      path: '/api/video-templates/upload-url'
+      fullPath: '/api/video-templates/upload-url'
+      preLoaderRoute: typeof ApiVideoTemplatesUploadUrlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/en/guides/': {
       id: '/en/guides/'
       path: '/en/guides'
@@ -1450,6 +1534,27 @@ declare module '@tanstack/react-router' {
       path: '/api/public/worker/scenario-samples'
       fullPath: '/api/public/worker/scenario-samples'
       preLoaderRoute: typeof ApiPublicWorkerScenarioSamplesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/worker/template-claim': {
+      id: '/api/public/worker/template-claim'
+      path: '/api/public/worker/template-claim'
+      fullPath: '/api/public/worker/template-claim'
+      preLoaderRoute: typeof ApiPublicWorkerTemplateClaimRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/worker/template-complete': {
+      id: '/api/public/worker/template-complete'
+      path: '/api/public/worker/template-complete'
+      fullPath: '/api/public/worker/template-complete'
+      preLoaderRoute: typeof ApiPublicWorkerTemplateCompleteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/worker/template-fail': {
+      id: '/api/public/worker/template-fail'
+      path: '/api/public/worker/template-fail'
+      fullPath: '/api/public/worker/template-fail'
+      preLoaderRoute: typeof ApiPublicWorkerTemplateFailRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/worker/upload-url': {
@@ -1584,6 +1689,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTrendsAccountsRoute: ApiTrendsAccountsRouteWithChildren,
   ApiTrendsFeedRoute: ApiTrendsFeedRoute,
   ApiTrendsTemplatesRoute: ApiTrendsTemplatesRoute,
+  ApiVideoTemplatesRendersRoute: ApiVideoTemplatesRendersRoute,
+  ApiVideoTemplatesUploadUrlRoute: ApiVideoTemplatesUploadUrlRoute,
   EnGuidesSlugRoute: EnGuidesSlugRoute,
   ApiVideoTemplatesIndexRoute: ApiVideoTemplatesIndexRoute,
   EnGuidesIndexRoute: EnGuidesIndexRoute,
@@ -1602,6 +1709,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicWorkerScenarioSampleCollectRoute:
     ApiPublicWorkerScenarioSampleCollectRoute,
   ApiPublicWorkerScenarioSamplesRoute: ApiPublicWorkerScenarioSamplesRoute,
+  ApiPublicWorkerTemplateClaimRoute: ApiPublicWorkerTemplateClaimRoute,
+  ApiPublicWorkerTemplateCompleteRoute: ApiPublicWorkerTemplateCompleteRoute,
+  ApiPublicWorkerTemplateFailRoute: ApiPublicWorkerTemplateFailRoute,
   ApiPublicWorkerUploadUrlRoute: ApiPublicWorkerUploadUrlRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
