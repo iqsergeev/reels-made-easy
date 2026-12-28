@@ -12,6 +12,7 @@ import {
   TrendingUp,
   Users,
   SlidersHorizontal,
+  ChevronDown,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -22,9 +23,9 @@ import type { TrackedAccount, TrendFeedItem, TrendNiche, TrendTemplate } from "@
 
 export type TrendsTab = "feed" | "accounts" | "repeat";
 export type TrendsPlatformFilter = "all" | "instagram" | "tiktok";
-export type TrendsSort = "outlier" | "velocity" | "views" | "recent";
+export type TrendsSort = "outlier" | "velocity" | "views" | "engagement" | "recent";
 export type TrendsLanguage = "all" | "ru" | "en";
-export type TrendsPeriod = "7d" | "30d" | "all";
+export type TrendsPeriod = "7d" | "30d" | "90d" | "all";
 export type TrendsAudience = "all" | "micro" | "mid" | "macro" | "mega";
 export type TrendsDuration = "all" | "short" | "medium" | "long";
 export type TrendsMinOutlier = "all" | "3" | "5" | "10";
@@ -673,149 +674,342 @@ export function TrendsSection({
     }
   };
 
+
   const chip = (active: boolean) =>
     cn(
       "shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
       active ? "border-foreground bg-foreground text-background" : "border-border bg-transparent text-foreground hover:bg-muted",
     );
 
-  const nichePills = () => {
-    const counts = new Map(nichesByScope.global.map((n) => [n.id, n.count]));
-    const all = { id: "all", label: "Все ниши", label_en: "All niches" };
-    const current = filters.global.niche;
-    return (
+  const nicheName = (id: string) => {
+    if (id === "all") return en ? "All niches" : "Все ниши";
+    const n = NICHE_OPTIONS.find((x) => x.id === id);
+    if (!n) return id;
+    if (n.id === "mlm_network") return en ? "MLM & Network Business" : "MLM и сетевой бизнес";
+    return en ? n.label_en : n.label;
+  };
+
+  const PLATFORM_OPTS = [
+    { id: "all", ru: "Все", en: "All" },
+    { id: "instagram", ru: "Instagram", en: "Instagram" },
+    { id: "tiktok", ru: "TikTok", en: "TikTok" },
+  ] as const;
+  const LANGUAGE_OPTS = [
+    { id: "all", ru: "Все", en: "All" },
+    { id: "ru", ru: "Русский", en: "Russian" },
+    { id: "en", ru: "Английский", en: "English" },
+  ] as const;
+  const PERIOD_OPTS = [
+    { id: "7d", ru: "7 дней", en: "7 days" },
+    { id: "30d", ru: "30 дней", en: "30 days" },
+    { id: "90d", ru: "90 дней", en: "90 days" },
+    { id: "all", ru: "Всё время", en: "All time" },
+  ] as const;
+  const SORT_OPTS = [
+    { id: "outlier", ru: "По взлёту", en: "By breakout" },
+    { id: "views", ru: "По просмотрам", en: "By views" },
+    { id: "engagement", ru: "По вовлечённости", en: "By engagement" },
+    { id: "recent", ru: "Новые", en: "Newest" },
+  ] as const;
+
+  const fieldLabel = "text-[11px] font-medium uppercase tracking-wide text-muted-foreground";
+  const selectCls =
+    "h-9 w-full min-w-0 cursor-pointer appearance-none rounded-xl border border-border bg-background pl-3 pr-8 text-sm text-foreground focus:border-foreground/60 focus:outline-none";
+
+  const segmented = <T extends string>(
+    legend: string,
+    testId: string,
+    options: ReadonlyArray<{ id: T; ru: string; en: string }>,
+    value: T,
+    onPick: (v: T) => void,
+  ) => (
+    <div className="flex min-w-0 flex-col gap-1.5" data-testid={testId}>
+      <span className={fieldLabel} id={testId + "-label"}>
+        {legend}
+      </span>
       <div
-        data-testid="trends-niche-filter-global"
-        className="-mx-1 flex min-w-0 max-w-full gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        role="group"
+        aria-labelledby={testId + "-label"}
+        className="flex w-full min-w-0 flex-wrap gap-1 rounded-xl border border-border bg-background p-1"
       >
-        {[all, ...NICHE_OPTIONS].map((n) => {
-          const active = current === n.id;
-          const mine = profileNiche === n.id;
-          const count = counts.get(n.id);
+        {options.map((opt) => {
+          const active = value === opt.id;
           return (
             <button
-              key={n.id}
+              key={opt.id}
               type="button"
-              onClick={() => setFilter("global", "niche", n.id)}
-              title={mine ? (en ? "Your niche" : "Твоя ниша") : undefined}
-              data-profile-niche={mine ? "true" : undefined}
-              className={cn(chip(active), mine && !active && "border-foreground", mine && "underline decoration-dotted underline-offset-4")}
+              aria-pressed={active}
+              onClick={() => onPick(opt.id)}
+              className={cn(
+                "min-w-0 flex-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors",
+                active ? "bg-foreground text-background" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+              )}
             >
-              {en ? n.label_en : n.label}
-              {typeof count === "number" && count > 0 ? " " + count : ""}
+              {en ? opt.en : opt.ru}
             </button>
           );
         })}
       </div>
-    );
+    </div>
+  );
+
+  const selectField = <T extends string>(
+    legend: string,
+    testId: string,
+    options: ReadonlyArray<{ id: T; label: string }>,
+    value: T,
+    onPick: (v: T) => void,
+  ) => (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <label className={fieldLabel} htmlFor={testId}>
+        {legend}
+      </label>
+      <div className="relative min-w-0">
+        <select
+          id={testId}
+          data-testid={testId}
+          value={value}
+          onChange={(e) => onPick(e.target.value as T)}
+          className={selectCls}
+        >
+          {options.map((opt) => (
+            <option key={opt.id} value={opt.id}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+      </div>
+    </div>
+  );
+
+  const resetGlobal = () => setFilters((prev) => ({ ...prev, global: { ...DEFAULT_FILTERS } }));
+
+  const activeChips = () => {
+    const f = filters.global;
+    const chips: Array<{ key: string; text: string; clear: () => void }> = [];
+    const add = (key: keyof FeedFilters, prefix: string, value: string) =>
+      chips.push({
+        key,
+        text: prefix + ": " + value,
+        clear: () => setFilter("global", key, DEFAULT_FILTERS[key]),
+      });
+    if (f.niche !== "all") add("niche", en ? "Niche" : "Ниша", nicheName(f.niche));
+    if (f.platform !== "all") add("platform", en ? "Platform" : "Площадка", f.platform === "instagram" ? "Instagram" : "TikTok");
+    if (f.language !== "all")
+      add("language", en ? "Language" : "Язык", f.language === "ru" ? (en ? "Russian" : "Русский") : en ? "English" : "Английский");
+    if (f.period !== DEFAULT_FILTERS.period) {
+      const p = PERIOD_OPTS.find((x) => x.id === f.period);
+      add("period", en ? "Period" : "Период", p ? (en ? p.en : p.ru) : f.period);
+    }
+    if (f.sort !== DEFAULT_FILTERS.sort) {
+      const s = SORT_OPTS.find((x) => x.id === f.sort);
+      add("sort", en ? "Sort" : "Сортировка", s ? (en ? s.en : s.ru) : f.sort);
+    }
+    if (f.audience !== "all")
+      add("audience", en ? "Author size" : "Размер автора", en ? AUDIENCE_LABELS[f.audience]!.en : AUDIENCE_LABELS[f.audience]!.ru);
+    if (f.duration !== "all")
+      add("duration", en ? "Duration" : "Длительность", en ? DURATION_LABELS[f.duration]!.en : DURATION_LABELS[f.duration]!.ru);
+    if (f.minOutlier !== "all") add("minOutlier", en ? "Min. breakout" : "Мин. взлёт", f.minOutlier + "x");
+    return chips;
   };
 
-  const platformAndSort = () => {
+  const feedFiltersPanel = () => {
     const f = filters.global;
     const moreCount = (f.audience !== "all" ? 1 : 0) + (f.duration !== "all" ? 1 : 0) + (f.minOutlier !== "all" ? 1 : 0);
-    const group = "flex min-w-0 shrink-0 items-center gap-1.5";
-    const label = "shrink-0 text-[11px] text-muted-foreground";
+    const counts = new Map(nichesByScope.global.map((n) => [n.id, n.count]));
+    const priority = ["real_estate", "mlm_network"];
+    const orderedNiches = [
+      ...priority.map((id) => NICHE_OPTIONS.find((n) => n.id === id)).filter((n): n is TrendNiche => Boolean(n)),
+      ...NICHE_OPTIONS.filter((n) => !priority.includes(n.id)),
+    ];
+    const nicheSelectOptions = [
+      { id: "all", label: en ? "All niches" : "Все ниши" },
+      ...orderedNiches.map((n) => {
+        const c = counts.get(n.id);
+        const mine = profileNiche === n.id ? (en ? " - your niche" : " - твоя ниша") : "";
+        return { id: n.id, label: nicheName(n.id) + mine + (typeof c === "number" && c > 0 ? " (" + c + ")" : "") };
+      }),
+    ];
+    const chips = activeChips();
+    const found = feeds.global.length;
+    const loading = feedLoading.global;
+
     return (
-      <div className="min-w-0 space-y-2">
-        <div
-          data-testid="trends-filters-global"
-          className="-mx-1 flex min-w-0 max-w-full items-center gap-3 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        >
-          <div className={group}>
-            <span className={label}>{en ? "Platform" : "Платформа"}</span>
-            {(["all", "instagram", "tiktok"] as const).map((pf) => (
-              <button key={pf} type="button" onClick={() => setFilter("global", "platform", pf)} className={chip(f.platform === pf)}>
-                {pf === "all" ? (en ? "All" : "Все") : pf === "instagram" ? "Instagram" : "TikTok"}
-              </button>
-            ))}
-          </div>
-          <div className={group}>
-            <span className={label}>{en ? "Language" : "Язык"}</span>
-            {(["all", "ru", "en"] as const).map((lg) => (
-              <button key={lg} type="button" onClick={() => setFilter("global", "language", lg)} className={chip(f.language === lg)}>
-                {lg === "all" ? (en ? "All" : "Все") : lg === "ru" ? (en ? "Russian" : "Русский") : en ? "English" : "Английский"}
-              </button>
-            ))}
-          </div>
-          <div className={group}>
-            <span className={label}>{en ? "Period" : "Период"}</span>
-            {(
-              [
-                { id: "7d", ru: "7 дней", en: "7 days" },
-                { id: "30d", ru: "30 дней", en: "30 days" },
-                { id: "all", ru: "Всё время", en: "All time" },
-              ] as const
-            ).map((opt) => (
-              <button key={opt.id} type="button" onClick={() => setFilter("global", "period", opt.id)} className={chip(f.period === opt.id)}>
-                {en ? opt.en : opt.ru}
-              </button>
-            ))}
-          </div>
-          <div className={group}>
-            <span className={label}>{en ? "Sort" : "Сортировка"}</span>
-            {(
-              [
-                { id: "outlier", ru: "Виральность", en: "Outlier x" },
-                { id: "velocity", ru: "Скорость", en: "Velocity" },
-                { id: "views", ru: "Просмотры", en: "Views" },
-                { id: "recent", ru: "Новизна", en: "Recent" },
-              ] as const
-            ).map((opt) => (
-              <button key={opt.id} type="button" onClick={() => setFilter("global", "sort", opt.id)} className={chip(f.sort === opt.id)}>
-                {en ? opt.en : opt.ru}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            data-testid="trends-more-filters-global"
-            aria-expanded={moreOpen}
-            onClick={() => setMoreOpen((v) => !v)}
-            className={cn(chip(moreOpen || moreCount > 0), "inline-flex items-center gap-1")}
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5" />
-            {en ? "More filters" : "Ещё фильтры"}
-            {moreCount > 0 ? " " + moreCount : ""}
-          </button>
+      <div className="min-w-0 space-y-3">
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold text-foreground">{en ? "Trend feed" : "Лента трендов"}</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground" data-testid="trends-feed-hint">
+            {en
+              ? "Pick a niche, platform and language - we will show videos that are breaking out right now"
+              : "Выбери нишу, площадку и язык - покажем ролики, которые сейчас взлетают"}
+          </p>
         </div>
 
-        {moreOpen && (
-          <div data-testid="trends-more-panel-global" className="flex min-w-0 flex-col gap-2 rounded-2xl border border-border bg-card p-3">
-            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-              <span className={label}>{en ? "Author size" : "Размер автора"}</span>
-              {(["all", "micro", "mid", "macro", "mega"] as const).map((t) => (
-                <button key={t} type="button" onClick={() => setFilter("global", "audience", t)} className={chip(f.audience === t)}>
-                  {t === "all" ? (en ? "Any" : "Любой") : en ? AUDIENCE_LABELS[t]!.en : AUDIENCE_LABELS[t]!.ru}
-                </button>
-              ))}
+        <div
+          data-testid="trends-filters-global"
+          className="min-w-0 space-y-3 rounded-2xl border border-border bg-card p-3 sm:p-4"
+        >
+          <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {segmented(en ? "Platform" : "Площадка", "trends-platform-filter", PLATFORM_OPTS, f.platform, (v) =>
+              setFilter("global", "platform", v),
+            )}
+            <div className="flex min-w-0 flex-col gap-1.5" data-testid="trends-niche-filter-global">
+              {selectField(en ? "Niche" : "Ниша", "trends-niche-select", nicheSelectOptions, f.niche, (v) =>
+                setFilter("global", "niche", v),
+              )}
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <span className="text-[11px] text-muted-foreground">{en ? "Quick pick:" : "Быстрый выбор:"}</span>
+                {priority.map((id) => {
+                  const active = f.niche === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={active}
+                      data-profile-niche={profileNiche === id ? "true" : undefined}
+                      onClick={() => setFilter("global", "niche", active ? "all" : id)}
+                      className={cn(chip(active), "px-2.5 py-1 text-[11px]")}
+                    >
+                      {nicheName(id)}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-              <span className={label}>{en ? "Duration" : "Длительность"}</span>
-              {(["all", "short", "medium", "long"] as const).map((d) => (
-                <button key={d} type="button" onClick={() => setFilter("global", "duration", d)} className={chip(f.duration === d)}>
-                  {d === "all" ? (en ? "Any" : "Любая") : en ? DURATION_LABELS[d]!.en : DURATION_LABELS[d]!.ru}
-                </button>
-              ))}
-            </div>
-            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-              <span className={label}>{en ? "Min. Outlier" : "Мин. взлёт"}</span>
-              {(["all", "3", "5", "10"] as const).map((m) => (
-                <button key={m} type="button" onClick={() => setFilter("global", "minOutlier", m)} className={chip(f.minOutlier === m)}>
-                  {m === "all" ? (en ? "Any" : "Любой") : m + "x"}
-                </button>
-              ))}
-            </div>
-            {moreCount > 0 && (
+            {segmented(en ? "Language" : "Язык", "trends-language-filter", LANGUAGE_OPTS, f.language, (v) =>
+              setFilter("global", "language", v),
+            )}
+            {segmented(en ? "Period" : "Период", "trends-period-filter", PERIOD_OPTS, f.period, (v) =>
+              setFilter("global", "period", v),
+            )}
+            {selectField(
+              en ? "Sort" : "Сортировка",
+              "trends-sort-select",
+              SORT_OPTS.map((s) => ({ id: s.id, label: en ? s.en : s.ru })),
+              f.sort,
+              (v) => setFilter("global", "sort", v),
+            )}
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <span className={fieldLabel}>{en ? "Advanced" : "Дополнительно"}</span>
               <button
                 type="button"
-                onClick={() => setFilters((prev) => ({ ...prev, global: { ...prev.global, audience: "all", duration: "all", minOutlier: "all" } }))}
-                className="w-fit text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                data-testid="trends-more-filters-global"
+                aria-expanded={moreOpen}
+                onClick={() => setMoreOpen((v) => !v)}
+                className={cn(
+                  "inline-flex h-9 w-full min-w-0 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-colors",
+                  moreOpen || moreCount > 0
+                    ? "border-foreground bg-foreground text-background"
+                    : "border-border bg-background text-foreground hover:bg-muted",
+                )}
               >
-                {en ? "Reset extra filters" : "Сбросить дополнительные фильтры"}
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                <span>{en ? "More filters" : "Ещё фильтры"}</span>
+                {moreCount > 0 && (
+                  <span
+                    data-testid="trends-more-count"
+                    className={cn(
+                      "inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold",
+                      "bg-background text-foreground",
+                    )}
+                  >
+                    {moreCount}
+                  </span>
+                )}
+                <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", moreOpen && "rotate-180")} />
               </button>
-            )}
+            </div>
           </div>
-        )}
+
+          {moreOpen && (
+            <div
+              data-testid="trends-more-panel-global"
+              className="grid min-w-0 grid-cols-1 gap-3 rounded-xl border border-border bg-background p-3 sm:grid-cols-3"
+            >
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <span className={fieldLabel}>{en ? "Author size" : "Размер автора"}</span>
+                <div className="flex min-w-0 flex-wrap gap-1.5">
+                  {(["all", "micro", "mid", "macro", "mega"] as const).map((t) => (
+                    <button key={t} type="button" aria-pressed={f.audience === t} onClick={() => setFilter("global", "audience", t)} className={chip(f.audience === t)}>
+                      {t === "all" ? (en ? "Any" : "Любой") : en ? AUDIENCE_LABELS[t]!.en : AUDIENCE_LABELS[t]!.ru}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <span className={fieldLabel}>{en ? "Duration" : "Длительность"}</span>
+                <div className="flex min-w-0 flex-wrap gap-1.5">
+                  {(["all", "short", "medium", "long"] as const).map((d) => (
+                    <button key={d} type="button" aria-pressed={f.duration === d} onClick={() => setFilter("global", "duration", d)} className={chip(f.duration === d)}>
+                      {d === "all" ? (en ? "Any" : "Любая") : en ? DURATION_LABELS[d]!.en : DURATION_LABELS[d]!.ru}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <span className={fieldLabel}>{en ? "Min. breakout" : "Мин. взлёт"}</span>
+                <div className="flex min-w-0 flex-wrap gap-1.5">
+                  {(["all", "3", "5", "10"] as const).map((m) => (
+                    <button key={m} type="button" aria-pressed={f.minOutlier === m} onClick={() => setFilter("global", "minOutlier", m)} className={chip(f.minOutlier === m)}>
+                      {m === "all" ? (en ? "Any" : "Любой") : m + "x"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {moreCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setFilters((prev) => ({ ...prev, global: { ...prev.global, audience: "all", duration: "all", minOutlier: "all" } }))}
+                  className="w-fit text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground sm:col-span-3"
+                >
+                  {en ? "Reset extra filters" : "Сбросить дополнительные фильтры"}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div
+          data-testid="trends-active-filters"
+          className="flex min-w-0 flex-wrap items-center gap-1.5"
+        >
+          <span className="mr-1 text-xs text-muted-foreground" data-testid="trends-found-count">
+            {loading && found === 0
+              ? en
+                ? "Loading videos..."
+                : "Загружаем ролики..."
+              : en
+                ? "Videos found: " + found
+                : "Найдено роликов: " + found}
+          </span>
+          {chips.length > 0 && (
+            <span className="text-xs text-muted-foreground">{en ? "Active filters:" : "Активные фильтры:"}</span>
+          )}
+          {chips.map((c) => (
+            <button
+              key={c.key}
+              type="button"
+              data-testid={"trends-active-chip-" + c.key}
+              onClick={c.clear}
+              aria-label={(en ? "Remove filter " : "Снять фильтр ") + c.text}
+              className="inline-flex max-w-full items-center gap-1 rounded-full border border-border bg-[var(--pill)] px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:border-foreground/60"
+            >
+              <span className="min-w-0 truncate">{c.text}</span>
+              <X className="h-3 w-3 shrink-0" />
+            </button>
+          ))}
+          {chips.length > 0 && (
+            <button
+              type="button"
+              data-testid="trends-reset-all"
+              onClick={resetGlobal}
+              className="ml-auto text-xs font-medium text-foreground underline underline-offset-2 hover:opacity-80"
+            >
+              {en ? "Reset all" : "Сбросить все"}
+            </button>
+          )}
+        </div>
       </div>
     );
   };
@@ -833,7 +1027,14 @@ export function TrendsSection({
     }
     if (items.length === 0) {
       const ff = filters[scope];
-      const filtered = ff.niche !== "all" || ff.platform !== "all" || ff.language !== "all" || ff.audience !== "all" || ff.duration !== "all" || ff.minOutlier !== "all";
+      const filtered =
+        ff.niche !== "all" ||
+        ff.platform !== "all" ||
+        ff.language !== "all" ||
+        ff.audience !== "all" ||
+        ff.duration !== "all" ||
+        ff.minOutlier !== "all" ||
+        ff.period !== (scope === "tracked" ? "all" : DEFAULT_FILTERS.period);
       return (
         <div data-testid="trends-feed-empty" className="rounded-2xl border border-border bg-card px-6 py-10 text-center">
           <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-[var(--pill)] text-foreground">
@@ -860,7 +1061,7 @@ export function TrendsSection({
             {filtered
               ? en
                 ? "Try another niche or platform - new breakout videos appear here as they are collected."
-                : "Попробуй другую нишу или платформу - новые залётные ролики появятся здесь по мере сбора."
+                : "По выбранным фильтрам роликов пока нет. Сними часть фильтров или сбрось их все - так ты увидишь больше залётных роликов."
               : scope === "global"
                 ? en
                   ? "Breakout videos from different niches will show up here soon."
@@ -873,6 +1074,38 @@ export function TrendsSection({
                     ? "Accounts are saved. As soon as the first snapshots are collected, their videos will appear here."
                     : "Аккаунты сохранены. Как только соберутся первые снимки, их ролики появятся здесь."}
           </p>
+          {scope === "global" && filtered && (
+            <div className="mt-4 flex min-w-0 flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                data-testid="trends-empty-reset"
+                onClick={resetGlobal}
+                className="inline-flex items-center justify-center rounded-xl bg-foreground px-4 py-2 text-xs font-medium text-background transition-opacity hover:opacity-90"
+              >
+                {en ? "Reset filters" : "Сбросить фильтры"}
+              </button>
+              {ff.niche !== "all" && (
+                <button
+                  type="button"
+                  data-testid="trends-empty-all-niches"
+                  onClick={() => setFilter("global", "niche", "all")}
+                  className="inline-flex items-center justify-center rounded-xl border border-border bg-background px-4 py-2 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                >
+                  {en ? "Show all niches" : "Показать все ниши"}
+                </button>
+              )}
+              {ff.language !== "all" && (
+                <button
+                  type="button"
+                  data-testid="trends-empty-all-languages"
+                  onClick={() => setFilter("global", "language", "all")}
+                  className="inline-flex items-center justify-center rounded-xl border border-border bg-background px-4 py-2 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                >
+                  {en ? "Show all languages" : "Показать все языки"}
+                </button>
+              )}
+            </div>
+          )}
         </div>
       );
     }
@@ -936,8 +1169,7 @@ export function TrendsSection({
 
       {tab === "feed" && (
         <div className="min-w-0 space-y-3" data-testid="trends-feed-tab">
-          {nichePills()}
-          {platformAndSort()}
+          {feedFiltersPanel()}
           {feedGrid("global")}
         </div>
       )}

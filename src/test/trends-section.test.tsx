@@ -118,9 +118,15 @@ describe("TrendsSection", () => {
     expect(card.textContent).toContain("4.2x");
 
     const nicheBar = screen.getByTestId("trends-niche-filter-global");
-    expect(nicheBar.className).toContain("overflow-x-auto");
+    expect(nicheBar.textContent).toContain("Ниша");
     expect(nicheBar.textContent).toContain("Все ниши");
-    fireEvent.click(screen.getByRole("button", { name: /Недвижимость/ }));
+    expect(nicheBar.textContent).toContain("MLM и сетевой бизнес");
+    const nicheSelect = screen.getByTestId("trends-niche-select") as HTMLSelectElement;
+    expect(nicheSelect.value).toBe("all");
+    const optionTexts = Array.from(nicheSelect.options).map((o) => o.textContent ?? "");
+    expect(optionTexts[1]).toContain("Недвижимость");
+    expect(optionTexts[2]).toContain("MLM и сетевой бизнес");
+    fireEvent.change(nicheSelect, { target: { value: "real_estate" } });
     await waitFor(() => {
       expect(feedCalls.some((u) => u.includes("niche=real_estate") && u.includes("scope=global"))).toBe(true);
     });
@@ -131,7 +137,34 @@ describe("TrendsSection", () => {
     fireEvent.click(screen.getByTestId("trends-more-filters-global"));
     expect(screen.getByTestId("trends-more-panel-global").textContent).toContain("Мин. взлёт");
     expect(screen.getByTestId("trends-filters-global").textContent).toContain("Русский");
-    expect(screen.getByTestId("trends-filters-global").textContent).toContain("Виральность");
+    const filtersText = screen.getByTestId("trends-filters-global").textContent ?? "";
+    for (const label of ["Площадка", "Ниша", "Язык", "Период", "Сортировка", "90 дней", "По взлёту", "По вовлечённости", "Новые"]) {
+      expect(filtersText).toContain(label);
+    }
+    expect(filtersText).not.toMatch(/Outlier|Виральность|Платформа|\bER\b|\bAll\b/);
+    expect(screen.getByTestId("trends-section").innerHTML).not.toContain("overflow-x-auto");
+    expect(screen.getByTestId("trends-feed-hint").textContent).toContain("Выбери нишу, площадку и язык");
+
+    // Активные фильтры: чип с крестиком и «Сбросить все».
+    const active = screen.getByTestId("trends-active-filters");
+    expect(active.textContent).toContain("Найдено роликов: 1");
+    expect(screen.getByTestId("trends-active-chip-niche").textContent).toContain("Недвижимость");
+    fireEvent.click(screen.getByTestId("trends-active-chip-niche"));
+    await waitFor(() => {
+      expect((screen.getByTestId("trends-niche-select") as HTMLSelectElement).value).toBe("all");
+    });
+    fireEvent.click(screen.getByRole("button", { name: "TikTok" }));
+    fireEvent.change(screen.getByTestId("trends-sort-select"), { target: { value: "engagement" } });
+    fireEvent.click(screen.getByRole("button", { name: "90 дней" }));
+    await waitFor(() => {
+      expect(feedCalls.some((u) => u.includes("sort=engagement") && u.includes("period=90d") && u.includes("platform=tiktok"))).toBe(true);
+    });
+    expect(screen.getByTestId("trends-active-chip-platform").textContent).toContain("TikTok");
+    expect(screen.getByTestId("trends-active-chip-sort").textContent).toContain("По вовлечённости");
+    fireEvent.click(screen.getByTestId("trends-reset-all"));
+    await waitFor(() => {
+      expect(screen.queryByTestId("trends-reset-all")).toBeNull();
+    });
 
     fireEvent.click(screen.getByTestId("trend-feed-card-open"));
     const details = screen.getByTestId("trend-details");

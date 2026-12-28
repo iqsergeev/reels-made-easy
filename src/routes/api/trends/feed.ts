@@ -15,11 +15,11 @@ export const Route = createFileRoute("/api/trends/feed")({
           return allowed.includes(v) ? v : fallback;
         };
         const platform = pick("platform", ["instagram", "tiktok"], "all");
-        const sort = pick("sort", ["velocity", "views", "recent"], "outlier");
+        const sort = pick("sort", ["velocity", "views", "engagement", "recent"], "outlier");
         const scope = url.searchParams.get("scope") === "tracked" ? "tracked" : "global";
         const niche = (url.searchParams.get("niche") ?? "").trim().slice(0, 64);
         const language = pick("language", ["ru", "en"], "all");
-        const period = pick("period", ["24h", "7d", "30d", "all"], scope === "tracked" ? "all" : "7d");
+        const period = pick("period", ["24h", "7d", "30d", "90d", "all"], scope === "tracked" ? "all" : "7d");
         const audienceTier = pick("audience_tier", ["micro", "mid", "macro", "mega"], "all");
         const duration = pick("duration", ["short", "medium", "long"], "all");
         const minOutlierRaw = (url.searchParams.get("min_outlier") ?? "").trim();
