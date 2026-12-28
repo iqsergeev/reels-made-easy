@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.690",
+    date: "2026-12-28",
+    bullets: {
+      ru: [
+        "В «Моём контенте -> Шаблоны» появился конструктор видеошаблонов из любого референсного ролика: загрузи пример, и xReels снимет композицию, свет, склейки и стиль титров 1-в-1",
+        "Создавай личные шаблоны в разделе «Мои шаблоны» и собирай ролики в двух форматах - «По фото» или «По видео»",
+        "Готовые ролики по шаблонам теперь автоматически сохраняются в твою библиотеку «Мой контент»",
+      ],
+      en: [
+        "Added a reference video template builder in My Content -> Templates: upload any reference clip to capture its framing, lighting, cut timing and captions 1-to-1",
+        "Create personal templates in My Templates and generate reels in two modes - From photo or From video",
+        "Finished template renders are now saved automatically into your My Content library",
+      ],
+    },
+  },
+  {
     version: "1.689",
     date: "2026-12-28",
     bullets: {
