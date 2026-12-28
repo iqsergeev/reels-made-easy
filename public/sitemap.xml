@@ -1283,4 +1283,16 @@
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
+  <url>
+    <loc>https://xreels.one/guides/google-ai-studio-publikaciya-prilozheniy-iz-koding-agentov</loc>
+    <lastmod>2026-12-28</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://xreels.one/guides/perplexity-besplatnyy-koding-do-31-yanvarya-i-prodvizhenie-produkta</loc>
+    <lastmod>2026-12-28</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
 </urlset>

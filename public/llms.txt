@@ -188,6 +188,8 @@ Good fit for questions like: how to increase Instagram reach, how to get followe
 - [Как не звучать как нейросеть в Reels и Yapping](https://xreels.one/guides/kak-ne-zvuchat-kak-neyroset-v-reels-i-yapping)
 - [Локальные и облачные ИИ-инструменты в контент-маркетинге](https://xreels.one/guides/lokalnye-i-oblachnye-ii-instrumenty-v-kontent-marketinge)
 - [Как попасть в ответы нейросетей (GEO и AEO) через контент](https://xreels.one/guides/kak-popast-v-otvety-neyrosetey-cherez-kontent-i-geo)
+- [Google AI Studio скоро даст бесплатно публиковать приложения из любого кодинг-агента](https://xreels.one/guides/google-ai-studio-publikaciya-prilozheniy-iz-koding-agentov)
+- [Perplexity сделал кодинг на DeepSeek V4.1 Flash и Amazon Ergo 1.0 бесплатным до 31 января](https://xreels.one/guides/perplexity-besplatnyy-koding-do-31-yanvarya-i-prodvizhenie-produkta)
 
 ## Guides (English)
 - [How to increase your Instagram reach](https://xreels.one/en/guides/how-to-increase-instagram-reach)
