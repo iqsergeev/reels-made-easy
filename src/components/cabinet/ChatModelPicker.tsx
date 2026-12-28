@@ -11,7 +11,37 @@ const STORAGE_KEY = "xreels.chat.answerMode";
 const VIEW_PAD = 16;
 const SIDE_OFFSET = 8;
 
-type MenuPlacement = { side: "top" | "bottom"; align: "start" | "end"; maxHeight: number };
+type MenuPlacement = { side: "top" | "bottom"; align: "start" | "end"; alignOffset: number; maxHeight: number };
+
+/** Отступ меню от левого и правого края экрана. */
+export const MENU_EDGE_PAD = 12;
+/** Желаемая ширина меню (22rem). */
+export const MENU_WIDTH = 352;
+
+/** Ширина меню: не шире 22rem и не шире экрана минус отступы по 12px с обеих сторон. */
+export function computeChatMenuWidth(view: { left: number; right: number }): number {
+  return Math.max(0, Math.floor(Math.min(MENU_WIDTH, view.right - view.left - MENU_EDGE_PAD * 2)));
+}
+
+/**
+ * Горизонтальный сдвиг меню относительно выравнивания по левому краю кнопки (align="start").
+ * Radix с avoidCollisions={false} не сдвигает меню от краёв экрана, поэтому сдвиг считаем сами:
+ * если меню, начатое от левого края кнопки, выходит за правый край (минус 12px), сдвигаем его влево
+ * ровно настолько, чтобы правый край встал на view.right - 12, но не левее view.left + 12.
+ * Для align="start" отрицательный alignOffset в Radix/floating-ui сдвигает меню влево.
+ */
+export function computeChatMenuAlignOffset(
+  rect: { left: number },
+  view: { left: number; right: number },
+  menuWidth: number,
+): number {
+  const minLeft = view.left + MENU_EDGE_PAD;
+  const maxLeft = view.right - MENU_EDGE_PAD - menuWidth;
+  let left = rect.left;
+  if (left > maxLeft) left = maxLeft;
+  if (left < minLeft) left = minLeft;
+  return Math.round(left - rect.left);
+}
 
 /**
  * Сторона и предельная высота меню «Нейросеть»: считаем место над кнопкой и под ней
@@ -28,10 +58,11 @@ export function computeChatMenuPlacement(
   const above = rect.top - view.top - SIDE_OFFSET - VIEW_PAD;
   const side: "top" | "bottom" = above >= below ? "top" : "bottom";
   const maxHeight = Math.max(0, Math.floor(Math.max(above, below)));
-  // По горизонтали: если список, выровненный по левому краю кнопки, уходит за правый край - выравниваем по правому.
-  const align: "start" | "end" =
-    rect.left + menuWidth > view.right - 12 && rect.right - menuWidth >= view.left + 12 ? "end" : "start";
-  return { side, align, maxHeight };
+  // По горизонтали всегда выравниваем по левому краю кнопки и сдвигаем вычисленным alignOffset,
+  // чтобы меню осталось в пределах [view.left + 12, view.right - 12] даже при avoidCollisions={false}.
+  const align: "start" | "end" = "start";
+  const alignOffset = computeChatMenuAlignOffset(rect, view, Math.min(menuWidth, computeChatMenuWidth(view)));
+  return { side, align, alignOffset, maxHeight };
 }
 
 function readViewport() {
@@ -97,15 +128,22 @@ export function ChatModelPicker({ onOpenMcp, onOpenSubscription, consiliumAllowe
   const { modelPicker: M } = useT().assistantChat;
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
-  const [placement, setPlacement] = useState<MenuPlacement>({ side: "top", align: "start", maxHeight: 480 });
+  const [placement, setPlacement] = useState<MenuPlacement>({ side: "top", align: "start", alignOffset: 0, maxHeight: 480 });
+  const [menuWidth, setMenuWidth] = useState<number>(MENU_WIDTH);
   const updatePlacement = useCallback(() => {
     const el = triggerRef.current;
     if (!el || typeof window === "undefined") return;
     const view = readViewport();
-    const menuWidth = Math.min(360, view.right - view.left - 24);
+    const menuWidth = computeChatMenuWidth(view);
     const next = computeChatMenuPlacement(el.getBoundingClientRect(), view, menuWidth);
+    setMenuWidth((prev) => (prev === menuWidth ? prev : menuWidth));
     setPlacement((prev) =>
-      prev.side === next.side && prev.align === next.align && prev.maxHeight === next.maxHeight ? prev : next,
+      prev.side === next.side &&
+      prev.align === next.align &&
+      prev.alignOffset === next.alignOffset &&
+      prev.maxHeight === next.maxHeight
+        ? prev
+        : next,
     );
   }, []);
   useLayoutEffect(() => {
@@ -195,6 +233,7 @@ export function ChatModelPicker({ onOpenMcp, onOpenSubscription, consiliumAllowe
       </PopoverTrigger>
       <PopoverContent
         align={placement.align}
+        alignOffset={placement.alignOffset}
         side={placement.side}
         sideOffset={SIDE_OFFSET}
         avoidCollisions={false}
@@ -203,11 +242,13 @@ export function ChatModelPicker({ onOpenMcp, onOpenSubscription, consiliumAllowe
         data-side-choice={placement.side}
         style={{
           maxHeight: placement.maxHeight,
+          // Та же ширина, что участвует в расчёте горизонтального сдвига (учитывает visualViewport).
+          width: menuWidth,
           overflowY: "auto",
           overscrollBehavior: "contain",
           WebkitOverflowScrolling: "touch",
         }}
-        className="chat-menu max-h-[calc(100dvh-32px)] w-[min(360px,calc(100vw-24px))] overflow-y-auto overscroll-contain rounded-2xl p-3"
+        className="chat-menu max-h-[calc(100dvh-32px)] w-[min(22rem,calc(100vw-24px))] max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain rounded-2xl p-3 pb-4"
       >
         <p className="text-sm font-semibold">{M.label}</p>
         <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{M.consiliumHint}</p>
