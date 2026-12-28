@@ -1791,6 +1791,7 @@ export const en: CabinetDict = {
       "nano-banana-2": "High quality, sharp detail",
       "nano-banana-pro": "Realistic faces and portraits",
       "gpt-image-2": "Crisp lettering and text in images",
+      "muse-image-2": "Up to 2K, up to 10 references, recognizable faces and products",
       "seedance-2-mini": "Instant videos",
       "seedance-2-fast": "Fast without losing quality",
       "seedance-2-pro": "Cinematic quality",

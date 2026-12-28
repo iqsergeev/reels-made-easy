@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.682",
+    date: "2026-12-28",
+    bullets: {
+      ru: [
+        "В генерации картинок появилась новая модель Muse Image 2.0: изображения до 2K, можно приложить до 10 референсов, чтобы сохранить узнаваемые лица, товары и стиль",
+      ],
+      en: [
+        "Image generation has a new model, Muse Image 2.0: images up to 2K, and you can attach up to 10 references to keep faces, products and style recognizable",
+      ],
+    },
+  },
+  {
     version: "1.681",
     date: "2026-12-28",
     bullets: {

@@ -40,6 +40,7 @@ export const KIE_MODEL_IDS: Record<string, string> = {
   "nano-banana-2": "nano-banana-2",
   "nano-banana-pro": "nano-banana-pro",
   "gpt-image-2": "gpt-image-2-text-to-image",
+  "muse-image-2": "muse/image-2-0",
   "seedance-2-mini": "bytedance/seedance-2-mini",
   "seedance-2-fast": "bytedance/seedance-2-fast",
   "seedance-2-pro": "bytedance/seedance-2",
@@ -62,6 +63,9 @@ const withAudioRefHint = (text: string, audioCount: number, tag: "@Audio1" | "Au
   return `Use ${tag} for the voice and audio. ${text}`.trim().slice(0, maxLen);
 };
 
+/** Соотношения сторон, которые принимает Muse Image 2.0 (плюс auto). */
+const MUSE_IMAGE_ASPECTS = new Set(["1:1", "16:9", "9:16", "3:2", "2:3", "4:3", "3:4", "5:4", "4:5", "21:9", "4:1", "1:4", "auto"]);
+
 /** Чистая сборка тела запроса createTask: без сети, проверяется тестами. null - модель недоступна или не хватает файлов. */
 export function buildKieTask(req: KieBuildInput): { ok: true; body: KieTaskBody } | { ok: false; error: "unavailable" | "refs" } {
   const kieModel = KIE_MODEL_IDS[req.model];
@@ -74,6 +78,19 @@ export function buildKieTask(req: KieBuildInput): { ok: true; body: KieTaskBody 
     const size = model.sizes?.includes(str(p["size"], "1K")) ? str(p["size"], "1K") : "1K";
     const refsLimit = maxSlotItems(model, "refs");
     const refs = (req.refs.refs ?? []).slice(0, refsLimit);
+    if (model.id === "muse-image-2") {
+      // Muse Image 2.0: только prompt, aspect_ratio, resolution, output_format, images.
+      // Лишние поля (n, model внутри input) и пустые строки дают 422, поэтому незаданное поле просто опускаем.
+      if (!prompt) return { ok: false, error: "unavailable" };
+      const input: Record<string, unknown> = { prompt };
+      const aspect = (req.aspect || "").trim();
+      if (aspect && MUSE_IMAGE_ASPECTS.has(aspect)) input["aspect_ratio"] = aspect;
+      if (size === "1K" || size === "2K") input["resolution"] = size;
+      input["output_format"] = "png";
+      const images = refs.filter((u) => /^https?:\/\//i.test(u)).slice(0, 10);
+      if (images.length) input["images"] = images;
+      return { ok: true, body: { model: kieModel, input } };
+    }
     if (model.id === "nano-banana-2-lite") {
       return { ok: true, body: { model: kieModel, input: { prompt, aspect_ratio: req.aspect || "auto", ...(refs.length ? { image_urls: refs } : {}) } } };
     }

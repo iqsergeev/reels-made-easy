@@ -5,7 +5,7 @@ import { ru } from "@/lib/cabinet-i18n/ru";
 describe("«Мой контент»: каталог моделей", () => {
   it("порядок как в образце, по умолчанию Muse Video 2.0, 9:16, 720p, 6 с", () => {
     expect(CONTENT_MODELS.map((m) => m.name)).toEqual([
-      "GPT Image 2", "Nano Banana 2 Lite", "Nano Banana 2", "Nano Banana Pro",
+      "GPT Image 2", "Nano Banana 2 Lite", "Nano Banana 2", "Nano Banana Pro", "Muse Image 2.0",
       "Muse Video 2.0", "HappyWan", "HappyWan Prime", "Seedance 2.0 Mini", "Seedance 2.0 Fast", "Seedance 2.0 Pro", "Seedance 2.5", "Google Omni Flash", "Seedance 2.6",
       "Kling Avatar", "HeyGen Avatar",
     ]);

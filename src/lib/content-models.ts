@@ -70,6 +70,7 @@ export const CONTENT_MODELS: readonly ContentModel[] = [
   { id: "nano-banana-2-lite", name: "Nano Banana 2 Lite", group: "image", slots: ["refs"], slotLimits: { refs: 10 }, sizes: ["1K"], promptMaxChars: 10_000 },
   { id: "nano-banana-2", name: "Nano Banana 2", group: "image", slots: ["refs"], slotLimits: { refs: 10 }, sizes: ["1K", "2K", "4K"], promptMaxChars: 20_000 },
   { id: "nano-banana-pro", name: "Nano Banana Pro", group: "image", slots: ["refs"], slotLimits: { refs: 8 }, sizes: ["1K", "2K", "4K"], promptMaxChars: 20_000 },
+  { id: "muse-image-2", name: "Muse Image 2.0", group: "image", slots: ["refs"], slotLimits: { refs: 10 }, sizes: ["1K", "2K"], promptMaxChars: 32_000 },
   { id: "muse-video-2", name: "Muse Video 2.0", group: "video", slots: ["firstFrame", "imageRefs", "videoRefs", "audioRefs"], slotLimits: MUSE_LIMITS, duration: { min: 4, max: 30, def: 6 }, aspects: ["9:16", "16:9", "1:1", "4:3", "3:4", "21:9"], videoQualities: ["720p"], builtInSound: true, promptMaxChars: 32_000 },
   { id: "happywan", name: "HappyWan", group: "video", slots: MULTI_REF_VIDEO_SLOTS, slotLimits: HAPPYWAN_LIMITS, duration: { min: 2, max: 45, def: 6 }, aspects: ["9:16", "16:9", "1:1", "4:3", "3:4", "21:9"], videoQualities: ["480p", "720p", "1080p"], framesExclusiveWithRefs: true, promptMaxChars: 20_000 },
   { id: "happywan-prime", name: "HappyWan Prime", group: "video", slots: MULTI_REF_VIDEO_SLOTS, slotLimits: HAPPYWAN_LIMITS, duration: { min: 2, max: 45, def: 6 }, aspects: ["9:16", "16:9", "1:1", "4:3", "3:4", "21:9"], videoQualities: ["480p", "720p", "1080p", "4K"], framesExclusiveWithRefs: true, promptMaxChars: 20_000 },
@@ -180,6 +181,8 @@ const IMAGE_PRICE: Record<string, Record<string, number>> = {
   "nano-banana-2": { "1K": 8, "2K": 12, "4K": 18 },
   "nano-banana-pro": { "1K": 18, "2K": 18, "4K": 24 },
   "gpt-image-2": { "1K": 6, "2K": 10, "4K": 16 },
+  // Muse Image 2.0: закупка $0.005 за картинку (1K и 2K одинаково) x 2.0 x курс 100 = 1 кредит.
+  "muse-image-2": { "1K": 1, "2K": 1 },
 };
 /** Видео: кредиты за секунду по разрешению (без видео на входе). */
 const VIDEO_PRICE_PER_SEC: Record<string, Record<string, number>> = {

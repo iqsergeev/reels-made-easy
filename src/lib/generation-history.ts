@@ -78,6 +78,7 @@ const MODEL_NAMES: Record<string, string> = {
   "nano-banana-2-lite": "Nano Banana 2 Lite",
   "nano-banana-2": "Nano Banana 2",
   "nano-banana-pro": "Nano Banana Pro",
+  "muse-image-2": "Muse Image 2.0",
   "muse-video-2": "Muse Video 2.0",
   happywan: "Happy One",
   "happywan-prime": "Happy One Prime",
@@ -95,6 +96,7 @@ const IMAGE_MODELS = new Set([
   "nano-banana-2-lite",
   "nano-banana-2",
   "nano-banana-pro",
+  "muse-image-2",
 ]);
 
 export function historyModelName(model: string | null): string | null {

@@ -66,7 +66,7 @@ describe("MODEL_PRICING_TIER & markup rules (2.0x base / 2.5x top)", () => {
 
     expect(getMarkupMultiplier("base")).toBe(2.0);
     expect(getMarkupMultiplier("top")).toBe(2.5);
-    expect(Object.keys(MODEL_PRICING_TIER)).toHaveLength(14);
+    expect(Object.keys(MODEL_PRICING_TIER)).toHaveLength(15);
   });
 
   it("calculates client credits with 2.0x/2.5x markup and 80% floor (max 20% discount)", () => {
@@ -180,10 +180,10 @@ describe("MODEL_PRICING_TIER & markup rules (2.0x base / 2.5x top)", () => {
     expect(calculateTotalClientCredits(hwOffer, { duration: 5, inputVideoSeconds: 4 }, "base", 100)).toBe(144);
   });
 
-  it("builds full legacy vs dynamic pricing comparison report for all 14 models", () => {
+  it("builds full legacy vs dynamic pricing comparison report for all 15 models", () => {
     const rows = comparePricingWithLegacy(["kie", "fal", "reapi"], 100);
     const uniqueModels = new Set(rows.map((r) => r.modelId));
-    expect(uniqueModels.size).toBe(14);
+    expect(uniqueModels.size).toBe(15);
     expect(rows.length).toBe(PROVIDER_OFFERS.filter((o) => o.provider === "kie").length);
   });
 });

@@ -43,6 +43,7 @@ export const MODEL_PRICING_TIER: Readonly<Record<string, ModelTierRule>> = {
     default: "base",
     variants: { "4K": "top" },
   },
+  "muse-image-2": "base",
 
   // --- Видео (базовые 2.0x) ---
   "muse-video-2": "base",
@@ -170,6 +171,11 @@ export const PROVIDER_OFFERS: readonly ProviderOffer[] = [
   ...img("poyo", "nano-banana-pro", "nano-banana-pro", { "1K": 0.04, "2K": 0.04, "4K": 0.07 }),
   ...img("fal", "nano-banana-pro", "fal-ai/nano-banana-pro", { "1K": 0.10, "2K": 0.10, "4K": 0.15 }),
   ...img("runware", "nano-banana-pro", "google:nano-banana-pro", { "1K": 0.095, "2K": 0.095, "4K": 0.14 }),
+
+  // =========================================================================
+  // 4a. Muse Image 2.0 (1K / 2K, одна цена $0.005 за картинку)
+  // =========================================================================
+  ...img("kie", "muse-image-2", "muse/image-2-0", { "1K": 0.005, "2K": 0.005 }),
 
   // =========================================================================
   // 5. Muse Video 2.0 (720p)
