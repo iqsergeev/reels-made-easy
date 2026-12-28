@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.683",
+    date: "2026-12-28",
+    bullets: {
+      ru: [
+        "В «Ленте трендов» фильтры стали понятнее: у каждого своя подпись - «Площадка», «Ниша», «Язык», «Период» и «Сортировка»",
+        "Недвижимость и MLM и сетевой бизнес теперь в быстром выборе ниши, добавлены период «90 дней» и сортировка «По вовлечённости»",
+        "Активные фильтры видны отдельными метками, их можно снять по одной или сбросить все, а если роликов не нашлось, есть кнопка «Сбросить фильтры»",
+      ],
+      en: [
+        "Trend feed filters are clearer: each one has its own label - Platform, Niche, Language, Period and Sort",
+        "Real Estate and MLM & Network Business are now quick niche picks, plus a 90 days period and sorting by engagement",
+        "Active filters show as separate tags you can remove one by one or reset all, and an empty result offers a Reset filters button",
+      ],
+    },
+  },
+  {
     version: "1.682",
     date: "2026-12-28",
     bullets: {
