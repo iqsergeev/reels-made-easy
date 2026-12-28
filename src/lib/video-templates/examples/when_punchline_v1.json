@@ -1,0 +1,212 @@
+{
+  "template_id": "when_punchline_v1",
+  "version": 1,
+  "name": "«Когда…»: ситуация и короткий панчлайн",
+  "description": "9–13 с, 9:16. Белый ситуативный текст «Когда…» в верхней трети на спокойном плане, резкий переход (flash) на панчлайн с punch-in и сменой текста. Панчлайн — своё видео клиента или его аватар, без чужих фильмов и мемов.",
+  "canvas": {
+    "w": 1080,
+    "h": 1920,
+    "fps": 30
+  },
+  "duration": {
+    "mode": "follow_voice",
+    "min_s": 9,
+    "max_s": 13,
+    "target_s": 11
+  },
+  "slots": {
+    "avatar_video": {
+      "type": "video",
+      "required": true,
+      "label": "Видео спикера, аватара или подложки"
+    },
+    "voice": {
+      "type": "audio",
+      "required": false,
+      "label": "Озвучка или голос в видео"
+    },
+    "script_text": {
+      "type": "text",
+      "required": true,
+      "label": "Утверждённый текст ролика",
+      "default_value": "Когда клиент пишет «я подумаю» и пропадает на неделю. А потом спрашивает: а почему квартира уже продана?"
+    },
+    "music": {
+      "type": "audio",
+      "required": false,
+      "label": "Фоновая музыка"
+    },
+    "brand": {
+      "logo": null,
+      "colors": {},
+      "font": null
+    },
+    "extra": {
+      "ttsText": {
+        "type": "text",
+        "required": false,
+        "label": "Текст для озвучки: ударения U+0301 и знаки ? ! . для интонации",
+        "default_value": "Когда́ клие́нт пи́шет «я поду́маю» и пропада́ет на неде́лю. А пото́м спра́шивает: а почему́ кварти́ра уже́ продана́?"
+      },
+      "captionText": {
+        "type": "text",
+        "required": false,
+        "label": "Чистый текст для титров и выравнивания, без знаков ударения",
+        "default_value": "Когда клиент пишет «я подумаю» и пропадает на неделю. А потом спрашивает: а почему квартира уже продана?"
+      },
+      "situation_text": {
+        "type": "text",
+        "required": true,
+        "label": "Текст ситуации «Когда…» (верхняя треть)",
+        "default_value": "Когда клиент пишет «я подумаю» и пропадает на неделю"
+      },
+      "punchline_text": {
+        "type": "text",
+        "required": true,
+        "label": "Текст панчлайна",
+        "default_value": "А потом спрашивает, почему квартира уже продана?"
+      },
+      "punchline_video": {
+        "type": "video",
+        "required": false,
+        "label": "Свой клип-реакция на панчлайн (иначе тот же avatar_video с punch-in)"
+      }
+    }
+  },
+  "scenes": [
+    {
+      "id": "setup",
+      "start": 0,
+      "end": 6.2,
+      "source": "avatar_video",
+      "camera": {
+        "punch_in": 1
+      },
+      "transition_out": {
+        "type": "flash",
+        "duration_frames": 4
+      }
+    },
+    {
+      "id": "punchline",
+      "start": 6.2,
+      "end": 11,
+      "source": "punchline_video",
+      "camera": {
+        "punch_in": 1.18
+      },
+      "transition_out": {
+        "type": "hard_cut"
+      }
+    }
+  ],
+  "captions": {
+    "style": "clean_bold",
+    "font": {
+      "family": "Montserrat",
+      "weight": 800,
+      "size_px": 64,
+      "case": "none"
+    },
+    "colors": {
+      "base": "#FFFFFF",
+      "active": "#FFFFFF",
+      "stroke": "#000000",
+      "stroke_px": 6
+    },
+    "position": {
+      "anchor": "lower_third",
+      "y_pct": 74,
+      "avoid_face": true
+    },
+    "safe_zone": {
+      "top_pct": 12,
+      "bottom_pct": 20,
+      "right_pct": 15,
+      "left_pct": 6
+    },
+    "grouping": {
+      "max_words": 4,
+      "max_chars": 28
+    },
+    "animation": {
+      "in": "fade",
+      "in_ms": 120,
+      "per_word": false,
+      "highlight": "none"
+    },
+    "timing_source": "whisperx_alignment_of_script"
+  },
+  "overlays": [
+    {
+      "id": "situation",
+      "type": "title",
+      "text_slot": "situation_text",
+      "text": "Когда клиент пишет «я подумаю» и пропадает на неделю",
+      "start": 0,
+      "end": 6.2,
+      "animation": "fade",
+      "position": {
+        "x_pct": 8,
+        "y_pct": 15
+      },
+      "style": {
+        "bg_color": "#00000000",
+        "text_color": "#FFFFFF",
+        "font_size_px": 68
+      }
+    },
+    {
+      "id": "punchline",
+      "type": "title",
+      "text_slot": "punchline_text",
+      "text": "А потом спрашивает, почему квартира уже продана?",
+      "start": 6.2,
+      "end": 11,
+      "animation": "pop",
+      "position": {
+        "x_pct": 8,
+        "y_pct": 15
+      },
+      "style": {
+        "bg_color": "#00000000",
+        "text_color": "#FFFFFF",
+        "font_size_px": 72
+      }
+    }
+  ],
+  "audio": {
+    "music_gain_db": -20,
+    "duck_under_voice": true,
+    "loudness_lufs": -14,
+    "sfx": [
+      {
+        "id": "whoosh_punchline",
+        "at_s": 6.2,
+        "gain_db": -14
+      },
+      {
+        "id": "pop_punchline_text",
+        "at_s": 6.3,
+        "gain_db": -16
+      }
+    ]
+  },
+  "uniquification": {
+    "enabled": true,
+    "crf_range": [
+      18,
+      21
+    ],
+    "brightness_jitter": 0.012,
+    "contrast_jitter": 0.02,
+    "saturation_jitter": 0.025,
+    "noise_strength": 2,
+    "audio_tempo_jitter": 0.004,
+    "strip_metadata": true
+  },
+  "qa": {
+    "no_caption_on_face": true,
+    "music_not_shorter_than_video": true
+  }
+}

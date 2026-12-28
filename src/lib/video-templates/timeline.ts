@@ -21,7 +21,16 @@ export interface ResolvedScene {
   end: number;
   source: string;
   punch_in: number;
+  pan_x: number;
+  pan_y: number;
   transition_out: string;
+  transition_frames: number;
+}
+
+export interface ResolvedSfx {
+  id: string;
+  at_s: number;
+  gain_db: number;
 }
 
 export interface ResolvedOverlay {
@@ -44,6 +53,7 @@ export interface ResolvedTimeline {
   scenes: ResolvedScene[];
   overlays: ResolvedOverlay[];
   captionGroups: CaptionGroup[];
+  sfx: ResolvedSfx[];
 }
 
 function round3(value: number): number {
@@ -134,7 +144,10 @@ export function resolveTemplateTimeline(
       end: round3(Math.min(durationSec, end)),
       source: scene.source,
       punch_in: scene.camera?.punch_in ?? 1,
+      pan_x: scene.camera?.pan_x ?? 0,
+      pan_y: scene.camera?.pan_y ?? 0,
       transition_out: scene.transition_out?.type ?? "hard_cut",
+      transition_frames: scene.transition_out?.duration_frames ?? 0,
     };
   });
 
@@ -159,6 +172,13 @@ export function resolveTemplateTimeline(
   });
 
   const captionGroups = groupWordsIntoCaptions(input.words, template.captions.grouping);
+  const sfx: ResolvedSfx[] = (template.audio?.sfx ?? [])
+    .map((item) => ({
+      id: item.id,
+      at_s: round3(Math.min(durationSec, Math.max(0, item.at_s * scale))),
+      gain_db: item.gain_db ?? -12,
+    }))
+    .filter((item) => item.at_s < durationSec);
 
   return {
     durationSec,
@@ -166,6 +186,7 @@ export function resolveTemplateTimeline(
     scenes,
     overlays,
     captionGroups,
+    sfx,
   };
 }
 

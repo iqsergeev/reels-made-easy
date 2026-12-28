@@ -37,10 +37,26 @@ describe("video-templates schema & timeline", () => {
     expect(converted.template_id).toBe("walk_talk_3d_bold_v1");
   });
 
-  it("registers both starter templates in STARTER_VIDEO_TEMPLATES", () => {
+  it("registers all 7 starter templates in STARTER_VIDEO_TEMPLATES", () => {
     const ids = STARTER_VIDEO_TEMPLATES.map((t) => t.template_id);
-    expect(ids).toContain("walk_talk_3d_bold_v1");
-    expect(ids).toContain("kostya-montazh-01");
+    expect(ids).toEqual([
+      "walk_talk_3d_bold_v1",
+      "kostya-montazh-01",
+      "walk_talk_3d_bold_v2",
+      "when_punchline_v1",
+      "in_car_situational_v1",
+      "screen_chat_dialogue_v1",
+      "comment_hook_reply_v1",
+    ]);
+    for (const tpl of STARTER_VIDEO_TEMPLATES) {
+      const res = validateVideoTemplate(tpl);
+      expect(res.ok).toBe(true);
+    }
+    const v2 = STARTER_VIDEO_TEMPLATES.find((t) => t.template_id === "walk_talk_3d_bold_v2");
+    expect(v2?.audio.trimSilences?.enabled).toBe(true);
+    expect(v2?.audio.trimSilences?.minSilenceSec).toBe(0.22);
+    expect(v2?.audio.backgroundBeat?.enabled).toBe(true);
+    expect(v2?.audio.backgroundBeat?.bpm).toBe(120);
   });
 
   it("rejects invalid template payloads with structured errors", () => {
@@ -100,12 +116,28 @@ describe("video-templates schema & timeline", () => {
     expect(split.captionText).toBe("икс-рилс и оки");
   });
 
-  it("exposes client-safe Russian template catalog without third-party engine names or em-dashes", () => {
+  it("exposes client-safe Russian template catalog with all 7 templates, no English jargon or em-dashes", () => {
     expect(VIDEO_TEMPLATE_RENDER_CREDITS).toBe(15);
-    expect(VIDEO_TEMPLATE_CATALOG.map((t) => t.id)).toEqual(["walk_talk_3d_bold_v1", "kostya-montazh-01"]);
+    expect(VIDEO_TEMPLATE_CATALOG.map((t) => t.id)).toEqual([
+      "walk_talk_3d_bold_v1",
+      "kostya-montazh-01",
+      "walk_talk_3d_bold_v2",
+      "when_punchline_v1",
+      "in_car_situational_v1",
+      "screen_chat_dialogue_v1",
+      "comment_hook_reply_v1",
+    ]);
     const allText = JSON.stringify(VIDEO_TEMPLATE_CATALOG);
     expect(allText).not.toMatch(/hyperframes|whisperx|ffmpeg|pyscenedetect|remotion/i);
     expect(allText).not.toContain("—");
+
+    const ruStrings = VIDEO_TEMPLATE_CATALOG.flatMap((t) => [
+      t.title.ru,
+      t.badge.ru,
+      t.description.ru,
+      ...t.slotFields.flatMap((f) => [f.label.ru, f.placeholder.ru, f.defaultValue.ru]),
+    ]).join(" | ");
+    expect(ruStrings).not.toMatch(/\b(SFX|BPM|Walk|Talk|Punchline|Hook|CTA|Outlier|ER)\b/i);
     expect(VIDEO_TEMPLATE_CATALOG[0]!.title.ru).toBe("Прогулка и 3D-титры");
     expect(VIDEO_TEMPLATE_CATALOG[1]!.title.ru).toBe("Динамичный монтаж");
   });

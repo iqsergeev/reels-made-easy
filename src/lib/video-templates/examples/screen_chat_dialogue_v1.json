@@ -1,0 +1,359 @@
+{
+  "template_id": "screen_chat_dialogue_v1",
+  "version": 1,
+  "name": "«Переписка на экране»: диалог клиента и эксперта",
+  "description": "10–15 с, 9:16. Атмосферный фон (своё видео/аватар, лёгкий медленный наезд), поверх поочерёдно всплывают пузыри переписки: клиент слева (светлый), эксперт справа (синий), каждый с pop-звуком. В конце — плашка с инсайтом и CTA.",
+  "canvas": {
+    "w": 1080,
+    "h": 1920,
+    "fps": 30
+  },
+  "duration": {
+    "mode": "follow_voice",
+    "min_s": 10,
+    "max_s": 15,
+    "target_s": 14
+  },
+  "slots": {
+    "avatar_video": {
+      "type": "video",
+      "required": true,
+      "label": "Атмосферный фон: своё видео, аватар или спокойный план"
+    },
+    "voice": {
+      "type": "audio",
+      "required": false,
+      "label": "Озвучка или голос в видео"
+    },
+    "script_text": {
+      "type": "text",
+      "required": true,
+      "label": "Утверждённый текст ролика",
+      "default_value": "Клиент: Здравствуйте! А можно посмотреть квартиру завтра? Брокер: Можно. Во сколько вам удобно? Клиент: А вы риелтор или собственник? Брокер: Я брокер. Подберу ещё два похожих варианта в этом доме, чтобы сравнить. Клиент: Отлично, давайте в семь. Отвечайте на вопрос клиента и сразу предлагайте следующий шаг. Напишите «план» — пришлю сценарий ответов."
+    },
+    "music": {
+      "type": "audio",
+      "required": false,
+      "label": "Фоновая музыка"
+    },
+    "brand": {
+      "logo": null,
+      "colors": {},
+      "font": null
+    },
+    "extra": {
+      "ttsText": {
+        "type": "text",
+        "required": false,
+        "label": "Текст для озвучки: ударения U+0301 и знаки ? ! . для интонации",
+        "default_value": "Клие́нт: Здра́вствуйте! А мо́жно посмотре́ть кварти́ру за́втра? Бро́кер: Мо́жно. Во ско́лько вам удо́бно? Клие́нт: А вы рие́лтор и́ли со́бственник? Бро́кер: Я бро́кер. Подберу́ ещё два похо́жих вариа́нта в э́том до́ме, что́бы сравни́ть. Клие́нт: Отли́чно, дава́йте в семь. Отвеча́йте на вопро́с клие́нта и сра́зу предлага́йте сле́дующий шаг. Напиши́те «план» — пришлю́ сцена́рий отве́тов."
+      },
+      "captionText": {
+        "type": "text",
+        "required": false,
+        "label": "Чистый текст для титров и выравнивания, без знаков ударения",
+        "default_value": "Клиент: Здравствуйте! А можно посмотреть квартиру завтра? Брокер: Можно. Во сколько вам удобно? Клиент: А вы риелтор или собственник? Брокер: Я брокер. Подберу ещё два похожих варианта в этом доме, чтобы сравнить. Клиент: Отлично, давайте в семь. Отвечайте на вопрос клиента и сразу предлагайте следующий шаг. Напишите «план» — пришлю сценарий ответов."
+      },
+      "msg_1": {
+        "type": "text",
+        "required": true,
+        "label": "Сообщение клиента №1",
+        "default_value": "Здравствуйте! А можно посмотреть квартиру завтра?"
+      },
+      "msg_2": {
+        "type": "text",
+        "required": true,
+        "label": "Сообщение эксперта №2",
+        "default_value": "Можно. Во сколько вам удобно?"
+      },
+      "msg_3": {
+        "type": "text",
+        "required": true,
+        "label": "Сообщение клиента №3",
+        "default_value": "А вы риелтор или собственник?"
+      },
+      "msg_4": {
+        "type": "text",
+        "required": true,
+        "label": "Сообщение эксперта №4",
+        "default_value": "Я брокер. Подберу ещё два похожих варианта в этом доме, чтобы сравнить."
+      },
+      "msg_5": {
+        "type": "text",
+        "required": true,
+        "label": "Сообщение клиента №5",
+        "default_value": "Отлично, давайте в семь."
+      },
+      "insight_text": {
+        "type": "text",
+        "required": true,
+        "label": "Финальный инсайт",
+        "default_value": "Отвечайте на вопрос клиента и сразу предлагайте следующий шаг."
+      },
+      "cta_text": {
+        "type": "text",
+        "required": false,
+        "label": "Призыв к действию",
+        "default_value": "Напишите «план» — пришлю сценарий ответов."
+      }
+    }
+  },
+  "scenes": [
+    {
+      "id": "chat_bg_1",
+      "start": 0,
+      "end": 7,
+      "source": "avatar_video",
+      "camera": {
+        "punch_in": 1
+      },
+      "transition_out": {
+        "type": "hard_cut"
+      }
+    },
+    {
+      "id": "chat_bg_2",
+      "start": 7,
+      "end": 12,
+      "source": "avatar_video",
+      "camera": {
+        "punch_in": 1.06
+      },
+      "transition_out": {
+        "type": "dissolve",
+        "duration_frames": 8
+      }
+    },
+    {
+      "id": "insight_cta",
+      "start": 12,
+      "end": 14,
+      "source": "avatar_video",
+      "camera": {
+        "punch_in": 1.1
+      },
+      "transition_out": {
+        "type": "hard_cut"
+      }
+    }
+  ],
+  "captions": {
+    "style": "clean_bold",
+    "font": {
+      "family": "Inter",
+      "weight": 700,
+      "size_px": 40,
+      "case": "none"
+    },
+    "colors": {
+      "base": "#FFFFFF",
+      "active": "#FFFFFF",
+      "stroke": "#000000",
+      "stroke_px": 3
+    },
+    "position": {
+      "anchor": "lower_third",
+      "y_pct": 86,
+      "avoid_face": false
+    },
+    "safe_zone": {
+      "top_pct": 12,
+      "bottom_pct": 12,
+      "right_pct": 15,
+      "left_pct": 6
+    },
+    "grouping": {
+      "max_words": 6,
+      "max_chars": 40
+    },
+    "animation": {
+      "in": "none",
+      "in_ms": 0,
+      "per_word": false,
+      "highlight": "none"
+    },
+    "timing_source": "whisperx_alignment_of_script"
+  },
+  "overlays": [
+    {
+      "id": "msg-1-client",
+      "type": "lower_third",
+      "text_slot": "msg_1",
+      "text": "Здравствуйте! А можно посмотреть квартиру завтра?",
+      "start": 0.4,
+      "end": 12,
+      "animation": "slide_in_left",
+      "position": {
+        "x_pct": 7,
+        "y_pct": 20
+      },
+      "style": {
+        "bg_color": "#FFFFFFEE",
+        "text_color": "#111111",
+        "font_size_px": 44
+      }
+    },
+    {
+      "id": "msg-2-expert",
+      "type": "badge",
+      "text_slot": "msg_2",
+      "text": "Можно. Во сколько вам удобно?",
+      "start": 2.6,
+      "end": 12,
+      "animation": "slide_in_right",
+      "position": {
+        "x_pct": 30,
+        "y_pct": 29.5
+      },
+      "style": {
+        "bg_color": "#1E90FFEE",
+        "text_color": "#FFFFFF",
+        "font_size_px": 44
+      }
+    },
+    {
+      "id": "msg-3-client",
+      "type": "lower_third",
+      "text_slot": "msg_3",
+      "text": "А вы риелтор или собственник?",
+      "start": 4.8,
+      "end": 12,
+      "animation": "slide_in_left",
+      "position": {
+        "x_pct": 7,
+        "y_pct": 39
+      },
+      "style": {
+        "bg_color": "#FFFFFFEE",
+        "text_color": "#111111",
+        "font_size_px": 44
+      }
+    },
+    {
+      "id": "msg-4-expert",
+      "type": "badge",
+      "text_slot": "msg_4",
+      "text": "Я брокер. Подберу ещё два похожих варианта в этом доме, чтобы сравнить.",
+      "start": 7,
+      "end": 12,
+      "animation": "slide_in_right",
+      "position": {
+        "x_pct": 30,
+        "y_pct": 48.5
+      },
+      "style": {
+        "bg_color": "#1E90FFEE",
+        "text_color": "#FFFFFF",
+        "font_size_px": 44
+      }
+    },
+    {
+      "id": "msg-5-client",
+      "type": "lower_third",
+      "text_slot": "msg_5",
+      "text": "Отлично, давайте в семь.",
+      "start": 10,
+      "end": 12,
+      "animation": "slide_in_left",
+      "position": {
+        "x_pct": 7,
+        "y_pct": 58
+      },
+      "style": {
+        "bg_color": "#FFFFFFEE",
+        "text_color": "#111111",
+        "font_size_px": 44
+      }
+    },
+    {
+      "id": "insight",
+      "type": "title",
+      "text_slot": "insight_text",
+      "text": "Отвечайте на вопрос клиента и сразу предлагайте следующий шаг.",
+      "start": 12,
+      "end": 14,
+      "animation": "slide_up_pop",
+      "position": {
+        "x_pct": 8,
+        "y_pct": 70
+      },
+      "style": {
+        "bg_color": "#111111E0",
+        "text_color": "#FFFFFF",
+        "font_size_px": 54
+      }
+    },
+    {
+      "id": "cta",
+      "type": "badge",
+      "text_slot": "cta_text",
+      "text": "Напишите «план» — пришлю сценарий ответов.",
+      "start": 12.4,
+      "end": 14,
+      "animation": "pop",
+      "position": {
+        "x_pct": 10,
+        "y_pct": 80
+      },
+      "style": {
+        "bg_color": "#FF6B1AF2",
+        "text_color": "#FFFFFF",
+        "font_size_px": 42
+      }
+    }
+  ],
+  "audio": {
+    "music_gain_db": -22,
+    "duck_under_voice": true,
+    "loudness_lufs": -14,
+    "sfx": [
+      {
+        "id": "pop_msg_1",
+        "at_s": 0.4,
+        "gain_db": -16
+      },
+      {
+        "id": "pop_msg_2",
+        "at_s": 2.6,
+        "gain_db": -16
+      },
+      {
+        "id": "pop_msg_3",
+        "at_s": 4.8,
+        "gain_db": -16
+      },
+      {
+        "id": "pop_msg_4",
+        "at_s": 7,
+        "gain_db": -16
+      },
+      {
+        "id": "pop_msg_5",
+        "at_s": 10,
+        "gain_db": -16
+      },
+      {
+        "id": "pop_insight",
+        "at_s": 12,
+        "gain_db": -14
+      }
+    ]
+  },
+  "uniquification": {
+    "enabled": true,
+    "crf_range": [
+      18,
+      21
+    ],
+    "brightness_jitter": 0.012,
+    "contrast_jitter": 0.02,
+    "saturation_jitter": 0.025,
+    "noise_strength": 2,
+    "audio_tempo_jitter": 0.004,
+    "strip_metadata": true
+  },
+  "qa": {
+    "no_caption_on_face": true,
+    "music_not_shorter_than_video": true
+  }
+}
