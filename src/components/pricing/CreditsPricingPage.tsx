@@ -66,6 +66,67 @@ export function CreditsPricingPage({ data }: { data: PublicCreditsPricingPayload
 
   return (
     <Site>
+      <style>{`
+        /* Блок «Прайс моделей в кредитах» - обычный заголовок страницы, не липкая шапка сайта (.xr-site header). */
+        .xr-site header.credits-pricing-hero {
+          position: static;
+          top: auto;
+          z-index: auto;
+          background: transparent;
+          border-bottom: 0;
+        }
+        /* Телефон: таблица моделей в две колонки - модель и стоимость сверху, формат и единица под ними. */
+        @media (max-width: 640px) {
+          .credits-pricing-table-wrap {
+            overflow-x: visible;
+          }
+          .credits-pricing-table,
+          .credits-pricing-table tbody {
+            display: block;
+            width: 100%;
+          }
+          .credits-pricing-table thead {
+            display: none;
+          }
+          .credits-pricing-table tbody tr {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            column-gap: 12px;
+            row-gap: 8px;
+            align-items: start;
+            padding: 14px 16px;
+          }
+          .credits-pricing-table tbody td {
+            display: block;
+            min-width: 0;
+            padding: 0 !important;
+            overflow-wrap: anywhere;
+          }
+          .credits-pricing-table tbody td:nth-child(1) {
+            grid-column: 1;
+            grid-row: 1;
+          }
+          .credits-pricing-table tbody td:nth-child(4) {
+            grid-column: 2;
+            grid-row: 1;
+            text-align: right;
+            white-space: nowrap;
+          }
+          .credits-pricing-table tbody td:nth-child(2) {
+            grid-column: 1;
+            grid-row: 2;
+          }
+          .credits-pricing-table tbody td:nth-child(3) {
+            grid-column: 2;
+            grid-row: 2;
+            justify-self: end;
+            align-self: center;
+            padding-left: 0 !important;
+            font-size: 12px;
+            text-align: right;
+          }
+        }
+      `}</style>
       <main className="wrap reading" style={{ maxWidth: 1020 }}>
         <div
           className="reading-crumbs"
@@ -87,7 +148,7 @@ export function CreditsPricingPage({ data }: { data: PublicCreditsPricingPayload
           </Link>
         </div>
 
-        <header style={{ marginBottom: 32 }}>
+        <header className="credits-pricing-hero" style={{ marginBottom: 32 }}>
           <div
             style={{
               display: "inline-flex",
@@ -186,8 +247,12 @@ export function CreditsPricingPage({ data }: { data: PublicCreditsPricingPayload
                 </p>
               </div>
 
-              <div style={{ width: "100%", overflowX: "auto" }}>
+              <div
+                className="credits-pricing-table-wrap"
+                style={{ width: "100%", overflowX: "auto" }}
+              >
                 <table
+                  className="credits-pricing-table"
                   style={{
                     width: "100%",
                     borderCollapse: "collapse",
