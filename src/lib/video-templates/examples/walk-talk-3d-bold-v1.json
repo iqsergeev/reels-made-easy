@@ -1,0 +1,353 @@
+{
+  "schemaVersion": "1.0.0",
+  "templateId": "walk_talk_3d_bold_v1",
+  "name": "Walk & Talk 3D Bold",
+  "description": "Динамичный вертикальный шаблон для экспертных Reels/Shorts/TikTok в стиле референса Кости: walk-and-talk ритм с цифровыми наездами, ч/б флэшем на хуке, whip/zoom-blur переходами, кинетическими lowercase-субтитрами с гигантскими 3D-акцентами и светящимися неоновыми иконками в кадре.",
+  "category": "expert_walk_talk",
+  "referenceSource": {
+    "file": "reference_525.mp4",
+    "durationSec": 32.07,
+    "resolution": "720x1280",
+    "fps": 29.97,
+    "loudnessLufs": -14.2,
+    "shotsCount": 7,
+    "transitionsCount": 6,
+    "avgShotDurationSec": 4.58
+  },
+  "engineStack": {
+    "overlayRenderer": "hyperframes",
+    "wordAlignment": "whisperx",
+    "sceneDetection": "pyscenedetect",
+    "compositorAndEncoder": "ffmpeg"
+  },
+  "canvas": {
+    "aspectRatio": "9:16",
+    "masterResolution": {
+      "width": 1080,
+      "height": 1920
+    },
+    "previewResolution": {
+      "width": 720,
+      "height": 1280
+    },
+    "fps": 30,
+    "pixelFormat": "yuv420p",
+    "colorSpace": "bt709",
+    "safeZonesPercent": {
+      "top": 12,
+      "bottom": 20,
+      "left": 6,
+      "right": 14
+    }
+  },
+  "palette": {
+    "regularText": {
+      "fill": "#FFFFFF",
+      "shadowColor": "rgba(0, 0, 0, 0.72)",
+      "shadowBlurPx": 12,
+      "shadowOffsetPx": [
+        0,
+        4
+      ]
+    },
+    "accents": {
+      "electricBlue": {
+        "fill": "#1E90FF",
+        "extrusion3d": "#0A3D91",
+        "outline": "#062356",
+        "glow": "rgba(30, 144, 255, 0.55)"
+      },
+      "vividOrange": {
+        "fill": "#FF6B1A",
+        "extrusion3d": "#9A3400",
+        "outline": "#541B00",
+        "glow": "rgba(255, 107, 26, 0.55)"
+      },
+      "neonGreen": {
+        "fill": "#22C55E",
+        "extrusion3d": "#14532D",
+        "outline": "#092B17",
+        "glow": "rgba(34, 197, 94, 0.50)"
+      }
+    }
+  },
+  "typography": {
+    "fontFamily": "Montserrat",
+    "fallbackFonts": [
+      "Inter",
+      "Rubik",
+      "Fira Sans"
+    ],
+    "fontWeight": 900,
+    "textTransform": "lowercase",
+    "alignment": "center",
+    "anchorYPercent": 56,
+    "maxWordsPerBeat": 2,
+    "backgroundBox": "none",
+    "regularWord": {
+      "fontSizePercentOfWidth": 8.6,
+      "letterSpacingEm": -0.02,
+      "strokeWidthPx": 2,
+      "strokeColor": "rgba(0, 0, 0, 0.35)",
+      "popIn": {
+        "durationMs": 110,
+        "scaleKeyframes": [
+          0.84,
+          1.05,
+          1
+        ],
+        "easing": "cubic-bezier(0.22, 1.25, 0.36, 1)"
+      }
+    },
+    "accent3dWord": {
+      "fontSizePercentOfWidth": 13.8,
+      "maxWidthPercent": 88,
+      "letterSpacingEm": -0.03,
+      "extrusionDepthPx": 10,
+      "extrusionAngleDeg": 135,
+      "outlineWidthPx": 3,
+      "popIn": {
+        "durationMs": 140,
+        "scaleKeyframes": [
+          0.7,
+          1.09,
+          1
+        ],
+        "easing": "cubic-bezier(0.18, 1.35, 0.32, 1)"
+      },
+      "pairedContextLine": {
+        "enabled": true,
+        "description": "Regular white word stacked directly above giant 3D colored keyword (e.g. 'пора' + 'МЕНЯТЬ')",
+        "lineGapPx": 6
+      },
+      "colorCycle": [
+        "electricBlue",
+        "vividOrange",
+        "neonGreen"
+      ]
+    }
+  },
+  "cameraAndRhythm": {
+    "targetShotDurationSec": {
+      "min": 3.6,
+      "ideal": 4.6,
+      "max": 6
+    },
+    "digitalPushIn": {
+      "enabled": true,
+      "scaleStart": 1,
+      "scaleEnd": 1.07,
+      "curve": "linear"
+    },
+    "punchInOnLongTakes": {
+      "enabled": true,
+      "intervalSec": 4.5,
+      "alignToPhraseEnd": true,
+      "zoomLevels": [
+        1,
+        1.09,
+        1.03,
+        1.11
+      ]
+    },
+    "hookBwFlash": {
+      "enabled": true,
+      "trigger": "hook_second_phrase",
+      "typicalWindowSec": [
+        1.8,
+        3.6
+      ],
+      "saturation": 0,
+      "contrastBoost": 1.22,
+      "vignetteStrength": 0.25,
+      "accentStrokeColor": "#FF6B1A"
+    },
+    "transitions": {
+      "whipZoomBlur": {
+        "durationSec": 0.26,
+        "peakZoom": 1.18,
+        "directionalBlurPx": 28,
+        "blurAngleDeg": 15,
+        "sfx": "whoosh"
+      },
+      "hardCut": {
+        "alignToPhraseEnd": true
+      }
+    }
+  },
+  "floatingIcons": {
+    "style": "neon_glow_vector",
+    "placementRules": {
+      "avoidFaceZoneYPercent": [
+        18,
+        42
+      ],
+      "avoidSubtitleBandYPercent": [
+        48,
+        66
+      ],
+      "sideAnchorsXPercent": {
+        "left": 19,
+        "right": 81
+      },
+      "floatAmplitudePx": 7,
+      "floatPeriodSec": 1.8,
+      "glowRadiusPx": 18,
+      "popInDurationMs": 160,
+      "popOutDurationMs": 140
+    },
+    "presets": [
+      {
+        "id": "house_roof",
+        "triggers": [
+          "недвижимость",
+          "недвижимости",
+          "квартир",
+          "дом",
+          "real estate"
+        ],
+        "color": "#FF6B1A",
+        "defaultSide": "right"
+      },
+      {
+        "id": "instagram_social",
+        "triggers": [
+          "соцсети",
+          "инстаграм",
+          "instagram",
+          "аккаунт",
+          "social media"
+        ],
+        "color": "#E1306C",
+        "defaultSide": "left"
+      },
+      {
+        "id": "clapperboard_video",
+        "triggers": [
+          "видео",
+          "ролик",
+          "reels",
+          "монтаж",
+          "video"
+        ],
+        "color": "#1E90FF",
+        "defaultSide": "left"
+      },
+      {
+        "id": "spark_ai",
+        "triggers": [
+          "ии",
+          "ai",
+          "нейросеть",
+          "автоматизация"
+        ],
+        "color": "#22C55E",
+        "defaultSide": "right"
+      },
+      {
+        "id": "chat_cta",
+        "triggers": [
+          "оки",
+          "комментариях",
+          "директ",
+          "dm",
+          "ссылку"
+        ],
+        "color": "#FF6B1A",
+        "defaultSide": "right"
+      }
+    ]
+  },
+  "audio": {
+    "speechNormalization": {
+      "standard": "EBU_R128",
+      "targetIntegratedLufs": -14,
+      "truePeakDbtp": -1,
+      "loudnessRangeLu": 4
+    },
+    "pauseCompression": {
+      "enabled": false,
+      "note": "Enable only when cutting video + audio jointly on jump-cuts; keep disabled for continuous avatar takes to preserve lip-sync",
+      "maxPauseSec": 0.65
+    },
+    "sfx": {
+      "whoosh": {
+        "trigger": "whipZoomBlur",
+        "gainRelSpeechDb": -18,
+        "durationMs": 280
+      },
+      "pop": {
+        "trigger": "accent3dWord_or_icon",
+        "gainRelSpeechDb": -21,
+        "durationMs": 75,
+        "minIntervalMs": 450
+      }
+    },
+    "backgroundMusic": {
+      "enabled": false,
+      "optionalTrackGenre": "minimal_upbeat_house_groove",
+      "gainRelSpeechDb": -24,
+      "sidechainDuckDb": -4
+    }
+  },
+  "uniquification": {
+    "mandatory": true,
+    "stripAllMetadata": true,
+    "ffmpegFlags": [
+      "-map_metadata",
+      "-1",
+      "-map_chapters",
+      "-1",
+      "-fflags",
+      "+bitexact",
+      "-flags:v",
+      "+bitexact",
+      "-flags:a",
+      "+bitexact",
+      "-movflags",
+      "+faststart"
+    ],
+    "visualMicroPerturbation": {
+      "brightnessJitterRange": [
+        -0.004,
+        0.004
+      ],
+      "contrastJitterRange": [
+        0.995,
+        1.005
+      ],
+      "saturationJitterRange": [
+        0.994,
+        1.006
+      ],
+      "subpixelScaleJitterRange": [
+        1.001,
+        1.004
+      ],
+      "lumaDitherNoiseAmplitude": 1
+    },
+    "audioMicroPerturbation": {
+      "gainJitterDbRange": [
+        -0.15,
+        0.15
+      ],
+      "reencodeCodec": "aac",
+      "sampleRateHz": 48000,
+      "bitrateKbps": 160
+    }
+  },
+  "clientInputsSchema": {
+    "required": [
+      "sourceVideoUrl",
+      "approvedScriptText"
+    ],
+    "optional": [
+      "voiceAudioUrl",
+      "language",
+      "accentKeywordsOverride",
+      "ctaKeyword",
+      "enableBackgroundBeat",
+      "outputResolution"
+    ]
+  }
+}

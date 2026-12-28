@@ -18,6 +18,8 @@ import { readFontMetrics } from "./font-metrics.mjs";
 import { formatFailure, renderEachSkippingBroken } from "./failure.mjs";
 import { analyzeReachSource, pickBackingAsset, renderReachReel, runFfprobe, segmentFromClaim } from "./reach-pipeline.mjs";
 import { CutError, checkInfo, clipCount, clipRenderArgs, downloadSource, fetchInfo, heatmapPerSecond, loudnessPerSecond, pickHighlights, scoreSeconds, speechPerSecond, transcriptFor } from "./video-cuts.mjs";
+import { renderVideoTemplate } from "./template-render.mjs";
+import { analyzeReferenceToSkeleton } from "./template-analyze.mjs";
 
 const execute = promisify(execFile);
 const pollMs = Number(process.env.POLL_INTERVAL_MS ?? 2000);
@@ -547,6 +549,92 @@ async function processCutJob(claimed) {
   }
 }
 
+async function claimTemplateJob() {
+  try {
+    const data = await api("/template-claim");
+    if (!data.job) return null;
+    return data;
+  } catch (error) {
+    const text = error instanceof Error ? error.message : String(error);
+    // Сайт ещё без очереди 1-клик шаблонов.
+    if (/failed with 404/.test(text)) return null;
+    throw error;
+  }
+}
+
+/** 1-клик видео-шаблон: скачивание слотов -> HyperFrames + FFmpeg + уникализация -> загрузка -> /template-complete. */
+async function processTemplateJob(claimed) {
+  const job = claimed.job;
+  const folder = await mkdtemp(join(tmpdir(), "reels-template-"));
+  try {
+    if (job.mode === "analyze_reference") {
+      const refPath = join(folder, "reference.mp4");
+      await downloadToFile(job.reference_url, refPath);
+      const analysis = await analyzeReferenceToSkeleton(refPath, {
+        workDir: join(folder, "analysis"),
+        templateId: job.template_id ?? "reference-draft-01",
+      });
+      if (job.contact_sheet_upload_url && analysis.contactSheetPath) {
+        await uploadFile(job.contact_sheet_upload_url, analysis.contactSheetPath, "image/jpeg");
+      }
+      await api("/template-complete", {
+        job_id: job.id,
+        mode: "analyze_reference",
+        template: analysis.template,
+        probe: analysis.probe,
+        scene_detector: analysis.sceneDetector,
+      });
+      return;
+    }
+
+    const avatarPath = join(folder, "avatar.mp4");
+    await downloadToFile(job.avatar_url, avatarPath);
+    let voicePath = null;
+    if (job.voice_url) {
+      voicePath = join(folder, "voice.audio");
+      await downloadToFile(job.voice_url, voicePath);
+    }
+    let musicPath = null;
+    if (job.music_url) {
+      musicPath = join(folder, "music.audio");
+      await downloadToFile(job.music_url, musicPath);
+    }
+    const outputPath = join(folder, "output.mp4");
+    const result = await renderVideoTemplate({
+      template: job.template,
+      inputs: {
+        avatarVideoPath: avatarPath,
+        voicePath,
+        musicPath,
+        scriptText: job.script_text ?? "",
+        language: job.language ?? "ru",
+        slotValues: job.slot_values ?? {},
+      },
+      outputPath,
+      workDir: join(folder, "render"),
+      workers: renderConcurrency,
+    });
+    await uploadFile(job.upload_url, outputPath, "video/mp4");
+    await api("/template-complete", {
+      job_id: job.id,
+      object_path: job.object_path,
+      duration_sec: result.durationSec,
+      alignment: result.alignment,
+      qa: result.qa,
+    });
+    console.log(`Template job ${job.id}: rendered in ${Math.round(result.totalMs / 1000)} s.`);
+  } catch (error) {
+    console.error(`Template job ${job.id} failed`, formatFailure(error));
+    try {
+      await api("/template-fail", { job_id: job.id, error: formatFailure(error) });
+    } catch (failError) {
+      console.error("Could not report template failure", failError instanceof Error ? failError.message.slice(0, 200) : "");
+    }
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+}
+
 async function tick() {
   if (working) return;
   working = true;
@@ -561,7 +649,12 @@ async function tick() {
     const claimed = await claimNextBatch();
     if (!claimed) {
       const cut = await claimCutJob();
-      if (cut) await processCutJob(cut);
+      if (cut) {
+        await processCutJob(cut);
+        return;
+      }
+      const tpl = await claimTemplateJob();
+      if (tpl) await processTemplateJob(tpl);
       else await maybeCollectScenarioSamples();
       return;
     }

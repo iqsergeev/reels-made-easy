@@ -61,6 +61,7 @@ import { Route as ApiTelegramSupportWebhookRouteImport } from './routes/api/tele
 import { Route as ApiTrendsAccountsRouteImport } from './routes/api/trends/accounts'
 import { Route as ApiTrendsFeedRouteImport } from './routes/api/trends/feed'
 import { Route as ApiTrendsTemplatesRouteImport } from './routes/api/trends/templates'
+import { Route as ApiVideoTemplatesIndexRouteImport } from './routes/api/video-templates/index'
 import { Route as EnGuidesIndexRouteImport } from './routes/en.guides.index'
 import { Route as EnGuidesSlugRouteImport } from './routes/en.guides.$slug'
 import { Route as ApiPublicWorkerAutopilotRefillRouteImport } from './routes/api/public/worker/autopilot-refill'
@@ -343,6 +344,11 @@ const ApiTrendsTemplatesRoute = ApiTrendsTemplatesRouteImport.update({
   path: '/api/trends/templates',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiVideoTemplatesIndexRoute = ApiVideoTemplatesIndexRouteImport.update({
+  id: '/api/video-templates/',
+  path: '/api/video-templates/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EnGuidesIndexRoute = EnGuidesIndexRouteImport.update({
   id: '/en/guides/',
   path: '/en/guides/',
@@ -507,6 +513,7 @@ export interface FileRoutesByFullPath {
   '/api/trends/feed': typeof ApiTrendsFeedRoute
   '/api/trends/templates': typeof ApiTrendsTemplatesRoute
   '/en/guides/$slug': typeof EnGuidesSlugRoute
+  '/api/video-templates/': typeof ApiVideoTemplatesIndexRoute
   '/en/guides/': typeof EnGuidesIndexRoute
   '/api/public/worker/autopilot-refill': typeof ApiPublicWorkerAutopilotRefillRoute
   '/api/public/worker/claim': typeof ApiPublicWorkerClaimRoute
@@ -580,6 +587,7 @@ export interface FileRoutesByTo {
   '/api/trends/feed': typeof ApiTrendsFeedRoute
   '/api/trends/templates': typeof ApiTrendsTemplatesRoute
   '/en/guides/$slug': typeof EnGuidesSlugRoute
+  '/api/video-templates': typeof ApiVideoTemplatesIndexRoute
   '/en/guides': typeof EnGuidesIndexRoute
   '/api/public/worker/autopilot-refill': typeof ApiPublicWorkerAutopilotRefillRoute
   '/api/public/worker/claim': typeof ApiPublicWorkerClaimRoute
@@ -655,6 +663,7 @@ export interface FileRoutesById {
   '/api/trends/feed': typeof ApiTrendsFeedRoute
   '/api/trends/templates': typeof ApiTrendsTemplatesRoute
   '/en/guides/$slug': typeof EnGuidesSlugRoute
+  '/api/video-templates/': typeof ApiVideoTemplatesIndexRoute
   '/en/guides/': typeof EnGuidesIndexRoute
   '/api/public/worker/autopilot-refill': typeof ApiPublicWorkerAutopilotRefillRoute
   '/api/public/worker/claim': typeof ApiPublicWorkerClaimRoute
@@ -730,6 +739,7 @@ export interface FileRouteTypes {
     | '/api/trends/feed'
     | '/api/trends/templates'
     | '/en/guides/$slug'
+    | '/api/video-templates/'
     | '/en/guides/'
     | '/api/public/worker/autopilot-refill'
     | '/api/public/worker/claim'
@@ -803,6 +813,7 @@ export interface FileRouteTypes {
     | '/api/trends/feed'
     | '/api/trends/templates'
     | '/en/guides/$slug'
+    | '/api/video-templates'
     | '/en/guides'
     | '/api/public/worker/autopilot-refill'
     | '/api/public/worker/claim'
@@ -877,6 +888,7 @@ export interface FileRouteTypes {
     | '/api/trends/feed'
     | '/api/trends/templates'
     | '/en/guides/$slug'
+    | '/api/video-templates/'
     | '/en/guides/'
     | '/api/public/worker/autopilot-refill'
     | '/api/public/worker/claim'
@@ -949,6 +961,7 @@ export interface RootRouteChildren {
   ApiTrendsFeedRoute: typeof ApiTrendsFeedRoute
   ApiTrendsTemplatesRoute: typeof ApiTrendsTemplatesRoute
   EnGuidesSlugRoute: typeof EnGuidesSlugRoute
+  ApiVideoTemplatesIndexRoute: typeof ApiVideoTemplatesIndexRoute
   EnGuidesIndexRoute: typeof EnGuidesIndexRoute
   ApiPublicWorkerAutopilotRefillRoute: typeof ApiPublicWorkerAutopilotRefillRoute
   ApiPublicWorkerClaimRoute: typeof ApiPublicWorkerClaimRoute
@@ -1334,6 +1347,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTrendsTemplatesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/video-templates/': {
+      id: '/api/video-templates/'
+      path: '/api/video-templates'
+      fullPath: '/api/video-templates/'
+      preLoaderRoute: typeof ApiVideoTemplatesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/en/guides/': {
       id: '/en/guides/'
       path: '/en/guides'
@@ -1565,6 +1585,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTrendsFeedRoute: ApiTrendsFeedRoute,
   ApiTrendsTemplatesRoute: ApiTrendsTemplatesRoute,
   EnGuidesSlugRoute: EnGuidesSlugRoute,
+  ApiVideoTemplatesIndexRoute: ApiVideoTemplatesIndexRoute,
   EnGuidesIndexRoute: EnGuidesIndexRoute,
   ApiPublicWorkerAutopilotRefillRoute: ApiPublicWorkerAutopilotRefillRoute,
   ApiPublicWorkerClaimRoute: ApiPublicWorkerClaimRoute,
