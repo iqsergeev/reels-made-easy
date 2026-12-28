@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.695",
+    date: "2026-12-28",
+    bullets: {
+      ru: [
+        "На странице прайса в кредитах заголовок «Прайс моделей в кредитах» больше не закреплен сверху и прокручивается вместе со страницей",
+        "На телефоне таблица стоимости моделей помещается по ширине экрана, и стоимость в кредитах видна полностью",
+      ],
+      en: [
+        "On the credit pricing page, the «Model pricing in credits» heading is no longer pinned to the top and scrolls with the page",
+        "On phones, the model pricing table fits the screen width and the credit cost is fully visible",
+      ],
+    },
+  },
+  {
     version: "1.694",
     date: "2026-12-28",
     bullets: {

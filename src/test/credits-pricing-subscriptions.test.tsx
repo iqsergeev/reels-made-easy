@@ -132,7 +132,7 @@ describe("/credits-pricing: подписки 0 / 1 690 / 4 990", () => {
   it("в истории обновлений есть версия 1.694", () => {
     const entry = CHANGELOG.find((e) => e.version === "1.694");
     expect(entry).toBeDefined();
-    expect(CHANGELOG[0]!.version).toBe("1.694");
+    expect(CHANGELOG.some((e) => e.version === "1.694")).toBe(true);
     const all = [...entry!.bullets.ru, ...entry!.bullets.en].join(" ");
     expect(all).not.toMatch(/тариф/i);
   });
