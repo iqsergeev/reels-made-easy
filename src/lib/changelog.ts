@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.689",
+    date: "2026-12-28",
+    bullets: {
+      ru: [
+        "Меню выбора нейросети в «Чате» больше не уходит за край экрана: оно открывается туда, где больше места, и прокручивается до последнего пункта",
+      ],
+      en: [
+        "The neural network picker in Chat no longer goes past the screen edge: it opens toward the side with more room and scrolls down to the last option",
+      ],
+    },
+  },
+  {
     version: "1.688",
     date: "2026-12-28",
     bullets: {
