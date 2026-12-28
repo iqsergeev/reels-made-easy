@@ -61,7 +61,8 @@ import { OkiCopyButton } from "./OkiCopyButton";
 import { okiTextSmallTalk } from "@/lib/oki-text-small-talk";
 import type { ChatSectionId } from "@/lib/cabinet-chat-links";
 import { ChatSectionText } from "./ChatSectionText";
-import { ChatModelPicker, readChatAnswerMode } from "./ChatModelPicker";
+import { ChatModelPicker, readChatAnswerMode, useChatAnswerMode } from "./ChatModelPicker";
+import { shouldRunChatModelChoice } from "@/lib/chat-model-choice";
 import { ChatHelpCard } from "./ChatHelpCard";
 import { ChatAttachMenu, type ChatAttachmentItem } from "./ChatAttachMenu";
 import {
@@ -877,6 +878,9 @@ export function AssistantChat({
     feedTop: number;
   } | null>(null);
   const okiTier = resolveOkiSubscriptionTier({ plan, admin, legacyProductionAccess });
+  // «Консилиум» входит в платную подписку от 1 690 ₽ (и доступен владельцу).
+  const consiliumAllowed = plan === "active" || admin;
+  const chatAnswerMode = useChatAnswerMode(consiliumAllowed);
   const openSubscription = () => (onPickSubscription ? onPickSubscription() : onOpenSection?.("subscription"));
   const openLockedSubscriptionInChat = (
     featureTitle: string,
@@ -1820,7 +1824,7 @@ export function AssistantChat({
             overlayState: resolveActiveOverlayState(),
           },
           turn: { id, at, section: "chat", keep: true },
-          model: readChatAnswerMode(),
+          model: readChatAnswerMode(consiliumAllowed),
           voice,
           autoPlayToken: id,
         });
@@ -2476,7 +2480,12 @@ export function AssistantChat({
         buttonClassName="chat-round-btn !size-9"
         testId={start ? "assistant-start-plus" : "assistant-plus"}
       />
-      <ChatModelPicker compact={!start} onOpenMcp={onOpenSection ? () => onOpenSection("mcp") : undefined} />
+      <ChatModelPicker
+        compact={!start}
+        consiliumAllowed={consiliumAllowed}
+        onOpenMcp={onOpenSection ? () => onOpenSection("mcp") : undefined}
+        onOpenSubscription={openSubscription}
+      />
       {start && <div className="min-w-0 flex-1" aria-hidden="true" />}
       {!start && (
         <div className="relative min-w-0 flex-1 self-center">
@@ -3639,7 +3648,19 @@ export function AssistantChat({
                       </div>
                     </BotBubble>
                   ) : (
-                    waitingTurnId === turn.id && <ChatWorking label={A.working} />
+                    waitingTurnId === turn.id && (
+                      <ChatWorking
+                        label={
+                          chatAnswerMode !== "own" &&
+                          shouldRunChatModelChoice(turn.user, chatAnswerMode) &&
+                          (chatAnswerMode !== "consilium" || consiliumAllowed)
+                            ? chatAnswerMode === "consilium"
+                              ? A.workingConsilium
+                              : A.workingModel
+                            : A.working
+                        }
+                      />
+                    )
                   )
                 ) : (
                   <>

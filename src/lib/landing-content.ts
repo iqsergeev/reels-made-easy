@@ -215,7 +215,7 @@ const ru = {
     ],
     [
       "Сколько это стоит?",
-      "Первые ролики бесплатно: регистрируешься и забираешь три готовых ролика. В подписку «Базовый» за 1 690 ₽ в месяц входят подложки и Яппинг. Продажи пока не открыты. Своя подписка на ИИ не нужна - хуки пишутся на нашей стороне.",
+      "Первые ролики бесплатно: регистрируешься и забираешь три готовых ролика. В подписку «Базовый» за 1 690 ₽ в месяц входят подложки, Яппинг и Консилиум 4 флагманских нейросетей в чате OKI. Продажи пока не открыты. Своя подписка на ИИ не нужна - хуки пишутся на нашей стороне.",
     ],
     [
       "Нужно что-то устанавливать?",
@@ -238,7 +238,7 @@ const ru = {
   price: "1 690 ₽",
   discountEnds: "Скидка сгорит через",
   freePrice: "Бесплатно",
-  freeAfter: "в «Базовом» за 1 690 ₽ в месяц будут подложки и Яппинг. Оплата пока не открыта",
+  freeAfter: "в «Базовом» за 1 690 ₽ в месяц будут подложки, Яппинг и Консилиум 4 флагманских нейросетей в чате OKI. Оплата пока не открыта",
   freeFormTitle: "Готов попробовать?",
   freeCta: "Собрать первые ролики",
   freeConsent: [
@@ -587,7 +587,7 @@ const en: Content = {
     ],
     [
       "What does it cost?",
-      "The first reels are free: sign up and take three finished reels. Basic will include backing videos and Yapping. The price will be available at launch. Sales are not open yet. You don't need your own AI subscription - the hooks are written on our side.",
+      "The first reels are free: sign up and take three finished reels. Basic will include backing videos, Yapping and Consilium of 4 flagship neural networks in the OKI chat. The price will be available at launch. Sales are not open yet. You don't need your own AI subscription - the hooks are written on our side.",
     ],
     [
       "Do I need to install anything?",
@@ -608,7 +608,7 @@ const en: Content = {
   oldPrice: "$43.80",
   price: "Price available at launch",
   freePrice: "Free",
-  freeAfter: "Basic will include backing videos and Yapping. The price will be available at launch",
+  freeAfter: "Basic will include backing videos, Yapping and Consilium of 4 flagship neural networks in the OKI chat. The price will be available at launch",
   freeFormTitle: "Ready to try?",
   freeCta: "Make my first reels",
   freeConsent: ["By signing up you agree to the ", "offer", " and the ", "privacy policy", "."],

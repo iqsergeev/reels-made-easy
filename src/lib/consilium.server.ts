@@ -6,6 +6,7 @@
  * Ключи только из переменных окружения сервера, в логи и ответы не попадают.
  */
 import { recordAiUsage } from "./ai-usage.server";
+import { okiProfileTopicsRule } from "./chat-model-choice";
 
 export const CONSILIUM_MODEL_FLAG = "consilium";
 export const OWN_MODEL_FLAG = "own";
@@ -212,6 +213,8 @@ export type ConsiliumInput = {
   draft: string;
   history?: readonly { role: string; text: string }[] | undefined;
   lang: "ru" | "en";
+  /** Память и профиль человека (портрет, ниша, подключённый аккаунт, «База знаний о тебе»). */
+  memoryContext?: string | null | undefined;
 };
 
 export type ConsiliumUsage = { model: string; promptTokens: number; completionTokens: number; ok: boolean };
@@ -221,6 +224,15 @@ export type ConsiliumOutcome =
   | { applied: false; reason: string };
 
 const NEXT_MARK = /\[\[oki-next:[^\]]*\]\]/g;
+
+/** Блок памяти для входа участников: пусто, если памяти нет. */
+function memoryBlock(p: ConsiliumInput): string {
+  const m = (p.memoryContext ?? "").trim();
+  return m ? "Память и профиль клиента (ниша, продукт, аккаунт, база знаний о нём):\n" + m.slice(0, 3000) : "";
+}
+
+const DRAFT_FLEX_RULE =
+  "Черновик - только отправная точка: если он сухой, шаблонный или отвечает встречным вопросом (например, «Про что пишем?»), свободно перепиши и усиль ответ. Если черновик уже хороший сценарий или список - сохрани этот тип ответа.";
 
 function historyText(history: ConsiliumInput["history"]): string {
   return (history ?? [])
@@ -236,6 +248,7 @@ export async function runConsilium(p: ConsiliumInput): Promise<ConsiliumOutcome>
   const langLine = p.lang === "en" ? "Answer in English." : "Отвечай по-русски, на «ты», только короткий дефис «-».";
   const hist = historyText(p.history);
   const base = [
+    memoryBlock(p),
     hist ? "Предыдущий диалог:\n" + hist : "",
     "Задача клиента:\n" + p.question.slice(0, 4000),
     "Черновик ответа помощника OKI:\n" + p.draft.replace(NEXT_MARK, "").slice(0, 6000),
@@ -252,6 +265,7 @@ export async function runConsilium(p: ConsiliumInput): Promise<ConsiliumOutcome>
           e.role === "Сценарист" ? "Оцени текст, живость речи, хук и драматургию; предложи более сильные формулировки." : "",
           e.role === "Маркетолог" ? "Оцени удержание внимания, пользу для продвижения и призыв к действию." : "",
           "Посмотри на задачу и черновик. Коротко (до 120 слов) напиши: что в черновике сильно, что слабо или неточно, и какие конкретные правки или дополнения сделать. Без общих слов.",
+          okiProfileTopicsRule(p.lang),
           langLine,
         ].filter(Boolean).join(" "),
         base,
@@ -277,7 +291,9 @@ export async function runConsilium(p: ConsiliumInput): Promise<ConsiliumOutcome>
     [
       "Ты главный редактор консилиума xReels. У тебя черновик ответа помощника OKI и независимые мнения участников.",
       "Собери один итоговый ответ клиенту: возьми лучшее из черновика и мнений, исправь слабые места, убери повторы и воду.",
-      "Сохрани формат и тип ответа черновика (сценарий остаётся сценарием, список - списком), не упоминай консилиум, участников, модели и черновик.",
+      DRAFT_FLEX_RULE,
+      "Не упоминай консилиум, участников, модели и черновик.",
+      okiProfileTopicsRule(p.lang),
       "Не отправляй клиента в другие разделы кабинета. Верни только текст итогового ответа, без служебных пометок.",
       langLine,
     ].join(" "),
@@ -320,6 +336,7 @@ export async function runSingleModel(modelId: string, p: ConsiliumInput): Promis
   const hist = historyText(p.history);
   const marks = [...p.draft.matchAll(NEXT_MARK)].map((m) => m[0]);
   const input = [
+    memoryBlock(p),
     hist ? "Предыдущий диалог:\n" + hist : "",
     "Задача клиента:\n" + p.question.slice(0, 4000),
     "Черновик ответа помощника OKI (в нём учтены правила кабинета и контекст клиента):\n" + p.draft.replace(NEXT_MARK, "").slice(0, 6000),
@@ -328,7 +345,9 @@ export async function runSingleModel(modelId: string, p: ConsiliumInput): Promis
     e,
     [
       "Ты помощник OKI на платформе коротких видео xReels. Ответь клиенту на его задачу.",
-      "Опирайся на черновик: сохрани его формат и тип ответа (сценарий остаётся сценарием, список - списком), правила и факты, но сделай ответ сильнее и точнее.",
+      "Опирайся на правила и факты черновика и сделай ответ сильнее и точнее.",
+      DRAFT_FLEX_RULE,
+      okiProfileTopicsRule(p.lang),
       "Не упоминай черновик и не отправляй клиента в другие разделы кабинета. Верни только текст ответа.",
       langLine,
     ].join(" "),

@@ -554,7 +554,7 @@ export const en: CabinetDict = {
       active: "Subscription active",
       currentPlanBadge: "Your subscription",
       activeSummaryFull: (credits: number) => `Autopilot · ${credits.toLocaleString("en-US")} credits/mo · all AI tools`,
-      activeSummaryBackings: "Backing videos · Yapping teleprompter · account analysis & OKI",
+      activeSummaryBackings: "Backing videos · Yapping teleprompter · account analysis & OKI · Consilium of 4 flagship neural networks in the OKI chat",
       existingBilling: "Your current subscription keeps its terms. You can turn off auto-renewal right here - access stays active until the end of the paid period.",
       autoRenewNotice: "The subscription renews automatically once a month - you can turn off auto-renewal anytime right here in Subscription.",
       autoRenewCheckbox: "Auto-renew every month",
@@ -577,6 +577,7 @@ export const en: CabinetDict = {
         "Reels from your own footage with a backing - ship clean videos with subtitles fast",
         "Yapping with a teleprompter - write a script, read it straight to camera and save the finished video in My Content",
         "OKI smart assistant - ideas, video structure and copy edits in one chat",
+        "Consilium of 4 flagship neural networks in the OKI chat",
       ],
       full: "Full access",
       fullTagline: "Maximum AI: videos, carousels, visuals and voiceover, done for you",
@@ -720,8 +721,9 @@ export const en: CabinetDict = {
       consilium: "Consilium",
       label: "Neural network",
       consiliumHint:
-        "Consilium is the former Smart mode. Four flagship neural networks work on your answer together: they complement and check each other, then build one stronger verdict. You can also pick one neural network on its own. Consilium is on by default.",
+        "Four flagship neural networks work on your answer together: they complement and check each other, then build one stronger verdict. You can also pick one neural network on its own. Consilium is on by default.",
       priceConsilium: "Usually about 8-10 credits, charged by actual volume",
+      consiliumLocked: "Included in 1,690 ₽ plan",
       priceSingle: "From 1 credit, charged by actual volume",
       priceOwn: "Same as a regular OKI answer - from 1 credit",
       own: "Your own neural network",
@@ -751,6 +753,8 @@ export const en: CabinetDict = {
     send: "Send",
     typing: "Typing…",
     working: "OKI is thinking…",
+    workingConsilium: "Consilium is preparing your answer...",
+    workingModel: "Preparing your answer...",
     attach: {
       plus: "Add attachment",
       image: "Add image",
@@ -2466,6 +2470,10 @@ export const en: CabinetDict = {
       {
         title: "OKI smart assistant",
         text: "Ideas, video structure and copy edits in one chat",
+      },
+      {
+        title: "Consilium of 4 flagship neural networks in the OKI chat",
+        text: "Four flagship neural networks work on your chat answer together and build one stronger answer",
       },
     ],
     fullItems: (credits: number) => [
