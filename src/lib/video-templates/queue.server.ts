@@ -15,6 +15,12 @@ import { VIDEO_TEMPLATE_RENDER_CREDITS, findCatalogTemplate } from "./catalog";
 import { buildPhotoToVideoPrompt, type DynamicVideoTemplate, type TemplateMode } from "./dynamic";
 import { STARTER_VIDEO_TEMPLATES, validateVideoTemplate } from "./schema";
 import { findAccessibleDynamicTemplate } from "./templates.server";
+import {
+  findNicheShowcaseTemplate,
+  normalizeAssemblyFormat,
+  type NicheShowcaseTemplate,
+  type TemplateAssemblyFormat,
+} from "./niche-showcase";
 import { splitScriptTextChannels } from "./timeline";
 
 const SOURCE_BUCKET = "reel-source-videos";
@@ -108,6 +114,11 @@ export async function createTemplateUploadUrl(
 
 export const enqueueTemplateInput = z.object({
   template_id: z.string().min(2).max(80),
+  assembly_format: z.enum(["avatar_voice", "object_scenes", "hybrid"]).optional(),
+  avatar_id: z.string().max(120).optional().nullable(),
+  voice_id: z.string().max(120).optional().nullable(),
+  interior_transform: z.boolean().optional().default(false),
+  floorplan_photo_path: z.string().min(3).max(400).optional().nullable(),
   source_video_path: z.string().min(3).max(400).optional().nullable(),
   source_photo_path: z.string().min(3).max(400).optional().nullable(),
   voice_audio_path: z.string().min(3).max(400).optional().nullable(),
@@ -153,14 +164,27 @@ export async function enqueueTemplateRender(userId: string, rawInput: unknown) {
   }
   const input = parsed.data;
 
-  // 1. Ищем шаблон: встроенный -> динамический из public.video_templates -> переданный JSON
+  // 1. Ищем шаблон: встроенный -> динамический из public.video_templates -> витрина ниш -> переданный JSON
   let dynamicTpl: DynamicVideoTemplate | null = null;
+  let nicheTpl: NicheShowcaseTemplate | undefined;
   let templateObj = STARTER_VIDEO_TEMPLATES.find((t) => t.template_id === input.template_id);
   if (!templateObj) {
     dynamicTpl = await findAccessibleDynamicTemplate(userId, input.template_id);
     if (dynamicTpl) {
       const val = validateVideoTemplate(dynamicTpl.spec_json);
       if (val.ok) templateObj = val.template;
+    }
+  }
+  if (!templateObj) {
+    nicheTpl = findNicheShowcaseTemplate(input.template_id);
+    if (nicheTpl) {
+      const baseSpec = STARTER_VIDEO_TEMPLATES[0]!;
+      templateObj = {
+        ...baseSpec,
+        template_id: nicheTpl.id,
+        name: nicheTpl.title.ru,
+        description: nicheTpl.description.ru,
+      };
     }
   }
   if (!templateObj && input.template_json) {
@@ -172,19 +196,45 @@ export async function enqueueTemplateRender(userId: string, rawInput: unknown) {
     return { ok: false as const, status: 404, error: "Шаблон не найден" };
   }
 
-  const mode: TemplateMode = dynamicTpl?.mode ?? "video_montage";
+  const mode: TemplateMode = dynamicTpl?.mode ?? nicheTpl?.mode ?? "video_montage";
+  const assemblyFormat: TemplateAssemblyFormat =
+    input.assembly_format ??
+    normalizeAssemblyFormat(dynamicTpl?.assembly_format ?? nicheTpl?.assemblyFormat, mode);
   const catalogMeta = findCatalogTemplate(templateObj.template_id);
-  const creditsCost = dynamicTpl?.credits_cost ?? catalogMeta?.credits ?? VIDEO_TEMPLATE_RENDER_CREDITS;
+  const creditsCost =
+    dynamicTpl?.credits_cost ?? nicheTpl?.credits ?? catalogMeta?.credits ?? VIDEO_TEMPLATE_RENDER_CREDITS;
   const templateDisplayName =
-    dynamicTpl?.title_ru ?? catalogMeta?.title.ru ?? templateObj.name ?? templateObj.template_id;
+    dynamicTpl?.title_ru ?? nicheTpl?.title.ru ?? catalogMeta?.title.ru ?? templateObj.name ?? templateObj.template_id;
 
-  if (mode === "video_montage") {
-    if (!input.source_video_path || !input.source_video_path.startsWith(`${userId}/`)) {
-      return { ok: false as const, status: 400, error: "Загрузи исходное видео для этого шаблона" };
+  const hasValidVideo = Boolean(input.source_video_path && input.source_video_path.startsWith(`${userId}/`));
+  const hasValidPhoto = Boolean(input.source_photo_path && input.source_photo_path.startsWith(`${userId}/`));
+  const hasValidFloorplan = Boolean(
+    input.floorplan_photo_path && input.floorplan_photo_path.startsWith(`${userId}/`),
+  );
+  const hasAvatar = Boolean(input.avatar_id && input.avatar_id.trim().length > 0);
+
+  if (assemblyFormat === "avatar_voice") {
+    if (!hasValidVideo && !hasAvatar) {
+      return {
+        ok: false as const,
+        status: 400,
+        error: "Выбери свой аватар или загрузи видео для этого шаблона",
+      };
     }
-  } else {
-    if (!input.source_photo_path || !input.source_photo_path.startsWith(`${userId}/`)) {
-      return { ok: false as const, status: 400, error: "Загрузи своё фото для этого шаблона" };
+  } else if (assemblyFormat === "object_scenes") {
+    if (!hasValidPhoto) {
+      return { ok: false as const, status: 400, error: "Загрузи фото объекта или продукта для этого шаблона" };
+    }
+  } else if (assemblyFormat === "hybrid") {
+    if (!hasValidPhoto) {
+      return { ok: false as const, status: 400, error: "Загрузи фото объекта или продукта для средней сцены" };
+    }
+    if (!hasValidVideo && !hasAvatar) {
+      return {
+        ok: false as const,
+        status: 400,
+        error: "Выбери аватар или загрузи видео для вступления и финала",
+      };
     }
   }
 
@@ -228,8 +278,8 @@ export async function enqueueTemplateRender(userId: string, rawInput: unknown) {
     return { ok: false as const, status: 500, error: "Не удалось списать кредиты, попробуй ещё раз" };
   }
 
-  // Ветка 2-шагового режима photo_to_video_montage: сначала оживляем фото по 1-в-1 сценарию
-  if (mode === "photo_to_video_montage" && dynamicTpl) {
+  // Ветка 2-шагового режима (object_scenes / hybrid / photo_to_video_montage): сначала оживляем фото сцены
+  if ((assemblyFormat === "object_scenes" || assemblyFormat === "hybrid" || mode === "photo_to_video_montage") && hasValidPhoto) {
     try {
       const { data: photoSigned, error: photoErr } = await supabaseAdmin.storage
         .from(SOURCE_BUCKET)
@@ -239,24 +289,39 @@ export async function enqueueTemplateRender(userId: string, rawInput: unknown) {
       }
 
       const photoUrl = toBrowserUrl(photoSigned.signedUrl);
-      let refKeyframeUrl: string | null = null;
-      const firstKf = dynamicTpl.reference_keyframes_json?.[0];
+      const refUrls: string[] = [photoUrl];
+      if (hasValidFloorplan) {
+        const { data: fpSigned } = await supabaseAdmin.storage
+          .from(SOURCE_BUCKET)
+          .createSignedUrl(input.floorplan_photo_path!, 24 * 3600);
+        if (fpSigned?.signedUrl) refUrls.push(toBrowserUrl(fpSigned.signedUrl));
+      }
+      const firstKf = dynamicTpl?.reference_keyframes_json?.[0];
       if (firstKf?.storage_path) {
         const { data: kfSigned } = await supabaseAdmin.storage
           .from(SOURCE_BUCKET)
           .createSignedUrl(firstKf.storage_path, 24 * 3600);
-        if (kfSigned?.signedUrl) refKeyframeUrl = toBrowserUrl(kfSigned.signedUrl);
+        if (kfSigned?.signedUrl) refUrls.push(toBrowserUrl(kfSigned.signedUrl));
       }
 
-      const aiPrompt = buildPhotoToVideoPrompt(dynamicTpl, {
+      const promptSource = dynamicTpl ?? {
+        ai_prompt_template: nicheTpl?.aiPromptTemplate ?? "",
+        visual_blueprint_json: {},
+        title_en: nicheTpl?.title.en ?? templateDisplayName,
+        title_ru: nicheTpl?.title.ru ?? templateDisplayName,
+      };
+      let aiPrompt = buildPhotoToVideoPrompt(promptSource, {
         scriptText: channels.captionText,
         slotValues: input.slot_values,
         language: input.language,
       });
+      if (input.interior_transform) {
+        aiPrompt = `${aiPrompt} Transform the unfinished raw concrete interior from the photo into a finished designer interior with warm natural light while preserving exact room geometry and window placement.`.slice(0, 4000);
+      }
 
       const targetSec = Math.max(
         5,
-        Math.min(10, Math.round(Number(dynamicTpl.visual_blueprint_json?.duration_sec ?? 6))),
+        Math.min(10, Math.round(Number(dynamicTpl?.visual_blueprint_json?.duration_sec ?? 6))),
       );
 
       const routed = await routeAndCreateTask({
@@ -267,9 +332,7 @@ export async function enqueueTemplateRender(userId: string, rawInput: unknown) {
           duration: targetSec,
           quality: "720p",
         },
-        refs: refKeyframeUrl
-          ? { imageRefs: [photoUrl, refKeyframeUrl] }
-          : { firstFrame: [photoUrl] },
+        refs: refUrls.length > 1 ? { imageRefs: refUrls } : { firstFrame: [photoUrl] },
       });
 
       if (!routed.ok) {
@@ -290,13 +353,18 @@ export async function enqueueTemplateRender(userId: string, rawInput: unknown) {
         .from("video_template_renders")
         .insert({
           user_id: userId,
-          template_id: dynamicTpl.slug,
+          template_id: dynamicTpl?.slug ?? templateObj.template_id,
           template_name: templateDisplayName,
           template_json: templateObj,
           status: "generating_video",
           mode: "photo_to_video_montage",
+          assembly_format: assemblyFormat,
+          avatar_id: input.avatar_id ?? null,
+          voice_id: input.voice_id ?? null,
+          interior_transform: Boolean(input.interior_transform),
+          floorplan_photo_path: hasValidFloorplan ? input.floorplan_photo_path : null,
           stage: "ai_video",
-          source_video_path: null,
+          source_video_path: hasValidVideo ? input.source_video_path : null,
           source_photo_path: input.source_photo_path,
           ai_generation_id: routed.taskId,
           ai_provider: routed.provider,
@@ -355,8 +423,13 @@ export async function enqueueTemplateRender(userId: string, rawInput: unknown) {
       template_json: templateObj,
       status: "queued",
       mode: "video_montage",
+      assembly_format: assemblyFormat,
+      avatar_id: input.avatar_id ?? null,
+      voice_id: input.voice_id ?? null,
+      interior_transform: false,
+      floorplan_photo_path: null,
       stage: "montage",
-      source_video_path: input.source_video_path!,
+      source_video_path: hasValidVideo ? input.source_video_path! : null,
       voice_audio_path: input.voice_audio_path ?? null,
       music_audio_path: input.music_audio_path ?? null,
       script_text: rawScript,

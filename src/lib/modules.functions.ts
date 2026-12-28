@@ -337,3 +337,5 @@ export const createAvatarVideoFn = createServerFn({ method: "POST" })
       return { ok: true, id: (row as { id: string }).id };
     },
   );
+
+export const listUserAvatarsFn = listHeygenAvatarsFn;
