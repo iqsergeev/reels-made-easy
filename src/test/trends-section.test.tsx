@@ -120,12 +120,15 @@ describe("TrendsSection", () => {
     const nicheBar = screen.getByTestId("trends-niche-filter-global");
     expect(nicheBar.textContent).toContain("Ниша");
     expect(nicheBar.textContent).toContain("Все ниши");
-    expect(nicheBar.textContent).toContain("MLM и сетевой бизнес");
+    expect(nicheBar.textContent).toContain("Сетевой бизнес (МЛМ)");
+    expect(nicheBar.textContent).not.toContain("Быстрый выбор");
+    expect(nicheBar.textContent).not.toMatch(/MLM/);
+    expect(nicheBar.querySelectorAll("button").length).toBe(0);
     const nicheSelect = screen.getByTestId("trends-niche-select") as HTMLSelectElement;
     expect(nicheSelect.value).toBe("all");
     const optionTexts = Array.from(nicheSelect.options).map((o) => o.textContent ?? "");
     expect(optionTexts[1]).toContain("Недвижимость");
-    expect(optionTexts[2]).toContain("MLM и сетевой бизнес");
+    expect(optionTexts[2]).toContain("Сетевой бизнес (МЛМ)");
     fireEvent.change(nicheSelect, { target: { value: "real_estate" } });
     await waitFor(() => {
       expect(feedCalls.some((u) => u.includes("niche=real_estate") && u.includes("scope=global"))).toBe(true);
