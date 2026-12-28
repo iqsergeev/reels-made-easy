@@ -721,7 +721,7 @@ export const en: CabinetDict = {
       consilium: "Consilium",
       label: "Neural network",
       consiliumHint:
-        "Consilium is the former Smart mode. Four flagship neural networks work on your answer together: they complement and check each other, then build one stronger verdict. You can also pick one neural network on its own. Consilium is on by default.",
+        "Four flagship neural networks work on your answer together: they complement and check each other, then build one stronger verdict. You can also pick one neural network on its own. Consilium is on by default.",
       priceConsilium: "Usually about 8-10 credits, charged by actual volume",
       consiliumLocked: "Included in 1,690 ₽ plan",
       priceSingle: "From 1 credit, charged by actual volume",
