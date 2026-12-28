@@ -34,9 +34,14 @@ export const CreateVideoTemplateInputSchema = z.object({
   title_en: z.string().min(2).max(120).optional(),
   description_ru: z.string().max(600).default(""),
   description_en: z.string().max(600).optional(),
-  category: z.string().max(40).default("viral"),
+  category: z.string().max(40).default("content"),
+  niche: z.enum(["real_estate", "business_marketing", "beauty", "content"]).default("content"),
+  assembly_format: z.enum(["avatar_voice", "object_scenes", "hybrid"]).optional(),
+  required_inputs: z.union([z.array(z.string().max(120)).max(8), z.object({ ru: z.string().max(240), en: z.string().max(240) })]).optional(),
   mode: z.enum(["video_montage", "photo_to_video_montage"]),
   preview_url: z.string().max(2000).optional().nullable(),
+  preview_video_url: z.string().max(2000).optional().nullable(),
+  poster_url: z.string().max(2000).optional().nullable(),
   source_video_url: z.string().max(2000).optional().nullable(),
   reference_keyframes_json: z.array(ReferenceKeyframeSchema).max(12).default([]),
   visual_blueprint_json: z.record(z.string(), z.unknown()).default({}),
@@ -54,8 +59,13 @@ export const UpdateVideoTemplateInputSchema = z.object({
   description_ru: z.string().max(600).optional(),
   description_en: z.string().max(600).optional(),
   category: z.string().max(40).optional(),
+  niche: z.enum(["real_estate", "business_marketing", "beauty", "content"]).optional(),
+  assembly_format: z.enum(["avatar_voice", "object_scenes", "hybrid"]).optional(),
+  required_inputs: z.union([z.array(z.string().max(120)).max(8), z.object({ ru: z.string().max(240), en: z.string().max(240) })]).optional(),
   mode: z.enum(["video_montage", "photo_to_video_montage"]).optional(),
   preview_url: z.string().max(2000).optional().nullable(),
+  preview_video_url: z.string().max(2000).optional().nullable(),
+  poster_url: z.string().max(2000).optional().nullable(),
   ai_prompt_template: z.string().max(4000).optional().nullable(),
   input_schema_json: z.array(TemplateInputFieldSchema).max(12).optional(),
   visual_blueprint_json: z.record(z.string(), z.unknown()).optional(),
@@ -187,9 +197,14 @@ export async function createVideoTemplate(userId: string, rawInput: unknown) {
       title_en: titleEn,
       description_ru: descRu,
       description_en: descEn,
-      category: input.category || "viral",
+      category: input.category || input.niche || "content",
+      niche: input.niche || "content",
+      assembly_format: input.assembly_format ?? (input.mode === "photo_to_video_montage" ? "object_scenes" : "avatar_voice"),
+      required_inputs: input.required_inputs ?? [],
       mode: input.mode,
       preview_url: input.preview_url ?? null,
+      preview_video_url: input.preview_video_url ?? null,
+      poster_url: input.poster_url ?? input.preview_url ?? null,
       source_video_url: input.source_video_url ?? null,
       reference_keyframes_json: input.reference_keyframes_json,
       visual_blueprint_json: input.visual_blueprint_json,
@@ -242,8 +257,13 @@ export async function updateVideoTemplate(userId: string, rawInput: unknown) {
   if (input.description_ru !== undefined) patch["description_ru"] = sanitizeTemplateCopy(input.description_ru);
   if (input.description_en !== undefined) patch["description_en"] = sanitizeTemplateCopy(input.description_en);
   if (input.category !== undefined) patch["category"] = input.category;
+  if (input.niche !== undefined) patch["niche"] = input.niche;
+  if (input.assembly_format !== undefined) patch["assembly_format"] = input.assembly_format;
+  if (input.required_inputs !== undefined) patch["required_inputs"] = input.required_inputs;
   if (input.mode !== undefined) patch["mode"] = input.mode;
   if (input.preview_url !== undefined) patch["preview_url"] = input.preview_url;
+  if (input.preview_video_url !== undefined) patch["preview_video_url"] = input.preview_video_url;
+  if (input.poster_url !== undefined) patch["poster_url"] = input.poster_url;
   if (input.ai_prompt_template !== undefined) {
     patch["ai_prompt_template"] = input.ai_prompt_template ? sanitizeTemplateCopy(input.ai_prompt_template) : null;
   }

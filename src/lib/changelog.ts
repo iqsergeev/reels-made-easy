@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.693",
+    date: "2026-12-28",
+    bullets: {
+      ru: [
+        "В «Моём контенте -> Шаблоны» появилась витрина готовых видео-шаблонов по нишам: Недвижимость, Бизнес и маркетинг, Бьюти и красота, Контент",
+        "На каждой карточке теперь есть живое видео-превью, формат сборки («Аватар + голос», «Сцены по фото» или «Гибрид: аватар + сцены») и подсказка, что именно нужно загрузить",
+        "В шаблонах для недвижимости добавлена опция превращения квартиры без отделки в готовый интерьер по фото и планировке",
+      ],
+      en: [
+        "My Content -> Templates now features a niche showcase of ready video templates: Real estate, Business & marketing, Beauty & care, and Content",
+        "Every template card includes a live video preview, assembly format badge (Avatar + voice, Scenes from photos, or Hybrid), and a clear list of required uploads",
+        "Real estate templates now include an option to transform an unfinished apartment photo and floor plan into a finished designed interior",
+      ],
+    },
+  },
+  {
     version: "1.692",
     date: "2026-12-28",
     bullets: {

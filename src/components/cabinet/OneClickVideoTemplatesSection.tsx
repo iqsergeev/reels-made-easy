@@ -1,8 +1,27 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Download, Eye, EyeOff, Film, Image as ImageIcon, Loader2, Pencil, Plus, Sparkles, Trash2, Upload } from "lucide-react";
+import {
+  Download,
+  Eye,
+  EyeOff,
+  Film,
+  Image as ImageIcon,
+  Layers,
+  Loader2,
+  Mic,
+  Pause,
+  Pencil,
+  Play,
+  Plus,
+  Sparkles,
+  Trash2,
+  Upload,
+  UserRound,
+} from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { updateLiveCredits } from "@/lib/oki-chat-activity";
+import { OKI_VOICES } from "@/lib/oki-voices";
+import { listUserAvatarsFn } from "@/lib/modules.functions";
 import { VIDEO_TEMPLATE_CATALOG } from "@/lib/video-templates/catalog";
 import {
   dynamicRowToUnifiedEntry,
@@ -11,6 +30,14 @@ import {
   type TemplateScope,
   type UnifiedTemplateEntry,
 } from "@/lib/video-templates/dynamic";
+import {
+  ASSEMBLY_FORMAT_META,
+  NICHE_SHOWCASE_TEMPLATES,
+  TEMPLATE_NICHE_TABS,
+  getNicheLabel,
+  type TemplateAssemblyFormat,
+  type TemplateNicheFilter,
+} from "@/lib/video-templates/niche-showcase";
 import { ReferenceTemplateBuilderModal } from "./ReferenceTemplateBuilderModal";
 
 interface RenderHistoryItem {
@@ -19,6 +46,7 @@ interface RenderHistoryItem {
   template_name: string;
   status: "generating_video" | "queued" | "processing" | "ready" | "failed";
   mode?: "video_montage" | "photo_to_video_montage";
+  assembly_format?: TemplateAssemblyFormat;
   script_text: string;
   duration_sec: number | null;
   credits_charged: number;
@@ -29,28 +57,252 @@ interface RenderHistoryItem {
   created_at: string;
 }
 
+interface SavedAvatarOption {
+  id: string;
+  name: string;
+}
+
 interface OneClickVideoTemplatesSectionProps {
   lang: "ru" | "en";
 }
 
 type SectionTab = "global" | "mine" | "admin";
 
+let activeShowcaseStop: (() => void) | null = null;
+
+function FormatIcon({ format }: { format: TemplateAssemblyFormat }) {
+  if (format === "object_scenes") return <ImageIcon className="size-3" aria-hidden="true" />;
+  if (format === "hybrid") return <Layers className="size-3" aria-hidden="true" />;
+  return <UserRound className="size-3" aria-hidden="true" />;
+}
+
+function ShowcaseTemplateCard({
+  tpl,
+  lang,
+  active,
+  onSelect,
+  onDelete,
+}: {
+  tpl: UnifiedTemplateEntry;
+  lang: "ru" | "en";
+  active: boolean;
+  onSelect: () => void;
+  onDelete?: (() => void) | undefined;
+}) {
+  const en = lang === "en";
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [playing, setPlaying] = useState(false);
+
+  const stopVideo = useCallback(() => {
+    setPlaying(false);
+    const v = videoRef.current;
+    if (v) {
+      v.pause();
+      try {
+        v.currentTime = 0;
+      } catch {
+        // metadata not ready yet
+      }
+    }
+  }, []);
+
+  const stopRef = useRef(stopVideo);
+  stopRef.current = stopVideo;
+
+  useEffect(() => {
+    return () => {
+      if (activeShowcaseStop === stopRef.current) {
+        activeShowcaseStop = null;
+      }
+    };
+  }, []);
+
+  const startVideo = () => {
+    const v = videoRef.current;
+    if (!v || !tpl.previewVideoUrl) return;
+    if (activeShowcaseStop && activeShowcaseStop !== stopRef.current) {
+      activeShowcaseStop();
+    }
+    activeShowcaseStop = stopRef.current;
+    setPlaying(true);
+    void v.play().catch(() => {
+      setPlaying(false);
+    });
+  };
+
+  const togglePlayback = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (playing) {
+      stopVideo();
+      if (activeShowcaseStop === stopRef.current) activeShowcaseStop = null;
+    } else {
+      startVideo();
+    }
+  };
+
+  return (
+    <div
+      data-testid={`template-card-${tpl.slug}`}
+      data-niche={tpl.niche}
+      data-format={tpl.assemblyFormat}
+      onClick={onSelect}
+      onMouseEnter={startVideo}
+      onMouseLeave={stopVideo}
+      className={cn(
+        "group flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-2xl border transition-colors",
+        active
+          ? "border-foreground bg-[var(--pill)]"
+          : "border-border bg-background hover:bg-muted/40",
+      )}
+    >
+      {/* Вертикальное живое видео-превью 9:16 */}
+      <div className="relative aspect-[9/16] w-full overflow-hidden bg-black">
+        {tpl.previewVideoUrl ? (
+          <video
+            ref={videoRef}
+            src={tpl.previewVideoUrl}
+            poster={tpl.posterUrl ?? tpl.previewUrl ?? undefined}
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            className="h-full w-full object-cover"
+          />
+        ) : tpl.posterUrl || tpl.previewUrl ? (
+          <img
+            src={tpl.posterUrl ?? tpl.previewUrl ?? ""}
+            alt={tpl.title[lang]}
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center bg-[var(--pill)] text-muted-foreground">
+            <Film className="size-8" />
+          </div>
+        )}
+
+        <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between gap-2 p-2.5">
+          <span className="rounded-full bg-black/70 px-2.5 py-0.5 text-[10.5px] font-medium text-white backdrop-blur-sm">
+            {getNicheLabel(tpl.niche, lang)}
+          </span>
+          <span className="rounded-full bg-black/70 px-2 py-0.5 text-[10.5px] font-medium text-white backdrop-blur-sm">
+            {tpl.credits} {en ? "cr." : "кр."}
+          </span>
+        </div>
+
+        {tpl.previewVideoUrl && (
+          <button
+            type="button"
+            onClick={togglePlayback}
+            aria-label={playing ? (en ? "Pause preview" : "Пауза") : en ? "Play preview" : "Посмотреть пример"}
+            className="absolute bottom-2.5 right-2.5 inline-flex size-8 items-center justify-center rounded-full bg-black/70 text-white backdrop-blur-sm transition-opacity hover:bg-black/85"
+          >
+            {playing ? <Pause className="size-3.5" /> : <Play className="size-3.5 translate-x-[1px]" />}
+          </button>
+        )}
+      </div>
+
+      {/* Информация по шаблону */}
+      <div className="flex min-w-0 flex-1 flex-col p-3.5">
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="line-clamp-2 text-[14px] font-semibold leading-snug text-foreground">
+            {tpl.title[lang]}
+          </h3>
+          {onDelete && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete();
+              }}
+              className="shrink-0 rounded-md p-1 text-muted-foreground hover:bg-card hover:text-foreground"
+              aria-label={en ? "Delete template" : "Удалить шаблон"}
+            >
+              <Trash2 className="size-3.5" />
+            </button>
+          )}
+        </div>
+
+        {/* Бейдж формата сборки */}
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <span
+            data-testid={`template-format-badge-${tpl.slug}`}
+            className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-0.5 text-[11px] font-medium text-foreground"
+          >
+            <FormatIcon format={tpl.assemblyFormat} />
+            <span>{tpl.badge[lang]}</span>
+          </span>
+        </div>
+
+        <p className="mt-2 line-clamp-2 text-[12px] leading-relaxed text-muted-foreground">
+          {tpl.description[lang]}
+        </p>
+
+        {/* Блок «Что нужно загрузить» */}
+        <div
+          data-testid={`template-required-inputs-${tpl.slug}`}
+          className="mt-3 rounded-xl border border-border bg-card px-2.5 py-2"
+        >
+          <div className="text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground">
+            {en ? "What to upload" : "Что нужно загрузить"}
+          </div>
+          <div className="mt-0.5 text-[12px] font-medium leading-snug text-foreground">
+            {tpl.requiredInputs[lang]}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelect();
+          }}
+          className={cn(
+            "mt-3 w-full rounded-xl px-3 py-2 text-[12.5px] font-medium transition-colors",
+            active
+              ? "bg-foreground text-background"
+              : "border border-border bg-[var(--pill)] text-foreground hover:bg-muted",
+          )}
+        >
+          {active
+            ? en
+              ? "Selected - configure below"
+              : "Выбран - настрой ниже"
+            : en
+              ? "Use template"
+              : "Собрать ролик"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSectionProps) {
   const en = lang === "en";
   const [activeTab, setActiveTab] = useState<SectionTab>("global");
+  const [selectedNiche, setSelectedNiche] = useState<TemplateNicheFilter>("all");
   const [isAdmin, setIsAdmin] = useState(false);
   const [globalDynamic, setGlobalDynamic] = useState<DynamicVideoTemplate[]>([]);
   const [userDynamic, setUserDynamic] = useState<DynamicVideoTemplate[]>([]);
   const [adminGlobalAll, setAdminGlobalAll] = useState<DynamicVideoTemplate[]>([]);
 
-  const [selectedId, setSelectedId] = useState<string>(VIDEO_TEMPLATE_CATALOG[0]!.id);
+  const [selectedId, setSelectedId] = useState<string>(NICHE_SHOWCASE_TEMPLATES[0]!.id);
+  const [savedAvatars, setSavedAvatars] = useState<SavedAvatarOption[]>([]);
+  const [avatarId, setAvatarId] = useState<string>("");
+  const [voiceId, setVoiceId] = useState<string>(OKI_VOICES[0]?.id ?? "");
   const [mediaFile, setMediaFile] = useState<File | null>(null);
+  const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [floorplanFile, setFloorplanFile] = useState<File | null>(null);
+  const [interiorTransform, setInteriorTransform] = useState<boolean>(false);
   const [scriptText, setScriptText] = useState("");
   const [slotInputs, setSlotInputs] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [renders, setRenders] = useState<RenderHistoryItem[]>([]);
   const [loadingList, setLoadingList] = useState(true);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
+  const videoInputRef = useRef<HTMLInputElement | null>(null);
+  const floorplanInputRef = useRef<HTMLInputElement | null>(null);
+  const formRef = useRef<HTMLDivElement | null>(null);
 
   const [builderOpen, setBuilderOpen] = useState<{ scope: TemplateScope; editing?: DynamicVideoTemplate | null } | null>(
     null,
@@ -62,14 +314,48 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
   );
   const userTemplates = useMemo(() => userDynamic.map(dynamicRowToUnifiedEntry), [userDynamic]);
 
-  const visibleTemplates = activeTab === "mine" ? userTemplates : globalTemplates;
+  const nicheCounts = useMemo(() => {
+    const counts: Record<TemplateNicheFilter, number> = {
+      all: globalTemplates.length,
+      real_estate: 0,
+      business_marketing: 0,
+      beauty: 0,
+      content: 0,
+    };
+    for (const tpl of globalTemplates) {
+      counts[tpl.niche] = (counts[tpl.niche] ?? 0) + 1;
+    }
+    return counts;
+  }, [globalTemplates]);
+
+  const visibleTemplates = useMemo(() => {
+    if (activeTab === "mine") return userTemplates;
+    if (selectedNiche === "all") return globalTemplates;
+    return globalTemplates.filter((t) => t.niche === selectedNiche);
+  }, [activeTab, selectedNiche, globalTemplates, userTemplates]);
+
   const allSelectable = useMemo(() => [...userTemplates, ...globalTemplates], [userTemplates, globalTemplates]);
 
   const selected: UnifiedTemplateEntry | undefined =
     visibleTemplates.find((t) => t.id === selectedId) ??
-    allSelectable.find((t) => t.id === selectedId) ??
     visibleTemplates[0] ??
+    allSelectable.find((t) => t.id === selectedId) ??
     globalTemplates[0];
+
+  const handleSelectTemplate = (tpl: UnifiedTemplateEntry, scrollToForm = false) => {
+    setSelectedId(tpl.id);
+    setSlotInputs({});
+    setMediaFile(null);
+    setVideoFile(null);
+    setFloorplanFile(null);
+    setInteriorTransform(tpl.slug === "re-unfinished-to-interior");
+    if (photoInputRef.current) photoInputRef.current.value = "";
+    if (videoInputRef.current) videoInputRef.current.value = "";
+    if (floorplanInputRef.current) floorplanInputRef.current.value = "";
+    if (scrollToForm && formRef.current) {
+      formRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  };
 
   const fetchCatalog = useCallback(async () => {
     try {
@@ -89,7 +375,7 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
         setAdminGlobalAll(Array.isArray(data.adminGlobalTemplates) ? data.adminGlobalTemplates : []);
       }
     } catch {
-      // Встроенный каталог остаётся доступен даже при временной ошибке сети
+      // Встроенная витрина остаётся доступна при временной ошибке сети
     }
   }, []);
 
@@ -108,10 +394,28 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
     }
   }, []);
 
+  const fetchAvatars = useCallback(async () => {
+    try {
+      const res = await listUserAvatarsFn({ data: { own: true } });
+      if (res && "ok" in res && res.ok && Array.isArray(res.items)) {
+        const list = res.items
+          .filter((a) => a && typeof a.id === "string")
+          .map((a) => ({ id: a.id, name: a.name || a.id }));
+        setSavedAvatars(list);
+        if (list.length > 0) {
+          setAvatarId((prev) => prev || list[0]!.id);
+        }
+      }
+    } catch {
+      // Пользователь может загрузить видео напрямую, если аватар не подключён
+    }
+  }, []);
+
   useEffect(() => {
     void fetchCatalog();
     void fetchRenders();
-  }, [fetchCatalog, fetchRenders]);
+    void fetchAvatars();
+  }, [fetchCatalog, fetchRenders, fetchAvatars]);
 
   const hasActive = renders.some(
     (r) => r.status === "generating_video" || r.status === "queued" || r.status === "processing",
@@ -164,56 +468,79 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
     }
   };
 
+  const uploadSingleFile = async (file: File, kind: "image" | "video"): Promise<string> => {
+    const upRes = await fetch("/api/video-templates/upload-url", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fileName: file.name, kind }),
+    });
+    const upData = (await upRes.json()) as {
+      ok?: boolean;
+      uploadUrl?: string;
+      objectPath?: string;
+      error?: string;
+    };
+    if (!upRes.ok || !upData.ok || !upData.uploadUrl || !upData.objectPath) {
+      throw new Error(upData.error || (en ? "Failed to prepare upload" : "Не удалось подготовить загрузку файла"));
+    }
+
+    const putRes = await fetch(upData.uploadUrl, {
+      method: "PUT",
+      headers: {
+        "Content-Type": file.type || (kind === "image" ? "image/jpeg" : "video/mp4"),
+      },
+      body: file,
+    });
+    if (!putRes.ok) {
+      throw new Error(en ? "File upload failed" : "Не удалось загрузить файл");
+    }
+    return upData.objectPath;
+  };
+
   const handleSubmit = async () => {
     if (!selected) return;
-    const isPhotoMode = selected.mode === "photo_to_video_montage";
+    const fmt = selected.assemblyFormat;
+    const needsPhoto = fmt === "object_scenes" || fmt === "hybrid";
+    const needsAvatarOrVideo = fmt === "avatar_voice" || fmt === "hybrid";
 
-    if (!mediaFile) {
+    if (needsPhoto && !mediaFile) {
+      toast.error(en ? "Upload an object or product photo first" : "Сначала загрузи фото объекта или продукта");
+      return;
+    }
+    if (needsAvatarOrVideo && !avatarId && !videoFile) {
       toast.error(
-        isPhotoMode
-          ? en
-            ? "Upload your photo first"
-            : "Сначала загрузи своё фото"
-          : en
-            ? "Upload your source video first"
-            : "Сначала загрузи исходное видео",
+        en
+          ? "Pick your avatar or upload a talking video"
+          : "Выбери свой аватар или загрузи видео для этого шаблона",
       );
       return;
     }
-
-    const cleanScript = scriptText.trim();
-    if (!isPhotoMode && !cleanScript) {
-      toast.error(en ? "Enter the script text for captions" : "Введи текст ролика для субтитров");
+    if (fmt === "avatar_voice" && !scriptText.trim()) {
+      toast.error(en ? "Enter the short script text" : "Введи короткий текст для озвучки и субтитров");
       return;
     }
 
     setSubmitting(true);
     try {
-      const uploadKind = isPhotoMode ? "image" : "video";
-      const upRes = await fetch("/api/video-templates/upload-url", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fileName: mediaFile.name, kind: uploadKind }),
-      });
-      const upData = (await upRes.json()) as { ok?: boolean; objectPath?: string; uploadUrl?: string; error?: string };
-      if (!upRes.ok || !upData.ok || !upData.uploadUrl || !upData.objectPath) {
-        throw new Error(upData.error || (en ? "Could not prepare upload" : "Не получилось подготовить загрузку файла"));
-      }
+      let sourcePhotoPath: string | null = null;
+      let floorplanPhotoPath: string | null = null;
+      let sourceVideoPath: string | null = null;
 
-      const putRes = await fetch(upData.uploadUrl, {
-        method: "PUT",
-        headers: { "Content-Type": mediaFile.type || (isPhotoMode ? "image/jpeg" : "video/mp4") },
-        body: mediaFile,
-      });
-      if (!putRes.ok) {
-        throw new Error(en ? "File upload failed" : "Не получилось загрузить файл");
+      if (needsPhoto && mediaFile) {
+        sourcePhotoPath = await uploadSingleFile(mediaFile, "image");
+      }
+      if (needsPhoto && floorplanFile) {
+        floorplanPhotoPath = await uploadSingleFile(floorplanFile, "image");
+      }
+      if (needsAvatarOrVideo && videoFile) {
+        sourceVideoPath = await uploadSingleFile(videoFile, "video");
       }
 
       const slotValues: Record<string, string> = {};
       for (const field of selected.slotFields) {
         const val = (slotInputs[field.key] ?? "").trim();
-        slotValues[field.key] = val || field.defaultValue[lang];
+        if (val) slotValues[field.key] = val;
       }
 
       const enqRes = await fetch("/api/video-templates/renders", {
@@ -222,10 +549,14 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           template_id: selected.slug,
-          ...(isPhotoMode
-            ? { source_photo_path: upData.objectPath }
-            : { source_video_path: upData.objectPath }),
-          script_text: cleanScript,
+          assembly_format: fmt,
+          avatar_id: needsAvatarOrVideo && avatarId ? avatarId : null,
+          voice_id: voiceId || null,
+          interior_transform: needsPhoto ? interiorTransform : false,
+          source_photo_path: sourcePhotoPath,
+          floorplan_photo_path: floorplanPhotoPath,
+          source_video_path: sourceVideoPath,
+          script_text: scriptText.trim(),
           language: lang,
           slot_values: slotValues,
         }),
@@ -233,37 +564,41 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
       const enqData = (await enqRes.json()) as {
         ok?: boolean;
         error?: string;
+        requiredCredits?: number;
         creditsBalance?: number;
       };
-
       if (!enqRes.ok || !enqData.ok) {
         if (enqData.error === "insufficient_credits") {
           toast.error(
             en
-              ? `Not enough credits (needs ${selected.credits})`
-              : `Не хватает кредитов - нужно ${selected.credits}`,
+              ? `Not enough credits (need ${enqData.requiredCredits ?? selected.credits})`
+              : `Не хватает кредитов (нужно ${enqData.requiredCredits ?? selected.credits})`,
           );
           return;
         }
-        throw new Error(enqData.error || (en ? "Could not start render" : "Не получилось запустить сборку"));
+        throw new Error(enqData.error || (en ? "Failed to start render" : "Не удалось запустить сборку"));
       }
 
       if (typeof enqData.creditsBalance === "number") {
         updateLiveCredits({ balance: enqData.creditsBalance });
       }
       toast.success(
-        isPhotoMode
+        needsPhoto
           ? en
-            ? "Photo animation started - finished video will appear here and in My Content"
-            : "Оживление фото запущено - готовый ролик появится здесь и в «Моём контенте»"
+            ? "Scene generation started - finished reel will appear here and in My Content"
+            : "Сборка сцен запущена - готовый ролик появится здесь и в «Моём контенте»"
           : en
-            ? "Added to render queue - finished video will appear here and in My Content"
+            ? "Added to render queue - finished reel will appear here and in My Content"
             : "Ролик поставлен в очередь - готовый файл появится здесь и в «Моём контенте»",
       );
       setMediaFile(null);
+      setVideoFile(null);
+      setFloorplanFile(null);
       setScriptText("");
       setSlotInputs({});
-      if (fileInputRef.current) fileInputRef.current.value = "";
+      if (photoInputRef.current) photoInputRef.current.value = "";
+      if (videoInputRef.current) videoInputRef.current.value = "";
+      if (floorplanInputRef.current) floorplanInputRef.current.value = "";
       await fetchRenders();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : en ? "Render failed" : "Ошибка запуска сборки");
@@ -273,9 +608,9 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
   };
 
   const statusLabel = (item: RenderHistoryItem) => {
-    if (item.status === "generating_video") return en ? "Animating photo..." : "Оживляем фото...";
-    if (item.status === "queued") return en ? "In queue" : "В очереди монтажа";
-    if (item.status === "processing") return en ? "Rendering..." : "Собирается...";
+    if (item.status === "generating_video") return en ? "Generating scenes..." : "Собираем сцены по фото...";
+    if (item.status === "queued") return en ? "In queue" : "В очереди сборки";
+    if (item.status === "processing") return en ? "Rendering..." : "Собирается ролик...";
     if (item.status === "ready") {
       return item.generated_content_id
         ? en
@@ -294,7 +629,11 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
         : "Ошибка";
   };
 
-  const isPhotoSelected = selected?.mode === "photo_to_video_montage";
+  const selectedFormat: TemplateAssemblyFormat = selected?.assemblyFormat ?? "avatar_voice";
+  const showAvatarControls = selectedFormat === "avatar_voice" || selectedFormat === "hybrid";
+  const showPhotoControls = selectedFormat === "object_scenes" || selectedFormat === "hybrid";
+  const showInteriorToggle =
+    showPhotoControls && (Boolean(selected?.supportsInteriorTransform) || selected?.niche === "real_estate");
 
   return (
     <section
@@ -305,15 +644,15 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
         <div className="min-w-0">
           <div className="inline-flex items-center gap-1.5 rounded-full border border-border bg-[var(--pill)] px-2.5 py-0.5 text-[11.5px] font-medium text-foreground">
             <Sparkles className="size-3" aria-hidden="true" />
-            <span>{en ? "1-click video edit" : "Монтаж в 1 клик"}</span>
+            <span>{en ? "Ready video templates" : "Готовые видео-шаблоны"}</span>
           </div>
           <h2 className="mt-2 text-[18px] font-semibold tracking-tight text-foreground">
-            {en ? "1-click video templates" : "Видео-шаблоны в 1 клик"}
+            {en ? "Video templates by niche" : "Витрина видео-шаблонов по нишам"}
           </h2>
           <p className="mt-1 text-[13px] text-muted-foreground">
             {en
-              ? "Pick a template or upload your own reference video - substitute your photo or video and get a ready 9:16 reel in My Content."
-              : "Выбери готовый шаблон или загрузи свой референс - подставь фото или видео, и готовый ролик 9:16 сам появится в «Моём контенте»."}
+              ? "Pick your niche, watch a live example of the finished reel, and assemble yours with your avatar, voice, or object photos."
+              : "Выбери свою нишу, посмотри живой пример готового ролика и собери такой же 9:16 со своим аватаром, голосом или фото объекта."}
           </p>
         </div>
 
@@ -339,7 +678,7 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
         </div>
       </div>
 
-      {/* Вкладки каталога */}
+      {/* Вкладки раздела (Витрина / Мои шаблоны / Управление) */}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <button
           type="button"
@@ -351,7 +690,7 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
               : "bg-[var(--pill)] text-foreground hover:bg-muted",
           )}
         >
-          {en ? "All templates" : "Общие шаблоны"} ({globalTemplates.length})
+          {en ? "Showcase" : "Витрина шаблонов"} ({globalTemplates.length})
         </button>
         <button
           type="button"
@@ -381,6 +720,34 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
         )}
       </div>
 
+      {/* Фильтр по нишам */}
+      {activeTab === "global" && (
+        <div
+          data-testid="niche-filter-tabs"
+          className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-border pt-3"
+        >
+          {TEMPLATE_NICHE_TABS.map((tab) => {
+            const isActive = selectedNiche === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                data-testid={`niche-tab-${tab.id}`}
+                onClick={() => setSelectedNiche(tab.id)}
+                className={cn(
+                  "rounded-full px-3 py-1 text-[12px] font-medium transition-colors",
+                  isActive
+                    ? "bg-foreground text-background"
+                    : "border border-border bg-[var(--pill)] text-foreground hover:bg-muted",
+                )}
+              >
+                {tab.label[lang]} ({nicheCounts[tab.id]})
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {/* Админская вкладка управления общими динамическими шаблонами */}
       {activeTab === "admin" && isAdmin ? (
         <div className="mt-4 space-y-2.5">
@@ -388,376 +755,454 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
             <div className="rounded-xl border border-border bg-background p-4 text-[13px] text-muted-foreground">
               {en
                 ? "No dynamic global templates yet. Click «Add global template» to analyze a reference video."
-                : "Пока нет динамических шаблонов. Нажми «Добавить шаблон из референса», чтобы разобрать видео-пример и опубликовать в 1 клик."}
+                : "Пока нет динамических шаблонов. Нажми «Добавить шаблон из референса», чтобы разобрать видео-пример и опубликовать его в витрине."}
             </div>
           ) : (
-            adminGlobalAll.map((tpl) => (
-              <div
-                key={tpl.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background p-3.5"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  {tpl.preview_url ? (
-                    <img
-                      src={tpl.preview_url}
-                      alt={tpl.title_ru}
-                      className="h-14 w-9 shrink-0 rounded-lg border border-border object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-14 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-[var(--pill)] text-foreground">
-                      <Film className="size-4" />
+            adminGlobalAll.map((tpl) => {
+              const unified = dynamicRowToUnifiedEntry(tpl);
+              return (
+                <div
+                  key={tpl.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background p-3.5"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    {unified.posterUrl ? (
+                      <img
+                        src={unified.posterUrl}
+                        alt={tpl.title_ru}
+                        className="h-14 w-9 shrink-0 rounded-lg border border-border object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-14 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-[var(--pill)] text-foreground">
+                        <Film className="size-4" />
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="truncate text-[13.5px] font-semibold text-foreground">{tpl.title_ru}</span>
+                        <span className="rounded-full bg-[var(--pill)] px-2 py-0.5 text-[10.5px] font-medium text-foreground">
+                          {getNicheLabel(unified.niche, lang)}
+                        </span>
+                        <span className="rounded-full bg-[var(--pill)] px-2 py-0.5 text-[10.5px] font-medium text-foreground">
+                          {unified.badge[lang]}
+                        </span>
+                        <span className="rounded-full bg-[var(--pill)] px-2 py-0.5 text-[10.5px] font-medium text-foreground">
+                          {tpl.is_published ? (en ? "Published" : "Опубликован") : en ? "Hidden" : "Скрыт"}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 line-clamp-1 text-[12px] text-muted-foreground">
+                        {tpl.description_ru} · {tpl.credits_cost} {en ? "credits" : "кредитов"}
+                      </p>
                     </div>
-                  )}
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="truncate text-[13.5px] font-semibold text-foreground">{tpl.title_ru}</span>
-                      <span className="rounded-full bg-[var(--pill)] px-2 py-0.5 text-[10.5px] font-medium text-foreground">
-                        {tpl.mode === "photo_to_video_montage"
-                          ? en
-                            ? "From photo"
-                            : "По фото"
-                          : en
-                            ? "From video"
-                            : "По видео"}
-                      </span>
-                      <span className="rounded-full bg-[var(--pill)] px-2 py-0.5 text-[10.5px] font-medium text-foreground">
-                        {tpl.is_published
-                          ? en
-                            ? "Published"
-                            : "Опубликован"
-                          : en
-                            ? "Hidden"
-                            : "Скрыт"}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 line-clamp-1 text-[12px] text-muted-foreground">
-                      {tpl.description_ru} · {tpl.credits_cost} {en ? "credits" : "кредитов"}
-                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void handleTogglePublish(tpl)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-border bg-[var(--pill)] px-2.5 py-1.5 text-[12px] font-medium text-foreground hover:bg-muted"
+                    >
+                      {tpl.is_published ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                      <span>{tpl.is_published ? (en ? "Hide" : "Скрыть") : en ? "Publish" : "Опубликовать"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBuilderOpen({ scope: "global", editing: tpl })}
+                      className="inline-flex items-center gap-1 rounded-lg border border-border bg-[var(--pill)] px-2.5 py-1.5 text-[12px] font-medium text-foreground hover:bg-muted"
+                    >
+                      <Pencil className="size-3.5" />
+                      <span>{en ? "Edit" : "Изменить"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteTemplate(tpl)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-border bg-[var(--pill)] px-2.5 py-1.5 text-[12px] font-medium text-foreground hover:bg-muted"
+                      aria-label={en ? "Delete" : "Удалить"}
+                    >
+                      <Trash2 className="size-3.5" />
+                    </button>
                   </div>
                 </div>
-
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => void handleTogglePublish(tpl)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-border bg-[var(--pill)] px-2.5 py-1.5 text-[12px] font-medium text-foreground hover:bg-muted"
-                  >
-                    {tpl.is_published ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-                    <span>
-                      {tpl.is_published
-                        ? en
-                          ? "Hide"
-                          : "Скрыть"
-                        : en
-                          ? "Publish"
-                          : "Опубликовать"}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setBuilderOpen({ scope: "global", editing: tpl })}
-                    className="inline-flex items-center gap-1 rounded-lg border border-border bg-[var(--pill)] px-2.5 py-1.5 text-[12px] font-medium text-foreground hover:bg-muted"
-                  >
-                    <Pencil className="size-3.5" />
-                    <span>{en ? "Edit" : "Изменить"}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleDeleteTemplate(tpl)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-border bg-[var(--pill)] px-2.5 py-1.5 text-[12px] font-medium text-foreground hover:bg-muted"
-                    aria-label={en ? "Delete" : "Удалить"}
-                  >
-                    <Trash2 className="size-3.5" />
-                  </button>
-                </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       ) : (
         <>
-          {/* Сетка шаблонов (Общие или Мои) */}
+          {/* Сетка карточек шаблонов с живым видео-превью */}
           {visibleTemplates.length === 0 ? (
             <div className="mt-4 rounded-xl border border-border bg-background p-5 text-center">
               <p className="text-[13px] text-muted-foreground">
-                {en
-                  ? "You have no personal templates yet. Upload any reference video to clone its visual style 1-to-1."
-                  : "У тебя пока нет личных шаблонов. Загрузи понравившееся видео-пример - мы разберём его 1-в-1, и ты сможешь делать ролики по нему со своим фото или видео."}
+                {activeTab === "mine"
+                  ? en
+                    ? "You have no personal templates yet. Upload any reference video to reuse its visual style."
+                    : "У тебя пока нет личных шаблонов. Загрузи понравившееся видео-пример - мы разберём его, и ты сможешь собирать ролики по нему."
+                  : en
+                    ? "No templates in this niche yet."
+                    : "В этой нише пока нет шаблонов."}
               </p>
-              <button
-                type="button"
-                onClick={() => setBuilderOpen({ scope: "user" })}
-                className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-foreground px-4 py-2 text-[13px] font-medium text-background hover:opacity-90"
-              >
-                <Plus className="size-4" />
-                <span>{en ? "Create from reference" : "Создать шаблон из видео"}</span>
-              </button>
+              {activeTab === "mine" && (
+                <button
+                  type="button"
+                  onClick={() => setBuilderOpen({ scope: "user" })}
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-foreground px-4 py-2 text-[13px] font-medium text-background hover:opacity-90"
+                >
+                  <Plus className="size-4" />
+                  <span>{en ? "Create from reference" : "Создать шаблон из видео"}</span>
+                </button>
+              )}
             </div>
           ) : (
-            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div
+              data-testid="niche-templates-grid"
+              className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+            >
               {visibleTemplates.map((tpl) => {
-                const active = tpl.id === selected?.id;
                 const rawUserTpl = tpl.source === "user" ? userDynamic.find((d) => d.id === tpl.dbId) : null;
                 return (
-                  <div
+                  <ShowcaseTemplateCard
                     key={tpl.id}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => {
-                      setSelectedId(tpl.id);
-                      setSlotInputs({});
-                      setMediaFile(null);
-                      if (fileInputRef.current) fileInputRef.current.value = "";
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        setSelectedId(tpl.id);
-                      }
-                    }}
-                    className={cn(
-                      "cursor-pointer rounded-xl border p-3.5 text-left transition-colors",
-                      active
-                        ? "border-foreground bg-[var(--pill)]"
-                        : "border-border bg-background hover:bg-muted/40",
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        {tpl.previewUrl && (
-                          <img
-                            src={tpl.previewUrl}
-                            alt={tpl.title[lang]}
-                            className="h-11 w-7 shrink-0 rounded-md border border-border object-cover"
-                          />
-                        )}
-                        <span className="line-clamp-2 text-[14px] font-semibold text-foreground">
-                          {tpl.title[lang]}
-                        </span>
-                      </div>
-                      <span className="shrink-0 rounded-full border border-border bg-card px-2 py-0.5 text-[11px] font-medium text-foreground">
-                        {tpl.credits} {en ? "cr." : "кр."}
-                      </span>
-                    </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-card px-2 py-0.5 text-[11px] text-foreground border border-border">
-                        {tpl.mode === "photo_to_video_montage" ? (
-                          <ImageIcon className="size-3" />
-                        ) : (
-                          <Film className="size-3" />
-                        )}
-                        <span>{tpl.badge[lang]}</span>
-                      </span>
-                      {tpl.source === "user" && rawUserTpl && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void handleDeleteTemplate(rawUserTpl);
-                          }}
-                          className="ml-auto rounded-md p-1 text-muted-foreground hover:bg-card hover:text-foreground"
-                          aria-label={en ? "Delete template" : "Удалить шаблон"}
-                        >
-                          <Trash2 className="size-3.5" />
-                        </button>
-                      )}
-                    </div>
-                    <p className="mt-2 line-clamp-2 text-[12.5px] leading-relaxed text-muted-foreground">
-                      {tpl.description[lang]}
-                    </p>
-                  </div>
+                    tpl={tpl}
+                    lang={lang}
+                    active={tpl.id === selected?.id}
+                    onSelect={() => handleSelectTemplate(tpl, true)}
+                    onDelete={
+                      tpl.source === "user" && rawUserTpl
+                        ? () => void handleDeleteTemplate(rawUserTpl)
+                        : undefined
+                    }
+                  />
                 );
               })}
             </div>
           )}
 
-          {/* Форма запуска сборки по выбранному шаблону */}
+          {/* Форма запуска сборки под формат выбранного шаблона */}
           {selected && (
-            <div className="mt-5 grid grid-cols-1 gap-4 rounded-xl border border-border bg-background p-4 lg:grid-cols-2">
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-[12.5px] font-medium text-foreground">
-                    {isPhotoSelected
-                      ? en
-                        ? "1. Your photo (JPG, PNG, WEBP)"
-                        : "1. Твоё фото (JPG, PNG, WEBP)"
-                      : en
-                        ? "1. Source video (MP4, MOV, WebM)"
-                        : "1. Исходное видео (MP4, MOV, WebM)"}
-                  </label>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept={
-                      isPhotoSelected
-                        ? "image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
-                        : "video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm"
-                    }
-                    className="hidden"
-                    onChange={(e) => setMediaFile(e.target.files?.[0] ?? null)}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="mt-1.5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-card px-4 py-3 text-[13px] font-medium text-foreground transition-colors hover:bg-[var(--pill)]"
-                  >
-                    <Upload className="size-4" aria-hidden="true" />
-                    <span className="truncate">
-                      {mediaFile
-                        ? mediaFile.name
-                        : isPhotoSelected
-                          ? en
-                            ? "Choose your photo"
-                            : "Выбрать фото"
-                          : en
-                            ? "Choose video file"
-                            : "Выбрать видеофайл"}
+            <div
+              ref={formRef}
+              data-testid="template-launch-form"
+              className="mt-6 rounded-2xl border border-border bg-background p-4 sm:p-5"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border pb-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-[15px] font-semibold text-foreground">{selected.title[lang]}</h3>
+                    <span className="inline-flex items-center gap-1 rounded-full border border-border bg-[var(--pill)] px-2.5 py-0.5 text-[11px] font-medium text-foreground">
+                      <FormatIcon format={selectedFormat} />
+                      <span>{ASSEMBLY_FORMAT_META[selectedFormat].badge[lang]}</span>
                     </span>
-                  </button>
-                </div>
-
-                {selected.slotFields.map((field) => (
-                  <div key={field.key}>
-                    <label className="block text-[12.5px] font-medium text-foreground">
-                      {field.label[lang]}
-                    </label>
-                    <input
-                      type="text"
-                      value={slotInputs[field.key] ?? ""}
-                      onChange={(e) =>
-                        setSlotInputs((prev) => ({
-                          ...prev,
-                          [field.key]: e.target.value,
-                        }))
-                      }
-                      placeholder={field.placeholder[lang]}
-                      maxLength={field.maxLength ?? 160}
-                      className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2 text-[13px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
-                    />
                   </div>
-                ))}
+                  <p className="mt-1 text-[12.5px] text-muted-foreground">
+                    {ASSEMBLY_FORMAT_META[selectedFormat].summary[lang]}
+                  </p>
+                </div>
+                <span className="shrink-0 rounded-full border border-border bg-[var(--pill)] px-2.5 py-1 text-[12px] font-medium text-foreground">
+                  {selected.credits} {en ? "credits" : "кредитов"}
+                </span>
               </div>
 
-              <div className="flex flex-col">
-                <label className="block text-[12.5px] font-medium text-foreground">
-                  {isPhotoSelected
-                    ? en
-                      ? "2. Caption / voiceover text (optional)"
-                      : "2. Текст для субтитров и озвучки (необязательно)"
-                    : en
-                      ? "2. Script text for synced captions"
-                      : "2. Текст ролика для точных субтитров"}
-                </label>
-                <textarea
-                  value={scriptText}
-                  onChange={(e) => setScriptText(e.target.value)}
-                  rows={4}
-                  placeholder={
-                    isPhotoSelected
+              <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+                {/* Левая колонка: аватар / фото / планировка / голос */}
+                <div className="space-y-3.5">
+                  {showAvatarControls && (
+                    <div className="space-y-2">
+                      <label className="block text-[12.5px] font-medium text-foreground">
+                        {en ? "Avatar or your video" : "Твой аватар или видео в кадре"}
+                      </label>
+                      {savedAvatars.length > 0 && (
+                        <select
+                          value={avatarId}
+                          onChange={(e) => setAvatarId(e.target.value)}
+                          className="w-full rounded-xl border border-border bg-card px-3 py-2 text-[13px] text-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
+                        >
+                          <option value="">
+                            {en ? "Upload my own video instead" : "Загрузить своё видео вместо аватара"}
+                          </option>
+                          {savedAvatars.map((av) => (
+                            <option key={av.id} value={av.id}>
+                              {av.name}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      <input
+                        ref={videoInputRef}
+                        type="file"
+                        accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm"
+                        onChange={(e) => setVideoFile(e.target.files?.[0] ?? null)}
+                        className="hidden"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => videoInputRef.current?.click()}
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-card px-3 py-2.5 text-[12.5px] font-medium text-foreground transition-colors hover:bg-muted"
+                      >
+                        <Upload className="size-4 shrink-0" />
+                        <span className="truncate">
+                          {videoFile
+                            ? `${videoFile.name} (${(videoFile.size / 1024 / 1024).toFixed(1)} MB)`
+                            : savedAvatars.length > 0
+                              ? en
+                                ? "Or upload your video (MP4/MOV)"
+                                : "Или загрузи своё видео (MP4/MOV)"
+                              : en
+                                ? "Upload your video (MP4/MOV)"
+                                : "Загрузить своё видео (MP4/MOV)"}
+                        </span>
+                      </button>
+                    </div>
+                  )}
+
+                  {showPhotoControls && (
+                    <div className="space-y-2.5">
+                      <div>
+                        <label className="block text-[12.5px] font-medium text-foreground">
+                          {selected.niche === "real_estate"
+                            ? en
+                              ? "Property photo (JPG, PNG, WEBP)"
+                              : "Фото объекта (JPG, PNG, WEBP)"
+                            : en
+                              ? "Object or product photo (JPG, PNG, WEBP)"
+                              : "Фото объекта или продукта (JPG, PNG, WEBP)"}
+                        </label>
+                        <input
+                          ref={photoInputRef}
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                          onChange={(e) => setMediaFile(e.target.files?.[0] ?? null)}
+                          className="hidden"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => photoInputRef.current?.click()}
+                          className="mt-1.5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-card px-3 py-2.5 text-[12.5px] font-medium text-foreground transition-colors hover:bg-muted"
+                        >
+                          <Upload className="size-4 shrink-0" />
+                          <span className="truncate">
+                            {mediaFile
+                              ? `${mediaFile.name} (${(mediaFile.size / 1024 / 1024).toFixed(1)} MB)`
+                              : en
+                                ? "Choose main photo"
+                                : "Выбрать основное фото"}
+                          </span>
+                        </button>
+                      </div>
+
+                      <div>
+                        <label className="block text-[12.5px] font-medium text-foreground">
+                          {selected.niche === "real_estate"
+                            ? en
+                              ? "Floor plan or extra photo (optional)"
+                              : "Планировка или второе фото (необязательно)"
+                            : en
+                              ? "Extra angle photo (optional)"
+                              : "Дополнительный ракурс (необязательно)"}
+                        </label>
+                        <input
+                          ref={floorplanInputRef}
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                          onChange={(e) => setFloorplanFile(e.target.files?.[0] ?? null)}
+                          className="hidden"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => floorplanInputRef.current?.click()}
+                          className="mt-1.5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-[var(--pill)] px-3 py-2 text-[12.5px] font-medium text-foreground transition-colors hover:bg-muted"
+                        >
+                          <ImageIcon className="size-4 shrink-0" />
+                          <span className="truncate">
+                            {floorplanFile
+                              ? `${floorplanFile.name} (${(floorplanFile.size / 1024 / 1024).toFixed(1)} MB)`
+                              : en
+                                ? "Attach floor plan or extra photo"
+                                : "Прикрепить планировку или фото"}
+                          </span>
+                        </button>
+                      </div>
+
+                      {showInteriorToggle && (
+                        <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-card p-3">
+                          <input
+                            type="checkbox"
+                            checked={interiorTransform}
+                            onChange={(e) => setInteriorTransform(e.target.checked)}
+                            className="mt-0.5 size-4 accent-foreground"
+                          />
+                          <span className="text-[12.5px] leading-snug text-foreground">
+                            {en
+                              ? "Transform unfinished apartment into a finished designed interior"
+                              : "Превратить квартиру без отделки в готовый интерьер с дизайном"}
+                          </span>
+                        </label>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Выбор голоса */}
+                  <div>
+                    <label className="flex items-center gap-1.5 text-[12.5px] font-medium text-foreground">
+                      <Mic className="size-3.5" aria-hidden="true" />
+                      <span>{en ? "Voice for narration" : "Голос озвучки"}</span>
+                    </label>
+                    <select
+                      value={voiceId}
+                      onChange={(e) => setVoiceId(e.target.value)}
+                      className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2 text-[13px] text-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
+                    >
+                      {OKI_VOICES.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {v.name[lang]} - {v.hint[lang]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Слоты шаблона */}
+                  {selected.slotFields.map((field) => (
+                    <div key={field.key}>
+                      <label className="block text-[12.5px] font-medium text-foreground">
+                        {field.label[lang]}
+                      </label>
+                      <input
+                        type="text"
+                        value={slotInputs[field.key] ?? ""}
+                        onChange={(e) =>
+                          setSlotInputs((prev) => ({
+                            ...prev,
+                            [field.key]: e.target.value,
+                          }))
+                        }
+                        placeholder={field.placeholder[lang]}
+                        maxLength={field.maxLength ?? 160}
+                        className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2 text-[13px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                {/* Правая колонка: текст озвучки и запуск */}
+                <div className="flex flex-col">
+                  <label className="block text-[12.5px] font-medium text-foreground">
+                    {selectedFormat === "object_scenes"
                       ? en
-                        ? "Optional text to display as synced captions..."
-                        : "Если нужны титры поверх ролика - впиши фразу сюда..."
+                        ? "Object description & voiceover text"
+                        : "Описание объекта и текст озвучки"
                       : en
-                        ? "Paste the exact words spoken in the video..."
-                        : "Вставь текст, который ты говоришь в видео - субтитры попадут точно в слова..."
-                  }
-                  className="mt-1.5 w-full flex-1 resize-none rounded-xl border border-border bg-card px-3 py-2.5 text-[13px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
-                />
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[12px] text-muted-foreground">
-                    {en
-                      ? `Cost: ${selected.credits} credits (auto-refunded on error)`
-                      : `Стоимость: ${selected.credits} кредитов (вернутся при ошибке)`}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={submitting}
-                    onClick={() => void handleSubmit()}
-                    className="inline-flex items-center gap-2 rounded-xl bg-foreground px-4 py-2 text-[13px] font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-50"
-                  >
-                    {submitting ? (
-                      <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                    ) : (
-                      <Film className="size-4" aria-hidden="true" />
-                    )}
-                    <span>
-                      {submitting
+                        ? "Short script for voiceover & subtitles"
+                        : "Короткий текст для озвучки и субтитров"}
+                  </label>
+                  <textarea
+                    value={scriptText}
+                    onChange={(e) => setScriptText(e.target.value)}
+                    rows={6}
+                    placeholder={
+                      selectedFormat === "object_scenes"
                         ? en
-                          ? "Starting..."
-                          : "Запускаем..."
+                          ? "Describe the property or product highlights - voiceover and clean captions will be synced automatically."
+                          : "Опиши главные плюсы объекта или продукта - озвучка с правильными ударениями и чистые субтитры подставятся автоматически."
                         : en
-                          ? "Assemble reel"
-                          : "Собрать ролик"}
+                          ? "Paste your short script - Russian stress marks are placed automatically for voiceover while subtitles stay clean."
+                          : "Вставь короткий текст ролика - ударения для русской озвучки ставятся автоматически, а субтитры остаются чистыми."
+                    }
+                    className="mt-1.5 flex-1 resize-none rounded-xl border border-border bg-card px-3 py-2 text-[13px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
+                  />
+                  <p className="mt-1.5 text-[11.5px] text-muted-foreground">
+                    {en
+                      ? "Voiceover stress placement runs automatically; subtitles stay clean without accent marks."
+                      : "Ударения для русской озвучки ставятся автоматически, а субтитры на видео остаются чистыми."}
+                  </p>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[12px] text-muted-foreground">
+                      {en ? `Cost: ${selected.credits} credits` : `Стоимость: ${selected.credits} кредитов`}
                     </span>
-                  </button>
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => void handleSubmit()}
+                      className="inline-flex items-center gap-2 rounded-xl bg-foreground px-4 py-2 text-[13px] font-medium text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {submitting ? <Loader2 className="size-4 animate-spin" /> : <Film className="size-4" />}
+                      <span>
+                        {submitting
+                          ? en
+                            ? "Starting..."
+                            : "Запускаем..."
+                          : en
+                            ? "Assemble reel"
+                            : "Собрать ролик"}
+                      </span>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
           )}
+
+          {/* История сборок */}
+          <div className="mt-5">
+            <div className="flex items-center justify-between">
+              <h3 className="text-[13.5px] font-semibold text-foreground">
+                {en ? "Recent template renders" : "Последние сборки по шаблонам"}
+              </h3>
+              {loadingList && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
+            </div>
+
+            {renders.length === 0 && !loadingList ? (
+              <p className="mt-2 text-[12.5px] text-muted-foreground">
+                {en
+                  ? "No renders yet - pick a template above to assemble your first reel."
+                  : "Пока сборок нет - выбери шаблон выше, чтобы собрать свой первый ролик."}
+              </p>
+            ) : (
+              <div className="mt-2.5 space-y-2">
+                {renders.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background px-3.5 py-2.5"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="truncate text-[13px] font-medium text-foreground">
+                          {item.template_name}
+                        </span>
+                        <span className="rounded-full bg-[var(--pill)] px-2 py-0.5 text-[11px] font-medium text-foreground">
+                          {statusLabel(item)}
+                        </span>
+                        {item.duration_sec ? (
+                          <span className="text-[11.5px] text-muted-foreground">
+                            {Math.round(item.duration_sec)} {en ? "s" : "с"}
+                          </span>
+                        ) : null}
+                      </div>
+                      {item.error && (
+                        <p className="mt-1 truncate text-[12px] text-muted-foreground">{item.error}</p>
+                      )}
+                    </div>
+
+                    {item.status === "ready" && item.download_url ? (
+                      <a
+                        href={item.download_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-foreground px-3 py-1.5 text-[12px] font-medium text-background transition-opacity hover:opacity-90"
+                      >
+                        <Download className="size-3.5" />
+                        <span>{en ? "Download MP4" : "Скачать MP4"}</span>
+                      </a>
+                    ) : item.status === "generating_video" ||
+                      item.status === "queued" ||
+                      item.status === "processing" ? (
+                      <Loader2 className="size-4 animate-spin text-muted-foreground" />
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </>
       )}
-
-      {/* История сборок */}
-      <div className="mt-5">
-        <div className="flex items-center justify-between">
-          <h3 className="text-[13.5px] font-semibold text-foreground">
-            {en ? "Recent template renders" : "Последние сборки по шаблонам"}
-          </h3>
-          {loadingList && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
-        </div>
-
-        {!loadingList && renders.length === 0 ? (
-          <p className="mt-2 text-[12.5px] text-muted-foreground">
-            {en
-              ? "No renders yet - pick a template above to create your first 1-click reel."
-              : "Пока сборок нет - выбери шаблон выше, чтобы собрать свой первый ролик в 1 клик."}
-          </p>
-        ) : (
-          <div className="mt-2.5 space-y-2">
-            {renders.map((item) => (
-              <div
-                key={item.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background px-3.5 py-2.5"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="truncate text-[13px] font-medium text-foreground">
-                      {item.template_name}
-                    </span>
-                    <span className="rounded-full bg-[var(--pill)] px-2 py-0.5 text-[11px] font-medium text-foreground">
-                      {statusLabel(item)}
-                    </span>
-                    {typeof item.duration_sec === "number" && item.duration_sec > 0 && (
-                      <span className="text-[11.5px] text-muted-foreground">
-                        {Math.round(item.duration_sec)} {en ? "s" : "сек"}
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-0.5 truncate text-[12px] text-muted-foreground">
-                    {item.script_text}
-                  </p>
-                </div>
-
-                {item.status === "ready" && item.download_url ? (
-                  <a
-                    href={item.download_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-foreground px-3 py-1.5 text-[12px] font-medium text-background transition-opacity hover:opacity-90"
-                  >
-                    <Download className="size-3.5" aria-hidden="true" />
-                    <span>{en ? "Download MP4" : "Скачать MP4"}</span>
-                  </a>
-                ) : item.status === "generating_video" ||
-                  item.status === "queued" ||
-                  item.status === "processing" ? (
-                  <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
-                ) : null}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
 
       {builderOpen && (
         <ReferenceTemplateBuilderModal
@@ -765,10 +1210,8 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
           scope={builderOpen.scope}
           editingTemplate={builderOpen.editing ?? null}
           onClose={() => setBuilderOpen(null)}
-          onSaved={(savedTpl) => {
+          onSaved={() => {
             setBuilderOpen(null);
-            setSelectedId(savedTpl.slug);
-            if (savedTpl.scope === "user") setActiveTab("mine");
             void fetchCatalog();
           }}
         />

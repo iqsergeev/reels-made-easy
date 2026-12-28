@@ -10,6 +10,15 @@ import {
   type VideoTemplateSlotField,
 } from "./catalog";
 import { VideoTemplateSchema, validateVideoTemplate, type VideoTemplate } from "./schema";
+import {
+  ASSEMBLY_FORMAT_META,
+  NICHE_SHOWCASE_TEMPLATES,
+  normalizeAssemblyFormat,
+  normalizeTemplateNiche,
+  type NicheShowcaseTemplate,
+  type TemplateAssemblyFormat,
+  type TemplateNiche,
+} from "./niche-showcase";
 
 export type TemplateScope = "global" | "user";
 export type TemplateMode = "video_montage" | "photo_to_video_montage";
@@ -113,8 +122,13 @@ export interface DynamicVideoTemplate {
   description_ru: string;
   description_en: string;
   category: string;
+  niche?: TemplateNiche;
+  assembly_format?: TemplateAssemblyFormat;
+  required_inputs?: string[] | { ru: string; en: string };
   mode: TemplateMode;
   preview_url: string | null;
+  preview_video_url?: string | null;
+  poster_url?: string | null;
   source_video_url: string | null;
   reference_keyframes_json: ReferenceKeyframe[];
   visual_blueprint_json: Partial<VisualBlueprint>;
@@ -152,7 +166,13 @@ export interface UnifiedTemplateEntry extends VideoTemplateCatalogEntry {
   slug: string;
   mode: TemplateMode;
   category: string;
+  niche: TemplateNiche;
+  assemblyFormat: TemplateAssemblyFormat;
+  requiredInputs: { ru: string; en: string };
   previewUrl?: string | null;
+  previewVideoUrl?: string | null;
+  posterUrl?: string | null;
+  supportsInteriorTransform?: boolean;
   isPublished: boolean;
   aiPromptTemplate?: string | null;
   visualBlueprint?: Partial<VisualBlueprint>;
@@ -409,27 +429,48 @@ export function dynamicRowToUnifiedEntry(row: DynamicVideoTemplate): UnifiedTemp
       ...(typeof f.max_length === "number" ? { maxLength: f.max_length } : {}),
     }));
 
+  const niche = normalizeTemplateNiche(row.niche, row.category);
+  const assemblyFormat = normalizeAssemblyFormat(row.assembly_format, row.mode);
+  const fmtMeta = ASSEMBLY_FORMAT_META[assemblyFormat];
+  const parsedRequiredInputs = (() => {
+    const raw = row.required_inputs;
+    if (Array.isArray(raw) && raw.length > 0) {
+      const joined = sanitizeTemplateCopy(raw.join(", "));
+      return { ru: joined, en: joined };
+    }
+    if (raw && typeof raw === "object" && "ru" in raw && "en" in raw) {
+      return {
+        ru: sanitizeTemplateCopy(String(raw.ru || fmtMeta.defaultInputs.ru)),
+        en: sanitizeTemplateCopy(String(raw.en || fmtMeta.defaultInputs.en)),
+      };
+    }
+    return fmtMeta.defaultInputs;
+  })();
+
   return {
     id: row.slug,
     dbId: row.id,
     slug: row.slug,
     source: row.scope === "user" ? "user" : "global",
     mode: row.mode,
-    category: row.category || "viral",
+    category: row.category || niche,
+    niche,
+    assemblyFormat,
+    requiredInputs: parsedRequiredInputs,
     credits: row.credits_cost || VIDEO_TEMPLATE_RENDER_CREDITS,
     title: {
       ru: sanitizeTemplateCopy(row.title_ru),
       en: sanitizeTemplateCopy(row.title_en),
     },
-    badge: {
-      ru: row.mode === "photo_to_video_montage" ? "По фото" : "По видео",
-      en: row.mode === "photo_to_video_montage" ? "From photo" : "From video",
-    },
+    badge: fmtMeta.badge,
     description: {
       ru: sanitizeTemplateCopy(row.description_ru),
       en: sanitizeTemplateCopy(row.description_en),
     },
-    previewUrl: row.preview_url,
+    previewUrl: row.poster_url || row.preview_url,
+    previewVideoUrl: row.preview_video_url || row.source_video_url || null,
+    posterUrl: row.poster_url || row.preview_url || null,
+    supportsInteriorTransform: niche === "real_estate" && assemblyFormat !== "avatar_voice",
     isPublished: row.is_published,
     supportsHookTitle: slotFields.some((f) => f.key === "hook_text"),
     defaultHookTitle: {
@@ -443,29 +484,78 @@ export function dynamicRowToUnifiedEntry(row: DynamicVideoTemplate): UnifiedTemp
   };
 }
 
-/** Объединяет встроенный каталог (7 шаблонов) с динамическими шаблонами из БД. */
+export function nicheShowcaseToUnifiedEntry(tpl: NicheShowcaseTemplate): UnifiedTemplateEntry {
+  const fmtMeta = ASSEMBLY_FORMAT_META[tpl.assemblyFormat];
+  return {
+    id: tpl.id,
+    slug: tpl.id,
+    source: "builtin",
+    mode: tpl.mode,
+    category: tpl.niche,
+    niche: tpl.niche,
+    assemblyFormat: tpl.assemblyFormat,
+    requiredInputs: tpl.requiredInputs,
+    credits: tpl.credits,
+    title: tpl.title,
+    badge: fmtMeta.badge,
+    description: tpl.description,
+    previewUrl: tpl.posterUrl,
+    previewVideoUrl: tpl.previewVideoUrl,
+    posterUrl: tpl.posterUrl,
+    supportsInteriorTransform: Boolean(tpl.supportsInteriorTransform),
+    isPublished: true,
+    supportsHookTitle: tpl.slotFields.some((f) => f.key === "hook_text"),
+    defaultHookTitle: {
+      ru: tpl.slotFields.find((f) => f.key === "hook_text")?.defaultValue.ru ?? "",
+      en: tpl.slotFields.find((f) => f.key === "hook_text")?.defaultValue.en ?? "",
+    },
+    slotFields: tpl.slotFields,
+    aiPromptTemplate: tpl.aiPromptTemplate,
+  };
+}
+
+/** Объединяет витрину нишевых шаблонов, встроенный каталог и динамические шаблоны из БД. */
 export function mergeCatalogWithDynamicTemplates(
   builtIn: readonly VideoTemplateCatalogEntry[],
   dynamicRows: readonly DynamicVideoTemplate[],
 ): UnifiedTemplateEntry[] {
+  const showcaseUnified: UnifiedTemplateEntry[] = NICHE_SHOWCASE_TEMPLATES.map(nicheShowcaseToUnifiedEntry);
   const builtInUnified: UnifiedTemplateEntry[] = builtIn.map((item) => ({
     ...item,
     slug: item.id,
     source: "builtin",
     mode: "video_montage",
-    category: "viral",
+    category: "content",
+    niche: "content",
+    assemblyFormat: "avatar_voice",
+    requiredInputs: ASSEMBLY_FORMAT_META.avatar_voice.defaultInputs,
     isPublished: true,
-    previewUrl: null,
+    previewUrl: "/templates/niche/content-viral-hook-avatar.webp",
+    previewVideoUrl: "/templates/niche/content-viral-hook-avatar.mp4",
+    posterUrl: "/templates/niche/content-viral-hook-avatar.webp",
   }));
 
-  const seen = new Set(builtInUnified.map((t) => t.id));
+  const seen = new Set<string>();
   const dynamicUnified: UnifiedTemplateEntry[] = [];
   for (const row of dynamicRows) {
     if (seen.has(row.slug)) continue;
     seen.add(row.slug);
     dynamicUnified.push(dynamicRowToUnifiedEntry(row));
   }
-  return [...dynamicUnified, ...builtInUnified];
+
+  const remainingShowcase = showcaseUnified.filter((t) => {
+    if (seen.has(t.slug)) return false;
+    seen.add(t.slug);
+    return true;
+  });
+
+  const remainingBuiltIn = builtInUnified.filter((t) => {
+    if (seen.has(t.slug)) return false;
+    seen.add(t.slug);
+    return true;
+  });
+
+  return [...remainingShowcase, ...dynamicUnified, ...remainingBuiltIn];
 }
 
 export function validateDynamicSpecJson(raw: unknown): { ok: true; spec: VideoTemplate } | { ok: false; error: string } {

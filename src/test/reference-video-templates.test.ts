@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { VIDEO_TEMPLATE_CATALOG } from "@/lib/video-templates/catalog";
+import { NICHE_SHOWCASE_TEMPLATES } from "@/lib/video-templates/niche-showcase";
 import {
   VisualBlueprintSchema,
   buildPhotoToVideoPrompt,
@@ -185,10 +186,13 @@ describe("reference video templates - dynamic compiler & parser", () => {
     };
 
     const merged = mergeCatalogWithDynamicTemplates(VIDEO_TEMPLATE_CATALOG, [dynamicRow]);
-    expect(merged.length).toBe(VIDEO_TEMPLATE_CATALOG.length + 1);
-    expect(merged[0]!.slug).toBe("dyn-city-1");
-    expect(merged[0]!.badge.ru).toBe("По фото");
-    expect(merged.filter((m) => m.source === "builtin").length).toBe(7);
+    expect(merged.length).toBe(NICHE_SHOWCASE_TEMPLATES.length + VIDEO_TEMPLATE_CATALOG.length + 1);
+    const dynEntry = merged.find((m) => m.slug === "dyn-city-1");
+    expect(dynEntry).toBeDefined();
+    expect(dynEntry!.badge.ru).toBe("Сцены по фото");
+    expect(merged.filter((m) => m.source === "builtin").length).toBe(
+      NICHE_SHOWCASE_TEMPLATES.length + VIDEO_TEMPLATE_CATALOG.length,
+    );
   });
 
   it("slugifies Cyrillic titles and sanitizes dashes", () => {
