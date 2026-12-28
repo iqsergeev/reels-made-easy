@@ -14,9 +14,15 @@ function headers(key: string, json = false): Record<string, string> {
   return { "xi-api-key": key, ...(json ? { "Content-Type": "application/json" } : {}) };
 }
 
-export async function checkElevenKey(key: string, f: FetchLike = fetch): Promise<{ ok: true } | { ok: false; error: ModuleKeyError }> {
+export async function checkElevenKey(
+  key: string,
+  f: FetchLike = fetch,
+): Promise<{ ok: true } | { ok: false; error: ModuleKeyError }> {
   try {
-    const res = await f(BASE + "/v2/voices?page_size=1", { headers: headers(key), signal: AbortSignal.timeout(10_000) });
+    const res = await f(BASE + "/v2/voices?page_size=1", {
+      headers: headers(key),
+      signal: AbortSignal.timeout(10_000),
+    });
     if (res.status === 200) return { ok: true };
     if (res.status === 401) return { ok: false, error: "invalid" };
     if (res.status === 403) return { ok: false, error: "forbidden" };
@@ -26,7 +32,14 @@ export async function checkElevenKey(key: string, f: FetchLike = fetch): Promise
   }
 }
 
-export type ElevenVoice = { id: string; name: string; language: string | null; gender: string | null; preview: string | null; own: boolean };
+export type ElevenVoice = {
+  id: string;
+  name: string;
+  language: string | null;
+  gender: string | null;
+  preview: string | null;
+  own: boolean;
+};
 
 const s = (v: unknown) => (typeof v === "string" && v ? v : null);
 
@@ -34,15 +47,25 @@ export async function listElevenVoices(
   key: string,
   opts: { query?: string | null; token?: string | null },
   f: FetchLike = fetch,
-): Promise<{ ok: true; items: ElevenVoice[]; next: string | null } | { ok: false; error: "auth" | "provider" }> {
+): Promise<
+  | { ok: true; items: ElevenVoice[]; next: string | null }
+  | { ok: false; error: "auth" | "provider" }
+> {
   const q = new URLSearchParams({ page_size: "50" });
   if (opts.query) q.set("search", opts.query);
   if (opts.token) q.set("next_page_token", opts.token);
   try {
-    const res = await f(BASE + "/v2/voices?" + q.toString(), { headers: headers(key), signal: AbortSignal.timeout(20_000) });
+    const res = await f(BASE + "/v2/voices?" + q.toString(), {
+      headers: headers(key),
+      signal: AbortSignal.timeout(20_000),
+    });
     if (res.status === 401 || res.status === 403) return { ok: false, error: "auth" };
     if (res.status !== 200) return { ok: false, error: "provider" };
-    const json = (await res.json()) as { voices?: Record<string, unknown>[]; has_more?: boolean; next_page_token?: string | null };
+    const json = (await res.json()) as {
+      voices?: Record<string, unknown>[];
+      has_more?: boolean;
+      next_page_token?: string | null;
+    };
     const items = (json.voices ?? [])
       .filter((v) => s(v["voice_id"]))
       .map((v) => {
@@ -69,14 +92,23 @@ export async function synthesizeSpeech(
   voiceId: string,
   text: string,
   f: FetchLike = fetch,
-): Promise<{ ok: true; audio: Uint8Array; mime: "audio/mpeg" } | { ok: false; error: "auth" | "credits" | "provider" }> {
+): Promise<
+  | { ok: true; audio: Uint8Array; mime: "audio/mpeg" }
+  | { ok: false; error: "auth" | "credits" | "provider" }
+> {
+  // Русские ударения только в тексте, который уходит в озвучку (субтитры берут исходный сценарий).
+  const { applyRussianStress } = await import("./russian-stress");
+  const spoken = await applyRussianStress(text, { format: "unicode" });
   try {
-    const res = await f(BASE + "/v1/text-to-speech/" + encodeURIComponent(voiceId) + "?output_format=mp3_44100_128", {
-      method: "POST",
-      headers: headers(key, true),
-      body: JSON.stringify({ text, model_id: ELEVEN_TTS_MODEL }),
-      signal: AbortSignal.timeout(120_000),
-    });
+    const res = await f(
+      BASE + "/v1/text-to-speech/" + encodeURIComponent(voiceId) + "?output_format=mp3_44100_128",
+      {
+        method: "POST",
+        headers: headers(key, true),
+        body: JSON.stringify({ text: spoken, model_id: ELEVEN_TTS_MODEL }),
+        signal: AbortSignal.timeout(120_000),
+      },
+    );
     if (res.status === 401 || res.status === 403) return { ok: false, error: "auth" };
     if (res.status === 402) return { ok: false, error: "credits" };
     if (!res.ok) {

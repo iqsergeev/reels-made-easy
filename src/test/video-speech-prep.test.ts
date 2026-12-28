@@ -8,7 +8,7 @@ describe("prepareVideoSpeechPrompt", () => {
   });
   it("+ before vowel, numbers untouched", () => {
     expect(prepareVideoSpeechPrompt("Он звон+ит, з+амок +очень, крас+ивее")).toBe("Он звонИт, зАмок Очень, красИвее");
-    expect(prepareVideoSpeechPrompt("Контент 18+ и 5 + 5 это десять")).toBe("Контент 18+ и 5 + 5 это десять");
+    expect(prepareVideoSpeechPrompt("КонтЕнт 18+ и 5 + 5 это десять")).toBe("КонтЕнт 18+ и 5 + 5 это десять");
   });
   it("unambiguous ё", () => {
     expect(prepareVideoSpeechPrompt("Еще одна съемка, говори четко")).toBe("Ещё одна съёмка, говори чётко");
@@ -16,8 +16,8 @@ describe("prepareVideoSpeechPrompt", () => {
   });
   it("brands phonetic, urls and mentions kept", () => {
     const out = prepareVideoSpeechPrompt("@Image1 говорит: в xReels и OKI всё просто, смотри https://xreels.one/app @Audio1 @Video1");
-    expect(out).toBe("@Image1 говорит: в икс рилс и Оки всё просто, смотри https://xreels.one/app @Audio1 @Video1");
-    expect(prepareVideoSpeechPrompt("Заходи на xreels.one сегодня")).toBe("Заходи на икс рилс сегодня");
+    expect(out).toBe("@Image1 говорит: в икс-рИлс и Оки всё просто, смотри https://xreels.one/app @Audio1 @Video1");
+    expect(prepareVideoSpeechPrompt("Заходи на xreels.one сегодня")).toBe("Заходи на икс-рИлс сегодня");
   });
   it("english and audio-off untouched", () => {
     expect(prepareVideoSpeechPrompt("A man says xReels is great, cinematic dolly shot")).toBe("A man says xReels is great, cinematic dolly shot");

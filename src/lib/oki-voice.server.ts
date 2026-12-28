@@ -22,7 +22,13 @@ import { resolveOkiVoiceId } from "./oki-voices";
 import { loadUserFeatures } from "./user-features";
 import { keepAlive } from "./keep-alive.server";
 import { localSpeakerFor, parseOkiVoiceProvider, type OkiVoiceProvider } from "./oki-local-voice";
-import { loadLocalVoiceConfig, localBreaker, localSpeech, localTranscribe, resetLocalVoiceConfigCache } from "./oki-local-voice.server";
+import {
+  loadLocalVoiceConfig,
+  localBreaker,
+  localSpeech,
+  localTranscribe,
+  resetLocalVoiceConfigCache,
+} from "./oki-local-voice.server";
 import { cloneBreaker, cloneSpeech, loadCloneVoiceConfig } from "./oki-clone-voice.server";
 import { grokBreaker, grokSpeech, loadGrokVoiceConfig } from "./oki-grok-voice.server";
 import { createSttRunner, type SttOutcome } from "./oki-stt-dedupe";
@@ -67,7 +73,8 @@ function readServerSecret(name: string): string | undefined {
   if (fromWorker) return fromWorker;
 
   try {
-    const deno = (globalThis as { Deno?: { env?: { get?: (key: string) => string | undefined } } }).Deno;
+    const deno = (globalThis as { Deno?: { env?: { get?: (key: string) => string | undefined } } })
+      .Deno;
     const fromDeno = asSecret(deno?.env?.get?.(name));
     if (fromDeno) return fromDeno;
   } catch {
@@ -117,10 +124,12 @@ export async function authorizeOkiVoiceRequest(request: Request): Promise<AuthOk
   if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
     return { ok: false, status: 503, error: "auth_unconfigured" };
   }
-  const authHeader = request.headers.get("authorization") ?? request.headers.get("Authorization") ?? "";
+  const authHeader =
+    request.headers.get("authorization") ?? request.headers.get("Authorization") ?? "";
   if (!authHeader.startsWith("Bearer ")) return { ok: false, status: 401, error: "unauthorized" };
   const token = authHeader.slice("Bearer ".length).trim();
-  if (!token || token.split(".").length !== 3) return { ok: false, status: 401, error: "unauthorized" };
+  if (!token || token.split(".").length !== 3)
+    return { ok: false, status: 401, error: "unauthorized" };
 
   const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     global: { headers: { Authorization: `Bearer ${token}` } },
@@ -128,19 +137,35 @@ export async function authorizeOkiVoiceRequest(request: Request): Promise<AuthOk
   });
   const { data, error } = await supabase.auth.getClaims(token);
   const userId = data?.claims?.sub;
-  if (error || !userId || typeof userId !== "string") return { ok: false, status: 401, error: "unauthorized" };
+  if (error || !userId || typeof userId !== "string")
+    return { ok: false, status: 401, error: "unauthorized" };
   return { ok: true, userId, token };
 }
 
 type UsageRow = { user_id: string; day: string; tts_chars: number; stt_calls: number };
 
 function usageDb() {
-  return import("@/integrations/supabase/client.server").then(({ supabaseAdmin }) => supabaseAdmin as unknown as {
-    from: (table: string) => {
-      select: (cols: string) => { eq: (col: string, value: string) => { maybeSingle: () => PromiseLike<{ data: UsageRow | null; error: { code?: string } | null }> } };
-      upsert: (row: Record<string, unknown>) => PromiseLike<{ error: { code?: string } | null }>;
-    };
-  });
+  return import("@/integrations/supabase/client.server").then(
+    ({ supabaseAdmin }) =>
+      supabaseAdmin as unknown as {
+        from: (table: string) => {
+          select: (cols: string) => {
+            eq: (
+              col: string,
+              value: string,
+            ) => {
+              maybeSingle: () => PromiseLike<{
+                data: UsageRow | null;
+                error: { code?: string } | null;
+              }>;
+            };
+          };
+          upsert: (
+            row: Record<string, unknown>,
+          ) => PromiseLike<{ error: { code?: string } | null }>;
+        };
+      },
+  );
 }
 
 async function loadUsage(userId: string): Promise<UsageRow | null> {
@@ -185,7 +210,6 @@ function todayRow(userId: string, prev: UsageRow | null): UsageRow {
   if (prev && prev.day === day) return prev;
   return { user_id: userId, day, tts_chars: 0, stt_calls: 0 };
 }
-
 
 const adminCache = new Map<string, { at: number; admin: Promise<boolean> }>();
 const ADMIN_TTL_MS = 10 * 60_000;
@@ -278,7 +302,9 @@ async function fetchCharsLeft(): Promise<number | null> {
       headers: { "xi-api-key": key, Accept: "application/json" },
     });
     if (!res.ok) return null;
-    const body = (await res.json()) as { subscription?: { character_count?: number; character_limit?: number } };
+    const body = (await res.json()) as {
+      subscription?: { character_count?: number; character_limit?: number };
+    };
     const used = Number(body.subscription?.character_count);
     const limit = Number(body.subscription?.character_limit);
     if (!Number.isFinite(used) || !Number.isFinite(limit)) return null;
@@ -343,7 +369,10 @@ async function paidForGrokVoice(userId: string): Promise<boolean> {
 }
 
 function audioResponse(bytes: Uint8Array<ArrayBuffer>, type: string): Response {
-  return new Response(bytes, { status: 200, headers: { "Content-Type": type, "Cache-Control": "no-store" } });
+  return new Response(bytes, {
+    status: 200,
+    headers: { "Content-Type": type, "Cache-Control": "no-store" },
+  });
 }
 
 export async function streamOkiSpeech(
@@ -352,15 +381,19 @@ export async function streamOkiSpeech(
   opts: { userId?: string | undefined } = {},
 ): Promise<{ ok: true; response: Response } | { ok: false; status: number; error: string }> {
   const started = Date.now();
-  const spoken = spokenText(text).slice(0, OKI_TTS_TEXT_MAX);
-  if (!spoken) return { ok: false, status: 400, error: "empty" };
+  const clean = spokenText(text).slice(0, OKI_TTS_TEXT_MAX);
+  if (!clean) return { ok: false, status: 400, error: "empty" };
+  // Ударения для озвучки: копия текста с разметкой, исходный текст (чат, субтитры) не меняется.
+  const { applyRussianStress } = await import("./russian-stress");
+  const spoken = await applyRussianStress(clean, { format: "unicode" });
 
   // Голос OKI (1.417): мужской leo через xAI, чуть быстрее обычного. Только платным.
   // С 1.419 запасных голосов нет: нет подписки - 402, сбой или долгий ответ - 503 («Голос временно недоступен»).
   const grok = opts.userId ? loadGrokVoiceConfig() : null;
   if (!OKI_LEGACY_TTS_CHAIN) {
     if (!grok || !opts.userId) return { ok: false, status: 503, error: "unavailable" };
-    if (!(await paidForGrokVoice(opts.userId))) return { ok: false, status: 402, error: "subscription" };
+    if (!(await paidForGrokVoice(opts.userId)))
+      return { ok: false, status: 402, error: "subscription" };
     if (!grokBreaker.allow()) return { ok: false, status: 503, error: "unavailable" };
   }
   if (grok && opts.userId && grokBreaker.allow() && (await paidForGrokVoice(opts.userId))) {
@@ -369,7 +402,16 @@ export async function streamOkiSpeech(
     if (hit) {
       const copy = new Uint8Array(hit.bytes.byteLength);
       copy.set(hit.bytes);
-      console.info("[oki-voice]", JSON.stringify({ stage: "tts", provider: "grok", cache: true, chars: spoken.length, ms: Date.now() - started }));
+      console.info(
+        "[oki-voice]",
+        JSON.stringify({
+          stage: "tts",
+          provider: "grok",
+          cache: true,
+          chars: spoken.length,
+          ms: Date.now() - started,
+        }),
+      );
       return { ok: true, response: audioResponse(copy, hit.type) };
     }
     const got = await grokSpeech(grok, spoken);
@@ -378,11 +420,27 @@ export async function streamOkiSpeech(
       const keep = new Uint8Array(got.bytes.byteLength);
       keep.set(got.bytes);
       ttsCacheSet(gKey, { at: Date.now(), bytes: keep, type: got.type });
-      console.info("[oki-voice]", JSON.stringify({ stage: "tts", provider: "grok", chars: spoken.length, ms: Date.now() - started }));
+      console.info(
+        "[oki-voice]",
+        JSON.stringify({
+          stage: "tts",
+          provider: "grok",
+          chars: spoken.length,
+          ms: Date.now() - started,
+        }),
+      );
       return { ok: true, response: audioResponse(got.bytes, got.type) };
     }
     grokBreaker.fail();
-    console.info("[oki-voice]", JSON.stringify({ stage: "tts", provider: "grok", fallback: OKI_LEGACY_TTS_CHAIN, ms: Date.now() - started }));
+    console.info(
+      "[oki-voice]",
+      JSON.stringify({
+        stage: "tts",
+        provider: "grok",
+        fallback: OKI_LEGACY_TTS_CHAIN,
+        ms: Date.now() - started,
+      }),
+    );
     if (!OKI_LEGACY_TTS_CHAIN) return { ok: false, status: 503, error: "unavailable" };
   }
   if (!OKI_LEGACY_TTS_CHAIN) return { ok: false, status: 503, error: "unavailable" };
@@ -393,15 +451,34 @@ export async function streamOkiSpeech(
     const got = await cloneSpeech(clone, spoken);
     if (got && got !== "skip") {
       cloneBreaker.ok();
-      console.info("[oki-voice]", JSON.stringify({ stage: "tts", provider: "clone", chars: spoken.length, ms: Date.now() - started }));
+      console.info(
+        "[oki-voice]",
+        JSON.stringify({
+          stage: "tts",
+          provider: "clone",
+          chars: spoken.length,
+          ms: Date.now() - started,
+        }),
+      );
       return {
         ok: true,
-        response: new Response(got.bytes, { status: 200, headers: { "Content-Type": got.type, "Cache-Control": "no-store" } }),
+        response: new Response(got.bytes, {
+          status: 200,
+          headers: { "Content-Type": got.type, "Cache-Control": "no-store" },
+        }),
       };
     }
     if (got === null) {
       cloneBreaker.fail();
-      console.info("[oki-voice]", JSON.stringify({ stage: "tts", provider: "clone", fallback: true, ms: Date.now() - started }));
+      console.info(
+        "[oki-voice]",
+        JSON.stringify({
+          stage: "tts",
+          provider: "clone",
+          fallback: true,
+          ms: Date.now() - started,
+        }),
+      );
     }
   }
 
@@ -412,18 +489,32 @@ export async function streamOkiSpeech(
       const res = await localSpeech(cfg, spoken, localSpeakerFor(voiceId));
       if (res?.body) {
         localBreaker.ok();
-        console.info("[oki-voice]", JSON.stringify({ stage: "tts", provider: "local", chars: spoken.length, ttfb_ms: Date.now() - started }));
+        console.info(
+          "[oki-voice]",
+          JSON.stringify({
+            stage: "tts",
+            provider: "local",
+            chars: spoken.length,
+            ttfb_ms: Date.now() - started,
+          }),
+        );
         return {
           ok: true,
           response: new Response(res.body, {
             status: 200,
-            headers: { "Content-Type": res.headers.get("Content-Type") || "audio/mpeg", "Cache-Control": "no-store" },
+            headers: {
+              "Content-Type": res.headers.get("Content-Type") || "audio/mpeg",
+              "Cache-Control": "no-store",
+            },
           }),
         };
       }
       localBreaker.fail();
       resetLocalVoiceConfigCache();
-      console.info("[oki-voice]", JSON.stringify({ stage: "tts", provider: "local", fallback: provider === "auto" }));
+      console.info(
+        "[oki-voice]",
+        JSON.stringify({ stage: "tts", provider: "local", fallback: provider === "auto" }),
+      );
     }
     if (provider === "local") return { ok: false, status: 503, error: "unavailable" };
   }
@@ -432,14 +523,18 @@ export async function streamOkiSpeech(
   if (!key) return { ok: false, status: 503, error: "unavailable" };
 
   const left = peekCharsLeft();
-  if (left !== null && left < spoken.length) return { ok: false, status: 503, error: "unavailable" };
+  if (left !== null && left < spoken.length)
+    return { ok: false, status: 503, error: "unavailable" };
 
   const cacheKey = `${voiceId ?? ""}:${spoken}`;
   const cached = ttsCacheGet(cacheKey);
   if (cached) {
     const copy = new Uint8Array(cached.bytes.byteLength);
     copy.set(cached.bytes);
-    console.info("[oki-voice]", JSON.stringify({ stage: "tts", cache: true, chars: spoken.length, ms: Date.now() - started }));
+    console.info(
+      "[oki-voice]",
+      JSON.stringify({ stage: "tts", cache: true, chars: spoken.length, ms: Date.now() - started }),
+    );
     return {
       ok: true,
       response: new Response(copy, {
@@ -451,26 +546,33 @@ export async function streamOkiSpeech(
 
   let upstream: Response;
   try {
-    upstream = await fetch(`${ttsUrl(voiceId)}?optimize_streaming_latency=${OKI_TTS_STREAM_LATENCY}`, {
-      method: "POST",
-      headers: {
-        "xi-api-key": key,
-        "Content-Type": "application/json",
-        Accept: "audio/mpeg",
+    upstream = await fetch(
+      `${ttsUrl(voiceId)}?optimize_streaming_latency=${OKI_TTS_STREAM_LATENCY}`,
+      {
+        method: "POST",
+        headers: {
+          "xi-api-key": key,
+          "Content-Type": "application/json",
+          Accept: "audio/mpeg",
+        },
+        body: JSON.stringify({
+          text: spoken,
+          model_id: OKI_TTS_MODEL,
+          language_code: OKI_TTS_LANGUAGE,
+          voice_settings: { stability: 0.5, similarity_boost: 0.75 },
+        }),
       },
-      body: JSON.stringify({
-        text: spoken,
-        model_id: OKI_TTS_MODEL,
-        language_code: OKI_TTS_LANGUAGE,
-        voice_settings: { stability: 0.5, similarity_boost: 0.75 },
-      }),
-    });
+    );
   } catch {
     return { ok: false, status: 502, error: "upstream" };
   }
   if (!upstream.ok || !upstream.body) {
     // Тело ошибки не логируем: там могут быть детали ключа или аккаунта.
-    return { ok: false, status: upstream.status === 401 || upstream.status === 403 ? 503 : 502, error: "upstream" };
+    return {
+      ok: false,
+      status: upstream.status === 401 || upstream.status === 403 ? 503 : 502,
+      error: "upstream",
+    };
   }
   const contentType = upstream.headers.get("Content-Type") || "audio/mpeg";
   const type = contentType.includes("audio") ? contentType : "audio/mpeg";
@@ -484,7 +586,10 @@ export async function streamOkiSpeech(
       /* кэш необязателен */
     }
   })();
-  console.info("[oki-voice]", JSON.stringify({ stage: "tts", cache: false, chars: spoken.length, ttfb_ms: ttfb }));
+  console.info(
+    "[oki-voice]",
+    JSON.stringify({ stage: "tts", cache: false, chars: spoken.length, ttfb_ms: ttfb }),
+  );
   return {
     ok: true,
     response: new Response(toClient, {
@@ -512,7 +617,17 @@ export async function transcribeOkiSpeech(
       const sttStarted = Date.now();
       const text = await localTranscribe(cfg, bytes, safeMime);
       // Текст речи в журнал не пишем: только исход, размер и время.
-      console.info("[oki-voice]", JSON.stringify({ stage: "stt", provider: "local", ok: Boolean(text), kb: Math.round(bytes.byteLength / 1024), mime: safeMime, ms: Date.now() - sttStarted }));
+      console.info(
+        "[oki-voice]",
+        JSON.stringify({
+          stage: "stt",
+          provider: "local",
+          ok: Boolean(text),
+          kb: Math.round(bytes.byteLength / 1024),
+          mime: safeMime,
+          ms: Date.now() - sttStarted,
+        }),
+      );
       if (text) {
         localBreaker.ok();
         return { ok: true, text: correctOkiTranscript(text) };
@@ -520,13 +635,21 @@ export async function transcribeOkiSpeech(
       localBreaker.fail();
       resetLocalVoiceConfigCache();
     } else {
-      console.info("[oki-voice]", JSON.stringify({ stage: "stt", provider: "local", skipped: cfg ? "breaker" : "no_config" }));
+      console.info(
+        "[oki-voice]",
+        JSON.stringify({ stage: "stt", provider: "local", skipped: cfg ? "breaker" : "no_config" }),
+      );
     }
     if (provider === "local") return { ok: false, status: 503, error: "unavailable" };
   }
   const key = apiKey();
   if (!key) return { ok: false, status: 503, error: "unavailable" };
-  const ext = safeMime.includes("mp4") || safeMime.includes("m4a") ? "m4a" : safeMime.includes("mpeg") || safeMime.includes("mp3") ? "mp3" : "webm";
+  const ext =
+    safeMime.includes("mp4") || safeMime.includes("m4a")
+      ? "m4a"
+      : safeMime.includes("mpeg") || safeMime.includes("mp3")
+        ? "mp3"
+        : "webm";
   const form = new FormData();
   form.set("model_id", OKI_STT_MODEL);
   form.set("language_code", "ru");
@@ -544,7 +667,11 @@ export async function transcribeOkiSpeech(
     return { ok: false, status: 502, error: "upstream" };
   }
   if (!upstream.ok) {
-    return { ok: false, status: upstream.status === 401 || upstream.status === 403 ? 503 : 502, error: "upstream" };
+    return {
+      ok: false,
+      status: upstream.status === 401 || upstream.status === 403 ? 503 : 502,
+      error: "upstream",
+    };
   }
   const body = (await upstream.json()) as { text?: unknown };
   const text = typeof body.text === "string" ? body.text.replace(/\s+/g, " ").trim() : "";
@@ -552,16 +679,29 @@ export async function transcribeOkiSpeech(
   return { ok: true, text: correctOkiTranscript(text) };
 }
 
-
 export async function readProfileOkiVoiceId(userId: string): Promise<string> {
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin = supabaseAdmin as unknown as {
       from: (table: string) => {
-        select: (cols: string) => { eq: (col: string, value: string) => { maybeSingle: () => PromiseLike<{ data: { settings?: unknown } | null; error: { code?: string } | null }> } };
+        select: (cols: string) => {
+          eq: (
+            col: string,
+            value: string,
+          ) => {
+            maybeSingle: () => PromiseLike<{
+              data: { settings?: unknown } | null;
+              error: { code?: string } | null;
+            }>;
+          };
+        };
       };
     };
-    const { data, error } = await admin.from("profiles").select("settings").eq("user_id", userId).maybeSingle();
+    const { data, error } = await admin
+      .from("profiles")
+      .select("settings")
+      .eq("user_id", userId)
+      .maybeSingle();
     if (error) return resolveOkiVoiceId(OKI_VOICE_ID);
     const { parseSettingsVoiceId } = await import("./oki-voices");
     return parseSettingsVoiceId(data?.settings);
@@ -576,11 +716,24 @@ export async function writeProfileOkiVoiceId(userId: string, voiceId: string): P
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin = supabaseAdmin as unknown as {
       from: (table: string) => {
-        select: (cols: string) => { eq: (col: string, value: string) => { maybeSingle: () => PromiseLike<{ data: { settings?: unknown } | null; error: unknown }> } };
-        update: (row: Record<string, unknown>) => { eq: (col: string, value: string) => PromiseLike<{ error: { code?: string } | null }> };
+        select: (cols: string) => {
+          eq: (
+            col: string,
+            value: string,
+          ) => {
+            maybeSingle: () => PromiseLike<{ data: { settings?: unknown } | null; error: unknown }>;
+          };
+        };
+        update: (row: Record<string, unknown>) => {
+          eq: (col: string, value: string) => PromiseLike<{ error: { code?: string } | null }>;
+        };
       };
     };
-    const { data } = await admin.from("profiles").select("settings").eq("user_id", userId).maybeSingle();
+    const { data } = await admin
+      .from("profiles")
+      .select("settings")
+      .eq("user_id", userId)
+      .maybeSingle();
     const { mergeSettingsVoiceId } = await import("./oki-voices");
     const settings = mergeSettingsVoiceId(data?.settings, id);
     const { error } = await admin.from("profiles").update({ settings }).eq("user_id", userId);
@@ -609,6 +762,11 @@ const sttRunner = createSttRunner({
   log: (event) => console.info("[oki-voice]", JSON.stringify(event)),
 });
 
-export function runOkiStt(userId: string, reqId: string | undefined, bytes: Uint8Array, mime: string): Promise<SttOutcome> {
+export function runOkiStt(
+  userId: string,
+  reqId: string | undefined,
+  bytes: Uint8Array,
+  mime: string,
+): Promise<SttOutcome> {
   return sttRunner.run(userId, reqId, bytes, mime);
 }

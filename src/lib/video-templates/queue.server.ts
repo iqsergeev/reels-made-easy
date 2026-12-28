@@ -123,6 +123,11 @@ export async function enqueueTemplateRender(userId: string, rawInput: unknown) {
     ttsText: input.tts_text,
     captionText: input.caption_text,
   });
+  // Канал озвучки шаблона: русские ударения для будущей/отдельной озвучки. Субтитры (caption_text) всегда чистые.
+  if (channels.ttsText && /[а-яёА-ЯЁ]/.test(channels.ttsText)) {
+    const { applyRussianStress, stripStressMarks } = await import("../russian-stress");
+    channels.ttsText = await applyRussianStress(stripStressMarks(channels.ttsText), { format: "unicode" });
+  }
   if (!channels.captionText) {
     return { ok: false as const, status: 400, error: "Добавь текст ролика для субтитров" };
   }

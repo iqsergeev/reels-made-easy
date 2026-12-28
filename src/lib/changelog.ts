@@ -17,18 +17,16 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "1.686",
+    version: "1.687",
     date: "2026-12-28",
     bullets: {
       ru: [
-        "В «Чате» появился выбор нейросети: «Консилиум» (бывший «Смарт-режим»), Grok 4.7, GPT-6.3 Astra, Claude Opus 5.6, Gemini 3.1 Pro или «Своя нейросеть»",
-        "В «Консилиуме» над ответом работают сразу 4 флагманские нейросети: они дополняют и проверяют друг друга и собирают один усиленный вердикт. Он включён по умолчанию",
-        "Списание по фактическому объёму текста: отдельная нейросеть - от 1 кредита, «Консилиум» - обычно около 8-10 кредитов. Точное списание видно под каждым ответом",
+        "Русская озвучка теперь звучит правильнее: перед озвучкой xReels сам расставляет ударения в словах, включая название xReels и OKI",
+        "Субтитры, тексты и сообщения в чате остаются чистыми - знаки ударений в них не появляются",
       ],
       en: [
-        "Chat now lets you choose a neural network: Consilium (the former Smart mode), Grok 4.7, GPT-6.3 Astra, Claude Opus 5.6, Gemini 3.1 Pro or your own neural network",
-        "In Consilium, four flagship neural networks work on the answer together: they complement and check each other and build one stronger verdict. It is on by default",
-        "Credits are charged by actual text volume: a single neural network from 1 credit, Consilium usually about 8-10 credits. The exact charge is shown under each answer",
+        "Russian voiceovers now sound more natural: xReels places word stresses automatically before voicing, including the names xReels and OKI",
+        "Subtitles, texts and chat messages stay clean - stress marks never appear in them",
       ],
     },
   },
@@ -37,12 +35,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-28",
     bullets: {
       ru: [
-        "В разделе «Мой контент» -> «Шаблоны» появился монтаж видео по шаблонам в 1 клик («Прогулка и 3D-титры» и «Динамичный монтаж») - загрузи ролик, вставь текст и забери готовый MP4 с титрами, звуком и уникализацией",
-        "Стоимость сборки - 15 кредитов за ролик, при ошибке кредиты возвращаются автоматически; тариф добавлен в прайс кредитов",
+        "Русская озвучка теперь звучит правильнее: перед озвучкой xReels сам расставляет ударения в словах, включая название xReels и OKI",
+        "Субтитры, тексты и сообщения в чате остаются чистыми - знаки ударений в них не появляются",
       ],
       en: [
-        "Added 1-click video templates in My Content -> Templates (Walk & Talk 3D and Dynamic Reels Edit) - upload a video, paste your script, and download a finished MP4 with captions, sound, and unique export",
-        "Flat price of 15 credits per reel with automatic credit refund on failure; added to the credits pricing page",
+        "Russian voiceovers now sound more natural: xReels places word stresses automatically before voicing, including the names xReels and OKI",
+        "Subtitles, texts and chat messages stay clean - stress marks never appear in them",
       ],
     },
   },
@@ -500,7 +498,8 @@ export const CHANGELOG: ChangelogEntry[] = [
     bullets: {
       ru: [
         "В «Медиаплане» карусель показывает настоящие слайды: листай их стрелками или свайпом прямо в карточке, а по нажатию открой все слайды по порядку",
-        "На телефоне кнопка меню больше не закрывает сводку «В плане» в «Медиаплане»"],
+        "На телефоне кнопка меню больше не закрывает сводку «В плане» в «Медиаплане»",
+      ],
       en: [
         "In the Media plan, a carousel shows its real slides: flip through them with arrows or a swipe right in the card, or tap to open all slides in order",
         "On phones, the menu button no longer covers the Planned summary in the Media plan",
