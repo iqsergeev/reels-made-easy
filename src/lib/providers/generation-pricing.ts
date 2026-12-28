@@ -84,7 +84,8 @@ function normalizeVariant(modelId: string, variant?: string): string {
     modelId === "nano-banana-2-lite" ||
     modelId === "nano-banana-2" ||
     modelId === "nano-banana-pro" ||
-    modelId === "gpt-image-2"
+    modelId === "gpt-image-2" ||
+    modelId === "muse-image-2"
   ) {
     return "1K";
   }
