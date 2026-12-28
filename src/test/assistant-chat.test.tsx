@@ -512,7 +512,7 @@ describe("стартовый экран чата", () => {
     expect(screen.queryByText(/осталось 5 из 5/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Могу помочь начать с подложек/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Расскажи подробнее" })).not.toBeInTheDocument();
-    expect(screen.queryByTestId("chat-mode-trigger")).not.toBeInTheDocument();
+    expect(screen.getAllByTestId("chat-mode-trigger").length).toBeGreaterThan(0);
     expect(screen.queryByTestId("chat-account-trigger")).not.toBeInTheDocument();
     expect(screen.queryByTestId("chat-account-bar")).not.toBeInTheDocument();
     for (const id of ["assistant-start-utp", "assistant-starter", "capabilities", "assistant-start-plan", "chat-account-connect", "assistant-proactive", "mcp-status-badge", "mcp-status-badge-placeholder"]) {
@@ -811,7 +811,7 @@ describe("компактный стартовый экран: шапка и ак
 
   it("над полем ввода нет выбора модели и статуса подключения", () => {
     wrap({ initialTurns: [] });
-    expect(screen.queryByTestId("chat-mode-trigger")).toBeNull();
+    expect(screen.getAllByTestId("chat-mode-trigger").length).toBeGreaterThan(0);
     expect(screen.queryByTestId("mcp-status-badge")).toBeNull();
     expect(screen.getByTestId("assistant-composer")).toContainElement(screen.getByTestId("assistant-input"));
   });

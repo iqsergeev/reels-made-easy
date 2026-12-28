@@ -710,7 +710,6 @@ export const en: CabinetDict = {
     hintChipsLabel: "What to do next",
     nextStepsLabel: "Next steps",
     modelPicker: {
-      label: "AI model",
       loading: "Checking model",
       smart: "OpenAI · Smart",
       smartHint: "OKI routes simple and complex requests to different OpenAI models.",
@@ -718,7 +717,18 @@ export const en: CabinetDict = {
       connectMcp: "Connect MCP",
       connectMcpUnavailable: "The OKI agent in xReels cannot connect to external MCP services yet.",
       connectXReels: "Connect xReels to another assistant",
-      mcpSmart: "Smart mode",
+      consilium: "Consilium",
+      label: "Neural network",
+      consiliumHint:
+        "Consilium is the former Smart mode. Four flagship neural networks work on your answer together: they complement and check each other, then build one stronger verdict. You can also pick one neural network on its own. Consilium is on by default.",
+      priceConsilium: "Usually about 8-10 credits, charged by actual volume",
+      priceSingle: "From 1 credit, charged by actual volume",
+      priceOwn: "Same as a regular OKI answer - from 1 credit",
+      own: "Your own neural network",
+      ownHint:
+        "If you connected your own neural network via MCP or API, choose this option - it answers instead, and Consilium stays off.",
+      connectOwn: "Connect your own neural network",
+      mcpSmart: "Consilium",
       mcpSmartLocked: "Requires a confirmed MCP service connection to the OKI agent in xReels.",
       unavailable: "Model unavailable",
       unavailableHint: "Could not confirm an AI model is configured for text chat.",

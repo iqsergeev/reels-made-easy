@@ -245,3 +245,44 @@ export async function chargeAiUsage(p: {
     return null;
   }
 }
+
+/**
+ * Доплата за режим «Консилиум» (1.685): обычный ответ уже списан withCharge (1 кредит),
+ * здесь списывается разница до цены консилиума. Админ платит так же, как все.
+ */
+export async function chargeConsiliumExtra(p: {
+  userId: string;
+  credits: number;
+  turnId?: string | null;
+  experts: number;
+  label?: string;
+}): Promise<{ credits: number; balance: number | null } | null> {
+  try {
+    if (!Number.isInteger(p.credits) || p.credits <= 0) return null;
+    const res = await deps.debit(p.userId, p.credits, "oki_consilium");
+    const ok = res.ok;
+    if (!ok) console.error("[oki-credits] consilium debit failed", JSON.stringify({ user: p.userId, reason: res.reason }));
+    const row: UsageLedgerRow = {
+      user_id: p.userId,
+      turn_id: p.turnId ? p.turnId.slice(0, 80) : null,
+      kind: "oki_chat",
+      call_kind: "consilium",
+      model: "consilium",
+      prompt_tokens: 0,
+      completion_tokens: 0,
+      cost_usd: 0,
+      cost_rub: 0,
+      usd_rub_rate: deps.rate?.() ?? usdRubRate(),
+      markup: AI_CREDIT_MARKUP,
+      credits_charged: ok ? p.credits : 0,
+      balance_after: ok ? res.balance : null,
+      note: ok ? (p.label ?? "consilium") + ":" + p.experts : "debit_failed:" + res.reason,
+    };
+    await deps.insertLedger([row]).catch(() => undefined);
+    const acc = await deps.account(p.userId);
+    return { credits: ok ? p.credits : 0, balance: ok ? res.balance : (acc?.balance ?? null) };
+  } catch (e) {
+    console.error("[oki-credits] consilium charge failed", e instanceof Error ? e.message : "error");
+    return null;
+  }
+}

@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.685",
+    date: "2026-12-28",
+    bullets: {
+      ru: [
+        "В «Чате» появился выбор нейросети: «Консилиум» (бывший «Смарт-режим»), Grok 4.7, GPT-6.3 Astra, Claude Opus 5.6, Gemini 3.1 Pro или «Своя нейросеть»",
+        "В «Консилиуме» над ответом работают сразу 4 флагманские нейросети: они дополняют и проверяют друг друга и собирают один усиленный вердикт. Он включён по умолчанию",
+        "Списание по фактическому объёму текста: отдельная нейросеть - от 1 кредита, «Консилиум» - обычно около 8-10 кредитов. Точное списание видно под каждым ответом",
+      ],
+      en: [
+        "Chat now lets you choose a neural network: Consilium (the former Smart mode), Grok 4.7, GPT-6.3 Astra, Claude Opus 5.6, Gemini 3.1 Pro or your own neural network",
+        "In Consilium, four flagship neural networks work on the answer together: they complement and check each other and build one stronger verdict. It is on by default",
+        "Credits are charged by actual text volume: a single neural network from 1 credit, Consilium usually about 8-10 credits. The exact charge is shown under each answer",
+      ],
+    },
+  },
+  {
     version: "1.684",
     date: "2026-12-28",
     bullets: {
