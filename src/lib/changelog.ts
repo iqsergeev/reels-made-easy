@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.694",
+    date: "2026-12-28",
+    bullets: {
+      ru: [
+        "На странице прайса в кредитах появился блок «Подписки xReels: Бесплатно, 1 690 ₽ и 4 990 ₽»",
+        "Для бесплатной версии, «Базового» и «Полного доступа» расписано, что входит в каждый уровень и какие лимиты действуют",
+      ],
+      en: [
+        "The credit pricing page now has a block with xReels subscriptions: Free, 1 690 ₽ and 4 990 ₽",
+        "The Free version, Basic and Full access now list what each level includes and which limits apply",
+      ],
+    },
+  },
+  {
     version: "1.693",
     date: "2026-12-28",
     bullets: {
