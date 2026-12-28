@@ -17,7 +17,7 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "1.689",
+    version: "1.690",
     date: "2026-12-28",
     bullets: {
       ru: [
@@ -29,6 +29,18 @@ export const CHANGELOG: ChangelogEntry[] = [
         "Added a reference video template builder in My Content -> Templates: upload any reference clip to capture its framing, lighting, cut timing and captions 1-to-1",
         "Create personal templates in My Templates and generate reels in two modes - From photo or From video",
         "Finished template renders are now saved automatically into your My Content library",
+      ],
+    },
+  },
+  {
+    version: "1.689",
+    date: "2026-12-28",
+    bullets: {
+      ru: [
+        "Меню выбора нейросети в «Чате» больше не уходит за край экрана: оно открывается туда, где больше места, и прокручивается до последнего пункта",
+      ],
+      en: [
+        "The neural network picker in Chat no longer goes past the screen edge: it opens toward the side with more room and scrolls down to the last option",
       ],
     },
   },

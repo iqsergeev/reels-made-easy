@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Plug, Users } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useT } from "@/lib/cabinet-i18n";
@@ -6,6 +6,46 @@ import { CHAT_MODEL_IDS, normalizeChatModel, type ChatModelId } from "@/lib/cons
 
 export type ChatAnswerMode = ChatModelId;
 const STORAGE_KEY = "xreels.chat.answerMode";
+
+
+const VIEW_PAD = 16;
+const SIDE_OFFSET = 8;
+
+type MenuPlacement = { side: "top" | "bottom"; align: "start" | "end"; maxHeight: number };
+
+/**
+ * Сторона и предельная высота меню «Нейросеть»: считаем место над кнопкой и под ней
+ * до края видимого окна (с отступом 16px) и открываем туда, где места больше.
+ * Если список всё равно не помещается целиком, высота ограничивается доступным местом,
+ * а сам список прокручивается внутри.
+ */
+export function computeChatMenuPlacement(
+  rect: { top: number; bottom: number; left: number; right: number },
+  view: { top: number; bottom: number; left: number; right: number },
+  menuWidth: number,
+): MenuPlacement {
+  const below = view.bottom - rect.bottom - SIDE_OFFSET - VIEW_PAD;
+  const above = rect.top - view.top - SIDE_OFFSET - VIEW_PAD;
+  const side: "top" | "bottom" = above >= below ? "top" : "bottom";
+  const maxHeight = Math.max(0, Math.floor(Math.max(above, below)));
+  // По горизонтали: если список, выровненный по левому краю кнопки, уходит за правый край - выравниваем по правому.
+  const align: "start" | "end" =
+    rect.left + menuWidth > view.right - 12 && rect.right - menuWidth >= view.left + 12 ? "end" : "start";
+  return { side, align, maxHeight };
+}
+
+function readViewport() {
+  const vv = typeof window !== "undefined" ? window.visualViewport : null;
+  if (vv && vv.height > 0) {
+    return {
+      top: vv.offsetTop,
+      bottom: vv.offsetTop + vv.height,
+      left: vv.offsetLeft,
+      right: vv.offsetLeft + vv.width,
+    };
+  }
+  return { top: 0, bottom: window.innerHeight, left: 0, right: window.innerWidth };
+}
 
 /** Выбор нейросети в «Чате»: «Консилиум» по умолчанию, 4 флагмана по отдельности или своя нейросеть. */
 export function readChatAnswerMode(): ChatAnswerMode {
@@ -22,6 +62,36 @@ export function ChatModelPicker({ onOpenMcp, compact }: {
 }) {
   const { modelPicker: M } = useT().assistantChat;
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const [placement, setPlacement] = useState<MenuPlacement>({ side: "top", align: "start", maxHeight: 480 });
+  const updatePlacement = useCallback(() => {
+    const el = triggerRef.current;
+    if (!el || typeof window === "undefined") return;
+    const view = readViewport();
+    const menuWidth = Math.min(360, view.right - view.left - 24);
+    const next = computeChatMenuPlacement(el.getBoundingClientRect(), view, menuWidth);
+    setPlacement((prev) =>
+      prev.side === next.side && prev.align === next.align && prev.maxHeight === next.maxHeight ? prev : next,
+    );
+  }, []);
+  useLayoutEffect(() => {
+    if (!open) return;
+    updatePlacement();
+    // Пересчитываем при изменении размера окна и при любой прокрутке (в том числе ленты чата).
+    window.addEventListener("resize", updatePlacement);
+    window.addEventListener("scroll", updatePlacement, true);
+    window.addEventListener("orientationchange", updatePlacement);
+    const vv = window.visualViewport;
+    vv?.addEventListener("resize", updatePlacement);
+    vv?.addEventListener("scroll", updatePlacement);
+    return () => {
+      window.removeEventListener("resize", updatePlacement);
+      window.removeEventListener("scroll", updatePlacement, true);
+      window.removeEventListener("orientationchange", updatePlacement);
+      vv?.removeEventListener("resize", updatePlacement);
+      vv?.removeEventListener("scroll", updatePlacement);
+    };
+  }, [open, updatePlacement]);
   const [mode, setMode] = useState<ChatAnswerMode>("consilium");
   useEffect(() => {
     setMode(readChatAnswerMode());
@@ -53,9 +123,17 @@ export function ChatModelPicker({ onOpenMcp, compact }: {
   const label = names[mode];
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        // Считаем сторону и высоту до отрисовки меню, чтобы оно сразу открылось в нужную сторону.
+        if (next) updatePlacement();
+        setOpen(next);
+      }}
+    >
       <PopoverTrigger asChild>
         <button
+          ref={triggerRef}
           type="button"
           data-testid="chat-mode-trigger"
           data-mode={mode}
@@ -73,12 +151,20 @@ export function ChatModelPicker({ onOpenMcp, compact }: {
         </button>
       </PopoverTrigger>
       <PopoverContent
-        align="start"
-        side="top"
-        sideOffset={8}
+        align={placement.align}
+        side={placement.side}
+        sideOffset={SIDE_OFFSET}
+        avoidCollisions={false}
         collisionPadding={12}
         data-testid="chat-model-menu"
-        className="chat-menu w-[min(360px,calc(100vw-24px))] rounded-2xl p-3"
+        data-side-choice={placement.side}
+        style={{
+          maxHeight: placement.maxHeight,
+          overflowY: "auto",
+          overscrollBehavior: "contain",
+          WebkitOverflowScrolling: "touch",
+        }}
+        className="chat-menu max-h-[calc(100dvh-32px)] w-[min(360px,calc(100vw-24px))] overflow-y-auto overscroll-contain rounded-2xl p-3"
       >
         <p className="text-sm font-semibold">{M.label}</p>
         <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{M.consiliumHint}</p>
