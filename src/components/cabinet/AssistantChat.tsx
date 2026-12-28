@@ -61,6 +61,7 @@ import { OkiCopyButton } from "./OkiCopyButton";
 import { okiTextSmallTalk } from "@/lib/oki-text-small-talk";
 import type { ChatSectionId } from "@/lib/cabinet-chat-links";
 import { ChatSectionText } from "./ChatSectionText";
+import { ChatModelPicker, readChatAnswerMode } from "./ChatModelPicker";
 import { ChatHelpCard } from "./ChatHelpCard";
 import { ChatAttachMenu, type ChatAttachmentItem } from "./ChatAttachMenu";
 import {
@@ -1819,6 +1820,7 @@ export function AssistantChat({
             overlayState: resolveActiveOverlayState(),
           },
           turn: { id, at, section: "chat", keep: true },
+          model: readChatAnswerMode(),
           voice,
           autoPlayToken: id,
         });
@@ -2474,6 +2476,7 @@ export function AssistantChat({
         buttonClassName="chat-round-btn !size-9"
         testId={start ? "assistant-start-plus" : "assistant-plus"}
       />
+      <ChatModelPicker compact={!start} onOpenMcp={onOpenSection ? () => onOpenSection("mcp") : undefined} />
       {start && <div className="min-w-0 flex-1" aria-hidden="true" />}
       {!start && (
         <div className="relative min-w-0 flex-1 self-center">

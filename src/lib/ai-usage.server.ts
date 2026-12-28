@@ -62,3 +62,9 @@ export async function collectAiUsage<T>(fn: () => Promise<T>): Promise<{ result:
     c.closed = true;
   }
 }
+
+/** Снимок вызовов модели, уже записанных в текущий сбор (для расчёта цены «Консилиума» до списания). */
+export function peekAiUsageCalls(): AiUsageCall[] {
+  const c = store?.getStore();
+  return c && !c.closed ? [...c.calls] : [];
+}

@@ -375,13 +375,93 @@ export async function answerHelp(
   }
   const ref: CreditsRef = { admin: false };
   return withCharge(userId, turnId, ref, async () => {
-    const res = data.voice ? await answerHelpVoice(data, userId, ref) : await answerHelpPaid(data, userId, ref, onDelta);
+    let res = data.voice ? await answerHelpVoice(data, userId, ref) : await answerHelpPaid(data, userId, ref, onDelta);
     // Память: после ответа - фоном достать факты о человеке из его сообщения (только платным, проверка внутри).
     // Вызов внутри сбора: если модель памяти ответит позже, он попадёт в журнал с 0 кредитов.
     const accountId = data.context.chatAccount?.id ?? null;
     if (isBillableHelpResult(res)) rememberLater(userId, data.question, data.voice ? "voice" : "chat", accountId);
+    // Выбор нейросети в «Чате»: «Консилиум» (по умолчанию), одна из 4 флагманских моделей или «Своя нейросеть».
+    if (!data.voice && data.context.section === "chat") {
+      try {
+        res = await applyChatModelChoice(res, data, userId, turnId ?? null);
+      } catch (e) {
+        console.error("[consilium] skipped", e instanceof Error ? e.message : "error");
+      }
+    }
     return res;
   });
+}
+
+const CONSILIUM_SKIP_RE = /^(привет|здравствуй|здравствуйте|хай|hi|hello|спасибо|благодарю|ок|окей|ok|да|нет|ага|понял|понятно|хорошо|thanks|thank you)[!.\s]*$/i;
+
+const SINGLE_MODEL_LABEL: Record<string, string> = {
+  "grok-4.7": "Grok 4.7",
+  "gpt-6.3-astra": "GPT-6.3 Astra",
+  "claude-opus-5-6": "Claude Opus 5.6",
+  "gemini-3.1-pro": "Gemini 3.1 Pro",
+};
+
+async function applyChatModelChoice<R extends HelpResult>(
+  res: R,
+  data: { question: string; context: z.infer<typeof contextSchema>; model?: string | undefined },
+  userId: string,
+  turnId: string | null,
+): Promise<R> {
+  const pricing = await import("./consilium-pricing");
+  const choice = pricing.normalizeChatModel(data.model);
+  if (choice === "own") return res;
+  const consilium = await import("./consilium.server");
+  if (!consilium.consiliumConfigured()) return res;
+  if (!res.ok || res.intent !== "help" || res.answer.kind !== "text") return res;
+  if (!isBillableHelpResult(res)) return res;
+  const q = data.question.trim();
+  if (q.length < 12 || CONSILIUM_SKIP_RE.test(q) || isIdentityQuestion(q) || isGreeting(q) || isAck(q)) return res;
+  const draft = res.answer.text;
+  if (draft.trim().length < 40) return res;
+  const lang = helpLang(data);
+  const usageApi = await import("./ai-usage.server");
+  let text: string;
+  let note: string;
+  let extraUsage: Array<{ model: string; promptTokens: number; completionTokens: number; ok: boolean }> = [];
+  if (choice === "consilium") {
+    const out = await consilium.runConsilium({ question: q, draft, history: data.context.history, lang });
+    if (!out.applied) return res;
+    text = out.text;
+    extraUsage = out.usage;
+    note =
+      lang === "en"
+        ? "Consilium: " + out.experts + " of " + out.total + " participants worked on this answer."
+        : "Консилиум: над ответом работали " + out.experts + " из " + out.total + " участников.";
+  } else {
+    const out = await consilium.runSingleModel(choice, { question: q, draft, history: data.context.history, lang });
+    if (!out.applied) return res;
+    text = out.text;
+    extraUsage = out.usage;
+    note = lang === "en" ? "Answer by " + SINGLE_MODEL_LABEL[choice] + "." : "Ответ модели " + SINGLE_MODEL_LABEL[choice] + ".";
+  }
+  // Цена = фактическая закупка всех вызовов этого ответа (черновик OKI + участники + синтез) × 2, минимум 1 кредит.
+  const recorded = usageApi.peekAiUsageCalls().filter((c) => c.ok && !/memory|greeting/.test(c.kind));
+  const recordedExtra = recorded.some((c) => c.kind.startsWith("consilium") || c.kind.startsWith("chat-model"));
+  const calls = recordedExtra ? recorded : [...recorded, ...extraUsage.filter((u) => u.ok)];
+  const target = pricing.creditsForPurchase(calls);
+  const billing = await import("./oki-billing.server");
+  const prev = res.answer.billing;
+  const already = prev?.credits ?? 0;
+  const extra = Math.max(0, target - already);
+  let billingInfo = prev;
+  if (extra > 0) {
+    const charged = await billing.chargeConsiliumExtra({ userId, credits: extra, turnId, experts: extraUsage.filter((u) => u.ok).length, label: choice });
+    if (charged) billingInfo = { ...(prev ?? charged), credits: already + charged.credits, balance: charged.balance };
+  }
+  console.info("[chat-model]", JSON.stringify({ choice, target, already, calls: calls.length }));
+  return {
+    ...res,
+    answer: {
+      ...res.answer,
+      text: text + "\n\n" + note,
+      ...(billingInfo ? { billing: billingInfo } : {}),
+    },
+  };
 }
 
 function rememberLater(userId: string, message: string, source: "chat" | "voice", accountId?: string | null): void {

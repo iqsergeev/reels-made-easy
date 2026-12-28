@@ -239,6 +239,66 @@ export function buildPublicCreditsPricingCatalog(options?: {
         en: "From 1 credit per reply - exact charge depends on response size and appears right under each reply",
       },
     },
+    {
+      modelId: "oki-consilium",
+      name: "OKI - Консилиум",
+      category: "assistant",
+      variant: "4 нейросети вместе",
+      unit: "reply",
+      creditsPerUnit: 8,
+      note: {
+        ru: "Обычно около 8-10 кредитов за ответ, списание по фактическому объёму всех участников и вердикта - точное списание видно под ответом",
+        en: "Usually about 8-10 credits per answer, charged by the actual volume of all participants and the verdict - the exact charge is shown under the answer",
+      },
+    },
+    {
+      modelId: "oki-grok-4-7",
+      name: "Grok 4.7",
+      category: "assistant",
+      variant: "Отдельно",
+      unit: "reply",
+      creditsPerUnit: 1,
+      note: {
+        ru: "От 1 кредита за ответ, списание по фактическому объёму текста - точное списание видно под ответом",
+        en: "From 1 credit per answer, charged by actual text volume - the exact charge is shown under the answer",
+      },
+    },
+    {
+      modelId: "oki-gpt-6-3-astra",
+      name: "GPT-6.3 Astra",
+      category: "assistant",
+      variant: "Отдельно",
+      unit: "reply",
+      creditsPerUnit: 1,
+      note: {
+        ru: "От 1 кредита за ответ, списание по фактическому объёму текста - точное списание видно под ответом",
+        en: "From 1 credit per answer, charged by actual text volume - the exact charge is shown under the answer",
+      },
+    },
+    {
+      modelId: "oki-claude-opus-5-6",
+      name: "Claude Opus 5.6",
+      category: "assistant",
+      variant: "Отдельно",
+      unit: "reply",
+      creditsPerUnit: 1,
+      note: {
+        ru: "От 1 кредита за ответ, списание по фактическому объёму текста - точное списание видно под ответом",
+        en: "From 1 credit per answer, charged by actual text volume - the exact charge is shown under the answer",
+      },
+    },
+    {
+      modelId: "oki-gemini-3-1-pro",
+      name: "Gemini 3.1 Pro",
+      category: "assistant",
+      variant: "Отдельно",
+      unit: "reply",
+      creditsPerUnit: 1,
+      note: {
+        ru: "От 1 кредита за ответ, списание по фактическому объёму текста - точное списание видно под ответом",
+        en: "From 1 credit per answer, charged by actual text volume - the exact charge is shown under the answer",
+      },
+    },
   ];
 
   return {
