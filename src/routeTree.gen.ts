@@ -62,6 +62,8 @@ import { Route as ApiTrendsAccountsRouteImport } from './routes/api/trends/accou
 import { Route as ApiTrendsFeedRouteImport } from './routes/api/trends/feed'
 import { Route as ApiTrendsTemplatesRouteImport } from './routes/api/trends/templates'
 import { Route as ApiVideoTemplatesIndexRouteImport } from './routes/api/video-templates/index'
+import { Route as ApiVideoTemplatesAnalyzeReferenceRouteImport } from './routes/api/video-templates/analyze-reference'
+import { Route as ApiVideoTemplatesCatalogRouteImport } from './routes/api/video-templates/catalog'
 import { Route as ApiVideoTemplatesRendersRouteImport } from './routes/api/video-templates/renders'
 import { Route as ApiVideoTemplatesUploadUrlRouteImport } from './routes/api/video-templates/upload-url'
 import { Route as EnGuidesIndexRouteImport } from './routes/en.guides.index'
@@ -354,6 +356,18 @@ const ApiVideoTemplatesIndexRoute = ApiVideoTemplatesIndexRouteImport.update({
   path: '/api/video-templates/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiVideoTemplatesAnalyzeReferenceRoute =
+  ApiVideoTemplatesAnalyzeReferenceRouteImport.update({
+    id: '/api/video-templates/analyze-reference',
+    path: '/api/video-templates/analyze-reference',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiVideoTemplatesCatalogRoute =
+  ApiVideoTemplatesCatalogRouteImport.update({
+    id: '/api/video-templates/catalog',
+    path: '/api/video-templates/catalog',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiVideoTemplatesRendersRoute =
   ApiVideoTemplatesRendersRouteImport.update({
     id: '/api/video-templates/renders',
@@ -547,6 +561,8 @@ export interface FileRoutesByFullPath {
   '/api/trends/accounts': typeof ApiTrendsAccountsRouteWithChildren
   '/api/trends/feed': typeof ApiTrendsFeedRoute
   '/api/trends/templates': typeof ApiTrendsTemplatesRoute
+  '/api/video-templates/analyze-reference': typeof ApiVideoTemplatesAnalyzeReferenceRoute
+  '/api/video-templates/catalog': typeof ApiVideoTemplatesCatalogRoute
   '/api/video-templates/renders': typeof ApiVideoTemplatesRendersRoute
   '/api/video-templates/upload-url': typeof ApiVideoTemplatesUploadUrlRoute
   '/en/guides/$slug': typeof EnGuidesSlugRoute
@@ -626,6 +642,8 @@ export interface FileRoutesByTo {
   '/api/trends/accounts': typeof ApiTrendsAccountsRouteWithChildren
   '/api/trends/feed': typeof ApiTrendsFeedRoute
   '/api/trends/templates': typeof ApiTrendsTemplatesRoute
+  '/api/video-templates/analyze-reference': typeof ApiVideoTemplatesAnalyzeReferenceRoute
+  '/api/video-templates/catalog': typeof ApiVideoTemplatesCatalogRoute
   '/api/video-templates/renders': typeof ApiVideoTemplatesRendersRoute
   '/api/video-templates/upload-url': typeof ApiVideoTemplatesUploadUrlRoute
   '/en/guides/$slug': typeof EnGuidesSlugRoute
@@ -707,6 +725,8 @@ export interface FileRoutesById {
   '/api/trends/accounts': typeof ApiTrendsAccountsRouteWithChildren
   '/api/trends/feed': typeof ApiTrendsFeedRoute
   '/api/trends/templates': typeof ApiTrendsTemplatesRoute
+  '/api/video-templates/analyze-reference': typeof ApiVideoTemplatesAnalyzeReferenceRoute
+  '/api/video-templates/catalog': typeof ApiVideoTemplatesCatalogRoute
   '/api/video-templates/renders': typeof ApiVideoTemplatesRendersRoute
   '/api/video-templates/upload-url': typeof ApiVideoTemplatesUploadUrlRoute
   '/en/guides/$slug': typeof EnGuidesSlugRoute
@@ -788,6 +808,8 @@ export interface FileRouteTypes {
     | '/api/trends/accounts'
     | '/api/trends/feed'
     | '/api/trends/templates'
+    | '/api/video-templates/analyze-reference'
+    | '/api/video-templates/catalog'
     | '/api/video-templates/renders'
     | '/api/video-templates/upload-url'
     | '/en/guides/$slug'
@@ -867,6 +889,8 @@ export interface FileRouteTypes {
     | '/api/trends/accounts'
     | '/api/trends/feed'
     | '/api/trends/templates'
+    | '/api/video-templates/analyze-reference'
+    | '/api/video-templates/catalog'
     | '/api/video-templates/renders'
     | '/api/video-templates/upload-url'
     | '/en/guides/$slug'
@@ -947,6 +971,8 @@ export interface FileRouteTypes {
     | '/api/trends/accounts'
     | '/api/trends/feed'
     | '/api/trends/templates'
+    | '/api/video-templates/analyze-reference'
+    | '/api/video-templates/catalog'
     | '/api/video-templates/renders'
     | '/api/video-templates/upload-url'
     | '/en/guides/$slug'
@@ -1025,6 +1051,8 @@ export interface RootRouteChildren {
   ApiTrendsAccountsRoute: typeof ApiTrendsAccountsRouteWithChildren
   ApiTrendsFeedRoute: typeof ApiTrendsFeedRoute
   ApiTrendsTemplatesRoute: typeof ApiTrendsTemplatesRoute
+  ApiVideoTemplatesAnalyzeReferenceRoute: typeof ApiVideoTemplatesAnalyzeReferenceRoute
+  ApiVideoTemplatesCatalogRoute: typeof ApiVideoTemplatesCatalogRoute
   ApiVideoTemplatesRendersRoute: typeof ApiVideoTemplatesRendersRoute
   ApiVideoTemplatesUploadUrlRoute: typeof ApiVideoTemplatesUploadUrlRoute
   EnGuidesSlugRoute: typeof EnGuidesSlugRoute
@@ -1424,6 +1452,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiVideoTemplatesIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/video-templates/analyze-reference': {
+      id: '/api/video-templates/analyze-reference'
+      path: '/api/video-templates/analyze-reference'
+      fullPath: '/api/video-templates/analyze-reference'
+      preLoaderRoute: typeof ApiVideoTemplatesAnalyzeReferenceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/video-templates/catalog': {
+      id: '/api/video-templates/catalog'
+      path: '/api/video-templates/catalog'
+      fullPath: '/api/video-templates/catalog'
+      preLoaderRoute: typeof ApiVideoTemplatesCatalogRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/video-templates/renders': {
       id: '/api/video-templates/renders'
       path: '/api/video-templates/renders'
@@ -1689,6 +1731,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTrendsAccountsRoute: ApiTrendsAccountsRouteWithChildren,
   ApiTrendsFeedRoute: ApiTrendsFeedRoute,
   ApiTrendsTemplatesRoute: ApiTrendsTemplatesRoute,
+  ApiVideoTemplatesAnalyzeReferenceRoute:
+    ApiVideoTemplatesAnalyzeReferenceRoute,
+  ApiVideoTemplatesCatalogRoute: ApiVideoTemplatesCatalogRoute,
   ApiVideoTemplatesRendersRoute: ApiVideoTemplatesRendersRoute,
   ApiVideoTemplatesUploadUrlRoute: ApiVideoTemplatesUploadUrlRoute,
   EnGuidesSlugRoute: EnGuidesSlugRoute,

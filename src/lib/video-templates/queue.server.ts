@@ -1,17 +1,28 @@
 /**
- * Серверная очередь 1-клик видео-шаблонов: загрузка исходника, постановка в очередь,
- * обязательное списание кредитов (включая is_admin), возврат при ошибке и API воркера.
+ * Серверная очередь 1-клик видео-шаблонов:
+ * - поддержка встроенных и динамических шаблонов (общих и личных из public.video_templates);
+ * - два режима: video_montage и 2-шаговый photo_to_video_montage (оживление фото -> шаблонный монтаж);
+ * - обязательное списание кредитов для ВСЕХ пользователей (включая is_admin) и автовозврат при ошибке на любом шаге;
+ * - автоматическое сохранение готового ролика в «Мой контент» (public.generated_content).
  */
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { GENERATED_BUCKET } from "@/lib/content-generation.server";
 import { debitCredits, refundCredits } from "@/lib/credits.server";
+import { routeAndCreateTask, getRoutedTask } from "@/lib/providers/generation-router.server";
 import { authorizedWorker } from "@/lib/reach-worker.server";
 import { VIDEO_TEMPLATE_RENDER_CREDITS, findCatalogTemplate } from "./catalog";
+import { buildPhotoToVideoPrompt, type DynamicVideoTemplate, type TemplateMode } from "./dynamic";
 import { STARTER_VIDEO_TEMPLATES, validateVideoTemplate } from "./schema";
+import { findAccessibleDynamicTemplate } from "./templates.server";
 import { splitScriptTextChannels } from "./timeline";
 
 const SOURCE_BUCKET = "reel-source-videos";
 const READY_BUCKET = "reel-ready-videos";
+const TEMPLATE_GENERATED_MODEL = "video-template";
+const AI_VIDEO_TIMEOUT_MS = 15 * 60 * 1000;
+
+export type TemplateRenderStatus = "generating_video" | "queued" | "processing" | "ready" | "failed";
 
 export type TemplateRenderRow = {
   id: string;
@@ -19,8 +30,15 @@ export type TemplateRenderRow = {
   template_id: string;
   template_name: string;
   template_json: Record<string, unknown>;
-  status: "queued" | "processing" | "ready" | "failed";
-  source_video_path: string;
+  status: TemplateRenderStatus;
+  mode?: TemplateMode;
+  stage?: string;
+  source_video_path: string | null;
+  source_photo_path?: string | null;
+  ai_generation_id?: string | null;
+  ai_provider?: string | null;
+  ai_prompt?: string | null;
+  generated_content_id?: string | null;
   voice_audio_path: string | null;
   music_audio_path: string | null;
   script_text: string;
@@ -54,15 +72,26 @@ function toBrowserUrl(signedUrl: string): string {
   }
 }
 
-function sanitizeFileExt(fileName: string, fallback = "mp4"): string {
-  const m = String(fileName ?? "").toLowerCase().match(/\.([a-z0-9]{2,5})$/);
+function sanitizeFileExt(fileName: string, kind: "video" | "audio" | "image"): string {
+  const fallback = kind === "audio" ? "mp3" : kind === "image" ? "jpg" : "mp4";
+  const m = String(fileName ?? "").toLowerCase().match(/.([a-z0-9]{2,5})$/);
   const ext = m?.[1] ?? fallback;
-  return ["mp4", "mov", "webm", "m4v", "mp3", "wav", "m4a"].includes(ext) ? ext : fallback;
+  const allowed =
+    kind === "image"
+      ? ["jpg", "jpeg", "png", "webp"]
+      : kind === "audio"
+        ? ["mp3", "wav", "m4a"]
+        : ["mp4", "mov", "webm", "m4v"];
+  return allowed.includes(ext) ? ext : fallback;
 }
 
-export async function createTemplateUploadUrl(userId: string, fileName: string, kind: "video" | "audio" = "video") {
+export async function createTemplateUploadUrl(
+  userId: string,
+  fileName: string,
+  kind: "video" | "audio" | "image" = "video",
+) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const ext = sanitizeFileExt(fileName, kind === "audio" ? "mp3" : "mp4");
+  const ext = sanitizeFileExt(fileName, kind);
   const objectPath = `${userId}/video-templates/${randomUUID()}.${ext}`;
   const { data, error } = await supabaseAdmin.storage
     .from(SOURCE_BUCKET)
@@ -79,10 +108,11 @@ export async function createTemplateUploadUrl(userId: string, fileName: string, 
 
 export const enqueueTemplateInput = z.object({
   template_id: z.string().min(2).max(80),
-  source_video_path: z.string().min(3).max(400),
+  source_video_path: z.string().min(3).max(400).optional().nullable(),
+  source_photo_path: z.string().min(3).max(400).optional().nullable(),
   voice_audio_path: z.string().min(3).max(400).optional().nullable(),
   music_audio_path: z.string().min(3).max(400).optional().nullable(),
-  script_text: z.string().min(1).max(4000),
+  script_text: z.string().max(4000).optional().default(""),
   tts_text: z.string().max(4000).optional(),
   caption_text: z.string().max(4000).optional(),
   language: z.enum(["ru", "en"]).default("ru"),
@@ -90,45 +120,86 @@ export const enqueueTemplateInput = z.object({
   template_json: z.unknown().optional(),
 });
 
+async function refundTemplateJobOnce(
+  supabaseAdmin: any,
+  db: any,
+  jobId: string,
+  userId: string,
+  creditsCharged: number,
+  reason: string,
+): Promise<boolean> {
+  if (!Number.isFinite(creditsCharged) || creditsCharged <= 0) return false;
+  const { data: lockRow } = await db
+    .from("video_template_renders")
+    .update({ credits_refunded: true, updated_at: new Date().toISOString() })
+    .eq("id", jobId)
+    .eq("credits_refunded", false)
+    .select("id")
+    .maybeSingle();
+
+  if (!lockRow) return false;
+  const refRes = await refundCredits(supabaseAdmin, userId, creditsCharged, reason);
+  return refRes.ok;
+}
+
 export async function enqueueTemplateRender(userId: string, rawInput: unknown) {
   const parsed = enqueueTemplateInput.safeParse(rawInput);
   if (!parsed.success) {
     return {
       ok: false as const,
       status: 400,
-      error: "Проверь заполнение полей: видео, шаблон и текст ролика обязательны",
+      error: "Проверь заполнение полей шаблона",
     };
   }
   const input = parsed.data;
-  if (!input.source_video_path.startsWith(`${userId}/`)) {
-    return { ok: false as const, status: 403, error: "Недопустимый путь к исходному видео" };
-  }
 
-  // Находим шаблон в библиотеке или валидируем переданный JSON
+  // 1. Ищем шаблон: встроенный -> динамический из public.video_templates -> переданный JSON
+  let dynamicTpl: DynamicVideoTemplate | null = null;
   let templateObj = STARTER_VIDEO_TEMPLATES.find((t) => t.template_id === input.template_id);
+  if (!templateObj) {
+    dynamicTpl = await findAccessibleDynamicTemplate(userId, input.template_id);
+    if (dynamicTpl) {
+      const val = validateVideoTemplate(dynamicTpl.spec_json);
+      if (val.ok) templateObj = val.template;
+    }
+  }
   if (!templateObj && input.template_json) {
     const val = validateVideoTemplate(input.template_json);
-    if (!val.ok) return { ok: false as const, status: 400, error: "Некорректный JSON-шаблон" };
+    if (!val.ok) return { ok: false as const, status: 400, error: "Некорректная схема шаблона" };
     templateObj = val.template;
   }
   if (!templateObj) {
     return { ok: false as const, status: 404, error: "Шаблон не найден" };
   }
 
+  const mode: TemplateMode = dynamicTpl?.mode ?? "video_montage";
   const catalogMeta = findCatalogTemplate(templateObj.template_id);
-  const creditsCost = catalogMeta?.credits ?? VIDEO_TEMPLATE_RENDER_CREDITS;
-  const templateDisplayName = catalogMeta?.title.ru ?? templateObj.name ?? templateObj.template_id;
+  const creditsCost = dynamicTpl?.credits_cost ?? catalogMeta?.credits ?? VIDEO_TEMPLATE_RENDER_CREDITS;
+  const templateDisplayName =
+    dynamicTpl?.title_ru ?? catalogMeta?.title.ru ?? templateObj.name ?? templateObj.template_id;
+
+  if (mode === "video_montage") {
+    if (!input.source_video_path || !input.source_video_path.startsWith(`${userId}/`)) {
+      return { ok: false as const, status: 400, error: "Загрузи исходное видео для этого шаблона" };
+    }
+  } else {
+    if (!input.source_photo_path || !input.source_photo_path.startsWith(`${userId}/`)) {
+      return { ok: false as const, status: 400, error: "Загрузи своё фото для этого шаблона" };
+    }
+  }
+
+  const rawScript = (input.script_text || input.slot_values?.["hook_text"] || templateDisplayName).trim();
   const channels = splitScriptTextChannels({
-    scriptText: input.script_text,
-    ttsText: input.tts_text,
-    captionText: input.caption_text,
+    scriptText: rawScript,
+    ...(input.tts_text !== undefined ? { ttsText: input.tts_text } : {}),
+    ...(input.caption_text !== undefined ? { captionText: input.caption_text } : {}),
   });
-  // Канал озвучки шаблона: русские ударения для будущей/отдельной озвучки. Субтитры (caption_text) всегда чистые.
+  // Канал озвучки шаблона: русские ударения. Субтитры (caption_text) всегда чистые.
   if (channels.ttsText && /[а-яёА-ЯЁ]/.test(channels.ttsText)) {
     const { applyRussianStress, stripStressMarks } = await import("../russian-stress");
     channels.ttsText = await applyRussianStress(stripStressMarks(channels.ttsText), { format: "unicode" });
   }
-  if (!channels.captionText) {
+  if (mode === "video_montage" && !channels.captionText) {
     return { ok: false as const, status: 400, error: "Добавь текст ролика для субтитров" };
   }
 
@@ -157,18 +228,138 @@ export async function enqueueTemplateRender(userId: string, rawInput: unknown) {
     return { ok: false as const, status: 500, error: "Не удалось списать кредиты, попробуй ещё раз" };
   }
 
+  // Ветка 2-шагового режима photo_to_video_montage: сначала оживляем фото по 1-в-1 сценарию
+  if (mode === "photo_to_video_montage" && dynamicTpl) {
+    try {
+      const { data: photoSigned, error: photoErr } = await supabaseAdmin.storage
+        .from(SOURCE_BUCKET)
+        .createSignedUrl(input.source_photo_path!, 24 * 3600);
+      if (photoErr || !photoSigned?.signedUrl) {
+        throw new Error("Не удалось подготовить ссылку на фото");
+      }
+
+      const photoUrl = toBrowserUrl(photoSigned.signedUrl);
+      let refKeyframeUrl: string | null = null;
+      const firstKf = dynamicTpl.reference_keyframes_json?.[0];
+      if (firstKf?.storage_path) {
+        const { data: kfSigned } = await supabaseAdmin.storage
+          .from(SOURCE_BUCKET)
+          .createSignedUrl(firstKf.storage_path, 24 * 3600);
+        if (kfSigned?.signedUrl) refKeyframeUrl = toBrowserUrl(kfSigned.signedUrl);
+      }
+
+      const aiPrompt = buildPhotoToVideoPrompt(dynamicTpl, {
+        scriptText: channels.captionText,
+        slotValues: input.slot_values,
+        language: input.language,
+      });
+
+      const targetSec = Math.max(
+        5,
+        Math.min(10, Math.round(Number(dynamicTpl.visual_blueprint_json?.duration_sec ?? 6))),
+      );
+
+      const routed = await routeAndCreateTask({
+        model: "seedance-2-fast",
+        prompt: aiPrompt,
+        aspect: "9:16",
+        params: {
+          duration: targetSec,
+          quality: "720p",
+        },
+        refs: refKeyframeUrl
+          ? { imageRefs: [photoUrl, refKeyframeUrl] }
+          : { firstFrame: [photoUrl] },
+      });
+
+      if (!routed.ok) {
+        await refundCredits(
+          supabaseAdmin,
+          userId,
+          creditsCost,
+          `video_template_ai_start_failed:${templateObj.template_id}`,
+        );
+        return {
+          ok: false as const,
+          status: 502,
+          error: "Не удалось запустить оживление фото, кредиты возвращены",
+        };
+      }
+
+      const { data: row, error: insError } = await db
+        .from("video_template_renders")
+        .insert({
+          user_id: userId,
+          template_id: dynamicTpl.slug,
+          template_name: templateDisplayName,
+          template_json: templateObj,
+          status: "generating_video",
+          mode: "photo_to_video_montage",
+          stage: "ai_video",
+          source_video_path: null,
+          source_photo_path: input.source_photo_path,
+          ai_generation_id: routed.taskId,
+          ai_provider: routed.provider,
+          ai_prompt: aiPrompt,
+          voice_audio_path: input.voice_audio_path ?? null,
+          music_audio_path: input.music_audio_path ?? null,
+          script_text: rawScript,
+          tts_text: channels.ttsText,
+          caption_text: channels.captionText || templateDisplayName,
+          language: input.language,
+          slot_values: input.slot_values,
+          credits_charged: creditsCost,
+          credits_refunded: false,
+        })
+        .select("*")
+        .single();
+
+      if (insError || !row) {
+        await refundCredits(
+          supabaseAdmin,
+          userId,
+          creditsCost,
+          `video_template_enqueue_rollback:${templateObj.template_id}`,
+        );
+        return { ok: false as const, status: 500, error: "Не удалось сохранить задачу сборки" };
+      }
+
+      return {
+        ok: true as const,
+        status: 200,
+        job: row as TemplateRenderRow,
+        creditsBalance: debit.balance,
+      };
+    } catch {
+      await refundCredits(
+        supabaseAdmin,
+        userId,
+        creditsCost,
+        `video_template_ai_exception:${templateObj.template_id}`,
+      );
+      return {
+        ok: false as const,
+        status: 500,
+        error: "Не удалось запустить оживление фото, кредиты возвращены",
+      };
+    }
+  }
+
+  // Ветка video_montage: сразу в очередь рендер-воркера
   const { data: row, error: insError } = await db
     .from("video_template_renders")
     .insert({
       user_id: userId,
-      template_id: templateObj.template_id,
+      template_id: dynamicTpl?.slug ?? templateObj.template_id,
       template_name: templateDisplayName,
       template_json: templateObj,
       status: "queued",
-      source_video_path: input.source_video_path,
+      mode: "video_montage",
+      stage: "montage",
+      source_video_path: input.source_video_path!,
       voice_audio_path: input.voice_audio_path ?? null,
       music_audio_path: input.music_audio_path ?? null,
-      script_text: input.script_text.trim(),
+      script_text: rawScript,
       tts_text: channels.ttsText,
       caption_text: channels.captionText,
       language: input.language,
@@ -192,12 +383,121 @@ export async function enqueueTemplateRender(userId: string, rawInput: unknown) {
   };
 }
 
+/**
+ * Продвигает задачи в стадии generating_video (шаг 1 режима photo_to_video_montage):
+ * как только AI-видео готово, перекладывает его в reel-source-videos и переводит задачу в queued (шаг 2: монтаж воркером).
+ * При сбое на этом шаге автоматически и идемпотентно возвращает кредиты.
+ */
+async function advanceGeneratingTemplateRenders(supabaseAdmin: any, db: any, userId: string): Promise<void> {
+  const { data: pending } = await db
+    .from("video_template_renders")
+    .select("id, user_id, template_id, ai_generation_id, ai_provider, credits_charged, credits_refunded, created_at")
+    .eq("user_id", userId)
+    .eq("status", "generating_video")
+    .limit(5);
+
+  const rows = (pending ?? []) as Array<{
+    id: string;
+    user_id: string;
+    template_id: string;
+    ai_generation_id: string | null;
+    ai_provider: string | null;
+    credits_charged: number;
+    credits_refunded: boolean;
+    created_at: string;
+  }>;
+
+  for (const r of rows) {
+    const ageMs = Date.now() - Date.parse(r.created_at);
+    if (!r.ai_generation_id || ageMs > AI_VIDEO_TIMEOUT_MS) {
+      await db
+        .from("video_template_renders")
+        .update({
+          status: "failed",
+          error: "Истекло время ожидания генерации видео по фото",
+          completed_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", r.id)
+        .eq("status", "generating_video");
+      await refundTemplateJobOnce(
+        supabaseAdmin,
+        db,
+        r.id,
+        r.user_id,
+        Number(r.credits_charged),
+        `video_template_ai_timeout:${r.template_id}`,
+      );
+      continue;
+    }
+
+    try {
+      const state = await getRoutedTask(r.ai_generation_id, { _provider: r.ai_provider ?? undefined });
+      if (state.state === "pending") continue;
+
+      if (state.state === "fail") {
+        await db
+          .from("video_template_renders")
+          .update({
+            status: "failed",
+            error: "Не удалось сгенерировать видео из фото",
+            completed_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", r.id)
+          .eq("status", "generating_video");
+        await refundTemplateJobOnce(
+          supabaseAdmin,
+          db,
+          r.id,
+          r.user_id,
+          Number(r.credits_charged),
+          `video_template_ai_failed:${r.template_id}`,
+        );
+        continue;
+      }
+
+      // state === "success": перекладываем видео в reel-source-videos и передаём в очередь рендер-воркера
+      const firstUrl = state.urls[0];
+      if (!firstUrl) throw new Error("empty ai video url");
+      const videoRes = await fetch(firstUrl);
+      if (!videoRes.ok) {
+        throw new Error(`ai video download ${videoRes.status}`);
+      }
+      const videoBytes = new Uint8Array(await videoRes.arrayBuffer());
+      const sourcePath = `${r.user_id}/video-templates/ai-${r.id}.mp4`;
+      const { error: upErr } = await supabaseAdmin.storage
+        .from(SOURCE_BUCKET)
+        .upload(sourcePath, videoBytes, { contentType: "video/mp4", upsert: true });
+      if (upErr) throw new Error("ai video upload failed");
+
+      await db
+        .from("video_template_renders")
+        .update({
+          source_video_path: sourcePath,
+          status: "queued",
+          stage: "montage",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", r.id)
+        .eq("status", "generating_video");
+    } catch {
+      // При временной сетевой ошибке повторим на следующем опросе, пока не истёк таймаут
+    }
+  }
+}
+
 export async function listUserTemplateRenders(userId: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const db = supabaseAdmin as unknown as { from: (table: string) => any };
+
+  await advanceGeneratingTemplateRenders(supabaseAdmin, db, userId);
+
   const { data, error } = await db
     .from("video_template_renders")
-    .select("id, template_id, template_name, status, script_text, duration_sec, credits_charged, credits_refunded, output_path, error, created_at, completed_at")
+    .select(
+      "id, template_id, template_name, status, mode, stage, script_text, duration_sec, credits_charged, credits_refunded, output_path, generated_content_id, error, created_at, completed_at",
+    )
     .eq("user_id", userId)
     .order("created_at", { ascending: false })
     .limit(20);
@@ -211,9 +511,8 @@ export async function listUserTemplateRenders(userId: string) {
     rows.map(async (r) => {
       let downloadUrl: string | null = null;
       if (r.status === "ready" && r.output_path) {
-        const { data: signed } = await supabaseAdmin.storage
-          .from(READY_BUCKET)
-          .createSignedUrl(r.output_path, 3600);
+        const bucket = r.output_path.includes("/video-template-ready/") ? GENERATED_BUCKET : READY_BUCKET;
+        const { data: signed } = await supabaseAdmin.storage.from(bucket).createSignedUrl(r.output_path, 3600);
         if (signed?.signedUrl) downloadUrl = toBrowserUrl(signed.signedUrl);
       }
       return {
@@ -221,10 +520,13 @@ export async function listUserTemplateRenders(userId: string) {
         template_id: r.template_id!,
         template_name: r.template_name || r.template_id!,
         status: r.status!,
+        mode: r.mode ?? "video_montage",
+        stage: r.stage ?? "montage",
         script_text: r.script_text ?? "",
         duration_sec: r.duration_sec ?? null,
         credits_charged: r.credits_charged ?? VIDEO_TEMPLATE_RENDER_CREDITS,
         credits_refunded: Boolean(r.credits_refunded),
+        generated_content_id: r.generated_content_id ?? null,
         error: r.error ?? null,
         download_url: downloadUrl,
         created_at: r.created_at!,
@@ -273,6 +575,9 @@ export async function handleTemplateWorker(
     if (error) return noStoreJson({ error: "Claim failed" }, 500);
     const row = (Array.isArray(data) ? data[0] : data) as TemplateRenderRow | null;
     if (!row) return noStoreJson({ job: null }, 200);
+    if (!row.source_video_path) {
+      return noStoreJson({ error: "Missing source video path" }, 500);
+    }
 
     const { data: avatarSigned, error: avatarErr } = await supabaseAdmin.storage
       .from(SOURCE_BUCKET)
@@ -292,9 +597,10 @@ export async function handleTemplateWorker(
       if (m?.signedUrl) musicUrl = toBrowserUrl(m.signedUrl);
     }
 
-    const objectPath = `${row.user_id}/video-templates/${row.id}.mp4`;
+    // Загружаем готовый ролик сразу в GENERATED_BUCKET (generated-content), чтобы он мгновенно попадал в «Мой контент» без копирования через RAM web-контейнера
+    const objectPath = `${row.user_id}/video-template-ready/${row.id}.mp4`;
     const { data: uploadSigned, error: uploadErr } = await supabaseAdmin.storage
-      .from(READY_BUCKET)
+      .from(GENERATED_BUCKET)
       .createSignedUploadUrl(objectPath, { upsert: true });
     if (uploadErr || !uploadSigned?.signedUrl) {
       return noStoreJson({ error: "Could not sign output upload URL" }, 500);
@@ -330,24 +636,66 @@ export async function handleTemplateWorker(
     const parsed = completeTemplateInput.safeParse(body);
     if (!parsed.success) return noStoreJson({ error: "Invalid complete payload" }, 400);
     const { job_id, object_path, duration_sec, qa } = parsed.data;
+    const nowIso = new Date().toISOString();
+
     const { data: updated, error } = await db
       .from("video_template_renders")
       .update({
         status: "ready",
+        stage: "done",
         output_path: object_path ?? null,
         duration_sec: duration_sec ?? null,
         qa_json: qa ?? null,
         error: null,
-        completed_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
+        completed_at: nowIso,
+        updated_at: nowIso,
       })
       .eq("id", job_id)
       .eq("status", "processing")
-      .select("id")
+      .select("id, user_id, template_id, template_name, mode, output_path, generated_content_id")
       .maybeSingle();
 
     if (error) return noStoreJson({ error: "Complete update failed" }, 500);
     if (!updated) return noStoreJson({ error: "Job not processing" }, 409);
+
+    // Автоматически сохраняем готовый ролик в «Мой контент» (public.generated_content)
+    if (object_path && object_path.includes("/video-template-ready/") && !updated.generated_content_id) {
+      try {
+        const genId = randomUUID();
+        const { data: gcRow } = await supabaseAdmin
+          .from("generated_content")
+          .insert({
+            id: genId,
+            user_id: updated.user_id,
+            kind: "video",
+            model: TEMPLATE_GENERATED_MODEL,
+            prompt: String(updated.template_name || "Видео по шаблону").slice(0, 160),
+            params: {
+              template_id: updated.template_id,
+              template_render_id: updated.id,
+              template_mode: updated.mode ?? "video_montage",
+              ...(duration_sec && duration_sec > 0 ? { duration: Math.round(duration_sec) } : {}),
+            },
+            status: "ready",
+            file_path: object_path,
+            aspect: "9:16",
+            hidden: false,
+            finished_at: nowIso,
+          } as never)
+          .select("id")
+          .maybeSingle();
+
+        if (gcRow?.id) {
+          await db
+            .from("video_template_renders")
+            .update({ generated_content_id: gcRow.id, updated_at: new Date().toISOString() })
+            .eq("id", job_id);
+        }
+      } catch {
+        // Не ломаем завершение рендера, если вторичная вставка не удалась
+      }
+    }
+
     return noStoreJson({ ok: true });
   }
 
@@ -373,26 +721,14 @@ export async function handleTemplateWorker(
   if (failErr) return noStoreJson({ error: "Fail update failed" }, 500);
   if (!failedRow) return noStoreJson({ error: "Job not processing" }, 409);
 
-  let refunded = false;
-  if (!failedRow.credits_refunded && Number(failedRow.credits_charged) > 0) {
-    const { data: lockRow } = await db
-      .from("video_template_renders")
-      .update({ credits_refunded: true, updated_at: new Date().toISOString() })
-      .eq("id", job_id)
-      .eq("credits_refunded", false)
-      .select("id")
-      .maybeSingle();
-
-    if (lockRow) {
-      const refRes = await refundCredits(
-        supabaseAdmin,
-        failedRow.user_id,
-        Number(failedRow.credits_charged),
-        `video_template_render_failed:${failedRow.template_id}`,
-      );
-      refunded = refRes.ok;
-    }
-  }
+  const refunded = await refundTemplateJobOnce(
+    supabaseAdmin,
+    db,
+    job_id,
+    failedRow.user_id,
+    Number(failedRow.credits_charged),
+    `video_template_render_failed:${failedRow.template_id}`,
+  );
 
   return noStoreJson({ ok: true, refunded });
 }
