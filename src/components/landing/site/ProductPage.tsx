@@ -81,6 +81,12 @@ function Format({ id }: { id: FormatId }) {
             </Link>
           )}
           <small>{data.note}</small>
+          {id === "neural" && (
+            <a className="localcta" href="/credits-pricing" data-testid="neural-pricing-link">
+              {en ? "See generation prices" : "Посмотреть цены на генерацию"}
+              <ArrowRight size={19} />
+            </a>
+          )}
           {id === "backing" && <HookEditor key={lang} />}
           {id === "expert" && (
             <a className="localcta" href="/products/connections">
@@ -93,7 +99,17 @@ function Format({ id }: { id: FormatId }) {
       </section>
       <section className="lower" id="steps">
         <h2>{data.how}</h2>
-        <Steps steps={data.steps} />
+        <Steps
+          steps={data.steps}
+          lastExtra={
+            id === "neural" ? (
+              <a className="localcta" href="/credits-pricing">
+                {en ? "Open pricing" : "Открыть цены"}
+                <ArrowRight size={19} />
+              </a>
+            ) : undefined
+          }
+        />
       </section>
       <Formats except={id} />
       <aside className="mini-guide">

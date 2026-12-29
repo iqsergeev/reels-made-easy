@@ -159,6 +159,13 @@ function Landing() {
                     <span aria-hidden="true">+</span>
                   </summary>
                   <p>{a}</p>
+                  {(q === "Где посмотреть стоимость генерации?" ||
+                    q === "Where can I check the cost of generation?") && (
+                    <a className="localcta faq-pricing" href="/credits-pricing">
+                      {en ? "Open pricing" : "Открыть цены"}
+                      <ArrowRight size={19} />
+                    </a>
+                  )}
                 </details>
               ))}
             </div>
@@ -170,7 +177,10 @@ function Landing() {
                 : "Первый ролик уже в твоём телефоне"}
             </h2>
             <p className="lead" id="order-form">
-              {c.freeNote} {c.freeAfter.charAt(0).toUpperCase() + c.freeAfter.slice(1)}.
+              {c.freeNote} {c.freeAfter.charAt(0).toUpperCase() + c.freeAfter.slice(1)}.{" "}
+              <a className="inline-pricing" href="/credits-pricing">
+                {en ? "All subscriptions and prices" : "Все подписки и цены"}
+              </a>
             </p>
             <Link id="form-payment-button" className="cta" to="/register">
               {c.grabMagic}

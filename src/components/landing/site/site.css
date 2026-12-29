@@ -2167,3 +2167,17 @@
     padding: 4px 7px;
   }
 }
+
+.xr-site .faq-pricing {
+  margin: -8px 0 12px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.xr-site .inline-pricing {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.xr-site .step .localcta {
+  align-self: flex-start;
+  margin-top: 6px;
+}

@@ -100,7 +100,7 @@ export const siteCopy = {
           ],
           [
             "Сгенерируй кадры",
-            "Проверь стоимость, создай отдельные сцены и собери из них историю.",
+            "Посмотри стоимость на странице «Цены», создай отдельные сцены и собери из них историю.",
           ],
         ],
         guide: ["Как сделать Reels из старых кадров", "/guides/kak-sdelat-rils"],
@@ -195,7 +195,7 @@ export const siteCopy = {
       ],
       [
         "Где посмотреть стоимость генерации?",
-        "Студии картинок и ИИ-видео показывают модель и условия до запуска. Доступ к конкретным моделям и генерациям зависит от тарифа и лимита.",
+        "На странице «Цены»: там состав подписок и стоимость каждой генерации в кредитах. Точная цена также видна на кнопке перед запуском. Доступ к моделям зависит от подписки.",
       ],
       [
         "Можно ли скачать слайды карусели?",
@@ -336,7 +336,7 @@ export const siteCopy = {
           ],
           [
             "Make the shots",
-            "Review the cost, generate scenes individually, and put them together.",
+            "Check the cost on the Pricing page, generate scenes individually, and put them together.",
           ],
         ],
         guide: [
@@ -436,7 +436,7 @@ export const siteCopy = {
       ],
       [
         "Where can I check the cost of generation?",
-        "The image and AI video tools show the model and cost before you generate. Model availability and usage limits depend on your access.",
+        "On the Pricing page: it lists what each subscription includes and the credit cost of every generation. The exact price is also shown on the button before you start. Model availability depends on your subscription.",
       ],
       [
         "Can I download carousel slides?",

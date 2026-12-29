@@ -15,6 +15,7 @@ import {
 } from "@/lib/guides-content";
 import { FAQ_COPY, HUB_COPY, faqJsonLd, guideJsonLd, hubJsonLd, ldScript } from "@/lib/guides-meta";
 import { ArticleReviews } from "@/components/guides/ArticleReviews";
+import { persistLang } from "@/lib/i18n";
 
 const UI: Record<
   GuideLang,
@@ -127,6 +128,15 @@ function FaqList({ faq, title }: { faq: GuideFaq[]; title?: string }) {
           <div key={f.q} className="reading-faq-item">
             <h3 className="text-[17px] font-semibold leading-snug">{f.q}</h3>
             <p className="mt-2 leading-relaxed">{f.a}</p>
+            {(f.q === "Сколько стоит xReels?" || f.q === "How much does xReels cost?") && (
+              <a
+                className="mt-2 inline-block underline underline-offset-4"
+                href="/credits-pricing"
+                onClick={() => persistLang(f.q.startsWith("How") ? "en" : "ru")}
+              >
+                {f.q.startsWith("How") ? "Open pricing" : "Открыть цены"}
+              </a>
+            )}
           </div>
         ))}
       </div>
