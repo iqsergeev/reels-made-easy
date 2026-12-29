@@ -7,6 +7,7 @@
  * ссылки из переданного модели набора (профиль и рилсы аккаунта), выдуманные вырезает.
  */
 import { sanitizeDashes } from "./hook-text";
+import { describeAnomaly, reelAnomalies } from "./account-packaging";
 
 /** Жёсткий предел текста бренд-профиля вместе со ссылками (то же ограничение - CHECK в базе). */
 export const BRAND_PROFILE_MAX = 10_000;
@@ -206,23 +207,27 @@ export function summarizeReels(reels: AnalysisReel[], followers: number | null):
   };
 }
 
+export const ANALYSIS_SECTIONS: readonly string[] = [
+  "Кто автор и ниша",
+  "Аудитория",
+  "Форматы, что заходит и почему (с цифрами)",
+  "Формулы хуков",
+  "Визуальный стиль и монтаж",
+  "Тон и язык",
+  "Подписи, эмодзи, хэштеги, призывы",
+  "Что делать и чего избегать",
+  "Правила для директа и комментариев",
+  "5 идей рилсов на неделю",
+  "Короткий блок «База знаний о тебе для ассистента»",
+];
+
 /** Инструкции модели: структура бренд-профиля, ссылки прямо в тексте, предел длины. */
 export function analysisInstructions(): string {
   return [
     "Ты - аналитик коротких видео. По данным Instagram-аккаунта составь бренд-профиль автора: это база знаний о тебе, на которую дальше опирается ассистент при придумывании рилсов.",
     "Пиши по-русски, обращайся к автору на «ты». Используй только короткое тире «-», никогда не используй длинное или среднее тире.",
-    "Заголовки разделов ровно такие:",
-    "1. Кто автор и ниша",
-    "2. Аудитория",
-    "3. Форматы, что заходит и почему (с цифрами)",
-    "4. Формулы хуков",
-    "5. Визуальный стиль и монтаж",
-    "6. Тон и язык",
-    "7. Подписи, эмодзи, хэштеги, CTA",
-    "8. Что делать и чего избегать",
-    "9. Правила для директа и комментариев",
-    "10. 5 идей рилсов на неделю",
-    "11. Короткий блок «База знаний о тебе для ассистента»",
+    "Заголовки разделов ровно такие, каждый на отдельной строке. Все 11 разделов обязательны:",
+    ...ANALYSIS_SECTIONS.map((s, i) => "## " + (i + 1) + ". " + s),
     "",
     "ССЫЛКИ - обязательно:",
     "- После каждого вывода, который опирается на конкретный рилс или на профиль, сразу в скобках ставь его ссылку из данных, например: «мем про свидание набрал 278 тыс. просмотров (https://www.instagram.com/reel/XXXX/)».",
@@ -230,8 +235,14 @@ export function analysisInstructions(): string {
     "- Используй только ссылки из блока ДАННЫЕ, дословно. Не придумывай и не меняй ссылки. Если ссылки на рилс нет - не ставь ссылку.",
     "",
     "ПРАВИЛА:",
-    "- Опирайся только на данные. Не выдумывай цифры; предположение помечай словом «вывод».",
-    "- Видео рилсов ты не видишь - только подписи и цифры; про визуальный стиль пиши как вывод из подписей и результатов.",
+    "- Опирайся только на данные. Не выдумывай цифры.",
+    "- Разделяй факты и гипотезы: каждый пункт начинай с «Факт:» (то, что прямо видно в данных) или «Гипотеза:» (твоё предположение или совет). В разделе 10 пункты без пометок.",
+    "- Пункты внутри разделов начинай с «-», не нумеруй их.",
+    "- Пиши только про аккаунт из строки «Аккаунт». Не упоминай другие аккаунты и старые ники.",
+    "- Метрики с пометкой «аномалия» не используй для выводов и не пересказывай их.",
+    "- Видео рилсов ты не видишь - только подписи и цифры; про визуальный стиль пиши как гипотезу из подписей и результатов.",
+    "- Без англицизмов вроде CTA, Hook, Outlier, ER. Не упоминай сторонние сервисы.",
+    "- Не используй слова «тариф», «Цех», «Производство», «Контент-завод».",
     "- Подписи есть не у всех рилсов, описания профиля нет: где подписи нет, опирайся только на цифры и не придумывай, о чём ролик.",
     "- Без вступлений и заключений вне разделов, без markdown-таблиц.",
     "- Пиши сжато: в каждом разделе 2-4 коротких пункта или предложения, без повторов.",
@@ -259,6 +270,9 @@ export function buildAnalysisInput(p: {
     "Аккаунт: " + (p.username ? "@" + p.username.replace(/^@/, "") : "без ника") + (profile ? " (" + profile + ")" : ""),
     "Подписчиков: " + fmtN(p.followers),
     "Рилсов в разборе: " + s.reels + ", медиана просмотров: " + fmtN(s.medianViews),
+    p.reels.length > reels.length
+      ? "Всего рилсов со статистикой: " + p.reels.length + ". Ниже " + reels.length + " самых новых. Если упоминаешь размер выборки, напиши: «" + reels.length + " последних из " + p.reels.length + "»."
+      : "",
     "Описание профиля: " + (p.bio?.trim() ? "«" + sanitizeDashes(p.bio.trim()).slice(0, BIO_MAX) + "»" : "нет"),
     "Аудитория: " + (p.audience ? audienceLine(p.audience) : "нет данных"),
     "Подписчики по дням: " + growthLine(p.growth ?? []),
@@ -267,16 +281,21 @@ export function buildAnalysisInput(p: {
   ];
   reels.forEach((r, i) => {
     const caption = sanitizeDashes(r.caption).replace(/\s+/g, " ").trim().slice(0, 300);
+    const bad = reelAnomalies(r);
+    const m = (k: "reach" | "saved" | "likes" | "comments" | "shares") => {
+      const a = bad.find((x) => x.metric === k);
+      return a ? "аномалия (" + describeAnomaly(a) + ", не использовать)" : fmtN(r[k]);
+    };
     lines.push(
       [
         String(i + 1) + ".",
         r.publishedAt ? r.publishedAt.slice(0, 10) : "дата неизвестна",
         "| просмотры " + fmtN(r.views),
-        "| охват " + fmtN(r.reach),
-        "| сохранения " + fmtN(r.saved),
-        "| лайки " + fmtN(r.likes),
-        "| комментарии " + fmtN(r.comments),
-        "| репосты " + fmtN(r.shares),
+        "| охват " + m("reach"),
+        "| сохранения " + m("saved"),
+        "| лайки " + m("likes"),
+        "| комментарии " + m("comments"),
+        "| репосты " + m("shares"),
         "| ср. время просмотра " + (r.avgWatchMs ? (r.avgWatchMs / 1000).toFixed(1) + " с" : "нет данных"),
         "| ссылка " + (r.permalink ?? "нет"),
         "| подпись: " + (caption ? "«" + caption + "»" : "нет (подписи нет - выводы по этому рилсу только по цифрам)"),
@@ -510,9 +529,13 @@ export function parseBrandProfileSections(text: string): BrandProfileSection[] {
   const lines = text.replace(/\r\n/g, "\n").split("\n");
   const out: BrandProfileSection[] = [];
   let cur: { index: number; title: string; lines: string[] } | null = null;
+  // Если заголовки оформлены через #, обычные нумерованные строки - это пункты внутри раздела.
+  const hashed = lines.filter((l) => /^\s*#+\s*(?:\*\*)?\d{1,2}\.\s/.test(l)).length >= 2;
   for (const line of lines) {
     const m = line.match(SECTION_HEADING_RE);
-    if (m) {
+    const idx = m ? Number(m[1]) : 0;
+    const isHeading = Boolean(m) && (hashed ? /^\s*#/.test(line) : !cur || idx > cur.index);
+    if (m && isHeading) {
       if (cur) out.push({ index: cur.index, title: cur.title, body: cur.lines.join("\n").trim() });
       cur = { index: Number(m[1]), title: m[2]!.replace(/\*\*$/g, "").trim(), lines: [] };
     } else if (cur) {
@@ -522,6 +545,73 @@ export function parseBrandProfileSections(text: string): BrandProfileSection[] {
   if (cur) out.push({ index: cur.index, title: cur.title, body: cur.lines.join("\n").trim() });
   const filled = out.filter((s) => s.title && s.body);
   return filled.length >= 2 ? filled : [];
+}
+
+/** Номера обязательных разделов, которых нет в тексте. */
+export function missingAnalysisSections(text: string): number[] {
+  const have = new Set(parseBrandProfileSections(text).map((s) => s.index));
+  return ANALYSIS_SECTIONS.map((_, i) => i + 1).filter((i) => !have.has(i));
+}
+
+/** Дописывает недостающие разделы из второго ответа и собирает текст по порядку. */
+export function mergeAnalysisSections(base: string, extra: string): string {
+  const map = new Map<number, BrandProfileSection>();
+  for (const s of parseBrandProfileSections(base)) if (!map.has(s.index)) map.set(s.index, s);
+  const more = parseBrandProfileSections(extra);
+  const single = more.length ? more : (() => {
+    const ls = extra.trim().split("\n");
+    const m = ls[0]?.match(SECTION_HEADING_RE);
+    const body = ls.slice(1).join("\n").trim();
+    return m && body ? [{ index: Number(m[1]), title: m[2]!.trim(), body }] : [];
+  })();
+  for (const s of single) if (!map.has(s.index) && s.index >= 1 && s.index <= ANALYSIS_SECTIONS.length) map.set(s.index, s);
+  return [...map.values()].sort((a, b) => a.index - b.index).map((s) => "## " + s.index + ". " + s.title + "\n" + s.body).join("\n\n");
+}
+
+/** Пояснение, если роликов в шапке больше, чем вошло в текстовый разбор. */
+export function reelCountNote(total: number, analyzed: number): string | null {
+  if (!total || !analyzed || total <= analyzed) return null;
+  return "Всего найдено роликов со статистикой: " + total + ". Итоговые цифры посчитаны по всем, а текстовый разбор сделан по " + analyzed + " самым новым.";
+}
+
+const PROFILE_LINK_RE = /instagram\.com\/([A-Za-z0-9._]{1,30})\/?(?=[\s)»",;]|$)/gi;
+const RESERVED = new Set(["reel", "reels", "p", "stories", "explore", "tv"]);
+
+/** Ники профилей Instagram, на которые ссылается текст. */
+export function profileHandlesIn(text: string): string[] {
+  const out = new Set<string>();
+  for (const m of text.matchAll(PROFILE_LINK_RE)) {
+    const h = m[1]!.toLowerCase();
+    if (!RESERVED.has(h)) out.add(h);
+  }
+  return [...out];
+}
+
+/** Заменяет старый ник того же аккаунта на актуальный. */
+export function withLiveHandle(text: string, live: string | null | undefined): string {
+  const now = normalizeNick(live);
+  if (!now || !text) return text;
+  const handles = profileHandlesIn(text);
+  // Если актуальный ник уже есть в тексте, другие ссылки могли быть добавлены вручную.
+  if (handles.includes(now)) return text;
+  let out = text;
+  for (const old of handles) {
+    if (old === now) continue;
+    const esc = old.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    out = out
+      .replace(new RegExp("(instagram\\.com/)" + esc + "(?=/|[\\s)»\",;]|$)", "gi"), "$1" + now)
+      .replace(new RegExp("@" + esc + "(?![A-Za-z0-9._])", "gi"), "@" + now);
+  }
+  return out;
+}
+
+/** Портрет из общей памяти, собранный по другому аккаунту, не подмешиваем. */
+export function memoryBelongsElsewhere(memory: string, username: string | null | undefined): boolean {
+  const now = normalizeNick(username);
+  const handles = profileHandlesIn(memory);
+  if (handles.length) return !now || !handles.includes(now);
+  const lead = memory.slice(0, 400).match(/(?:ведёшь|ведешь|аккаунт)\s+@([A-Za-z0-9._]{2,30})/iu);
+  return Boolean(lead && normalizeNick(lead[1]) !== now);
 }
 
 /** Выбирает короткий главный инсайт из структурированных блоков профиля (только реальный текст, без выдумок). */
