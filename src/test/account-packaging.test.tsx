@@ -311,6 +311,19 @@ describe("Разбор аккаунта: полнота, актуальный а
     ).toEqual({ ok: false, error: "subscription" });
   });
 
+  it("не задваивает нумерацию в воронке и приоритетах", () => {
+    const p = normalizePackaging(
+      {
+        ...raw,
+        funnel: [{ stage: "1. Просмотр ролика", action: "Действие" }],
+        priorities: [{ step: "2) Обнови шапку", why: "", when: "" }],
+      },
+      "",
+    );
+    expect(p.funnel[0]!.stage).toBe("Просмотр ролика");
+    expect(p.priorities[0]!.step).toBe("Обнови шапку");
+  });
+
   it("перезапрашивает неполную часть упаковки", async () => {
     const seen: string[] = [];
     const report = await generatePackaging(

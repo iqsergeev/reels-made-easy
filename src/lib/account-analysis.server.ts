@@ -44,6 +44,7 @@ import {
   PACKAGING_GOAL_MAX,
   packagingBaseline,
   packagingRunning,
+  withoutListNumbers,
   type PackagingState,
 } from "./account-packaging";
 import type { PackagingCall } from "./account-packaging.server";
@@ -602,7 +603,9 @@ export function classifyAnalysisError(e: unknown, step: AnalysisStep | "start"):
 }
 
 /** Что отдаём на экран: черновик только пока идёт разбор или после сбоя; служебные детали причины наружу не уходят. */
-function viewStats(stats: AnalysisStats, status: string): AnalysisStats {
+function viewStats(raw: AnalysisStats, status: string): AnalysisStats {
+  const report = raw.packaging?.report;
+  const stats = report && raw.packaging ? { ...raw, packaging: { ...raw.packaging, report: withoutListNumbers(report) } } : raw;
   const run = stats.run;
   if (!run) return stats;
   const keepPartial = status !== "completed";
