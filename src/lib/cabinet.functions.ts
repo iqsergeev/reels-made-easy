@@ -25,6 +25,7 @@ import { parseSkippedSources } from "./skipped-sources";
 import { loadUserFeatures } from "./user-features";
 import { PENDING_MAX, UNPLANNED_MAX, loadOutputApproval } from "./reel-approval";
 import { claimPublicationSync } from "./publication-sync-throttle";
+import { CALENDAR_STATUSES, calendarPage, chunks, loadAllReadyBatches, loadScheduledOutputs, publicationFields, readByChunks, type CalendarQuery } from "./calendar-query";
 
 const READY_BUCKET = "reel-ready-videos";
 const POSTER_BUCKET = "reel-posters";
@@ -112,6 +113,14 @@ export type CabinetCalendarItem = {
   approved?: boolean;
   /** Загруженный пользователем MP4 («Загрузить свой ролик», путь <user>/ready/...). */
   readyUpload?: boolean;
+  /** Аккаунт публикации ролика. */
+  accountId?: string | null;
+  /** ID задания публикации. */
+  taskId?: string | null;
+  /** Статус публикации. */
+  status?: string;
+  /** Ссылка на вышедший пост. */
+  postUrl?: string | null;
 };
 
 export type CabinetBatch = {
@@ -289,13 +298,29 @@ export const getCabinetState = createServerFn({ method: "GET" })
   .handler(async ({ context }) => cabinetStateFor(context));
 
 /** Полное состояние кабинета: его же читает MCP-сервер (src/lib/mcp.server.ts), логика одна. */
-export async function cabinetStateFor(context: UserScope) {
+export async function cabinetStateFor(
+  context: UserScope,
+  opts: { calendar?: CalendarQuery; allReels?: boolean } = {},
+) {
     const db = context.supabase;
     // Профиль и партии не зависят друг от друга: читаем одновременно.
-    const [parts, batchesResult] = await Promise.all([
+    const [parts, batchesResult, scheduledResult] = await Promise.all([
       loadProfileParts(db, context.userId),
       loadCabinetBatches(db, context.userId),
+      // Медиаплан: все ролики со слотом по владельцу, дате выхода и статусу, независимо от даты создания.
+      (async () => {
+        try {
+          return await loadScheduledOutputs(db as unknown as SupabaseClient, context.userId, opts.calendar ?? {});
+        } catch (e) {
+          return { data: null, error: { message: e instanceof Error ? e.message : "error" } };
+        }
+      })(),
     ]);
+    if (scheduledResult.error) {
+      console.error("cabinet calendar query failed", scheduledResult.error);
+      if (opts.calendar) throw new Error("Не удалось загрузить медиаплан.");
+    }
+    const scheduledIds = scheduledResult.data ? new Set(scheduledResult.data.map((r) => r.id)) : null;
     const { data: profile, error: profileError } = parts.core;
     if (profileError) {
       console.error("cabinet profile failed", profileError);
@@ -457,7 +482,23 @@ export async function cabinetStateFor(context: UserScope) {
     let approvalPersistable = false;
     let calendarRewardEditable = rewardPersistable;
     const tone = saved?.brief_tone === "vy" ? ("vy" as const) : ("ty" as const);
-    const readyBatches = (batches ?? []).filter((b) => b.status === "ready");
+    const recentReady = (batches ?? []).filter((b) => b.status === "ready");
+    // Окно последних сборок нужно только очереди. Медиаплан и «Мой контент» видят все готовые ролики.
+    let readyBatches = recentReady;
+    if ((batches ?? []).length >= BATCH_WINDOW) {
+      const cols = batchesResult.hasDetails
+        ? "id, status, created_at, source_count, lang, kind, reel_style, skipped_sources"
+        : "id, status, created_at, source_count, lang, kind";
+      const older = await loadAllReadyBatches<BatchRow>(db as unknown as SupabaseClient, context.userId, cols);
+      if (older.error) {
+        console.error("cabinet older batches failed", older.error);
+        throw new Error("Не удалось загрузить ролики.");
+      }
+      const seen = new Set(recentReady.map((b) => b.id));
+      const extra = (older.data ?? []).filter((b) => !seen.has(b.id));
+      for (const b of extra) kindByBatch.set(b.id, parseCalendarReelKind(b.kind));
+      readyBatches = [...recentReady, ...extra];
+    }
     // Для слотов — от старых партий к новым, чтобы новые ролики дописывались в конец.
     const readyChrono = [...readyBatches].reverse();
     if (readyChrono.length) {
@@ -482,21 +523,27 @@ export async function cabinetStateFor(context: UserScope) {
       // Слова и офферы партий не зависят от списка роликов: читаем их параллельно с ним.
       const assetsPromise = (async () => {
         let rewardMissing = false;
-        let { data: firstAssets, error: assetError } = await db
-          .from("reel_batch_assets")
-          .select("batch_id, code_word, code_word_reward")
-          .in("batch_id", readyIds)
-          .order("created_at")
-          .order("id");
+        let { data: firstAssets, error: assetError } = await readByChunks<AssetWordRow>(readyIds, (part, a, b) =>
+          db
+            .from("reel_batch_assets")
+            .select("batch_id, code_word, code_word_reward")
+            .in("batch_id", part)
+            .order("created_at")
+            .order("id")
+            .range(a, b),
+        );
         let rows: AssetWordRow[] | null = null;
         if (assetError && isMissingColumn(assetError)) {
           rewardMissing = true;
-          const retry = await db
-            .from("reel_batch_assets")
-            .select("batch_id, code_word")
-            .in("batch_id", readyIds)
-            .order("created_at")
-            .order("id");
+          const retry = await readByChunks<AssetWordRow>(readyIds, (part, a, b) =>
+            db
+              .from("reel_batch_assets")
+              .select("batch_id, code_word")
+              .in("batch_id", part)
+              .order("created_at")
+              .order("id")
+              .range(a, b),
+          );
           rows = retry.data;
           assetError = retry.error;
         } else {
@@ -509,23 +556,33 @@ export async function cabinetStateFor(context: UserScope) {
       // откатываемся к прежнему чтению: ролики без них, подтверждение и превью - отдельно.
       let allRows: OutputRow[] | null = null;
       let mergedColumns = true;
-      let { data: firstRows, error: allRowsError } = await db
-        .from("reel_batch_outputs")
-        .select(`${outputCols}, approved_at, poster_path`)
-        .in("batch_id", readyIds);
+      let { data: firstRows, error: allRowsError } = await readByChunks<OutputRow>(readyIds, (part, a, b) =>
+        db
+          .from("reel_batch_outputs")
+          .select(`${outputCols}, approved_at, poster_path`)
+          .in("batch_id", part)
+          .order("id")
+          .range(a, b) as never,
+      );
       let captionColumn = true;
       if (allRowsError && isMissingColumn(allRowsError)) {
         mergedColumns = false;
-        const plain = await db.from("reel_batch_outputs").select(outputCols).in("batch_id", readyIds);
+        const plain = await readByChunks<OutputRow>(readyIds, (part, a, b) =>
+          db.from("reel_batch_outputs").select(outputCols).in("batch_id", part).order("id").range(a, b) as never,
+        );
         firstRows = plain.data as typeof firstRows;
         allRowsError = plain.error;
       }
       if (allRowsError && isMissingColumn(allRowsError)) {
         captionColumn = false;
-        const retry = await db
-          .from("reel_batch_outputs")
-          .select("id, batch_id, sequence, hook_text, object_path, publish_status, scheduled_for, zernio_post_id, created_at")
-          .in("batch_id", readyIds);
+        const retry = await readByChunks<OutputRow>(readyIds, (part, a, b) =>
+          db
+            .from("reel_batch_outputs")
+            .select("id, batch_id, sequence, hook_text, object_path, publish_status, scheduled_for, zernio_post_id, created_at")
+            .in("batch_id", part)
+            .order("id")
+            .range(a, b) as never,
+        );
         allRows = retry.data as OutputRow[] | null;
         allRowsError = retry.error;
       } else {
@@ -595,14 +652,17 @@ export async function cabinetStateFor(context: UserScope) {
             .filter((r) => !r.scheduled_for && isApproved(r))
             .sort((a, b) => Date.parse(b.created_at ?? "") - Date.parse(a.created_at ?? ""))
         : [];
-      const candidateRows = [
-        ...withSlots.filter((r) => r.scheduled_for),
-        ...unplannedCandidates,
-        ...pendingRows.slice(-PENDING_MAX),
-      ];
+      const plannedRows = withSlots.filter(
+        (r) => r.scheduled_for && (!opts.calendar || !scheduledIds || scheduledIds.has(r.id)),
+      );
+      const pendingShown = opts.allReels ? pendingRows : pendingRows.slice(-PENDING_MAX);
+      const candidateRows = [...plannedRows, ...unplannedCandidates, ...pendingShown];
       const signPaths = [...new Set([...visible, ...candidateRows].map((r) => r.object_path))];
       const bucket = supabaseAdmin.storage.from(READY_BUCKET);
       const styleByBatch = await stylesPromise;
+      for (const b of readyBatches) {
+        if (parseReelStyle(b.reel_style) === "scenario") styleByBatch.set(b.id, "scenario");
+      }
       // Подпись ссылок, превью, статусы публикаций и параметры видео не зависят друг от друга: один параллельный заход.
       const candidateIds = [...new Set([...visible, ...candidateRows].map((r) => r.id))];
       // Подпись ссылок, превью, статусы публикаций и параметры видео не зависят друг от друга: один параллельный заход.
@@ -648,10 +708,11 @@ export async function cabinetStateFor(context: UserScope) {
           const covers = new Map<string, string>();
           if (!candidateIds.length) return covers;
           const { COVER_BUCKET } = await import("./reel-cover");
-          const { data: coverRows, error: coverError } = await db
-            .from("reel_batch_outputs")
-            .select("id, cover_path")
-            .in("id", candidateIds);
+          const { data: coverRows, error: coverError } = await readByChunks<{ id: string; cover_path?: string | null }>(
+            candidateIds,
+            (part, a, b) =>
+              db.from("reel_batch_outputs").select("id, cover_path").in("id", part).order("id").range(a, b) as never,
+          );
           if (coverError) {
             if (!isMissingColumn(coverError)) console.error("cabinet covers failed", coverError);
             return covers;
@@ -675,17 +736,23 @@ export async function cabinetStateFor(context: UserScope) {
         // Статусы публикаций читаем из базы. Сверка с внешним сервисом вынесена в syncCabinetPublications (в фоне).
         (async () => {
           const { loadPublications } = await import("./publish-status.server");
-          return (await loadPublications(db, candidateIds)).byOutput;
+          const loaded = await Promise.all(chunks(candidateIds).map((part) => loadPublications(db, part)));
+          return new Map(loaded.flatMap((l) => [...l.byOutput]));
         })(),
         (async () => {
           let byId = new Map<string, VideoOptions | null>();
           if (!candidateRows.length) return byId;
           try {
             const { loadVideoOptions } = await import("./video-options.server");
-            byId = await loadVideoOptions(
-              supabaseAdmin as unknown as SupabaseClient,
-              candidateRows.map((r) => ({ id: r.id, batch_id: r.batch_id, sequence: r.sequence })),
+            const loaded = await Promise.all(
+              chunks(candidateRows).map((part) =>
+                loadVideoOptions(
+                  supabaseAdmin as unknown as SupabaseClient,
+                  part.map((r) => ({ id: r.id, batch_id: r.batch_id, sequence: r.sequence })),
+                ),
+              ),
             );
+            byId = new Map(loaded.flatMap((m) => [...m]));
           } catch (err) {
             console.error("cabinet video options failed", err instanceof Error ? err.message : "error");
           }
@@ -700,12 +767,8 @@ export async function cabinetStateFor(context: UserScope) {
       // Если подпись целиком не удалась, ничего не отсеиваем.
       const unplannedRows = unplannedCandidates
         .filter((r) => view.error || Boolean(viewUrl.get(r.object_path)))
-        .slice(0, UNPLANNED_MAX);
-      const calendarRows = [
-        ...withSlots.filter((r) => r.scheduled_for),
-        ...unplannedRows,
-        ...pendingRows.slice(-PENDING_MAX),
-      ];
+        .slice(0, opts.allReels ? undefined : UNPLANNED_MAX);
+      const calendarRows = [...plannedRows, ...unplannedRows, ...pendingShown];
 
       const [{ signContentDownloadUrl }, { signContentPosterUrl }] = await Promise.all([
         import("./content-download.server"),
@@ -760,6 +823,11 @@ export async function cabinetStateFor(context: UserScope) {
           ...(own ? { videoOptions: own } : {}),
           ...(approval.persistable ? { approved: isApproved(r) } : {}),
           ...(isReadyUploadPath(r.object_path) ? { readyUpload: true } : {}),
+          ...publicationFields(
+            (publicationsByOutput.get(r.id) ?? []).map((p) => ({ ...p, taskId: p.zernioPostId ?? null })),
+            r.publish_status,
+            r.zernio_post_id,
+          ),
         };
       });
     }
@@ -858,6 +926,8 @@ export async function cabinetStateFor(context: UserScope) {
       subscriptionAutoRenewCancelled: isSubscriptionAutoRenewCancelled(profile),
       subscriptionTier,
       calendar,
+      /** Сколько всего роликов стоит в медиаплане (без потолка по числу сборок). */
+      calendarTotal: calendar.filter((r) => r.scheduledFor).length,
       /** Три времени публикации по Москве (свои или по умолчанию). */
       postingSlots,
       /** false — миграции 0015 ещё нет, своё время сохранить нельзя. */
@@ -1088,6 +1158,40 @@ export const syncCabinetPublications = createServerFn({ method: "POST" })
       console.error("cabinet publication sync failed", e instanceof Error ? e.message : "error");
       return { ran: true, changed: false };
     }
+  });
+
+/** Медиаплан по аккаунту, диапазону дат выхода и статусу: полный счётчик и страница. */
+export const getCalendarPage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        account: z.string().min(1).max(120).optional(),
+        publishStatus: z.array(z.enum(CALENDAR_STATUSES)).min(1).max(5).optional(),
+        limit: z.number().int().min(1).max(1000).optional(),
+        offset: z.number().int().min(0).max(100000).optional(),
+      })
+      .parse(d ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const state = await cabinetStateFor(context, { calendar: data });
+    const names = new Map(state.socialAccounts.map((a) => [a.id, a.username]));
+    const entries = state.calendar
+      .filter((r) => r.scheduledFor)
+      .map((r) => ({
+        ...r,
+        networks: (r.publications ?? []).map((p) => ({
+          platform: p.platform,
+          status: p.status,
+          accountId: p.accountId ?? null,
+          username: p.accountId ? (names.get(p.accountId) ?? null) : (state.instagram?.username ?? null),
+          postUrl: p.postUrl ?? null,
+          taskId: p.zernioPostId ?? null,
+        })),
+      }));
+    return calendarPage(entries, data);
   });
 
 /**
