@@ -102,18 +102,17 @@ export async function writeStoryScript(
 ): Promise<StoryScript | null> {
   const budget = storySpeechBudget(brief.duration);
   const off = (s: StoryScript) => Math.abs(storyScript(s.scenes).length - budget) / budget;
-  // Модель обычно пишет длиннее заданного, поэтому просим с запасом вниз.
-  const ask = Math.round(budget * 0.85);
-  const first = await writeStoryScriptOnce(userId, brief, ownScenes, ask);
-  if (!first || off(first) <= 0.12) return first;
-  const len = storyScript(first.scenes).length;
-  const second = await writeStoryScriptOnce(
-    userId,
-    brief,
-    ownScenes,
-    Math.round((ask * budget) / Math.max(1, len)),
-  );
-  return second && off(second) < off(first) ? second : first;
+  let ask = Math.round(budget * (brief.duration >= 60 ? 1.05 : 0.9));
+  let best: StoryScript | null = null;
+  for (let i = 0; i < 3; i++) {
+    const next = await writeStoryScriptOnce(userId, brief, ownScenes, ask);
+    if (!next) break;
+    if (!best || off(next) < off(best)) best = next;
+    if (off(best) <= 0.12) break;
+    const len = Math.max(1, storyScript(next.scenes).length);
+    ask = Math.round(Math.min(budget * 2, Math.max(budget * 0.5, (ask * budget) / len)));
+  }
+  return best;
 }
 
 async function writeStoryScriptOnce(
@@ -131,8 +130,8 @@ async function writeStoryScriptOnce(
       "Напиши сценарий закадровой озвучки для вертикального сюжетного ролика на русском языке.",
       "Опирайся только на бриф. Не выдумывай цены, скидки, адреса, цифры, отзывы и события, которых нет в брифе. Не добавляй другую нишу.",
       "hook - крупный заголовок на экране с первого кадра, до 6 слов.",
-      `scenes - ровно ${count} сцен. voice каждой сцены - 1-2 предложения живой разговорной речи. Вместе сцены читаются как один связный рассказ.`,
-      `Общий объём всей озвучки - около ${budget} знаков, не больше ${Math.round(budget * 1.05)} и не меньше ${Math.round(budget * 0.9)}. В каждой сцене не больше ${Math.round(budget / count / 6.5)} слов.`,
+      `scenes - ровно ${count} сцен. voice каждой сцены - ${budget / count > 85 ? "2-3 предложения" : "1-2 предложения"} живой разговорной речи. Вместе сцены читаются как один связный рассказ.`,
+      `Общий объём всей озвучки - около ${budget} знаков, не больше ${Math.round(budget * 1.05)} и не меньше ${Math.round(budget * 0.9)}. В каждой сцене около ${Math.round(budget / count)} знаков (${Math.round(budget / count / 6.5)} слов).`,
       "Первая сцена цепляет, середина раскрывает тему полезно и конкретно, последняя сцена - конкретный призыв из брифа" +
         (key
           ? `, в ней обязательно звучит действие со словом «${key}» в кавычках, например: напиши «${key}»`

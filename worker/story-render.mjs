@@ -284,7 +284,7 @@ export async function renderStoryVideo({ job, dir, outputPath }) {
   ].join(";");
   await ff([
     ...args, "-filter_complex", graph, "-map", "[vout]", "-map", "[aout]", "-t", String(totalSec),
-    "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-r", String(FPS),
+    "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-maxrate", "4M", "-bufsize", "8M", "-pix_fmt", "yuv420p", "-r", String(FPS),
     "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", "-movflags", "+faststart",
     ...CLEAN_METADATA_ARGS, "-map_chapters", "-1", "-metadata:s:v", "encoder=", "-metadata:s:a", "encoder=",
     outputPath,
