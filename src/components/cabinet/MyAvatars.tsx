@@ -1,3 +1,6 @@
+import { getAvatarCreation } from "@/lib/avatar-creation.functions";
+import { isActiveAvatarCreation } from "@/lib/avatar-creation";
+import { openAvatarCreation } from "@/lib/avatar-creation-events";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
@@ -230,6 +233,21 @@ export function MyAvatars({
   useEffect(() => {
     void load();
   }, [load, reloadKey]);
+  const [inProgress, setInProgress] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    getAvatarCreation()
+      .then((r) => {
+        if (alive)
+          setInProgress(
+            r.creation && isActiveAvatarCreation(r.creation.status) ? r.creation.name : null,
+          );
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [reloadKey]);
 
   const startNew = () => {
     setPicking(false);
@@ -435,6 +453,21 @@ export function MyAvatars({
           </button>
         </div>
       </div>
+
+      {inProgress && (
+        <button
+          type="button"
+          onClick={openAvatarCreation}
+          data-testid="avatar-in-progress"
+          className="mt-4 flex w-full max-w-[520px] cursor-pointer items-center gap-2 rounded-xl border border-border bg-card px-4 py-3 text-left text-[13.5px]"
+        >
+          <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden="true" />
+          <span className="min-w-0 break-words">
+            {lang === "en" ? "Creating avatar: " : "Создаём аватар: "}
+            {inProgress}
+          </span>
+        </button>
+      )}
 
       {items === null ? (
         <div className="mt-6 flex justify-center py-8">

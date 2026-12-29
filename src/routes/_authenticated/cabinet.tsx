@@ -269,6 +269,7 @@ import {
 } from "@/lib/zernio-back";
 
 /** Разделы, которых нет на первом экране: свои чанки, грузятся при открытии или заранее в простое (preloadCabinetSections). */
+const AvatarCreationHost = lazyNamed(() => import("@/components/cabinet/AvatarCreation"), "AvatarCreationHost");
 const CabinetSettingsSheet = lazyNamed(() => import("@/components/cabinet/CabinetSettingsSheet"), "CabinetSettingsSheet");
 const KeywordBotsScreen = lazyNamed(() => import("@/components/cabinet/keyword-bots/KeywordBotsScreen"), "KeywordBotsScreen");
 const AutopilotSheet = lazyNamed(() => import("@/components/cabinet/AutopilotSheet"), "AutopilotSheet");
@@ -4301,6 +4302,11 @@ function CabinetPage() {
                       openChangelog={changelogOpen}
                     /></Suspense>
 )}
+                    {loaded && !viewAsActive && (
+                      <Suspense fallback={null}>
+                        <AvatarCreationHost />
+                      </Suspense>
+                    )}
                     {supportSeen && (
                       <SupportChatSheet
                         open={supportOpen}
