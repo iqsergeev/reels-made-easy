@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.701",
+    date: "2026-12-29",
+    bullets: {
+      ru: [
+        "В MCP generate_media можно передать фото, видео и голос как референсы, в том числе из «Моих аватаров»",
+        "Если модель не принимает такой референс, ошибка приходит до списания кредитов",
+        "MCP import_reel загружает готовый MP4 в медиаплан на выбранный аккаунт без дублей",
+      ],
+      en: [
+        "MCP generate_media accepts photo, video and voice references, including from My Avatars",
+        "If a model does not accept a reference, the error comes before credits are charged",
+        "MCP import_reel adds a finished MP4 to the media plan on a chosen account without duplicates",
+      ],
+    },
+  },
+  {
     version: "1.700",
     date: "2026-12-29",
     bullets: {
