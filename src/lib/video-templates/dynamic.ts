@@ -10,6 +10,7 @@ import {
   type VideoTemplateSlotField,
 } from "./catalog";
 import { VideoTemplateSchema, validateVideoTemplate, type VideoTemplate } from "./schema";
+import { TEMPLATE_PREVIEWS, templatePreviewPath } from "./previews";
 import {
   ASSEMBLY_FORMAT_META,
   NICHE_SHOWCASE_TEMPLATES,
@@ -173,6 +174,8 @@ export interface UnifiedTemplateEntry extends VideoTemplateCatalogEntry {
   previewVideoUrl?: string | null;
   posterUrl?: string | null;
   supportsInteriorTransform?: boolean;
+  previewKind?: "sample" | "teaser";
+  previewSec?: number;
   isPublished: boolean;
   aiPromptTemplate?: string | null;
   visualBlueprint?: Partial<VisualBlueprint>;
@@ -484,6 +487,11 @@ export function dynamicRowToUnifiedEntry(row: DynamicVideoTemplate): UnifiedTemp
   };
 }
 
+function previewMeta(id: string): Pick<UnifiedTemplateEntry, "previewKind" | "previewSec"> {
+  const m = TEMPLATE_PREVIEWS[id];
+  return m ? { previewKind: m.kind, previewSec: m.sec } : {};
+}
+
 export function nicheShowcaseToUnifiedEntry(tpl: NicheShowcaseTemplate): UnifiedTemplateEntry {
   const fmtMeta = ASSEMBLY_FORMAT_META[tpl.assemblyFormat];
   return {
@@ -503,6 +511,7 @@ export function nicheShowcaseToUnifiedEntry(tpl: NicheShowcaseTemplate): Unified
     previewVideoUrl: tpl.previewVideoUrl,
     posterUrl: tpl.posterUrl,
     supportsInteriorTransform: Boolean(tpl.supportsInteriorTransform),
+    ...previewMeta(tpl.id),
     isPublished: true,
     supportsHookTitle: tpl.slotFields.some((f) => f.key === "hook_text"),
     defaultHookTitle: {
@@ -530,9 +539,14 @@ export function mergeCatalogWithDynamicTemplates(
     assemblyFormat: "avatar_voice",
     requiredInputs: ASSEMBLY_FORMAT_META.avatar_voice.defaultInputs,
     isPublished: true,
-    previewUrl: "/templates/niche/content-viral-hook-avatar.webp",
-    previewVideoUrl: "/templates/niche/content-viral-hook-avatar.mp4",
-    posterUrl: "/templates/niche/content-viral-hook-avatar.webp",
+    ...(TEMPLATE_PREVIEWS[item.id]
+      ? {
+          previewUrl: templatePreviewPath(item.id, "webp"),
+          previewVideoUrl: templatePreviewPath(item.id, "mp4"),
+          posterUrl: templatePreviewPath(item.id, "webp"),
+          ...previewMeta(item.id),
+        }
+      : {}),
   }));
 
   const seen = new Set<string>();

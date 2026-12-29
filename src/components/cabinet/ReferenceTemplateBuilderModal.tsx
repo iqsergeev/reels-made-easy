@@ -1,3 +1,4 @@
+import { templateFetch } from "@/lib/video-templates/client-fetch";
 import { useRef, useState } from "react";
 import { Film, Loader2, Plus, Sparkles, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
@@ -82,7 +83,7 @@ export function ReferenceTemplateBuilderModal({
           // Если браузер не декодировал кодек - продолжаем с базовыми метаданными
         }
 
-        const upRes = await fetch("/api/video-templates/upload-url", {
+        const upRes = await templateFetch("/api/video-templates/upload-url", {
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
@@ -101,7 +102,7 @@ export function ReferenceTemplateBuilderModal({
         }
       }
 
-      const anRes = await fetch("/api/video-templates/analyze-reference", {
+      const anRes = await templateFetch("/api/video-templates/analyze-reference", {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -177,7 +178,7 @@ export function ReferenceTemplateBuilderModal({
             is_published: isGlobal ? publishNow : true,
           };
 
-      const res = await fetch("/api/video-templates/catalog", {
+      const res = await templateFetch("/api/video-templates/catalog", {
         method,
         credentials: "include",
         headers: { "Content-Type": "application/json" },

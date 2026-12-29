@@ -1,3 +1,11 @@
+import { templateFetch } from "@/lib/video-templates/client-fetch";
+import {
+  TEMPLATE_DESCRIPTION_MAX,
+  TEMPLATE_PHOTOS_MAX,
+  TEMPLATE_SCRIPT_MAX,
+} from "@/lib/video-templates/remix";
+import { listAvatars } from "@/lib/user-avatars.functions";
+import { hasOwnShowcasePreview, versionedPreview } from "@/lib/video-templates/previews";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Download,
@@ -16,6 +24,8 @@ import {
   Trash2,
   Upload,
   UserRound,
+  Volume2,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -68,6 +78,12 @@ interface OneClickVideoTemplatesSectionProps {
 
 type SectionTab = "global" | "mine" | "admin";
 
+function isRemixEntry(t: UnifiedTemplateEntry): boolean {
+  return (
+    t.source === "builtin" || (t.mode === "video_montage" && t.assemblyFormat === "avatar_voice")
+  );
+}
+
 let activeShowcaseStop: (() => void) | null = null;
 
 function FormatIcon({ format }: { format: TemplateAssemblyFormat }) {
@@ -81,12 +97,14 @@ function ShowcaseTemplateCard({
   lang,
   active,
   onSelect,
+  onWatch,
   onDelete,
 }: {
   tpl: UnifiedTemplateEntry;
   lang: "ru" | "en";
   active: boolean;
   onSelect: () => void;
+  onWatch: () => void;
   onDelete?: (() => void) | undefined;
 }) {
   const en = lang === "en";
@@ -132,12 +150,9 @@ function ShowcaseTemplateCard({
 
   const togglePlayback = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (playing) {
-      stopVideo();
-      if (activeShowcaseStop === stopRef.current) activeShowcaseStop = null;
-    } else {
-      startVideo();
-    }
+    stopVideo();
+    if (activeShowcaseStop === stopRef.current) activeShowcaseStop = null;
+    onWatch();
   };
 
   return (
@@ -160,12 +175,12 @@ function ShowcaseTemplateCard({
         {tpl.previewVideoUrl ? (
           <video
             ref={videoRef}
-            src={tpl.previewVideoUrl}
-            poster={tpl.posterUrl ?? tpl.previewUrl ?? undefined}
+            src={versionedPreview(tpl.previewVideoUrl)}
+            poster={versionedPreview(tpl.posterUrl ?? tpl.previewUrl)}
             muted
             loop
             playsInline
-            preload="metadata"
+            preload="none"
             className="h-full w-full object-cover"
           />
         ) : tpl.posterUrl || tpl.previewUrl ? (
@@ -189,14 +204,31 @@ function ShowcaseTemplateCard({
           </span>
         </div>
 
+        {tpl.previewKind && (
+          <span
+            data-testid={`template-preview-kind-${tpl.slug}`}
+            className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-full bg-black/70 px-2 py-1 text-[10.5px] font-medium text-white backdrop-blur-sm"
+          >
+            {tpl.previewKind === "teaser"
+              ? en
+                ? "Short teaser"
+                : "Короткий тизер"
+              : en
+                ? `Sample ${tpl.previewSec ?? ""}s`
+                : `Образец ${tpl.previewSec ?? ""} с`}
+          </span>
+        )}
+
         {tpl.previewVideoUrl && (
           <button
             type="button"
             onClick={togglePlayback}
-            aria-label={playing ? (en ? "Pause preview" : "Пауза") : en ? "Play preview" : "Посмотреть пример"}
-            className="absolute bottom-2.5 right-2.5 inline-flex size-8 items-center justify-center rounded-full bg-black/70 text-white backdrop-blur-sm transition-opacity hover:bg-black/85"
+            data-testid={`template-watch-${tpl.slug}`}
+            aria-label={en ? "Watch sample with sound" : "Смотреть образец со звуком"}
+            className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-black/70 px-2.5 py-1.5 text-[11px] font-medium text-white backdrop-blur-sm transition-opacity hover:bg-black/85"
           >
-            {playing ? <Pause className="size-3.5" /> : <Play className="size-3.5 translate-x-[1px]" />}
+            {playing ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
+            <Volume2 className="size-3.5" aria-hidden="true" />
           </button>
         )}
       </div>
@@ -250,8 +282,16 @@ function ShowcaseTemplateCard({
           </div>
         </div>
 
+        <div
+          data-testid={`template-price-${tpl.slug}`}
+          className="mt-2.5 text-[12px] text-muted-foreground"
+        >
+          {en ? `Price: ${tpl.credits} credits per reel` : `Цена: ${tpl.credits} кредитов за ролик`}
+        </div>
+
         <button
           type="button"
+          data-testid={`template-remix-${tpl.slug}`}
           onClick={(e) => {
             e.stopPropagation();
             onSelect();
@@ -268,8 +308,8 @@ function ShowcaseTemplateCard({
               ? "Selected - configure below"
               : "Выбран - настрой ниже"
             : en
-              ? "Use template"
-              : "Собрать ролик"}
+              ? "Make a remix"
+              : "Сделать ремикс"}
         </button>
       </div>
     </div>
@@ -294,6 +334,10 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
   const [floorplanFile, setFloorplanFile] = useState<File | null>(null);
   const [interiorTransform, setInteriorTransform] = useState<boolean>(false);
   const [scriptText, setScriptText] = useState("");
+  const [extraPhotos, setExtraPhotos] = useState<File[]>([]);
+  const [objectDescription, setObjectDescription] = useState("");
+  const [voiceMode, setVoiceMode] = useState<"tts" | "original">("tts");
+  const [watching, setWatching] = useState<UnifiedTemplateEntry | null>(null);
   const [slotInputs, setSlotInputs] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [renders, setRenders] = useState<RenderHistoryItem[]>([]);
@@ -304,12 +348,17 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
   const floorplanInputRef = useRef<HTMLInputElement | null>(null);
   const formRef = useRef<HTMLDivElement | null>(null);
 
-  const [builderOpen, setBuilderOpen] = useState<{ scope: TemplateScope; editing?: DynamicVideoTemplate | null } | null>(
-    null,
-  );
+  const [builderOpen, setBuilderOpen] = useState<{
+    scope: TemplateScope;
+    editing?: DynamicVideoTemplate | null;
+  } | null>(null);
 
   const globalTemplates = useMemo(
-    () => mergeCatalogWithDynamicTemplates(VIDEO_TEMPLATE_CATALOG, globalDynamic),
+    () =>
+      mergeCatalogWithDynamicTemplates(
+        VIDEO_TEMPLATE_CATALOG,
+        globalDynamic.filter(hasOwnShowcasePreview),
+      ),
     [globalDynamic],
   );
   const userTemplates = useMemo(() => userDynamic.map(dynamicRowToUnifiedEntry), [userDynamic]);
@@ -334,7 +383,10 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
     return globalTemplates.filter((t) => t.niche === selectedNiche);
   }, [activeTab, selectedNiche, globalTemplates, userTemplates]);
 
-  const allSelectable = useMemo(() => [...userTemplates, ...globalTemplates], [userTemplates, globalTemplates]);
+  const allSelectable = useMemo(
+    () => [...userTemplates, ...globalTemplates],
+    [userTemplates, globalTemplates],
+  );
 
   const selected: UnifiedTemplateEntry | undefined =
     visibleTemplates.find((t) => t.id === selectedId) ??
@@ -346,6 +398,8 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
     setSelectedId(tpl.id);
     setSlotInputs({});
     setMediaFile(null);
+    setExtraPhotos([]);
+    setVoiceMode("tts");
     setVideoFile(null);
     setFloorplanFile(null);
     setInteriorTransform(tpl.slug === "re-unfinished-to-interior");
@@ -353,13 +407,13 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
     if (videoInputRef.current) videoInputRef.current.value = "";
     if (floorplanInputRef.current) floorplanInputRef.current.value = "";
     if (scrollToForm && formRef.current) {
-      formRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      formRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   };
 
   const fetchCatalog = useCallback(async () => {
     try {
-      const res = await fetch("/api/video-templates/catalog", { credentials: "include" });
+      const res = await templateFetch("/api/video-templates/catalog", { credentials: "include" });
       if (!res.ok) return;
       const data = (await res.json()) as {
         ok?: boolean;
@@ -372,7 +426,9 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
         setIsAdmin(Boolean(data.isAdmin));
         setGlobalDynamic(Array.isArray(data.globalTemplates) ? data.globalTemplates : []);
         setUserDynamic(Array.isArray(data.userTemplates) ? data.userTemplates : []);
-        setAdminGlobalAll(Array.isArray(data.adminGlobalTemplates) ? data.adminGlobalTemplates : []);
+        setAdminGlobalAll(
+          Array.isArray(data.adminGlobalTemplates) ? data.adminGlobalTemplates : [],
+        );
       }
     } catch {
       // Встроенная витрина остаётся доступна при временной ошибке сети
@@ -381,7 +437,7 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
 
   const fetchRenders = useCallback(async () => {
     try {
-      const res = await fetch("/api/video-templates/renders", { credentials: "include" });
+      const res = await templateFetch("/api/video-templates/renders", { credentials: "include" });
       if (!res.ok) return;
       const data = (await res.json()) as { ok?: boolean; items?: RenderHistoryItem[] };
       if (data.ok && Array.isArray(data.items)) {
@@ -395,20 +451,24 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
   }, []);
 
   const fetchAvatars = useCallback(async () => {
-    try {
-      const res = await listUserAvatarsFn({ data: { own: true } });
-      if (res && "ok" in res && res.ok && Array.isArray(res.items)) {
-        const list = res.items
-          .filter((a) => a && typeof a.id === "string")
-          .map((a) => ({ id: a.id, name: a.name || a.id }));
-        setSavedAvatars(list);
-        if (list.length > 0) {
-          setAvatarId((prev) => prev || list[0]!.id);
-        }
+    const [mine, linked] = await Promise.allSettled([
+      listAvatars(),
+      listUserAvatarsFn({ data: { own: true } }),
+    ]);
+    const list: SavedAvatarOption[] = [];
+    if (mine.status === "fulfilled" && mine.value?.ok) {
+      for (const a of mine.value.items) {
+        if (a.files.some((f) => f.kind === "video")) list.push({ id: `ua:${a.id}`, name: a.name });
       }
-    } catch {
-      // Пользователь может загрузить видео напрямую, если аватар не подключён
     }
+    const res = linked.status === "fulfilled" ? linked.value : null;
+    if (res && "ok" in res && res.ok && Array.isArray(res.items)) {
+      for (const a of res.items) {
+        if (a && typeof a.id === "string") list.push({ id: a.id, name: a.name || a.id });
+      }
+    }
+    setSavedAvatars(list);
+    if (list.length > 0) setAvatarId((prev) => prev || list[0]!.id);
   }, []);
 
   useEffect(() => {
@@ -430,7 +490,7 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
 
   const handleTogglePublish = async (tpl: DynamicVideoTemplate) => {
     try {
-      const res = await fetch("/api/video-templates/catalog", {
+      const res = await templateFetch("/api/video-templates/catalog", {
         method: "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -449,27 +509,34 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
       );
       await fetchCatalog();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : en ? "Update failed" : "Не получилось обновить шаблон");
+      toast.error(
+        err instanceof Error ? err.message : en ? "Update failed" : "Не получилось обновить шаблон",
+      );
     }
   };
 
   const handleDeleteTemplate = async (tpl: DynamicVideoTemplate) => {
     try {
-      const res = await fetch(`/api/video-templates/catalog?id=${encodeURIComponent(tpl.id)}`, {
-        method: "DELETE",
-        credentials: "include",
-      });
+      const res = await templateFetch(
+        `/api/video-templates/catalog?id=${encodeURIComponent(tpl.id)}`,
+        {
+          method: "DELETE",
+          credentials: "include",
+        },
+      );
       const data = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || !data.ok) throw new Error(data.error || "Ошибка удаления");
       toast.success(en ? "Template deleted" : "Шаблон удалён");
       await fetchCatalog();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : en ? "Delete failed" : "Не получилось удалить шаблон");
+      toast.error(
+        err instanceof Error ? err.message : en ? "Delete failed" : "Не получилось удалить шаблон",
+      );
     }
   };
 
   const uploadSingleFile = async (file: File, kind: "image" | "video"): Promise<string> => {
-    const upRes = await fetch("/api/video-templates/upload-url", {
+    const upRes = await templateFetch("/api/video-templates/upload-url", {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
@@ -482,7 +549,9 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
       error?: string;
     };
     if (!upRes.ok || !upData.ok || !upData.uploadUrl || !upData.objectPath) {
-      throw new Error(upData.error || (en ? "Failed to prepare upload" : "Не удалось подготовить загрузку файла"));
+      throw new Error(
+        upData.error || (en ? "Failed to prepare upload" : "Не удалось подготовить загрузку файла"),
+      );
     }
 
     const putRes = await fetch(upData.uploadUrl, {
@@ -505,7 +574,11 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
     const needsAvatarOrVideo = fmt === "avatar_voice" || fmt === "hybrid";
 
     if (needsPhoto && !mediaFile) {
-      toast.error(en ? "Upload an object or product photo first" : "Сначала загрузи фото объекта или продукта");
+      toast.error(
+        en
+          ? "Upload an object or product photo first"
+          : "Сначала загрузи фото объекта или продукта",
+      );
       return;
     }
     if (needsAvatarOrVideo && !avatarId && !videoFile) {
@@ -516,8 +589,21 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
       );
       return;
     }
-    if (fmt === "avatar_voice" && !scriptText.trim()) {
-      toast.error(en ? "Enter the short script text" : "Введи короткий текст для озвучки и субтитров");
+    const remix = isRemixEntry(selected);
+    if (
+      remix
+        ? !scriptText.trim() && !objectDescription.trim()
+        : fmt === "avatar_voice" && !scriptText.trim()
+    ) {
+      toast.error(
+        remix
+          ? en
+            ? "Add a description or the script text"
+            : "Добавь описание или текст ролика"
+          : en
+            ? "Enter the short script text"
+            : "Введи короткий текст для озвучки и субтитров",
+      );
       return;
     }
 
@@ -530,8 +616,17 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
       if (needsPhoto && mediaFile) {
         sourcePhotoPath = await uploadSingleFile(mediaFile, "image");
       }
+      const extraPhotoPaths: string[] = [];
+      if (remix && needsPhoto) {
+        for (const f of extraPhotos.slice(0, TEMPLATE_PHOTOS_MAX - 1))
+          extraPhotoPaths.push(await uploadSingleFile(f, "image"));
+      }
+      const beforeAfter = remix && selected.slug === "beauty-before-after-scenes";
+      let afterPhotoPath: string | null = null;
       if (needsPhoto && floorplanFile) {
-        floorplanPhotoPath = await uploadSingleFile(floorplanFile, "image");
+        const p = await uploadSingleFile(floorplanFile, "image");
+        if (beforeAfter) afterPhotoPath = p;
+        else floorplanPhotoPath = p;
       }
       if (needsAvatarOrVideo && videoFile) {
         sourceVideoPath = await uploadSingleFile(videoFile, "video");
@@ -543,7 +638,7 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
         if (val) slotValues[field.key] = val;
       }
 
-      const enqRes = await fetch("/api/video-templates/renders", {
+      const enqRes = await templateFetch("/api/video-templates/renders", {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -557,6 +652,14 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
           floorplan_photo_path: floorplanPhotoPath,
           source_video_path: sourceVideoPath,
           script_text: scriptText.trim(),
+          ...(remix
+            ? {
+                extra_photo_paths: extraPhotoPaths,
+                after_photo_path: afterPhotoPath,
+                object_description: objectDescription.trim(),
+                voice_mode: canKeepOriginal ? voiceMode : "tts",
+              }
+            : {}),
           language: lang,
           slot_values: slotValues,
         }),
@@ -576,7 +679,9 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
           );
           return;
         }
-        throw new Error(enqData.error || (en ? "Failed to start render" : "Не удалось запустить сборку"));
+        throw new Error(
+          enqData.error || (en ? "Failed to start render" : "Не удалось запустить сборку"),
+        );
       }
 
       if (typeof enqData.creditsBalance === "number") {
@@ -592,6 +697,8 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
             : "Ролик поставлен в очередь - готовый файл появится здесь и в «Моём контенте»",
       );
       setMediaFile(null);
+      setExtraPhotos([]);
+      setObjectDescription("");
       setVideoFile(null);
       setFloorplanFile(null);
       setScriptText("");
@@ -601,14 +708,17 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
       if (floorplanInputRef.current) floorplanInputRef.current.value = "";
       await fetchRenders();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : en ? "Render failed" : "Ошибка запуска сборки");
+      toast.error(
+        err instanceof Error ? err.message : en ? "Render failed" : "Ошибка запуска сборки",
+      );
     } finally {
       setSubmitting(false);
     }
   };
 
   const statusLabel = (item: RenderHistoryItem) => {
-    if (item.status === "generating_video") return en ? "Generating scenes..." : "Собираем сцены по фото...";
+    if (item.status === "generating_video")
+      return en ? "Generating scenes..." : "Собираем сцены по фото...";
     if (item.status === "queued") return en ? "In queue" : "В очереди сборки";
     if (item.status === "processing") return en ? "Rendering..." : "Собирается ролик...";
     if (item.status === "ready") {
@@ -632,8 +742,10 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
   const selectedFormat: TemplateAssemblyFormat = selected?.assemblyFormat ?? "avatar_voice";
   const showAvatarControls = selectedFormat === "avatar_voice" || selectedFormat === "hybrid";
   const showPhotoControls = selectedFormat === "object_scenes" || selectedFormat === "hybrid";
-  const showInteriorToggle =
-    showPhotoControls && (Boolean(selected?.supportsInteriorTransform) || selected?.niche === "real_estate");
+  const isRemix = Boolean(selected && isRemixEntry(selected));
+  const showInteriorToggle = showPhotoControls && Boolean(selected?.supportsInteriorTransform);
+  const canKeepOriginal =
+    isRemix && showAvatarControls && (Boolean(videoFile) || avatarId.startsWith("ua:"));
 
   return (
     <section
@@ -779,7 +891,9 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
                     )}
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="truncate text-[13.5px] font-semibold text-foreground">{tpl.title_ru}</span>
+                        <span className="truncate text-[13.5px] font-semibold text-foreground">
+                          {tpl.title_ru}
+                        </span>
                         <span className="rounded-full bg-[var(--pill)] px-2 py-0.5 text-[10.5px] font-medium text-foreground">
                           {getNicheLabel(unified.niche, lang)}
                         </span>
@@ -787,7 +901,13 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
                           {unified.badge[lang]}
                         </span>
                         <span className="rounded-full bg-[var(--pill)] px-2 py-0.5 text-[10.5px] font-medium text-foreground">
-                          {tpl.is_published ? (en ? "Published" : "Опубликован") : en ? "Hidden" : "Скрыт"}
+                          {tpl.is_published
+                            ? en
+                              ? "Published"
+                              : "Опубликован"
+                            : en
+                              ? "Hidden"
+                              : "Скрыт"}
                         </span>
                       </div>
                       <p className="mt-0.5 line-clamp-1 text-[12px] text-muted-foreground">
@@ -802,8 +922,20 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
                       onClick={() => void handleTogglePublish(tpl)}
                       className="inline-flex items-center gap-1 rounded-lg border border-border bg-[var(--pill)] px-2.5 py-1.5 text-[12px] font-medium text-foreground hover:bg-muted"
                     >
-                      {tpl.is_published ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-                      <span>{tpl.is_published ? (en ? "Hide" : "Скрыть") : en ? "Publish" : "Опубликовать"}</span>
+                      {tpl.is_published ? (
+                        <EyeOff className="size-3.5" />
+                      ) : (
+                        <Eye className="size-3.5" />
+                      )}
+                      <span>
+                        {tpl.is_published
+                          ? en
+                            ? "Hide"
+                            : "Скрыть"
+                          : en
+                            ? "Publish"
+                            : "Опубликовать"}
+                      </span>
                     </button>
                     <button
                       type="button"
@@ -858,7 +990,8 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
               className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
             >
               {visibleTemplates.map((tpl) => {
-                const rawUserTpl = tpl.source === "user" ? userDynamic.find((d) => d.id === tpl.dbId) : null;
+                const rawUserTpl =
+                  tpl.source === "user" ? userDynamic.find((d) => d.id === tpl.dbId) : null;
                 return (
                   <ShowcaseTemplateCard
                     key={tpl.id}
@@ -866,6 +999,7 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
                     lang={lang}
                     active={tpl.id === selected?.id}
                     onSelect={() => handleSelectTemplate(tpl, true)}
+                    onWatch={() => setWatching(tpl)}
                     onDelete={
                       tpl.source === "user" && rawUserTpl
                         ? () => void handleDeleteTemplate(rawUserTpl)
@@ -887,7 +1021,9 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
               <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border pb-3">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-[15px] font-semibold text-foreground">{selected.title[lang]}</h3>
+                    <h3 className="text-[15px] font-semibold text-foreground">
+                      {selected.title[lang]}
+                    </h3>
                     <span className="inline-flex items-center gap-1 rounded-full border border-border bg-[var(--pill)] px-2.5 py-0.5 text-[11px] font-medium text-foreground">
                       <FormatIcon format={selectedFormat} />
                       <span>{ASSEMBLY_FORMAT_META[selectedFormat].badge[lang]}</span>
@@ -917,7 +1053,9 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
                           className="w-full rounded-xl border border-border bg-card px-3 py-2 text-[13px] text-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
                         >
                           <option value="">
-                            {en ? "Upload my own video instead" : "Загрузить своё видео вместо аватара"}
+                            {en
+                              ? "Upload my own video instead"
+                              : "Загрузить своё видео вместо аватара"}
                           </option>
                           {savedAvatars.map((av) => (
                             <option key={av.id} value={av.id}>
@@ -930,7 +1068,11 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
                         ref={videoInputRef}
                         type="file"
                         accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm"
-                        onChange={(e) => setVideoFile(e.target.files?.[0] ?? null)}
+                        onChange={(e) => {
+                          const f = e.target.files?.[0] ?? null;
+                          setVideoFile(f);
+                          if (f && isRemix) setVoiceMode("original");
+                        }}
                         className="hidden"
                       />
                       <button
@@ -970,7 +1112,12 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
                           ref={photoInputRef}
                           type="file"
                           accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
-                          onChange={(e) => setMediaFile(e.target.files?.[0] ?? null)}
+                          multiple={isRemix}
+                          onChange={(e) => {
+                            const files = Array.from(e.target.files ?? []);
+                            setMediaFile(files[0] ?? null);
+                            setExtraPhotos(isRemix ? files.slice(1, TEMPLATE_PHOTOS_MAX) : []);
+                          }}
                           className="hidden"
                         />
                         <button
@@ -981,46 +1128,74 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
                           <Upload className="size-4 shrink-0" />
                           <span className="truncate">
                             {mediaFile
-                              ? `${mediaFile.name} (${(mediaFile.size / 1024 / 1024).toFixed(1)} MB)`
-                              : en
-                                ? "Choose main photo"
-                                : "Выбрать основное фото"}
+                              ? extraPhotos.length > 0
+                                ? en
+                                  ? `${extraPhotos.length + 1} photos selected`
+                                  : `Выбрано фото: ${extraPhotos.length + 1}`
+                                : `${mediaFile.name} (${(mediaFile.size / 1024 / 1024).toFixed(1)} MB)`
+                              : isRemix
+                                ? en
+                                  ? `Choose up to ${TEMPLATE_PHOTOS_MAX} photos`
+                                  : `Выбрать до ${TEMPLATE_PHOTOS_MAX} фото`
+                                : en
+                                  ? "Choose main photo"
+                                  : "Выбрать основное фото"}
                           </span>
                         </button>
                       </div>
 
-                      <div>
-                        <label className="block text-[12.5px] font-medium text-foreground">
-                          {selected.niche === "real_estate"
-                            ? en
-                              ? "Floor plan or extra photo (optional)"
-                              : "Планировка или второе фото (необязательно)"
-                            : en
-                              ? "Extra angle photo (optional)"
-                              : "Дополнительный ракурс (необязательно)"}
-                        </label>
-                        <input
-                          ref={floorplanInputRef}
-                          type="file"
-                          accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
-                          onChange={(e) => setFloorplanFile(e.target.files?.[0] ?? null)}
-                          className="hidden"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => floorplanInputRef.current?.click()}
-                          className="mt-1.5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-[var(--pill)] px-3 py-2 text-[12.5px] font-medium text-foreground transition-colors hover:bg-muted"
-                        >
-                          <ImageIcon className="size-4 shrink-0" />
-                          <span className="truncate">
-                            {floorplanFile
-                              ? `${floorplanFile.name} (${(floorplanFile.size / 1024 / 1024).toFixed(1)} MB)`
-                              : en
-                                ? "Attach floor plan or extra photo"
-                                : "Прикрепить планировку или фото"}
-                          </span>
-                        </button>
-                      </div>
+                      {(!isRemix ||
+                        selected.niche === "real_estate" ||
+                        selected.slug === "beauty-before-after-scenes") && (
+                        <div>
+                          <label className="block text-[12.5px] font-medium text-foreground">
+                            {selected.slug === "beauty-before-after-scenes"
+                              ? en
+                                ? "After photo (the first photo is before)"
+                                : "Фото после (первое фото - до)"
+                              : isRemix
+                                ? en
+                                  ? "Floor plan (optional)"
+                                  : "Планировка (необязательно)"
+                                : selected.niche === "real_estate"
+                                  ? en
+                                    ? "Floor plan or extra photo (optional)"
+                                    : "Планировка или второе фото (необязательно)"
+                                  : en
+                                    ? "Extra angle photo (optional)"
+                                    : "Дополнительный ракурс (необязательно)"}
+                          </label>
+                          <input
+                            ref={floorplanInputRef}
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                            onChange={(e) => setFloorplanFile(e.target.files?.[0] ?? null)}
+                            className="hidden"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => floorplanInputRef.current?.click()}
+                            className="mt-1.5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-[var(--pill)] px-3 py-2 text-[12.5px] font-medium text-foreground transition-colors hover:bg-muted"
+                          >
+                            <ImageIcon className="size-4 shrink-0" />
+                            <span className="truncate">
+                              {floorplanFile
+                                ? `${floorplanFile.name} (${(floorplanFile.size / 1024 / 1024).toFixed(1)} MB)`
+                                : selected.slug === "beauty-before-after-scenes"
+                                  ? en
+                                    ? "Attach after photo"
+                                    : "Прикрепить фото после"
+                                  : isRemix
+                                    ? en
+                                      ? "Attach floor plan"
+                                      : "Прикрепить планировку"
+                                    : en
+                                      ? "Attach floor plan or extra photo"
+                                      : "Прикрепить планировку или фото"}
+                            </span>
+                          </button>
+                        </div>
+                      )}
 
                       {showInteriorToggle && (
                         <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-card p-3">
@@ -1034,30 +1209,64 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
                             {en
                               ? "Transform unfinished apartment into a finished designed interior"
                               : "Превратить квартиру без отделки в готовый интерьер с дизайном"}
+                            {isRemix && (
+                              <span className="mt-1 block text-[11.5px] text-muted-foreground">
+                                {en
+                                  ? "The first two photos get a before and after transition. Included in the price."
+                                  : "Первые два фото получат переход до и после. Входит в цену."}
+                              </span>
+                            )}
                           </span>
                         </label>
                       )}
                     </div>
                   )}
 
-                  {/* Выбор голоса */}
-                  <div>
-                    <label className="flex items-center gap-1.5 text-[12.5px] font-medium text-foreground">
-                      <Mic className="size-3.5" aria-hidden="true" />
-                      <span>{en ? "Voice for narration" : "Голос озвучки"}</span>
-                    </label>
-                    <select
-                      value={voiceId}
-                      onChange={(e) => setVoiceId(e.target.value)}
-                      className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2 text-[13px] text-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
-                    >
-                      {OKI_VOICES.map((v) => (
-                        <option key={v.id} value={v.id}>
-                          {v.name[lang]} - {v.hint[lang]}
+                  {canKeepOriginal && (
+                    <div>
+                      <label className="block text-[12.5px] font-medium text-foreground">
+                        {en ? "Sound" : "Звук"}
+                      </label>
+                      <select
+                        data-testid="template-voice-mode"
+                        value={voiceMode}
+                        onChange={(e) =>
+                          setVoiceMode(e.target.value === "original" ? "original" : "tts")
+                        }
+                        className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2 text-[13px] text-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
+                      >
+                        <option value="tts">
+                          {en
+                            ? "Voice over my text (no lip sync)"
+                            : "Озвучить мой текст (без синхрона губ)"}
                         </option>
-                      ))}
-                    </select>
-                  </div>
+                        <option value="original">
+                          {en ? "Keep the sound of the video" : "Оставить звук видео"}
+                        </option>
+                      </select>
+                    </div>
+                  )}
+
+                  {/* Выбор голоса */}
+                  {!(canKeepOriginal && voiceMode === "original") && (
+                    <div>
+                      <label className="flex items-center gap-1.5 text-[12.5px] font-medium text-foreground">
+                        <Mic className="size-3.5" aria-hidden="true" />
+                        <span>{en ? "Voice for narration" : "Голос озвучки"}</span>
+                      </label>
+                      <select
+                        value={voiceId}
+                        onChange={(e) => setVoiceId(e.target.value)}
+                        className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2 text-[13px] text-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
+                      >
+                        {OKI_VOICES.map((v) => (
+                          <option key={v.id} value={v.id}>
+                            {v.name[lang]} - {v.hint[lang]}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
 
                   {/* Слоты шаблона */}
                   {selected.slotFields.map((field) => (
@@ -1084,8 +1293,34 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
 
                 {/* Правая колонка: текст озвучки и запуск */}
                 <div className="flex flex-col">
+                  {isRemix && (
+                    <div className="mb-3.5">
+                      <label className="block text-[12.5px] font-medium text-foreground">
+                        {selected.niche === "real_estate" && showPhotoControls
+                          ? en
+                            ? "Property description"
+                            : "Описание объекта"
+                          : en
+                            ? "Topic description"
+                            : "Описание темы"}
+                      </label>
+                      <textarea
+                        data-testid="template-object-description"
+                        value={objectDescription}
+                        onChange={(e) => setObjectDescription(e.target.value)}
+                        maxLength={TEMPLATE_DESCRIPTION_MAX}
+                        rows={4}
+                        placeholder={
+                          en
+                            ? "Paste the listing or key facts. If the script below is empty, we will write it from this."
+                            : "Вставь текст объявления или главные факты. Если текст ниже пустой, соберём его из описания."
+                        }
+                        className="mt-1.5 w-full resize-none rounded-xl border border-border bg-card px-3 py-2 text-[13px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
+                      />
+                    </div>
+                  )}
                   <label className="block text-[12.5px] font-medium text-foreground">
-                    {selectedFormat === "object_scenes"
+                    {selectedFormat === "object_scenes" && !isRemix
                       ? en
                         ? "Object description & voiceover text"
                         : "Описание объекта и текст озвучки"
@@ -1095,10 +1330,11 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
                   </label>
                   <textarea
                     value={scriptText}
+                    maxLength={isRemix ? TEMPLATE_SCRIPT_MAX : 4000}
                     onChange={(e) => setScriptText(e.target.value)}
                     rows={6}
                     placeholder={
-                      selectedFormat === "object_scenes"
+                      selectedFormat === "object_scenes" && !isRemix
                         ? en
                           ? "Describe the property or product highlights - voiceover and clean captions will be synced automatically."
                           : "Опиши главные плюсы объекта или продукта - озвучка с правильными ударениями и чистые субтитры подставятся автоматически."
@@ -1115,7 +1351,9 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
                   </p>
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[12px] text-muted-foreground">
-                      {en ? `Cost: ${selected.credits} credits` : `Стоимость: ${selected.credits} кредитов`}
+                      {en
+                        ? `Cost: ${selected.credits} credits`
+                        : `Стоимость: ${selected.credits} кредитов`}
                     </span>
                     <button
                       type="button"
@@ -1123,7 +1361,11 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
                       onClick={() => void handleSubmit()}
                       className="inline-flex items-center gap-2 rounded-xl bg-foreground px-4 py-2 text-[13px] font-medium text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      {submitting ? <Loader2 className="size-4 animate-spin" /> : <Film className="size-4" />}
+                      {submitting ? (
+                        <Loader2 className="size-4 animate-spin" />
+                      ) : (
+                        <Film className="size-4" />
+                      )}
                       <span>
                         {submitting
                           ? en
@@ -1177,7 +1419,9 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
                         ) : null}
                       </div>
                       {item.error && (
-                        <p className="mt-1 truncate text-[12px] text-muted-foreground">{item.error}</p>
+                        <p className="mt-1 truncate text-[12px] text-muted-foreground">
+                          {item.error}
+                        </p>
                       )}
                     </div>
 
@@ -1202,6 +1446,66 @@ export function OneClickVideoTemplatesSection({ lang }: OneClickVideoTemplatesSe
             )}
           </div>
         </>
+      )}
+
+      {watching?.previewVideoUrl && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          data-testid="template-sample-dialog"
+          onClick={() => setWatching(null)}
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/85 p-3"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-full w-full max-w-[380px] flex-col gap-2.5"
+          >
+            <div className="flex items-center justify-between gap-2 text-white">
+              <span className="min-w-0 truncate text-[13px] font-medium">
+                {watching.title[lang]}
+              </span>
+              <button
+                type="button"
+                onClick={() => setWatching(null)}
+                aria-label={en ? "Close" : "Закрыть"}
+                className="rounded-full bg-white/10 p-1.5"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+            <video
+              src={versionedPreview(watching.previewVideoUrl)}
+              poster={versionedPreview(watching.posterUrl)}
+              controls
+              autoPlay
+              playsInline
+              className="mx-auto max-h-[70dvh] w-auto max-w-full rounded-xl bg-black"
+            />
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12px] text-white/80">
+                {watching.previewKind === "teaser"
+                  ? en
+                    ? "Short teaser. "
+                    : "Короткий тизер. "
+                  : ""}
+                {en
+                  ? `${watching.credits} credits per reel`
+                  : `${watching.credits} кредитов за ролик`}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const t = watching;
+                  setWatching(null);
+                  handleSelectTemplate(t, true);
+                }}
+                className="shrink-0 rounded-xl bg-white px-3 py-2 text-[12.5px] font-medium text-black"
+              >
+                {en ? "Make a remix" : "Сделать ремикс"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {builderOpen && (

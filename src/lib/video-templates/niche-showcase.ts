@@ -122,7 +122,7 @@ export function getNicheLabel(niche: TemplateNiche, lang: "ru" | "en"): string {
 }
 
 export const NICHE_SHOWCASE_TEMPLATES: readonly NicheShowcaseTemplate[] = [
-  // --- НЕДВИЖИМОСТЬ (4) ---
+  // --- НЕДВИЖИМОСТЬ (10) ---
   {
     id: "re-broker-personal-blog",
     niche: "real_estate",
@@ -169,8 +169,8 @@ export const NICHE_SHOWCASE_TEMPLATES: readonly NicheShowcaseTemplate[] = [
     mode: "photo_to_video_montage",
     credits: 20,
     title: {
-      ru: "Квартира без отделки -> готовый интерьер",
-      en: "Unfinished flat -> finished interior",
+      ru: "Квартира без отделки и готовый интерьер",
+      en: "Unfinished flat to finished interior",
     },
     description: {
       ru: "Загрузи фото бетонных стен и планировку - система создаст плавное превращение в готовый дизайн-интерьер с озвучкой и титрами.",
@@ -267,6 +267,458 @@ export const NICHE_SHOWCASE_TEMPLATES: readonly NicheShowcaseTemplate[] = [
         maxLength: 120,
       },
     ],
+  },
+
+  {
+    id: "re-broker-story",
+    niche: "real_estate",
+    assemblyFormat: "avatar_voice",
+    mode: "video_montage",
+    credits: 15,
+    title: {
+      ru: "История из практики брокера",
+      en: "Broker case story"
+    },
+    description: {
+      ru: "Личный блог брокера: короткая история сделки с завязкой, поворотом и выводом для зрителя.",
+      en: "Broker personal blog: a short deal story with a setup, a twist, and a takeaway."
+    },
+    requiredInputs: {
+      ru: "Аватар или видео, голос и короткий текст",
+      en: "Avatar or video, voice, and short script"
+    },
+    previewVideoUrl: "/templates/niche/re-broker-story.mp4",
+    posterUrl: "/templates/niche/re-broker-story.webp",
+    aiPromptTemplate: "Vertical 9:16 real estate reel: Broker case story. Clean footage without on-screen text.",
+    slotFields: [
+      {
+        key: "hook_text",
+        label: {
+          ru: "Заголовок сверху",
+          en: "Top headline"
+        },
+        placeholder: {
+          ru: "Клиент чуть не купил квартиру с долгами",
+          en: "A client almost bought a flat with debts"
+        },
+        defaultValue: {
+          ru: "Клиент чуть не купил квартиру с долгами",
+          en: "A client almost bought a flat with debts"
+        },
+        maxLength: 120
+      },
+      {
+        key: "cta_text",
+        label: {
+          ru: "Призыв в конце",
+          en: "Closing call to action"
+        },
+        placeholder: {
+          ru: "Напиши ПОКАЗ - договоримся о просмотре",
+          en: "Comment VIEW to book a visit"
+        },
+        defaultValue: {
+          ru: "Напиши ПОКАЗ - договоримся о просмотре",
+          en: "Comment VIEW to book a visit"
+        },
+        maxLength: 120
+      }
+    ]
+  },
+  {
+    id: "re-broker-tips",
+    niche: "real_estate",
+    assemblyFormat: "avatar_voice",
+    mode: "video_montage",
+    credits: 15,
+    title: {
+      ru: "Три совета покупателю",
+      en: "Three tips for buyers"
+    },
+    description: {
+      ru: "Экспертный ролик брокера: три понятных совета с номерами на экране и призывом в конце.",
+      en: "Expert broker reel: three clear tips numbered on screen and a closing call to action."
+    },
+    requiredInputs: {
+      ru: "Аватар или видео, голос и короткий текст",
+      en: "Avatar or video, voice, and short script"
+    },
+    previewVideoUrl: "/templates/niche/re-broker-tips.mp4",
+    posterUrl: "/templates/niche/re-broker-tips.webp",
+    aiPromptTemplate: "Vertical 9:16 real estate reel: Three tips for buyers. Clean footage without on-screen text.",
+    slotFields: [
+      {
+        key: "hook_text",
+        label: {
+          ru: "Заголовок сверху",
+          en: "Top headline"
+        },
+        placeholder: {
+          ru: "3 ошибки при покупке квартиры",
+          en: "3 mistakes when buying a flat"
+        },
+        defaultValue: {
+          ru: "3 ошибки при покупке квартиры",
+          en: "3 mistakes when buying a flat"
+        },
+        maxLength: 120
+      },
+      {
+        key: "tip_1",
+        label: {
+          ru: "Совет 1",
+          en: "Tip 1"
+        },
+        placeholder: {
+          ru: "1. Проверь документы",
+          en: "1. Check the documents"
+        },
+        defaultValue: {
+          ru: "1. Проверь документы",
+          en: "1. Check the documents"
+        },
+        maxLength: 120
+      },
+      {
+        key: "tip_2",
+        label: {
+          ru: "Совет 2",
+          en: "Tip 2"
+        },
+        placeholder: {
+          ru: "2. Приезжай вечером",
+          en: "2. Visit in the evening"
+        },
+        defaultValue: {
+          ru: "2. Приезжай вечером",
+          en: "2. Visit in the evening"
+        },
+        maxLength: 120
+      },
+      {
+        key: "tip_3",
+        label: {
+          ru: "Совет 3",
+          en: "Tip 3"
+        },
+        placeholder: {
+          ru: "3. Считай полную цену",
+          en: "3. Count the full price"
+        },
+        defaultValue: {
+          ru: "3. Считай полную цену",
+          en: "3. Count the full price"
+        },
+        maxLength: 120
+      },
+      {
+        key: "cta_text",
+        label: {
+          ru: "Призыв в конце",
+          en: "Closing call to action"
+        },
+        placeholder: {
+          ru: "Напиши ПОКАЗ - договоримся о просмотре",
+          en: "Comment VIEW to book a visit"
+        },
+        defaultValue: {
+          ru: "Напиши ПОКАЗ - договоримся о просмотре",
+          en: "Comment VIEW to book a visit"
+        },
+        maxLength: 120
+      }
+    ]
+  },
+  {
+    id: "re-house-listing",
+    niche: "real_estate",
+    assemblyFormat: "object_scenes",
+    mode: "photo_to_video_montage",
+    credits: 20,
+    title: {
+      ru: "Объявление загородного дома",
+      en: "Country house listing"
+    },
+    description: {
+      ru: "Обзор дома по фото: фасад, комнаты, терраса, площадь и цена на плашках.",
+      en: "House tour from photos: facade, rooms, terrace, area and price on screen."
+    },
+    requiredInputs: {
+      ru: "Фото объекта, планировка и описание",
+      en: "Property photos, floor plan, and description"
+    },
+    previewVideoUrl: "/templates/niche/re-house-listing.mp4",
+    posterUrl: "/templates/niche/re-house-listing.webp",
+    supportsInteriorTransform: true,
+    aiPromptTemplate: "Vertical 9:16 real estate reel: Country house listing. Clean footage without on-screen text.",
+    slotFields: [
+      {
+        key: "object_params",
+        label: {
+          ru: "Параметры дома",
+          en: "House specs"
+        },
+        placeholder: {
+          ru: "Дом 180 м2 на участке 10 соток",
+          en: "180 m2 house on a 1000 m2 plot"
+        },
+        defaultValue: {
+          ru: "Дом 180 м2 на участке 10 соток",
+          en: "180 m2 house on a 1000 m2 plot"
+        },
+        maxLength: 120
+      },
+      {
+        key: "price_text",
+        label: {
+          ru: "Цена",
+          en: "Price"
+        },
+        placeholder: {
+          ru: "24 млн ₽",
+          en: "24M RUB"
+        },
+        defaultValue: {
+          ru: "24 млн ₽",
+          en: "24M RUB"
+        },
+        maxLength: 120
+      },
+      {
+        key: "cta_text",
+        label: {
+          ru: "Призыв в конце",
+          en: "Closing call to action"
+        },
+        placeholder: {
+          ru: "Напиши ПОКАЗ - договоримся о просмотре",
+          en: "Comment VIEW to book a visit"
+        },
+        defaultValue: {
+          ru: "Напиши ПОКАЗ - договоримся о просмотре",
+          en: "Comment VIEW to book a visit"
+        },
+        maxLength: 120
+      }
+    ]
+  },
+  {
+    id: "re-land-listing",
+    niche: "real_estate",
+    assemblyFormat: "object_scenes",
+    mode: "photo_to_video_montage",
+    credits: 20,
+    title: {
+      ru: "Объявление земельного участка",
+      en: "Land plot listing"
+    },
+    description: {
+      ru: "Презентация участка по фото: площадь, подъезд, коммуникации и окружение.",
+      en: "Land plot showcase from photos: area, access, utilities, and surroundings."
+    },
+    requiredInputs: {
+      ru: "Фото объекта, планировка и описание",
+      en: "Property photos, floor plan, and description"
+    },
+    previewVideoUrl: "/templates/niche/re-land-listing.mp4",
+    posterUrl: "/templates/niche/re-land-listing.webp",
+    aiPromptTemplate: "Vertical 9:16 real estate reel: Land plot listing. Clean footage without on-screen text.",
+    slotFields: [
+      {
+        key: "object_params",
+        label: {
+          ru: "Параметры участка",
+          en: "Plot specs"
+        },
+        placeholder: {
+          ru: "Участок 12 соток, ИЖС",
+          en: "1200 m2 residential plot"
+        },
+        defaultValue: {
+          ru: "Участок 12 соток, ИЖС",
+          en: "1200 m2 residential plot"
+        },
+        maxLength: 120
+      },
+      {
+        key: "price_text",
+        label: {
+          ru: "Цена",
+          en: "Price"
+        },
+        placeholder: {
+          ru: "3,2 млн ₽",
+          en: "3.2M RUB"
+        },
+        defaultValue: {
+          ru: "3,2 млн ₽",
+          en: "3.2M RUB"
+        },
+        maxLength: 120
+      },
+      {
+        key: "cta_text",
+        label: {
+          ru: "Призыв в конце",
+          en: "Closing call to action"
+        },
+        placeholder: {
+          ru: "Напиши ПОКАЗ - договоримся о просмотре",
+          en: "Comment VIEW to book a visit"
+        },
+        defaultValue: {
+          ru: "Напиши ПОКАЗ - договоримся о просмотре",
+          en: "Comment VIEW to book a visit"
+        },
+        maxLength: 120
+      }
+    ]
+  },
+  {
+    id: "re-commercial-listing",
+    niche: "real_estate",
+    assemblyFormat: "object_scenes",
+    mode: "photo_to_video_montage",
+    credits: 20,
+    title: {
+      ru: "Объявление коммерческого помещения",
+      en: "Commercial space listing"
+    },
+    description: {
+      ru: "Офис, магазин или кафе: фасад, зал, поток людей и условия сделки.",
+      en: "Office, shop, or cafe: facade, interior, foot traffic, and deal terms."
+    },
+    requiredInputs: {
+      ru: "Фото объекта, планировка и описание",
+      en: "Property photos, floor plan, and description"
+    },
+    previewVideoUrl: "/templates/niche/re-commercial-listing.mp4",
+    posterUrl: "/templates/niche/re-commercial-listing.webp",
+    supportsInteriorTransform: true,
+    aiPromptTemplate: "Vertical 9:16 real estate reel: Commercial space listing. Clean footage without on-screen text.",
+    slotFields: [
+      {
+        key: "object_params",
+        label: {
+          ru: "Параметры помещения",
+          en: "Space specs"
+        },
+        placeholder: {
+          ru: "Помещение 120 м2, первая линия",
+          en: "120 m2 street-front space"
+        },
+        defaultValue: {
+          ru: "Помещение 120 м2, первая линия",
+          en: "120 m2 street-front space"
+        },
+        maxLength: 120
+      },
+      {
+        key: "price_text",
+        label: {
+          ru: "Цена или аренда",
+          en: "Price or rent"
+        },
+        placeholder: {
+          ru: "Аренда 350 тыс ₽ в месяц",
+          en: "Rent 350K RUB per month"
+        },
+        defaultValue: {
+          ru: "Аренда 350 тыс ₽ в месяц",
+          en: "Rent 350K RUB per month"
+        },
+        maxLength: 120
+      },
+      {
+        key: "cta_text",
+        label: {
+          ru: "Призыв в конце",
+          en: "Closing call to action"
+        },
+        placeholder: {
+          ru: "Напиши ПОКАЗ - договоримся о просмотре",
+          en: "Comment VIEW to book a visit"
+        },
+        defaultValue: {
+          ru: "Напиши ПОКАЗ - договоримся о просмотре",
+          en: "Comment VIEW to book a visit"
+        },
+        maxLength: 120
+      }
+    ]
+  },
+  {
+    id: "re-infrastructure",
+    niche: "real_estate",
+    assemblyFormat: "hybrid",
+    mode: "photo_to_video_montage",
+    credits: 25,
+    title: {
+      ru: "Объект и район вокруг",
+      en: "Property and neighborhood"
+    },
+    description: {
+      ru: "Брокер представляет объект, а дальше идут фото квартиры и того, что рядом: школы, парки, транспорт.",
+      en: "The broker introduces the property, followed by photos of the home and nearby schools, parks, and transit."
+    },
+    requiredInputs: {
+      ru: "Аватар или видео, фото объекта и описание",
+      en: "Avatar or video, property photos, and description"
+    },
+    previewVideoUrl: "/templates/niche/re-infrastructure.mp4",
+    posterUrl: "/templates/niche/re-infrastructure.webp",
+    supportsInteriorTransform: true,
+    aiPromptTemplate: "Vertical 9:16 real estate reel: Property and neighborhood. Clean footage without on-screen text.",
+    slotFields: [
+      {
+        key: "object_params",
+        label: {
+          ru: "Параметры объекта",
+          en: "Property specs"
+        },
+        placeholder: {
+          ru: "2-комнатная, 58 м2",
+          en: "2-room, 58 m2"
+        },
+        defaultValue: {
+          ru: "2-комнатная, 58 м2",
+          en: "2-room, 58 m2"
+        },
+        maxLength: 120
+      },
+      {
+        key: "infra_text",
+        label: {
+          ru: "Что рядом",
+          en: "Nearby"
+        },
+        placeholder: {
+          ru: "Школа 5 минут, парк 3 минуты",
+          en: "School 5 min, park 3 min"
+        },
+        defaultValue: {
+          ru: "Школа 5 минут, парк 3 минуты",
+          en: "School 5 min, park 3 min"
+        },
+        maxLength: 120
+      },
+      {
+        key: "cta_text",
+        label: {
+          ru: "Призыв в конце",
+          en: "Closing call to action"
+        },
+        placeholder: {
+          ru: "Напиши ПОКАЗ - договоримся о просмотре",
+          en: "Comment VIEW to book a visit"
+        },
+        defaultValue: {
+          ru: "Напиши ПОКАЗ - договоримся о просмотре",
+          en: "Comment VIEW to book a visit"
+        },
+        maxLength: 120
+      }
+    ]
   },
 
   // --- БИЗНЕС И МАРКЕТИНГ (4) ---

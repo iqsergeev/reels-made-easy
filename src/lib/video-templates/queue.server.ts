@@ -22,6 +22,8 @@ import {
   type TemplateAssemblyFormat,
 } from "./niche-showcase";
 import { splitScriptTextChannels } from "./timeline";
+import { buildNicheSpec } from "./niche-spec";
+import { advanceNicheRender, enqueueNicheRender, readNichePlan, signNicheAssembly } from "./niche-queue.server";
 
 const SOURCE_BUCKET = "reel-source-videos";
 const READY_BUCKET = "reel-ready-videos";
@@ -129,6 +131,10 @@ export const enqueueTemplateInput = z.object({
   language: z.enum(["ru", "en"]).default("ru"),
   slot_values: z.record(z.string(), z.string().max(300)).optional().default({}),
   template_json: z.unknown().optional(),
+  voice_mode: z.enum(["tts", "original"]).optional(),
+  extra_photo_paths: z.array(z.string().min(3).max(400)).max(6).optional(),
+  object_description: z.string().max(3000).optional(),
+  after_photo_path: z.string().min(3).max(400).optional().nullable(),
 });
 
 async function refundTemplateJobOnce(
@@ -168,6 +174,17 @@ export async function enqueueTemplateRender(userId: string, rawInput: unknown) {
   let dynamicTpl: DynamicVideoTemplate | null = null;
   let nicheTpl: NicheShowcaseTemplate | undefined;
   let templateObj = STARTER_VIDEO_TEMPLATES.find((t) => t.template_id === input.template_id);
+  const starterMeta = templateObj ? findCatalogTemplate(templateObj.template_id) : undefined;
+  if (templateObj && starterMeta && !input.voice_audio_path && !input.music_audio_path) {
+    const spec = templateObj;
+    return enqueueNicheRender(
+      userId,
+      { id: spec.template_id, assemblyFormat: "avatar_voice", mode: "video_montage", credits: starterMeta.credits, title: starterMeta.title },
+      input,
+      toBrowserUrl,
+      () => ({ ...spec, overlays: spec.overlays.filter((o) => o.type !== "sticker" || Boolean(o.text_slot)) }),
+    );
+  }
   if (!templateObj) {
     dynamicTpl = await findAccessibleDynamicTemplate(userId, input.template_id);
     if (dynamicTpl) {
@@ -178,13 +195,8 @@ export async function enqueueTemplateRender(userId: string, rawInput: unknown) {
   if (!templateObj) {
     nicheTpl = findNicheShowcaseTemplate(input.template_id);
     if (nicheTpl) {
-      const baseSpec = STARTER_VIDEO_TEMPLATES[0]!;
-      templateObj = {
-        ...baseSpec,
-        template_id: nicheTpl.id,
-        name: nicheTpl.title.ru,
-        description: nicheTpl.description.ru,
-      };
+      const n = nicheTpl;
+      return enqueueNicheRender(userId, n, input, toBrowserUrl, () => buildNicheSpec(n));
     }
   }
   if (!templateObj && input.template_json) {
@@ -196,6 +208,28 @@ export async function enqueueTemplateRender(userId: string, rawInput: unknown) {
     return { ok: false as const, status: 404, error: "Шаблон не найден" };
   }
 
+  if (
+    dynamicTpl &&
+    dynamicTpl.mode === "video_montage" &&
+    normalizeAssemblyFormat(dynamicTpl.assembly_format, dynamicTpl.mode) === "avatar_voice" &&
+    !input.voice_audio_path &&
+    !input.music_audio_path
+  ) {
+    const spec = templateObj;
+    return enqueueNicheRender(
+      userId,
+      {
+        id: dynamicTpl.slug,
+        assemblyFormat: "avatar_voice",
+        mode: "video_montage",
+        credits: dynamicTpl.credits_cost || VIDEO_TEMPLATE_RENDER_CREDITS,
+        title: { ru: dynamicTpl.title_ru, en: dynamicTpl.title_en || dynamicTpl.title_ru },
+      },
+      input,
+      toBrowserUrl,
+      () => spec,
+    );
+  }
   const mode: TemplateMode = dynamicTpl?.mode ?? nicheTpl?.mode ?? "video_montage";
   const assemblyFormat: TemplateAssemblyFormat =
     input.assembly_format ??
@@ -464,7 +498,7 @@ export async function enqueueTemplateRender(userId: string, rawInput: unknown) {
 async function advanceGeneratingTemplateRenders(supabaseAdmin: any, db: any, userId: string): Promise<void> {
   const { data: pending } = await db
     .from("video_template_renders")
-    .select("id, user_id, template_id, ai_generation_id, ai_provider, credits_charged, credits_refunded, created_at")
+    .select("id, user_id, template_id, template_json, ai_generation_id, ai_provider, credits_charged, credits_refunded, created_at")
     .eq("user_id", userId)
     .eq("status", "generating_video")
     .limit(5);
@@ -473,6 +507,7 @@ async function advanceGeneratingTemplateRenders(supabaseAdmin: any, db: any, use
     id: string;
     user_id: string;
     template_id: string;
+    template_json?: Record<string, unknown>;
     ai_generation_id: string | null;
     ai_provider: string | null;
     credits_charged: number;
@@ -481,6 +516,22 @@ async function advanceGeneratingTemplateRenders(supabaseAdmin: any, db: any, use
   }>;
 
   for (const r of rows) {
+    if (readNichePlan(r.template_json)) {
+      try {
+        const failure = await advanceNicheRender(db, r as any);
+        if (failure) {
+          await db
+            .from("video_template_renders")
+            .update({ status: "failed", error: failure, completed_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+            .eq("id", r.id)
+            .eq("status", "generating_video");
+          await refundTemplateJobOnce(supabaseAdmin, db, r.id, r.user_id, Number(r.credits_charged), `video_template_ai_failed:${r.template_id}`);
+        }
+      } catch {
+        // повтор на следующем опросе
+      }
+      continue;
+    }
     const ageMs = Date.now() - Date.parse(r.created_at);
     if (!r.ai_generation_id || ageMs > AI_VIDEO_TIMEOUT_MS) {
       await db
@@ -657,15 +708,33 @@ export async function handleTemplateWorker(
       }
       return noStoreJson({ job: null }, 200);
     }
-    if (!row.source_video_path) {
-      return noStoreJson({ error: "Missing source video path" }, 500);
-    }
-
-    const { data: avatarSigned, error: avatarErr } = await supabaseAdmin.storage
-      .from(SOURCE_BUCKET)
-      .createSignedUrl(row.source_video_path, 3600);
-    if (avatarErr || !avatarSigned?.signedUrl) {
-      return noStoreJson({ error: "Could not sign avatar source URL" }, 500);
+    const nichePlan = readNichePlan(row.template_json);
+    let avatarUrl: string | null = null;
+    let assembly: unknown = undefined;
+    if (nichePlan) {
+      try {
+        const signed = await signNicheAssembly(db, nichePlan, String((row as any).assembly_format ?? ""), toBrowserUrl);
+        avatarUrl = signed.presenter;
+        assembly = signed.assembly ?? undefined;
+      } catch {
+        await db
+          .from("video_template_renders")
+          .update({ status: "failed", error: "Не удалось открыть исходные файлы", completed_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+          .eq("id", row.id);
+        await refundTemplateJobOnce(supabaseAdmin, db, row.id, row.user_id, Number(row.credits_charged), `video_template_sign_failed:${row.template_id}`);
+        return noStoreJson({ job: null }, 200);
+      }
+    } else {
+      if (!row.source_video_path) {
+        return noStoreJson({ error: "Missing source video path" }, 500);
+      }
+      const { data: avatarSigned, error: avatarErr } = await supabaseAdmin.storage
+        .from(SOURCE_BUCKET)
+        .createSignedUrl(row.source_video_path, 3600);
+      if (avatarErr || !avatarSigned?.signedUrl) {
+        return noStoreJson({ error: "Could not sign avatar source URL" }, 500);
+      }
+      avatarUrl = toBrowserUrl(avatarSigned.signedUrl);
     }
 
     let voiceUrl: string | null = null;
@@ -692,8 +761,9 @@ export async function handleTemplateWorker(
       job: {
         id: row.id,
         user_id: row.user_id,
-        template: row.template_json,
-        avatar_url: toBrowserUrl(avatarSigned.signedUrl),
+        template: nichePlan ? (({ x_assembly: _plan, ...rest }) => rest)(row.template_json) : row.template_json,
+        avatar_url: avatarUrl,
+        ...(nichePlan ? { assembly, overlay_engine: "ass" } : {}),
         voice_url: voiceUrl,
         music_url: musicUrl,
         script_text: row.caption_text || row.script_text,
