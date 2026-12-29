@@ -294,6 +294,11 @@ export async function refreshGeneration(row: PendingRow, deps?: RefreshGeneratio
     return false;
   } finally {
     inFlight.delete(row.id);
+    // Сборка своего аватара продолжается на сервере, даже если страница закрыта.
+    const job = !deps && row.params && typeof row.params === "object" ? (row.params as Record<string, unknown>)["_avatar_job"] : undefined;
+    if (typeof job === "string") {
+      void import("./avatar-creation.server").then((m) => m.watchAvatarCreation(job)).catch(() => undefined);
+    }
   }
 }
 

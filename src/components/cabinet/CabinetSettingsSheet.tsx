@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { AvatarCreationProfileCard } from "./AvatarCreationEntry";
 import { useNavigate } from "@tanstack/react-router";
 import { CreditCard, LifeBuoy, LogOut, MessageCircle, X } from "lucide-react";
 import { SUPPORT_TELEGRAM_HANDLE, SUPPORT_TELEGRAM_URL } from "@/lib/cabinet-content";
@@ -189,6 +190,8 @@ export function CabinetSettingsSheet({
               </section>
 
               <AccountSettings minimal verifyToken={verifyToken} />
+
+              <AvatarCreationProfileCard onBeforeOpen={onClose} />
 
               <section id="settings-theme" className="mt-8 scroll-mt-4" aria-labelledby="settings-theme-title">
                 <h2 id="settings-theme-title" className="text-[17px]">

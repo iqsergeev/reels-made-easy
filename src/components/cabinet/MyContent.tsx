@@ -40,6 +40,8 @@ import { readGeneratedCache, writeGeneratedCache } from "@/lib/generated-cache";
 import { MyContentHeader } from "./MyContentTabs";
 import { OverlayLibrary } from "./OverlayLibrary";
 import { MyAvatars } from "./MyAvatars";
+import { AvatarCreationButton } from "./AvatarCreationEntry";
+import { AVATAR_CREATION_CHANGED } from "@/lib/avatar-creation-events";
 import { VideoStitchSubtitlesModal } from "./VideoStitchSubtitlesModal";
 import { ContentGenerationPanel, type IncomingAvatarRef, type IncomingContentPrompt, type IncomingContentRef } from "./ContentGenerationPanel";
 import { isCarouselBackground, parseDoc, type CarouselDoc } from "@/lib/carousel";
@@ -169,6 +171,12 @@ export function MyContent({
   const [templatesPanelOpen, setTemplatesPanelOpen] = useState(false);
   const [showAvatars, setShowAvatars] = useState(false);
   const [incomingAvatar, setIncomingAvatar] = useState<IncomingAvatarRef | null>(null);
+  const [avatarsReload, setAvatarsReload] = useState(0);
+  useEffect(() => {
+    const onChange = () => setAvatarsReload((n) => n + 1);
+    window.addEventListener(AVATAR_CREATION_CHANGED, onChange);
+    return () => window.removeEventListener(AVATAR_CREATION_CHANGED, onChange);
+  }, []);
   const [templatesPending, setTemplatesPending] = useState(0);
   useEffect(() => {
     let alive = true;
@@ -944,6 +952,8 @@ export function MyContent({
       {showAvatars ? (
         <MyAvatars
           gallery={visibleGen}
+          reloadKey={avatarsReload}
+          headerAction={<AvatarCreationButton />}
           onUse={(avatar, target) => {
             setTemplatesPanelOpen(true);
             setIncomingAvatar({ seq: Date.now() + Math.random(), avatar, target });

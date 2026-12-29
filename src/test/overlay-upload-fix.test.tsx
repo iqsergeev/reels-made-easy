@@ -178,7 +178,7 @@ describe("Загрузка подложек: фикс confirmOverlayUpload, пр
     const tabs = Array.from(screen.getByTestId("content-filters").querySelectorAll("[role=tab]")).map((el) =>
       (el.textContent ?? "").replace(/\d+$/, ""),
     );
-    expect(tabs).toEqual(["Все", "Видео", "Картинки", "Карусели", "Шаблоны", "Подложки", "Скрытые"]);
+    expect(tabs).toEqual(["Все", "Видео", "Картинки", "Карусели", "Мои аватары", "Шаблоны", "Подложки", "Скрытые"]);
     expect(screen.getByTestId("content-tab-all").getAttribute("aria-selected")).toBe("true");
   });
 });
