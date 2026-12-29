@@ -14,8 +14,10 @@ export const Route = createFileRoute("/api/trends/templates")({
         if (!res.ok) {
           return Response.json({ ok: false, error: res.error }, { status: res.status });
         }
+        const { sanitizeTrendTemplate } = await import("@/lib/trends-feed");
+        const templates = ((res.data.templates ?? []) as import("@/lib/trends.server").TrendTemplate[]).map(sanitizeTrendTemplate);
         return Response.json(
-          { ok: true, templates: res.data.templates ?? [] },
+          { ok: true, templates },
           { headers: { "Cache-Control": "no-store" } },
         );
       },

@@ -4,6 +4,27 @@ import { createFileRoute } from "@tanstack/react-router";
 export const Route = createFileRoute("/api/trends/feed")({
   server: {
     handlers: {
+      /** Разбор кадров, хука и темпа ролика из ленты. */
+      POST: async ({ request }) => {
+        const { authorizeOkiVoiceRequest } = await import("@/lib/oki-voice.server");
+        const auth = await authorizeOkiVoiceRequest(request);
+        if (!auth.ok) return Response.json({ error: auth.error }, { status: auth.status });
+        const body = (await request.json().catch(() => null)) as { url?: unknown; caption?: unknown; lang?: unknown; poll?: unknown } | null;
+        const url = typeof body?.url === "string" ? body.url.slice(0, 500) : "";
+        const caption = typeof body?.caption === "string" ? body.caption.slice(0, 800) : "";
+        const lang = body?.lang === "en" ? "en" : "ru";
+        const { breakdownTrendVideo } = await import("@/lib/trend-breakdown.server");
+        const job = breakdownTrendVideo({ userId: auth.userId, url, caption, lang, poll: body?.poll === true });
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        // Долгий разбор продолжается в фоне, клиент повторяет запрос и получает готовый результат.
+        const out = await Promise.race([
+          job,
+          new Promise<{ ok: false; pending: true }>((resolve) => {
+            timer = setTimeout(() => resolve({ ok: false, pending: true }), 40_000);
+          }),
+        ]).finally(() => clearTimeout(timer));
+        return Response.json(out, { headers: { "Cache-Control": "no-store" } });
+      },
       GET: async ({ request }) => {
         const { authorizeOkiVoiceRequest } = await import("@/lib/oki-voice.server");
         const auth = await authorizeOkiVoiceRequest(request);
@@ -43,8 +64,20 @@ export const Route = createFileRoute("/api/trends/feed")({
         if (!res.ok) {
           return Response.json({ ok: false, error: res.error }, { status: res.status });
         }
+        const { applyTrendFeedQuery } = await import("@/lib/trends-feed");
+        const upstream = (res.data.filters ?? {}) as { niche?: unknown };
+        const items = applyTrendFeedQuery((res.data.items ?? []) as import("@/lib/trends.server").TrendFeedItem[], {
+          platform,
+          sort,
+          niche: typeof upstream.niche === "string" ? upstream.niche : niche,
+          language,
+          period,
+          audienceTier,
+          duration,
+          minOutlier,
+        });
         return Response.json(
-          { ok: true, items: res.data.items ?? [], niches: res.data.niches ?? [], scope: res.data.scope ?? "global", mode: res.data.mode ?? null, filters: res.data.filters ?? null },
+          { ok: true, items, niches: res.data.niches ?? [], scope: res.data.scope ?? "global", mode: res.data.mode ?? null, filters: res.data.filters ?? null },
           { headers: { "Cache-Control": "no-store" } },
         );
       },

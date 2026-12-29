@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.704",
+    date: "2026-12-29",
+    bullets: {
+      ru: [
+        "В разделе «В тренде» лента показывает только ролики, опубликованные за выбранный период, и сортирует их строго по выбранному показателю",
+        "В «Разборе ролика» можно разобрать кадры, хук первых секунд и темп монтажа",
+        "Шаблоны «Повтори тренд» больше не содержат цифр без источника, а отсутствие данных отмечается явно",
+      ],
+      en: [
+        "In Trending, the feed shows only videos published within the selected period and sorts them strictly by the chosen metric",
+        "In the video breakdown you can analyze frames, the opening hook and the editing pace",
+        "Repeat a trend templates no longer include unsourced numbers, and missing data is marked explicitly",
+      ],
+    },
+  },
+  {
     version: "1.703",
     date: "2026-12-29",
     bullets: {
