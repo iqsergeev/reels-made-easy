@@ -175,7 +175,7 @@ export function StoryVideoFlow({
     { id: string; platform: string; username: string }[] | null
   >(null);
   const [accountId, setAccountId] = useState("");
-  const [mode, setMode] = useState<"trial" | "feed" | "reels" | "">("");
+  const [mode, setMode] = useState<"trial" | "feed" | "">("");
   const [at, setAt] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const started = useRef(false);
@@ -608,7 +608,7 @@ export function StoryVideoFlow({
                   </button>
                 ) : accounts.length === 0 ? (
                   <p className="text-xs text-muted-foreground">
-                    Нет подключённых аккаунтов. Ролик остаётся черновиком.
+                    Нет подключённого аккаунта Instagram. Ролик остаётся черновиком.
                   </p>
                 ) : (
                   <div
@@ -624,8 +624,7 @@ export function StoryVideoFlow({
                           className={chip(accountId === a.id)}
                           onClick={() => setAccountId(a.id)}
                         >
-                          {a.username ? "@" + a.username.replace(/^@/, "") : a.platform} ·{" "}
-                          {a.platform}
+                          {a.username ? "@" + a.username.replace(/^@/, "") : "Instagram"}
                         </button>
                       ))}
                     </div>

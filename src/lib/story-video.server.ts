@@ -55,6 +55,7 @@ type Asset = {
 export type StoryProject = {
   brief: StoryBrief;
   theme?: string;
+  plannedAt?: string;
   hook: string;
   caption: string;
   scenes: StoryScene[];
@@ -171,16 +172,8 @@ export async function storyView(db: SupabaseClient, row: Row): Promise<StoryProj
       url: await sign(db, a.bucket, a.path),
     })),
   );
-  let plannedAt: string | null = null;
-  if (row.generated_content_id) {
-    const { data } = await db
-      .from("generated_content")
-      .select("params")
-      .eq("id", row.generated_content_id)
-      .maybeSingle();
-    const v = (data as { params?: Record<string, unknown> } | null)?.params?.["mediaplan_at"];
-    plannedAt = typeof v === "string" ? v : null;
-  }
+  const plannedAt = p.plannedAt ?? null;
+
   return {
     id: row.id,
     status: row.status,
@@ -889,7 +882,12 @@ export async function completeStory(
   if (body.object_path !== `${row.user_id}/story-ready/${row.id}-${row.attempts}.mp4`) return false;
   const broken = body.qc.checks.some((c) => !c.ok && (c.id === "format" || c.id === "audio"));
   if (broken) {
-    return failStory(db, row.id, "processing", "Ролик не прошёл проверку. Кредиты возвращены, попробуй ещё раз.");
+    return failStory(
+      db,
+      row.id,
+      "processing",
+      "Ролик не прошёл проверку. Кредиты возвращены, попробуй ещё раз.",
+    );
   }
   const p = row.project;
   const dur = new Map((body.timeline ?? []).map((t) => [t.id, t.duration]));
@@ -897,6 +895,7 @@ export async function completeStory(
     ...p,
     scenes: p.scenes.map((s) => ({ ...s, duration: dur.get(s.id) ?? s.duration })),
   };
+  delete project.plannedAt;
   const now = new Date().toISOString();
   const genId = randomUUID();
   const { data: done } = await db

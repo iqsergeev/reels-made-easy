@@ -173,9 +173,9 @@ async function writeStoryScriptOnce(
     .slice(0, 12)
     .map((s, i) => ({
       id: "s" + (i + 1),
-      voice: cleanStoryText(s.voice, 400),
-      plate: cleanStoryText(s.plate, 40),
-      query: String(s.query ?? "")
+      voice: cleanStoryText(s["voice"], 400),
+      plate: cleanStoryText(s["plate"], 40),
+      query: String(s["query"] ?? "")
         .replace(/[^a-zA-Z ]/g, " ")
         .trim()
         .slice(0, 40),

@@ -188,16 +188,13 @@ export const startStoryVideo = createServerFn({ method: "POST" })
 export const getStoryPlanAccounts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const s = await import("./story-video.server");
-    const { loadOwnPublishAccounts } = await import("./social-accounts.server");
-    const res = await loadOwnPublishAccounts(await s.storyDb(), context.userId).catch(() => null);
+    const { realImportReelDeps } = await import("./mcp-import-reel");
+    const deps = await realImportReelDeps();
+    const res = await deps.loadAccounts(context.userId).catch(() => null);
+    const accounts = res?.hasKey ? res.accounts.filter((a) => a.platform === "instagram") : [];
     return {
       ok: true as const,
-      accounts: (res?.accounts ?? []).map((a) => ({
-        id: a.id,
-        platform: String(a.platform),
-        username: a.username,
-      })),
+      accounts: accounts.map((a) => ({ id: a.id, platform: a.platform, username: a.username })),
     };
   });
 
@@ -207,8 +204,8 @@ export const planStoryVideo = createServerFn({ method: "POST" })
     z
       .object({
         id: z.string().uuid(),
-        accountId: z.string().min(1).max(200),
-        mode: z.enum(["trial", "feed", "reels"]),
+        accountId: z.string().min(1).max(120),
+        mode: z.enum(["trial", "feed"]),
         at: z.string().datetime({ offset: true }),
         confirmed: z.literal(true),
       })
@@ -219,30 +216,42 @@ export const planStoryVideo = createServerFn({ method: "POST" })
     const db = await s.storyDb();
     const row = await s.loadStory(db, context.userId, data.id);
     if (!row) return fail(NOT_FOUND);
-    if (row.status !== "ready" || !row.generated_content_id) return fail("Сначала собери ролик.");
-    const { loadOwnPublishAccounts } = await import("./social-accounts.server");
-    const accs = await loadOwnPublishAccounts(db, context.userId).catch(() => null);
-    const acc = accs?.accounts.find((a) => a.id === data.accountId);
-    if (!acc) return fail("Выбери подключённый аккаунт.");
-    const at = new Date(data.at);
-    if (at.getTime() < Date.now()) return fail("Выбери время в будущем.");
-    const { data: g } = await db
-      .from("generated_content")
-      .select("params")
-      .eq("id", row.generated_content_id)
-      .eq("user_id", context.userId)
-      .maybeSingle();
-    if (!g) return fail("Готовый ролик не найден в «Мой контент».");
-    const { withGeneratedCaption, GENERATED_MODE_KEY } = await import("./generated-caption");
-    const params = withGeneratedCaption((g as { params: unknown }).params, row.project.caption);
-    params["mediaplan_at"] = at.toISOString();
-    params[GENERATED_MODE_KEY] = data.mode;
-    params["story_plan_account"] = { id: acc.id, platform: acc.platform, username: acc.username };
-    const { error } = await db
-      .from("generated_content")
-      .update({ params })
-      .eq("id", row.generated_content_id)
-      .eq("user_id", context.userId);
-    if (error) return fail("Не получилось добавить в медиаплан.");
-    return { ok: true, project: await s.storyView(db, row) };
+    if (row.status !== "ready" || !row.output_path) return fail("Сначала собери ролик.");
+    const { importReelForMcp, realImportReelDeps } = await import("./mcp-import-reel");
+    const deps = await realImportReelDeps();
+    const path = row.output_path;
+    const at = new Date(Math.floor(Date.parse(data.at) / 60_000) * 60_000).toISOString();
+    const res = await importReelForMcp(
+      context.userId,
+      {
+        mediaId: row.id,
+        account: data.accountId,
+        reelsMode: data.mode,
+        caption: row.project.caption || row.project.hook || row.project.brief.topic,
+        scheduledFor: at,
+        originalSound: true,
+      },
+      {
+        ...deps,
+        loadMedia: async () => {
+          const file = await db.storage.from("generated-content").download(path);
+          return file.data
+            ? { bytes: new Uint8Array(await file.data.arrayBuffer()) }
+            : { error: "Не получилось прочитать ролик." };
+        },
+      },
+    ).catch(() => ({ ok: false as const, text: "" }));
+    if (!res.ok) {
+      const t = res.text;
+      const safe =
+        /подписк|занято|90 дней|будущ|прошл/i.test(t) && !/get_calendar|import_reel|\{/.test(t)
+          ? t
+          : "Не получилось поставить ролик в медиаплан. Проверь аккаунт и время и попробуй ещё раз.";
+      return fail(safe);
+    }
+    const planned =
+      typeof res.payload["scheduledFor"] === "string" ? res.payload["scheduledFor"] : at;
+    const project = { ...row.project, plannedAt: planned };
+    await db.from("story_videos").update({ project }).eq("id", row.id);
+    return { ok: true, project: await s.storyView(db, { ...row, project }) };
   });
