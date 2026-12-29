@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.708",
+    date: "2026-12-29",
+    bullets: {
+      ru: [
+        "Разбор кадров в разделе «В тренде» теперь загружает ролики Instagram и учитывает речь в ролике",
+        "В упаковке аккаунта убрана двойная нумерация этапов воронки и шагов",
+      ],
+      en: [
+        "Frame breakdown in Trending now loads Instagram videos and takes the video's speech into account",
+        "Duplicate numbering was removed from funnel stages and steps in account packaging",
+      ],
+    },
+  },
+  {
     version: "1.707",
     date: "2026-12-29",
     bullets: {
