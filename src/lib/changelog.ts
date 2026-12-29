@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.700",
+    date: "2026-12-29",
+    bullets: {
+      ru: [
+        "В «Видео с подложкой» хуки, текст и описание теперь пишутся отдельно для каждого исходника по тому, что видно в кадре",
+        "Можно выбрать короткий заголовок или длинный текст, проверить читаемость и сохранить ролик в черновики",
+        "Подложки принимают фото JPG, PNG и HEIC вместе с видео, а галерея подложек в «Мой контент» загружается надёжнее",
+      ],
+      en: [
+        "In backing videos, hooks, on-screen text and captions are now written separately for each source from what is visible in the frame",
+        "Pick a short headline or a long text, check readability and save the reel to drafts",
+        "Backings accept JPG, PNG and HEIC photos alongside videos, and the backings gallery in My content loads more reliably",
+      ],
+    },
+  },
+  {
     version: "1.699",
     date: "2026-12-29",
     bullets: {
