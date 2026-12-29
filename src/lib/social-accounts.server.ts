@@ -159,6 +159,18 @@ export async function saveConnectedAccount(
       console.error("save social account failed", error.message);
       return "error";
     }
+    if (ownerId && row.username && account.platform === "instagram") {
+      // Автоматизации привязаны к стабильному ID: обновляем только подпись.
+      try {
+        await admin
+          .from("keyword_bots")
+          .update({ account_username: row.username })
+          .eq("user_id", userId)
+          .eq("zernio_account_id", account.id);
+      } catch {
+        /* подпись подтянется при открытии списка */
+      }
+    }
   } else if (!becomesPrimary) {
     // До миграции можно держать только один аккаунт сети.
     return "limit";

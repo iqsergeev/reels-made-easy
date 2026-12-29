@@ -45,7 +45,7 @@ export async function loadPublishedPosts(
   const since = new Date(now.getTime() - maxDays * 24 * 3600 * 1000).toISOString();
   const { data, error } = await db
     .from("reel_output_publications")
-    .select("zernio_post_id, platform, published_at, account_id")
+    .select("output_id, zernio_post_id, platform, published_at, account_id")
     .eq("status", "published")
     .not("zernio_post_id", "is", null)
     .gte("published_at", since)
@@ -56,7 +56,12 @@ export async function loadPublishedPosts(
     return null;
   }
   const out: PublishedPost[] = [];
+  const igOutputs = ((data ?? []) as Array<{ output_id?: string | null; platform: string }>)
+    .filter((r) => r.platform === "instagram" && r.output_id)
+    .map((r) => r.output_id as string);
+  const modes = await loadFeedModes(db, igOutputs);
   for (const r of (data ?? []) as Array<{
+    output_id?: string | null;
     zernio_post_id: string | null;
     platform: string;
     published_at: string | null;
@@ -68,7 +73,37 @@ export async function loadPublishedPosts(
       platform: r.platform,
       publishedAt: r.published_at,
       accountId: r.account_id || null,
+      ...(r.platform === "instagram" && r.output_id && modes.has(r.output_id)
+        ? { feedMode: modes.get(r.output_id)! }
+        : {}),
     });
+  }
+  return out;
+}
+
+/** Режим выхода, явно выбранный для ролика. Без своего выбора ролик не относим ни к одной группе. */
+async function loadFeedModes(db: SupabaseClient, ids: string[]): Promise<Map<string, "trial" | "feed">> {
+  const out = new Map<string, "trial" | "feed">();
+  if (!ids.length) return out;
+  try {
+    const { loadVideoOptions } = await import("./video-options.server");
+    for (let i = 0; i < ids.length; i += 200) {
+      const { data, error } = await db
+        .from("reel_batch_outputs")
+        .select("id, batch_id, sequence")
+        .in("id", ids.slice(i, i + 200));
+      if (error || !data?.length) continue;
+      const options = await loadVideoOptions(
+        db,
+        data as Array<{ id: string; batch_id: string; sequence: number | null }>,
+      );
+      for (const [id, o] of options) {
+        if (o?.mode === "trial") out.set(id, "trial");
+        else if (o?.mode) out.set(id, "feed");
+      }
+    }
+  } catch (e) {
+    console.error("stats feed modes failed", e instanceof Error ? e.message : "unknown");
   }
   return out;
 }
@@ -336,6 +371,8 @@ export type AccountAnalyticsPost = {
   completionRate: number | null;
   avgWatchMs: number | null;
   codeWord: string | null;
+  saves?: number | null;
+  shares?: number | null;
 };
 
 const ACCOUNT_ANALYTICS_MAX_PAGES = 4;
@@ -425,6 +462,8 @@ export function parseAccountAnalyticsPosts(
       completionRate,
       avgWatchMs: avgWatch && avgWatch > 0 ? avgWatch : null,
       codeWord,
+      saves: num(a["saves"]) ?? num(a["saved"]),
+      shares: num(a["shares"]),
     });
   }
   return out;
@@ -582,6 +621,25 @@ export function mergeAccountAnalyticsPosts(input: {
       analytics_state: "ok",
       comments_state: "unavailable",
       fetched_at: fetchedAt,
+    });
+  }
+
+  // Сохранения и репосты есть только в аналитике аккаунта: добавляем их в память к уже собранным строкам.
+  for (const ap of accountPosts) {
+    const keys = [
+      ap.zernioPostId ? `${ap.zernioPostId}:${ap.platform}` : null,
+      ap.platformPostId ? localByPlatformPost.get(`${ap.platformPostId}:${ap.platform}`) : null,
+      `${ap.id}:${ap.platform}`,
+    ];
+    const key = keys.find((k): k is string => Boolean(k && rowByKey.has(k)));
+    if (!key) continue;
+    const row = rowByKey.get(key)!;
+    rowByKey.set(key, {
+      ...row,
+      saves: row.saves ?? ap.saves ?? null,
+      shares: row.shares ?? ap.shares ?? null,
+      avg_watch_ms: row.avg_watch_ms ?? ap.avgWatchMs,
+      code_word: row.code_word || ap.codeWord,
     });
   }
 

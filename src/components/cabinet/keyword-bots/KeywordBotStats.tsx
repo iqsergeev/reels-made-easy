@@ -1,9 +1,35 @@
 import { useEffect, useState } from "react";
 import { LoaderCircle } from "lucide-react";
 import { useT } from "@/lib/cabinet-i18n";
+import { useLang } from "@/lib/i18n";
 import { KEYWORD_BOT_PERIODS, type KeywordBot, type KeywordBotPeriod } from "@/lib/keyword-bots";
 import type { KeywordBotStatsResult } from "@/lib/keyword-bots.functions";
 import type { KeywordBotsApi } from "./api";
+
+const LOG_COPY = {
+  ru: {
+    dm: "Директ",
+    comment: "Комментарий",
+    reason: {
+      duplicate: "Этому человеку ссылка уже отправлялась, повторно не шлём",
+      window: "Прошло время, когда соцсеть разрешает ответить",
+      permission: "Нет доступа к сообщениям аккаунта, переподключи аккаунт",
+      rate: "Соцсеть временно ограничила отправку",
+      other: "Соцсеть не приняла сообщение",
+    },
+  },
+  en: {
+    dm: "Direct",
+    comment: "Comment",
+    reason: {
+      duplicate: "This person already got the link, it is not sent again",
+      window: "The reply window allowed by the network has passed",
+      permission: "No access to the account messages, reconnect the account",
+      rate: "The network temporarily limited sending",
+      other: "The network did not accept the message",
+    },
+  },
+};
 
 export type StatsTab = "analytics" | "contacts";
 
@@ -20,6 +46,8 @@ export function KeywordBotStats({
   api: Pick<KeywordBotsApi, "stats">;
 }) {
   const t = useT().keywordBots;
+  const { lang } = useLang();
+  const log = LOG_COPY[lang];
   const [period, setPeriod] = useState<KeywordBotPeriod>(7);
   const [res, setRes] = useState<KeywordBotStatsResult | null>(null);
 
@@ -101,8 +129,24 @@ export function KeywordBotStats({
                   {c.commenterUsername ? `@${c.commenterUsername}` : c.commenterName || "-"}
                 </div>
                 <div className="truncate text-xs text-muted-foreground">{c.commentText || ""}</div>
+                <div className="mt-0.5 break-words text-[11px] text-muted-foreground">
+                  {[
+                    c.source === "dm" ? log.dm : c.source === "comment" ? log.comment : null,
+                    new Date(c.createdAt).toLocaleString(lang === "en" ? "en-US" : "ru-RU", {
+                      day: "numeric",
+                      month: "short",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    }),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </div>
+                {c.reason && (
+                  <div className="mt-0.5 break-words text-[11px] text-muted-foreground">{log.reason[c.reason]}</div>
+                )}
               </div>
-              <span className="shrink-0 text-xs text-muted-foreground">
+              <span className="max-w-[40%] shrink-0 text-right text-xs text-muted-foreground">
                 {c.clickedAt ? t.contactStatus.opened : t.contactStatus[c.status]}
               </span>
             </li>

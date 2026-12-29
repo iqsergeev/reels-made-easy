@@ -31,6 +31,9 @@ export type PostStatsRow = {
   analytics_state: string;
   comments_state: string;
   fetched_at: string;
+  /** Сохранения и репосты: приходят из аналитики аккаунта, в кэше не хранятся. */
+  saves?: number | null;
+  shares?: number | null;
 };
 
 export type PublishedPost = {
@@ -39,6 +42,8 @@ export type PublishedPost = {
   publishedAt: string;
   /** Аккаунт Zernio (0046). null - старая строка: основной аккаунт сети. */
   accountId?: string | null;
+  /** Режим выхода в Instagram, выбранный для этого ролика. */
+  feedMode?: "trial" | "feed" | null;
 };
 
 /** Аккаунт в переключателе «Статистики». */
@@ -82,6 +87,24 @@ export type StatsResult = {
   comments: MetricBlock;
   /** Воронка за текущий период: по соцсетям и вместе. */
   funnel: Record<StatsPlatform | "total", Funnel>;
+  /** Дополнительные разбивки за текущий период. */
+  extra?: StatsExtra;
+};
+
+export type StatsGroup = { posts: number; views: number | null; avgViews: number | null };
+export type StatsSlotId = "night" | "morning" | "day" | "evening";
+export type StatsExtra = {
+  saves: number | null;
+  shares: number | null;
+  /** Среднее время просмотра, взвешенное по просмотрам. */
+  avgWatchMs: number | null;
+  /** Доля досмотров, взвешенная по просмотрам (0..1). */
+  completionRate: number | null;
+  /** Просмотры роликов, по которым известны досмотры: знаменатель для шага «Досмотрели». */
+  watchedBase: Record<StatsPlatform | "total", number | null>;
+  feed: { trial: StatsGroup; feed: StatsGroup; unknown: number };
+  slots: Array<StatsGroup & { id: StatsSlotId }>;
+  codeWords: Array<{ word: string; posts: number; views: number | null; hits: number | null }>;
 };
 
 export function parseStatsPeriod(raw: unknown): StatsPeriod {
@@ -259,6 +282,10 @@ export function buildStats(input: {
     views: block("views"),
     codeWords: block("codeWords"),
     comments: block("comments"),
+    extra: buildStatsExtra(
+      inWindow.filter((p) => Date.parse(p.publishedAt) >= from),
+      rowBy,
+    ),
     funnel: {
       instagram: ig,
       tiktok: tt,
@@ -281,5 +308,104 @@ function blankAgg() {
 /** Доля шага от предыдущего непустого шага, в процентах. */
 export function stepShare(step: FunnelStep, base: FunnelStep): number | null {
   if (step === null || base === null || base === 0) return null;
-  return Math.round((step / base) * 100);
+  return (step / base) * 100;
+}
+
+/** Процент без ложного нуля: 0,02%, меньше 0,01% - «<0,01». */
+export function formatSharePercent(p: number, lang: "ru" | "en" = "ru"): string {
+  const loc = lang === "en" ? "en-US" : "ru-RU";
+  if (p <= 0) return "0";
+  if (p < 0.01) return `<${(0.01).toLocaleString(loc)}`;
+  const digits = p < 1 ? 2 : p < 10 ? 1 : 0;
+  return p.toLocaleString(loc, { maximumFractionDigits: digits });
+}
+
+/** Слот публикации по московскому времени. */
+export function statsSlotOf(iso: string): StatsSlotId {
+  const hour = (new Date(iso).getUTCHours() + 3) % 24;
+  if (hour < 6) return "night";
+  if (hour < 12) return "morning";
+  if (hour < 18) return "day";
+  return "evening";
+}
+
+function buildStatsExtra(posts: PublishedPost[], rowBy: Map<string, PostStatsRow>): StatsExtra {
+  type G = { posts: number; views: number; ok: number };
+  const g = (): G => ({ posts: 0, views: 0, ok: 0 });
+  const add = (x: G, v: number | null) => {
+    x.posts += 1;
+    if (v !== null) {
+      x.views += v;
+      x.ok += 1;
+    }
+  };
+  const out = (x: G): StatsGroup => ({
+    posts: x.posts,
+    views: x.ok ? x.views : null,
+    avgViews: x.ok ? Math.round(x.views / x.ok) : null,
+  });
+  let saves: number | null = null;
+  let shares: number | null = null;
+  let watchSum = 0;
+  let watchW = 0;
+  let rateSum = 0;
+  const rateW: Record<StatsPlatform, number> = { instagram: 0, tiktok: 0 };
+  const trial = g();
+  const feed = g();
+  let unknown = 0;
+  const slots: Record<StatsSlotId, G> = { night: g(), morning: g(), day: g(), evening: g() };
+  const words = new Map<string, { posts: number; views: number | null; hits: number | null }>();
+  for (const p of posts) {
+    const r = rowBy.get(`${p.zernioPostId}:${p.platform}`);
+    const ok = r?.analytics_state === "ok";
+    const views = ok && r.views !== null ? r.views : null;
+    add(slots[statsSlotOf(p.publishedAt)], views);
+    if (p.platform === "instagram") {
+      if (p.feedMode === "trial") add(trial, views);
+      else if (p.feedMode === "feed") add(feed, views);
+      else unknown += 1;
+    }
+    if (!r) continue;
+    if (ok) {
+      if (typeof r.saves === "number") saves = (saves ?? 0) + r.saves;
+      if (typeof r.shares === "number") shares = (shares ?? 0) + r.shares;
+      if (views && r.avg_watch_ms && r.avg_watch_ms > 0) {
+        watchSum += r.avg_watch_ms * views;
+        watchW += views;
+      }
+      if (views && r.completion_rate && r.completion_rate > 0) {
+        rateSum += r.completion_rate * views;
+        rateW[p.platform] += views;
+      }
+    }
+    const word = (r.code_word ?? "").trim().toUpperCase();
+    if (word) {
+      const w = words.get(word) ?? { posts: 0, views: null, hits: null };
+      w.posts += 1;
+      if (views !== null) w.views = (w.views ?? 0) + views;
+      if (r.comments_state === "ok" && r.code_word_comments !== null)
+        w.hits = (w.hits ?? 0) + r.code_word_comments;
+      words.set(word, w);
+    }
+  }
+  const totalRate = rateW.instagram + rateW.tiktok;
+  return {
+    saves,
+    shares,
+    avgWatchMs: watchW ? Math.round(watchSum / watchW) : null,
+    completionRate: totalRate ? rateSum / totalRate : null,
+    watchedBase: {
+      instagram: rateW.instagram || null,
+      tiktok: rateW.tiktok || null,
+      total: totalRate || null,
+    },
+    feed: { trial: out(trial), feed: out(feed), unknown },
+    slots: (["morning", "day", "evening", "night"] as const)
+      .filter((id) => slots[id].posts > 0)
+      .map((id) => ({ id, ...out(slots[id]) })),
+    codeWords: [...words.entries()]
+      .map(([word, w]) => ({ word, ...w }))
+      .sort((a, b) => (b.hits ?? -1) - (a.hits ?? -1) || b.posts - a.posts)
+      .slice(0, 10),
+  };
 }

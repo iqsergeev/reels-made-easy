@@ -5,13 +5,17 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/lib/cabinet-i18n";
+import { useLang } from "@/lib/i18n";
 import {
   COMMENT_REPLIES_MAX,
   DM_TEXT_MAX,
   EXTRA_DELAY_OPTIONS,
   LINK_TITLE_MAX,
   POSTS_MAX,
+  effectiveKeywords,
   errorStep,
+  keywordBotMatches,
+  withLiveAccountName,
   validateKeywordBotDraft,
   type KeywordBotDraft,
   type KeywordBotDraftError,
@@ -142,7 +146,7 @@ export function KeywordBotWizard({
   onConnectFacebook?: (() => void) | undefined;
 }) {
   const t = useT().keywordBots;
-  const [d, setD] = useState<KeywordBotDraft>(initial);
+  const [d, setD] = useState<KeywordBotDraft>(() => withLiveAccountName(initial, accounts));
   const [step, setStep] = useState<WizardStep>(initialStep);
   const [error, setError] = useState<WizardSubmitError | null>(null);
   const [saving, setSaving] = useState(false);
@@ -345,6 +349,7 @@ export function KeywordBotWizard({
                     checked={d.exactMatch}
                     onChange={(v) => patch({ exactMatch: v })}
                   />
+                  <KeywordCheck draft={d} keywords={effectiveKeywords(d, workshopWords)} />
                 </>
               )}
 
@@ -648,6 +653,59 @@ export function KeywordBotWizard({
           </div>
         </aside>
       </div>
+    </div>
+  );
+}
+
+/** Проверка кодового слова без отправки сообщений. */
+function KeywordCheck({ draft, keywords }: { draft: KeywordBotDraft; keywords: string[] }) {
+  const { lang } = useLang();
+  const en = lang === "en";
+  const [text, setText] = useState("");
+  const [source, setSource] = useState<"comment" | "dm">("comment");
+  const hit = text.trim() ? keywordBotMatches(draft, keywords, text, source) : null;
+  return (
+    <div className="min-w-0 rounded-xl border border-border p-3" data-testid="kw-check">
+      <label htmlFor="kw-check-text" className="block text-sm font-semibold">
+        {en ? "Test a keyword" : "Проверить кодовое слово"}
+      </label>
+      <p className="mt-0.5 text-xs text-muted-foreground">
+        {en ? "A check only, nothing is sent." : "Только проверка, сообщения никому не уходят."}
+      </p>
+      <div className="mt-2 flex flex-col gap-2">
+        <Segmented
+          label={en ? "Where it is written" : "Где написано"}
+          value={source}
+          onChange={setSource}
+          options={[
+            { id: "comment", label: en ? "Comment" : "Комментарий" },
+            { id: "dm", label: en ? "Direct" : "Директ" },
+          ]}
+        />
+        <Input
+          id="kw-check-text"
+          value={text}
+          maxLength={200}
+          placeholder={keywords[0] ?? ""}
+          className="text-base"
+          onChange={(e) => setText(e.target.value)}
+        />
+      </div>
+      {hit !== null && (
+        <p className="mt-2 text-sm" role="status" data-testid="kw-check-result">
+          {hit
+            ? en
+              ? "The automation will respond"
+              : "Автоматизация сработает"
+            : source === "dm" && draft.trigger !== "dm"
+              ? en
+                ? "This automation only responds to comments"
+                : "Эта автоматизация отвечает только на комментарии"
+              : en
+                ? "The automation will not respond"
+                : "Автоматизация не сработает"}
+        </p>
+      )}
     </div>
   );
 }
