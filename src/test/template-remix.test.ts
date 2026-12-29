@@ -6,7 +6,11 @@ import { buildNicheSpec, planAssembly } from "@/lib/video-templates/niche-spec";
 import { VIDEO_TEMPLATE_CATALOG } from "@/lib/video-templates/catalog";
 import { mergeCatalogWithDynamicTemplates } from "@/lib/video-templates/dynamic";
 import { TEMPLATE_PREVIEWS, hasOwnShowcasePreview } from "@/lib/video-templates/previews";
-import { fallbackScriptFromDescription } from "@/lib/video-templates/remix";
+import {
+  cleanGeneratedScript,
+  descriptionScriptInstructions,
+  fallbackScriptFromDescription,
+} from "@/lib/video-templates/remix";
 
 describe("template remix", () => {
   it("has 10 real estate templates and a valid spec for each niche template", () => {
@@ -51,5 +55,20 @@ describe("template remix", () => {
     const out = fallbackScriptFromDescription("Дом 180 м2. Участок 10 соток.");
     expect(out).toContain("Дом 180 м2.");
     expect(out).not.toContain("\u2014");
+  });
+
+  it("strips list markers from a generated script", () => {
+    expect(cleanGeneratedScript("- Загородный дом 180 метров.")).toBe("Загородный дом 180 метров.");
+    expect(cleanGeneratedScript("• Дом 180 м2.\n- Участок 10 соток.")).toBe(
+      "Дом 180 м2. Участок 10 соток.",
+    );
+    expect(cleanGeneratedScript("1. Дом у леса.")).toBe("Дом у леса.");
+    expect(cleanGeneratedScript("180 метров - это много.")).toBe("180 метров - это много.");
+    expect(fallbackScriptFromDescription("- Дом 180 м2.")).toMatch(/^Дом 180 м2\./);
+  });
+
+  it("forbids adding properties missing from the description", () => {
+    expect(descriptionScriptInstructions("Дом", "ru")).toContain("Не добавляй свойств");
+    expect(descriptionScriptInstructions("House", "en")).toContain("Do not add any properties");
   });
 });
