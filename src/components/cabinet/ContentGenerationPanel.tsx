@@ -28,7 +28,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
-import { resolveBrowserVideoUrl } from "@/integrations/supabase/browser-url";
+import { resolveBrowserStorageUrl, resolveBrowserVideoUrl } from "@/integrations/supabase/browser-url";
 import { cn } from "@/lib/utils";
 import { useCollapsibleBar } from "@/lib/use-collapsible-bar";
 import { useT } from "@/lib/cabinet-i18n";
@@ -66,6 +66,7 @@ import { SlideCanvas } from "./CarouselParts";
 import { updateLiveCredits } from "@/lib/oki-chat-activity";
 import { requestOpenPlan } from "@/lib/plan-limit";
 import { writeContentPrompt } from "@/lib/content-prompt.functions";
+import { planAvatarReference, type UserAvatar } from "@/lib/user-avatars";
 
 /** Элемент галереи референсов: refUri - стабильный адрес, который уходит в слот (если отличается от url миниатюры). */
 type GalleryPickItem = GeneratedItem & {
@@ -346,6 +347,12 @@ export type IncomingContentRef = {
   name: string;
   ref: string;
 };
+/** Паспорт из «Моих аватаров»: файлы и описание подставляются в форму генерации. */
+export type IncomingAvatarRef = {
+  seq: number;
+  avatar: UserAvatar;
+  target: "image" | "video";
+};
 const AVATAR_QUALITIES = ["720p", "1080p"] as const;
 const PICK_ASPECTS = ["all", "9:16", "16:9", "1:1", "4:5"] as const;
 
@@ -426,6 +433,7 @@ export function ContentGenerationPanel({
   incomingPrompt,
   hidden = false,
   onHide,
+  incomingAvatar,
 }: {
   /** Скрыть панель, сохранив её состояние (вкладка «Шаблоны»). */
   hidden?: boolean;
@@ -447,6 +455,7 @@ export function ContentGenerationPanel({
   incomingRef?: IncomingContentRef | null;
   /** «Использовать промпт» из окна просмотра: промпт, модель, параметры и референсы прошлой генерации. */
   incomingPrompt?: IncomingContentPrompt | null;
+  incomingAvatar?: IncomingAvatarRef | null;
 }) {
   const t = useT();
   const c = t.myContent;
@@ -740,6 +749,39 @@ export function ContentGenerationPanel({
     }, 60);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [incomingPrompt]);
+
+  const lastAvatarSeq = useRef<number | null>(null);
+  const lastAvatarPrompt = useRef<string>("");
+  useEffect(() => {
+    if (!incomingAvatar || incomingAvatar.seq === lastAvatarSeq.current) return;
+    lastAvatarSeq.current = incomingAvatar.seq;
+    if (!groups.includes(incomingAvatar.target)) return;
+    const lang = String(t.locale).startsWith("en") ? "en" : "ru";
+    const plan = planAvatarReference(incomingAvatar.avatar, incomingAvatar.target, model, lang);
+    setRemix(null);
+    setActiveTemplate(null);
+    setModelId(plan.model.id);
+    setModelTab(plan.model.group);
+    setSettings((s) => (model.group === plan.model.group ? adaptSettings(s, plan.model) : defaultSettings(plan.model)));
+    const nextRefs: RefsMap = {};
+    for (const [slot, list] of Object.entries(plan.refs)) {
+      nextRefs[slot as ContentSlot] = (list ?? []).map((r) =>
+        makeSlotRef(r.name, r.ref, r.url ? resolveBrowserStorageUrl(r.url) : undefined),
+      );
+    }
+    setRefs(nextRefs);
+    const prev = lastAvatarPrompt.current;
+    lastAvatarPrompt.current = plan.prompt;
+    setPrompt((cur) => {
+      const rest = (prev && cur.startsWith(prev) ? cur.slice(prev.length) : cur).trim();
+      return rest ? plan.prompt + "\n\n" + rest : plan.prompt;
+    });
+    if (mobile && collapsed) toggleCollapsed();
+    window.setTimeout(() => {
+      rootRef.current?.scrollIntoView?.({ behavior: "smooth", block: "end" });
+    }, 60);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [incomingAvatar]);
 
   const pickModel = (id: string) => {
     const next = contentModel(id);

@@ -290,7 +290,7 @@ export const MCP_TOOLS: Tool[] = [
     name: "list_library",
     title: "Мой контент",
     description:
-      "Весь «Мой контент»: все видео, изображения и карусели (генерации и готовые ролики из сборок). Список - поле items, счётчики по типам - counts (all, video, image, carousel), всего по выбранному фильтру - total. Фильтр type: all, video, image или carousel. Постранично: limit и offset, следующая страница - nextOffset. У готовых роликов из сборок дополнительно хук, описание, статус (ждёт проверки, не в плане, запланирован, опубликован) и дата публикации. Поле reels - только готовые ролики из сборок, как раньше. Только чтение.",
+      "Весь «Мой контент»: все видео, изображения и карусели (генерации и готовые ролики из сборок). Список - поле items, счётчики по типам - counts (all, video, image, carousel), всего по выбранному фильтру - total. Фильтр type: all, video, image или carousel. Постранично: limit и offset, следующая страница - nextOffset. У готовых роликов из сборок дополнительно хук, описание, статус (ждёт проверки, не в плане, запланирован, опубликован) и дата публикации. Поле reels - только готовые ролики из сборок, как раньше. Поле avatars - паспорта из «Моих аватаров»: id аватара, описание, характеристики и файлы с постоянными id (image, video, audio). Только чтение.",
     inputSchema: {
       type: "object",
       properties: {
@@ -377,6 +377,19 @@ export const MCP_TOOLS: Tool[] = [
       } catch (e) {
         console.error("mcp library generated failed", e instanceof Error ? e.message : "error");
       }
+      let avatars: unknown[] = [];
+      try {
+        const { listUserAvatars } = await import("./user-avatars.server");
+        avatars = (await listUserAvatars(scope.userId)).map((a) => ({
+          id: a.id,
+          name: a.name,
+          description: a.description,
+          traits: a.traits,
+          files: a.files.map((f) => ({ id: f.id, type: f.kind, name: f.name, url: f.url })),
+        }));
+      } catch {
+        avatars = [];
+      }
       const all = [...generated, ...allReels.map((r) => lib.reelEntry(r))];
       const page = lib.libraryPage(all, { type: args.type, limit: args.limit, offset: args.offset });
       return ok({
@@ -390,6 +403,7 @@ export const MCP_TOOLS: Tool[] = [
         itemsShown: page.shown,
         nextOffset: page.nextOffset,
         items: page.items,
+        avatars,
       });
     },
   },
