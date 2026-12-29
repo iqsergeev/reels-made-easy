@@ -6,6 +6,7 @@ import {
   confirmOverlayUpload,
   deleteOverlay,
   getOverlayUpsellStatus,
+  importChatAttachmentAsOverlay,
   importGeneratedVideoAsOverlay,
   listGeneratedVideosForOverlay,
   listOverlays,
@@ -16,14 +17,18 @@ import type { OverlayUpsellStatus, UserOverlayItem } from "@/lib/overlays.server
 import {
   buildVideoPreviewSrc,
   extractOverlayVideoMeta,
+  isOverlayPhotoMime,
+  OVERLAY_ACCEPT,
   formatOverlayUploadProgress,
   resolveOverlayMime,
   uploadFileWithProgress,
   validateOverlayFileBeforeUpload,
   type OverlayUploadProgress,
 } from "@/lib/overlay-upload-client";
+import { registerOverlayInbox } from "@/lib/overlay-funnel-inbox";
 import { requestOpenPlan } from "@/lib/plan-limit";
 import type { HookMode } from "@/lib/podlozhka-project";
+import { defaultTextLength, type OverlayTextLength } from "@/lib/overlay-source-copy";
 import { cn } from "@/lib/utils";
 import { useLang } from "@/lib/i18n";
 import { OkiPodlozhkaFlow, type PodlozhkaApi, type PodlozhkaFlowSnapshot, type PodlozhkaVideo, type SimpleDelivery } from "./OkiPodlozhkaFlow";
@@ -102,11 +107,13 @@ export type OverlayFunnelSnapshot = {
   textMode: HookMode;
   delivery: SimpleDelivery;
   topic: string;
+  textLength?: OverlayTextLength | null;
   flow: PodlozhkaFlowSnapshot | null;
 };
 
 export function OkiOverlayFunnelEntry({
   api: injectedApi,
+  inboxKey,
   podlozhkaApi,
   conversationId,
   onOpenMediaPlan,
@@ -123,6 +130,8 @@ export function OkiOverlayFunnelEntry({
   /** Сохранить собранный ролик в чат «Мои чаты» (тема - для заголовка «Видео с подложкой · тема»). */
   onPersist?: ((draftId: string, topic: string) => Promise<boolean>) | undefined;
   api?: OverlayFunnelApi | undefined;
+  /** Ключ, по которому чат передаёт сюда прикреплённые фото и видео. */
+  inboxKey?: string | undefined;
   podlozhkaApi?: PodlozhkaApi | undefined;
   conversationId?: string | null | undefined;
   onOpenMediaPlan?: ((day: string | null) => void) | undefined;
@@ -152,16 +161,17 @@ export function OkiOverlayFunnelEntry({
   const [textMode, setTextMode] = useState<HookMode>(init?.textMode ?? "scenario");
   const [delivery, setDelivery] = useState<SimpleDelivery>(init?.delivery ?? "niche");
   const [topic, setTopic] = useState(init?.topic ?? "");
+  const [textLength, setTextLength] = useState<OverlayTextLength | null>(init?.textLength ?? null);
   const flowSnapRef = useRef<PodlozhkaFlowSnapshot | null>(init?.flow ?? null);
   const onStateRef = useRef(onStateChange);
   onStateRef.current = onStateChange;
   const emitState = () => onStateRef.current?.({
-    kind: "funnel", step, selectedIds, textMode, delivery, topic, flow: flowSnapRef.current,
+    kind: "funnel", step, selectedIds, textMode, delivery, topic, ...(textLength ? { textLength } : {}), flow: flowSnapRef.current,
   });
   useEffect(() => {
     emitState();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, selectedIds, textMode, delivery, topic]);
+  }, [step, selectedIds, textMode, delivery, topic, textLength]);
   const [contentPickerOpen, setContentPickerOpen] = useState(false);
   const [contentVideos, setContentVideos] = useState<GeneratedVideoForOverlay[]>([]);
   const [contentLoading, setContentLoading] = useState(false);
@@ -185,6 +195,39 @@ export function OkiOverlayFunnelEntry({
   useEffect(() => {
     void load();
   }, [load]);
+
+  const importChat = useServerFn(importChatAttachmentAsOverlay);
+  useEffect(() => {
+    if (injectedApi || !inboxKey || step === "generate") return;
+    return registerOverlayInbox(inboxKey, (items, nextTopic) => {
+      setStep("upload");
+      if (nextTopic.trim()) setTopic(nextTopic.trim().slice(0, 500));
+      void (async () => {
+        setUploading(true);
+        setError("");
+        try {
+          for (const [i, item] of items.entries()) {
+            setUploadProgress({ index: i + 1, total: items.length, percent: 100, phase: "saving" });
+            const res = await importChat({ data: { chatPath: item.chatPath, name: item.name.slice(0, 200) || "photo.jpg" } });
+            if (!res.ok) {
+              setError(res.error);
+              if (res.limitReached) setLimitReached(true);
+              break;
+            }
+            setOverlays((prev) => [res.overlay, ...prev]);
+            setSelectedIds((prev) => Array.from(new Set([...prev, res.overlay.id])));
+          }
+          await refreshStatus();
+        } catch {
+          setError(en ? "Couldn't add the files. Try again." : "Не получилось добавить файлы. Попробуй ещё раз.");
+        } finally {
+          setUploading(false);
+          setUploadProgress(null);
+        }
+      })();
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [injectedApi, inboxKey, step, en]);
 
   const refreshStatus = async () => {
     const nextStatus = await apiRef.current.status().catch(() => null);
@@ -212,7 +255,9 @@ export function OkiOverlayFunnelEntry({
         setUploadProgress({ index: idx + 1, total: list.length, percent: 0, phase: "uploading" });
 
         // Параллельно снимаем длительность и JPEG-превью (с жёстким таймаутом 3.5 сек)
-        const metaPromise = extractOverlayVideoMeta(file).catch(() => ({ duration: null, previewDataUrl: null }));
+        const metaPromise = isOverlayPhotoMime(mime)
+          ? Promise.resolve({ duration: null, previewDataUrl: null })
+          : extractOverlayVideoMeta(file).catch(() => ({ duration: null, previewDataUrl: null }));
 
         const init = await apiRef.current.uploadInit({
           fileName: file.name || "video.mp4",
@@ -319,6 +364,7 @@ export function OkiOverlayFunnelEntry({
     url: `${OVERLAY_REF_PREFIX}${o.id}`,
     directVideoUrl: o.videoUrl,
     posterUrl: o.previewUrl,
+    duration: o.duration ?? detectedDurations[o.id] ?? null,
   }));
 
   if (step === "generate" && podlozhkaVideos.length > 0) {
@@ -342,6 +388,7 @@ export function OkiOverlayFunnelEntry({
           videos={podlozhkaVideos}
           request={requestText}
           initialMode={textMode}
+          initialLength={textLength ?? defaultTextLength(textMode)}
           delivery={textMode === "simple" ? delivery : undefined}
           conversationId={conversationId}
           onOpenMediaPlan={onOpenMediaPlan}
@@ -394,15 +441,15 @@ export function OkiOverlayFunnelEntry({
           >
             <Upload className="size-5 text-muted-foreground" aria-hidden="true" />
             <p className="text-sm font-medium text-foreground">
-              {T("Перетащи видео-подложки сюда или выбери с устройства", "Drag backing videos here or pick them from your device")}
+              {T("Перетащи видео или фото сюда или выбери с устройства", "Drag videos or photos here or pick them from your device")}
             </p>
             <p className="text-xs text-muted-foreground">
-              {T("MP4 / MOV до 60 сек. Лучше всего работают спокойные лайфстайл-фоны 5-7 сек без речи.", "MP4 / MOV up to 60 s. Calm 5-7 s lifestyle clips without speech work best.")}
+              {T("Видео MP4, MOV, WebM до 60 сек и фото JPG, PNG, HEIC. Фото станет видео на 6 сек.", "MP4, MOV, WebM videos up to 60 s and JPG, PNG, HEIC photos. A photo becomes a 6 s video.")}
             </p>
             <input
               ref={fileInputRef}
               type="file"
-              accept="video/mp4,video/quicktime,video/webm"
+              accept={OVERLAY_ACCEPT}
               multiple
               className="hidden"
               data-testid="overlay-funnel-file-input"
@@ -427,7 +474,7 @@ export function OkiOverlayFunnelEntry({
                   className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-foreground px-4 text-xs font-semibold text-background hover:opacity-90 disabled:opacity-50"
                 >
                   {uploading ? <LoaderCircle className="size-3.5 animate-spin" /> : <Upload className="size-3.5" />}
-                  {uploading && uploadProgress ? formatOverlayUploadProgress(uploadProgress) : uploading ? T("Загружаю...", "Uploading...") : T("Выбрать видео", "Choose video")}
+                  {uploading && uploadProgress ? formatOverlayUploadProgress(uploadProgress) : uploading ? T("Загружаю...", "Uploading...") : T("Выбрать видео или фото", "Choose video or photo")}
                 </button>
                 {apiRef.current.listGeneratedVideos && apiRef.current.importFromContent && (
                   <button
@@ -649,7 +696,7 @@ export function OkiOverlayFunnelEntry({
               type="button"
               role="radio"
               aria-checked={textMode === "simple"}
-              onClick={() => setTextMode("simple")}
+              onClick={() => { if (textMode !== "simple") { setTextMode("simple"); setTextLength(null); flowSnapRef.current = null; } }}
               data-testid="overlay-funnel-mode-simple"
               className={cn(
                 "cursor-pointer rounded-xl border p-3 text-left transition-colors",
@@ -666,7 +713,7 @@ export function OkiOverlayFunnelEntry({
               type="button"
               role="radio"
               aria-checked={textMode === "scenario"}
-              onClick={() => setTextMode("scenario")}
+              onClick={() => { if (textMode !== "scenario") { setTextMode("scenario"); setTextLength(null); flowSnapRef.current = null; } }}
               data-testid="overlay-funnel-mode-scenario"
               className={cn(
                 "cursor-pointer rounded-xl border p-3 text-left transition-colors",
@@ -675,7 +722,7 @@ export function OkiOverlayFunnelEntry({
             >
               <p className="text-sm font-semibold text-foreground">{T("Сценарный", "Scenario")}</p>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                {T("200-300 знаков с интригой на экране и 5-актная история в описании (1 400 - 1 950 знаков).", "200-300 characters of intrigue on screen and a 5-act story in the caption (1,400 - 1,950 characters).")}
+                {T("Связный текст на экране под длительность ролика и описание-рассказ по содержанию кадра.", "Connected on-screen text sized to the clip and a story-like caption based on the frame.")}
               </p>
             </button>
           </div>
@@ -706,10 +753,43 @@ export function OkiOverlayFunnelEntry({
             </div>
           )}
 
+          <div className="min-w-0 space-y-1.5" data-testid="overlay-funnel-length">
+            <p className="text-xs text-muted-foreground">{T("Длина текста на видео", "On-screen text length")}</p>
+            <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={T("Длина текста", "Text length")}>
+              {(["short", "long"] as const).map((l) => {
+                const on = (textLength ?? defaultTextLength(textMode)) === l;
+                return (
+                  <button
+                    key={l}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => {
+                      setTextLength(l);
+                      const snap = flowSnapRef.current;
+                      if (snap?.sources) flowSnapRef.current = { ...snap, sources: Object.fromEntries(Object.entries(snap.sources).map(([k, s]) => [k, { ...s, length: l }])) };
+                    }}
+                    data-testid={`overlay-funnel-length-${l}`}
+                    className={cn(
+                      "cursor-pointer rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
+                      on ? "border-foreground bg-foreground text-background" : "border-border bg-card text-muted-foreground hover:border-foreground/40 hover:text-foreground",
+                    )}
+                  >
+                    {l === "short" ? T("Короткий заголовок", "Short headline") : T("Длинный текст", "Long text")}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <input
             type="text"
             value={topic}
-            onChange={(e) => setTopic(e.target.value)}
+            onChange={(e) => {
+              setTopic(e.target.value);
+              const snap = flowSnapRef.current;
+              if (snap?.sources) flowSnapRef.current = { ...snap, sources: {} };
+            }}
             placeholder={T("Тема ролика (опционально - иначе возьму из памяти аккаунта)", "Reel topic (optional - otherwise I'll use your account memory)")}
             data-testid="overlay-funnel-topic"
             className="w-full min-w-0 rounded-xl border border-border bg-muted px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-foreground focus:outline-none"

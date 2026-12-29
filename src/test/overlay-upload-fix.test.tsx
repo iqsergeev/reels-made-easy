@@ -49,7 +49,7 @@ describe("Загрузка подложек: фикс confirmOverlayUpload, пр
   it("confirmOverlayUpload не вызывает .update({}) при пустом patch", () => {
     const src = readFileSync("src/lib/overlays.functions.ts", "utf8");
     expect(src).toContain("if (Object.keys(patch).length === 0)");
-    expect(src).toContain("return { ok: true, overlay: await signOverlayItem(db, existing as UserOverlayRow) };");
+    expect(src).toContain("return { ok: true, overlay: await signOverlayItem(db, row) };");
   });
 
   it("хелперы MIME, валидации, прогресса и #t=0.1 превью работают корректно", () => {

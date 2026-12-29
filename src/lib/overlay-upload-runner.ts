@@ -1,6 +1,7 @@
 import type { UserOverlayItem } from "@/lib/overlays.server";
 import {
   extractOverlayVideoMeta,
+  isOverlayPhotoMime,
   OVERLAY_BULK_MAX_FILES,
   resolveOverlayMime,
   validateOverlayFileBeforeUpload,
@@ -106,7 +107,9 @@ export async function runOverlayUploads(
 
     const mime = resolveOverlayMime(file);
     emitProgress(idx, "uploading", file.name);
-    const metaPromise = extractOverlayVideoMeta(file).catch(() => ({ duration: null, previewDataUrl: null }));
+    const metaPromise = isOverlayPhotoMime(mime)
+      ? Promise.resolve({ duration: null, previewDataUrl: null })
+      : extractOverlayVideoMeta(file).catch(() => ({ duration: null, previewDataUrl: null }));
 
     let init: Awaited<ReturnType<OverlayUploadRunnerApi["uploadInit"]>>;
     try {

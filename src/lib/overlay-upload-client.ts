@@ -12,6 +12,18 @@ export const OVERLAY_CLIENT_MAX_BYTES = 150 * 1024 * 1024;
 /** Максимум подложек в одной массовой загрузке (с телефона и с компьютера). */
 export const OVERLAY_BULK_MAX_FILES = 100;
 const ALLOWED_MIMES = new Set(["video/mp4", "video/quicktime", "video/webm"]);
+export const OVERLAY_PHOTO_MIMES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"] as const;
+export const OVERLAY_PHOTO_MAX_BYTES = 30 * 1024 * 1024;
+const PHOTO_EXT: Record<string, string> = {
+  jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", heic: "image/heic", heif: "image/heif",
+};
+/** Видео и фото в одной галерее подложек. */
+export const OVERLAY_ACCEPT = "video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm,image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif";
+
+export function isOverlayPhotoMime(mime: string | null | undefined): boolean {
+  const norm = (mime ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
+  return (OVERLAY_PHOTO_MIMES as readonly string[]).includes(norm);
+}
 
 export type OverlayUploadProgress = {
   index: number;
@@ -26,12 +38,15 @@ export type OverlayUploadProgress = {
 
 export function resolveOverlayMime(file: Pick<File, "name" | "type">): string {
   const raw = (file.type || "").split(";")[0]?.trim().toLowerCase() ?? "";
-  if (ALLOWED_MIMES.has(raw)) return raw;
+  if (ALLOWED_MIMES.has(raw) || isOverlayPhotoMime(raw)) return raw;
+  if (raw === "image/jpg" || raw === "image/pjpeg") return "image/jpeg";
+  if (raw === "image/heic-sequence" || raw === "image/heif-sequence") return "image/heic";
   if (raw === "video/x-m4v" || raw === "video/m4v" || raw === "video/3gpp") return "video/mp4";
   const ext = /\.([a-z0-9]{2,5})$/i.exec((file.name || "").trim())?.[1]?.toLowerCase() ?? "";
   if (ext === "mov") return "video/quicktime";
   if (ext === "webm") return "video/webm";
   if (ext === "mp4" || ext === "m4v") return "video/mp4";
+  if (PHOTO_EXT[ext] && (!raw || raw === "application/octet-stream")) return PHOTO_EXT[ext]!;
   if (raw) return raw;
   return "video/mp4";
 }
@@ -44,8 +59,11 @@ export function validateOverlayFileBeforeUpload(
     return "Файл слишком большой (максимум 150 МБ). Сожми видео и попробуй ещё раз.";
   }
   const mime = resolveOverlayMime(file);
+  if (isOverlayPhotoMime(mime)) {
+    return file.size > OVERLAY_PHOTO_MAX_BYTES ? "Фото слишком большое (максимум 30 МБ)." : null;
+  }
   if (!ALLOWED_MIMES.has(mime)) {
-    return "Поддерживаются видео MP4, MOV или WebM.";
+    return "Поддерживаются видео MP4, MOV, WebM и фото JPG, PNG, HEIC.";
   }
   return null;
 }

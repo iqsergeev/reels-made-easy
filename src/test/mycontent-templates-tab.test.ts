@@ -19,7 +19,7 @@ describe("Мой контент: вкладка «Шаблоны»", () => {
     }
   });
   it("не перекрывает кнопки шаблонов панелью генерации", () => {
-    expect(mc).toContain("hidden={(showTemplates || showAvatars) && !templatesPanelOpen}");
+    expect(mc).toContain("hidden={showOverlays || ((showTemplates || showAvatars) && !templatesPanelOpen)}");
     expect(mc.match(/openTemplatesPanel\(\{/g)?.length).toBe(3);
   });
 });

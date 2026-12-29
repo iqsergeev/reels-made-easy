@@ -30,6 +30,10 @@ import { SCENARIO_CAPTION_MAX } from "@/lib/scenario-reels";
 import { SCENARIO_TEXT_MAX, cleanScenarioText, scenarioScreenParagraphs } from "@/lib/scenario-samples";
 import { HookModeSwitch } from "./HookModeSwitch";
 import { PodlozhkaPreview } from "./PodlozhkaPreview";
+import { OverlaySourceCard } from "./OverlaySourceCard";
+import { overlaySourceText, type OverlaySourceState } from "@/lib/overlay-source-copy";
+import type { OverlaySourceCopyInput } from "@/lib/overlay-source-copy.functions";
+import { defaultTextLength, normalizeLongText, renderStyleForLength, type OverlaySourceCopy, type OverlayTextLength } from "@/lib/overlay-source-copy";
 import {
   buildFallbackScenarioScript,
   validateScenarioScript,
@@ -64,7 +68,13 @@ type OpenDraft = (draft: Omit<WorkshopDraftFocus, "accountId">) => void;
 /** Подача для «Простых»: по нише, анекдот или простая мысль. */
 export type SimpleDelivery = "niche" | "anecdote" | "thought";
 
-export type PodlozhkaVideo = { name: string; url: string | null; directVideoUrl?: string | null | undefined; posterUrl?: string | null | undefined };
+export type PodlozhkaVideo = { name: string; url: string | null; directVideoUrl?: string | null | undefined; posterUrl?: string | null | undefined; duration?: number | null | undefined };
+
+function sourceRef(url: string | null): string {
+  if (!url) return "";
+  if (url.startsWith(STORAGE_REF_PREFIX)) return url.slice(STORAGE_REF_PREFIX.length);
+  return url.startsWith("overlay://") ? url : "";
+}
 
 /** Сеть флоу: по умолчанию серверные функции, в тестах и на макете - подмена. */
 export type PodlozhkaApi = {
@@ -90,6 +100,9 @@ export type PodlozhkaApi = {
   }>;
   getUpsellStatus?: () => Promise<{ ok: boolean; status?: OverlayUpsellStatus }>;
   toggleAutopilot?: (enabled: boolean) => Promise<{ ok: boolean }>;
+  /** Тексты по фактическим кадрам конкретного исходника. */
+  generateSourceCopy?: (d: OverlaySourceCopyInput) => Promise<{ ok: true; copy: OverlaySourceCopy } | { ok: false; error: string }>;
+  saveDraft?: (d: { id: string; style: HookMode; hookText: string; caption: string }) => Promise<{ ok: boolean; error?: string }>;
   resolveUrl: (ref: string | null) => Promise<string | null>;
 };
 
@@ -108,6 +121,8 @@ function useDefaultApi(): PodlozhkaApi {
   const setAutopilotFn = useServerFn(setOverlayAutopilot);
   const genHooks = useServerFn(generatePodlozhkaHooks);
   return {
+    generateSourceCopy: async (d) => (await import("@/lib/overlay-source-copy.functions")).generateOverlaySourceCopy({ data: d }),
+    saveDraft: async (d) => (await import("@/lib/overlay-source-copy.functions")).saveOverlayDraft({ data: d }),
     start: (d) => {
       // Уже загруженная подложка (overlay://<uuid>) - берём её из библиотеки подложек,
       // а не как файл из чата (иначе сервер отказывает и шаг висит на «Сохраняю подложку...»).
@@ -164,6 +179,7 @@ export type PodlozhkaFlowSnapshot = {
   caption: string;
   stage: "draft" | "queued" | "ready";
   readyKey: string | null;
+  sources?: Record<string, OverlaySourceState>;
 };
 
 function OkiLine({ children, testId }: { children: React.ReactNode; testId?: string }) {
@@ -736,6 +752,7 @@ export function OkiPodlozhkaFlow({
   request,
   allowBuild,
   initialMode,
+  initialLength,
   delivery,
   externalHooks,
   externalHeadline,
@@ -769,6 +786,7 @@ export function OkiPodlozhkaFlow({
   /** Синхронизация из текстового диалога OKI: варианты хуков, выбранный заголовок, короткий доп. текст и команда сборки. */
   externalHooks?: readonly string[] | null | undefined;
   initialMode?: HookMode | undefined;
+  initialLength?: OverlayTextLength | undefined;
   delivery?: SimpleDelivery | undefined;
   externalHeadline?: string | null | undefined;
   externalExtraText?: string | null | undefined;
@@ -902,11 +920,26 @@ export function OkiPodlozhkaFlow({
   const scenarioScreenText = scenarioOnScreen.trim();
   // Хук в шапке = первая плашка текста, который реально уйдёт в рендер.
   const scenarioShownHook = scenarioScreenParagraphs(scenarioScreenText, 3)[0] ?? "";
-  const activeHeadline = mode === "scenario"
+  const sourceMode = Boolean(api.generateSourceCopy) && Boolean(sourceRef(activeVideo.url));
+  const [sources, setSources] = useState<Record<string, OverlaySourceState>>(() => ({ ...(snap0?.sources ?? {}) }));
+  const sourcesRef = useRef(sources);
+  sourcesRef.current = sources;
+  const [sourceBusy, setSourceBusy] = useState<Record<string, boolean>>({});
+  const [sourceFailed, setSourceFailed] = useState<Record<string, string>>({});
+  const sourceRequested = useRef<Set<string>>(new Set(Object.keys(snap0?.sources ?? {})));
+  const [savingDraft, setSavingDraft] = useState(false);
+  const sourceState = sources[activeVideoKey] ?? null;
+  const renderMode: HookMode = sourceMode && sourceState ? renderStyleForLength(sourceState.length) : mode;
+
+  const activeHeadline = sourceMode
+    ? sourceState ? overlaySourceText(sourceState) : ""
+    : mode === "scenario"
     ? scenarioScreenText
     : customHeadline ?? hooks[picked] ?? hooks[0]!;
-  const activeExtraText = mode === "simple" ? sanitizeOverlayExtraText(extraText) : "";
-  const text = mode === "simple" && activeExtraText ? composeOverlayHookText(activeHeadline, activeExtraText) : activeHeadline;
+  const activeExtraText = sourceMode
+    ? sourceState?.length === "short" ? sanitizeOverlayExtraText(sourceState.extra) : ""
+    : mode === "simple" ? sanitizeOverlayExtraText(extraText) : "";
+  const text = renderMode === "simple" && activeExtraText ? composeOverlayHookText(activeHeadline, activeExtraText) : activeHeadline;
 
   const loadSimpleHooks = async (exclude?: string[]) => {
     const gen = apiRef.current.generateHooks;
@@ -938,7 +971,7 @@ export function OkiPodlozhkaFlow({
 
   // Загружаем адаптацию из библиотеки успешных хуков через сервер (если пользователь ещё не задал свой текст вручную)
   useEffect(() => {
-    if (mode !== "simple" || hooksRequestedRef.current || (externalHooks && externalHooks.length > 0)) return;
+    if (sourceMode || mode !== "simple" || hooksRequestedRef.current || (externalHooks && externalHooks.length > 0)) return;
     if (!apiRef.current.generateHooks) return;
     hooksRequestedRef.current = true;
     void loadSimpleHooks();
@@ -950,6 +983,11 @@ export function OkiPodlozhkaFlow({
     const clean = sanitizeOverlayHeadline(externalHeadline);
     if (!clean) return;
     userTouchedRef.current = true;
+    if (sourceMode) {
+      const key = activeVideoKeyRef.current;
+      setSources((m) => (m[key] ? { ...m, [key]: { ...m[key]!, short: clean, length: "short", saved: false } } : m));
+      return;
+    }
     const idx = hooks.findIndex((h) => sanitizeOverlayHeadline(h) === clean);
     if (idx !== -1) {
       setPicked(idx);
@@ -970,6 +1008,11 @@ export function OkiPodlozhkaFlow({
   useEffect(() => {
     if (externalExtraText === undefined) return;
     const clean = externalExtraText ? sanitizeOverlayExtraText(externalExtraText) : "";
+    if (sourceMode) {
+      const key = activeVideoKeyRef.current;
+      setSources((m) => (m[key] ? { ...m, [key]: { ...m[key]!, extra: clean, saved: false } } : m));
+      return;
+    }
     setExtraText(clean);
     const currentDraft = storedDraft.current;
     if (currentDraft && modeRef.current === "simple") {
@@ -1144,13 +1187,14 @@ export function OkiPodlozhkaFlow({
   };
   const assemble = async () => {
     if (!draft || submitting.current || (stage !== "draft" && stage !== "error")) return;
-    if (mode === "scenario" && !scenarioScreenText) return;
+    if (sourceMode ? !sourceState || !text.trim() : mode === "scenario" && !scenarioScreenText) return;
     // This is the exact manual text displayed at the moment of confirmation, not
     // a new AI completion or a caption regenerated after the user clicked Build.
     // Захватываем параметры до async-шагов: если пользователь переключится в другой чат
     // (unmount компонента), серверная постановка в сборку всё равно дойдёт до конца.
     const targetDraftId = draft.id;
-    const targetMode = mode;
+    const targetMode = renderMode;
+    const sourceCaption = sourceMode && sourceState ? sourceState.caption.trim() || activeHeadline : "";
     const targetText = text;
     const targetHeadline = activeHeadline;
     const targetExtraText = activeExtraText;
@@ -1166,7 +1210,7 @@ export function OkiPodlozhkaFlow({
     try {
       await editTail.current;
       // Описание к ролику генерируется само - человеку ничего писать не нужно.
-      let auto = targetMode === "scenario" && scenarioEdited && scenarioCaption.trim() ? scenarioCaption.trim() : "";
+      let auto = sourceCaption || (targetMode === "scenario" && scenarioEdited && scenarioCaption.trim() ? scenarioCaption.trim() : "");
       if (!auto) try {
         const gen = await apiRef.current.generateCaption?.({
           id: targetDraftId,
@@ -1333,8 +1377,9 @@ export function OkiPodlozhkaFlow({
       caption,
       stage: stage === "building" || stage === "queued" ? "queued" : stage === "ready" ? "ready" : "draft",
       readyKey: readyKeyRef.current,
+      ...(Object.keys(sources).length ? { sources } : {}),
     });
-  }, [mode, selectedVideoIdx, draft, scenarioHookTitle, scenarioOnScreen, scenarioCaption, scenarioEdited, customHeadline, extraText, caption, stage, finishedUrl]);
+  }, [mode, selectedVideoIdx, draft, scenarioHookTitle, scenarioOnScreen, scenarioCaption, scenarioEdited, customHeadline, extraText, caption, stage, finishedUrl, sources]);
   const applyScenario = (key: string, st: ScenarioState) => {
     scenarioByVideo.current[key] = st;
     if (activeVideoKeyRef.current !== key) return;
@@ -1378,7 +1423,7 @@ export function OkiPodlozhkaFlow({
 
   // На каждую подложку - свой текст от нейросети: сразу при открытии и при переключении.
   useEffect(() => {
-    if (mode !== "scenario") return;
+    if (sourceMode || mode !== "scenario") return;
     const key = activeVideoKey;
     const stored = scenarioByVideo.current[key];
     setScenarioBusy(scenarioBusyKeys.current.has(key));
@@ -1439,7 +1484,145 @@ export function OkiPodlozhkaFlow({
     setError("");
     setStage("draft");
     setStartNonce((n) => n + 1);
-    if (mode === "scenario") void loadScenarioPackage(scenarioSeed + 1, key);
+    if (sourceMode) void loadSource(selectedVideoIdx, true);
+    else if (mode === "scenario") void loadScenarioPackage(scenarioSeed + 1, key);
+  };
+
+  function emptySource(duration: number | null): OverlaySourceState {
+    return { scene: "", duration, hooks: [], short: "", long: "", extra: "", caption: "", length: initialLength ?? defaultTextLength(modeRef.current) };
+  }
+
+  async function loadSource(idx: number, rewrite = false) {
+    const gen = apiRef.current.generateSourceCopy;
+    const item = videoList[idx];
+    if (!gen || !item) return;
+    const key = item.url ?? `name:${item.name}:${idx}`;
+    const source = sourceRef(item.url);
+    if (!source) return;
+    sourceRequested.current.add(key);
+    setSourceBusy((m) => ({ ...m, [key]: true }));
+    setSourceFailed((m) => ({ ...m, [key]: "" }));
+    const prev = sourcesRef.current[key];
+    const others = Object.entries(sourcesRef.current)
+      .filter(([k]) => k !== key || rewrite)
+      .flatMap(([, s]) => s.hooks)
+      .slice(-12)
+      .map((h) => h.slice(0, 300));
+    const uiLang: "ru" | "en" = lang === "en" ? "en" : "ru";
+    try {
+      const res = await gen({
+        source,
+        request: request.slice(0, 1200),
+        mode: modeRef.current,
+        lang: uiLang,
+        ...(delivery ? { delivery } : {}),
+        ...(others.length ? { exclude: others } : {}),
+        hasTopic: Boolean(topic) || (Boolean(request.trim()) && !/^(простой|сценарный) ролик/u.test(request.trim())),
+      });
+      if (!alive.current) return;
+      if (!res.ok) {
+        setSourceFailed((m) => ({ ...m, [key]: res.error }));
+        if (!prev) setSources((m) => ({ ...m, [key]: emptySource(item.duration ?? null) }));
+        return;
+      }
+      const c = res.copy;
+      const next: OverlaySourceState = {
+        scene: c.scene,
+        duration: c.duration ?? item.duration ?? null,
+        hooks: c.hooks,
+        short: !rewrite && externalHeadline && idx === 0 ? sanitizeOverlayHeadline(externalHeadline) : c.hooks[0] ?? "",
+        long: c.longText,
+        extra: prev?.extra ?? "",
+        caption: c.caption,
+        length: prev?.length ?? (externalHeadline ? "short" : initialLength ?? defaultTextLength(modeRef.current)),
+      };
+      sourcesRef.current = { ...sourcesRef.current, [key]: next };
+      setSources((m) => ({ ...m, [key]: next }));
+      if (activeVideoKeyRef.current === key) onHooksReady?.(c.hooks);
+      const d = draftsByVideo.current[key];
+      if (d && d.status === "draft") {
+        enqueueEdit(async () => {
+          const saved = await apiRef.current.setMode({
+            id: d.id,
+            style: renderStyleForLength(next.length),
+            hookText: overlaySourceText(next),
+            caption: next.caption.slice(0, SCENARIO_CAPTION_MAX),
+          });
+          if (saved.ok) keepDraft(saved.draft, key);
+        });
+      }
+    } catch {
+      if (alive.current) {
+        setSourceFailed((m) => ({ ...m, [key]: uiLang === "en" ? "Couldn't write the text. Try again." : "Не получилось написать текст. Попробуй ещё раз." }));
+        if (!prev) setSources((m) => ({ ...m, [key]: emptySource(item.duration ?? null) }));
+      }
+    } finally {
+      if (alive.current) setSourceBusy((m) => ({ ...m, [key]: false }));
+    }
+  }
+
+  // Свой текст на каждый исходник: текущий сразу, остальные следом.
+  useEffect(() => {
+    if (!sourceMode) return;
+    const order = [selectedVideoIdx, ...videoList.map((_, i) => i).filter((i) => i !== selectedVideoIdx)].slice(0, 10);
+    const todo = order.filter((idx) => {
+      const item = videoList[idx]!;
+      const key = item.url ?? `name:${item.name}:${idx}`;
+      if (sourceRequested.current.has(key)) return false;
+      sourceRequested.current.add(key);
+      setSourceBusy((m) => ({ ...m, [key]: true }));
+      return true;
+    });
+    if (!todo.length) return;
+    void (async () => {
+      for (const idx of todo) {
+        if (!alive.current) return;
+        await loadSource(idx);
+      }
+    })();
+  }, [sourceMode, activeVideoKey, videoList.length]);
+
+  const externalKey = externalHooks?.join("\n") ?? "";
+  const lastExternalKey = useRef(externalKey);
+  useEffect(() => {
+    if (!sourceMode || !externalHooks?.length || externalKey === lastExternalKey.current) return;
+    lastExternalKey.current = externalKey;
+    const key = activeVideoKeyRef.current;
+    const list = [...externalHooks];
+    setSources((m) => (m[key] ? { ...m, [key]: { ...m[key]!, hooks: list, short: list[0]!, saved: false } } : m));
+  }, [externalKey, sourceMode]);
+
+  const patchSource = (patch: Partial<OverlaySourceState>) => {
+    const key = activeVideoKeyRef.current;
+    setSources((m) => (m[key] ? { ...m, [key]: { ...m[key]!, ...patch, saved: false } } : m));
+    if (patch.short !== undefined) onSelectionChange?.({ headline: patch.short, extraText: activeExtraText || null });
+  };
+
+  const saveSourceDraft = async () => {
+    const st = sourcesRef.current[activeVideoKeyRef.current];
+    const key = activeVideoKeyRef.current;
+    const d = storedDraft.current;
+    const save = apiRef.current.saveDraft;
+    if (!st || !d || !save || savingDraft) return;
+    setSavingDraft(true);
+    setError("");
+    try {
+      await editTail.current;
+      const style = renderStyleForLength(st.length);
+      const body = overlaySourceText(st);
+      const hookText = style === "scenario" ? normalizeLongText(body) : st.extra.trim() ? composeOverlayHookText(body, st.extra) : body;
+      const res = await save({ id: d.id, style, hookText, caption: (st.caption.trim() || body).slice(0, SCENARIO_CAPTION_MAX) });
+      if (!alive.current) return;
+      if (!res.ok) {
+        setError(res.error || editError);
+        return;
+      }
+      setSources((m) => (m[key] ? { ...m, [key]: { ...m[key]!, saved: true } } : m));
+    } catch {
+      if (alive.current) setError(editError);
+    } finally {
+      if (alive.current) setSavingDraft(false);
+    }
   };
 
   return (
@@ -1508,7 +1691,27 @@ export function OkiPodlozhkaFlow({
         </div>
       )}
 
-      {mode === "scenario" && (stage === "draft" || stage === "error") && (
+      {sourceMode && (stage === "draft" || stage === "error") && (
+        <OverlaySourceCard
+          lang={lang}
+          mode={mode}
+          state={sourceState}
+          busy={Boolean(sourceBusy[activeVideoKey])}
+          failed={sourceFailed[activeVideoKey] ?? ""}
+          locked={locked}
+          canAct={Boolean(draft)}
+          canBuild={canBuild}
+          saving={savingDraft}
+          videoUrl={videoUrl}
+          posterUrl={activeVideo.posterUrl}
+          onChange={patchSource}
+          onRewrite={() => void loadSource(selectedVideoIdx, true)}
+          onBuild={() => void assemble()}
+          onSave={() => void saveSourceDraft()}
+        />
+      )}
+
+      {!sourceMode && mode === "scenario" && (stage === "draft" || stage === "error") && (
         <div className="min-w-0 space-y-3 rounded-2xl border border-border bg-card p-3.5" data-testid="oki-scenario-card">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
@@ -1620,7 +1823,7 @@ export function OkiPodlozhkaFlow({
         </div>
       )}
 
-      {mode === "simple" && (stage === "draft" || stage === "error") && (
+      {!sourceMode && mode === "simple" && (stage === "draft" || stage === "error") && (
         <div className="min-w-0 space-y-3 rounded-2xl border border-border bg-card p-3.5" data-testid="oki-simple-card">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">

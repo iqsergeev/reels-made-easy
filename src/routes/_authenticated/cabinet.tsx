@@ -3038,6 +3038,7 @@ function CabinetPage() {
   const pickContentTab = (tab: MyContentTab) => {
     if (tab === "production") return openProduction();
     setContentFilter(tab === "overlays" || tab === "templates" || tab === "avatars" ? "all" : tab);
+    setMyContentOverlays(tab === "overlays");
     setLibraryTab("ready");
     go("calendar", "ready");
     window.scrollTo({ top: 0 });

@@ -28,7 +28,7 @@ const row = (style: string, hook: string) =>
     reel_style: style,
   });
 
-type Mocked = { [K in keyof PodlozhkaApi]-?: ReturnType<typeof vi.fn> };
+type Mocked = { [K in Exclude<keyof PodlozhkaApi, "generateSourceCopy" | "saveDraft">]-?: ReturnType<typeof vi.fn> };
 function mockApi(): Mocked {
   return {
     start: vi.fn(async (d) => ({ ok: true as const, draft: row(d.style, d.hookText) })),
@@ -301,5 +301,46 @@ describe("story Reel with an auto-generated caption", () => {
     fireEvent.click(screen.getByTestId("oki-scenario-create-video"));
     await waitFor(() => expect(api.build).toHaveBeenCalledTimes(1));
     expect(api.generateCaption).toHaveBeenCalledWith(expect.objectContaining({ style: "simple" }));
+  });
+});
+
+describe("OKI chat: per-source copy", () => {
+  it("writes separate texts for each source, saves a draft and builds with the shown caption", async () => {
+    const base = mockApi();
+    const generateSourceCopy = vi.fn(async (d: { source: string }) => {
+      const coffee = d.source.endsWith("a.mp4");
+      return {
+        ok: true as const,
+        copy: {
+          scene: coffee ? "Чашка кофе" : "Человек у реки",
+          duration: 10,
+          hooks: [coffee ? "Кофе остывает" : "Тишина у реки", "Второй вариант"],
+          longText: coffee ? "Кофе на столе.\n\nУтро тихое." : "Река рядом.\n\nТишина.",
+          caption: coffee ? "Описание про кофе" : "Описание про реку",
+        },
+      };
+    });
+    const saveDraft = vi.fn(async () => ({ ok: true }));
+    const api = { ...base, generateSourceCopy, saveDraft } as unknown as PodlozhkaApi;
+    const videos = [
+      { name: "a.mp4", url: "storage://chat-attachments/u1/chat/a.mp4" },
+      { name: "b.mp4", url: "storage://chat-attachments/u1/chat/b.mp4" },
+    ];
+    render(<OkiPodlozhkaFlow video={videos[0]!} videos={videos} request="простой ролик" initialMode="simple" api={api} />);
+    await waitFor(() => expect(generateSourceCopy).toHaveBeenCalledTimes(2));
+    expect(base.generateHooks).not.toHaveBeenCalled();
+    expect((screen.getByTestId("oki-source-text") as HTMLTextAreaElement).value).toBe("Кофе остывает");
+    fireEvent.click(screen.getByTestId("oki-podlozhka-video-pick-1"));
+    await waitFor(() => expect((screen.getByTestId("oki-source-text") as HTMLTextAreaElement).value).toBe("Тишина у реки"));
+    const save = screen.getByTestId("oki-source-save-draft") as HTMLButtonElement;
+    await waitFor(() => expect(save.disabled).toBe(false));
+    fireEvent.click(save);
+    await waitFor(() => expect(saveDraft).toHaveBeenCalledWith(expect.objectContaining({ style: "simple", hookText: "Тишина у реки", caption: "Описание про реку" })));
+    expect(base.build).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("oki-source-length-long"));
+    fireEvent.click(screen.getByTestId("oki-source-create-video"));
+    await waitFor(() => expect(base.build).toHaveBeenCalled());
+    expect(base.build.mock.calls[0]![0].approvedScenario).toEqual({ hookText: "Река рядом.\n\nТишина.", caption: "Описание про реку" });
+    expect(base.generateCaption).not.toHaveBeenCalled();
   });
 });

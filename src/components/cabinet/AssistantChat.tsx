@@ -67,6 +67,7 @@ import { ChatHelpCard } from "./ChatHelpCard";
 import { ChatAttachMenu, type ChatAttachmentItem } from "./ChatAttachMenu";
 import {
   attachmentLine,
+  STORAGE_REF_PREFIX,
   resolveAttachmentUrl,
   splitChatAttachments,
   type ParsedChatAttachment,
@@ -154,6 +155,7 @@ import { useLang } from "@/lib/i18n";
 import type { CapabilityRoute } from "@/lib/capabilities";
 import { OkiPodlozhkaFlow, OkiRestoredPodlozhka, type PodlozhkaApi, type PodlozhkaFlowSnapshot, type PodlozhkaVideo } from "./OkiPodlozhkaFlow";
 import { OkiOverlayFunnelEntry, type OverlayFunnelSnapshot } from "./OkiOverlayFunnelEntry";
+import { OVERLAY_INBOX_REPLY_EN, OVERLAY_INBOX_REPLY_RU, sendToOverlayInbox } from "@/lib/overlay-funnel-inbox";
 import { hookTopic, podlozhkaChatTitle, type WorkshopDraftFocus } from "@/lib/podlozhka-project";
 import { generatePodlozhkaHooks } from "@/lib/oki-overlay-hooks.functions";
 import { adaptLibraryHooksFallback } from "@/lib/oki-overlay-hooks";
@@ -565,7 +567,7 @@ export function AssistantChat({
           at: Date.now(),
           user: card.title,
           scenarioTitle: card.title,
-          answer: { kind: "text", text: lang === "en" && card.id === "backing-video" ? (okiTier === "free" ? "You are on demo access: you can upload up to 5 backings for free and build reels right here. Upload a video from your device or pick one you already uploaded." : "Upload backing videos or pick ones you already uploaded - then choose the text type (Simple or Scenario) and we will build the reel right here.") : okiTier === "free" && card.demoIntroReply ? card.demoIntroReply : card.introReply },
+          answer: { kind: "text", text: lang === "en" && card.id === "backing-video" ? (okiTier === "free" ? "You are on demo access: you can upload up to 5 backings for free and build reels right here. Upload a video from your device or pick one you already uploaded." : "Upload videos or photos, or pick ones you already uploaded - then choose the text type (Simple or Scenario) and we will build the reel right here.") : okiTier === "free" && card.demoIntroReply ? card.demoIntroReply : card.introReply },
         },
       ]);
       return;
@@ -1581,6 +1583,23 @@ export function AssistantChat({
     sendLockRef.current = true;
     const videos = own.filter((a) => a.kind === "video");
     const uiLang: "ru" | "en" = lang === "en" ? "en" : "ru";
+    // Открыта воронка «Видео с подложкой»: прикреплённые фото и видео становятся её подложками.
+    const funnelMedia = own.filter((a) => (a.kind === "image" || a.kind === "video") && a.url?.startsWith(STORAGE_REF_PREFIX));
+    let funnelTurn: (typeof turns)[number] | undefined;
+    for (let i = turns.length - 1; i >= 0; i--) {
+      const t = turns[i]!;
+      const said = t.answer && t.answer.kind === "text" ? t.answer.text : "";
+      if (said === OVERLAY_INBOX_REPLY_RU || said === OVERLAY_INBOX_REPLY_EN) continue;
+      funnelTurn = t;
+      break;
+    }
+    if (!replaceTurnId && funnelTurn && funnelMedia.length > 0 && funnelMedia.length === own.length &&
+      !/анализ|разбер|не собирай|analy[sz]/i.test(typed) &&
+      sendToOverlayInbox(funnelTurn.id, funnelMedia.map((a) => ({ chatPath: a.url!.slice(STORAGE_REF_PREFIX.length), name: a.name })), typed)) {
+      setTurns((cur) => [...cur, { id, at, user: v, answer: { kind: "text", text: uiLang === "en" ? OVERLAY_INBOX_REPLY_EN : OVERLAY_INBOX_REPLY_RU } }]);
+      sendLockRef.current = false;
+      return;
+    }
     // Если приложено 2+ видео или пользователь просит анализ / «не собирай» - отправляем ВСЕ видео на ИИ-разбор в OKI,
     // а не открываем сразу карточку сборки с кнопкой «Собрать» на первом случайном ролике.
     if (videos.length > 0 && !shouldRouteVideosToOkiAnalysis(typed, videos.length)) {
@@ -1638,7 +1657,9 @@ export function AssistantChat({
           ? uiLang === "en"
             ? `Video is attached. Kept your headline: "${resumed.selectedHeadline}". Reply "Build" or add a short extra line.`
             : `Видео на месте. Сохранил твой заголовок: «${resumed.selectedHeadline}». Добавим короткий доп. текст или напиши «Сделай»?`
-          : formatHooksOfferReply(resumed.hookOptions, uiLang);
+          : !podlozhkaApi && video.url?.startsWith(STORAGE_REF_PREFIX)
+            ? uiLang === "en" ? "Video is attached. I'm looking at the frame and writing hooks for it." : "Видео на месте. Смотрю кадр и пишу хуки именно под него."
+            : formatHooksOfferReply(resumed.hookOptions, uiLang);
         setTurns((cur) => [...cur, { id, at, user: v, answer: { kind: "text", text: resumeReply } }]);
         sendLockRef.current = false;
         return;
@@ -1667,7 +1688,9 @@ export function AssistantChat({
         ? uiLang === "en"
           ? `Video is attached. Locked your headline: "${nextSession.selectedHeadline}". Want a short extra text below, or reply "Build"?`
           : `Видео на месте. Зафиксировал твой заголовок: «${nextSession.selectedHeadline}». Нужен короткий доп. текст ниже или сразу «Сделай»?`
-        : formatHooksOfferReply(nextSession.hookOptions, uiLang);
+        : !podlozhkaApi && video.url?.startsWith(STORAGE_REF_PREFIX)
+          ? uiLang === "en" ? "Video is attached. I'm looking at the frame and writing hooks for it." : "Видео на месте. Смотрю кадр и пишу хуки именно под него."
+          : formatHooksOfferReply(nextSession.hookOptions, uiLang);
       setTurns((cur) => [...cur, { id, at, user: v, answer: { kind: "text", text: introReply } }]);
       sendLockRef.current = false;
       return;
@@ -1688,7 +1711,20 @@ export function AssistantChat({
           const fb = step.feedback ?? typed;
           void (async () => {
             try {
-              const res = podlozhkaApi?.generateHooks
+              const srcUrl = active.video?.url ?? "";
+              const srcRef = srcUrl.startsWith(STORAGE_REF_PREFIX) ? srcUrl.slice(STORAGE_REF_PREFIX.length) : srcUrl.startsWith("overlay://") ? srcUrl : "";
+              const sourced = !podlozhkaApi && srcRef
+                ? await import("@/lib/overlay-source-copy.functions")
+                    .then(({ generateOverlaySourceCopy }) => generateOverlaySourceCopy({ data: { source: srcRef, request: `${req}. ${fb}`.slice(0, 1200), mode: "simple", lang: uiLang, exclude: prevHooks.slice(0, 12), hasTopic: true } }))
+                    .catch(() => null)
+                : null;
+              if (!podlozhkaApi && srcRef && !sourced?.ok) {
+                setTurns((cur) => cur.map((x) => (x.id === id ? { id, at, user: v, answer: { kind: "text", text: uiLang === "en" ? "Couldn't write new hooks for this clip. Try again." : "Не получилось написать новые хуки под этот кадр. Попробуй ещё раз." } } : x)));
+                return;
+              }
+              const res = sourced?.ok
+                ? { ok: true, hooks: sourced.copy.hooks }
+                : podlozhkaApi?.generateHooks
                 ? await podlozhkaApi.generateHooks({ request: req, feedback: fb, exclude: prevHooks, lang: uiLang })
                 : await generatePodlozhkaHooks({ data: { request: req, feedback: fb, exclude: prevHooks, lang: uiLang } });
               const fresh = res.ok && res.hooks?.length ? res.hooks : adaptLibraryHooksFallback(req, uiLang, fb, prevHooks);
@@ -3460,6 +3496,7 @@ export function AssistantChat({
                     )}
                     {overlayFunnelTurns[turn.id] || turnPodlozhkaState(turn.podlozhkaState)?.kind === "funnel" ? (
                       <OkiOverlayFunnelEntry
+                        inboxKey={turn.id}
                         initialState={turnPodlozhkaState(turn.podlozhkaState)?.kind === "funnel"
                           ? (turnPodlozhkaState(turn.podlozhkaState) as unknown as OverlayFunnelSnapshot)
                           : undefined}

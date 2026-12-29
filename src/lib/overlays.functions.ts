@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { DEMO_LIMIT_MESSAGE } from "./demo-limit";
+import { isOverlayPhotoMime, OVERLAY_PHOTO_MAX_BYTES } from "./overlay-upload-client";
 import {
   buildOverlayStoragePath,
   canUploadOverlay,
@@ -43,8 +44,12 @@ export const uploadOverlay = createServerFn({ method: "POST" })
     | { ok: false; error: string; limitReached?: boolean }
   > => {
     const userId = context.userId;
-    if (!isAllowedOverlayMime(data.mime)) {
-      return { ok: false, error: "Поддерживаются видео MP4, MOV или WebM." };
+    const photo = isOverlayPhotoMime(data.mime);
+    if (!photo && !isAllowedOverlayMime(data.mime)) {
+      return { ok: false, error: "Поддерживаются видео MP4, MOV, WebM и фото JPG, PNG, HEIC." };
+    }
+    if (photo && data.size > OVERLAY_PHOTO_MAX_BYTES) {
+      return { ok: false, error: "Фото слишком большое (максимум 30 МБ)." };
     }
     const db = await admin();
     const [tier, activeCount] = await Promise.all([
@@ -57,7 +62,7 @@ export const uploadOverlay = createServerFn({ method: "POST" })
     }
 
     const overlayId = crypto.randomUUID();
-    const filePath = buildOverlayStoragePath(userId, overlayId, data.fileName);
+    const filePath = photo ? `${userId}/${overlayId}-photo` : buildOverlayStoragePath(userId, overlayId, data.fileName);
     const { error: insertErr } = await db.from("user_overlays").insert({
       id: overlayId,
       user_id: userId,
@@ -109,7 +114,36 @@ export const confirmOverlayUpload = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!existing) return { ok: false, error: "Подложка не найдена." };
 
-    let previewPath: string | null = (existing as UserOverlayRow).preview_path;
+    let row = existing as UserOverlayRow;
+    if (isOverlayPhotoMime(row.content_type)) {
+      const { PHOTO_OVERLAY_SECONDS, photoToOverlayVideo } = await import("./overlay-photo.server");
+      const photoPath = row.file_path;
+      const videoPath = `${userId}/${row.id}.mp4`;
+      try {
+        const src = await db.storage.from(OVERLAYS_BUCKET).download(photoPath);
+        if (src.error || !src.data) throw new Error("photo missing");
+        const video = await photoToOverlayVideo(new Uint8Array(await src.data.arrayBuffer()), row.content_type);
+        const up = await db.storage.from(OVERLAYS_BUCKET).upload(videoPath, video, { contentType: "video/mp4", upsert: true });
+        if (up.error) throw new Error(up.error.message);
+        const { data: converted, error: convErr } = await db
+          .from("user_overlays")
+          .update({ file_path: videoPath, file_name: photoOverlayName(row.file_name), content_type: "video/mp4", file_size: video.byteLength, duration: PHOTO_OVERLAY_SECONDS })
+          .eq("id", row.id)
+          .eq("user_id", userId)
+          .select("*")
+          .single();
+        if (convErr || !converted) throw new Error(convErr?.message ?? "no row");
+        row = converted as UserOverlayRow;
+        await db.storage.from(OVERLAYS_BUCKET).remove([photoPath]).catch(() => undefined);
+      } catch (e) {
+        console.error("[overlays] photo conversion failed:", e instanceof Error ? e.message.slice(0, 200) : "error");
+        await db.from("user_overlays").update({ deleted_at: new Date().toISOString() }).eq("id", row.id).eq("user_id", userId);
+        await db.storage.from(OVERLAYS_BUCKET).remove([photoPath, videoPath]).catch(() => undefined);
+        return { ok: false, error: "Не получилось превратить фото в видео. Попробуй другое фото." };
+      }
+    }
+
+    let previewPath: string | null = row.preview_path;
     if (data.previewDataUrl && data.previewDataUrl.startsWith("data:image/")) {
       const base64 = data.previewDataUrl.split(",")[1];
       if (base64) {
@@ -121,7 +155,7 @@ export const confirmOverlayUpload = createServerFn({ method: "POST" })
     }
 
     const patch: Record<string, unknown> = {};
-    if (previewPath && previewPath !== (existing as UserOverlayRow).preview_path) {
+    if (previewPath && previewPath !== row.preview_path) {
       patch["preview_path"] = previewPath;
     }
     if (typeof data.duration === "number" && Number.isFinite(data.duration) && data.duration > 0) {
@@ -147,7 +181,7 @@ export const confirmOverlayUpload = createServerFn({ method: "POST" })
       }
     }
     if (Object.keys(patch).length === 0) {
-      return { ok: true, overlay: await signOverlayItem(db, existing as UserOverlayRow) };
+      return { ok: true, overlay: await signOverlayItem(db, row) };
     }
     const { data: updated, error } = await db
       .from("user_overlays")
@@ -202,23 +236,34 @@ export const finalizeBulkOverlayUpload = createServerFn({ method: "POST" })
     return { ok: true, synced, queued, scheduled };
   });
 
-export const listOverlays = createServerFn({ method: "GET" })
+export const listOverlays = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<{ ok: true; items: UserOverlayItem[] }> => {
     const userId = context.userId;
     const db = await admin();
-    const { data } = await db
-      .from("user_overlays")
-      .select("*")
-      .eq("user_id", userId)
-      .is("deleted_at", null)
-      .order("created_at", { ascending: false })
-      .limit(200);
-    let rows = (data ?? []) as UserOverlayRow[];
+    const { importChatBackingsToOverlays } = await import("./overlay-chat-sync.server");
+    await importChatBackingsToOverlays(db, userId).catch(() => 0);
+    const query = () =>
+      db
+        .from("user_overlays")
+        .select("*")
+        .eq("user_id", userId)
+        .is("deleted_at", null)
+        .order("created_at", { ascending: false })
+        .limit(200);
+    let res = await query();
+    if (res.error) res = await query();
+    // Ошибку базы не выдаём за пустую галерею.
+    if (res.error) throw new Error("overlays_unavailable");
+    let rows = ((res.data ?? []) as UserOverlayRow[]).filter((r) => !isOverlayPhotoMime(r.content_type));
     // Старые подложки без длительности: определяем её на сервере через ffprobe и сохраняем.
     if (rows.some((r) => r.duration === null || r.duration === undefined)) {
       const { backfillOverlayDurations } = await import("./overlay-poster.server");
-      rows = await backfillOverlayDurations(db, rows).catch(() => rows);
+      const before = rows;
+      rows = await Promise.race([
+        backfillOverlayDurations(db, before).catch(() => before),
+        new Promise<UserOverlayRow[]>((resolve) => setTimeout(() => resolve(before), 4000)),
+      ]);
     }
     const items = await Promise.all(rows.map((r) => signOverlayItem(db, r)));
     return { ok: true, items };
@@ -510,5 +555,60 @@ export const importGeneratedVideoAsOverlay = createServerFn({ method: "POST" })
       return { ok: false, error: "Не удалось сохранить данные подложки." };
     }
 
+    return { ok: true, overlay: await signOverlayItem(db, inserted as UserOverlayRow) };
+  });
+
+function photoOverlayName(name: string): string {
+  return `${(name.replace(/\.[^.]+$/, "") || "photo").slice(0, 190)}.mp4`;
+}
+
+const importChatSchema = z.object({ chatPath: z.string().min(3).max(400), name: z.string().min(1).max(200) });
+
+/** Фото или видео, прикреплённое в чате OKI, становится подложкой. */
+export const importChatAttachmentAsOverlay = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => importChatSchema.parse(d))
+  .handler(async ({ data, context }): Promise<{ ok: true; overlay: UserOverlayItem } | { ok: false; error: string; limitReached?: boolean }> => {
+    const userId = context.userId;
+    if (!data.chatPath.startsWith(`${userId}/`) || data.chatPath.includes("..")) return { ok: false, error: "Не удалось подтвердить владельца файла." };
+    const db = await admin();
+    const [tier, activeCount] = await Promise.all([resolveUserOverlayTier(db, userId), countActiveUserOverlays(db, userId)]);
+    const allowed = canUploadOverlay({ tier, activeUploadsCount: activeCount });
+    if (!allowed.ok) return { ok: false, error: allowed.error, limitReached: true };
+    const { CHAT_ATTACH_BUCKET } = await import("./chat-attachment-parse");
+    const { resolveOverlayMime } = await import("./overlay-upload-client");
+    const file = await db.storage.from(CHAT_ATTACH_BUCKET).download(data.chatPath);
+    if (file.error || !file.data) return { ok: false, error: "Не получилось взять файл. Загрузи его ещё раз." };
+    const mime = resolveOverlayMime({ name: data.name, type: file.data.type });
+    let bytes = new Uint8Array(await file.data.arrayBuffer());
+    let contentType = mime;
+    let duration: number | null = null;
+    if (isOverlayPhotoMime(mime)) {
+      if (bytes.byteLength > OVERLAY_PHOTO_MAX_BYTES) return { ok: false, error: "Фото слишком большое (максимум 30 МБ)." };
+      const { PHOTO_OVERLAY_SECONDS, photoToOverlayVideo } = await import("./overlay-photo.server");
+      try {
+        bytes = (await photoToOverlayVideo(bytes, mime)) as typeof bytes;
+      } catch {
+        return { ok: false, error: "Не получилось превратить фото в видео. Попробуй другое фото." };
+      }
+      contentType = "video/mp4";
+      duration = PHOTO_OVERLAY_SECONDS;
+    } else if (!isAllowedOverlayMime(mime) || bytes.byteLength > OVERLAY_MAX_FILE_BYTES) {
+      return { ok: false, error: "Поддерживаются видео MP4, MOV, WebM и фото JPG, PNG, HEIC." };
+    }
+    const overlayId = crypto.randomUUID();
+    const filePath = buildOverlayStoragePath(userId, overlayId, duration ? "photo.mp4" : data.name);
+    const up = await db.storage.from(OVERLAYS_BUCKET).upload(filePath, bytes, { contentType, upsert: false });
+    if (up.error) return { ok: false, error: "Не получилось сохранить подложку. Попробуй ещё раз." };
+    const { data: inserted, error } = await db
+      .from("user_overlays")
+      .insert({ id: overlayId, user_id: userId, file_path: filePath, file_name: duration ? photoOverlayName(data.name) : data.name, file_size: bytes.byteLength, content_type: contentType, duration })
+      .select("*")
+      .single();
+    if (error || !inserted) {
+      await db.storage.from(OVERLAYS_BUCKET).remove([filePath]).catch(() => undefined);
+      if (isDemoLimitDbError(error?.message)) return { ok: false, error: DEMO_LIMIT_MESSAGE, limitReached: true };
+      return { ok: false, error: "Не удалось сохранить данные подложки." };
+    }
     return { ok: true, overlay: await signOverlayItem(db, inserted as UserOverlayRow) };
   });
