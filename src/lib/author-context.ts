@@ -82,9 +82,11 @@ function portraitFacts(raw: string, source: "analysis" | "memory"): AuthorFacts 
   const facts: AuthorFacts = {};
   const numbered = /^\s*[*#]*\s*\d{1,2}[.)]\s+/mu.test(raw);
   let field: Field | undefined = numbered ? undefined : "topic";
-  for (const rawLine of raw.slice(0, 10000).split(/\r?\n/)) {
+  const lines = raw.slice(0, 10000).split(/\r?\n/);
+  const hashed = source === "analysis" && lines.filter((l) => /^\s*#+\s*\d{1,2}[.)]\s/u.test(l)).length >= 2;
+  for (const rawLine of lines) {
     const line = rawLine.replace(/[*#]/gu, "").trim();
-    const section = /^(\d{1,2})[.)]\s+(.+)$/u.exec(line);
+    const section = hashed && !/^\s*#/u.test(rawLine) ? null : /^(\d{1,2})[.)]\s+(.+)$/u.exec(line);
     if (section) {
       field = blocks[Number(section[1])];
       const inline = section[2]?.split(/:\s+(.+)/u)[1];

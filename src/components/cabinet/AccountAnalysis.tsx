@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ExternalLink, KeyRound, Pencil, Plug, RefreshCw, ScanSearch } from "lucide-react";
+import { Download, ExternalLink, KeyRound, Pencil, Plug, RefreshCw, ScanSearch } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -14,8 +14,12 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
+  ANALYSIS_REELS_FOR_MODEL,
+  ANALYSIS_SECTIONS,
   BIO_MAX,
   BRAND_PROFILE_MAX,
+  missingAnalysisSections,
+  reelCountNote,
   accountInitials,
   audienceVisible,
   chartSeries,
@@ -31,6 +35,16 @@ import {
 } from "@/lib/account-analysis";
 import type { AccountAnalysisView, ConnectResult, StartResult } from "@/lib/account-analysis.server";
 import { AnalysisPaywallCard } from "./AnalysisPaywall";
+import { AccountPackaging } from "./AccountPackaging";
+import {
+  ANOMALY_EXPLANATION,
+  PACKAGING_GOAL_MAX,
+  buildAnalysisExport,
+  describeAnomaly,
+  packagingBaseline,
+  packagingRunning,
+  reelAnomalies,
+} from "@/lib/account-packaging";
 import { analysisSectionTitle, isAnalysisPassed, readAnalysisPassed, writeAnalysisPassed } from "@/lib/analysis-passed";
 
 type SaveResult = { ok: true } | { ok: false; error: string };
@@ -39,7 +53,9 @@ type LoadOpts = { username?: string | null; connectedAccountId?: string | null }
 export type AccountAnalysisProps = {
   load: (opts: LoadOpts) => Promise<AccountAnalysisView>;
   connect: (username: string) => Promise<ConnectResult>;
-  start: (bio: string | null, accountId?: string | null) => Promise<StartResult>;
+  start: (bio: string | null, accountId?: string | null, goal?: string | null) => Promise<StartResult>;
+  /** Собрать или обновить упаковку по готовому разбору. */
+  pack?: ((accountId: string, goal: string) => Promise<{ ok: true } | { ok: false; error: string }>) | undefined;
   /** «Отключить» профиль: тот же серверный механизм, что в «Соцсетях». */
   disconnect?: ((accountId: string) => Promise<{ ok: boolean }>) | undefined;
   save: (accountId: string, text: string) => Promise<SaveResult>;
@@ -243,7 +259,7 @@ function readReturn(): { accountId: string | null; nick: string | null } | null 
 }
 
 /** Раздел «База знаний о тебе» / «Разбор аккаунта» - монохромный аналитический дашборд в стиле xReels. */
-export function AccountAnalysis({ load, connect, start, save, disconnect, onOpenKeys, onSubscribe }: AccountAnalysisProps) {
+export function AccountAnalysis({ load, connect, start, save, pack, disconnect, onOpenKeys, onSubscribe }: AccountAnalysisProps) {
   /** Профиль, выбранный в переключателе. null - выбор сервера (как раньше). */
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selectedRef = useRef<string | null>(null);
@@ -257,6 +273,7 @@ export function AccountAnalysis({ load, connect, start, save, disconnect, onOpen
   const [saving, setSaving] = useState(false);
   const [nick, setNick] = useState("");
   const [bio, setBio] = useState("");
+  const [goal, setGoal] = useState("");
   // Пока сервер не ответил, берём прошлый результат: иначе уже пройденный раздел сначала рисует «Разобрать аккаунт».
   const [knownPassed, setKnownPassed] = useState(readAnalysisPassed);
   const ret = useRef<ReturnType<typeof readReturn> | undefined>(undefined);
@@ -279,6 +296,13 @@ export function AccountAnalysis({ load, connect, start, save, disconnect, onOpen
     const id = window.setInterval(refresh, 2000);
     return () => window.clearInterval(id);
   }, [inProgress, refresh]);
+
+  const packRunning = !inProgress && packagingRunning(data?.analysis?.stats.packaging);
+  useEffect(() => {
+    if (!packRunning) return;
+    const id = window.setInterval(refresh, 5000);
+    return () => window.clearInterval(id);
+  }, [packRunning, refresh]);
 
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
@@ -328,7 +352,10 @@ export function AccountAnalysis({ load, connect, start, save, disconnect, onOpen
     setBusy(true);
     setNote(null);
     try {
-      const r = await start(bio.trim() ? bio.trim() : null, data?.account?.id ?? selectedRef.current);
+      const accountId = data?.account?.id ?? selectedRef.current;
+      const r = goal.trim()
+        ? await start(bio.trim() ? bio.trim() : null, accountId, goal.trim())
+        : await start(bio.trim() ? bio.trim() : null, accountId);
       if (!r.ok) setNote(START_ERROR[r.error] ?? START_ERROR["load"]!);
       refresh();
     } catch {
@@ -363,6 +390,7 @@ export function AccountAnalysis({ load, connect, start, save, disconnect, onOpen
     setEditing(false);
     setNote(null);
     setBio("");
+    setGoal("");
     setView(null);
     refresh();
   };
@@ -413,6 +441,38 @@ export function AccountAnalysis({ load, connect, start, save, disconnect, onOpen
   const showBioField = data?.bio.source === "none" || data?.bio.source === "own";
   const followersCount = typeof stats.followers === "number" ? stats.followers : typeof data?.account?.followers === "number" ? data.account.followers : null;
   const reelsCount = data?.reels.length || (typeof stats.reels === "number" ? stats.reels : 0);
+  const countNote = brandProfile && !inProgress
+    ? reelCountNote(reelsCount, stats.analyzedReels ?? Math.min(stats.reels ?? reelsCount, ANALYSIS_REELS_FOR_MODEL))
+    : null;
+  const anomalies = useMemo(() => (data?.reels ?? []).flatMap(reelAnomalies), [data?.reels]);
+  const missingSections = sections.length > 0 ? missingAnalysisSections(brandProfile) : [];
+  const exportReport = () => {
+    if (!data?.account) return;
+    const text = buildAnalysisExport({
+      username: data.account.username,
+      analyzedAt: data.analysis?.analyzedAt ?? null,
+      brandProfile,
+      countNote,
+      anomalies,
+      baseline: packagingBaseline(data.reels),
+      packaging: stats.packaging?.report ?? null,
+    });
+    const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "xreels-razbor-" + (normalizeNick(data.account.username) ?? "account") + ".txt";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const buildPack = pack && data?.account
+    ? async (next: string) => {
+        const r = await pack(data.account!.id, next);
+        refresh();
+        return r;
+      }
+    : undefined;
 
   return (
     <div className="w-full min-w-0 max-w-[1040px] overflow-x-hidden" data-testid="account-analysis">
@@ -571,7 +631,7 @@ export function AccountAnalysis({ load, connect, start, save, disconnect, onOpen
                   <p className="mt-0.5 text-[13px] text-muted-foreground">
                     {[
                       followersCount !== null ? fmt(followersCount) + " подписчиков" : null,
-                      reelsCount > 0 ? fmt(reelsCount) + " рилс в разборе" : null,
+                      reelsCount > 0 ? fmt(reelsCount) + (countNote ? " рилс со статистикой" : " рилс в разборе") : null,
                     ]
                       .filter(Boolean)
                       .join(" · ") || "Подключённый аккаунт Instagram"}
@@ -618,6 +678,22 @@ export function AccountAnalysis({ load, connect, start, save, disconnect, onOpen
                     />
                   </>
                 )}
+                {pack && (
+                  <div className="mt-3">
+                    <label htmlFor="analysis-goal" className="text-[13px] font-medium text-muted-foreground">
+                      Цель этого аккаунта (по желанию)
+                    </label>
+                    <input
+                      id="analysis-goal"
+                      value={goal}
+                      placeholder={stats.packaging?.goal || "Например: продвигать мой продукт и получать заявки в директ"}
+                      onChange={(e) => setGoal(e.target.value.slice(0, PACKAGING_GOAL_MAX))}
+                      maxLength={PACKAGING_GOAL_MAX}
+                      className="mt-1.5 w-full min-w-0 rounded-2xl border border-border bg-background p-3 text-[15px] outline-none focus:border-foreground"
+                      data-testid="analysis-goal"
+                    />
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -636,16 +712,59 @@ export function AccountAnalysis({ load, connect, start, save, disconnect, onOpen
             </div>
           )}
 
+          {countNote && (
+            <p className="mt-3 text-[13px] text-muted-foreground" data-testid="analysis-count-note">{countNote}</p>
+          )}
+
+          {anomalies.length > 0 && brandProfile && !inProgress && (
+            <details className={cn(CARD_CLS, "mt-4 p-4")} data-testid="analysis-anomalies">
+              <summary className="cursor-pointer text-[14px] font-medium text-foreground">
+                Проверка метрик: ненадёжных значений - {anomalies.length}
+              </summary>
+              <p className="mt-2 text-[13px] text-muted-foreground">{ANOMALY_EXPLANATION}</p>
+              <ul className="mt-2 space-y-1 text-[13px] text-foreground/90">
+                {anomalies.slice(0, 10).map((a) => (
+                  <li key={a.mediaId + a.metric} className="break-words">
+                    {describeAnomaly(a)}
+                    {a.permalink && (
+                      <>
+                        {" "}
+                        <a href={a.permalink} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">открыть ролик</a>
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+
           {/* Бренд-профиль - структурированная сетка блоков */}
           <section className="mt-6">
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
               <h2 className="text-[19px] font-semibold tracking-tight">Бренд-профиль</h2>
               {brandProfile && !editing && (
-                <Button variant="outline" size="sm" className="rounded-full" onClick={openEditor}>
-                  Изменить
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" size="sm" className="rounded-full" onClick={exportReport} data-testid="analysis-export">
+                    <Download className="size-4" aria-hidden="true" />
+                    Скачать отчёт
+                  </Button>
+                  <Button variant="outline" size="sm" className="rounded-full" onClick={openEditor}>
+                    Изменить
+                  </Button>
+                </div>
               )}
             </div>
+
+            {brandProfile && !partialText && !editing && sections.length > 0 && (
+              <p className="mt-2 text-[13px] text-muted-foreground" data-testid="analysis-facts-legend">
+                Факт - то, что прямо видно в статистике и подписях. Гипотеза - предположение или совет, который стоит проверить.
+              </p>
+            )}
+            {brandProfile && !partialText && !editing && !inProgress && missingSections.length > 0 && missingSections.length <= 4 && (
+              <p className="mt-2 text-[13px] text-muted-foreground" data-testid="analysis-missing-sections">
+                В отчёте нет блоков: {missingSections.map((i) => i + ". " + ANALYSIS_SECTIONS[i - 1]).join("; ")}. Их можно дописать через «Изменить» или собрать при следующем разборе.
+              </p>
+            )}
 
             {partialText && !editing && (
               <div className={cn(CARD_CLS, "mt-3 p-5")} data-testid="analysis-partial">
@@ -712,6 +831,10 @@ export function AccountAnalysis({ load, connect, start, save, disconnect, onOpen
               </div>
             )}
           </section>
+
+          {status === "completed" && brandProfile && (pack || stats.packaging) && data.account && (
+            <AccountPackaging key={data.account.id} state={stats.packaging} onBuild={buildPack} />
+          )}
 
           {/* Топ рилсов по просмотрам (мини-бары) */}
           {topReels.length >= 2 && maxTopViews > 0 && (

@@ -13,6 +13,12 @@ import {
   clampProfile,
   BRAND_PROFILE_MAX,
   ANALYSIS_REELS_STORED,
+  ANALYSIS_REELS_FOR_MODEL,
+  ANALYSIS_SECTIONS,
+  memoryBelongsElsewhere,
+  mergeAnalysisSections,
+  missingAnalysisSections,
+  withLiveHandle,
   BIO_MAX,
   accountKeyOf,
   analysisGate,
@@ -33,6 +39,14 @@ import {
   type Audience,
   type FollowerPoint,
 } from "./account-analysis";
+import {
+  PACKAGING_COOLDOWN_MS,
+  PACKAGING_GOAL_MAX,
+  packagingBaseline,
+  packagingRunning,
+  type PackagingState,
+} from "./account-packaging";
+import type { PackagingCall } from "./account-packaging.server";
 
 export type AnalysisAccess = "ok" | "subscription" | "not_configured";
 export type AnalysisAccount = { id: string; username: string | null; followers?: number | null };
@@ -46,6 +60,10 @@ export type AnalysisStats = {
   audience?: Audience | null; growth?: FollowerPoint[] | null; modelFallback?: boolean | null;
   /** Диагностика последнего запуска: длительность шагов, причина ошибки (без секретов), черновик текста. */
   run?: AnalysisRunInfo | null;
+  /** Сколько последних роликов вошло в текстовый разбор. */
+  analyzedReels?: number | null;
+  missingSections?: number[] | null;
+  packaging?: PackagingState | null;
 };
 
 export type AnalysisStep = "fetch_reels" | "audience" | "followers" | "save_reels" | "llm" | "save";
@@ -116,6 +134,10 @@ export type AnalysisDeps = {
   fetchData: (key: string, account: AnalysisAccount) => Promise<FetchedData>;
   bioSources: (userId: string) => Promise<{ memory: string | null; onboarding: string | null }>;
   callModel: ModelCall;
+  /** Упаковка аккаунта и дозаполнение пропущенных разделов. Без неё разбор идёт одним вызовом. */
+  packaging?: PackagingCall;
+  /** Пауза перед повтором запроса к сервису статистики. */
+  retryDelayMs?: number;
   /** Дожидаемся фоновой задачи даже при уходе из чата, если окружение поддерживает waitUntil. */
   keepRunning?: (job: Promise<AnalysisStatus>) => void;
   now: () => Date;
@@ -274,6 +296,8 @@ export async function realDeps(): Promise<AnalysisDeps> {
       return { memory: m, onboarding: o };
     },
     callModel: realCallModel,
+    packaging: (await import("./account-packaging.server")).realPackagingCall,
+    retryDelayMs: 800,
     keepRunning: (job) => { void keepAlive(job); },
     now: () => new Date(),
   };
@@ -366,16 +390,18 @@ async function resolveAccount(
   opts: { username?: string | null | undefined; connectedAccountId?: string | null | undefined },
 ): Promise<{ account: AnalysisAccount | null; mismatch: { connected: string; wanted: string } | null }> {
   const wanted = normalizeNick(opts.username);
+  const cabAccounts = await connectedInstagramAccounts(deps.admin, userId);
   if (opts.connectedAccountId) {
     const acc = ws.accounts.find((a) => a.id === opts.connectedAccountId);
-    if (acc) {
+    // Явное подключение с ником разрешено; выбор из переключателя - только среди подключённых.
+    const allowed = Boolean(wanted) || !cabAccounts.length || cabAccounts.some((c) => c.id === opts.connectedAccountId);
+    if (acc && allowed) {
       const got = normalizeNick(acc.username);
       if (wanted && got && wanted !== got) return { account: null, mismatch: { connected: got, wanted } };
       await markConnected(deps.admin, userId, acc);
       return { account: acc, mismatch: null };
     }
   }
-  const cabAccounts = await connectedInstagramAccounts(deps.admin, userId);
   if (row) {
     const acc = ws.accounts.find((a) => a.id === accountIdOf(row.account_key));
     // Прошлый разбор берём, только если этот аккаунт ещё подключён в кабинете (отключённый не возвращаем).
@@ -384,7 +410,8 @@ async function resolveAccount(
   }
   if (wanted) {
     const acc = ws.accounts.find((a) => normalizeNick(a.username) === wanted);
-    if (acc) {
+    const allowed = !cabAccounts.length || (acc && cabAccounts.some((c) => c.id === acc.id));
+    if (acc && allowed) {
       await markConnected(deps.admin, userId, acc);
       return { account: acc, mismatch: null };
     }
@@ -410,9 +437,28 @@ async function resolveAccount(
   return { account: null, mismatch: null };
 }
 
-function bioOf(row: Row | null, src: { memory: string | null; onboarding: string | null }): { source: BioSource; text: string } {
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** Разовый сбой сервиса статистики: повторяем запрос. */
+async function workspaceWithRetry(deps: AnalysisDeps, key: string, userId: string): Promise<Workspace> {
+  const delay = deps.retryDelayMs ?? 0;
+  let last: unknown;
+  for (let i = 0; i < 3; i++) {
+    try {
+      return await deps.workspace(key, userId);
+    } catch (e) {
+      last = e;
+      const code = e && typeof e === "object" && "code" in e ? String((e as { code: unknown }).code) : "";
+      if (code === "limit") break;
+      if (i < 2) await sleep(delay * (i + 1));
+    }
+  }
+  throw last;
+}
+
+function bioOf(row: Row | null, src: { memory: string | null; onboarding: string | null }, username?: string | null): { source: BioSource; text: string } {
   if (row?.bio?.trim()) return { source: "own", text: row.bio.trim() };
-  if (src.memory) return { source: "memory", text: src.memory.slice(0, BIO_MAX) };
+  if (src.memory && !(username !== undefined && memoryBelongsElsewhere(src.memory, username))) return { source: "memory", text: src.memory.slice(0, BIO_MAX) };
   if (src.onboarding) return { source: "onboarding", text: src.onboarding.slice(0, BIO_MAX) };
   return { source: "none", text: "" };
 }
@@ -435,6 +481,11 @@ function analysisViewOf(row: Row | null, now: Date, isAdmin = false): Extract<Ac
   };
 }
 
+function liveView(view: ReturnType<typeof analysisViewOf>, username: string | null): ReturnType<typeof analysisViewOf> {
+  if (!view || !view.brandProfile) return view;
+  return { ...view, brandProfile: withLiveHandle(view.brandProfile, username) };
+}
+
 /** Экран: доступ, ключ, аккаунт, разбор и рилсы. Без подписки - только замок (ни ключа, ни сервиса не трогаем). */
 export async function loadAnalysisView(
   db: SupabaseClient,
@@ -452,14 +503,20 @@ export async function loadAnalysisView(
     if (missing) return { ok: true, access, keyState: "ok", account: null, ...base, connectedAccounts: [], persistable: false };
     let ws: Workspace;
     try {
-      ws = await deps.workspace(key, userId);
+      ws = await workspaceWithRetry(deps, key, userId);
     } catch {
-      return { ok: true, access, keyState: "unavailable", account: null, ...base, connectedAccounts: [] };
+      // Сервис молчит: показываем сохранённый разбор аккаунтов, подключённых в кабинете.
+      const cab = await connectedInstagramAccounts(deps.admin, userId);
+      if (!cab.length) return { ok: true, access, keyState: "unavailable", account: null, ...base, connectedAccounts: [] };
+      ws = { profileId: "", accounts: cab.map((c) => ({ id: c.id, username: c.username || null, followers: null })) };
     }
     const { account, mismatch } = await resolveAccount(deps, userId, ws, row, opts);
     const connectedAccounts = (await connectedInstagramAccounts(deps.admin, userId)).filter(
       (c) => ws.accounts.some((a) => a.id === c.id) || c.id === account?.id,
-    );
+    ).map((c) => {
+      const live = ws.accounts.find((a) => a.id === c.id)?.username?.replace(/^@/, "");
+      return live ? { ...c, username: live } : c;
+    });
     if (account && !connectedAccounts.some((c) => c.id === account.id)) {
       connectedAccounts.push({ id: account.id, username: (account.username ?? "").replace(/^@/, ""), primary: connectedAccounts.length === 0 });
     }
@@ -481,8 +538,8 @@ export async function loadAnalysisView(
       mismatch,
       connectedAccounts,
       persistable: true,
-      bio: bioOf(cur, src),
-      analysis: analysisViewOf(cur, deps.now(), isAdmin),
+      bio: bioOf(cur, src, account.username),
+      analysis: liveView(analysisViewOf(cur, deps.now(), isAdmin), account.username),
       reels: ((r.data ?? []) as ReelRow[]).map(toReel),
     };
   } catch (e) {
@@ -553,7 +610,7 @@ function viewStats(stats: AnalysisStats, status: string): AnalysisStats {
 }
 
 /** Сам разбор: данные → база → модель (потоком, черновик пишется раз в ~2 с) → бренд-профиль. Ошибка - status failed с причиной. */
-export async function runAnalysisJob(userId: string, account: AnalysisAccount, zkey: string, deps: AnalysisDeps, bio: string | null = null): Promise<AnalysisStatus> {
+export async function runAnalysisJob(userId: string, account: AnalysisAccount, zkey: string, deps: AnalysisDeps, bio: string | null = null, goal = ""): Promise<AnalysisStatus> {
   const key = accountKeyOf("instagram", account.id);
   const admin = deps.admin;
   const t0 = Date.now();
@@ -572,19 +629,31 @@ export async function runAnalysisJob(userId: string, account: AnalysisAccount, z
     await partialChain.catch(() => undefined);
     const info = runInfo(false, { kind, step, message, at: deps.now().toISOString() });
     logRun(info, model);
-    await setRow(admin, userId, key, { status: "failed", error: code, ...(model ? { model } : {}), stats: { run: info } });
+    await setRow(admin, userId, key, { status: "failed", error: code, ...(model ? { model } : {}), stats: { run: info, ...(goal ? { packaging: { status: "failed", startedAt: new Date(t0).toISOString(), goal, report: null } } : {}) } });
     return "failed" as const;
   };
   try {
     await setRow(admin, userId, key, { status: "running", stats: { run: { startedAt: new Date(t0).toISOString(), steps: {}, partial: null, fail: null } } });
     step = "fetch_reels";
     let got: FetchedData;
-    try {
-      got = await deps.fetchData(zkey, account);
-    } catch (e) {
-      const tm = (e as { timings?: FetchTimings } | null)?.timings;
-      if (tm) Object.assign(steps, tm);
-      throw e;
+    const delay = (deps.retryDelayMs ?? 0) * 2;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        got = await deps.fetchData(zkey, account);
+        if (got.state === "unavailable" && attempt < 2) {
+          await sleep(delay * (attempt + 1));
+          continue;
+        }
+        break;
+      } catch (e) {
+        if (attempt < 2) {
+          await sleep(delay * (attempt + 1));
+          continue;
+        }
+        const tm = (e as { timings?: FetchTimings } | null)?.timings;
+        if (tm) Object.assign(steps, tm);
+        throw e;
+      }
     }
     if (got.timings) Object.assign(steps, { reelsMs: got.timings.reelsMs, audienceMs: got.timings.audienceMs, followersMs: got.timings.followersMs });
     if (got.state !== "ok") return await failRun("provider", "reels_" + got.state, "provider state " + got.state);
@@ -620,9 +689,18 @@ export async function runAnalysisJob(userId: string, account: AnalysisAccount, z
         setRow(admin, userId, key, { stats: { run: { startedAt: new Date(t0).toISOString(), steps: { ...steps }, partial: draft, fail: null } } }),
       ).catch(() => undefined);
     };
+    const packStart = deps.now().toISOString();
+    const packJob = deps.packaging
+      ? import("./account-packaging.server")
+          .then((m) => m.generatePackaging(deps.packaging!, { userId, input, goal, baseline: packagingBaseline(got.reels) }))
+          .then(
+            (report): PackagingState => ({ status: "ready", startedAt: packStart, finishedAt: deps.now().toISOString(), goal, report }),
+            (): PackagingState => ({ status: "failed", startedAt: packStart, finishedAt: deps.now().toISOString(), goal, report: null }),
+          )
+      : null;
     let res: { text: string; model: string };
     try {
-      res = await deps.callModel({ userId, instructions: analysisInstructions(), input, onPartial });
+      res = await deps.callModel({ userId, instructions: analysisInstructions(), input: goal ? "Цель аккаунта: " + goal + "\n" + input : input, onPartial });
     } finally {
       steps.llm = Date.now() - tLlm;
     }
@@ -638,8 +716,30 @@ export async function runAnalysisJob(userId: string, account: AnalysisAccount, z
       partial = res.text;
       return await failRun("parse", "empty_answer", "answer too short: " + fin.text.trim().length + " chars", res.model);
     }
+    if (deps.packaging) {
+      const missing = missingAnalysisSections(fin.text);
+      if (missing.length && missing.length < ANALYSIS_SECTIONS.length) {
+        try {
+          const heads = missing.map((i) => "## " + i + ". " + ANALYSIS_SECTIONS[i - 1]).join("\n");
+          const more = await deps.callModel({
+            userId,
+            instructions: analysisInstructions() + "\n\nСейчас напиши ТОЛЬКО эти разделы, каждый до 600 символов:\n" + heads,
+            input,
+          });
+          const extra = finalizeBrandProfile(more.text, allowed).text;
+          fin = { ...fin, text: clampProfile(mergeAnalysisSections(fin.text, extra), BRAND_PROFILE_MAX) };
+        } catch (e) {
+          console.error("[account-analysis] fill sections failed", e instanceof Error ? e.name : "error");
+        }
+      }
+    }
+    // Бренд-профиль показываем сразу, упаковка дописывается следом.
+    const packaging: PackagingState | null = packJob ? { status: "running", startedAt: packStart, goal, report: null } : null;
     const stats: AnalysisStats = {
       ...summarizeReels(got.reels, got.followers),
+      analyzedReels: Math.min(got.reels.length, ANALYSIS_REELS_FOR_MODEL),
+      ...(deps.packaging ? { missingSections: missingAnalysisSections(fin.text) } : {}),
+      ...(packaging ? { packaging } : {}),
       citedUrls: fin.cited, removedUrls: fin.removed,
       audience: got.audience, growth: got.growth.length ? got.growth : null,
       modelFallback: res.model !== ANALYSIS_MODEL,
@@ -650,13 +750,15 @@ export async function runAnalysisJob(userId: string, account: AnalysisAccount, z
     steps.save = Date.now() - tSave;
     info.steps = { ...steps };
     await setRow(admin, userId, key, {
-      status: "completed", error: null, model: res.model, brand_profile: fin.text, analyzed_at: deps.now().toISOString(), stats: { ...stats, run: info },
+      status: "completed", error: null, model: res.model, brand_profile: fin.text,
+      ...(account.username ? { username: account.username } : {}), analyzed_at: deps.now().toISOString(), stats: { ...stats, run: info },
     });
     await import("./author-unpack.server")
       .then((m) => m.seedMemoryPortraitIfEmpty(userId, fin.text))
       .catch(() => false);
     steps.save = Date.now() - tSave;
     logRun(info, res.model);
+    if (packJob) await storePackaging(admin, userId, key, packStart, await packJob);
     return "completed";
   } catch (e) {
     const c = classifyAnalysisError(e, step);
@@ -696,7 +798,7 @@ function recentBillingFailure(row: Row | null, now: Date): boolean {
 export async function startAnalysis(
   userId: string,
   deps: AnalysisDeps,
-  opts: { bio?: string | null | undefined; wait?: boolean | undefined; accountId?: string | null | undefined } = {},
+  opts: { bio?: string | null | undefined; wait?: boolean | undefined; accountId?: string | null | undefined; goal?: string | null | undefined } = {},
 ): Promise<StartResult> {
   const access = await deps.access(userId);
   if (access !== "ok") return { ok: false, error: access };
@@ -707,7 +809,7 @@ export async function startAnalysis(
   let row = latest.row;
   let ws: Workspace;
   try {
-    ws = await deps.workspace(zkey, userId);
+    ws = await workspaceWithRetry(deps, zkey, userId);
   } catch {
     return { ok: false, error: "load" };
   }
@@ -735,7 +837,7 @@ async function queueAnalysis(
   account: AnalysisAccount,
   zkey: string,
   row: Row | null,
-  opts: { bio?: string | null | undefined; wait?: boolean | undefined } = {},
+  opts: { bio?: string | null | undefined; wait?: boolean | undefined; goal?: string | null | undefined } = {},
 ): Promise<StartResult> {
   const akey = accountKeyOf("instagram", account.id);
   if (recentBillingFailure(row, deps.now())) return { ok: false, error: "billing_unavailable" };
@@ -753,7 +855,11 @@ async function queueAnalysis(
   // Загружать память и ждать модель в запросе не нужно: статус уже queued.
   const job = deps.bioSources(userId)
     .catch(() => ({ memory: null, onboarding: null }))
-    .then((src) => runAnalysisJob(userId, account, zkey, deps, bioOf(row ? { ...row, bio: ownBio || row.bio } : null, src).text || ownBio || null))
+    .then((src) => runAnalysisJob(
+      userId, account, zkey, deps,
+      bioOf(row ? { ...row, bio: ownBio || row.bio } : null, src, account.username).text || ownBio || null,
+      (opts.goal ?? row?.stats?.packaging?.goal ?? "").trim().slice(0, PACKAGING_GOAL_MAX),
+    ))
     .catch((): AnalysisStatus => {
       console.error("[account-analysis] background job failed");
       return "failed";
@@ -761,6 +867,81 @@ async function queueAnalysis(
   if (opts.wait) await job;
   else deps.keepRunning?.(job);
   return { ok: true, status: "queued" };
+}
+
+/** Дописывает упаковку, только если строка всё ещё ждёт именно эту сборку. */
+async function storePackaging(admin: SupabaseClient, userId: string, key: string, startedAt: string, next: PackagingState): Promise<void> {
+  const { data } = await admin.from("account_analyses").select("status, stats").eq("user_id", userId).eq("account_key", key).maybeSingle();
+  const row = data as { status: string; stats: AnalysisStats | null } | null;
+  if (!row || row.status !== "completed" || row.stats?.packaging?.startedAt !== startedAt) return;
+  await setRow(admin, userId, key, { stats: { ...row.stats, packaging: next } });
+}
+
+export type PackagingStartResult = { ok: true } | { ok: false; error: "subscription" | "not_configured" | "no_account" | "busy" | "cooldown" | "load" };
+
+/** Сборка или обновление упаковки по уже сохранённому разбору этого аккаунта. */
+export async function startPackaging(
+  userId: string,
+  deps: AnalysisDeps,
+  opts: { accountId: string; goal?: string | null | undefined; wait?: boolean | undefined },
+): Promise<PackagingStartResult> {
+  const access = await deps.access(userId);
+  if (access !== "ok") return { ok: false, error: access };
+  if (!deps.packaging) return { ok: false, error: "not_configured" };
+  const admin = deps.admin;
+  const key = accountKeyOf("instagram", opts.accountId);
+  const cab = await connectedInstagramAccounts(admin, userId);
+  const live = cab.find((c) => c.id === opts.accountId);
+  if (cab.length && !live) return { ok: false, error: "no_account" };
+  const [a, r] = await Promise.all([
+    admin.from("account_analyses").select(ROW_COLS).eq("user_id", userId).eq("account_key", key).maybeSingle(),
+    admin.from("account_reels").select("media_id, permalink, caption, published_at, views, reach, saved, likes, comments, shares, avg_watch_ms")
+      .eq("user_id", userId).eq("account_key", key).order("published_at", { ascending: false }).limit(ANALYSIS_REELS_STORED),
+  ]);
+  if (a.error || r.error) return { ok: false, error: "load" };
+  const row = a.data as Row | null;
+  const reels = ((r.data ?? []) as ReelRow[]).map(toReel);
+  if (!row || !reels.length || !row.brand_profile) return { ok: false, error: "no_account" };
+  if (row.status !== "completed") return { ok: false, error: "busy" };
+  const now = deps.now();
+  const stats = (row.stats ?? {}) as AnalysisStats;
+  const prev = stats.packaging ?? null;
+  if (packagingRunning(prev, now.getTime())) return { ok: false, error: "busy" };
+  if (prev?.status === "ready" && now.getTime() - (Date.parse(prev.finishedAt ?? prev.startedAt) || 0) < PACKAGING_COOLDOWN_MS) {
+    return { ok: false, error: "cooldown" };
+  }
+  const username = live?.username || row.username;
+  const goal = (opts.goal ?? prev?.goal ?? "").trim().slice(0, PACKAGING_GOAL_MAX);
+  const startedAt = now.toISOString();
+  const running: PackagingState = { status: "running", startedAt, goal, report: prev?.report ?? null };
+  const { error } = await admin.from("account_analyses").update({ stats: { ...stats, packaging: running } })
+    .eq("user_id", userId).eq("account_key", key).eq("status", "completed");
+  if (error) return { ok: false, error: "load" };
+  const call = deps.packaging;
+  const job = (async (): Promise<AnalysisStatus> => {
+    let next: PackagingState;
+    try {
+      const src = await deps.bioSources(userId).catch(() => ({ memory: null, onboarding: null }));
+      const { input } = buildAnalysisInput({
+        username, followers: stats.followers ?? null, reels, bio: bioOf(row, src, username).text || null,
+        audience: stats.audience ?? null, growth: stats.growth ?? [],
+      });
+      const { generatePackaging } = await import("./account-packaging.server");
+      const report = await generatePackaging(call, {
+        userId, goal, baseline: packagingBaseline(reels),
+        input: input + "\n\nБРЕНД-ПРОФИЛЬ АККАУНТА:\n" + withLiveHandle(row.brand_profile ?? "", username),
+      });
+      next = { status: "ready", startedAt, finishedAt: deps.now().toISOString(), goal, report };
+    } catch (e) {
+      console.error("[account-packaging] job failed", e instanceof Error ? e.name : "error");
+      next = { status: "failed", startedAt, finishedAt: deps.now().toISOString(), goal, report: prev?.report ?? null };
+    }
+    await storePackaging(admin, userId, key, startedAt, next).catch(() => undefined);
+    return "completed";
+  })();
+  if (opts.wait) await job;
+  else deps.keepRunning?.(job);
+  return { ok: true };
 }
 
 type SavedAnalysis = NonNullable<ReturnType<typeof analysisViewOf>>;
@@ -891,7 +1072,7 @@ export async function chatAccountAnalysis(
     if (stored.error) return { accountId, state: "unavailable", reason: missingTable(stored.error) ? "not_ready" : "load" };
     const row = stored.data as Row | null;
     const now = deps.now();
-    const current = chatStatus(accountId, selected.username, analysisViewOf(row, now), lang);
+    const current = chatStatus(accountId, selected.username, liveView(analysisViewOf(row, now), selected.username), lang);
     if (action === "status" || current.state === "pending" || recentBillingFailure(row, now)) return current;
     if (current.state === "ready" && current.analyzedAt) {
       const age = now.getTime() - Date.parse(current.analyzedAt);
@@ -908,7 +1089,7 @@ export async function chatAccountAnalysis(
       // Другой таб/ручной экран уже мог завершить задачу между чтением и атомарным claim.
       const newer = await read();
       if (newer.error) return { accountId, state: "unavailable", reason: "load" };
-      const latest = chatStatus(accountId, selected.username, analysisViewOf(newer.data as Row | null, deps.now()), lang);
+      const latest = chatStatus(accountId, selected.username, liveView(analysisViewOf(newer.data as Row | null, deps.now()), selected.username), lang);
       if (latest.state !== "idle") return latest;
       if (queued.error === "busy") return { accountId, state: "pending", startedAt: null };
       return { accountId, state: "unavailable", reason: "cooldown", nextAt: queued.nextAt ?? null };

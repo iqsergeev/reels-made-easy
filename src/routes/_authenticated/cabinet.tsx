@@ -171,7 +171,7 @@ import { DEFAULT_AUTOPILOT_PUBLISH, type AutopilotPublishState } from "@/lib/aut
 import { DEFAULT_AUTOPILOT_FLAGS, type AutopilotFlags } from "@/lib/autopilot-flags";
 import type { LibraryTab } from "@/components/cabinet/AutopostCalendar";
 import { getStats } from "@/lib/stats.functions";
-import { connectAnalysisAccount, getAccountAnalysis, saveAccountBrandProfile, startAccountAnalysis } from "@/lib/account-analysis.functions";
+import { connectAnalysisAccount, getAccountAnalysis, saveAccountBrandProfile, startAccountAnalysis, startAccountPackaging } from "@/lib/account-analysis.functions";
 import { AnalysisPaywallDialog } from "@/components/cabinet/AnalysisPaywall";
 import { analysisEntry } from "@/lib/account-analysis";
 import type { StatsPeriod } from "@/lib/stats";
@@ -543,6 +543,11 @@ function CabinetPage() {
   const statsFn = useServerFn(getStats);
   const analysisLoadFn = useServerFn(getAccountAnalysis);
   const analysisStartFn = useServerFn(startAccountAnalysis);
+  const analysisPackFn = useServerFn(startAccountPackaging);
+  const packAnalysis = useCallback(
+    (accountId: string, goal: string) => analysisPackFn({ data: { accountId, goal } }),
+    [analysisPackFn],
+  );
   const analysisSaveFn = useServerFn(saveAccountBrandProfile);
   const analysisConnectFn = useServerFn(connectAnalysisAccount);
   const loadAnalysis = useCallback(
@@ -554,7 +559,7 @@ function CabinetPage() {
     [analysisConnectFn],
   );
   const runAnalysis = useCallback(
-    (bio: string | null, accountId?: string | null) => analysisStartFn({ data: { bio, accountId: accountId ?? null } }),
+    (bio: string | null, accountId?: string | null, goal?: string | null) => analysisStartFn({ data: { bio, accountId: accountId ?? null, goal: goal ?? null } }),
     [analysisStartFn],
   );
   const saveAnalysis = useCallback(
@@ -4164,6 +4169,7 @@ function CabinetPage() {
                           start={runAnalysis}
                           disconnect={disconnectAnalysisAccount}
                           save={saveAnalysis}
+                          pack={packAnalysis}
                           connect={connectAnalysis}
                           onOpenKeys={() => {
                             setBillingView(false);

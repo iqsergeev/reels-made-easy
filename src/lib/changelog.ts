@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.706",
+    date: "2026-12-29",
+    bullets: {
+      ru: [
+        "В разборе аккаунта появилась упаковка: имя и шапка профиля, актуальное, аудитория, предложение, воронка, рубрики, план на 14 дней и проверки гипотез",
+        "Отчёт разбора показывает все блоки, объясняет число роликов, отмечает ненадёжные метрики и отделяет факты от гипотез",
+        "Разбор привязан к актуальному аккаунту, устойчивее к сбоям, а весь отчёт можно скачать одним файлом",
+      ],
+      en: [
+        "Account analysis now includes packaging: profile name and bio, highlights, audience, offer, funnel, content pillars, a 14-day plan and hypothesis tests",
+        "The analysis report shows every block, explains the video count, flags unreliable metrics and separates facts from hypotheses",
+        "Analysis is tied to the current account, handles temporary failures better, and the full report can be downloaded as one file",
+      ],
+    },
+  },
+  {
     version: "1.705",
     date: "2026-12-29",
     bullets: {
