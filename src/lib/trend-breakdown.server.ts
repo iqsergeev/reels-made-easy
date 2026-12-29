@@ -134,7 +134,7 @@ async function run(
     "Detected cuts (s): " +
       (media.cutTimestamps.length ? media.cutTimestamps.join(", ") : "none detected"),
     caption ? "Caption: " + caption : "",
-    transcript ? "Speech transcript: " + transcript.slice(0, 1500) : "Speech transcript: none",
+    transcript ? "Speech transcript: " + transcript.slice(0, 1500) : "Speech transcript: unavailable",
   ]
     .filter(Boolean)
     .join("\n");

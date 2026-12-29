@@ -469,13 +469,41 @@ async function transcribeAudioReal(audio: Buffer): Promise<string> {
 }
 
 /** Кадры и звук ролика из ленты трендов. */
-export function extractTrendMedia(video: { platform: "instagram" | "tiktok"; url: string }) {
-  if (testDeps?.extractMedia) return testDeps.extractMedia({ url: video.url });
-  return extractMediaReal(video.platform === "tiktok" ? { tiktokUrl: video.url } : { url: video.url });
+/** Ролик ленты скачивает сервис трендов: с основного сервера площадки бывают недоступны. */
+async function fetchTrendVideo(url: string): Promise<Buffer | null> {
+  const base = (process.env["TRENDS_SERVICE_URL"] ?? "").trim().replace(/\/+$/, "");
+  const token = (process.env["TRENDS_SERVICE_TOKEN"] ?? "").trim();
+  if (!base || !token) return null;
+  try {
+    const res = await fetch(base + "/media?url=" + encodeURIComponent(url), {
+      headers: { Authorization: "Bearer " + token },
+      signal: AbortSignal.timeout(60_000),
+    });
+    if (!res.ok || !(res.headers.get("content-type") ?? "").startsWith("video/")) return null;
+    const buf = Buffer.from(await res.arrayBuffer());
+    return buf.length > 0 && buf.length <= MAX_MP4_UPLOAD_BYTES ? buf : null;
+  } catch {
+    return null;
+  }
 }
 
-export function transcribeTrendAudio(audio: Buffer): Promise<string> {
-  return (testDeps?.transcribeAudio ?? transcribeAudioReal)(audio);
+export async function extractTrendMedia(video: { platform: "instagram" | "tiktok"; url: string }) {
+  if (testDeps?.extractMedia) return testDeps.extractMedia({ url: video.url });
+  const mp4Buffer = await fetchTrendVideo(video.url);
+  if (mp4Buffer) return extractMediaReal({ mp4Buffer });
+  if (video.platform === "tiktok") return extractMediaReal({ tiktokUrl: video.url });
+  return { ok: false as const, error: "download_failed" };
+}
+
+export async function transcribeTrendAudio(audio: Buffer): Promise<string> {
+  if (testDeps?.transcribeAudio) return testDeps.transcribeAudio(audio);
+  const text = await transcribeAudioReal(audio);
+  if (text) return text;
+  const { loadLocalVoiceConfig, localTranscribe } = await import("./oki-local-voice.server");
+  const cfg = await loadLocalVoiceConfig();
+  if (!cfg) return "";
+  const local = await localTranscribe(cfg, new Uint8Array(audio), "audio/mpeg", { timeoutMs: 30_000 });
+  return (local ?? "").trim().slice(0, 2000);
 }
 
 async function loadAuthorSummaryReal(userId: string): Promise<string> {
