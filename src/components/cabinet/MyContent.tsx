@@ -39,8 +39,9 @@ import { ReadyReelPreview } from "./ReadyReelPreview";
 import { readGeneratedCache, writeGeneratedCache } from "@/lib/generated-cache";
 import { MyContentHeader } from "./MyContentTabs";
 import { OverlayLibrary } from "./OverlayLibrary";
+import { MyAvatars } from "./MyAvatars";
 import { VideoStitchSubtitlesModal } from "./VideoStitchSubtitlesModal";
-import { ContentGenerationPanel, type IncomingContentPrompt, type IncomingContentRef } from "./ContentGenerationPanel";
+import { ContentGenerationPanel, type IncomingAvatarRef, type IncomingContentPrompt, type IncomingContentRef } from "./ContentGenerationPanel";
 import { isCarouselBackground, parseDoc, type CarouselDoc } from "@/lib/carousel";
 
 import { CarouselThumb, CarouselViewer, SlideEditDialog, runExport, useCarouselBackgrounds } from "./CarouselParts";
@@ -166,6 +167,8 @@ export function MyContent({
   const [showTemplates, setShowTemplates] = useState(false);
   // На вкладке «Шаблоны» панель генерации скрыта и открывается только после выбора шаблона для неё.
   const [templatesPanelOpen, setTemplatesPanelOpen] = useState(false);
+  const [showAvatars, setShowAvatars] = useState(false);
+  const [incomingAvatar, setIncomingAvatar] = useState<IncomingAvatarRef | null>(null);
   const [templatesPending, setTemplatesPending] = useState(0);
   useEffect(() => {
     let alive = true;
@@ -907,7 +910,7 @@ export function MyContent({
   return (
     <div className="mt-6 flex min-h-[calc(100dvh-7rem)] w-full min-w-0 flex-col max-lg:mt-0" data-testid="my-content">
       <MyContentHeader
-        active={showTemplates ? "templates" : showOverlays ? "overlays" : filter}
+        active={showAvatars ? "avatars" : showTemplates ? "templates" : showOverlays ? "overlays" : filter}
         templatesPending={templatesPending}
         activeFilter={filter}
         counts={counts}
@@ -916,8 +919,13 @@ export function MyContent({
         readyOnlyCount={readyOnlyCount}
         onOpenStitchSubtitles={readyVideosForStitch.length > 0 ? () => setStitchOpen(true) : undefined}
         onPick={(tab) => {
+          if (tab !== "production") setShowAvatars(tab === "avatars");
           if (tab === "production") (onOpenChat ?? onOpenProduction)?.();
-          else if (tab === "overlays") {
+          else if (tab === "avatars") {
+            setTemplatesPanelOpen(false);
+            setShowTemplates(false);
+            setShowOverlays(false);
+          } else if (tab === "overlays") {
             setShowTemplates(false);
             setShowOverlays(true);
           } else if (tab === "templates") {
@@ -933,7 +941,15 @@ export function MyContent({
         }}
       />
 
-      {showTemplates ? (
+      {showAvatars ? (
+        <MyAvatars
+          gallery={visibleGen}
+          onUse={(avatar, target) => {
+            setTemplatesPanelOpen(true);
+            setIncomingAvatar({ seq: Date.now() + Math.random(), avatar, target });
+          }}
+        />
+      ) : showTemplates ? (
         <div
           className={templatesPanelOpen ? "mt-5 min-w-0 pb-8" : "mt-5 min-w-0 pb-6"}
           data-testid="my-content-templates"
@@ -1258,14 +1274,15 @@ export function MyContent({
           setGeneratedLoaded(true);
           setShowTemplates(false);
           setShowOverlays(false);
+          setShowAvatars(false);
           setFilter("videos");
         }}
       />
 
       <ContentGenerationPanel
-        hidden={showTemplates && !templatesPanelOpen}
+        hidden={(showTemplates || showAvatars) && !templatesPanelOpen}
         onHide={
-          showTemplates && templatesPanelOpen ? () => setTemplatesPanelOpen(false) : undefined
+          (showTemplates || showAvatars) && templatesPanelOpen ? () => setTemplatesPanelOpen(false) : undefined
         }
         groups={["video", "image"]}
         showBannerLink={false}
@@ -1275,6 +1292,7 @@ export function MyContent({
         audioRefs={savedAudioRefs}
         incomingRef={incomingRef}
         incomingPrompt={incomingPrompt}
+        incomingAvatar={incomingAvatar}
         onCreated={(item) => {
           markContentItemGenerating(item.id);
           setGenerated((list) => [item, ...list.filter((x) => x.id !== item.id)]);

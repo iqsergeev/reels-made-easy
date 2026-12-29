@@ -4,7 +4,7 @@ import { useT } from "@/lib/cabinet-i18n";
 import type { ContentFilter } from "@/lib/content-models";
 
 /** Вкладка «Моего контента»: «Производство» (бывший «Цех», 1.437) или фильтр готового контента. */
-export type MyContentTab = "production" | "overlays" | "templates" | ContentFilter;
+export type MyContentTab = "production" | "overlays" | "templates" | "avatars" | ContentFilter;
 
 /** Порядок фильтров готового контента (вариант 1, 1.438): Все / Видео / Картинки / Карусели / Скрытые. */
 export const READY_FILTERS: readonly ContentFilter[] = ["all", "videos", "images", "carousels", "hidden"];
@@ -52,7 +52,8 @@ export function MyContentHeader({
   const production = activeTab === "production";
   const overlaysActive = activeTab === "overlays";
   const templatesActive = activeTab === "templates";
-  const filter: ContentFilter | null = production || overlaysActive || templatesActive ? null : (activeFilter ?? (activeTab as ContentFilter));
+  const avatarsActive = activeTab === "avatars";
+  const filter: ContentFilter | null = production || overlaysActive || templatesActive || avatarsActive ? null : (activeFilter ?? (activeTab as ContentFilter));
   void readyCount;
   return (
     <div className="w-full min-w-0" data-testid="my-content-header">
@@ -120,6 +121,21 @@ export function MyContentHeader({
             );
           })}
 
+          <button
+            type="button"
+            role="tab"
+            aria-selected={avatarsActive}
+            data-testid="content-tab-avatars"
+            onClick={() => onPick("avatars")}
+            className={cn(
+              "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-[13.5px] font-semibold transition-colors",
+              avatarsActive
+                ? "border-foreground bg-foreground text-background"
+                : "border-border bg-card text-foreground hover:border-foreground/40",
+            )}
+          >
+            {String(t.locale).startsWith("en") ? "My avatars" : "Мои аватары"}
+          </button>
 
           <button
             type="button"
@@ -193,7 +209,7 @@ export function MyContentHeader({
             );
           })("hidden")}
 
-          {onToggleReadyOnly && !overlaysActive && filter !== "hidden" && (
+          {onToggleReadyOnly && !overlaysActive && !avatarsActive && filter !== "hidden" && (
             <button
               type="button"
               aria-pressed={Boolean(readyOnly)}
