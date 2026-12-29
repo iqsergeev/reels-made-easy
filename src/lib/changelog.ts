@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.707",
+    date: "2026-12-29",
+    bullets: {
+      ru: [
+        "У каждого видео-шаблона теперь свой образец со звуком, а короткие тизеры помечены отдельно",
+        "В разделе «Недвижимость» появились новые шаблоны для брокеров: личный блог, дома, участки, коммерция и район",
+        "Кнопка «Сделать ремикс» собирает ролик из описания объекта, фото и планировки",
+      ],
+      en: [
+        "Every video template now has its own sample with sound, and short teasers are marked separately",
+        "Real estate now has new templates for brokers: personal blog, houses, land, commercial property and the neighborhood",
+        "The Make a remix button builds a reel from the property description, photos and floor plan",
+      ],
+    },
+  },
+  {
     version: "1.706",
     date: "2026-12-29",
     bullets: {
