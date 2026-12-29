@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.697",
+    date: "2026-12-29",
+    bullets: {
+      ru: [
+        "На сайте появилась ссылка «Цены» в шапке и подвале: она ведёт к подпискам и стоимости генераций",
+        "Из ответа на вопрос о стоимости генерации и со страницы видео с нейросетями можно сразу перейти к ценам",
+        "С главной страницы убрана устаревшая фраза о том, что оплата не открыта",
+      ],
+      en: [
+        "The site header and footer now have a Pricing link to subscriptions and generation costs",
+        "The answer about generation costs and the AI video page now link straight to pricing",
+        "The outdated note that payments are not open was removed from the home page",
+      ],
+    },
+  },
+  {
     version: "1.696",
     date: "2026-12-29",
     bullets: {
