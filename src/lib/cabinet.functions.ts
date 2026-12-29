@@ -1234,10 +1234,7 @@ export async function batchStatusesFor(context: UserScope): Promise<{ ok: boolea
 }
 
 /** Публикация через Zernio: сразу или по уже записанным слотам календаря. Только с активной подпиской 1 690 ₽ и своими подключёнными аккаунтами. */
-export const publishOutputs = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
-    z
+const publishOutputsSchema = z
       .object({
         batchId: z.string().uuid(),
         outputIds: z.array(z.string().uuid()).min(1).max(500),
@@ -1252,10 +1249,16 @@ export const publishOutputs = createServerFn({ method: "POST" })
           .optional(),
         /** Режим выхода для этой публикации («Reels», «Основная лента», «Пробный»); без него - выбор самого ролика, иначе значение аккаунта. */
         reels: z.object({ mode: z.enum(VIDEO_MODES), graduation: z.enum(TRIAL_GRADUATIONS) }).optional(),
-      })
-      .parse(d),
-  )
-  .handler(async ({ data, context }) => {
+      });
+export type PublishOutputsInput = z.infer<typeof publishOutputsSchema>;
+
+export const publishOutputs = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => publishOutputsSchema.parse(d))
+  .handler(async ({ data, context }) => publishOutputsFor(data, context));
+
+/** Та же публикация для MCP import_reel: вызывающий сам проверяет, что ролик принадлежит context.userId. */
+export async function publishOutputsFor(data: PublishOutputsInput, context: UserScope) {
     const db = context.supabase;
     const { data: sub } = await db
       .from("profiles")
@@ -1621,4 +1624,4 @@ export const publishOutputs = createServerFn({ method: "POST" })
     if (!attempted) return { ok: true as const, published: 0, failed: 0 };
     if (published === 0 && failed > 0) return { ok: false as const, error: lastError ?? "generic" };
     return { ok: true as const, published, failed };
-  });
+}

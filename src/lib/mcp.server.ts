@@ -19,6 +19,8 @@ import { MCP_AREA_LABEL, canUse, fullScopes, type McpArea, type McpScopes } from
 import { mcpScheduleCarouselArgs } from "./mcp-carousel";
 import { mcpScheduleReelArgs } from "./mcp-reel";
 import { mcpUnscheduleReelArgs } from "./mcp-unschedule-reel";
+import { MCP_INLINE_MAX_CHARS, MCP_REFS_MAX, MCP_REFS_PARAM, mcpReferenceArg, mcpReferenceSchema, readAcceptedRefs } from "./mcp-references";
+import { mcpImportReelArgs } from "./mcp-import-reel";
 
 export const MCP_PROTOCOL_VERSIONS = [
   "2025-11-25",
@@ -133,6 +135,8 @@ export function mcpGenerationError(
       return `Модель «${modelName}» пока недоступна.`;
     case "prompt_too_long":
       return `Промпт слишком длинный для «${modelName}»${res.maxChars ? `: максимум ${res.maxChars} символов` : ""}.`;
+    case "ref_lost":
+      return "Не получилось передать референс модели. Генерация не запущена, кредиты не списаны.";
     case "refs":
       return "Для этой модели нужны референсы - запусти её в «Моём контенте».";
     case "already_in_progress":
@@ -160,6 +164,12 @@ type McpMediaRunner = (
     }
   | { ok: false; error: string; cost?: number; maxChars?: number }
 >;
+type McpRefsPreparer = typeof import("./mcp-references.server").prepareMcpReferences;
+let mcpRefsPreparer: McpRefsPreparer | null = null;
+/** Только для тестов: подменить подготовку референсов. */
+export function __setMcpRefsPreparer(p: McpRefsPreparer | null): void {
+  mcpRefsPreparer = p;
+}
 let mcpMediaRunner: McpMediaRunner | null = null;
 /** Только для тестов: подменить запуск генерации «Моего контента». */
 export function __setMcpMediaRunner(r: McpMediaRunner | null): void {
@@ -742,7 +752,7 @@ export const MCP_TOOLS: Tool[] = [
     name: "generate_media",
     title: "Создать картинку или видео",
     description:
-      "Генерирует картинку или видео по промпту в «Моём контенте» - те же модели, что в кабинете: Happy One, Happy One Prime, Seedance, Muse Video, Google Omni Flash, Nano Banana, GPT Image 2. Без model: картинка - Nano Banana Pro, видео - Happy One. Можно задать формат (aspect), длительность видео (duration), число картинок (count 1-4), размер или разрешение. Нужны подписка и кредиты; кредиты списываются у всех, включая админов, при сбое возвращаются. Генерация идёт в фоне: статус и ссылку на готовый файл проверяй через get_media_status по id.",
+      "Генерирует картинку или видео по промпту в «Моём контенте» - те же модели, что в кабинете: Happy One, Happy One Prime, Seedance, Muse Video, Google Omni Flash, Nano Banana, GPT Image 2. Без model: картинка - Nano Banana Pro, видео - Happy One. Можно задать формат (aspect), длительность видео (duration), число картинок (count 1-4), размер или разрешение. Нужны подписка и кредиты; кредиты списываются у всех, включая админов, при сбое возвращаются. Референсы передавай в references: фото, видео и голос из «Моего контента», «Моих аватаров» или загрузкой (upload_media). Для видеопаспорта с голосом укажи role: passport - голос будет извлечён из аудиодорожки. У видео из «Моих аватаров» голос подключается сам. Если модель не принимает такой референс, вернётся ошибка до списания. Видео и голос принимают Happy One, Happy One Prime, Muse Video 2.0 и модели Seedance. Генерация идёт в фоне: статус и ссылку на готовый файл проверяй через get_media_status по id.",
     inputSchema: {
       type: "object",
       properties: {
@@ -779,6 +789,7 @@ export const MCP_TOOLS: Tool[] = [
           description: "GPT Image 2: low, medium, high; для видео - то же, что resolution",
         },
         sound: { type: "boolean", description: "Видео со звуком" },
+        references: mcpReferenceSchema,
       },
       required: ["prompt"],
       additionalProperties: false,
@@ -796,26 +807,53 @@ export const MCP_TOOLS: Tool[] = [
         resolution: z.string().max(10).optional(),
         quality: z.string().max(10).optional(),
         sound: z.boolean().optional(),
+        references: z.array(mcpReferenceArg).min(1).max(MCP_REFS_MAX).optional(),
       })
       .strict(),
     readOnly: false,
     area: "content",
-    run: async (scope, args: import("./mcp-media").McpMediaArgs) => {
+    run: async (scope, args: import("./mcp-media").McpMediaArgs & { references?: import("./mcp-references").McpReferenceArg[] }) => {
       const { buildMcpMediaRequest, mcpModelName, MCP_MEDIA_STATUS_RU } =
         await import("./mcp-media");
       const built = buildMcpMediaRequest(args);
       if (!built.ok) return fail(built.error);
       const { req } = built;
+      let prompt = req.prompt;
+      const params: Record<string, string | number | boolean | string[]> = { ...req.params };
+      let prepared: import("./mcp-references.server").PreparedRefs | null = null;
+      if (args.references?.length) {
+        if (!mcpRefsPreparer) {
+          const block = await (await import("./content-generation.server")).checkGenerationAccess(scope.userId);
+          if (block) return fail(mcpGenerationError({ error: block }, mcpModelName(req.model)));
+        }
+        const prepare = mcpRefsPreparer ?? (await import("./mcp-references.server")).prepareMcpReferences;
+        const r = await prepare(scope.userId, req.model, args.references);
+        if (!r.ok) return fail(r.error);
+        prepared = r.refs;
+        const { withReferenceHint } = await import("./mcp-references");
+        prompt = withReferenceHint(req.model, req.prompt, prepared.accepted, prepared.plan);
+        Object.assign(params, prepared.params);
+        params[MCP_REFS_PARAM] = JSON.stringify(prepared.accepted);
+        if (prepared.params["ref_audioRefs"]) params["sound"] = true;
+        if (prepared.params["ref_videoRefs"] && req.model.id.startsWith("happywan")) params["_reference_only"] = true;
+      }
       const runCreateGeneration =
         mcpMediaRunner ?? (await import("./content.functions")).runCreateGeneration;
       const res = await runCreateGeneration(
-        { model: req.model.id, prompt: req.prompt, aspect: req.aspect, params: req.params },
+        { model: req.model.id, prompt, aspect: req.aspect, params },
         { userId: scope.userId, supabase: scope.supabase as never },
       );
       if (!res.ok) return fail(mcpGenerationError(res, mcpModelName(req.model)));
       const balance = "creditsBalance" in res ? res.creditsBalance : undefined;
       const { contentCost } = await import("./content-models");
-      const charged = "stub" in res && res.stub ? 0 : contentCost(req.model, { ...req.params, aspect: req.aspect });
+      const charged =
+        "stub" in res && res.stub
+          ? 0
+          : contentCost(req.model, {
+              ...params,
+              aspect: req.aspect,
+              ...(prepared?.inputVideoSeconds ? { inputVideoSeconds: Math.round(prepared.inputVideoSeconds * 100) / 100 } : {}),
+            });
       return ok({
         id: res.item.id,
         ids: res.items.map((it) => it.id),
@@ -824,6 +862,7 @@ export const MCP_TOOLS: Tool[] = [
         aspect: req.aspect,
         status: MCP_MEDIA_STATUS_RU[res.item.status] ?? res.item.status,
         credits: { charged, ...(balance !== undefined ? { balance } : {}) },
+        references: prepared?.accepted ?? [],
         hint: "Генерация идёт в фоне, обычно от полминуты до нескольких минут. Статус и ссылку на файл проверяй: get_media_status с id. Готовое появится в «Моём контенте».",
       });
     },
@@ -920,11 +959,50 @@ export const MCP_TOOLS: Tool[] = [
             ? { error: r.error ?? null, creditsRefunded: p["_credits_refunded"] === true }
             : {}),
           ...(Number.isFinite(charged) && charged > 0 ? { creditsCharged: charged } : {}),
+          references: readAcceptedRefs(p),
           createdAt: r.created_at,
         };
       };
       if (args.id) return ok(view(rows[0]!));
       return ok({ shown: rows.length, items: rows.map(view) });
+    },
+  },
+  {
+    name: "upload_media",
+    title: "Загрузить файл",
+    description:
+      "Загружает фото, видео или аудио для референсов generate_media и для import_reel. Небольшой файл до 8 МБ передай в fileBase64. Для большого файла (до 100 МБ) передай только fileName: в ответ придёт uploadUrl, отправь на него файл методом PUT с указанным Content-Type. Полученный id используй в references или mediaId.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        fileName: { type: "string", description: "Имя файла с расширением, например passport.mp4" },
+        fileBase64: { type: "string", description: "Содержимое файла в base64, до 8 МБ" },
+      },
+      additionalProperties: false,
+    },
+    args: z
+      .object({ fileName: z.string().trim().min(1).max(200).optional(), fileBase64: z.string().min(16).max(MCP_INLINE_MAX_CHARS).optional() })
+      .strict(),
+    readOnly: false,
+    area: "content",
+    run: async (scope, args: { fileName?: string; fileBase64?: string }) => {
+      const gen = await import("./content-generation.server");
+      const block = await gen.checkGenerationAccess(scope.userId);
+      if (block === "subscription") return fail(refusalText("Загрузка файлов доступна по подписке.", true));
+      const refs = await import("./mcp-references.server");
+      if (args.fileBase64) {
+        const bytes = refs.decodeBase64(args.fileBase64);
+        if (!bytes) return fail("Не получилось прочитать fileBase64.");
+        const saved = await refs.storeUpload(scope.userId, bytes);
+        if (!saved.ok) return fail(saved.error);
+        const { ok: _ok, ...rest } = saved;
+        return ok({ ...rest, status: "uploaded" });
+      }
+      if (!args.fileName) return fail("Передай fileBase64 или fileName.");
+      const link = await refs.createUploadLink(scope.userId, args.fileName);
+      if (!link.ok) return fail(link.error);
+      const { ok: _ok, ...rest } = link;
+      return ok({ ...rest, status: "awaiting_upload" });
     },
   },
   {
@@ -1001,6 +1079,35 @@ export const MCP_TOOLS: Tool[] = [
     run: async (scope, args: import("./mcp-reel").McpScheduleReelArgs) => {
       const { scheduleReelForMcp, realScheduleReelDeps } = await import("./mcp-reel");
       const res = await scheduleReelForMcp(scope.userId, args, await realScheduleReelDeps());
+      return res.ok ? ok(res.payload) : fail(res.text);
+    },
+  },
+  {
+    name: "import_reel",
+    title: "Импортировать MP4 в медиаплан",
+    description:
+      "Импортирует финальный MP4 (H.264, до 64 МБ) и ставит его в реальную отложенную публикацию на указанный Instagram-аккаунт в режиме trial или feed. mediaId - id из upload_media или видео из list_library. Повторный вызов с тем же файлом и аккаунтом не создаёт дубль. Занятое время на этом аккаунте отклоняется. confirmed: true значит, что задание публикации создано; в ответе taskId, status и postUrl.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        mediaId: { type: "string", description: "id видео из upload_media или list_library" },
+        account: { type: "string", description: "Instagram-аккаунт: id или username" },
+        reelsMode: { type: "string", enum: ["trial", "feed"], description: "trial - пробный ролик, feed - в основную ленту" },
+        caption: { type: "string", description: "Описание публикации, до 2200 символов" },
+        scheduledFor: { type: "string", description: "Дата и время в ISO 8601 с часовым поясом" },
+        date: { type: "string", description: "Дата, ГГГГ-ММ-ДД (вместе с time)" },
+        time: { type: "string", description: "Время, ЧЧ:ММ по Москве" },
+        originalSound: { type: "boolean", description: "Сохранить оригинальный звук, по умолчанию да" },
+      },
+      required: ["mediaId", "account", "reelsMode", "caption"],
+      additionalProperties: false,
+    },
+    args: mcpImportReelArgs,
+    readOnly: false,
+    area: "plan",
+    run: async (scope, args: import("./mcp-import-reel").McpImportReelArgs) => {
+      const { importReelForMcp, realImportReelDeps } = await import("./mcp-import-reel");
+      const res = await importReelForMcp(scope.userId, args, await realImportReelDeps());
       return res.ok ? ok(res.payload) : fail(res.text);
     },
   },

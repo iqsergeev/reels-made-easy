@@ -83,8 +83,10 @@ describe("mcp server", () => {
       "get_niche",
       "generate_media",
       "get_media_status",
+      "upload_media",
       "schedule_carousel",
       "schedule_reel",
+      "import_reel",
       "unschedule_reel",
       "cancel_reel",
     ]);

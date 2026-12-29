@@ -150,7 +150,12 @@ export async function routeAndCreateTask(
 ): Promise<RouteCreateResult> {
   const env = options.env ?? process.env;
   const adapters = options.adapters ?? DEFAULT_ADAPTERS;
-  const activeProviders = options.activeProviders ?? getActiveProviders(env, adapters);
+  const configured = options.activeProviders ?? getActiveProviders(env, adapters);
+  // Референсы из MCP идут через основной адаптер, где передача фото, видео и голоса проверена.
+  const activeProviders =
+    typeof req.params["_mcp_refs"] === "string" && configured.includes("kie")
+      ? configured.filter((id) => id === "kie")
+      : configured;
   const fxRate = options.fxRate ?? generationUsdRubRate(env);
   const maxRatio = options.maxFallbackCostRatio ?? MAX_FALLBACK_COST_RATIO;
   const fetchImpl = options.fetchImpl ?? fetch;
@@ -201,6 +206,8 @@ export async function routeAndCreateTask(
     if (!adapter || !adapter.supportsModel(req.model)) {
       continue;
     }
+    // Этот адаптер не передаёт видео- и аудиореференсы: не теряем их молча.
+    if (offer.provider === "runware" && (req.refs.videoRefs?.length || req.refs.audioRefs?.length)) continue;
 
     if (options.checkBalanceBeforeSubmit && adapter.getBalance) {
       const bal = await adapter

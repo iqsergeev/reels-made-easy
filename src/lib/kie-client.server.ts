@@ -175,6 +175,7 @@ export function buildKieTask(req: KieBuildInput): { ok: true; body: KieTaskBody 
     } else {
       if (imageRefs.length) input["reference_image_urls"] = imageRefs.slice(0, maxSlotItems(model, "imageRefs"));
       if (req.refs.videoRefs?.length) input["reference_video_urls"] = req.refs.videoRefs.slice(0, maxSlotItems(model, "videoRefs"));
+      if (p["_reference_only"] === true && req.refs.videoRefs?.length) input["reference_task_type"] = "reference";
       if (hwAudioCount > 0) input["reference_audio_urls"] = req.refs.audioRefs!.slice(0, maxSlotItems(model, "audioRefs"));
     }
     return { ok: true, body: { model: kieModel, input } };
