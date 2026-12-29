@@ -311,7 +311,7 @@ export const MCP_TOOLS: Tool[] = [
           type: "integer",
           minimum: 0,
           default: 0,
-          description: "С какого элемента начать (для следующей страницы бери nextOffset)",
+          description: "С какого элемента начать (для следующей страницы бери nextOffset). Поле reels листается так же: всего готовых роликов - reelsTotal, следующая страница - reelsNextOffset. У готовых роликов есть accountId, taskId и postUrl",
         },
       },
       additionalProperties: false,
@@ -329,7 +329,8 @@ export const MCP_TOOLS: Tool[] = [
     ) => {
       const { cabinetStateFor } = await cabinet();
       const lib = await import("./mcp-library");
-      const state = await cabinetStateFor(scope);
+      const state = await cabinetStateFor(scope, { allReels: true });
+      const { publicationFields } = await import("./calendar-query");
       const allReels = [...state.calendar]
         .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""))
         .map((r) => ({
@@ -347,11 +348,20 @@ export const MCP_TOOLS: Tool[] = [
               : "не в плане",
           scheduledFor: r.scheduledFor || null,
           publishStatus: r.publishStatus,
+          ...(() => {
+            const f = publicationFields(
+              (r.publications ?? []).map((p) => ({ ...p, taskId: p.zernioPostId ?? null })),
+              r.publishStatus,
+              r.taskId,
+            );
+            return { accountId: f.accountId, taskId: f.taskId, postUrl: f.postUrl };
+          })(),
           videoUrl: r.url,
           createdAt: r.createdAt ?? null,
         }));
-      // Прежнее поле reels: готовые ролики из сборок, первые limit (как до этой правки).
-      const reels = allReels.slice(0, args.limit);
+      // Поле reels: готовые ролики из сборок, постранично теми же limit и offset.
+      const reels = allReels.slice(args.offset, args.offset + args.limit);
+      const reelsNext = args.offset + reels.length;
       let generated: import("./mcp-library").LibraryEntry[] = [];
       try {
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -395,6 +405,8 @@ export const MCP_TOOLS: Tool[] = [
       return ok({
         readyReels: state.readyReels,
         shown: reels.length,
+        reelsTotal: allReels.length,
+        reelsNextOffset: reelsNext < allReels.length ? reelsNext : null,
         reels,
         type: args.type,
         counts: page.counts,
@@ -411,33 +423,67 @@ export const MCP_TOOLS: Tool[] = [
     name: "get_calendar",
     title: "Медиаплан",
     description:
-      "Медиаплан (календарь публикаций): запланированные ролики с датой и временем, статус публикации и время публикаций по Москве. В списке есть и обычные ролики из сборок (source: reel), и AI-ролики из «Моего контента» (source: ai) - у них id, дата, статус, режим reelsMode (trial - пробный, feed - в ленту), звук sound (original - оригинальный, music - музыка) и описание caption. Можно ограничить датами from и to (ГГГГ-ММ-ДД). Только чтение.",
+      "Медиаплан (календарь публикаций): запланированные ролики с датой и временем, статус публикации и время публикаций по Москве. В списке есть и обычные ролики из сборок (source: reel), и AI-ролики из «Моего контента» (source: ai) - у них id, дата, статус, режим reelsMode (trial - пробный, feed - в ленту), звук sound (original - оригинальный, music - музыка) и описание caption. Можно ограничить датами from и to (ГГГГ-ММ-ДД), аккаунтом account и статусом publishStatus. У каждой записи есть accountId, taskId, status и postUrl. total - сколько всего найдено; постранично - limit и offset, следующая страница - nextOffset. Без limit возвращается весь список. Только чтение.",
     inputSchema: {
       type: "object",
       properties: {
         from: { type: "string", description: "С даты, ГГГГ-ММ-ДД" },
         to: { type: "string", description: "По дату включительно, ГГГГ-ММ-ДД" },
+        account: { type: "string", description: "id или username подключённого аккаунта" },
+        publishStatus: {
+          type: "array",
+          items: { type: "string", enum: ["none", "scheduled", "publishing", "published", "failed"] },
+          description: "Только записи с этими статусами публикации",
+        },
+        limit: { type: "integer", minimum: 1, maximum: 1000, description: "Сколько записей вернуть. Без него - все" },
+        offset: { type: "integer", minimum: 0, default: 0, description: "С какой записи начать (nextOffset)" },
       },
       additionalProperties: false,
     },
-    args: z.object({ from: dateArg.optional(), to: dateArg.optional() }),
+    args: z.object({
+      from: dateArg.optional(),
+      to: dateArg.optional(),
+      account: z.string().min(1).max(120).optional(),
+      publishStatus: z
+        .union([
+          z.enum(["none", "scheduled", "publishing", "published", "failed"]),
+          z.array(z.enum(["none", "scheduled", "publishing", "published", "failed"])).min(1).max(5),
+        ])
+        .optional(),
+      limit: z.number().int().min(1).max(1000).optional(),
+      offset: z.number().int().min(0).max(100000).default(0),
+    }),
     readOnly: true,
     area: "plan",
-    run: async (scope, args: { from?: string; to?: string }) => {
+    run: async (
+      scope,
+      args: {
+        from?: string;
+        to?: string;
+        account?: string;
+        publishStatus?: string | string[];
+        limit?: number;
+        offset: number;
+      },
+    ) => {
       const { cabinetStateFor } = await cabinet();
-      const state = await cabinetStateFor(scope);
-      const day = (iso: string) =>
-        new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Europe/Moscow" });
+      const { calendarPage, moscowDay: day, publicationFields, readAllPages } = await import("./calendar-query");
+      const query = {
+        ...args,
+        publishStatus: args.publishStatus === undefined ? undefined : [args.publishStatus].flat(),
+      };
+      const state = await cabinetStateFor(scope, { calendar: query });
       const planned = state.calendar
         .filter((r) => r.scheduledFor)
-        .filter(
-          (r) =>
-            (!args.from || day(r.scheduledFor) >= args.from) &&
-            (!args.to || day(r.scheduledFor) <= args.to),
-        )
-        .sort((a, b) => a.scheduledFor.localeCompare(b.scheduledFor))
         .map((r) => {
           const reelMode = r.videoOptions?.mode ?? null;
+          const networks = formatCalendarNetworks(r.publications ?? [], {
+            socialAccounts: state.socialAccounts ?? [],
+            instagram: state.instagram ?? null,
+            tiktok: state.tiktok ?? null,
+            facebook: state.facebook ?? null,
+            reelMode,
+          });
           return {
             id: r.id,
             scheduledFor: r.scheduledFor,
@@ -445,14 +491,9 @@ export const MCP_TOOLS: Tool[] = [
             hook: r.hook,
             caption: r.caption,
             publishStatus: r.publishStatus,
+            ...publicationFields(networks, r.publishStatus, r.taskId),
             ...(reelMode ? { reelsMode: reelMode } : {}),
-            networks: formatCalendarNetworks(r.publications ?? [], {
-              socialAccounts: state.socialAccounts ?? [],
-              instagram: state.instagram ?? null,
-              tiktok: state.tiktok ?? null,
-              facebook: state.facebook ?? null,
-              reelMode,
-            }),
+            networks,
           };
         });
       // AI-ролики из «Моего контента» (generated_content, слот в params.mediaplan_at) - наравне с обычными.
@@ -461,13 +502,17 @@ export const MCP_TOOLS: Tool[] = [
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { generatedCalendarEntries } = await import("./generated-caption");
         const [{ data, error }, prof] = await Promise.all([
-          supabaseAdmin
-            .from("generated_content")
-            .select("id, kind, model, prompt, params, status, hidden, created_at")
-            .eq("user_id", scope.userId)
-            .in("kind", ["video", "avatar"])
-            .not("params->>mediaplan_at", "is", null)
-            .limit(500),
+          readAllPages<import("./generated-caption").GeneratedCalendarSource>(
+            (a, b) =>
+              supabaseAdmin
+                .from("generated_content")
+                .select("id, kind, model, prompt, params, status, hidden, created_at")
+                .eq("user_id", scope.userId)
+                .in("kind", ["video", "avatar"])
+                .not("params->>mediaplan_at", "is", null)
+                .order("id")
+                .range(a, b) as never,
+          ),
           supabaseAdmin
             .from("profiles")
             .select("instagram_reels_mode")
@@ -488,9 +533,17 @@ export const MCP_TOOLS: Tool[] = [
       }
       const merged = [
         ...planned.map((r) => ({ ...r, source: "reel" as const })),
-        ...ai,
-      ].sort((a, b) => a.scheduledFor.localeCompare(b.scheduledFor));
-      return ok({ postingSlotsMoscow: state.postingSlots, planned: merged });
+        ...ai.map((e) => ({ ...e, ...publicationFields(e.networks, e.publishStatus) })),
+      ];
+      const page = calendarPage(merged, query);
+      return ok({
+        postingSlotsMoscow: state.postingSlots,
+        total: page.total,
+        offset: page.offset,
+        shown: page.shown,
+        nextOffset: page.nextOffset,
+        planned: page.items,
+      });
     },
   },
   {
