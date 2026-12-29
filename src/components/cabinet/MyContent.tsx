@@ -164,6 +164,8 @@ export function MyContent({
     }
   }, [initialOverlays]);
   const [showTemplates, setShowTemplates] = useState(false);
+  // На вкладке «Шаблоны» панель генерации скрыта и открывается только после выбора шаблона для неё.
+  const [templatesPanelOpen, setTemplatesPanelOpen] = useState(false);
   const [templatesPending, setTemplatesPending] = useState(0);
   useEffect(() => {
     let alive = true;
@@ -192,6 +194,10 @@ export function MyContent({
   const [reelPlan, setReelPlan] = useState<ReadonlyMap<string, string>>(() => new Map());
   const [incomingRef, setIncomingRef] = useState<IncomingContentRef | null>(null);
   const [incomingPrompt, setIncomingPrompt] = useState<IncomingContentPrompt | null>(null);
+  const openTemplatesPanel = (next: IncomingContentPrompt) => {
+    setTemplatesPanelOpen(true);
+    setIncomingPrompt(next);
+  };
   const [deletedReelIds, setDeletedReelIds] = useState<ReadonlySet<string>>(() => new Set());
   const [deleteTarget, setDeleteTarget] = useState<{ kind: "gen"; item: GeneratedItem } | { kind: "reel"; item: CabinetCalendarItem } | null>(null);
   const [deletingItem, setDeletingItem] = useState(false);
@@ -915,6 +921,7 @@ export function MyContent({
             setShowTemplates(false);
             setShowOverlays(true);
           } else if (tab === "templates") {
+            setTemplatesPanelOpen(false);
             setShowOverlays(false);
             setShowTemplates(true);
           } else {
@@ -927,13 +934,16 @@ export function MyContent({
       />
 
       {showTemplates ? (
-        <div className="mt-5 min-w-0" data-testid="my-content-templates">
+        <div
+          className={templatesPanelOpen ? "mt-5 min-w-0 pb-8" : "mt-5 min-w-0 pb-6"}
+          data-testid="my-content-templates"
+        >
           <OneClickVideoTemplatesSection lang={t.locale.startsWith("en") ? "en" : "ru"} />
           <TrendingVideoTemplatesSection
             lang={t.locale.startsWith("en") ? "en" : "ru"}
             onSelectTemplate={(tpl) => {
               const langKey = t.locale.startsWith("en") ? "en" : "ru";
-              setIncomingPrompt({
+              openTemplatesPanel({
                 seq: Date.now() + Math.random(),
                 item: {
                   model: tpl.model ?? "seedance-2-fast",
@@ -959,7 +969,7 @@ export function MyContent({
               const langKey = t.locale.startsWith("en") ? "en" : "ru";
               const basePrompt = tpl.prompt[langKey];
               const finalPrompt = styleSuffix ? `${basePrompt}, ${styleSuffix}` : basePrompt;
-              setIncomingPrompt({
+              openTemplatesPanel({
                 seq: Date.now() + Math.random(),
                 item: {
                   model: tpl.model ?? "nano-banana-2",
@@ -981,7 +991,7 @@ export function MyContent({
             admin={admin}
             onPendingChange={setTemplatesPending}
             onRemixCommunity={(tpl) =>
-              setIncomingPrompt({
+              openTemplatesPanel({
                 seq: Date.now() + Math.random(),
                 item: {
                   model: tpl.model,
@@ -1253,6 +1263,10 @@ export function MyContent({
       />
 
       <ContentGenerationPanel
+        hidden={showTemplates && !templatesPanelOpen}
+        onHide={
+          showTemplates && templatesPanelOpen ? () => setTemplatesPanelOpen(false) : undefined
+        }
         groups={["video", "image"]}
         showBannerLink={false}
         onOpenChat={onOpenChat ?? (() => undefined)}
