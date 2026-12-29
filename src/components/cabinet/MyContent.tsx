@@ -1280,7 +1280,7 @@ export function MyContent({
       />
 
       <ContentGenerationPanel
-        hidden={(showTemplates || showAvatars) && !templatesPanelOpen}
+        hidden={showOverlays || ((showTemplates || showAvatars) && !templatesPanelOpen)}
         onHide={
           (showTemplates || showAvatars) && templatesPanelOpen ? () => setTemplatesPanelOpen(false) : undefined
         }

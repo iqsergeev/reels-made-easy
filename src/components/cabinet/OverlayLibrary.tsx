@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Film, LoaderCircle, Plus, RotateCcw, Trash2, Upload, X } from "lucide-react";
 import {
@@ -12,15 +12,18 @@ import {
 import type { OverlayUpsellStatus, UserOverlayItem } from "@/lib/overlays.server";
 import {
   formatOverlayUploadProgress,
+  OVERLAY_ACCEPT,
   OVERLAY_BULK_MAX_FILES,
   uploadFileWithProgress,
   type OverlayUploadProgress,
 } from "@/lib/overlay-upload-client";
-import { notifyBackingsChanged } from "@/lib/backings-events";
+import { notifyBackingsChanged, onBackingsChanged } from "@/lib/backings-events";
 import { runOverlayUploads, type FailedOverlayUpload } from "@/lib/overlay-upload-runner";
 import { requestOpenPlan } from "@/lib/plan-limit";
 import { cn } from "@/lib/utils";
 import { OverlayThumb } from "./OverlayThumb";
+
+const SavedOverlayDrafts = lazy(() => import("./SavedOverlayDrafts").then((m) => ({ default: m.SavedOverlayDrafts })));
 
 export type OverlayLibraryApi = {
   list: () => Promise<{ ok: true; items: UserOverlayItem[] }>;
@@ -99,15 +102,29 @@ export function OverlayLibrary({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
+  const [loadFailed, setLoadFailed] = useState(false);
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
+    setLoadFailed(false);
+    const statusPromise = apiRef.current.status().catch(() => null);
     try {
-      const [listRes, statusRes] = await Promise.all([apiRef.current.list(), apiRef.current.status()]);
+      let listRes: Awaited<ReturnType<OverlayLibraryApi["list"]>>;
+      try {
+        listRes = await apiRef.current.list();
+      } catch {
+        await new Promise((r) => setTimeout(r, 1500));
+        listRes = await apiRef.current.list();
+      }
       setItems(listRes.items);
-      setStatus(statusRes.status);
-      setLimitReached(statusRes.status.uploadsLeft !== null && statusRes.status.uploadsLeft <= 0);
+      setLoading(false);
+      const statusRes = await statusPromise;
+      if (statusRes) {
+        setStatus(statusRes.status);
+        setLimitReached(statusRes.status.uploadsLeft !== null && statusRes.status.uploadsLeft <= 0);
+      }
     } catch {
+      setLoadFailed(true);
       setError("Не удалось загрузить библиотеку подложек.");
     } finally {
       setLoading(false);
@@ -117,6 +134,26 @@ export function OverlayLibrary({
   useEffect(() => {
     void load();
   }, [load]);
+
+  const uploadingRef = useRef(false);
+  uploadingRef.current = uploading;
+  useEffect(() => {
+    const refresh = () => {
+      if (uploadingRef.current || document.visibilityState === "hidden") return;
+      void apiRef.current.list().then((r) => {
+        if (!uploadingRef.current) {
+          setItems(r.items);
+          setLoadFailed(false);
+        }
+      }).catch(() => undefined);
+    };
+    window.addEventListener("focus", refresh);
+    const off = onBackingsChanged(() => setTimeout(refresh, 0));
+    return () => {
+      window.removeEventListener("focus", refresh);
+      off();
+    };
+  }, []);
 
   const runBatch = async (list: File[]) => {
     if (list.length === 0) return;
@@ -212,19 +249,23 @@ export function OverlayLibrary({
           <div className="min-w-0 space-y-0.5">
             <h2 className="text-base font-semibold text-foreground">Твои подложки</h2>
             <p className="text-xs text-muted-foreground" data-testid="overlay-library-quota">
-              {status?.uploadsLimit != null
+              {loading
+                ? "Загружаю подложки..."
+                : loadFailed
+                  ? "Список подложек не загрузился"
+                  : status?.uploadsLimit != null
                 ? `Загружено ${items.length} из ${status.uploadsLimit} в демо-доступе`
                 : `Загружено ${items.length} - хранение без лимита по подписке`}
             </p>
             <p className="text-[11px] text-muted-foreground" data-testid="overlay-library-autopublish-note">
-              Подложки собираются только со сценарными текстами по глубокому анализу и выходят каждый день по расписанию. Можно выбрать до {OVERLAY_BULK_MAX_FILES} видео сразу с телефона или компьютера.
+              Видео и фото в одной галерее. Можно выбрать до {OVERLAY_BULK_MAX_FILES} файлов сразу с телефона или компьютера. Фото превращается в видео на 6 секунд. Если включён автопилот, новые подложки идут в его запас.
             </p>
           </div>
           <div className="flex items-center gap-2">
             <input
               ref={fileInputRef}
               type="file"
-              accept="video/mp4,video/quicktime,video/webm,video/*"
+              accept={`${OVERLAY_ACCEPT},video/*`}
               multiple
               className="hidden"
               data-testid="overlay-library-file-input"
@@ -302,7 +343,7 @@ export function OverlayLibrary({
         {!uploading && !limitReached && !compact && (
           <div className="hidden items-center justify-center gap-2 rounded-xl border border-dashed border-border px-3 py-2 text-[11px] text-muted-foreground sm:flex">
             <Upload className="size-3.5" aria-hidden="true" />
-            <span>Перетащи сюда до {OVERLAY_BULK_MAX_FILES} видео сразу (MP4, MOV, WebM)</span>
+            <span>Перетащи сюда до {OVERLAY_BULK_MAX_FILES} видео и фото сразу (MP4, MOV, WebM, JPG, PNG, HEIC)</span>
           </div>
         )}
       </div>
@@ -314,6 +355,12 @@ export function OverlayLibrary({
           className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted px-3.5 py-2.5 text-xs text-foreground"
         >
           <span>{error}</span>
+          {loadFailed && (
+            <button type="button" onClick={() => void load()} data-testid="overlay-library-reload" className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full bg-foreground px-3 text-[11px] font-semibold text-background hover:opacity-90">
+              <RotateCcw className="size-3" aria-hidden="true" />
+              <span>Обновить</span>
+            </button>
+          )}
           {failedUploads.length > 0 && !uploading && (
             <button
               type="button"
@@ -328,18 +375,20 @@ export function OverlayLibrary({
         </div>
       )}
 
+      {!injectedApi && !compact && <Suspense fallback={null}><SavedOverlayDrafts /></Suspense>}
+
       {loading ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" data-testid="overlay-library-loading">
           {[0, 1, 2, 3].map((k) => (
             <div key={k} className="aspect-[9/16] animate-pulse rounded-2xl bg-muted" />
           ))}
         </div>
-      ) : items.length === 0 ? (
+      ) : loadFailed ? null : items.length === 0 ? (
         <div className="rounded-2xl border border-border bg-card p-6 text-center" data-testid="overlay-library-empty">
           <Film className="mx-auto size-7 text-muted-foreground" aria-hidden="true" />
           <p className="mt-2 text-sm font-medium text-foreground">Подложек пока нет</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Загрузи короткие вертикальные видео 5-7 секунд без речи - OKI будет собирать из них сценарные ролики и публиковать каждый день.
+            Загрузи короткие вертикальные видео или фото - они появятся здесь и в чате OKI.
           </p>
         </div>
       ) : (
