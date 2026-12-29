@@ -792,6 +792,25 @@ export async function handleTemplateWorker(
     return url ? noStoreJson({ upload_url: url }) : noStoreJson({ error: "Job not processing" }, 409);
   }
 
+  if ((body as { mode?: unknown } | null)?.mode === "template-upload" && action === "template-complete") {
+    const u = z.object({ job_id: z.string().uuid(), object_path: z.string().min(3).max(400) }).safeParse(body);
+    if (!u.success) return noStoreJson({ error: "Invalid upload payload" }, 400);
+    const { data: job } = await db
+      .from("video_template_renders")
+      .select("user_id")
+      .eq("id", u.data.job_id)
+      .eq("status", "processing")
+      .maybeSingle();
+    if (!job || u.data.object_path !== `${job.user_id}/video-template-ready/${u.data.job_id}.mp4`) {
+      return noStoreJson({ error: "Job not processing" }, 409);
+    }
+    const { data: up } = await supabaseAdmin.storage
+      .from(GENERATED_BUCKET)
+      .createSignedUploadUrl(u.data.object_path, { upsert: true });
+    if (!up?.signedUrl) return noStoreJson({ error: "Could not sign output upload URL" }, 500);
+    return noStoreJson({ upload_url: toBrowserUrl(up.signedUrl) });
+  }
+
   if ((body as { mode?: unknown } | null)?.mode === "story") {
     const story = await import("@/lib/story-video.server");
     if (action === "template-complete") {
@@ -884,7 +903,8 @@ export async function handleTemplateWorker(
   const parsed = failTemplateInput.safeParse(body);
   if (!parsed.success) return noStoreJson({ error: "Invalid fail payload" }, 400);
   const { job_id, error: errText } = parsed.data;
-  const safeError = (errText || "Render failed").slice(0, 2000);
+  console.error("[video-template] render failed", job_id, (errText || "Render failed").slice(0, 300));
+  const safeError = "Не получилось собрать ролик. Кредиты возвращены, попробуй ещё раз.";
 
   const { data: failedRow, error: failErr } = await db
     .from("video_template_renders")
