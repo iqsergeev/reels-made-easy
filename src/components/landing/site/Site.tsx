@@ -53,6 +53,22 @@ export function Site({
       document.removeEventListener("keydown", escape);
     };
   }, []);
+  const pricingLink = (
+    <a
+      href="/credits-pricing"
+      onClick={
+        localeLink
+          ? (event) => {
+              if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+                persistLang(lang);
+              }
+            }
+          : undefined
+      }
+    >
+      {en ? "Pricing" : "Цены"}
+    </a>
+  );
   const nav = (
     <>
       <a href="/products/oki">OKI</a>
@@ -60,6 +76,7 @@ export function Site({
       <a href="/products/plan">{system.plan.label}</a>
       <a href="/products/connections">{system.connections.label}</a>
       <a href="/products/articles">{system.articles.label}</a>
+      {pricingLink}
     </>
   );
   return (
@@ -126,6 +143,7 @@ export function Site({
           <Link to="/" className="brand">
             <Wordmark />
           </Link>
+          {pricingLink}
           <a href={en ? "/en/guides" : "/guides"}>{en ? "Guides" : "Статьи"}</a>
           <a href={en ? "/en/faq" : "/faq"}>{en ? "FAQ" : "Вопросы и ответы"}</a>
           <a href={TELEGRAM_CHANNEL_URL} target="_blank" rel="noopener noreferrer">
@@ -177,7 +195,13 @@ export function Formats({ except }: { except?: FormatId }) {
   );
 }
 
-export function Steps({ steps }: { steps: readonly (readonly [string, string])[] }) {
+export function Steps({
+  steps,
+  lastExtra,
+}: {
+  steps: readonly (readonly [string, string])[];
+  lastExtra?: ReactNode;
+}) {
   return (
     <div className="steps">
       {steps.map(([title, body], i) => (
@@ -185,6 +209,7 @@ export function Steps({ steps }: { steps: readonly (readonly [string, string])[]
           <div className="number">{String(i + 1).padStart(2, "0")}</div>
           <b>{title}</b>
           <small>{body}</small>
+          {i === steps.length - 1 ? lastExtra : null}
         </div>
       ))}
     </div>
