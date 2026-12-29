@@ -174,7 +174,7 @@ export type GrokSpeech = { bytes: Uint8Array<ArrayBuffer>; type: string };
 export async function grokSpeech(
   cfg: GrokVoiceConfig,
   text: string,
-  opts: { transport?: GrokTtsTransport } = {},
+  opts: { transport?: GrokTtsTransport; language?: "ru" | "en" } = {},
 ): Promise<GrokSpeech | null> {
   const t = text.trim();
   if (!t) return null;
@@ -184,7 +184,7 @@ export async function grokSpeech(
       body: {
         text: t,
         voice_id: cfg.voice,
-        language: "ru",
+        language: opts.language ?? "ru",
         speed: cfg.speed,
         output_format: { codec: "wav", sample_rate: 24000 },
       },

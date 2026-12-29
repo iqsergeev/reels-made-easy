@@ -627,8 +627,34 @@ async function processTemplateJob(claimed) {
       return;
     }
 
-    const avatarPath = join(folder, "avatar.mp4");
-    await downloadToFile(job.avatar_url, avatarPath);
+    let avatarPath = null;
+    if (job.avatar_url) {
+      avatarPath = join(folder, "avatar.mp4");
+      await downloadToFile(job.avatar_url, avatarPath);
+    }
+    let assembly = null;
+    if (Array.isArray(job.assembly) && job.assembly.length) {
+      const cache = new Map();
+      if (job.avatar_url) cache.set(job.avatar_url, avatarPath);
+      const fetchOnce = async (url) => {
+        if (cache.has(url)) return cache.get(url);
+        const p = join(folder, `scene-${cache.size}.bin`);
+        await downloadToFile(url, p);
+        cache.set(url, p);
+        return p;
+      };
+      assembly = [];
+      for (const s of job.assembly.slice(0, 16)) {
+        assembly.push({
+          kind: s.kind,
+          path: await fetchOnce(s.url),
+          afterPath: s.after_url ? await fetchOnce(s.after_url) : undefined,
+          weight: s.weight,
+          sync: Boolean(s.sync),
+          offset: s.offset,
+        });
+      }
+    }
     let voicePath = null;
     if (job.voice_url) {
       voicePath = join(folder, "voice.audio");
@@ -644,6 +670,8 @@ async function processTemplateJob(claimed) {
       template: job.template,
       inputs: {
         avatarVideoPath: avatarPath,
+        assembly,
+        overlayEngine: job.overlay_engine ?? undefined,
         voicePath,
         musicPath,
         scriptText: job.script_text ?? "",

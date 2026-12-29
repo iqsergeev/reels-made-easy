@@ -18,7 +18,9 @@ import { promisify } from "node:util";
 import { CLEAN_METADATA_ARGS } from "./clean-metadata.mjs";
 import { detectFaces } from "./face-detect.mjs";
 import { alignScriptToAudio } from "./template-align.mjs";
-import { renderHyperframesOverlay } from "./template-hyperframes.mjs";
+import { renderHyperframesOverlay, resolveHyperframesBin } from "./template-hyperframes.mjs";
+import { writeAssOverlay } from "./template-ass.mjs";
+import { assembleScenes, probeMedia } from "./template-assemble.mjs";
 import { resolveTemplateTimeline, validateTemplate } from "./template-schema.mjs";
 
 const execute = promisify(execFile);
@@ -609,13 +611,27 @@ export async function renderVideoTemplate({
     throw new Error(`Invalid video template: ${JSON.stringify(validated.errors)}`);
   }
   const template = validated.template;
-  if (!inputs?.avatarVideoPath) throw new Error("inputs.avatarVideoPath is required");
+  const assembly = Array.isArray(inputs?.assembly) && inputs.assembly.length ? inputs.assembly : null;
+  if (!inputs?.avatarVideoPath && !assembly) throw new Error("inputs.avatarVideoPath is required");
 
   await mkdir(workDir, { recursive: true });
   const started = Date.now();
 
   let activeAvatarPath = inputs.avatarVideoPath;
   let activeVoicePath = inputs.voicePath || inputs.avatarVideoPath;
+  if (assembly) {
+    if (!activeVoicePath) throw new Error("voice is required for scene assembly");
+    const voiceInfo = await probeMedia(activeVoicePath);
+    if (!voiceInfo.hasAudio || voiceInfo.duration <= 0) throw new Error("assembly voice has no audio");
+    activeAvatarPath = await assembleScenes({
+      segments: assembly,
+      durationSec: Math.max(voiceInfo.duration, Number(template.duration.min_s ?? 0)),
+      w: template.canvas.w,
+      h: template.canvas.h,
+      fps: template.canvas.fps,
+      workDir: join(workDir, "assembly"),
+    });
+  }
   // Разделение ttsText (может содержать ударения для TTS) и captionText (чистый текст без ударений для субтитров/alignment)
   const ttsText = String(inputs.ttsText ?? inputs.scriptText ?? "");
   const captionText = String(inputs.captionText ?? inputs.scriptText ?? ttsText);
@@ -652,14 +668,18 @@ export async function renderVideoTemplate({
   });
 
   // 4. Рендер слоя графики и выезжающих титров с альфой через HyperFrames (Apache-2.0)
-  const hyperframes = await renderHyperframesOverlay({
-    template,
-    timeline,
-    captionY: facePlacement.captionY,
-    workDir,
-    format: "webm",
-    workers,
-  });
+  const useAss = inputs.overlayEngine === "ass" || !(await resolveHyperframesBin()).available;
+  const assPath = useAss ? await writeAssOverlay({ template, timeline, captionY: facePlacement.captionY, workDir }) : null;
+  const hyperframes = useAss
+    ? { overlayPath: assPath, version: "ass", renderMs: 0, frames: 0 }
+    : await renderHyperframesOverlay({
+        template,
+        timeline,
+        captionY: facePlacement.captionY,
+        workDir,
+        format: "webm",
+        workers,
+      });
 
   // 5. Уникализация + многосценный композитинг в FFmpeg + SFX + фоновый бит + очистка метаданных
   const uniq = buildUniquificationParams(template.uniquification, seed);
@@ -691,9 +711,9 @@ export async function renderVideoTemplate({
   }
 
   const overlayInputIdx = videoPlan.videoInputs.length;
-  ffmpegArgs.push("-c:v", "libvpx-vp9", "-i", hyperframes.overlayPath);
+  if (!useAss) ffmpegArgs.push("-c:v", "libvpx-vp9", "-i", hyperframes.overlayPath);
 
-  const voiceInputIdx = overlayInputIdx + 1;
+  const voiceInputIdx = useAss ? overlayInputIdx : overlayInputIdx + 1;
   ffmpegArgs.push("-i", activeVoicePath);
 
   const hasMusicFile = Boolean(inputs.musicPath);
@@ -706,8 +726,9 @@ export async function renderVideoTemplate({
 
   const filterParts = [
     ...videoPlan.filterParts,
-    `[${overlayInputIdx}:v]fps=${fps},format=yuva420p[ov]`,
-    `[bg][ov]overlay=0:0:shortest=0,format=yuv420p[vout]`,
+    ...(useAss
+      ? [`[bg]format=yuv420p,ass='${assPath.replace(/[:'\\]/g, "\\$&")}'[vout]`]
+      : [`[${overlayInputIdx}:v]fps=${fps},format=yuva420p[ov]`, `[bg][ov]overlay=0:0:shortest=0,format=yuv420p[vout]`]),
   ];
 
   // Аудио-граф: голос + опциональная музыка/процедурный бит с дакингом + опциональные SFX
