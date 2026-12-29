@@ -424,7 +424,13 @@ export function ContentGenerationPanel({
   showBannerLink = true,
   incomingRef,
   incomingPrompt,
+  hidden = false,
+  onHide,
 }: {
+  /** Скрыть панель, сохранив её состояние (вкладка «Шаблоны»). */
+  hidden?: boolean;
+  /** Если передан, показывает кнопку скрытия панели. */
+  onHide?: (() => void) | undefined;
   /** Какие группы моделей доступны (1.439): редактор «Картинки» - только image, «Видео с нейросетями» - только video. */
   groups?: readonly ContentModelGroup[];
   onCreated: (item: GeneratedItem) => void;
@@ -1358,10 +1364,25 @@ export function ContentGenerationPanel({
       ref={rootRef}
       // Нижний отступ main - max(2rem, safe-area): липкая граница считается от него, поэтому на телефоне сдвигаем панель
       // на этот отступ вниз (как в «Цехе»): она стоит вплотную к низу экрана, safe-area держит сама панель.
-      className="pointer-events-none sticky bottom-0 z-30 mt-auto pt-4 w-full min-w-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:bottom-[calc(-1*max(2rem,env(safe-area-inset-bottom)))] max-lg:-mx-4 max-lg:-mb-[max(2rem,env(safe-area-inset-bottom))] max-lg:w-[calc(100%+2rem)] max-lg:pb-0 sm:max-lg:-mx-6 sm:max-lg:w-[calc(100%+3rem)]"
+      className={cn(
+        "pointer-events-none sticky bottom-0 z-30 mt-auto pt-4 w-full min-w-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:bottom-[calc(-1*max(2rem,env(safe-area-inset-bottom)))] max-lg:-mx-4 max-lg:-mb-[max(2rem,env(safe-area-inset-bottom))] max-lg:w-[calc(100%+2rem)] max-lg:pb-0 sm:max-lg:-mx-6 sm:max-lg:w-[calc(100%+3rem)]",
+        hidden && "hidden",
+      )}
       data-testid="content-panel"
       data-collapsed={mobile ? String(collapsed) : undefined}
     >
+      {onHide ? (
+        <div className="mx-auto mb-1.5 flex w-full max-w-[760px] justify-end max-lg:max-w-none max-lg:px-4">
+          <button
+            type="button"
+            onClick={onHide}
+            data-testid="content-panel-hide"
+            className="pointer-events-auto inline-flex h-8 cursor-pointer items-center rounded-full border border-border bg-background px-3 text-[12px] font-medium text-foreground shadow-md hover:bg-muted"
+          >
+            {String(t.locale).startsWith("en") ? "Hide generation panel" : "Скрыть панель генерации"}
+          </button>
+        </div>
+      ) : null}
       <div
         className={cn(
           "pointer-events-auto relative mx-auto w-full max-w-[760px] rounded-3xl border bg-[#111111]/70 p-2.5 shadow-[0_8px_32px_rgba(0,0,0,0.45)] backdrop-blur-xl transition-colors max-lg:max-w-none max-lg:rounded-b-none max-lg:rounded-t-[24px] max-lg:border-x-0 max-lg:border-b-0 max-lg:bg-[#111111]/70 max-lg:text-white max-lg:px-4 max-lg:pb-[calc(env(safe-area-inset-bottom)+0.375rem)] max-lg:pt-0",

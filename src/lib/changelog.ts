@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.696",
+    date: "2026-12-29",
+    bullets: {
+      ru: [
+        "На вкладке «Шаблоны» панель генерации больше не перекрывает кнопки карточек",
+        "Панель генерации открывается, когда ты выбираешь шаблон для генерации, и её можно скрыть",
+      ],
+      en: [
+        "On the Templates tab, the generation panel no longer covers card buttons",
+        "The generation panel opens when you pick a template for generation, and you can hide it",
+      ],
+    },
+  },
+  {
     version: "1.695",
     date: "2026-12-28",
     bullets: {

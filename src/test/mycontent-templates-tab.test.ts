@@ -18,4 +18,8 @@ describe("Мой контент: вкладка «Шаблоны»", () => {
       expect(f).not.toMatch(/\b(bg|text|border)-(green|emerald|purple|violet|yellow|amber)-/);
     }
   });
+  it("не перекрывает кнопки шаблонов панелью генерации", () => {
+    expect(mc).toContain("hidden={showTemplates && !templatesPanelOpen}");
+    expect(mc.match(/openTemplatesPanel\(\{/g)?.length).toBe(3);
+  });
 });
