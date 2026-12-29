@@ -247,7 +247,7 @@ type WhisperResponse = {
 };
 
 /** Отправляет multipart-запрос на OpenAI Whisper (через OKI_XAI_PROXY при наличии, иначе напрямую). */
-async function postOpenAiWhisper(audioBuf: Buffer, apiKey: string): Promise<WhisperResponse | null> {
+export async function postOpenAiWhisper(audioBuf: Buffer, apiKey: string): Promise<WhisperResponse | null> {
   const boundary = `----xreelsWhisper${randomUUID().replace(/-/g, "")}`;
   const parts: Buffer[] = [];
   const addField = (name: string, value: string) => {

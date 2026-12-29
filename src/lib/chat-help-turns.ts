@@ -31,16 +31,16 @@ function cleanPodlozhkaState(raw: unknown): string | null {
     const parsed = JSON.parse(json) as unknown;
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
     const kind = (parsed as Record<string, unknown>)["kind"];
-    return kind === "funnel" || kind === "flow" ? json : null;
+    return kind === "funnel" || kind === "flow" || kind === "story" ? json : null;
   } catch {
     return null;
   }
 }
 
 /** Разобрать сохранённый снимок шага «Видео с подложкой». */
-export function readPodlozhkaState(raw: string | undefined): { kind: "funnel" | "flow"; [k: string]: unknown } | null {
+export function readPodlozhkaState(raw: string | undefined): { kind: "funnel" | "flow" | "story"; [k: string]: unknown } | null {
   const json = raw ? cleanPodlozhkaState(raw) : null;
-  return json ? (JSON.parse(json) as { kind: "funnel" | "flow" }) : null;
+  return json ? (JSON.parse(json) as { kind: "funnel" | "flow" | "story" }) : null;
 }
 
 /** Сколько последних ходов храним. */

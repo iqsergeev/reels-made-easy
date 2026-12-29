@@ -123,7 +123,10 @@ export function OkiOverlayFunnelEntry({
   onPersist,
   initialState,
   onStateChange,
+  onStory,
 }: {
+  /** Открыть отдельный режим сюжетного ролика. */
+  onStory?: ((request: string, ownIds: string[]) => void) | undefined;
   /** Сохранённый шаг воронки (возврат в чат из «Мои чаты»). */
   initialState?: OverlayFunnelSnapshot | null | undefined;
   onStateChange?: ((state: OverlayFunnelSnapshot) => void) | undefined;
@@ -161,6 +164,8 @@ export function OkiOverlayFunnelEntry({
   const [textMode, setTextMode] = useState<HookMode>(init?.textMode ?? "scenario");
   const [delivery, setDelivery] = useState<SimpleDelivery>(init?.delivery ?? "niche");
   const [topic, setTopic] = useState(init?.topic ?? "");
+  const [storyOpen, setStoryOpen] = useState(false);
+  const [storyText, setStoryText] = useState("");
   const [textLength, setTextLength] = useState<OverlayTextLength | null>(init?.textLength ?? null);
   const flowSnapRef = useRef<PodlozhkaFlowSnapshot | null>(init?.flow ?? null);
   const onStateRef = useRef(onStateChange);
@@ -805,6 +810,33 @@ export function OkiOverlayFunnelEntry({
               {T("Подготовить тексты", "Prepare texts")}
             </button>
           </div>
+        </div>
+      )}
+      {onStory && !en && (
+        <div className="min-w-0 space-y-2 rounded-2xl border border-border bg-card p-3.5" data-testid="overlay-funnel-story">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-foreground">Сюжетный ролик</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">Несколько сцен, озвучка, субтитры и музыка. Можно без своих видео.</p>
+            </div>
+            {!storyOpen && (
+              <button type="button" onClick={() => setStoryOpen(true)} data-testid="overlay-funnel-story-open"
+                className="inline-flex h-8 cursor-pointer items-center rounded-full border border-border bg-[var(--pill)] px-3 text-xs font-medium text-foreground hover:border-foreground/40">
+                Выбрать
+              </button>
+            )}
+          </div>
+          {storyOpen && (
+            <>
+              <textarea rows={4} value={storyText} maxLength={3000} onChange={(e) => setStoryText(e.target.value)} data-testid="overlay-funnel-story-text"
+                placeholder="Опиши ролик: чем занимаешься, о чём рассказать, длительность и что зритель должен сделать в конце"
+                className="w-full min-w-0 rounded-xl border border-border bg-muted px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-foreground focus:outline-none" />
+              <button type="button" disabled={storyText.trim().length < 10} onClick={() => { onStory(storyText.trim(), selectedIds); setStoryOpen(false); setStoryText(""); }} data-testid="overlay-funnel-story-start"
+                className="inline-flex h-9 cursor-pointer items-center rounded-full bg-foreground px-4 text-xs font-semibold text-background hover:opacity-90 disabled:opacity-40">
+                Продолжить
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>

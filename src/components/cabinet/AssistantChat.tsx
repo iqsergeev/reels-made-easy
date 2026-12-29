@@ -155,6 +155,8 @@ import { useLang } from "@/lib/i18n";
 import type { CapabilityRoute } from "@/lib/capabilities";
 import { OkiPodlozhkaFlow, OkiRestoredPodlozhka, type PodlozhkaApi, type PodlozhkaFlowSnapshot, type PodlozhkaVideo } from "./OkiPodlozhkaFlow";
 import { OkiOverlayFunnelEntry, type OverlayFunnelSnapshot } from "./OkiOverlayFunnelEntry";
+import { isStoryVideoRequest } from "@/lib/story-video";
+import { StoryVideoLazy, type StoryChatState } from "./StoryVideoLazy";
 import { OVERLAY_INBOX_REPLY_EN, OVERLAY_INBOX_REPLY_RU, sendToOverlayInbox } from "@/lib/overlay-funnel-inbox";
 import { hookTopic, podlozhkaChatTitle, type WorkshopDraftFocus } from "@/lib/podlozhka-project";
 import { generatePodlozhkaHooks } from "@/lib/oki-overlay-hooks.functions";
@@ -678,6 +680,8 @@ export function AssistantChat({
       });
     }, 700);
   }, [setConversationId]);
+  const storyProjectsRef = useRef<Record<string, string>>({});
+  const storyMissingRef = useRef<Record<string, boolean>>({});
   const podlozhkaStateCache = useRef(new Map<string, ReturnType<typeof readPodlozhkaState>>());
   const turnPodlozhkaState = (raw: string | undefined) => {
     if (!raw) return null;
@@ -1592,6 +1596,31 @@ export function AssistantChat({
       if (said === OVERLAY_INBOX_REPLY_RU || said === OVERLAY_INBOX_REPLY_EN) continue;
       funnelTurn = t;
       break;
+    }
+    // Сюжетный ролик: отдельный режим вместо хуков и раскадровки.
+    if (!replaceTurnId && typed && funnelMedia.length === own.length) {
+      const prevStory = lastTurn ? (readPodlozhkaState(lastTurn.podlozhkaState) as unknown as StoryChatState | null) : null;
+      const followUp = prevStory?.kind === "story" && !prevStory.projectId && !storyProjectsRef.current[lastTurn!.id] && !smallTalk &&
+        (storyMissingRef.current[lastTurn!.id] === true || /(сток|своих\s+(видео|исходник|ролик)|без\s+(своих|моих|ai|ии)|озвуч|субтитр|музык|призыв|cta|\d+\s*(с|сек))/i.test(typed));
+      if (isStoryVideoRequest(typed) || followUp) {
+        const media = funnelMedia.map((a) => ({ chatPath: a.url!.slice(STORAGE_REF_PREFIX.length), name: a.name })).slice(0, 12);
+        const ownIds = followUp ? prevStory!.ownIds : undefined;
+        const st: StoryChatState = {
+          kind: "story",
+          request: (followUp ? prevStory!.request + "\n" + typed : typed).slice(-3000),
+          ...(media.length ? { media } : {}),
+          ...(ownIds?.length ? { ownIds } : {}),
+        };
+        const turn: AssistantTurn = {
+          id, at, user: v,
+          answer: { kind: "text", text: "Соберём сюжетный ролик: сцены, озвучка, субтитры и музыка. Сначала покажу сценарий, кадры и стоимость, а соберу только после твоего подтверждения." },
+          podlozhkaState: JSON.stringify(st),
+        };
+        setTurns((cur) => [...cur, turn]);
+        persistPodlozhkaState(turn, st, "Сюжетный ролик");
+        sendLockRef.current = false;
+        return;
+      }
     }
     if (!replaceTurnId && funnelTurn && funnelMedia.length > 0 && funnelMedia.length === own.length &&
       !/анализ|разбер|не собирай|analy[sz]/i.test(typed) &&
@@ -3494,9 +3523,42 @@ export function AssistantChat({
                         ) : null}
                       </>
                     )}
-                    {overlayFunnelTurns[turn.id] || turnPodlozhkaState(turn.podlozhkaState)?.kind === "funnel" ? (
+                    {turnPodlozhkaState(turn.podlozhkaState)?.kind === "story" ? (() => {
+                      const st = turnPodlozhkaState(turn.podlozhkaState) as unknown as StoryChatState;
+                      return (
+                        <StoryVideoLazy
+                          key={turn.id}
+                          request={st.request || turn.user}
+                          projectId={st.projectId}
+                          media={st.media}
+                          ownIds={st.ownIds}
+                          onOwn={(ids) => {
+                            const next: StoryChatState = { kind: "story", request: st.request, ownIds: ids };
+                            setTurns((cur) => cur.map((t) => (t.id === turn.id ? { ...t, podlozhkaState: JSON.stringify(next) } : t)));
+                            persistPodlozhkaState(turn, next, "Сюжетный ролик");
+                          }}
+                          onMissing={(m) => { storyMissingRef.current[turn.id] = m; }}
+                          onProject={(projectId) => {
+                            storyProjectsRef.current[turn.id] = projectId;
+                            const next: StoryChatState = { kind: "story", request: st.request, projectId };
+                            setTurns((cur) => cur.map((t) => (t.id === turn.id ? { ...t, podlozhkaState: JSON.stringify(next) } : t)));
+                            persistPodlozhkaState(turn, next, "Сюжетный ролик");
+                          }}
+                        />
+                      );
+                    })() : overlayFunnelTurns[turn.id] || turnPodlozhkaState(turn.podlozhkaState)?.kind === "funnel" ? (
                       <OkiOverlayFunnelEntry
                         inboxKey={turn.id}
+                        onStory={(request, ownIds) => {
+                          const st: StoryChatState = { kind: "story", request, ...(ownIds.length ? { ownIds: ownIds.slice(0, 12) } : {}) };
+                          const next: AssistantTurn = {
+                            id: "story-" + Date.now(), at: Date.now(), user: request,
+                            answer: { kind: "text", text: "Соберём сюжетный ролик: сцены, озвучка, субтитры и музыка. Сначала покажу сценарий, кадры и стоимость, а соберу только после твоего подтверждения." },
+                            podlozhkaState: JSON.stringify(st),
+                          };
+                          setTurns((cur) => [...cur, next]);
+                          persistPodlozhkaState(next, st, "Сюжетный ролик");
+                        }}
                         initialState={turnPodlozhkaState(turn.podlozhkaState)?.kind === "funnel"
                           ? (turnPodlozhkaState(turn.podlozhkaState) as unknown as OverlayFunnelSnapshot)
                           : undefined}

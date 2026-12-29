@@ -20,6 +20,7 @@ import { analyzeReachSource, pickBackingAsset, renderReachReel, runFfprobe, segm
 import { CutError, checkInfo, clipCount, clipRenderArgs, downloadSource, fetchInfo, heatmapPerSecond, loudnessPerSecond, pickHighlights, scoreSeconds, speechPerSecond, transcriptFor } from "./video-cuts.mjs";
 import { renderVideoTemplate } from "./template-render.mjs";
 import { analyzeReferenceToSkeleton } from "./template-analyze.mjs";
+import { renderStoryVideo } from "./story-render.mjs";
 
 const execute = promisify(execFile);
 const pollMs = Number(process.env.POLL_INTERVAL_MS ?? 2000);
@@ -551,7 +552,7 @@ async function processCutJob(claimed) {
 
 async function claimTemplateJob() {
   try {
-    const data = await api("/template-claim");
+    const data = await api("/template-claim", { story: true });
     if (!data.job) return null;
     return data;
   } catch (error) {
@@ -567,6 +568,45 @@ async function processTemplateJob(claimed) {
   const job = claimed.job;
   const folder = await mkdtemp(join(tmpdir(), "reels-template-"));
   try {
+    if (job.mode === "story") {
+      const voicePath = join(folder, "voice.mp3");
+      await downloadToFile(job.voice_url, voicePath);
+      let musicPath = null;
+      if (job.music_url) {
+        musicPath = join(folder, "music.ogg");
+        await downloadToFile(job.music_url, musicPath);
+      }
+      const assets = new Map();
+      for (const [i, a] of job.assets.entries()) {
+        const path = join(folder, `asset-${i}.${a.kind === "image" ? "jpg" : "mp4"}`);
+        await downloadToFile(a.url, path);
+        assets.set(a.id, { kind: a.kind, path });
+      }
+      const outputPath = join(folder, "output.mp4");
+      const result = await renderStoryVideo({
+        job: {
+          voicePath,
+          musicPath,
+          hook: job.hook,
+          targetSec: job.target_sec,
+          asrWords: job.asr_words,
+          scenes: job.scenes.map((s) => ({ ...s, ...assets.get(s.asset_id) })),
+        },
+        dir: join(folder, "render"),
+        outputPath,
+      });
+      await uploadFile(job.upload_url, outputPath, "video/mp4");
+      await api("/template-complete", {
+        mode: "story",
+        job_id: job.id,
+        object_path: job.object_path,
+        duration_sec: result.durationSec,
+        qc: result.qc,
+        timeline: result.timeline,
+      });
+      console.log(`Story job ${job.id}: rendered in ${Math.round(result.totalMs / 1000)} s.`);
+      return;
+    }
     if (job.mode === "analyze_reference") {
       const refPath = join(folder, "reference.mp4");
       await downloadToFile(job.reference_url, refPath);
@@ -626,7 +666,7 @@ async function processTemplateJob(claimed) {
   } catch (error) {
     console.error(`Template job ${job.id} failed`, formatFailure(error));
     try {
-      await api("/template-fail", { job_id: job.id, error: formatFailure(error) });
+      await api("/template-fail", { job_id: job.id, error: formatFailure(error), ...(job.mode === "story" ? { mode: "story" } : {}) });
     } catch (failError) {
       console.error("Could not report template failure", failError instanceof Error ? failError.message.slice(0, 200) : "");
     }
