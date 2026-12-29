@@ -861,6 +861,25 @@ export async function claimStory(db: SupabaseClient) {
   }
 }
 
+export async function storyUploadUrl(
+  db: SupabaseClient,
+  id: string,
+  objectPath: string,
+): Promise<string | null> {
+  const { data } = await db
+    .from("story_videos")
+    .select("user_id, attempts")
+    .eq("id", id)
+    .eq("status", "processing")
+    .maybeSingle();
+  const row = data as { user_id: string; attempts: number } | null;
+  if (!row || objectPath !== `${row.user_id}/story-ready/${id}-${row.attempts}.mp4`) return null;
+  const { data: up } = await db.storage
+    .from(OUT)
+    .createSignedUploadUrl(objectPath, { upsert: true });
+  return up?.signedUrl ? browserUrl(up.signedUrl) : null;
+}
+
 export async function completeStory(
   db: SupabaseClient,
   body: {

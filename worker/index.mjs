@@ -595,7 +595,9 @@ async function processTemplateJob(claimed) {
         dir: join(folder, "render"),
         outputPath,
       });
-      await uploadFile(job.upload_url, outputPath, "video/mp4");
+      // Ссылка на загрузку живёт минуту, поэтому берём свежую после сборки.
+      const fresh = await api("/template-complete", { mode: "story-upload", job_id: job.id, object_path: job.object_path });
+      await uploadFile(fresh.upload_url, outputPath, "video/mp4");
       await api("/template-complete", {
         mode: "story",
         job_id: job.id,
