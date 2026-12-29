@@ -8,7 +8,13 @@ import { debitCredits, refundCredits } from "@/lib/credits.server";
 import { getRoutedTask, routeAndCreateTask } from "@/lib/providers/generation-router.server";
 import type { NicheShowcaseTemplate } from "./niche-showcase";
 import { interiorPrompt, planAssembly, type AssemblyScene } from "./niche-spec";
-import { cleanTemplateScript, fallbackScriptFromDescription, TEMPLATE_PHOTOS_MAX } from "./remix";
+import {
+  cleanGeneratedScript,
+  cleanTemplateScript,
+  descriptionScriptInstructions,
+  fallbackScriptFromDescription,
+  TEMPLATE_PHOTOS_MAX,
+} from "./remix";
 import { synthesizeTemplateVoice } from "./voice.server";
 
 const SOURCE_BUCKET = "reel-source-videos";
@@ -51,9 +57,9 @@ export type NicheInput = {
 const own = (userId: string, p: string | null | undefined): p is string =>
   typeof p === "string" && p.startsWith(`${userId}/`) && !p.includes("..");
 
-async function scriptFromDescription(
+export async function scriptFromDescription(
   desc: string,
-  tpl: RemixTemplate,
+  tpl: Pick<RemixTemplate, "id" | "title">,
   lang: "ru" | "en",
 ): Promise<string> {
   try {
@@ -61,18 +67,15 @@ async function scriptFromDescription(
     const res = await Promise.race([
       generateResponse({
         model: "openai/gpt-6-astra",
-        instructions:
-          lang === "en"
-            ? `Write a 15-25 second voiceover for a vertical reel "${tpl.title.en}" based only on the facts in the description. Do not invent facts. Return only the spoken text.`
-            : `Напиши текст озвучки на 15-25 секунд (40-60 слов) для вертикального ролика «${tpl.title.ru}» только по фактам из описания. Ничего не выдумывай. Обращение на «ты», только короткий дефис. Верни только текст для озвучки.`,
+        instructions: descriptionScriptInstructions(tpl.title[lang], lang),
         input: desc,
         max_output_tokens: 300,
       }),
       new Promise<null>((r) => setTimeout(() => r(null), 25_000)),
     ]);
     const r = res as any;
-    const out = cleanTemplateScript(r?.output_text ?? r?.output?.[0]?.content?.[0]?.text ?? "");
-    if (out.length >= 60) return out;
+    const out = cleanGeneratedScript(r?.output_text ?? r?.output?.[0]?.content?.[0]?.text ?? "");
+    if (out.length >= Math.min(60, Math.max(20, desc.length / 2))) return out;
   } catch {
     // запасной текст ниже
   }
