@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.702",
+    date: "2026-12-29",
+    bullets: {
+      ru: [
+        "В «Статистике» малые доли в воронке показываются точно, например 0,02%, и видно, от скольких просмотров они посчитаны. Добавлены сохранения, репосты, удержание, режимы выхода, время публикации и эффективность кодовых слов",
+        "Автоматизации кодовых слов показывают актуальное имя аккаунта, в настройках можно проверить слово без отправки, а в журнале видны источник и причина ошибки",
+        "Минимальные цены в окне баланса кредитов теперь берутся из общего прайса",
+      ],
+      en: [
+        "In Statistics, small funnel shares are shown precisely, such as 0.02%, along with the number of views they are based on. Saves, shares, retention, publishing modes, publishing time and code word performance were added",
+        "Code word automations show the current account name, settings let you test a word without sending anything, and the log shows the source and the reason for a failure",
+        "Minimum prices in the credit balance window now come from the shared pricing table",
+      ],
+    },
+  },
+  {
     version: "1.701",
     date: "2026-12-29",
     bullets: {
