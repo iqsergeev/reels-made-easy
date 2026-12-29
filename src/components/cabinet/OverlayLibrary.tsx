@@ -23,6 +23,7 @@ import { requestOpenPlan } from "@/lib/plan-limit";
 import { cn } from "@/lib/utils";
 import { OverlayThumb } from "./OverlayThumb";
 
+const SavedStoryVideos = lazy(() => import("./SavedStoryVideos").then((m) => ({ default: m.SavedStoryVideos })));
 const SavedOverlayDrafts = lazy(() => import("./SavedOverlayDrafts").then((m) => ({ default: m.SavedOverlayDrafts })));
 
 export type OverlayLibraryApi = {
@@ -376,6 +377,7 @@ export function OverlayLibrary({
       )}
 
       {!injectedApi && !compact && <Suspense fallback={null}><SavedOverlayDrafts /></Suspense>}
+      {!injectedApi && !compact && <Suspense fallback={null}><SavedStoryVideos /></Suspense>}
 
       {loading ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" data-testid="overlay-library-loading">

@@ -140,6 +140,7 @@ function classifyDebit(reason: string): { op: HistoryOp; model: string | null; c
   if (reason === "mcp_hooks" || reason.startsWith("hooks"))
     return { op: "hooks", model: null, count: 1 };
   if (reason.startsWith("yapping")) return { op: "yapping", model: null, count: 1 };
+  if (reason === "story_video") return { op: "video", model: null, count: 1 };
   return { op: "other", model: null, count: 1 };
 }
 
@@ -159,6 +160,7 @@ function refundMatcher(reason: string): ((d: Debit) => boolean) | null {
   }
   if (reason.startsWith("carousel") && reason.includes("refund")) return (d) => d.op === "carousel";
   if (reason.startsWith("yapping") && reason.includes("refund")) return (d) => d.op === "yapping";
+  if (reason === "story_video_refund") return (d) => d.row.reason === "story_video";
   if (reason.includes("refund")) return () => true;
   return null;
 }

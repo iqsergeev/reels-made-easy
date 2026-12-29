@@ -214,7 +214,8 @@ export function buildSourceCopyPrompt(opts: {
           ? `caption: a short story-like caption up to ${capMax} characters that develops the visible scene and the user's topic.`
           : `caption: a concise caption up to ${capMax} characters.`,
         "Never invent events, deals, numbers, biography or facts that are neither visible nor given by the user.",
-        "No calls to action to other channels, messengers, links or accounts. Only use a call to action the user asked for; otherwise end with a simple question.",
+        "No calls to action to other channels, messengers, links or accounts. Only use a call to action the user asked for; otherwise end with a simple question to the viewers.",
+        "The caption is the finished publication text for viewers. Never address the author, never describe it as a frame or a reel, and never ask the author what to write.",
         "Use only the short hyphen '-'. No hashtags. Write in English.",
       ].join("\n")
     : [
@@ -228,7 +229,8 @@ export function buildSourceCopyPrompt(opts: {
           : `caption: лаконичное описание до ${capMax} знаков.`,
         "Если пользователь задал ограничение длины, соблюдай его.",
         "Запрещено выдумывать события, сделки, цифры, биографию и факты, которых нет ни в кадре, ни в запросе пользователя.",
-        "Не добавляй призывы перейти в другие каналы, мессенджеры, по ссылкам или в чужие аккаунты. Используй только тот призыв, который попросил пользователь, иначе закончи простым вопросом.",
+        "Не добавляй призывы перейти в другие каналы, мессенджеры, по ссылкам или в чужие аккаунты. Используй только тот призыв, который попросил пользователь, иначе закончи простым вопросом к зрителям.",
+        "Описание - готовый текст публикации для зрителей. Не обращайся к автору, не называй происходящее «кадром» или «роликом» и не спрашивай автора, что написать.",
         "Обращайся на «ты». Только короткий дефис «-». Без хештегов. Пиши по-русски.",
       ].join("\n");
   const input = [

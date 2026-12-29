@@ -647,7 +647,16 @@ export async function handleTemplateWorker(
     const { data, error } = await db.rpc("claim_video_template_render");
     if (error) return noStoreJson({ error: "Claim failed" }, 500);
     const row = (Array.isArray(data) ? data[0] : data) as TemplateRenderRow | null;
-    if (!row) return noStoreJson({ job: null }, 200);
+    if (!row) {
+      // Сюжетные ролики отдаём только воркеру, который умеет их собирать.
+      const caps = (await request.json().catch(() => null)) as { story?: unknown } | null;
+      if (caps?.story === true) {
+        const { claimStory } = await import("@/lib/story-video.server");
+        const job = await claimStory(supabaseAdmin as never).catch(() => null);
+        if (job) return noStoreJson({ job }, 200);
+      }
+      return noStoreJson({ job: null }, 200);
+    }
     if (!row.source_video_path) {
       return noStoreJson({ error: "Missing source video path" }, 500);
     }
@@ -703,6 +712,27 @@ export async function handleTemplateWorker(
     body = await request.json();
   } catch {
     return noStoreJson({ error: "Invalid JSON" }, 400);
+  }
+
+  if ((body as { mode?: unknown } | null)?.mode === "story") {
+    const story = await import("@/lib/story-video.server");
+    if (action === "template-complete") {
+      const p = z.object({
+        job_id: z.string().uuid(),
+        object_path: z.string().min(3).max(400),
+        duration_sec: z.number().min(0).max(600),
+        qc: z.object({ ok: z.boolean(), checks: z.array(z.object({ id: z.string().max(40), ok: z.boolean() })).max(20) }).passthrough(),
+        timeline: z.array(z.object({ id: z.string().max(20), duration: z.number().min(0).max(600) })).max(20).optional(),
+      }).safeParse(body);
+      if (!p.success) return noStoreJson({ error: "Invalid complete payload" }, 400);
+      const ok = await story.completeStory(supabaseAdmin as never, p.data as never);
+      return ok ? noStoreJson({ ok: true }) : noStoreJson({ error: "Job not processing" }, 409);
+    }
+    const f = failTemplateInput.safeParse(body);
+    if (!f.success) return noStoreJson({ error: "Invalid fail payload" }, 400);
+    console.error("[story-video] render failed", f.data.error.slice(0, 300));
+    const ok = await story.failStory(supabaseAdmin as never, f.data.job_id, "processing", "Не получилось собрать ролик. Кредиты возвращены, попробуй ещё раз.");
+    return ok ? noStoreJson({ ok: true }) : noStoreJson({ error: "Job not processing" }, 409);
   }
 
   if (action === "template-complete") {

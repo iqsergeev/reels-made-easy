@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.705",
+    date: "2026-12-29",
+    bullets: {
+      ru: [
+        "В чате OKI появился режим «Сюжетный ролик»: несколько сцен, озвучка, субтитры по словам и музыка",
+        "Кадры можно взять из своих видео и фото или из свободной библиотеки, а сценарий и голос настроить до сборки",
+        "Стоимость видна по этапам, готовый ролик сохраняется в «Мой контент» без публикации",
+      ],
+      en: [
+        "OKI chat has a new story video option: several scenes, voiceover, word-level subtitles and music",
+        "Use your own videos and photos or frames from a free library, and adjust the script and voice before rendering",
+        "The cost is shown per stage, and the finished video is saved to My content without publishing",
+      ],
+    },
+  },
+  {
     version: "1.704",
     date: "2026-12-29",
     bullets: {

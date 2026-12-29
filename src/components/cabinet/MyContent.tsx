@@ -355,7 +355,7 @@ export function MyContent({
 
   const isYappingRecording = (g: GeneratedItem) => g.kind === "video" && g.model === YAPPING_RECORDING_MODEL;
   const modelLabel = (g: GeneratedItem) =>
-    isYappingRecording(g) ? c.yappingRecording : g.params["expert"] === true ? c.kinds.expert.title : contentModel(g.model).name;
+    g.model === "story-video" ? "Сюжетный ролик" : isYappingRecording(g) ? c.yappingRecording : g.params["expert"] === true ? c.kinds.expert.title : contentModel(g.model).name;
   const downloadProps = (g: GeneratedItem) => {
     if (g.downloadUrl) {
       return { href: g.downloadUrl, download: true };
