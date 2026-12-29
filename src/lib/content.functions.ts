@@ -409,6 +409,8 @@ export async function runCreateGeneration(data: CreateGenerationInput, context: 
         preparedList.push(prepared);
         const url = await gen.resolveRefUrl(prepared, context.userId);
         if (url) refs[slot] = [...(refs[slot] ?? []), url];
+        // Референсы из MCP нельзя терять молча: останавливаемся до списания.
+        else if (typeof data.params["_mcp_refs"] === "string") return { ok: false as const, error: "ref_lost" as const };
       }
       if (isAudioSlot && preparedList.length) {
         normalizedParams[k] = typeof v === "string" ? preparedList[0]! : preparedList;
