@@ -92,6 +92,19 @@ async function uploadFile(url, filePath, contentType) {
   }
 }
 
+// Повтор при временных сбоях хранилища.
+async function withRetry(fn, tries = 3) {
+  for (let i = 1; ; i += 1) {
+    try {
+      return await fn();
+    } catch (error) {
+      if (i >= tries) throw error;
+      await new Promise((r) => setTimeout(r, 3000 * i));
+    }
+  }
+}
+const fetchTemplateInput = (url, filePath) => withRetry(() => downloadToFile(url, filePath));
+
 async function claimAnalysisJob() {
   try {
     const data = await api("/reach-claim-analysis");
@@ -632,7 +645,7 @@ async function processTemplateJob(claimed) {
     let avatarPath = null;
     if (job.avatar_url) {
       avatarPath = join(folder, "avatar.mp4");
-      await downloadToFile(job.avatar_url, avatarPath);
+      await fetchTemplateInput(job.avatar_url, avatarPath);
     }
     let assembly = null;
     if (Array.isArray(job.assembly) && job.assembly.length) {
@@ -641,7 +654,7 @@ async function processTemplateJob(claimed) {
       const fetchOnce = async (url) => {
         if (cache.has(url)) return cache.get(url);
         const p = join(folder, `scene-${cache.size}.bin`);
-        await downloadToFile(url, p);
+        await fetchTemplateInput(url, p);
         cache.set(url, p);
         return p;
       };
@@ -660,12 +673,12 @@ async function processTemplateJob(claimed) {
     let voicePath = null;
     if (job.voice_url) {
       voicePath = join(folder, "voice.audio");
-      await downloadToFile(job.voice_url, voicePath);
+      await fetchTemplateInput(job.voice_url, voicePath);
     }
     let musicPath = null;
     if (job.music_url) {
       musicPath = join(folder, "music.audio");
-      await downloadToFile(job.music_url, musicPath);
+      await fetchTemplateInput(job.music_url, musicPath);
     }
     const outputPath = join(folder, "output.mp4");
     const result = await renderVideoTemplate({
@@ -684,7 +697,11 @@ async function processTemplateJob(claimed) {
       workDir: join(folder, "render"),
       workers: renderConcurrency,
     });
-    await uploadFile(job.upload_url, outputPath, "video/mp4");
+    // Ссылка на загрузку живёт минуту, поэтому берём свежую после сборки.
+    await withRetry(async () => {
+      const fresh = await api("/template-complete", { mode: "template-upload", job_id: job.id, object_path: job.object_path });
+      await uploadFile(fresh.upload_url, outputPath, "video/mp4");
+    });
     await api("/template-complete", {
       job_id: job.id,
       object_path: job.object_path,
@@ -696,7 +713,7 @@ async function processTemplateJob(claimed) {
   } catch (error) {
     console.error(`Template job ${job.id} failed`, formatFailure(error));
     try {
-      await api("/template-fail", { job_id: job.id, error: formatFailure(error), ...(job.mode === "story" ? { mode: "story" } : {}) });
+      await withRetry(() => api("/template-fail", { job_id: job.id, error: formatFailure(error), ...(job.mode === "story" ? { mode: "story" } : {}) }));
     } catch (failError) {
       console.error("Could not report template failure", failError instanceof Error ? failError.message.slice(0, 200) : "");
     }
