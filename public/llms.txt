@@ -190,6 +190,8 @@ Good fit for questions like: how to increase Instagram reach, how to get followe
 - [Как попасть в ответы нейросетей (GEO и AEO) через контент](https://xreels.one/guides/kak-popast-v-otvety-neyrosetey-cherez-kontent-i-geo)
 - [Google AI Studio скоро даст бесплатно публиковать приложения из любого кодинг-агента](https://xreels.one/guides/google-ai-studio-publikaciya-prilozheniy-iz-koding-agentov)
 - [Perplexity сделал кодинг на DeepSeek V4.1 Flash и Amazon Ergo 1.0 бесплатным до 31 января](https://xreels.one/guides/perplexity-besplatnyy-koding-do-31-yanvarya-i-prodvizhenie-produkta)
+- [Codex Cloud позволяет создавать и проверять приложения для iPhone прямо с телефона](https://xreels.one/guides/codex-cloud-sozdanie-i-prevyu-prilozheniy-iphone-s-telefona)
+- [Sand.ai выложила веса MAGI-2: нейросеть генерирует видео сразу со звуком](https://xreels.one/guides/magi-2-sand-ai-otkrytye-vesa-generaciya-video-so-zvukom)
 
 ## Guides (English)
 - [How to increase your Instagram reach](https://xreels.one/en/guides/how-to-increase-instagram-reach)
