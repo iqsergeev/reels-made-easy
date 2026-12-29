@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.709",
+    date: "2026-12-29",
+    bullets: {
+      ru: [
+        "Сборка роликов по видео-шаблонам стала надёжнее: готовое видео сохраняется в «Мой контент» и после долгой сборки",
+      ],
+      en: [
+        "Video template renders are more reliable: the finished video is saved to My content even after a long render",
+      ],
+    },
+  },
+  {
     version: "1.708",
     date: "2026-12-29",
     bullets: {
