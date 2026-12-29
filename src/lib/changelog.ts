@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.699",
+    date: "2026-12-29",
+    bullets: {
+      ru: [
+        "Медиаплан показывает все запланированные и вышедшие ролики, даже если после них появилось много новых",
+        "В MCP get_calendar появились фильтры по аккаунту и статусу, общее число записей и постраничная выдача",
+        "MCP list_library листает все готовые ролики и показывает аккаунт, задание и ссылку на пост",
+      ],
+      en: [
+        "The media plan shows every scheduled and published video, even after many new ones are added",
+        "MCP get_calendar now has account and status filters, a total count and pagination",
+        "MCP list_library pages through all ready videos and shows the account, task and post link",
+      ],
+    },
+  },
+  {
     version: "1.698",
     date: "2026-12-29",
     bullets: {
