@@ -784,6 +784,14 @@ export async function handleTemplateWorker(
     return noStoreJson({ error: "Invalid JSON" }, 400);
   }
 
+  if ((body as { mode?: unknown } | null)?.mode === "story-upload" && action === "template-complete") {
+    const u = z.object({ job_id: z.string().uuid(), object_path: z.string().min(3).max(400) }).safeParse(body);
+    if (!u.success) return noStoreJson({ error: "Invalid upload payload" }, 400);
+    const { storyUploadUrl } = await import("@/lib/story-video.server");
+    const url = await storyUploadUrl(supabaseAdmin as never, u.data.job_id, u.data.object_path);
+    return url ? noStoreJson({ upload_url: url }) : noStoreJson({ error: "Job not processing" }, 409);
+  }
+
   if ((body as { mode?: unknown } | null)?.mode === "story") {
     const story = await import("@/lib/story-video.server");
     if (action === "template-complete") {
