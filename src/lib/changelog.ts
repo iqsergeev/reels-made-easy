@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.710",
+    date: "2026-12-29",
+    bullets: {
+      ru: [
+        "Ролики, собранные по видео-шаблону, подписаны в «Моём контенте» как «Видео по шаблону»",
+        "Текст озвучки из описания объекта точнее держится фактов из описания",
+      ],
+      en: [
+        "Reels made from a video template are labeled Template video in My content",
+        "Voiceover text built from a property description sticks more closely to the facts in it",
+      ],
+    },
+  },
+  {
     version: "1.709",
     date: "2026-12-29",
     bullets: {
