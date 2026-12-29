@@ -2178,6 +2178,9 @@
   text-underline-offset: 4px;
 }
 .xr-site .step .localcta {
-  align-self: flex-start;
+  display: flex;
+  width: fit-content;
+  grid-column: 2;
   margin-top: 6px;
+  white-space: nowrap;
 }

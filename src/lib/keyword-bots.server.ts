@@ -11,6 +11,7 @@ import {
   buildZernioAutomations,
   effectiveKeywords,
   followupsDue,
+  keywordLogReason,
   mergeKeywords,
   summaryFromStats,
   type KeywordBot,
@@ -163,7 +164,7 @@ export async function syncBotToZernio(
   key: string,
   bot: KeywordBotDraft & { id: string },
   existingIds: readonly string[],
-  opts: { profileId: string; keywords: string[] },
+  opts: { profileId: string; keywords: string[]; unbindPost?: boolean },
 ): Promise<{ ids: string[]; error: string | null }> {
   const bodies = buildZernioAutomations(bot, opts);
   const ids: string[] = [];
@@ -173,6 +174,8 @@ export async function syncBotToZernio(
     const existing = existingIds[i];
     if (existing) {
       const { profileId: _p, accountId: _a, ...patch } = body;
+      // Без явного null автоматизация осталась бы привязана к прежней публикации.
+      if (opts.unbindPost && !("platformPostId" in patch)) patch["platformPostId"] = null;
       const r = await zernio(key, `/comment-automations/${encodeURIComponent(existing)}`, {
         method: "PATCH",
         body: JSON.stringify(patch),
@@ -201,6 +204,21 @@ export async function syncBotToZernio(
     await zernio(key, `/comment-automations/${encodeURIComponent(stale)}`, { method: "DELETE" });
   }
   return { ids, error };
+}
+
+/** Аккаунт, к которому сейчас привязана автоматизация в сервисе. */
+async function boundAccountId(key: string, id: string): Promise<string | null> {
+  const r = await zernio(key, `/comment-automations/${encodeURIComponent(id)}`);
+  if (r.status !== 200) return null;
+  const a = (r.body["automation"] ?? r.body) as { accountId?: unknown };
+  const v = a.accountId;
+  if (typeof v === "string") return v;
+  if (v && typeof v === "object") {
+    const o = v as { _id?: unknown; id?: unknown };
+    const inner = o._id ?? o.id;
+    return typeof inner === "string" ? inner : null;
+  }
+  return null;
 }
 
 export async function setZernioActive(
@@ -256,7 +274,10 @@ function toLog(raw: Record<string, unknown>): KeywordBotLog | null {
   const id = s("id") ?? s("_id");
   const createdAt = s("createdAt");
   if (!id || !createdAt) return null;
-  const status = s("status");
+  const rawStatus = s("status");
+  const status = (["pending", "sent", "failed", "skipped", "gated"].includes(rawStatus ?? "")
+    ? rawStatus
+    : "pending") as KeywordBotLog["status"];
   return {
     id,
     commenterId: s("commenterId") ?? "",
@@ -264,9 +285,13 @@ function toLog(raw: Record<string, unknown>): KeywordBotLog | null {
     commenterName: s("commenterName"),
     commentText: s("commentText"),
     source: s("source"),
-    status: (["pending", "sent", "failed", "skipped", "gated"].includes(status ?? "")
-      ? status
-      : "pending") as KeywordBotLog["status"],
+    status,
+    reason: keywordLogReason(
+      status,
+      [s("error"), typeof raw["platformError"] === "object" && raw["platformError"] ? JSON.stringify(raw["platformError"]) : null, raw["privateReplyConsumed"] === true ? "consumed" : null]
+        .filter(Boolean)
+        .join(" "),
+    ),
     audienceOutcome: s("audienceOutcome"),
     clickedAt: s("clickedAt"),
     createdAt,
@@ -412,6 +437,10 @@ export async function saveAndSync(params: {
   row: KeywordBotRow;
   workshopWords: string[];
   profileId: () => Promise<string>;
+  /** Прежний аккаунт автоматизации: при смене аккаунта старые правила удаляются и создаются заново. */
+  previousAccountId?: string | undefined;
+  /** Раньше автоматизация была на выбранных публикациях, теперь на всех. */
+  unbindPost?: boolean | undefined;
 }): Promise<KeywordBotRow> {
   const { admin, key, row } = params;
   const draft = rowToDraft(row);
@@ -422,9 +451,23 @@ export async function saveAndSync(params: {
   else {
     try {
       const profileId = await params.profileId();
+      if (ids.length) {
+        const bound =
+          params.previousAccountId && params.previousAccountId !== row.zernio_account_id
+            ? params.previousAccountId
+            : row.sync_error
+              ? await boundAccountId(key, ids[0]!)
+              : null;
+        if (bound && bound !== row.zernio_account_id) {
+          const removed = await deleteZernioAutomations(key, ids);
+          if (removed) throw new Error("rebind");
+          ids = [];
+        }
+      }
       const res = await syncBotToZernio(key, { ...draft, id: row.id }, ids, {
         profileId,
         keywords,
+        unbindPost: params.unbindPost === true,
       });
       ids = res.ids;
       error = res.error;
@@ -521,6 +564,25 @@ export async function resyncWorkshopBots(admin: SupabaseClient, userId: string):
   }
 }
 
+/** Подтягивает актуальное имя аккаунта по его стабильному ID. */
+export async function syncKeywordBotAccountName(admin: SupabaseClient, row: KeywordBotRow): Promise<void> {
+  if (row.platform !== "instagram") return;
+  try {
+    const { loadSocialAccounts } = await import("./social-accounts.server");
+    const { items } = await loadSocialAccounts(admin, row.user_id);
+    const live = items.find((a) => a.id === row.zernio_account_id && a.platform === "instagram");
+    if (!live?.username || live.username === row.account_username) return;
+    await admin
+      .from("keyword_bots")
+      .update({ account_username: live.username })
+      .eq("id", row.id)
+      .eq("user_id", row.user_id);
+    row.account_username = live.username;
+  } catch {
+    /* имя обновится в следующий проход */
+  }
+}
+
 export async function runKeywordBotFollowups(
   admin: SupabaseClient,
   keySource: string | undefined | ZernioKeySourceFn,
@@ -544,6 +606,7 @@ export async function runKeywordBotFollowups(
       continue;
     }
     try {
+      await syncKeywordBotAccountName(admin, row);
       if (row.use_workshop_words && !row.match_any) {
         const words = await loadWorkshopWords(admin, row.user_id, now);
         const next = effectiveKeywords(rowToDraft(row), words);

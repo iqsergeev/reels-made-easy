@@ -15,6 +15,7 @@ import {
   mergeKeywords,
   parsePeriod,
   validateKeywordBotDraft,
+  withLiveAccountName,
   type KeywordBot,
   type KeywordBotDraft,
   type KeywordBotDraftError,
@@ -130,7 +131,9 @@ export const listKeywordBots = createServerFn({ method: "POST" })
       loadWorkshopWords(db, context.userId),
     ]);
     if (error) return { ok: false, error: missingTable(error) ? "not_ready" : "load" };
-    const bots = ((data ?? []) as unknown as KeywordBotRow[]).map((row) => toKeywordBot(row, null));
+    const bots = ((data ?? []) as unknown as KeywordBotRow[]).map((row) =>
+      withLiveAccountName(toKeywordBot(row, null), accounts),
+    );
     return { ok: true, bots, accounts, workshopWords };
   });
 
@@ -196,8 +199,10 @@ export const saveKeywordBot = createServerFn({ method: "POST" })
       await import("./keyword-bots.server");
     const values = { ...draftToRow(draft), updated_at: new Date().toISOString() };
     let row: KeywordBotRow | null = null;
+    let previous: KeywordBotRow | null = null;
     if (data.id) {
-      if (!(await ownBot(db, context.userId, data.id))) return { ok: false, error: "not_found" };
+      previous = await ownBot(db, context.userId, data.id);
+      if (!previous) return { ok: false, error: "not_found" };
       const { data: updated, error } = await db
         .from("keyword_bots")
         .update(values)
@@ -232,6 +237,8 @@ export const saveKeywordBot = createServerFn({ method: "POST" })
       row,
       workshopWords: words,
       profileId: () => ensureUserProfile(key ?? "", context.userId),
+      previousAccountId: previous?.zernio_account_id,
+      unbindPost: previous?.posts_scope === "selected" && row.posts_scope === "all",
     });
     return { ok: true, bot: toKeywordBot(synced, null) };
   });
@@ -250,7 +257,8 @@ export const retryKeywordBotSync = createServerFn({ method: "POST" })
         import("./keyword-bots.server"),
         import("./zernio.server"),
       ]);
-    if (!row.is_active || !row.sync_error) return { ok: true, bot: toKeywordBot(row, null) };
+    if (!row.is_active || !row.sync_error)
+      return { ok: true, bot: withLiveAccountName(toKeywordBot(row, null), await loadAccounts(db, context.userId)) };
     const [key, words, accounts] = await Promise.all([
       zernioKeyOf(context.userId),
       loadWorkshopWords(db, context.userId),
@@ -266,7 +274,7 @@ export const retryKeywordBotSync = createServerFn({ method: "POST" })
       workshopWords: words,
       profileId: () => ensureUserProfile(key ?? "", context.userId),
     });
-    return { ok: true, bot: toKeywordBot(synced, null) };
+    return { ok: true, bot: withLiveAccountName(toKeywordBot(synced, null), accounts) };
   });
 
 export const setKeywordBotActive = createServerFn({ method: "POST" })
@@ -300,13 +308,13 @@ export const duplicateKeywordBot = createServerFn({ method: "POST" })
     const row = await ownBot(db, context.userId, data.id);
     if (!row) return { ok: false, error: "not_found" };
     // Без подключённого аккаунта Instagram или Facebook бота не создать.
-    if (!(await loadAccounts(db, context.userId)).length)
-      return { ok: false, error: "account_not_connected" };
+    const accounts = await loadAccounts(db, context.userId);
+    if (!accounts.length) return { ok: false, error: "account_not_connected" };
     const { BOT_COLUMNS, draftToRow, rowToDraft, toKeywordBot } =
       await import("./keyword-bots.server");
     // Копия выключена и без автоматизаций: включишь - создадим в Zernio.
     const draft = {
-      ...rowToDraft(row),
+      ...withLiveAccountName(rowToDraft(row), accounts),
       name: `${row.name || ""} ${data.copySuffix}`.trim().slice(0, 80),
       isActive: false,
     };

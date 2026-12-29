@@ -17,7 +17,11 @@ import {
   STATS_PERIODS,
   STATS_PLATFORMS,
   deltaPercent,
+  formatSharePercent,
   stepShare,
+  type StatsExtra,
+  type StatsGroup,
+  type StatsSlotId,
   type Funnel,
   type MetricBlock,
   type Pair,
@@ -246,12 +250,15 @@ export function StatsScreen({
                   key={key}
                   title={key === "total" ? t.stats.total : t.stats[key]}
                   funnel={data.funnel[key]}
+                  watchedBase={data.extra?.watchedBase[key] ?? null}
                   fmt={fmt}
                 />
               ))}
             </div>
             <p className="mt-3 text-[12px] text-muted-foreground">{t.stats.watchedHint}</p>
           </section>
+
+          {data.extra && <ExtraStats extra={data.extra} lang={lang} fmt={fmt} noData={t.stats.noData} />}
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-[12px] text-muted-foreground">
             <span className="min-w-0 break-words">
@@ -391,15 +398,17 @@ export function StatsScreen({
   function FunnelColumn({
     title,
     funnel,
+    watchedBase,
     fmt,
   }: {
     title: string;
     funnel: Funnel;
+    watchedBase: number | null;
     fmt: (n: number) => string;
   }) {
-    const steps: Array<{ label: string; value: number | null }> = [
+    const steps: Array<{ label: string; value: number | null; base?: number | null }> = [
       { label: t.stats.funnelViews, value: funnel.views },
-      { label: t.stats.funnelWatched, value: funnel.watched },
+      { label: t.stats.funnelWatched, value: funnel.watched, base: watchedBase ?? funnel.views },
       { label: t.stats.funnelCodeWords, value: funnel.codeWords },
       { label: t.stats.funnelComments, value: funnel.comments },
     ];
@@ -408,7 +417,8 @@ export function StatsScreen({
         <h3 className="text-[13px] font-semibold text-muted-foreground">{title}</h3>
         <ol className="mt-2 space-y-2">
           {steps.map((s, i) => {
-            const share = i === 0 ? null : stepShare(s.value, funnel.views);
+            const base = s.base ?? funnel.views;
+            const share = i === 0 ? null : stepShare(s.value, base);
             const width = i === 0 ? (s.value ? 100 : 0) : (share ?? 0);
             return (
               <li key={s.label}>
@@ -430,7 +440,7 @@ export function StatsScreen({
                 </div>
                 {share !== null && (
                   <div className="mt-0.5 text-[11px] text-muted-foreground">
-                    {t.stats.funnelShare(share)}
+                    {t.stats.funnelShare(formatSharePercent(share, lang), fmt(base ?? 0))}
                   </div>
                 )}
               </li>
@@ -440,4 +450,130 @@ export function StatsScreen({
       </div>
     );
   }
+}
+
+const EXTRA_COPY = {
+  ru: {
+    title: "Вовлечение и удержание",
+    saves: "Сохранения",
+    shares: "Репосты",
+    avgWatch: "Среднее время просмотра",
+    retention: "Досматривают до конца",
+    sec: "с",
+    ofViews: (p: string) => `${p}% от просмотров`,
+    feedTitle: "Пробные ролики и обычная лента",
+    trial: "Пробные ролики",
+    feed: "Обычная лента",
+    unknown: (n: number) => `Без сохранённого режима выхода: ${n}. Такие ролики в сравнение не входят.`,
+    slotsTitle: "Время публикации (МСК)",
+    slots: { morning: "Утро, 06-12", day: "День, 12-18", evening: "Вечер, 18-24", night: "Ночь, 00-06" } as Record<StatsSlotId, string>,
+    wordsTitle: "Эффективность кодовых слов",
+    wordsEmpty: "В подписях роликов за этот период кодовых слов не нашлось.",
+    group: (posts: string, avg: string) => `роликов: ${posts}, в среднем просмотров: ${avg}`,
+    word: (posts: string, hits: string) => `роликов: ${posts}, ввели слово: ${hits}`,
+  },
+  en: {
+    title: "Engagement and retention",
+    saves: "Saves",
+    shares: "Shares",
+    avgWatch: "Average watch time",
+    retention: "Watched to the end",
+    sec: "s",
+    ofViews: (p: string) => `${p}% of views`,
+    feedTitle: "Trial reels and main feed",
+    trial: "Trial reels",
+    feed: "Main feed",
+    unknown: (n: number) => `Without a saved publishing mode: ${n}. These reels are left out of the comparison.`,
+    slotsTitle: "Publishing time (Moscow time)",
+    slots: { morning: "Morning, 06-12", day: "Day, 12-18", evening: "Evening, 18-24", night: "Night, 00-06" } as Record<StatsSlotId, string>,
+    wordsTitle: "Code word performance",
+    wordsEmpty: "No code words were found in captions for this period.",
+    group: (posts: string, avg: string) => `reels: ${posts}, average views: ${avg}`,
+    word: (posts: string, hits: string) => `reels: ${posts}, used the word: ${hits}`,
+  },
+};
+
+function ExtraStats({
+  extra,
+  lang,
+  fmt,
+  noData,
+}: {
+  extra: StatsExtra;
+  lang: "ru" | "en";
+  fmt: (n: number) => string;
+  noData: string;
+}) {
+  const c = EXTRA_COPY[lang];
+  const val = (n: number | null) => (n === null ? noData : fmt(n));
+  const metrics: Array<[string, string | null]> = [
+    [c.saves, extra.saves === null ? null : fmt(extra.saves)],
+    [c.shares, extra.shares === null ? null : fmt(extra.shares)],
+    [
+      c.avgWatch,
+      extra.avgWatchMs === null
+        ? null
+        : `${(extra.avgWatchMs / 1000).toLocaleString(lang === "en" ? "en-US" : "ru-RU", { maximumFractionDigits: 1 })} ${c.sec}`,
+    ],
+    [c.retention, extra.completionRate === null ? null : `${formatSharePercent(extra.completionRate * 100, lang)}%`],
+  ];
+  const row = (label: string, value: string) => (
+    <li key={label} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-[13px]">
+      <span className="min-w-0 break-words font-medium">{label}</span>
+      <span className="min-w-0 break-words text-muted-foreground">{value}</span>
+    </li>
+  );
+  const group = (g: StatsGroup) => c.group(fmt(g.posts), val(g.avgViews));
+  const box = "mt-3 min-w-0 rounded-2xl border border-border bg-card p-4";
+  return (
+    <div data-testid="stats-extra">
+      <section className={box}>
+        <h2 className="text-[15px] font-semibold">{c.title}</h2>
+        <dl className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
+          {metrics.map(([label, value]) => (
+            <div key={label} className="min-w-0">
+              <dt className="break-words text-[12px] text-muted-foreground">{label}</dt>
+              <dd className={cn("mt-1 break-words", value === null ? "text-[13px] text-muted-foreground" : "text-[18px] font-semibold tabular-nums")}>
+                {value ?? noData}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+      {(extra.feed.trial.posts > 0 || extra.feed.feed.posts > 0) && (
+        <section className={box} data-testid="stats-feed">
+          <h2 className="text-[15px] font-semibold">{c.feedTitle}</h2>
+          <ul className="mt-2 space-y-1.5">
+            {row(c.trial, group(extra.feed.trial))}
+            {row(c.feed, group(extra.feed.feed))}
+          </ul>
+          {extra.feed.unknown > 0 && (
+            <p className="mt-2 text-[12px] text-muted-foreground">{c.unknown(extra.feed.unknown)}</p>
+          )}
+        </section>
+      )}
+      {extra.slots.length > 0 && (
+        <section className={box} data-testid="stats-slots">
+          <h2 className="text-[15px] font-semibold">{c.slotsTitle}</h2>
+          <ul className="mt-2 space-y-1.5">{extra.slots.map((s) => row(c.slots[s.id], group(s)))}</ul>
+        </section>
+      )}
+      <section className={box} data-testid="stats-words">
+        <h2 className="text-[15px] font-semibold">{c.wordsTitle}</h2>
+        {extra.codeWords.length ? (
+          <ul className="mt-2 space-y-1.5">
+            {extra.codeWords.map((w) => {
+              const share = stepShare(w.hits, w.views);
+              return row(
+                w.word,
+                c.word(fmt(w.posts), val(w.hits)) + (share === null ? "" : ` (${c.ofViews(formatSharePercent(share, lang))})`),
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="mt-2 text-[13px] text-muted-foreground">{c.wordsEmpty}</p>
+        )}
+      </section>
+    </div>
+  );
 }

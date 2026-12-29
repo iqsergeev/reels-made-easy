@@ -153,7 +153,7 @@ export const en: CabinetDict = {
     funnelWatched: "Watched to the end",
     funnelCodeWords: "Entered the code word",
     funnelComments: "Left a comment",
-    funnelShare: (p: number) => `${p}% of views`,
+    funnelShare: (p: string, base: string) => `${p}% of ${base} views`,
     watchedHint: "Only TikTok reports full watches, Instagram does not share this number.",
     notConnected:
       "Views, comments and code words from social networks are not connected yet. Once they are, the numbers will show up here on their own - you don't need to do anything. Below you can see how many reels were published from your cabinet.",
@@ -3162,10 +3162,10 @@ export const en: CabinetDict = {
     pricingTitle: "How credits are spent",
     pricingNote: "Exact cost is shown on the button before you start. If a generation fails, credits are refunded automatically.",
     pricingItems: [
-      { id: "image", title: "Images", price: "from 3 credits", hint: "depends on model and size" },
-      { id: "video", title: "Videos", price: "from 19 credits", hint: "depends on model, length and quality" },
-      { id: "avatar", title: "Avatars", price: "from 32 credits", hint: "talking avatar in frame" },
-      { id: "oki", title: "OKI answers", price: "from 1 credit", hint: "depends on answer length" },
+      { id: "image", title: "Images", hint: "per 1 image, depends on model and size" },
+      { id: "video", title: "Videos", hint: "per 1 second, depends on model and quality" },
+      { id: "avatar", title: "Avatars", hint: "per 1 second of speech, talking avatar in frame" },
+      { id: "oki", title: "OKI answers", hint: "depends on answer length" },
     ],
     cta: "About the subscription",
     loadError: "Couldn't load the balance. Try again later.",

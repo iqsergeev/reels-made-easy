@@ -284,7 +284,12 @@ export function buildZernioAutomations(
     };
   }
   if (bot.postsScope === "selected" && bot.postIds.length) {
-    return bot.postIds.slice(0, POSTS_MAX).map((postId) => ({ ...base, platformPostId: postId }));
+    // Директ слушает только первая автоматизация, иначе на одно сообщение ушло бы несколько ссылок.
+    return bot.postIds.slice(0, POSTS_MAX).map((postId, i) => ({
+      ...base,
+      alsoMatchInDms: i === 0 && base["alsoMatchInDms"] === true,
+      platformPostId: postId,
+    }));
   }
   return [base];
 }
@@ -331,7 +336,52 @@ export type KeywordBotLog = {
   audienceOutcome: string | null;
   clickedAt: string | null;
   createdAt: string;
+  /** Короткая причина ошибки или пропуска, без текста ответа сервиса. */
+  reason?: KeywordBotLogReason | null;
 };
+
+export type KeywordBotLogReason = "duplicate" | "window" | "permission" | "rate" | "other";
+
+export function keywordLogReason(status: KeywordBotLog["status"], raw: string | null | undefined): KeywordBotLogReason | null {
+  if (status !== "failed" && status !== "skipped") return null;
+  const t = (raw ?? "").toLowerCase();
+  if (/already|duplicate|repeat|dedup|once|consumed/.test(t)) return "duplicate";
+  if (/window|24 ?h|expired|outside/.test(t)) return "window";
+  if (/permission|token|unauthor|forbidden|access/.test(t)) return "permission";
+  if (/rate|limit|too many/.test(t)) return "rate";
+  return status === "failed" ? "other" : null;
+}
+
+/** Актуальное имя аккаунта по стабильному ID: переименование не ломает привязку. */
+export function withLiveAccountName<T extends Pick<KeywordBotDraft, "accountId" | "platform" | "accountUsername">>(
+  bot: T,
+  accounts: ReadonlyArray<{ id: string; platform: KeywordBotPlatform; username: string }>,
+): T {
+  const live = accounts.find((a) => a.id === bot.accountId && a.platform === bot.platform);
+  return live?.username && live.username !== bot.accountUsername ? { ...bot, accountUsername: live.username } : bot;
+}
+
+/**
+ * Проверка правила без отправки: сработает ли автоматизация на текст из комментария или директа.
+ * Повторяет настройки, которые уходят в сервис: регистр и лишние пробелы не важны.
+ */
+export function keywordBotMatches(
+  bot: Pick<KeywordBotDraft, "trigger" | "matchAny" | "exactMatch">,
+  keywords: readonly string[],
+  text: string,
+  source: KeywordBotTrigger,
+): boolean {
+  const words = mergeKeywords(keywords);
+  if (source === "dm" && (bot.trigger !== "dm" || bot.matchAny || !words.length)) return false;
+  if (bot.matchAny) return true;
+  const clean = sanitizeDashes(text.replace(/\s+/g, " ").trim()).toUpperCase();
+  if (!clean) return false;
+  return words.some((w) => {
+    if (bot.exactMatch) return clean === w;
+    const esc = w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(^|[^\\p{L}\\p{N}])${esc}($|[^\\p{L}\\p{N}])`, "u").test(clean);
+  });
+}
 
 export type KeywordBotPeriod = 7 | 30 | 0;
 export const KEYWORD_BOT_PERIODS: KeywordBotPeriod[] = [7, 30, 0];

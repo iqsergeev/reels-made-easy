@@ -7,6 +7,8 @@ import { useLang } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { formatCredits, remainingRatio, usedPercent, type CreditsSummary } from "@/lib/credits";
 import { getMyCredits } from "@/lib/credits.functions";
+import { creditsMinPrices, formatMinCredits, type CreditsMinPrices } from "@/lib/credits-min-prices";
+import type { PublicCreditsPricingPayload } from "@/lib/credits-pricing-catalog";
 import { CreditTopupBlock } from "./CreditTopupBlock";
 import {
   getOkiChatActivitySnapshot,
@@ -39,6 +41,8 @@ export type CreditsBalanceViewProps = {
   /** Ссылка «История генераций» из окна баланса. */
   onOpenHistory?: (() => void) | undefined;
   className?: string | undefined;
+  /** Минимальные цены из единой таблицы прайса. */
+  minPrices?: CreditsMinPrices | null | undefined;
 };
 
 /** Строка «ИИ-лимит» внизу меню и окно баланса (без загрузки - для тестов и превью). */
@@ -50,6 +54,7 @@ export function CreditsBalanceView({
   onOpenSubscription,
   onOpenHistory,
   className,
+  minPrices,
 }: CreditsBalanceViewProps) {
   const t = useT();
   const [showTopup, setShowTopup] = useState(false);
@@ -168,7 +173,10 @@ export function CreditsBalanceView({
                   >
                     <div className="truncate text-[13px] font-medium">{item.title}</div>
                     <div className="mt-0.5 truncate text-[15px] font-semibold leading-tight tabular-nums">
-                      {item.price}
+                      {(() => {
+                        const min = minPrices?.[item.id as keyof CreditsMinPrices];
+                        return typeof min === "number" ? formatMinCredits(min, lang) : "-";
+                      })()}
                     </div>
                     <div className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
                       {item.hint}
@@ -234,6 +242,20 @@ export function CreditsBalance({
   const [credits, setCredits] = useState<CreditsSummary | null>(null);
   const [error, setError] = useState(false);
   const [open, setOpen] = useState(false);
+  const [minPrices, setMinPrices] = useState<CreditsMinPrices | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    fetch("/api/public/credits-pricing")
+      .then((r) => (r.ok ? (r.json() as Promise<PublicCreditsPricingPayload>) : null))
+      .then((payload) => {
+        if (alive && payload) setMinPrices(creditsMinPrices(payload));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [open]);
   const activity = useSyncExternalStore(
     subscribeOkiChatActivity,
     getOkiChatActivitySnapshot,
@@ -269,6 +291,7 @@ export function CreditsBalance({
   return (
     <CreditsBalanceView
       credits={effectiveCredits}
+      minPrices={minPrices}
       error={error}
       open={open}
       onOpenChange={(v) => {
