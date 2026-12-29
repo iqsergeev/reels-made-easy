@@ -1,4 +1,14 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { CREDIT_COSTS } from "@/lib/credits";
+import {
+  TREND_FACTS_RULE_EN,
+  TREND_FACTS_RULE_RU,
+  trendBreakdownContext,
+  trendVideoUrl,
+  type TrendBreakdown,
+  type TrendBreakdownError,
+  type TrendBreakdownResponse,
+} from "@/lib/trends-feed";
 import {
   ArrowUpRight,
   Clock,
@@ -129,7 +139,7 @@ function formatRelativeDate(iso: string | null, en: boolean): string {
   return en ? `${days}d ago` : `${days} дн назад`;
 }
 
-function buildFeedOkiPrompt(item: TrendFeedItem, en: boolean): string {
+function buildFeedOkiPrompt(item: TrendFeedItem, en: boolean, breakdown?: TrendBreakdown | null): string {
   const platformLabel = item.platform === "tiktok" ? "TikTok" : "Instagram Reels";
   const parts: string[] = [];
   if (item.outlier_ratio && item.outlier_ratio > 0) parts.push(`${en ? "Outlier" : "Взлёт"} ${item.outlier_ratio.toFixed(1)}x`);
@@ -147,7 +157,9 @@ function buildFeedOkiPrompt(item: TrendFeedItem, en: boolean): string {
       nicheOk ? `Trend niche: ${nicheName}.` : "",
       item.url ? `Link: ${item.url}` : "",
       snippet ? `Caption: "${snippet}"` : "",
+      breakdown ? trendBreakdownContext(breakdown, true) : "",
       "Give me: why it worked, 3 adapted hooks for my niche, a second-by-second script, on-screen text, and a caption.",
+      TREND_FACTS_RULE_EN,
     ]
       .filter(Boolean)
       .join("\n");
@@ -157,7 +169,9 @@ function buildFeedOkiPrompt(item: TrendFeedItem, en: boolean): string {
     nicheOk ? `Ниша ролика: ${nicheName}.` : "",
     item.url ? `Ссылка: ${item.url}` : "",
     snippet ? `Описание ролика: «${snippet}»` : "",
+    breakdown ? trendBreakdownContext(breakdown, false) : "",
     "Распиши: за счёт чего сработал хук, 3 варианта адаптации под мою нишу, готовый сценарий по секундам, текст на экран и подпись к посту.",
+    TREND_FACTS_RULE_RU,
   ]
     .filter(Boolean)
     .join("\n");
@@ -286,6 +300,167 @@ function ReelCard({
 }
 
 
+const breakdownMemory = new Map<string, TrendBreakdown>();
+
+const BREAKDOWN_ERRORS: Record<TrendBreakdownError, { ru: string; en: string }> = {
+  invalid_url: { ru: "Для этого ролика нет подходящей ссылки на видео.", en: "This video has no supported link." },
+  download_failed: { ru: "Файл ролика сейчас не скачался. Кредиты не списаны, попробуй ещё раз.", en: "Could not download the video. No credits were charged, try again." },
+  unavailable: { ru: "Ролик недоступен или удалён автором. Кредиты не списаны.", en: "The video is unavailable or was removed. No credits were charged." },
+  no_credits: { ru: "Не хватает кредитов на разбор.", en: "Not enough credits for the breakdown." },
+  subscription: { ru: "Разбор кадров доступен с подпиской.", en: "Frame breakdown is available with a subscription." },
+  failed: { ru: "Не получилось разобрать ролик. Кредиты не списаны, попробуй ещё раз.", en: "Could not break down the video. No credits were charged, try again." },
+};
+
+function TrendBreakdownPanel({
+  item,
+  en,
+  value,
+  onChange,
+}: {
+  item: TrendFeedItem;
+  en: boolean;
+  value: TrendBreakdown | null;
+  onChange: (b: TrendBreakdown) => void;
+}) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<TrendBreakdownError | null>(null);
+  const supported = trendVideoUrl(item.url) !== null;
+  const none = en ? "No data" : "Нет данных";
+  const sec = en ? " s" : " с";
+
+  const start = async () => {
+    if (loading || !item.url) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const headers = { ...(await authHeaders()), "Content-Type": "application/json" };
+      let data: TrendBreakdownResponse | null = null;
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const resp = await fetch("/api/trends/feed", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ url: item.url, caption: (item.caption ?? "").slice(0, 800), lang: en ? "en" : "ru", poll: attempt > 0 }),
+        });
+        data = (await resp.json().catch(() => null)) as TrendBreakdownResponse | null;
+        if (!(data && "pending" in data)) break;
+      }
+      if (data && data.ok && data.breakdown) {
+        breakdownMemory.set((en ? "en:" : "ru:") + item.url, data.breakdown);
+        onChange(data.breakdown);
+      } else {
+        setError(data && "error" in data && BREAKDOWN_ERRORS[data.error] ? data.error : "failed");
+      }
+    } catch {
+      setError("failed");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const block = (title: string, rows: Array<[string, string]>) => (
+    <div className="min-w-0">
+      <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{title}</p>
+      <dl className="mt-1 space-y-1 text-xs leading-relaxed">
+        {rows.map(([k, v]) => (
+          <div key={k} className="min-w-0 break-words">
+            <dt className="inline text-muted-foreground">{k}: </dt>
+            <dd className="inline text-foreground">{v || none}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+
+  return (
+    <div data-testid="trend-breakdown" className="min-w-0 space-y-3 rounded-xl border border-border bg-background/60 p-3">
+      <p className="text-xs font-medium text-foreground">{en ? "Frames, hook and pacing" : "Кадры, хук и темп"}</p>
+      {value ? (
+        <>
+          {block(en ? "Hook in the first 3 seconds" : "Хук первых 3 секунд", [
+            [en ? "On screen" : "В кадре", value.hookVisual],
+            [en ? "Speech" : "Речь", value.hookSpeech],
+            [en ? "Why it holds" : "Почему держит", value.hookWhy],
+          ])}
+          {block(en ? "Pacing" : "Темп", [
+            [en ? "Editing" : "Монтаж", value.pacing],
+            [en ? "Cuts" : "Склеек", String(value.cuts)],
+            [en ? "Average shot" : "Средний план", value.avgShotSec ? value.avgShotSec + sec : ""],
+            [en ? "Speech pace" : "Темп речи", value.wordsPerMinute ? value.wordsPerMinute + (en ? " words/min" : " слов в минуту") : ""],
+            [en ? "Structure" : "Структура", value.structure],
+          ])}
+          <div className="min-w-0">
+            <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{en ? "Frames" : "Кадры"}</p>
+            {value.scenes.length === 0 ? (
+              <p className="mt-1 text-xs text-foreground">{none}</p>
+            ) : (
+              <ul className="mt-1 space-y-1.5">
+                {value.scenes.map((s, i) => (
+                  <li key={i} className="flex min-w-0 items-start gap-2 text-xs leading-snug">
+                    <span className="shrink-0 rounded bg-[var(--pill)] px-1.5 py-0.5 font-mono text-[10px] text-foreground">
+                      {s.startSec}-{s.endSec}
+                      {sec}
+                    </span>
+                    <span className="min-w-0 break-words text-foreground">
+                      {s.frame}
+                      {s.onScreenText ? (
+                        <span className="block text-muted-foreground">
+                          {en ? "On-screen text: " : "Текст на экране: "}
+                          {s.onScreenText}
+                        </span>
+                      ) : null}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <p className="text-[11px] text-muted-foreground">
+            {en
+              ? "Based on " + value.framesAnalyzed + " key frames and the speech of this video."
+              : "Разбор по " + value.framesAnalyzed + " ключевым кадрам и речи этого ролика."}
+          </p>
+        </>
+      ) : !supported ? (
+        <p className="text-xs text-muted-foreground">{en ? BREAKDOWN_ERRORS.invalid_url.en : BREAKDOWN_ERRORS.invalid_url.ru}</p>
+      ) : (
+        <>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {loading
+              ? en
+                ? "Downloading the video and looking at its frames. This can take up to a minute."
+                : "Скачиваю ролик и смотрю кадры. Это может занять до минуты."
+              : en
+                ? "See what happens in the frames, how the hook works and how fast the video is cut."
+                : "Посмотри, что происходит в кадрах, как устроен хук и в каком темпе смонтирован ролик."}
+          </p>
+          {error && (
+            <p data-testid="trend-breakdown-error" className="text-xs text-foreground">
+              {en ? BREAKDOWN_ERRORS[error].en : BREAKDOWN_ERRORS[error].ru}
+            </p>
+          )}
+          <button
+            type="button"
+            data-testid="trend-breakdown-start"
+            disabled={loading}
+            onClick={() => void start()}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-background px-3.5 py-2 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-60"
+          >
+            {loading ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
+            {loading
+              ? en
+                ? "Analyzing"
+                : "Разбираю"
+              : (error ? (en ? "Try again" : "Попробовать ещё раз") : en ? "Analyze frames" : "Разобрать кадры") +
+                " - " +
+                CREDIT_COSTS.okiAnswer +
+                (en ? " credit" : " кредит")}
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
 function TrendDetails({
   item,
   en,
@@ -305,6 +480,9 @@ function TrendDetails({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  const [breakdown, setBreakdown] = useState<TrendBreakdown | null>(
+    () => (item.url ? breakdownMemory.get((en ? "en:" : "ru:") + item.url) : undefined) ?? null,
+  );
   const outlier = formatOutlier(item.outlier_ratio);
   const lang = item.language ? LANGUAGE_LABELS[item.language] : undefined;
   const dur = item.duration_bucket ? DURATION_LABELS[item.duration_bucket] : undefined;
@@ -382,11 +560,12 @@ function TrendDetails({
                 </div>
               ))}
             </dl>
+            <TrendBreakdownPanel item={item} en={en} value={breakdown} onChange={setBreakdown} />
             <div className="mt-auto flex flex-col gap-2 pt-1 sm:flex-row">
               <button
                 type="button"
                 data-testid="trend-details-oki-btn"
-                onClick={() => onOpenInOki(buildFeedOkiPrompt(item, en))}
+                onClick={() => onOpenInOki(buildFeedOkiPrompt(item, en, breakdown))}
                 className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-foreground px-3.5 py-2.5 text-xs font-medium text-background transition-opacity hover:opacity-90"
               >
                 <Sparkles className="h-3.5 w-3.5" />
@@ -503,9 +682,14 @@ export function TrendsSection({
     }
   }, []);
 
+  const feedSeq = useRef<Record<FeedScope, number>>({ global: 0, tracked: 0 });
+  const [feedError, setFeedError] = useState<Record<FeedScope, boolean>>({ global: false, tracked: false });
   const loadFeed = useCallback(
     async (scope: FeedScope, f: FeedFilters) => {
+      const seq = ++feedSeq.current[scope];
+      const stale = () => feedSeq.current[scope] !== seq;
       setFeedLoading((prev) => ({ ...prev, [scope]: true }));
+      setFeedError((prev) => ({ ...prev, [scope]: false }));
       try {
         const headers = await authHeaders();
         const qs = new URLSearchParams({
@@ -522,15 +706,18 @@ export function TrendsSection({
         const resp = await fetch(`/api/trends/feed?${qs.toString()}`, { headers });
         if (!resp.ok) throw new Error("load_failed");
         const data = (await resp.json()) as { ok?: boolean; items?: TrendFeedItem[]; niches?: TrendNiche[] };
+        if (stale()) return;
         setFeeds((prev) => ({ ...prev, [scope]: Array.isArray(data.items) ? data.items : [] }));
         if (Array.isArray(data.niches)) {
           const list = data.niches;
           setNichesByScope((prev) => ({ ...prev, [scope]: list }));
         }
       } catch {
+        if (stale()) return;
         setFeeds((prev) => ({ ...prev, [scope]: [] }));
+        setFeedError((prev) => ({ ...prev, [scope]: true }));
       } finally {
-        setFeedLoading((prev) => ({ ...prev, [scope]: false }));
+        if (!stale()) setFeedLoading((prev) => ({ ...prev, [scope]: false }));
       }
     },
     [],
@@ -1007,8 +1194,25 @@ export function TrendsSection({
         </div>
       );
     }
+    if (items.length === 0 && feedError[scope]) {
+      return (
+        <div data-testid="trends-feed-error" className="rounded-2xl border border-border bg-card px-6 py-10 text-center">
+          <p className="text-sm font-medium text-foreground">{en ? "Could not load the feed" : "Не удалось загрузить ленту"}</p>
+          <button
+            type="button"
+            onClick={() => void loadFeed(scope, filters[scope])}
+            className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-foreground px-4 py-2 text-xs font-medium text-background"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            {en ? "Try again" : "Попробовать снова"}
+          </button>
+        </div>
+      );
+    }
     if (items.length === 0) {
       const ff = filters[scope];
+      const periodDays = ff.period === "all" ? 0 : Number.parseInt(ff.period, 10);
+      const wider: TrendsPeriod | null = ff.period === "7d" ? "30d" : ff.period === "30d" ? "90d" : ff.period === "90d" ? "all" : null;
       const filtered =
         ff.niche !== "all" ||
         ff.platform !== "all" ||
@@ -1041,9 +1245,13 @@ export function TrendsSection({
           </p>
           <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-muted-foreground">
             {filtered
-              ? en
-                ? "Try another niche or platform - new breakout videos appear here as they are collected."
-                : "По выбранным фильтрам роликов пока нет. Сними часть фильтров или сбрось их все - так ты увидишь больше залётных роликов."
+              ? periodDays
+                ? en
+                  ? "No breakout videos published in the last " + periodDays + " days match these filters. Older videos are not shown. Widen the period or remove some filters."
+                  : "За последние " + periodDays + " дней нет залётных роликов под эти фильтры. Более старые ролики сюда не подмешиваем. Расширь период или сними часть фильтров."
+                : en
+                  ? "Try another niche or platform - new breakout videos appear here as they are collected."
+                  : "По выбранным фильтрам роликов пока нет. Сними часть фильтров или сбрось их все - так ты увидишь больше залётных роликов."
               : scope === "global"
                 ? en
                   ? "Breakout videos from different niches will show up here soon."
@@ -1056,8 +1264,30 @@ export function TrendsSection({
                     ? "Accounts are saved. As soon as the first snapshots are collected, their videos will appear here."
                     : "Аккаунты сохранены. Как только соберутся первые снимки, их ролики появятся здесь."}
           </p>
+          {scope === "global" && !filtered && wider && (
+            <button
+              type="button"
+              data-testid="trends-empty-wider"
+              onClick={() => setFilter("global", "period", wider)}
+              className="mt-4 inline-flex items-center justify-center rounded-xl border border-border bg-background px-4 py-2 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+            >
+              {en ? "Show 30 days" : "Показать за 30 дней"}
+            </button>
+          )}
           {scope === "global" && filtered && (
             <div className="mt-4 flex min-w-0 flex-wrap items-center justify-center gap-2">
+              {wider && (
+                <button
+                  type="button"
+                  data-testid="trends-empty-wider"
+                  onClick={() => setFilter("global", "period", wider)}
+                  className="inline-flex items-center justify-center rounded-xl border border-border bg-background px-4 py-2 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                >
+                  {wider === "all"
+                    ? en ? "Show all time" : "Показать за всё время"
+                    : en ? "Show " + Number.parseInt(wider, 10) + " days" : "Показать за " + Number.parseInt(wider, 10) + " дней"}
+                </button>
+              )}
               <button
                 type="button"
                 data-testid="trends-empty-reset"
@@ -1381,6 +1611,11 @@ export function TrendsSection({
                       )}
                     </div>
 
+                    <p data-testid="trend-template-facts" className="mt-3 text-[11px] leading-snug text-muted-foreground">
+                      {en
+                        ? "This is a format structure. Numbers come only from your confirmed data; missing data is marked."
+                        : "Это структура формата. Цифры берём только из твоих подтверждённых данных, а где их нет - отмечаем."}
+                    </p>
                     <button
                       type="button"
                       data-testid="trend-repeat-btn"
@@ -1399,6 +1634,7 @@ export function TrendsSection({
       )}
       {details && (
         <TrendDetails
+          key={details.id}
           item={details}
           en={en}
           onClose={() => setDetails(null)}

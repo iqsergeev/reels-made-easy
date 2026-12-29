@@ -221,4 +221,61 @@ describe("TrendsSection", () => {
     fireEvent.click(screen.getByTestId("trend-repeat-btn"));
     expect(onOpenInOki).toHaveBeenCalledWith(SAMPLE_TEMPLATES[0]!.prompt_template);
   });
+
+  it("offers a wider period when nothing matches and shows the frame breakdown", async () => {
+    const feedCalls: string[] = [];
+    const reel = { ...SAMPLE_FEED[0]!, url: "https://www.instagram.com/reel/ABCDE123/" };
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes("/api/trends/templates")) return new Response(JSON.stringify({ ok: true, templates: [] }));
+      if (url.includes("/api/trends/feed") && init?.method === "POST") {
+        return new Response(JSON.stringify({
+          ok: true,
+          cached: false,
+          credits: 1,
+          breakdown: {
+            hookVisual: "Крупный план квартиры",
+            hookSpeech: "",
+            hookWhy: "Сразу виден результат",
+            pacing: "Быстрый монтаж",
+            structure: "До и после",
+            scenes: [{ startSec: 0, endSec: 3, frame: "Гостиная", onScreenText: "Смотри" }],
+            durationSec: 12,
+            cuts: 3,
+            avgShotSec: 3,
+            framesAnalyzed: 10,
+            transcript: "",
+            wordsPerMinute: null,
+          },
+        }));
+      }
+      if (url.includes("/api/trends/feed")) {
+        feedCalls.push(url);
+        const empty = url.includes("language=ru") && url.includes("period=7d");
+        return new Response(JSON.stringify({ ok: true, items: empty ? [] : [reel], niches: NICHES }));
+      }
+      return new Response(JSON.stringify({ ok: true, accounts: [] }));
+    });
+    const onOpenInOki = vi.fn();
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <TrendsSection onOpenInOki={onOpenInOki} />
+      </LangProvider>,
+    );
+    await screen.findByTestId("trend-feed-card");
+    fireEvent.click(screen.getByRole("button", { name: "Русский" }));
+    const empty = await screen.findByTestId("trends-feed-empty");
+    expect(empty.textContent).toContain("За последние 7 дней");
+    fireEvent.click(screen.getByTestId("trends-empty-wider"));
+    await waitFor(() => expect(feedCalls.some((u) => u.includes("period=30d"))).toBe(true));
+    fireEvent.click(await screen.findByTestId("trend-feed-card-open"));
+    fireEvent.click(screen.getByTestId("trend-breakdown-start"));
+    await screen.findByText("Крупный план квартиры");
+    const panel = screen.getByTestId("trend-breakdown").textContent ?? "";
+    expect(panel).toContain("Быстрый монтаж");
+    expect(panel).toContain("Гостиная");
+    expect(panel).toContain("Нет данных");
+    fireEvent.click(screen.getByTestId("trend-details-oki-btn"));
+    expect(onOpenInOki.mock.calls[0]![0]).toContain("Крупный план квартиры");
+  });
 });

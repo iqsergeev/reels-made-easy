@@ -266,6 +266,8 @@ function computeTimestamps(durationSec: number, cutTimestamps: number[], target 
 async function extractMediaReal(input: {
   url?: string | undefined;
   mp4Buffer?: Buffer | undefined;
+  /** Только каноническая ссылка TikTok из ленты трендов. */
+  tiktokUrl?: string | undefined;
 }): Promise<{ ok: true; media: ExtractedReelMedia } | { ok: false; error: string }> {
   const dir = await mkdtemp(join(tmpdir(), "xreels-link-srv-"));
   const videoPath = join(dir, "source.mp4");
@@ -279,6 +281,12 @@ async function extractMediaReal(input: {
       }
       await writeFile(videoPath, input.mp4Buffer);
       source = "upload";
+    } else if (input.tiktokUrl) {
+      if (!/^https:\/\/www\.tiktok\.com\/@[A-Za-z0-9._]+\/video\/\d+$/.test(input.tiktokUrl)) {
+        return { ok: false, error: "invalid_url" };
+      }
+      if (!(await downloadWithYtDlp(input.tiktokUrl, videoPath))) return { ok: false, error: "download_failed" };
+      source = "yt-dlp";
     } else if (input.url) {
       const parsed = parseInstagramReelUrl(input.url);
       if (!parsed.ok) return { ok: false, error: parsed.error };
@@ -458,6 +466,16 @@ async function transcribeAudioReal(audio: Buffer): Promise<string> {
   } catch {
     return "";
   }
+}
+
+/** Кадры и звук ролика из ленты трендов. */
+export function extractTrendMedia(video: { platform: "instagram" | "tiktok"; url: string }) {
+  if (testDeps?.extractMedia) return testDeps.extractMedia({ url: video.url });
+  return extractMediaReal(video.platform === "tiktok" ? { tiktokUrl: video.url } : { url: video.url });
+}
+
+export function transcribeTrendAudio(audio: Buffer): Promise<string> {
+  return (testDeps?.transcribeAudio ?? transcribeAudioReal)(audio);
 }
 
 async function loadAuthorSummaryReal(userId: string): Promise<string> {
