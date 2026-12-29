@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.703",
+    date: "2026-12-29",
+    bullets: {
+      ru: [
+        "Появилась возможность создать свой аватар: загрузи фото и запиши голос",
+        "xReels сделает фото-паспорт и короткое видео с твоим голосом и сохранит их в «Мои аватары»",
+        "Стоимость в кредитах видна до запуска и списывается только после подтверждения",
+      ],
+      en: [
+        "You can now create your own avatar: upload photos and record your voice",
+        "xReels makes a photo passport and a short video with your voice and saves them to My avatars",
+        "The credit cost is shown before launch and charged only after you confirm",
+      ],
+    },
+  },
+  {
     version: "1.702",
     date: "2026-12-29",
     bullets: {
