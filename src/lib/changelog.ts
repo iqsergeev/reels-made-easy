@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.698",
+    date: "2026-12-29",
+    bullets: {
+      ru: [
+        "В «Моём контенте» появилась вкладка «Мои аватары» с паспортами персонажей: фото, видео, описание и характеристики",
+        "Кнопка «Использовать как референс» подставляет паспорт аватара в форму генерации изображения или видео",
+        "Паспорта аватаров можно изменять и удалять, а агент видит их через MCP",
+      ],
+      en: [
+        "My content now has a My avatars tab with character passports: photos, video, description and traits",
+        "The Use as reference button fills the image or video generation form with the avatar passport",
+        "Avatar passports can be edited and deleted, and your agent can see them via MCP",
+      ],
+    },
+  },
+  {
     version: "1.697",
     date: "2026-12-29",
     bullets: {
