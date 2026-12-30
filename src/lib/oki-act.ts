@@ -4,6 +4,7 @@
  * действует сразу.
  */
 import { resolveOkiReplyLang } from "./oki-reply-lang";
+import { needsDirectOkiAnswer } from "./oki-approved-rules";
 
 export type OkiActKind = "hooks" | "collect" | "publish" | "unpack" | "generic";
 
@@ -177,7 +178,7 @@ export function isTemplateOrVisualGenRequest(text: string): boolean {
  * они должны уходить в полноценный текстовый ответ OKI.
  */
 export function shouldBypassOkiHookWidget(text: string): boolean {
-  return hasNoContentCreationDirective(text) || isFullTextContentRequest(text) || isTemplateOrVisualGenRequest(text);
+  return hasNoContentCreationDirective(text) || isFullTextContentRequest(text) || isTemplateOrVisualGenRequest(text) || needsDirectOkiAnswer(text);
 }
 
 /**

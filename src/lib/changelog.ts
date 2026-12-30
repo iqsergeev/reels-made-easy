@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.712",
+    date: "2026-12-30",
+    bullets: {
+      ru: [
+        "OKI сразу честно говорит, что можно сделать с твоим видео или фото, и сохраняет детали запроса при повторной отправке",
+        "На просьбу оформить видео OKI отвечает про эффекты и субтитры, а в текстах использует только те условия вознаграждения, которые указал ты",
+      ],
+      en: [
+        "OKI tells you right away what can be done with your video or photo and keeps the details of your request when you send it again",
+        "When you ask to style a video, OKI focuses on effects and subtitles, and uses only the reward terms you provided",
+      ],
+    },
+  },
+  {
     version: "1.711",
     date: "2026-12-30",
     bullets: {

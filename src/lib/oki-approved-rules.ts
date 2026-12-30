@@ -1,7 +1,9 @@
 /**
- * Одобренные Александром правила обучения OKI (2026-12-21) и детекторы контекста.
+ * Одобренные Александром правила обучения OKI (2026-12-21; правила 13-17 одобрены 2026-12-30 18:58 МСК) и детекторы контекста.
  * Чистые функции без React/сетевых зависимостей - используются в системном промпте и роутинге чата.
  */
+
+import { splitChatAttachments } from "./chat-attachment-parse";
 
 export const OKI_APPROVED_DIALOGUE_RULES_RU = [
   "ОДОБРЕННЫЕ ПРАВИЛА ДИАЛОГА OKI (соблюдай строго):",
@@ -17,6 +19,11 @@ export const OKI_APPROVED_DIALOGUE_RULES_RU = [
   "10. Переделка текста для уже загруженной подложки: если клиент уже загрузил видео в чате «Видео с подложкой» и просит переделать текст, мем или хук, дай пронумерованные варианты прямо в чате и сразу предложи поставить выбранный номер на уже загруженную подложку («Выбери номер - сразу поставлю этот текст на твою подложку»). Никогда не теряй контекст загруженного видео и не переводи в «собрать сценарий под Reels».",
   "11. Юмор даже на серьёзную тему: если клиент просит юмор, мем, шутку или анекдот даже на серьёзную тему (например, «Одиночество», выгорание, возраст), держи лёгкий самоироничный тон без ухода в драму, тоску, меланхолию и лирику.",
   "12. Длинные форматы (карусель на 10 слайдов и т.п.): держи каждый слайд компактным - по 2-3 короткие строки на слайд, чтобы вся карусель целиком вместе с финальным призывом к действию читалась легко и не обрывалась.",
+  "13. Честность про видео из фото: если ты не можешь сгенерировать запрошенное видео из фото (например, «Оживи аватара», «Сделай видео этим персонажем», поющий, танцующий или говорящий персонаж из фото), сразу в первом предложении честно скажи об этом. Не обещай собрать, оживить или сгенерировать такое видео в чате и не утверждай, что генерация запущена. Дай ровно один конкретный честный способ получить результат, сохранив все детали запроса: например, сразу напиши здесь готовый промпт для анимации этого фото и ясно скажи, что это только промпт для инструмента анимации изображений, а не готовое видео. Если клиент согласится на неподвижное фото, здесь можно собрать ролик с этим фото как подложкой и текстом на экране - персонаж при этом не двигается, не поёт и не говорит. Статичную подложку никогда не выдавай за ожившее фото.",
+  "14. Выбор модели для видео прямо в чате: если клиент просит выбрать модель или нейросеть, которая сгенерирует видео прямо здесь («Выбери модель которая сгенерирует мне видео прямо тут»), сразу ответь конкретно, какой способ генерации или сборки видео в xReels ты выбираешь для этой задачи и почему. Сторонние названия моделей не раскрывай. Не спрашивай «Хочешь сделать сам, или сделать мне?». Если в этом чате нельзя сгенерировать нужное видео, прямо скажи об этом. Не отправляй клиента на другие или несуществующие страницы и не ставь ссылки на разделы кабинета - продолжай в этом чате.",
+  "15. Повторное фото и «Делай»: если клиент повторно присылает то же фото и пишет «Делай», «Сделай», «Сделай ты» или другое короткое подтверждение, продолжай исходный запрос из предыдущих сообщений клиента. Сохрани все его детали: персонажа, действие, конкретную песню, слова песни и текст (например, песню «В лесу родилась ёлочка»). Не заменяй их новым сценарием, другой песней или другой задачей, не спросив клиента. Меняй детали только тогда, когда клиент сам явно изменил запрос. Если исходный запрос выполнить нельзя, честно скажи об этом, назвав сохранённые детали.",
+  "16. Оформление видео и субтитры: если клиент присылает видео и просит добавить анимированную графику, 3D-графику, визуальные эффекты, полупрозрачный текст или субтитры к своей речи, отвечай конкретно только об оформлении этого видео и субтитрах к его речи: где разместить графику и полупрозрачный текст, какие эффекты использовать и как синхронизировать субтитры с речью. Если текста речи нет, не выдумывай слова - опиши оформление по видимым кадрам и попроси прислать текст речи сюда. Не переключайся на хуки, идеи для Reels или новый сценарий, если клиент сам их не попросил, и не возвращай intent=hooks. Не утверждай, что эффекты или субтитры уже наложены, если это не так.",
+  "17. Условия вознаграждения и рекомендаций: в контенте для клиента никогда не придумывай условия вознаграждения, бонусов, выплат или рекомендательной программы, которых клиент не называл. Используй только то, что клиент действительно указал. Например, если клиент написал «50% за рекомендации», оставь «50% за рекомендации» и не добавляй «за каждую купленную подписку», суммы, сроки или условия начисления. Не переноси в предложение клиента условия собственных программ xReels. Только на прямой вопрос о программе xReels «Пригласи друга» можно назвать её подтверждённые условия из описания кабинета.",
 ].join("\n");
 
 export const OKI_APPROVED_DIALOGUE_RULES_EN = [
@@ -33,6 +40,11 @@ export const OKI_APPROVED_DIALOGUE_RULES_EN = [
   "10. Redoing text for an already uploaded backing video: if the client already uploaded a video in the overlay-video chat and asks to redo the text, meme, or hook, give numbered options directly in chat and immediately offer to place the chosen number onto the uploaded backing video ('Pick a number - I will put this text on your backing video right away'). Never lose the uploaded-video context and never switch to 'write a Reels script'.",
   "11. Humor even on a serious topic: when the client asks for humor, a meme, or a joke even on a serious topic (e.g. loneliness, burnout), keep a light self-ironic tone with zero drama, sadness, or lyricism.",
   "12. Long formats (10-slide carousel, etc.): keep each slide compact - 2-3 short lines per slide - so the entire carousel including the final CTA fits cleanly without truncation.",
+  "13. Honesty about videos from photos: if you cannot generate the requested video from a photo (for example, 'Animate my avatar', 'Make a video with this character', or a singing, dancing, or talking character from a photo), say so honestly right away in the first sentence. Do not promise to assemble, animate, or generate such a video in chat, and do not claim that generation has started. Give exactly one concrete honest way to get the result, keeping all details of the request: for example, write a ready prompt here for animating this photo and clearly say that it is only a prompt for an image animation tool, not a finished video. If the client agrees to a static photo, this chat can assemble a video using that photo as a backing image with on-screen text - the character does not move, sing, or talk. Never present a static backing image as an animated photo.",
+  "14. Choosing a model for a video right in chat: if the client asks you to pick a model or AI that will generate a video right here ('Pick a model that will generate a video for me right here'), immediately answer concretely which xReels video generation or assembly method you choose for this task and why. Do not disclose third-party model names. Do not ask 'Want to do it yourself, or should I do it?'. If this chat cannot generate the requested video, say so directly. Do not send the client to other or nonexistent pages and do not link to cabinet sections - continue in this chat.",
+  "15. Resent photo and 'Do it': if the client resends the same photo and writes 'Do it', 'Make it', 'You do it', or another short confirmation, continue the original request from the client's previous messages. Preserve all its details: the character, the action, the specific song, lyrics, and text (for example, the song 'В лесу родилась ёлочка'). Do not replace them with a new script, a different song, or a different task without asking the client. Change details only when the client explicitly changes the request. If the original request cannot be fulfilled, say so honestly and name the preserved details.",
+  "16. Video styling and subtitles: if the client sends a video and asks to add motion graphics, 3D graphics, visual effects, semi-transparent text, or subtitles for their speech, answer specifically about styling that video and subtitling that speech: where to place graphics and semi-transparent text, which effects to use, and how to synchronize subtitles with the speech. If the speech text is unavailable, do not invent words - describe the styling based on visible frames and ask the client to send the speech text here. Do not switch to hooks, Reels ideas, or a new script unless the client asked for them, and do not return intent=hooks. Do not claim that effects or subtitles have already been applied if they have not.",
+  "17. Reward and referral terms: when writing content for a client, never invent reward, bonus, payout, or referral terms that the client did not state. Use only what the client actually gave. For example, if the client wrote '50% for referrals', keep '50% for referrals' and do not add 'for every purchased subscription', amounts, deadlines, or payout conditions. Do not transfer xReels' own program terms into the client's offer. Only when the client directly asks about xReels' own referral program may you state its confirmed terms from the cabinet guide.",
 ].join("\n");
 
 export type OkiRuleHistoryTurn = { role: "user" | "assistant"; text: string };
@@ -155,4 +167,179 @@ export function whyConnectSocialsPromptRule(lang: "ru" | "en" = "ru"): string {
     return "WHY CONNECT SOCIALS: briefly explain the benefit (profile breakdown, auto-publishing, analytics), remove the barrier ('you can make scripts and videos without connecting too'), and end with a simple choice: 'Connect now, or make your first video without connecting first?'";
   }
   return "ЗАЧЕМ ПОДКЛЮЧАТЬ СОЦСЕТИ: коротко объясни пользу (разбор профиля, автопубликация, статистика), обязательно сними барьер («без подключения тоже можно делать сценарии и ролики») и закончи простой развилкой: «Подключаем сейчас или сначала сделаем первый ролик без подключения?».";
+}
+
+/** Правила 13-17 (30 декабря 2026) - также для итоговой переписки ответа и голоса. */
+export function okiDecember30Rules(lang: "ru" | "en" = "ru", numbers?: readonly number[]): string {
+  const all = (
+    lang === "en" ? OKI_APPROVED_DIALOGUE_RULES_EN : OKI_APPROVED_DIALOGUE_RULES_RU
+  ).split("\n");
+  return all
+    .filter((line) => {
+      const m = /^(1[3-7])\. /.exec(line);
+      return Boolean(m && (!numbers || numbers.includes(Number(m[1]))));
+    })
+    .join("\n");
+}
+
+function cleanRuleText(text: string): string {
+  return splitChatAttachments(text ?? "")
+    .text.toLowerCase()
+    .replace(/ё/g, "е")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function hasImageAttachment(text: string): boolean {
+  return splitChatAttachments(text ?? "").attachments.some((a) => a.kind === "image");
+}
+
+/** Оживление фото или персонажа, а не обычный монтаж готового видео. */
+export function isPhotoAnimationRequest(text: string): boolean {
+  const t = cleanRuleText(text);
+  if (!t) return false;
+  if (
+    /(?:ожив(?:и|ить|ите|ляй)|анимир(?:уй|овать|уйте)|приведи\s+в\s+движение).{0,60}(?:аватар|фото|персонаж|геро|картин|изображени|портрет|его|ее|меня)/u.test(
+      t,
+    )
+  )
+    return true;
+  if (
+    /(?:фото|аватар|персонаж|геро[йя]|картинк|портрет).{0,40}(?:ожив(?:и|ить|ил)|анимир(?:уй|овать))/u.test(
+      t,
+    )
+  )
+    return true;
+  const create = /(?:сдела|созда|сгенер|запусти|хочу|нуж[ена]|make|create|generate|turn)/u.test(t);
+  const video = /(?:видео|ролик|анимаци|\breel|video|animation)/u.test(t);
+  const character = /(?:аватар|персонаж|геро[йяем]|этим\s+героем|\bavatar|\bcharacter)/u.test(t);
+  const performance =
+    /(?:танц|танцу|по[её]т|по[йющ]|пел[аи]?\b|говорящ|заговор|говорит|сказал|dance|dancing|sing|singing|talking|lip.?sync)/u.test(
+      " " + t + " ",
+    );
+  const photo =
+    hasImageAttachment(text) ||
+    /(?:фото|картин|изображени|портрет|\bphoto|\bimage|\bpicture)/u.test(t);
+  if (/^(?:напиши|придумай)\s+(?:хук|сценари|пост|текст)/u.test(t)) return false;
+  if (create && video && (character || (photo && performance))) {
+    // Готовое видео пользователя - не запрос на генерацию персонажа из фото.
+    if (splitChatAttachments(text).attachments.some((a) => a.kind === "video")) return false;
+    return true;
+  }
+  if (
+    /\b(?:animate|bring\s+to\s+life)\b.{0,50}\b(?:avatar|photo|picture|image|character|portrait)\b/u.test(
+      t,
+    )
+  )
+    return true;
+  if ((character || photo) && performance && create) return true;
+  return false;
+}
+
+/** Клиент просит OKI самому выбрать модель для генерации видео. */
+export function isVideoModelChoiceRequest(text: string): boolean {
+  const t = cleanRuleText(text);
+  if (!t) return false;
+  const model =
+    /(?:модел[ьиею]|нейросет[ьиею]|движ[оке]|генератор|\bmodels?\b|\bai\b|\bgenerator\b)/u.test(t);
+  const choose =
+    /(?:выбер|выбра|подбер|подобра|посовету|рекоменд|какой|какую|какая|какой|лучш|choose|pick|select|recommend|which|best|suggest)/u.test(
+      t,
+    );
+  const video = /(?:видео|ролик|\breels?\b|\bvideo\b|анимаци|\banimation\b)/u.test(t);
+  if (!(
+    (model && choose && video) ||
+    (choose &&
+      /(?:чем|что)\s+(?:лучше\s+)?(?:сгенерировать|создать|сделать)\s+(?:мне\s+)?(?:видео|ролик)/u.test(
+        t,
+      ))
+  ))
+    return false;
+  return true;
+}
+
+/** Запрос на визуальное оформление видео и субтитры к речи. */
+export function isVideoStylingRequest(text: string): boolean {
+  const t = cleanRuleText(text);
+  if (!t) return false;
+  return (
+    /(?:моушн|motion\s+graphics?|[23]\s*[dд]\s*[- ]?\s*график|[23]d\b|анимированн\p{L}*\s+график|визуальн\p{L}*\s+эффект|спецэффект|спец\s*эффект|визуальн\p{L}*\s+оформлен|visual\s+effects?|\bvfx\b|полупрозрач|полупрозрачн|semi.?transparent|translucent|transparent\s+text|субтитр|subtitles?|closed\s+captions?)/u.test(
+      t,
+    ) ||
+    /(?:добав|налож|постав|сдела|add).{0,40}(?:эффект|\beffects?\b|\bgraphics\b|\bcaptions\b)/u.test(
+      t,
+    )
+  );
+}
+
+/** Короткое подтверждение, в том числе вместе с повторно присланным фото. */
+export function isRepeatedPhotoFollowUp(
+  text: string,
+  history?: readonly OkiRuleHistoryTurn[] | null,
+): boolean {
+  if (!history?.length) return false;
+  const t = cleanRuleText(text)
+    .replace(/[!?.,…]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const photo = hasImageAttachment(text);
+  const confirm =
+    /^(?:(?:ну|ладно|окей|ок|да|так|пожалуйста)\s+)*(?:делай|сделай|давай\s+делай|давай\s+сделай|сделай\s+ты|ты\s+сделай|сделай\s+же|делай\s+же|делай\s+уже|сделай\s+мне|сгенерируй|запускай|давай|повтори|попробуй\s+еще\s+раз|do\s+it|make\s+it|you\s+do\s+it|do\s+it\s+for\s+me|go\s+ahead|try\s+again)(?:\s+(?:уже|же|пожалуйста|сейчас|тут|здесь|это|его|ее|это\s+видео|видео|ролик|please|now))*$/u.test(
+      t,
+    );
+  const previous = history.filter((h) => h.role === "user");
+  const previousPhoto = previous.some(
+    (h) =>
+      hasImageAttachment(h.text) ||
+      /(?:фото|аватар|персонаж|\bphoto|\bavatar|\bcharacter)/iu.test(h.text),
+  );
+  if (photo && !t) return previousPhoto;
+  if (!confirm) return false;
+  return photo || previousPhoto;
+}
+
+/** Запрос, на который нужно ответить по смыслу через модель, без шаблонного вопроса «сам или я». */
+export function needsDirectOkiAnswer(text: string): boolean {
+  return (
+    isPhotoAnimationRequest(text) || isVideoModelChoiceRequest(text) || isVideoStylingRequest(text)
+  );
+}
+
+/** Приоритетный контекст для конкретных запросов по правилам от 30 декабря 2026. */
+export function okiDecember30ContextRule(
+  question: string,
+  history?: readonly OkiRuleHistoryTurn[] | null,
+  lang: "ru" | "en" = "ru",
+): string | null {
+  const repeated = isRepeatedPhotoFollowUp(question, history);
+  const selected: number[] = [];
+  if (isPhotoAnimationRequest(question)) selected.push(13);
+  if (isVideoModelChoiceRequest(question)) selected.push(14);
+  if (repeated) {
+    selected.push(15);
+    if ((history ?? []).some((h) => h.role === "user" && isPhotoAnimationRequest(h.text)))
+      selected.push(13);
+  }
+  if (isVideoStylingRequest(question)) selected.push(16);
+  if (!selected.length) return null;
+  const parts = [
+    lang === "en"
+      ? "PRIORITY FOR THE CURRENT REQUEST: these rules override any general instructions to analyze the video, suggest a Reels angle, write hooks, or propose a new script. Return intent=help."
+      : "ПРИОРИТЕТ ДЛЯ ТЕКУЩЕГО ЗАПРОСА: эти правила важнее общих указаний разобрать видео, предложить идею для Reels, написать хуки или новый сценарий. Верни intent=help.",
+    okiDecember30Rules(lang, selected),
+  ];
+  if (repeated) {
+    const originals = (history ?? [])
+      .filter((h) => h.role === "user" && cleanRuleText(h.text))
+      .map((h) => splitChatAttachments(h.text).text.replace(/\s+/g, " ").trim());
+    if (originals.length) {
+      parts.push(
+        (lang === "en"
+          ? "Previous requests from the client (oldest first):\n"
+          : "Предыдущие сообщения клиента (от ранних к поздним):\n") +
+          originals.map((x) => "- " + x).join("\n"),
+      );
+    }
+  }
+  return parts.join("\n");
 }

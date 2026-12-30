@@ -7,6 +7,7 @@
  */
 import { recordAiUsage } from "./ai-usage.server";
 import { okiProfileTopicsRule } from "./chat-model-choice";
+import { isVideoModelChoiceRequest, okiDecember30ContextRule, okiDecember30Rules } from "./oki-approved-rules";
 
 export const CONSILIUM_MODEL_FLAG = "consilium";
 export const OWN_MODEL_FLAG = "own";
@@ -242,6 +243,11 @@ function historyText(history: ConsiliumInput["history"]): string {
     .slice(-2800);
 }
 
+function approvedRulesBlock(p: ConsiliumInput): string {
+  const lang = p.lang === "en" ? "en" : "ru";
+  return [okiDecember30Rules(lang), okiDecember30ContextRule(p.question, p.history, lang)].filter(Boolean).join("\n");
+}
+
 /** Запустить консилиум над черновиком ответа OKI. Никогда не бросает: при сбое возвращает applied=false. */
 export async function runConsilium(p: ConsiliumInput): Promise<ConsiliumOutcome> {
   if (!consiliumConfigured()) return { applied: false, reason: "not_configured" };
@@ -266,6 +272,7 @@ export async function runConsilium(p: ConsiliumInput): Promise<ConsiliumOutcome>
           e.role === "Маркетолог" ? "Оцени удержание внимания, пользу для продвижения и призыв к действию." : "",
           "Посмотри на задачу и черновик. Коротко (до 120 слов) напиши: что в черновике сильно, что слабо или неточно, и какие конкретные правки или дополнения сделать. Без общих слов.",
           okiProfileTopicsRule(p.lang),
+          approvedRulesBlock(p),
           langLine,
         ].filter(Boolean).join(" "),
         base,
@@ -292,8 +299,11 @@ export async function runConsilium(p: ConsiliumInput): Promise<ConsiliumOutcome>
       "Ты главный редактор консилиума xReels. У тебя черновик ответа помощника OKI и независимые мнения участников.",
       "Собери один итоговый ответ клиенту: возьми лучшее из черновика и мнений, исправь слабые места, убери повторы и воду.",
       DRAFT_FLEX_RULE,
-      "Не упоминай консилиум, участников, модели и черновик.",
+      isVideoModelChoiceRequest(p.question)
+        ? "Не упоминай консилиум, участников и черновик. Клиент просит выбрать модель для видео - ответь прямо, какой способ генерации или сборки в xReels подходит, без названий сторонних сервисов."
+        : "Не упоминай консилиум, участников, модели и черновик.",
       okiProfileTopicsRule(p.lang),
+      approvedRulesBlock(p),
       "Не отправляй клиента в другие разделы кабинета. Верни только текст итогового ответа, без служебных пометок.",
       langLine,
     ].join(" "),
@@ -348,6 +358,7 @@ export async function runSingleModel(modelId: string, p: ConsiliumInput): Promis
       "Опирайся на правила и факты черновика и сделай ответ сильнее и точнее.",
       DRAFT_FLEX_RULE,
       okiProfileTopicsRule(p.lang),
+      approvedRulesBlock(p),
       "Не упоминай черновик и не отправляй клиента в другие разделы кабинета. Верни только текст ответа.",
       langLine,
     ].join(" "),

@@ -12,6 +12,7 @@
  * 6. Основной заголовок и короткий доп. текст всегда хранятся и обрабатываются раздельно.
  */
 import { hasNoContentCreationDirective } from "./oki-act";
+import { needsDirectOkiAnswer } from "./oki-approved-rules";
 import { shouldRouteVideosToOkiAnalysis } from "./oki-video-analysis";
 import {
   adaptLibraryHooksFallback,
@@ -302,6 +303,8 @@ export function shouldInterceptOverlayTurn(
   if (!text && hasNewVideo) return true;
   if (!text) return false;
   if (isCancelOverlayCommand(text)) return true;
+  // Оживление фото, выбор модели и оформление видео - содержательный ответ OKI, а не карточка хуков.
+  if (needsDirectOkiAnswer(text)) return false;
   if (
     /(?:напиши\s+\d+\s+публикац|напиши\s+пост\s+в\s+телеграм|разбери\s+аккаунт\s+@|подключи\s+аккаунт)/iu.test(
       text,

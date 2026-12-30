@@ -27,6 +27,12 @@ import { okiBlockText, type OkiBlock } from "./oki-gate";
 import { buildPublishedAnswer, buildScheduleAnswer, classifyHelp, generateVoiceHelpText, resolveDay, streamVoiceHelpText, voiceGuideRu } from "./cabinet-help.server";
 import { activeTopicPromptBlock, isActiveTopicFollowUp } from "./oki-active-topic";
 import {
+  isPhotoAnimationRequest,
+  isRepeatedPhotoFollowUp,
+  isVideoModelChoiceRequest,
+  isVideoStylingRequest,
+  okiDecember30ContextRule,
+  okiDecember30Rules,
   attachedVideoContextPromptRule,
   contentPlanNeedNichePromptRule,
   contentPlanNeedNicheText,
@@ -170,6 +176,12 @@ async function resolveOkiAction(
   ctx?: Pick<z.infer<typeof contextSchema>, "history" | "overlayState">,
 ): Promise<{ ok: true; intent: "help"; answer: HelpAnswer } | null> {
   const lang = questionLang(question);
+  // Повторное фото с коротким подтверждением продолжает исходный запрос - отвечает модель с историей.
+  if (
+    isRepeatedPhotoFollowUp(question, ctx?.history) &&
+    (ctx?.history ?? []).some((h) => h.role === "user" && (isPhotoAnimationRequest(h.text) || isVideoModelChoiceRequest(h.text)))
+  )
+    return null;
   const choice = parseOkiActChoice(question);
   if (choice) {
     const pending = await loadLastAskAct(userId);
@@ -594,7 +606,11 @@ async function answerHelpPaid(
           ? await (await import("./oki-reel-ideas.server")).loadReelIdeaFacts(context.userId)
           : null;
       const topicRule = activeTopicPromptBlock(data.context.history, lang);
-      const videoRule = hasVideos
+      const videoRule = hasVideos && isVideoStylingRequest(data.question)
+        ? lang === "en"
+          ? "The user attached a video. Base the styling and subtitles only on the attached video and the information the user provided."
+          : "Пользователь прикрепил видео. Оформление и субтитры строй только по прикреплённому видео и информации от пользователя."
+        : hasVideos
         ? videoAnalysis.okiVideoAnalysisPromptRule(
             preparedVideos.videoCount,
             videoAnalysis.isVideoAnalysisOnlyRequest(preparedVideos.text),
@@ -659,6 +675,7 @@ async function answerHelpPaid(
           topicRule,
           accountsRule,
           data.context.section === "chat" ? okiProfileTopicsRule(lang) : null,
+          okiDecember30ContextRule(data.question, data.context.history, lang),
         ]
           .filter(Boolean)
           .join("\n") || null;
@@ -667,7 +684,8 @@ async function answerHelpPaid(
         scenarioCard ||
         hasVideoInChatContext(data.question, data.context.history, data.context.overlayState?.videoName) ||
         shouldBypassOkiHookWidget(data.question) ||
-        isExistingPhoneVideosRequest(data.question),
+        isExistingPhoneVideosRequest(data.question) ||
+        isRepeatedPhotoFollowUp(data.question, data.context.history),
       );
       const classifyTimeoutMs = onDelta
         ? STREAM_CLASSIFY_MAX_MS
@@ -735,7 +753,10 @@ async function answerHelpPaid(
     }
     // Хуки и ролики делаются в «Цехе»: чат - помощник, сам ничего не собирает.
     const hasVideoAttachment = hasVideoInChatContext(data.question, data.context.history, data.context.overlayState?.videoName);
-    const bypassHookWidget = shouldBypassOkiHookWidget(data.question) || isExistingPhoneVideosRequest(data.question);
+    const bypassHookWidget =
+      shouldBypassOkiHookWidget(data.question) ||
+      isExistingPhoneVideosRequest(data.question) ||
+      isRepeatedPhotoFollowUp(data.question, data.context.history);
     if (!scenarioCard && !hasVideoAttachment && !bypassHookWidget && classified.intent === "hooks") {
       const lang = helpLang(data);
       return { ok: true, intent: "help", answer: await chatHooksAnswer(context.userId, lang) };
@@ -962,7 +983,7 @@ async function voiceInstructions(userId: string, accountId?: string | null): Pro
   const accountsRule = await connectedAccountsRule(userId, "", "ru");
   const connected = Boolean(accountsRule && accountsRule.startsWith("Уже подключены"));
   const nextText = connected && /подключи (аккаунт|instagram)/i.test(next ?? "") ? null : next;
-  return [voiceGuideRu(state, nextText, await memoryP), accountsRule].filter(Boolean).join("\n");
+  return [voiceGuideRu(state, nextText, await memoryP), okiDecember30Rules("ru"), accountsRule].filter(Boolean).join("\n");
 }
 
 function finalizeVoiceText(question: string, raw: string): string {

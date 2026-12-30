@@ -171,6 +171,7 @@ import {
   type OkiOverlaySessionState,
 } from "@/lib/oki-overlay-flow";
 import { shouldRouteVideosToOkiAnalysis } from "@/lib/oki-video-analysis";
+import { isRepeatedPhotoFollowUp, isVideoStylingRequest } from "@/lib/oki-approved-rules";
 import { OKI_SCENARIO_CARDS, parseScenarioBriefCard, type OkiScenarioCard } from "@/lib/oki-scenario-cards";
 import { resolveOkiSubscriptionTier, shouldShowTemplatesScrollHint } from "@/lib/oki-plan-access";
 import { shouldShowCompactOkiHeader } from "@/lib/oki-compact-header";
@@ -227,13 +228,25 @@ export type AssistantTurn = {
 const MAX_LEN = OKI_INPUT_MAX;
 
 /** Последние 4 хода (вопрос и текст ответа) для OKI. */
-function okiHistoryFromTurns(turns: readonly AssistantTurn[]): { role: "user" | "assistant"; text: string }[] {
+function okiHistoryFromTurns(turns: readonly AssistantTurn[], currentQuestion = ""): { role: "user" | "assistant"; text: string }[] {
   const out: { role: "user" | "assistant"; text: string }[] = [];
-  for (const t of turns.filter((x) => !x.pending && !x.blocked).slice(-4)) {
+  const available = turns.filter((x) => !x.pending && !x.blocked);
+  const recent = available.slice(-4);
+  for (const t of recent) {
     const user = (t.scenarioTitle ? t.scenarioTitle + ": " : "") + t.user;
     if (user.trim()) out.push({ role: "user", text: user.slice(0, 1200) });
     const ans = t.answer && "text" in t.answer && typeof t.answer.text === "string" ? t.answer.text : "";
     if (ans.trim()) out.push({ role: "assistant", text: ans.slice(0, 1200) });
+  }
+  // Повторное фото и «Делай»: добавляем более ранние сообщения клиента с исходными деталями (лимит сервера - 12 записей).
+  if (available.length > recent.length && isRepeatedPhotoFollowUp(currentQuestion, out)) {
+    const earlier = available
+      .slice(0, -4)
+      .map((t) => (t.scenarioTitle ? t.scenarioTitle + ": " : "") + t.user)
+      .filter((u) => u.trim())
+      .slice(-(12 - out.length))
+      .map((u) => ({ role: "user" as const, text: u.slice(0, 1200) }));
+    return [...earlier, ...out];
   }
   return out;
 }
@@ -1624,6 +1637,7 @@ export function AssistantChat({
     }
     if (!replaceTurnId && funnelTurn && funnelMedia.length > 0 && funnelMedia.length === own.length &&
       !/анализ|разбер|не собирай|analy[sz]/i.test(typed) &&
+      !isVideoStylingRequest(typed) &&
       sendToOverlayInbox(funnelTurn.id, funnelMedia.map((a) => ({ chatPath: a.url!.slice(STORAGE_REF_PREFIX.length), name: a.name })), typed)) {
       setTurns((cur) => [...cur, { id, at, user: v, answer: { kind: "text", text: uiLang === "en" ? OVERLAY_INBOX_REPLY_EN : OVERLAY_INBOX_REPLY_RU } }]);
       sendLockRef.current = false;
@@ -1878,7 +1892,7 @@ export function AssistantChat({
           context: {
             section: "chat",
             lang: lang === "en" ? "en" : "ru",
-            history: okiHistoryFromTurns(historyTurnsRef.current.filter((x) => x.id !== id)),
+            history: okiHistoryFromTurns(historyTurnsRef.current.filter((x) => x.id !== id), v),
             chatAccount: activeAccountRef.current
               ? {
                   id: activeAccountRef.current.id,

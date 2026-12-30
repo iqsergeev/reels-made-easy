@@ -3,6 +3,8 @@
  * Чистые функции без сетевых и Node-зависимостей - можно использовать и в клиенте, и на сервере.
  */
 
+import { isVideoStylingRequest } from "./oki-approved-rules";
+
 import {
   OKI_CONTENT_TYPE_RULES_EN,
   OKI_CONTENT_TYPE_RULES_RU,
@@ -34,7 +36,7 @@ export function isVideoAnalysisOnlyRequest(request: string): boolean {
 export function shouldRouteVideosToOkiAnalysis(request: string, videoCount: number): boolean {
   if (videoCount <= 0) return false;
   if (videoCount > 1) return true;
-  return isVideoAnalysisOnlyRequest(request);
+  return isVideoAnalysisOnlyRequest(request) || isVideoStylingRequest(request);
 }
 
 /** Жёсткое правило против выдуманных фактов в ответах, хуках и сценариях OKI. */
