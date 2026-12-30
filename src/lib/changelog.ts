@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.713",
+    date: "2026-12-30",
+    bullets: {
+      ru: [
+        "В «Моём контенте» можно загрузить готовую карусель из 2-20 слайдов JPG или PNG: порядок, пропорции и качество сохраняются, кредиты не списываются",
+        "Готовую карусель можно импортировать и через MCP командой import_carousel, а затем поставить в медиаплан командой schedule_carousel",
+      ],
+      en: [
+        "In My content you can upload a ready carousel of 2-20 JPG or PNG slides: order, aspect ratio and quality stay the same, no credits are charged",
+        "A ready carousel can also be imported via MCP with import_carousel and then scheduled with schedule_carousel",
+      ],
+    },
+  },
+  {
     version: "1.712",
     date: "2026-12-30",
     bullets: {

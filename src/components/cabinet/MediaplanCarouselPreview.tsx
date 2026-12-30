@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { parseDoc, type CarouselDoc } from "@/lib/carousel";
 import type { GeneratedItem } from "@/lib/content.functions";
+import { importedSlideUrls } from "@/lib/carousel-import-view";
 
 // Рендерер слайдов (canvas) и загрузка ИИ-фонов подгружаются только когда в плане есть карусель.
 const SlideCanvas = lazy(() => import("./CarouselParts").then((m) => ({ default: m.SlideCanvas })));
@@ -98,7 +99,8 @@ export function MediaplanCarouselPreview({
       />
     );
   }
-  const total = doc.slides.length;
+  const imported = importedSlideUrls(item.params);
+  const total = imported.length || doc.slides.length;
   const current = Math.min(index, total - 1);
   const step = (d: number) => setIndex((i) => (Math.min(i, total - 1) + d + total) % total);
 
@@ -162,7 +164,17 @@ export function MediaplanCarouselPreview({
         onTouchEnd={onTouchEnd}
       >
         <div className="w-full">
-          <Slide doc={doc} index={current} bg={bgs[current]} scale={compact ? 0.2 : 0.3} />
+          {imported.length ? (
+            <img
+              src={imported[current]}
+              alt=""
+              loading="lazy"
+              className="mx-auto max-h-full w-full object-contain"
+              data-testid="mediaplan-imported-carousel-slide"
+            />
+          ) : (
+            <Slide doc={doc} index={current} bg={bgs[current]} scale={compact ? 0.2 : 0.3} />
+          )}
         </div>
         <span
           className="pointer-events-none absolute left-1 top-1 z-[2] inline-flex items-center gap-0.5 rounded-full border border-white/15 bg-black/75 px-1.5 py-0.5 text-[9px] font-semibold leading-none text-white"
@@ -204,6 +216,7 @@ export function MediaplanCarouselPreview({
       </div>
       {viewer ? (
         <CarouselSlidesViewer
+          imported={imported}
           doc={doc}
           bgs={bgs}
           index={current}
@@ -217,6 +230,7 @@ export function MediaplanCarouselPreview({
 }
 
 function CarouselSlidesViewer({
+  imported = [],
   doc,
   bgs,
   index,
@@ -224,6 +238,7 @@ function CarouselSlidesViewer({
   onIndex,
   onClose,
 }: {
+  imported?: string[];
   doc: CarouselDoc;
   bgs: Bgs;
   index: number;
@@ -232,7 +247,7 @@ function CarouselSlidesViewer({
   onClose: () => void;
 }) {
   const c = COPY[locale.startsWith("en") ? "en" : "ru"];
-  const total = doc.slides.length;
+  const total = imported.length || doc.slides.length;
   const touch = useRef<{ x: number; y: number } | null>(null);
   const step = (d: number) => onIndex((index + d + total) % total);
   const nav =
@@ -273,7 +288,11 @@ function CarouselSlidesViewer({
               step(dx < 0 ? 1 : -1);
           }}
         >
-          <Slide doc={doc} index={index} bg={bgs[index]} scale={0.5} />
+          {imported.length ? (
+            <img src={imported[index]} alt="" className="mx-auto max-h-[70dvh] w-full object-contain" data-testid="mediaplan-imported-carousel-viewer-slide" />
+          ) : (
+            <Slide doc={doc} index={index} bg={bgs[index]} scale={0.5} />
+          )}
         </div>
         <div className="mt-3 flex items-center justify-between gap-2">
           <button
@@ -288,7 +307,7 @@ function CarouselSlidesViewer({
           </button>
           <div className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
             <div className="flex max-w-full flex-wrap justify-center gap-1" aria-hidden="true">
-              {doc.slides.map((_, i) => (
+              {Array.from({ length: total }, (_, i) => (
                 <span
                   key={i}
                   className={cn(

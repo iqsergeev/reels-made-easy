@@ -1,3 +1,4 @@
+import { importedSlidePaths } from "./carousel-import-view";
 /**
  * «Мой контент» (1.367, реальная генерация с 1.400): список генераций, новая генерация и «Скрыть».
  * Таблица public.generated_content (миграции 0080, 0085): пользователь читает свои строки по RLS,
@@ -130,6 +131,10 @@ export const listGeneratedContent = createServerFn({ method: "GET" })
         .then(({ signYappingPosters }) => signYappingPosters(context.userId, recordings))
         .catch(() => new Map<string, string>());
     }
+    // Импортированные готовые карусели (XR-CAR-014): подписанные ссылки на исходные слайды для превью.
+    const importedSigned = await import("./carousel-import.server")
+      .then((m) => m.signImportedCarouselSlides(rows))
+      .catch(() => new Map<string, string>());
     const [{ signContentDownloadUrl }, { signContentPosterUrl }] = await Promise.all([
       import("./content-download.server"),
       import("./content-poster.server"),
@@ -143,7 +148,7 @@ export const listGeneratedContent = createServerFn({ method: "GET" })
           (r.status === "ready" && r.file_path && hasPosterRow
             ? signContentPosterUrl({ kind: "gen", id: r.id, userId: context.userId })
             : null);
-        return toItem(
+        const item = toItem(
           r,
           r.file_path ? (urls.get(r.file_path) ?? null) : (heygenRowUrls.get(r.id) ?? null),
           poster,
@@ -151,6 +156,11 @@ export const listGeneratedContent = createServerFn({ method: "GET" })
             ? signContentDownloadUrl({ kind: "gen", id: r.id, userId: context.userId })
             : null,
         );
+        const importedPaths = r.kind === "carousel" ? importedSlidePaths(r.params) : [];
+        if (importedPaths.length) {
+          item.params = { ...item.params, imported_slide_urls: importedPaths.map((path) => importedSigned.get(path) ?? "") };
+        }
+        return item;
       }),
       live: CONTENT_GENERATION_LIVE,
     };
