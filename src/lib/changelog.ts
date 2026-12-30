@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.715",
+    date: "2026-12-30",
+    bullets: {
+      ru: [
+        "Медиаплан теперь обновляет статус уже вышедших публикаций, даже если в очереди много запланированных роликов",
+      ],
+      en: [
+        "The media plan now updates the status of publications that already went out, even when many reels are queued",
+      ],
+    },
+  },
+  {
     version: "1.714",
     date: "2026-12-30",
     bullets: {
