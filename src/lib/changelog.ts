@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.718",
+    date: "2026-12-31",
+    bullets: {
+      ru: [
+        "Стоимость озвучки по сохранённому голосу через MCP-подключение теперь можно узнать до запуска даже без активной подписки",
+      ],
+      en: [
+        "You can now see the cost of a voiceover with a saved voice through the MCP connection before launch even without an active subscription",
+      ],
+    },
+  },
+  {
     version: "1.717",
     date: "2026-12-31",
     bullets: {
