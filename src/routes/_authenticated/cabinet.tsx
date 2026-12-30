@@ -86,6 +86,8 @@ import {
   setSocialAccountAutopilot,
   startInstagramConnect,
 } from "@/lib/instagram.functions";
+import { getDisconnectedSocialAccounts } from "@/lib/social-disconnect.functions";
+import { SocialDisconnectedBanner, type DisconnectedBannerItem } from "@/components/cabinet/SocialDisconnectedBanner";
 import { getZernioKeyStatus, removeZernioKey, saveZernioKey, type ZernioKeyStatus } from "@/lib/zernio-key.functions";
 import type { MultiAccountPlatform, SocialAccountItem } from "@/lib/social-accounts";
 import { connectErrorKind, openConnectTab } from "@/lib/social-connect";
@@ -581,6 +583,13 @@ function CabinetPage() {
   const confirmConnectPage = useServerFn(selectConnectPage);
   const relinkAccount = useServerFn(relinkExistingAccount);
   const readSocialLinks = useServerFn(getSocialLinks);
+  const readDisconnected = useServerFn(getDisconnectedSocialAccounts);
+  const [disconnectedSocials, setDisconnectedSocials] = useState<DisconnectedBannerItem[]>([]);
+  const refreshDisconnected = useCallback(() => {
+    void readDisconnected()
+      .then((res) => setDisconnectedSocials(res.items ?? []))
+      .catch(() => undefined);
+  }, [readDisconnected]);
   const stopSocial = useServerFn(disconnectSocial);
   const readZernioKey = useServerFn(getZernioKeyStatus);
   const storeZernioKey = useServerFn(saveZernioKey);
@@ -1247,6 +1256,25 @@ function CabinetPage() {
       });
     }
   };
+  useEffect(() => {
+    if (!loaded) return;
+    refreshDisconnected();
+    const onVisible = () => {
+      if (document.visibilityState !== "hidden") refreshDisconnected();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
+  }, [loaded, refreshDisconnected]);
+
+  const reconnectDisconnected = (item: DisconnectedBannerItem) => {
+    if (item.platform === "tiktok" || item.platform === "facebook") void connectNetwork(item.platform, "profile");
+    else void connectNetwork("instagram", "profile");
+  };
+
   const connectInstagram = (
     from: ConnectFrom = "profile",
     loginMethod: "instagram" | "facebook" = "instagram",
@@ -3402,6 +3430,18 @@ function CabinetPage() {
                       {/* Общей пилюли «Назад» над разделами больше нет (1.640): она оставалась на всех разделах после
                           выхода из модуля, а нажатие уводило по истории обратно в «Модули» или модуль. У экранов модулей
                           своя одна кнопка «← Модули». */}
+                      {loaded && disconnectedSocials.length > 0 && (
+                        <div
+                          className={cn(
+                            "w-full min-w-0",
+                            screen === "chat" || screen === "unpack"
+                              ? "mx-auto max-w-[640px] shrink-0 px-3 pb-2 pt-[calc(env(safe-area-inset-top,0px)+3.5rem)] lg:px-4 lg:pt-2"
+                              : "mb-4",
+                          )}
+                        >
+                          <SocialDisconnectedBanner items={disconnectedSocials} onReconnect={reconnectDisconnected} />
+                        </div>
+                      )}
                       <div
                         className={cn(
                           screen === "chat" &&
