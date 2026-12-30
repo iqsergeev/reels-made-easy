@@ -261,7 +261,11 @@ type Prepared =
     }
   | { ok: false; error: VoiceoverError; estimatedCredits?: number; balance?: number };
 
-async function prepare(userId: string, input: VoiceoverInput): Promise<Prepared> {
+async function prepare(
+  userId: string,
+  input: VoiceoverInput,
+  opts: { estimate?: boolean } = {},
+): Promise<Prepared> {
   const d = await deps();
   const text = (input.text ?? "").replace(/\s+/g, " ").trim();
   if (!text) return { ok: false, error: "text_missing" };
@@ -269,9 +273,12 @@ async function prepare(userId: string, input: VoiceoverInput): Promise<Prepared>
   const langRaw = (input.language ?? "ru").trim().toLowerCase();
   if (!(langRaw === "ru" || langRaw === "en")) return { ok: false, error: "language" };
   const language = langRaw as VoiceoverLanguage;
-  const block = await d.access(userId);
-  if (block === "subscription") return { ok: false, error: "subscription" };
-  if (block) return { ok: false, error: "unavailable" };
+  // Расчёт стоимости ничего не запускает, поэтому доступен и без подписки.
+  if (!opts.estimate) {
+    const block = await d.access(userId);
+    if (block === "subscription") return { ok: false, error: "subscription" };
+    if (block) return { ok: false, error: "unavailable" };
+  }
   const voice = await resolveVoice(d, userId, input.voiceId);
   if (!voice.ok) return { ok: false, error: voice.error };
   const est = estimateVoiceover(text);
@@ -306,7 +313,7 @@ export async function estimateVoiceoverFor(
   userId: string,
   input: VoiceoverInput,
 ): Promise<VoiceoverEstimateResult> {
-  const p = await prepare(userId, input);
+  const p = await prepare(userId, input, { estimate: true });
   if (!p.ok) return { ok: false, error: p.error, message: VOICEOVER_ERROR_TEXT[p.error] };
   return {
     ok: true,

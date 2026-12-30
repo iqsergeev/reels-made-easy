@@ -241,4 +241,18 @@ describe("озвучка по сохранённому voice ID через MCP",
     expect(b.isError).toBe(false);
     expect(st.debits).toEqual([]);
   });
+
+  it("расчёт стоимости работает без подписки, а сам запуск без подписки отклоняется", async () => {
+    const st = fakeDeps({ access: async () => "subscription" });
+    const a = await run("estimate_voiceover", { text: TEXT, voiceId: SAVED });
+    expect(a.isError).toBe(false);
+    expect(JSON.parse(a.text).estimatedCredits).toBe(estimateVoiceover(TEXT).estimatedCredits);
+    const b = await run("generate_voiceover", { text: TEXT, voiceId: SAVED, dryRun: true });
+    expect(b.isError).toBe(false);
+    const c = await run("generate_voiceover", { text: TEXT, voiceId: SAVED });
+    expect(c.isError).toBe(true);
+    expect(c.text).toContain("подписке");
+    expect(st.debits).toEqual([]);
+    expect(st.synth).toEqual([]);
+  });
 });
