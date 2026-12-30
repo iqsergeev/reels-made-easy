@@ -242,7 +242,7 @@ export function CarouselImportDialog({
               onClick={() => inputRef.current?.click()}
               disabled={busy || slides.length >= IMPORT_SLIDES_MAX}
               data-testid="carousel-import-pick"
-              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-[var(--pill)] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-white/10 disabled:opacity-50"
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-[var(--pill)] px-4 text-[13px] font-semibold text-foreground transition-colors hover:bg-white/10 disabled:opacity-50"
             >
               {slides.length ? (
                 <Plus className="size-4" aria-hidden="true" />
