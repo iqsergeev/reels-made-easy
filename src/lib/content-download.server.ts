@@ -223,5 +223,16 @@ export async function handleContentDownload(request: Request, deps?: ContentDown
   const contentLength = upstream.headers.get("content-length");
   if (contentLength) headers.set("Content-Length", contentLength);
 
+  // XR-GROWTH-013: скачивание результата - шаг воронки, один раз на пользователя. Ошибка учёта не мешает скачать.
+  if (!deps) {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await (supabaseAdmin as any).rpc("funnel_record_event", { p_uid: userId, p_event: "download", p_tool: kind, p_test: false });
+    } catch {
+      // учёт необязателен
+    }
+  }
+
   return new Response(upstream.body, { status: 200, headers });
 }

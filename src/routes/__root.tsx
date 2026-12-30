@@ -20,6 +20,7 @@ import { LangProvider, useLang } from "@/lib/i18n";
 import { resolveRequestLang } from "@/lib/resolve-lang";
 import { DEFAULT_THEME, THEME_INIT_SCRIPT, useSiteTheme } from "@/lib/theme";
 import { captureRefFromLocation } from "@/lib/referral-capture";
+import { captureFirstTouch } from "@/lib/funnel-attribution";
 import { BOOT_LOADER_CSS, bootLoaderShellScript, releaseBoot } from "@/lib/boot-loader";
 import { FAVICON_LINKS } from "@/lib/favicon";
 import { HOME_OG_IMAGE, needsShellNoIndex } from "@/lib/page-meta";
@@ -166,6 +167,8 @@ function RootComponent() {
   // Реферальная ссылка (?ref=…): запоминаем код до регистрации, на вид страницы не влияет.
   useEffect(() => {
     captureRefFromLocation();
+    // XR-GROWTH-013: источник первого визита (first-touch), на вид страницы не влияет.
+    captureFirstTouch();
     installChunkReload();
   }, []);
   // Клавиатура на телефоне: поле ввода стоит над ней, а не посреди экрана.

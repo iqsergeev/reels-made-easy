@@ -120,6 +120,8 @@ import {
 } from "@/lib/autopilot-reel-type";
 import { VERIFY_PARAM, isEmailTokenShape } from "@/lib/email-verify-link";
 import { browserDeviceId, forgetRefCode, pendingRefCode } from "@/lib/referral-capture";
+import { isFirstTouchBound, markFirstTouchBound, readFirstTouch } from "@/lib/funnel-attribution";
+import { bindFunnelAttribution } from "@/lib/funnel.functions";
 import {
   parseConnectReturn,
   parseConnectSelect,
@@ -980,6 +982,19 @@ function CabinetPage() {
       })
       .catch(() => undefined);
   }, [claimRef]);
+
+  // XR-GROWTH-013: привязываем источник первого визита к новому аккаунту один раз.
+  const bindFunnel = useServerFn(bindFunnelAttribution);
+  useEffect(() => {
+    if (isFirstTouchBound()) return;
+    const ft = readFirstTouch();
+    const lang = document.documentElement.lang === "en" ? "en" : "ru";
+    void bindFunnel({ data: { ...(ft ?? {}), lang: ft?.lang ?? lang } })
+      .then((res) => {
+        if (res.status !== "unavailable") markFirstTouchBound();
+      })
+      .catch(() => undefined);
+  }, [bindFunnel]);
 
   const networkName = (id: SocialNetworkId) =>
     id === "facebook"
