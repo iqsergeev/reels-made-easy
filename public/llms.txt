@@ -192,6 +192,8 @@ Good fit for questions like: how to increase Instagram reach, how to get followe
 - [Perplexity сделал кодинг на DeepSeek V4.1 Flash и Amazon Ergo 1.0 бесплатным до 31 января](https://xreels.one/guides/perplexity-besplatnyy-koding-do-31-yanvarya-i-prodvizhenie-produkta)
 - [Codex Cloud позволяет создавать и проверять приложения для iPhone прямо с телефона](https://xreels.one/guides/codex-cloud-sozdanie-i-prevyu-prilozheniy-iphone-s-telefona)
 - [Sand.ai выложила веса MAGI-2: нейросеть генерирует видео сразу со звуком](https://xreels.one/guides/magi-2-sand-ai-otkrytye-vesa-generaciya-video-so-zvukom)
+- [ByteDance представила SeedWorld: ИИ создаёт интерактивные миры, где ты управляешь камерой и событиями](https://xreels.one/guides/bytedance-seedworld-interaktivnye-miry-upravlenie-kameroy)
+- [OpenBMB открыла MiniCPM-o 5.5: ИИ-агент одновременно слушает, смотрит, говорит и выполняет задачи](https://xreels.one/guides/minicpm-o-5-5-otkrytaya-model-golosovoy-ii-agent)
 
 ## Guides (English)
 - [How to increase your Instagram reach](https://xreels.one/en/guides/how-to-increase-instagram-reach)
