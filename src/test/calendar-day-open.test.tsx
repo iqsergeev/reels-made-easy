@@ -2,7 +2,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 vi.mock("@/lib/content.functions", () => ({ listGeneratedContent: vi.fn(async () => ({ ok: true, items: [], live: false })), createGeneration: vi.fn(), setGeneratedHidden: vi.fn() }));
-vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@tanstack/react-start", () => ({
+  useServerFn: (fn: unknown) => fn,
+  createMiddleware: () => ({ server: (fn: unknown) => fn }),
+  createServerFn: () => ({
+    middleware: function () { return this; },
+    inputValidator: function () { return this; },
+    handler: (fn: unknown) => fn,
+  }),
+}));
 vi.mock("@/lib/posting-slots.functions", () => ({ savePostingSlots: vi.fn() }));
 vi.mock("@/lib/calendar-caption.functions", () => ({ saveCalendarReelCaption: vi.fn() }));
 
@@ -100,7 +108,7 @@ describe("AutopostCalendar day screen", () => {
     expect(window.location.search).toBe("?day=2026-11-16");
     fireEvent.click(screen.getByRole("button", { name: "Назад" }));
     expect(screen.queryByRole("button", { name: "Назад" })).toBeNull();
-    expect(screen.getByTestId("mediaplan")).toBeInTheDocument();
+    expect(screen.getByTestId("mediaplan-tabs")).toBeInTheDocument();
     expect(window.location.search).toBe("");
   });
 
@@ -122,7 +130,7 @@ describe("AutopostCalendar day screen", () => {
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
     expect(screen.queryByRole("button", { name: "Назад" })).toBeNull();
-    expect(screen.getByTestId("mediaplan")).toBeInTheDocument();
+    expect(screen.getByTestId("mediaplan-tabs")).toBeInTheDocument();
   });
 
   it("shows «Добавить ролики» on an empty future day", () => {
@@ -130,7 +138,8 @@ describe("AutopostCalendar day screen", () => {
     fireEvent.click(dayCell(20));
     expect(screen.getByText("В этот день роликов нет.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Добавить ролики" }));
-    expect(onAddReels).toHaveBeenCalledTimes(1);
+    expect(onAddReels).not.toHaveBeenCalled();
+    expect(screen.getByTestId("mediaplan-add-dialog")).toBeInTheDocument();
     expect(window.location.search).toBe("?day=2026-11-20");
   });
 

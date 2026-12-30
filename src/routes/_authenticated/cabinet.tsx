@@ -4098,6 +4098,11 @@ function CabinetPage() {
                             go("stats");
                             window.scrollTo({ top: 0 });
                           }}
+                          onReelPlanned={(id, scheduledFor) => {
+                            setCalendarItems((list) =>
+                              list.map((it) => (it.id === id ? { ...it, scheduledFor } : it)),
+                            );
+                          }}
                           onCreate={() => go("start")}
                           onAddReels={() => {
                             // Пустой день в календаре → «Студия», вкладка «Ролики с заголовками» (по умолчанию).
