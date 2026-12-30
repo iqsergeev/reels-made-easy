@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.719",
+    date: "2026-12-31",
+    bullets: {
+      ru: [
+        "Расчёт стоимости озвучки через MCP-подключение стал надёжнее: цена встроенного голоса xReels показывается до запуска в любом случае",
+      ],
+      en: [
+        "Voiceover cost estimates through the MCP connection are more reliable: the price for a built-in xReels voice is always shown before launch",
+      ],
+    },
+  },
+  {
     version: "1.718",
     date: "2026-12-31",
     bullets: {
