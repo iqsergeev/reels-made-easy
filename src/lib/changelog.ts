@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.717",
+    date: "2026-12-31",
+    bullets: {
+      ru: [
+        "Через MCP-подключение теперь можно озвучить текст сохранённым голосом по voice ID и получить ссылку на готовый аудиофайл",
+        "Стоимость озвучки в кредитах и баланс можно посмотреть до запуска, а русский текст перед озвучкой автоматически получает ударения",
+      ],
+      en: [
+        "Through the MCP connection you can now voice text with a saved voice by voice ID and get a link to the finished audio file",
+        "You can see the voiceover cost in credits and your balance before launch, and Russian text gets stresses placed automatically before voicing",
+      ],
+    },
+  },
+  {
     version: "1.716",
     date: "2026-12-31",
     bullets: {

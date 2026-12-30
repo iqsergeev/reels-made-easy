@@ -1191,6 +1191,138 @@ export const MCP_TOOLS: Tool[] = [
       return res.ok ? ok(res.payload) : fail(res.text);
     },
   },
+  {
+    name: "list_voices",
+    title: "Сохранённые голоса для озвучки",
+    description:
+      "Список голосов для озвучки: встроенные голоса xReels и твои сохранённые голоса из модуля голосов. У каждого голоса voiceId, название, язык и пол, если известны, и ссылка на пример звучания. Передай voiceId в estimate_voiceover или generate_voiceover. Только чтение.",
+    inputSchema: {
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    },
+    args: z.object({}).passthrough(),
+    readOnly: true,
+    area: "content",
+    run: async (scope) => {
+      const { listSavedVoices } = await import("./voiceover.server");
+      const res = await listSavedVoices(scope.userId);
+      return ok({
+        shown: res.voices.length,
+        voices: res.voices,
+        hint: "Чтобы узнать стоимость озвучки до запуска, вызови estimate_voiceover с text и voiceId.",
+      });
+    },
+  },
+  {
+    name: "estimate_voiceover",
+    title: "Стоимость озвучки до запуска",
+    description:
+      "Считает стоимость озвучки текста сохранённым голосом (voiceId из list_voices) до запуска: estimatedCredits, текущий баланс и хватит ли кредитов. Ничего не озвучивает и не списывает. Озвучка - 4 кредита за каждые начатые 30 секунд речи, минимум 1 кредит. Только чтение.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        text: {
+          type: "string",
+          description: "Текст для озвучки, до 3000 символов",
+        },
+        voiceId: {
+          type: "string",
+          description: "Сохранённый голос из list_voices",
+        },
+        language: {
+          type: "string",
+          enum: ["ru", "en"],
+          description: "Язык озвучки, по умолчанию ru",
+        },
+      },
+      required: ["text", "voiceId"],
+      additionalProperties: false,
+    },
+    args: z
+      .object({
+        text: z.string().max(10_000).optional(),
+        voiceId: z.string().max(200).optional(),
+        language: z.string().max(10).optional(),
+      })
+      .passthrough(),
+    readOnly: true,
+    area: "content",
+    run: async (scope, args: { text?: string; voiceId?: string; language?: string }) => {
+      const { estimateVoiceoverFor } = await import("./voiceover.server");
+      const res = await estimateVoiceoverFor(scope.userId, args);
+      if (!res.ok) return fail(res.message);
+      const { ok: _ok, ...rest } = res;
+      return ok({
+        ...rest,
+        next: "Если стоимость подходит, вызови generate_voiceover с теми же text и voiceId.",
+      });
+    },
+  },
+  {
+    name: "generate_voiceover",
+    title: "Озвучить текст сохранённым голосом",
+    description:
+      "Озвучивает текст (text) сохранённым голосом персонажа по voiceId из list_voices и возвращает ссылку на аудиофайл MP3 (audioUrl). Русский текст перед озвучкой автоматически получает ударения. Стоимость - 4 кредита за каждые начатые 30 секунд речи, минимум 1 кредит; кредиты списываются у всех, включая админов, при сбое возвращаются. С dryRun: true (или estimateOnly: true) только показывает стоимость и баланс до запуска, ничего не озвучивает и не списывает - то же делает estimate_voiceover. Нужна подписка.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        text: {
+          type: "string",
+          description: "Текст для озвучки, до 3000 символов",
+        },
+        voiceId: {
+          type: "string",
+          description: "Сохранённый голос из list_voices",
+        },
+        language: {
+          type: "string",
+          enum: ["ru", "en"],
+          description: "Язык озвучки, по умолчанию ru",
+        },
+        dryRun: {
+          type: "boolean",
+          description: "true - только показать стоимость и баланс, без озвучки и списания",
+        },
+        estimateOnly: { type: "boolean", description: "То же, что dryRun" },
+      },
+      required: ["text", "voiceId"],
+      additionalProperties: false,
+    },
+    args: z
+      .object({
+        text: z.string().max(10_000).optional(),
+        voiceId: z.string().max(200).optional(),
+        language: z.string().max(10).optional(),
+        dryRun: z.boolean().optional(),
+        estimateOnly: z.boolean().optional(),
+      })
+      .passthrough(),
+    readOnly: false,
+    area: "content",
+    run: async (
+      scope,
+      args: {
+        text?: string;
+        voiceId?: string;
+        language?: string;
+        dryRun?: boolean;
+        estimateOnly?: boolean;
+      },
+    ) => {
+      const vo = await import("./voiceover.server");
+      if (args.dryRun || args.estimateOnly) {
+        const est = await vo.estimateVoiceoverFor(scope.userId, args);
+        if (!est.ok) return fail(est.message);
+        const { ok: _ok, ...rest } = est;
+        return ok(rest);
+      }
+      const res = await vo.generateVoiceover(scope.userId, args);
+      if (!res.ok) return fail(res.message);
+      const { ok: _ok, ...rest } = res;
+      return ok(rest);
+    },
+  },
 ];
 
 /** Инструмент сейчас выключен: заглушка или запись без флага сервера. */
