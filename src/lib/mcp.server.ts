@@ -21,6 +21,7 @@ import { mcpScheduleReelArgs } from "./mcp-reel";
 import { mcpUnscheduleReelArgs } from "./mcp-unschedule-reel";
 import { MCP_INLINE_MAX_CHARS, MCP_REFS_MAX, MCP_REFS_PARAM, mcpReferenceArg, mcpReferenceSchema, readAcceptedRefs } from "./mcp-references";
 import { mcpImportReelArgs } from "./mcp-import-reel";
+import { mcpImportCarouselArgs } from "./mcp-import-carousel";
 
 export const MCP_PROTOCOL_VERSIONS = [
   "2025-11-25",
@@ -1003,6 +1004,60 @@ export const MCP_TOOLS: Tool[] = [
       if (!link.ok) return fail(link.error);
       const { ok: _ok, ...rest } = link;
       return ok({ ...rest, status: "awaiting_upload" });
+    },
+  },
+  {
+    name: "import_carousel",
+    title: "Импортировать готовую карусель",
+    description:
+      "Сохраняет готовую карусель из 2-20 слайдов JPG или PNG в «Мой контент» без повторной генерации и без списания кредитов. Порядок, пропорции и качество слайдов сохраняются. slides - список по порядку: id из upload_media (upload_...), id картинки из «Моего контента» или публичная https-ссылка; можно передать строкой или объектом { mediaId } / { url } / { fileBase64 }. Все слайды одного формата (4:5, 3:4, 1:1 и другие от 3:4 до 1.91:1). Необязательные title, caption и idempotencyKey. В ответе carouselId, slideCount и ссылки на слайды - carouselId сразу можно передать в schedule_carousel. Повторный вызов с тем же набором слайдов в том же порядке или с тем же idempotencyKey возвращает ту же карусель (duplicate: true).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slides: {
+          type: "array",
+          minItems: 2,
+          maxItems: 20,
+          description: "Слайды по порядку: id из upload_media, id картинки или https-ссылка",
+          items: {
+            anyOf: [
+              { type: "string" },
+              {
+                type: "object",
+                properties: {
+                  mediaId: { type: "string" },
+                  url: { type: "string" },
+                  fileBase64: { type: "string" },
+                },
+                additionalProperties: false,
+              },
+            ],
+          },
+        },
+        title: { type: "string", description: "Необязательно: название карусели в «Моём контенте»" },
+        caption: { type: "string", description: "Необязательно: описание публикации по умолчанию, до 2200 символов" },
+        idempotencyKey: { type: "string", description: "Необязательно: ключ защиты от дублей при повторном запросе" },
+      },
+      required: ["slides"],
+      additionalProperties: false,
+    },
+    args: mcpImportCarouselArgs,
+    readOnly: false,
+    area: "content",
+    run: async (scope, args: import("./mcp-import-carousel").McpImportCarouselArgs) => {
+      const { normalizeSlideArg } = await import("./mcp-import-carousel");
+      const slides = args.slides.map(normalizeSlideArg);
+      if (slides.some((s) => !s)) return fail("Каждый слайд: id из upload_media, id картинки, https-ссылка или fileBase64.");
+      const { importCarousel } = await import("./carousel-import.server");
+      const res = await importCarousel(scope.userId, {
+        slides: slides as NonNullable<(typeof slides)[number]>[],
+        title: args.title,
+        caption: args.caption,
+        idempotencyKey: args.idempotencyKey,
+      });
+      if (!res.ok) return fail(res.error);
+      const { ok: _ok, ...rest } = res;
+      return ok({ ...rest, next: "Передай carouselId в schedule_carousel вместе с account, date и time (по Москве) и caption." });
     },
   },
   {

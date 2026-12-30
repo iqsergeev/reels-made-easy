@@ -210,6 +210,8 @@ export const updateCarousel = createServerFn({ method: "POST" })
     // Фоны и формат пишет только сервер: берём их из сохранённой карусели.
     const stored = await loadCarousel(data.id, context.userId);
     if (!stored) return { ok: false as const };
+    // Импортированную готовую карусель не переписываем редактором: иначе потеряются исходные слайды.
+    if (await isImportedRow(data.id, context.userId)) return { ok: false as const };
     const doc: CarouselDoc = { ...incoming, format: stored.format, bgIds: stored.bgIds };
     const { data: rows, error } = await supabaseAdmin
       .from("generated_content")
@@ -221,6 +223,13 @@ export const updateCarousel = createServerFn({ method: "POST" })
     if (error || !rows?.length) return { ok: false as const };
     return { ok: true as const, doc };
   });
+
+async function isImportedRow(id: string, userId: string): Promise<boolean> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin.from("generated_content").select("params").eq("id", id).eq("user_id", userId).maybeSingle();
+  const { isImportedCarousel } = await import("./carousel-import");
+  return isImportedCarousel((data as { params?: unknown } | null)?.params);
+}
 
 async function loadCarousel(id: string, userId: string): Promise<CarouselDoc | null> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

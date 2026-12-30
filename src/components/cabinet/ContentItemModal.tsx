@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
 import { CAROUSEL_PRESETS, parseDoc, type CarouselDoc, type CarouselPresetMeta } from "@/lib/carousel";
 import { updateCarousel } from "@/lib/carousel.functions";
+import { importedSlideCount, importedSlideUrls, isImportedCarousel } from "@/lib/carousel-import-view";
 import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
 import type { GeneratedItem } from "@/lib/content.functions";
 import { formatSlotDay, formatSlotTime } from "@/lib/calendar-slots";
@@ -126,6 +127,8 @@ export function ContentItemModal({
 
   const parsedCdoc: CarouselDoc | null = genItem && genItem.kind === "carousel" ? parseDoc(genItem.params["carousel"]) : null;
   const cdoc: CarouselDoc | null = localCdoc ?? parsedCdoc;
+  const importedUrls: string[] = genItem && genItem.kind === "carousel" && isImportedCarousel(genItem.params) ? importedSlideUrls(genItem.params) : [];
+  const importedTotal = genItem && importedUrls.length ? Math.max(importedUrls.length, importedSlideCount(genItem.params)) : 0;
   const bgState = useCarouselBackgrounds(cdoc && genItem ? genItem.id : null, cdoc);
 
   const handleModalPresetSwitch = (meta: CarouselPresetMeta) => {
@@ -249,7 +252,7 @@ export function ContentItemModal({
       : Number(genItem.params["duration"] || 0)
     : 0;
   const hasDuration = Boolean(genItem && !cdoc && (genItem.kind === "video" || genItem.kind === "avatar") && Number.isFinite(durationVal) && durationVal > 0);
-  const safeSlideIndex = cdoc ? Math.min(slideIndex, Math.max(0, cdoc.slides.length - 1)) : 0;
+  const safeSlideIndex = cdoc ? Math.min(slideIndex, Math.max(0, (importedTotal || cdoc.slides.length) - 1)) : 0;
 
   return (
     <div
@@ -488,7 +491,7 @@ export function ContentItemModal({
                 {cdoc ? (
                   <div>
                     <dt className="text-white/45">{c.typeCarousel}</dt>
-                    <dd className="mt-0.5 font-medium text-white">{c.slidesCount(cdoc.slides.length)}</dd>
+                    <dd className="mt-0.5 font-medium text-white">{c.slidesCount(importedTotal || cdoc.slides.length)}</dd>
                   </div>
                 ) : null}
               </dl>
@@ -513,7 +516,11 @@ export function ContentItemModal({
                     <button
                       type="button"
                       data-testid="content-modal-download-slide"
-                      onClick={() => void runExport("slide", cdoc, safeSlideIndex, bgState.bgs)}
+                      onClick={() => {
+                        const u = importedUrls[safeSlideIndex];
+                        if (u) window.open(u, "_blank", "noopener");
+                        else void runExport("slide", cdoc, safeSlideIndex, bgState.bgs);
+                      }}
                       className="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-white px-3 text-[13px] font-semibold text-black transition-opacity hover:opacity-90"
                     >
                       <Download className="size-3.5" aria-hidden="true" />
@@ -523,15 +530,19 @@ export function ContentItemModal({
                       type="button"
                       data-testid="content-modal-download"
                       onClick={() =>
-                        cdoc.format === "ai"
+                        importedUrls.length
                           ? onEditCarousel(genItem)
-                          : void runExport("archive", cdoc, 0, bgState.bgs)
+                          : cdoc.format === "ai"
+                            ? onEditCarousel(genItem)
+                            : void runExport("archive", cdoc, 0, bgState.bgs)
                       }
                       className="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 text-[13px] font-semibold text-white transition-colors hover:bg-white/10"
                     >
                       <Download className="size-3.5" aria-hidden="true" />
                       {c.downloadArchive}
                     </button>
+                    {!importedUrls.length ? (
+                    <>
                     <button
                       type="button"
                       data-testid="content-modal-edit-slides"
@@ -568,6 +579,8 @@ export function ContentItemModal({
                         })}
                       </div>
                     </div>
+                    </>
+                    ) : null}
                     <button
                       type="button"
                       data-testid="content-detail-publish-carousel"
@@ -811,6 +824,14 @@ export function ContentItemModal({
             cdoc ? (
               <div className="relative flex h-full w-full items-center justify-center">
                 <div className="w-full max-w-[440px]">
+                  {importedUrls.length ? (
+                    <img
+                      src={importedUrls[safeSlideIndex]}
+                      alt=""
+                      className="mx-auto max-h-[70dvh] w-full rounded-lg object-contain"
+                      data-testid="content-modal-imported-slide"
+                    />
+                  ) : (
                   <SlideCanvas
                     doc={cdoc}
                     index={safeSlideIndex}
@@ -819,6 +840,7 @@ export function ContentItemModal({
                     bg={bgState.bgs[safeSlideIndex]}
                     status={bgState.statuses[safeSlideIndex]}
                   />
+                  )}
                 </div>
                 {cdoc.slides.length > 1 ? (
                   <>
@@ -826,7 +848,7 @@ export function ContentItemModal({
                       type="button"
                       aria-label={c.prevItem}
                       data-testid="content-modal-slide-prev"
-                      onClick={() => setSlideIndex((i) => (i - 1 + cdoc.slides.length) % cdoc.slides.length)}
+                      onClick={() => setSlideIndex((i) => (i - 1 + (importedTotal || cdoc.slides.length)) % (importedTotal || cdoc.slides.length))}
                       className="absolute left-2 top-1/2 inline-flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-black/70 text-white transition-colors hover:bg-white/15"
                     >
                       <ChevronLeft className="size-4" aria-hidden="true" />
@@ -835,7 +857,7 @@ export function ContentItemModal({
                       type="button"
                       aria-label={c.nextItem}
                       data-testid="content-modal-slide-next"
-                      onClick={() => setSlideIndex((i) => (i + 1) % cdoc.slides.length)}
+                      onClick={() => setSlideIndex((i) => (i + 1) % (importedTotal || cdoc.slides.length))}
                       className="absolute right-2 top-1/2 inline-flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-black/70 text-white transition-colors hover:bg-white/15"
                     >
                       <ChevronRight className="size-4" aria-hidden="true" />
@@ -844,7 +866,7 @@ export function ContentItemModal({
                       data-testid="content-modal-carousel-counter"
                       className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-black/75 px-3 py-1 text-[12px] font-semibold text-white backdrop-blur-sm"
                     >
-                      {safeSlideIndex + 1} / {cdoc.slides.length}
+                      {safeSlideIndex + 1} / {importedTotal || cdoc.slides.length}
                     </span>
                   </>
                 ) : null}
@@ -943,7 +965,9 @@ export function ContentItemModal({
                     : "border-white/15 opacity-60 hover:opacity-90",
                 )}
               >
-                {thumbDoc ? (
+                {thumbDoc && isImportedCarousel(it.params) ? (
+                  <img src={importedSlideUrls(it.params)[0]} alt="" loading="lazy" className="size-full object-cover" />
+                ) : thumbDoc ? (
                   <span className="pointer-events-none flex size-full items-center justify-center overflow-hidden">
                     <CarouselThumb id={it.id} doc={thumbDoc} />
                   </span>

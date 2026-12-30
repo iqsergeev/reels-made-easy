@@ -84,6 +84,7 @@ describe("mcp server", () => {
       "generate_media",
       "get_media_status",
       "upload_media",
+      "import_carousel",
       "schedule_carousel",
       "schedule_reel",
       "import_reel",

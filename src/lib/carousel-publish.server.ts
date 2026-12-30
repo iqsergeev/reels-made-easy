@@ -7,6 +7,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseDoc, type CarouselDoc } from "./carousel";
+import { importedSlidePaths } from "./carousel-import";
 import type { CarouselAspect } from "./carousel-satori.server";
 import { GENERATED_BUCKET } from "./content-generation.server";
 import {
@@ -87,6 +88,25 @@ async function loadCarouselBackgroundDataUrls(
       return `data:${mime};base64,${buf.toString("base64")}`;
     }),
   );
+}
+
+/** Импортированная карусель: подписывает исходные слайды без перерисовки (порядок сохраняется). */
+export async function signImportedCarouselSlidePaths(
+  admin: SupabaseClient,
+  paths: string[],
+  ttlSeconds: number,
+): Promise<RenderedCarouselSlides> {
+  const ttl = Math.max(3600, Math.floor(ttlSeconds));
+  const { data, error } = await admin.storage.from(GENERATED_BUCKET).createSignedUrls(paths, ttl);
+  if (error) throw new Error("Imported slides sign failed: " + error.message);
+  const byPath = new Map<string, string>();
+  for (const d of data ?? []) if (d.path && d.signedUrl) byPath.set(d.path, d.signedUrl);
+  const urls = paths.map((path) => {
+    const url = byPath.get(path);
+    if (!url) throw new Error("Imported slide missing: " + path);
+    return url;
+  });
+  return { paths: [...paths], urls };
 }
 
 /**
@@ -297,7 +317,9 @@ export async function publishCarouselItem(p: {
       ? { ...(r.params as Record<string, unknown>) }
       : {};
   const doc = parseDoc(baseParams["carousel"]);
-  if (!doc || !doc.slides.length) return { ok: false, error: "no_slides" };
+  // Импортированная готовая карусель (XR-CAR-014): слайды уже лежат в хранилище как есть.
+  const importedPaths = importedSlidePaths(baseParams).filter((path) => path.startsWith(p.userId + "/"));
+  if (!importedPaths.length && (!doc || !doc.slides.length)) return { ok: false, error: "no_slides" };
 
   let scheduledIso: string | null = null;
   if (p.mode === "schedule") {
@@ -344,11 +366,15 @@ export async function publishCarouselItem(p: {
 
   let uploaded: RenderedCarouselSlides;
   try {
-    const renderFn = p.deps?.renderAndUpload ?? renderAndUploadCarouselSlides;
-    uploaded = await renderFn(p.admin, p.userId, p.contentId, doc, {
-      aspect: p.aspect ?? "4:5",
-      ttlSeconds,
-    });
+    if (importedPaths.length) {
+      uploaded = await signImportedCarouselSlidePaths(p.admin, importedPaths, ttlSeconds);
+    } else {
+      const renderFn = p.deps?.renderAndUpload ?? renderAndUploadCarouselSlides;
+      uploaded = await renderFn(p.admin, p.userId, p.contentId, doc!, {
+        aspect: p.aspect ?? "4:5",
+        ttlSeconds,
+      });
+    }
   } catch (err) {
     const msg = err instanceof Error ? err.message.slice(0, 200) : "render_failed";
     const failedParams = writeCarouselPublishMeta(baseParams, {
@@ -363,7 +389,7 @@ export async function publishCarouselItem(p: {
     return { ok: false, error: "publish_failed", message: msg };
   }
 
-  const caption = (p.caption ?? existingMeta.caption ?? doc.caption ?? doc.slides[0]?.title ?? "").trim();
+  const caption = (p.caption ?? existingMeta.caption ?? doc?.caption ?? doc?.slides[0]?.title ?? "").trim();
   const idempotencyKey = `carousel-${p.contentId}-${p.mode}-${scheduledIso ?? Math.floor(nowMs / 60_000)}`;
 
   let created: ZernioCreatedPost;

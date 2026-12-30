@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Download, EyeOff, Eye, Image as ImageIcon, Loader2, RotateCcw, Send, Sparkles, Trash2 } from "lucide-react";
+import { Download, EyeOff, Eye, Images, Image as ImageIcon, Loader2, RotateCcw, Send, Sparkles, Trash2 } from "lucide-react";
 import type { ContentFilter } from "@/lib/content-models";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
@@ -38,6 +38,9 @@ import { keepStableMediaUrls } from "@/lib/video-preview";
 import { ReadyReelPreview } from "./ReadyReelPreview";
 import { readGeneratedCache, writeGeneratedCache } from "@/lib/generated-cache";
 import { MyContentHeader } from "./MyContentTabs";
+import { CarouselImportDialog, carouselImportButtonLabel } from "./CarouselImportDialog";
+import { ImportedCarouselViewer } from "./ImportedCarouselView";
+import { importedSlideCount, importedSlideUrls, isImportedCarousel } from "@/lib/carousel-import-view";
 import { OverlayLibrary } from "./OverlayLibrary";
 import { MyAvatars } from "./MyAvatars";
 import { AvatarCreationButton } from "./AvatarCreationEntry";
@@ -197,6 +200,7 @@ export function MyContent({
   const [open, setOpen] = useState<GeneratedItem | null>(null);
   const [openReelId, setOpenReelId] = useState<string | null>(null);
   const [carouselModalOpen, setCarouselModalOpen] = useState(false);
+  const [carouselImportOpen, setCarouselImportOpen] = useState(false);
   const [editSlide, setEditSlide] = useState<number | null>(null);
   const [planTarget, setPlanTarget] = useState<{ type: "gen"; item: GeneratedItem } | { type: "reel"; item: CabinetCalendarItem } | null>(null);
   const [publishTarget, setPublishTarget] = useState<GeneratedItem | null>(null);
@@ -490,7 +494,7 @@ export function MyContent({
     const carouselPub = cdoc ? readCarouselPublishMeta(g.params) : null;
     const title = cdoc ? cdoc.slides[0]?.title || g.prompt || c.typeCarousel : g.prompt || modelLabel(g);
     const subline = cdoc
-      ? [dateText(g.createdAt), c.slidesCount(cdoc.slides.length)].filter(Boolean).join(" · ")
+      ? [dateText(g.createdAt), c.slidesCount(isImportedCarousel(g.params) ? importedSlideCount(g.params) : cdoc.slides.length)].filter(Boolean).join(" · ")
       : [dateText(g.createdAt), isYappingRecording(g) ? "" : modelLabel(g)].filter(Boolean).join(" · ");
 
     if (isGenerating) {
@@ -538,7 +542,7 @@ export function MyContent({
     }
 
     const bottomBadgeText = cdoc
-      ? c.slidesCount(cdoc.slides.length)
+      ? c.slidesCount(isImportedCarousel(g.params) ? importedSlideCount(g.params) : cdoc.slides.length)
       : g.status === "failed"
         ? failReason(g)
         : isYappingRecording(g)
@@ -560,7 +564,15 @@ export function MyContent({
               cdoc && "after:absolute after:bottom-3.5 after:right-0 after:top-3.5 after:w-1.5 after:rounded-l after:bg-white/35",
             )}
           >
-            {cdoc ? (
+            {cdoc && isImportedCarousel(g.params) ? (
+              <span className="absolute inset-0 flex items-center justify-center bg-black">
+                {importedSlideUrls(g.params)[0] ? (
+                  <img src={importedSlideUrls(g.params)[0]} alt="" loading="lazy" className="size-full object-contain" data-testid="content-card-imported-carousel" />
+                ) : (
+                  <Images className="size-6 text-white/40" aria-hidden="true" />
+                )}
+              </span>
+            ) : cdoc ? (
               <span className="absolute inset-0 flex items-center justify-center bg-muted">
                 <CarouselThumb id={g.id} doc={cdoc} />
               </span>
@@ -706,7 +718,10 @@ export function MyContent({
               data-testid="content-card-download"
               onClick={(e) => {
                 e.stopPropagation();
-                if (cdoc.format === "ai") {
+                if (isImportedCarousel(g.params)) {
+                  setOpen(g);
+                  setCarouselModalOpen(true);
+                } else if (cdoc.format === "ai") {
                   setOpen(g);
                   setCarouselModalOpen(true);
                 } else {
@@ -1034,6 +1049,17 @@ export function MyContent({
         <OverlayLibrary />
       ) : (
         <>
+          <div className="mt-4 flex min-w-0 flex-wrap items-center gap-2" data-testid="content-import-row">
+            <button
+              type="button"
+              onClick={() => setCarouselImportOpen(true)}
+              data-testid="content-import-carousel"
+              className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-[var(--pill)] px-3.5 text-[13.5px] font-semibold text-foreground transition-colors hover:border-foreground/40"
+            >
+              <Images className="size-3.5 shrink-0" aria-hidden="true" />
+              {carouselImportButtonLabel(t.locale)}
+            </button>
+          </div>
           {generatedLoaded && filter === "all" && counts.all === 0 && (onOpenChat ?? onOpenProduction) && (
             <div className="mt-6 max-w-[520px] rounded-2xl border border-border bg-card p-6" data-testid="content-ready-empty">
               <p className="text-[14px] leading-relaxed text-muted-foreground">{c.readyEmpty}</p>
@@ -1110,6 +1136,22 @@ export function MyContent({
         </>
       )}
 
+      <CarouselImportDialog
+        open={carouselImportOpen}
+        locale={t.locale}
+        onClose={() => setCarouselImportOpen(false)}
+        onImported={() => {
+          void listGeneratedContent()
+            .then((res) => {
+              if (!res.ok) return;
+              const filtered = res.items.filter((g) => !isCarouselBackground(g));
+              setGenerated(filtered);
+              syncGeneratedItems(filtered);
+            })
+            .catch(() => undefined);
+        }}
+      />
+
       {publishTarget && carouselOf(publishTarget) ? (
         <CarouselPublishDialog
           open={true}
@@ -1143,7 +1185,15 @@ export function MyContent({
         }
       />
 
-      {open && openDoc && carouselModalOpen && (
+      {open && openDoc && carouselModalOpen && isImportedCarousel(open.params) && (
+        <ImportedCarouselViewer
+          urls={importedSlideUrls(open.params)}
+          title={open.prompt}
+          locale={t.locale}
+          onClose={() => setCarouselModalOpen(false)}
+        />
+      )}
+      {open && openDoc && carouselModalOpen && !isImportedCarousel(open.params) && (
         <>
           <CarouselViewer
             doc={openDoc}
