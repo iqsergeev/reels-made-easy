@@ -49,6 +49,7 @@ import { Route as ApiPublicAppReleaseRouteImport } from './routes/api/public/app
 import { Route as ApiPublicCreditsPricingRouteImport } from './routes/api/public/credits-pricing'
 import { Route as ApiPublicLavaOfferRouteImport } from './routes/api/public/lava-offer'
 import { Route as ApiPublicLavaWebhookRouteImport } from './routes/api/public/lava-webhook'
+import { Route as ApiPublicSocialAccountsWebhookRouteImport } from './routes/api/public/social-accounts-webhook'
 import { Route as ApiPublicMaintenanceRouteImport } from './routes/api/public/maintenance'
 import { Route as ApiPublicOkiTtsUrlRouteImport } from './routes/api/public/oki-tts-url'
 import { Route as ApiPublicOkiVoiceUrlRouteImport } from './routes/api/public/oki-voice-url'
@@ -289,6 +290,11 @@ const ApiPublicLavaOfferRoute = ApiPublicLavaOfferRouteImport.update({
 const ApiPublicLavaWebhookRoute = ApiPublicLavaWebhookRouteImport.update({
   id: '/api/public/lava-webhook',
   path: '/api/public/lava-webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicSocialAccountsWebhookRoute = ApiPublicSocialAccountsWebhookRouteImport.update({
+  id: '/api/public/social-accounts-webhook',
+  path: '/api/public/social-accounts-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicMaintenanceRoute = ApiPublicMaintenanceRouteImport.update({
@@ -556,6 +562,7 @@ export interface FileRoutesByFullPath {
   '/api/public/credits-pricing': typeof ApiPublicCreditsPricingRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
+  '/api/public/social-accounts-webhook': typeof ApiPublicSocialAccountsWebhookRoute
   '/api/public/maintenance': typeof ApiPublicMaintenanceRoute
   '/api/public/oki-tts-url': typeof ApiPublicOkiTtsUrlRoute
   '/api/public/oki-voice-url': typeof ApiPublicOkiVoiceUrlRoute
@@ -638,6 +645,7 @@ export interface FileRoutesByTo {
   '/api/public/credits-pricing': typeof ApiPublicCreditsPricingRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
+  '/api/public/social-accounts-webhook': typeof ApiPublicSocialAccountsWebhookRoute
   '/api/public/maintenance': typeof ApiPublicMaintenanceRoute
   '/api/public/oki-tts-url': typeof ApiPublicOkiTtsUrlRoute
   '/api/public/oki-voice-url': typeof ApiPublicOkiVoiceUrlRoute
@@ -722,6 +730,7 @@ export interface FileRoutesById {
   '/api/public/credits-pricing': typeof ApiPublicCreditsPricingRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
+  '/api/public/social-accounts-webhook': typeof ApiPublicSocialAccountsWebhookRoute
   '/api/public/maintenance': typeof ApiPublicMaintenanceRoute
   '/api/public/oki-tts-url': typeof ApiPublicOkiTtsUrlRoute
   '/api/public/oki-voice-url': typeof ApiPublicOkiVoiceUrlRoute
@@ -806,6 +815,7 @@ export interface FileRouteTypes {
     | '/api/public/credits-pricing'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
+    | '/api/public/social-accounts-webhook'
     | '/api/public/maintenance'
     | '/api/public/oki-tts-url'
     | '/api/public/oki-voice-url'
@@ -888,6 +898,7 @@ export interface FileRouteTypes {
     | '/api/public/credits-pricing'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
+    | '/api/public/social-accounts-webhook'
     | '/api/public/maintenance'
     | '/api/public/oki-tts-url'
     | '/api/public/oki-voice-url'
@@ -971,6 +982,7 @@ export interface FileRouteTypes {
     | '/api/public/credits-pricing'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
+    | '/api/public/social-accounts-webhook'
     | '/api/public/maintenance'
     | '/api/public/oki-tts-url'
     | '/api/public/oki-voice-url'
@@ -1051,6 +1063,7 @@ export interface RootRouteChildren {
   ApiPublicCreditsPricingRoute: typeof ApiPublicCreditsPricingRoute
   ApiPublicLavaOfferRoute: typeof ApiPublicLavaOfferRoute
   ApiPublicLavaWebhookRoute: typeof ApiPublicLavaWebhookRoute
+  ApiPublicSocialAccountsWebhookRoute: typeof ApiPublicSocialAccountsWebhookRoute
   ApiPublicMaintenanceRoute: typeof ApiPublicMaintenanceRoute
   ApiPublicOkiTtsUrlRoute: typeof ApiPublicOkiTtsUrlRoute
   ApiPublicOkiVoiceUrlRoute: typeof ApiPublicOkiVoiceUrlRoute
@@ -1372,6 +1385,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/lava-webhook'
       fullPath: '/api/public/lava-webhook'
       preLoaderRoute: typeof ApiPublicLavaWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/social-accounts-webhook': {
+      id: '/api/public/social-accounts-webhook'
+      path: '/api/public/social-accounts-webhook'
+      fullPath: '/api/public/social-accounts-webhook'
+      preLoaderRoute: typeof ApiPublicSocialAccountsWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/maintenance': {
@@ -1740,6 +1760,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCreditsPricingRoute: ApiPublicCreditsPricingRoute,
   ApiPublicLavaOfferRoute: ApiPublicLavaOfferRoute,
   ApiPublicLavaWebhookRoute: ApiPublicLavaWebhookRoute,
+  ApiPublicSocialAccountsWebhookRoute: ApiPublicSocialAccountsWebhookRoute,
   ApiPublicMaintenanceRoute: ApiPublicMaintenanceRoute,
   ApiPublicOkiTtsUrlRoute: ApiPublicOkiTtsUrlRoute,
   ApiPublicOkiVoiceUrlRoute: ApiPublicOkiVoiceUrlRoute,

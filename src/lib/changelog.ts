@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.711",
+    date: "2026-12-30",
+    bullets: {
+      ru: [
+        "Если аккаунт соцсети отключился, в кабинете появляется предупреждение с кнопкой «Переподключить»",
+      ],
+      en: [
+        "If a social account gets disconnected, the cabinet shows a warning with a Reconnect button",
+      ],
+    },
+  },
+  {
     version: "1.710",
     date: "2026-12-29",
     bullets: {
