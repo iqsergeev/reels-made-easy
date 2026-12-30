@@ -42,8 +42,11 @@ type Props = {
     /** Режим выхода в Instagram для этого ролика: «Пробный» или «В ленту». */
     reels?: { mode: "trial" | "feed"; graduation: TrialGraduation };
   }) => Promise<{ ok: true } | { ok: false; error: string }>;
+  /** Открыть окно из «+ Добавить». */
+  openRequest?: number;
+  hideTrigger?: boolean;
 };
-export function ReadyUpload({ day, today, slots, busyTimes, busySlots, connected, en, publish }: Props) {
+export function ReadyUpload({ day, today, slots, busyTimes, busySlots, connected, en, publish, openRequest = 0, hideTrigger = false }: Props) {
   const tr = (ru: string, eng: string) => (en ? eng : ru);
   // Все активные подключённые аккаунты Instagram и TikTok (social_accounts), а не только основной из profiles.
   const access = usePublishAccess();
@@ -180,27 +183,33 @@ export function ReadyUpload({ day, today, slots, busyTimes, busySlots, connected
       setBusy(false);
     }
   }
+  function openUpload() {
+    setFile(null);
+    setCaption("");
+    setTargets(names);
+    setAccountIds(accountChoices.map((acc) => acc.id));
+    changeDate(day < today ? today : day);
+    setCustomTime("");
+    setError("");
+    setOpen(true);
+  }
+  const handledRequest = useRef(0);
+  useEffect(() => {
+    if (!openRequest || handledRequest.current === openRequest) return;
+    handledRequest.current = openRequest;
+    openUpload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openRequest]);
   const field =
     "block mt-1 w-full min-w-0 rounded-xl border border-border bg-background px-3 py-2 text-base";
   return (
-    <div className="mt-4">
-      <Button
-        variant="outline"
-        className="rounded-full"
-        onClick={() => {
-          setFile(null);
-          setCaption("");
-          setTargets(names);
-          setAccountIds(accountChoices.map((acc) => acc.id));
-          changeDate(day < today ? today : day);
-          setCustomTime("");
-          setError("");
-          setOpen(true);
-        }}
-      >
-        <Upload className="size-4" />
-        {label}
-      </Button>
+    <div className={hideTrigger ? "contents" : "mt-4"}>
+      {hideTrigger ? null : (
+        <Button variant="outline" className="rounded-full" onClick={openUpload}>
+          <Upload className="size-4" />
+          {label}
+        </Button>
+      )}
       <Dialog
         open={open}
         onOpenChange={(v) => {

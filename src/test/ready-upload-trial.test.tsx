@@ -1,4 +1,12 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-25T09:00:00+03:00"));
+});
+afterAll(() => {
+  vi.useRealTimers();
+});
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const importReady = vi.fn(async (_arg: { data: FormData }) => ({ id: "o1", batchId: "b1" }));

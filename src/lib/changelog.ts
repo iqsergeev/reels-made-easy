@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.716",
+    date: "2026-12-31",
+    bullets: {
+      ru: [
+        "Кнопка «Добавить» в «Медиаплане» открывает окно, где можно выбрать готовый ролик или карусель из «Моего контента» и сразу запланировать выход",
+        "В этом же окне можно загрузить свой ролик или готовую карусель, не уходя из «Медиаплана»",
+      ],
+      en: [
+        "The Add button in the media plan opens a window where you can choose a ready video or carousel from My content and schedule it right away",
+        "In the same window you can upload your own video or a ready carousel without leaving the media plan",
+      ],
+    },
+  },
+  {
     version: "1.715",
     date: "2026-12-30",
     bullets: {
@@ -576,11 +590,11 @@ export const CHANGELOG: ChangelogEntry[] = [
     bullets: {
       ru: [
         "Оплата подписки и пакетов кредитов теперь надёжно привязывается к аккаунту регистрации, даже если в форме оплаты указать другую почту",
-        "Устранили сбой автоматической активации подписки после оплаты, когда платёжный чек приходит без поля срока окончания, и гарантировали начисление реферальных 20%",
+        "Устранили сбой автоматической активации подписки после оплаты, когда платёжный чек приходит без поля срока окончания, и гарантировали начисление 20% за приглашённых друзей",
       ],
       en: [
         "Subscription and credit pack payments now stay bound to your registered account even if a different email is entered at checkout",
-        "Fixed automatic subscription activation when a payment receipt omits subscription expiration details, ensuring instant access and 20% referral rewards",
+        "Fixed automatic subscription activation when a payment receipt omits subscription expiration details, ensuring instant access and 20% rewards for inviting friends",
       ],
     },
   },
@@ -644,7 +658,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       en: [
         "Photos, including 4K, now load via cached lightweight previews in My Content and Mediaplan grids while keeping full originals on open and download",
         "Removed eager full video preloading in backing examples and enabled lazy preview loading",
-        "Sped up cabinet loading by cutting redundant database queries and adding a batch history index",
+        "Sped up cabinet loading by cutting redundant database queries and adding a history index for reel collections",
       ],
     },
   },
@@ -1196,7 +1210,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       en: [
         "Backing videos now use a unified scenario format built on deep profile analysis: text templates are removed, and uploaded videos auto-publish daily on your schedule",
         "My Content - Backings now supports bulk upload of up to 100 videos at once from phone or desktop with a queue, progress bar, and error retry, plus low-queue reminders in OKI chat and Telegram",
-        "Yapping now includes a 3-reels-in-a-row daily auto-publish flow, batch generation of 30 scripts per day, and continuous one-take teleprompter recording",
+        "Yapping now includes a 3-reels-in-a-row daily auto-publish flow, generation of 30 scripts at once per day, and continuous one-take teleprompter recording",
       ],
     },
   },
@@ -1243,7 +1257,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       ],
       en: [
         "Video generation multi-references now match each model’s real limits: HappyWan and HappyWan Prime accept up to 50 images, 10 videos, and 10 audio files; Seedance 2.5 and 2.6 accept up to 30 images, 10 videos, and 10 audio files; Seedance 2.0 accepts up to 9 images, 3 videos, and 3 audio files; Muse Video 2.0 accepts up to 20 images, 5 videos, and 5 audio files",
-        "Image, video, and audio reference slots all support batch upload and reordering via arrows or drag-and-drop, preserving exact frame order",
+        "Image, video, and audio reference slots all support multiple uploads and reordering via arrows or drag-and-drop, preserving exact frame order",
         "Reference slot buttons now display the selected model’s file limit right away, with storyboard image references shown first",
       ],
     },

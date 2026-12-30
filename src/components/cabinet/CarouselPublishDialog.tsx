@@ -113,6 +113,10 @@ export function CarouselPublishDialog({
   aspect = "4:5",
   locale = "ru-RU",
   initialMode = "now",
+  initialDay,
+  onBack,
+  onDone,
+  onPlanWithoutAccounts,
   onClose,
   onOpenModules,
   onPublished,
@@ -129,6 +133,10 @@ export function CarouselPublishDialog({
   onOpenModules?: (() => void) | undefined;
   onPublished?: ((updatedParams: Record<string, unknown>) => void) | undefined;
   initialAccounts?: { hasKey: boolean; accounts: CarouselPublishAccountOption[] } | undefined;
+  initialDay?: string | undefined;
+  onBack?: (() => void) | undefined;
+  onDone?: ((mode: "now" | "schedule") => void) | undefined;
+  onPlanWithoutAccounts?: (() => void) | undefined;
 }) {
   const c = COPY[locale.startsWith("en") ? "en" : "ru"];
   const meta = readCarouselPublishMeta(params);
@@ -147,7 +155,7 @@ export function CarouselPublishDialog({
   );
   const [caption, setCaption] = useState(meta.caption ?? doc.caption ?? doc.slides[0]?.title ?? "");
   const [mode, setMode] = useState<"now" | "schedule">(initialMode);
-  const [date, setDate] = useState(initialSlot.date);
+  const [date, setDate] = useState(initialDay ?? initialSlot.date);
   const [time, setTime] = useState(initialSlot.time);
   const [busy, setBusy] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -164,7 +172,7 @@ export function CarouselPublishDialog({
         ? freshMeta.scheduledFor
         : defaultPlanSlot(Date.now()),
     );
-    setDate(slot.date);
+    setDate(initialDay ?? slot.date);
     setTime(slot.time);
     setError(null);
     setNotice(null);
@@ -274,6 +282,7 @@ export function CarouselPublishDialog({
         return;
       }
       onPublished?.(res.params);
+      onDone?.(mode);
       setNotice(
         mode === "now"
           ? c.doneNow
@@ -300,6 +309,11 @@ export function CarouselPublishDialog({
         className="max-h-[90dvh] w-[calc(100vw-2rem)] max-w-[480px] overflow-y-auto rounded-2xl border border-border bg-background p-5 text-foreground"
         data-testid="carousel-publish-dialog"
       >
+        {onBack ? (
+          <button type="button" disabled={busy} onClick={onBack} className="w-fit cursor-pointer text-[13px] text-muted-foreground hover:text-foreground disabled:opacity-50">
+            {locale.startsWith("en") ? "← Back" : "← Назад"}
+          </button>
+        ) : null}
         <DialogTitle className="text-[18px] font-semibold text-foreground">{c.title}</DialogTitle>
         <DialogDescription className="mt-1 text-[13px] text-muted-foreground">
           {c.subtitle(Math.min(doc.slides.length, CAROUSEL_MAX_PUBLISH_SLIDES), aspect)}
@@ -394,6 +408,11 @@ export function CarouselPublishDialog({
                 <Settings2 className="size-3.5" aria-hidden="true" />
                 {c.openModules}
               </button>
+              {onPlanWithoutAccounts ? (
+                <button type="button" onClick={onPlanWithoutAccounts} className="ml-2 mt-3 inline-flex h-9 cursor-pointer items-center justify-center rounded-full border border-border bg-background px-4 text-[13px] font-semibold text-foreground">
+                  {locale.startsWith("en") ? "Add to plan" : "Поставить в план"}
+                </button>
+              ) : null}
             </div>
           ) : (
             <div className="mt-2 flex flex-wrap gap-2" data-testid="carousel-publish-accounts">

@@ -73,11 +73,13 @@ export function CarouselImportDialog({
   locale,
   onClose,
   onImported,
+  forMediaplan = false,
 }: {
   open: boolean;
   locale: string;
   onClose: () => void;
   onImported: (carouselId: string) => void;
+  forMediaplan?: boolean;
 }) {
   const c = COPY[locale.startsWith("en") ? "en" : "ru"];
   const [slides, setSlides] = useState<Slide[]>([]);
@@ -357,7 +359,7 @@ export function CarouselImportDialog({
             className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-white px-5 text-[13.5px] font-semibold text-black transition-opacity hover:opacity-90 disabled:cursor-default disabled:opacity-40"
           >
             {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-            {busy ? c.saving : c.save}
+            {busy ? c.saving : forMediaplan ? (locale.startsWith("en") ? "Save and schedule" : "Сохранить и запланировать") : c.save}
           </button>
         </div>
       </div>

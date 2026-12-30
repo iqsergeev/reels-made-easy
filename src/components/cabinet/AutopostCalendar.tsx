@@ -1,4 +1,6 @@
 import { ReadyUpload } from "./ReadyUpload";
+import { MediaplanAddDialog } from "./MediaplanAddDialog";
+
 import { ReelRescheduleControl } from "./ReelRescheduleControl";
 import { ReelUnscheduleControl } from "./ReelUnscheduleControl";
 import { accountsFromPublications } from "@/lib/account-time-conflict";
@@ -113,6 +115,7 @@ export function AutopostCalendar({
   onPlan: _onPlan,
   onMoveReel,
   generatedItems,
+  onReelPlanned,
 }: {
   admin?: boolean;
   /** «В план» для подтверждённых роликов без слота (planReels). Блок «Ещё не в плане» в «Медиаплане» убран; проп оставлен для совместимости. */
@@ -162,6 +165,8 @@ export function AutopostCalendar({
   rewardEditable?: boolean;
   captionTone?: "ty" | "vy";
   onCaptionSaved?: (p: { id: string; caption: string; codeWord: string; reward: string }) => void;
+  /** Ролик поставлен в медиаплан из окна «+ Добавить». */
+  onReelPlanned?: (id: string, scheduledFor: string) => void;
   /** «Удалить» в карточке ролика: сервер удаляет ролик, родитель убирает его из списка. */
   onDeleteReel?: (id: string) => Promise<CalendarDeleteResult>;
   /** Открытая вкладка «Моего контента». Без неё - своя: «Готовые ролики», а по ссылке на день - «Календарь». */
@@ -198,6 +203,8 @@ export function AutopostCalendar({
   onOpenAutopilot?: (() => void) | undefined;
 }) {
   const t = useT();
+  const [addOpen, setAddOpen] = useState(false);
+  const [uploadRequest, setUploadRequest] = useState(0);
   const [supplyDismissed, setSupplyDismissed] = useState(false);
   const [openOverlaysLocal, setOpenOverlaysLocal] = useState(false);
   const autopilotSupply = autopilot ? evaluateAutopilotSupply(autopilot) : null;
@@ -565,7 +572,7 @@ export function AutopostCalendar({
         <div className="rounded-2xl border border-dashed border-border px-4 py-8">
           <p className="text-[14px] text-muted-foreground">{t.calendar.dayEmpty}</p>
           {onAddReels && date >= today && (
-            <Button variant="hero" size="lg" className={`mt-4 sm:w-auto ${cabinetCtaClass}`} onClick={onAddReels}>
+            <Button variant="hero" size="lg" className={`mt-4 sm:w-auto ${cabinetCtaClass}`} onClick={() => setAddOpen(true)}>
               {t.calendar.dayAdd}
             </Button>
           )}
@@ -586,12 +593,13 @@ export function AutopostCalendar({
         lead={t.mediaplan.lead}
         right={
           <>
-            {/* Телефон: компактная кнопка «+ Добавить» - тот же сценарий, что у пустого медиаплана. */}
+            {/* «+ Добавить» открывает выбор или загрузку контента прямо в «Медиаплане». */}
             <button
               type="button"
-              onClick={onCreate}
+              onClick={() => setAddOpen(true)}
               data-testid="mediaplan-mobile-add"
-              className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-foreground px-3.5 text-[13px] font-semibold text-background md:hidden"
+              aria-haspopup="dialog"
+              className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-foreground px-3.5 text-[13px] font-semibold text-background"
             >
               <Plus className="size-3.5" aria-hidden="true" />
               {t.mediaplan.addButton}
@@ -614,7 +622,7 @@ export function AutopostCalendar({
       )}
 
       {tab === "calendar" && connected && onPublish && (
-        <ReadyUpload day={openDay ?? today} today={today} slots={slots} busySlots={planItems.map((it) => ({ at: it.scheduledFor || "", accounts: accountsFromPublications(it.publications) }))} connected={connected} publish={onPublish} en={t.locale.startsWith("en")} />
+        <ReadyUpload day={openDay ?? today} today={today} slots={slots} busySlots={planItems.map((it) => ({ at: it.scheduledFor || "", accounts: accountsFromPublications(it.publications) }))} connected={connected} publish={onPublish} en={t.locale.startsWith("en")} openRequest={uploadRequest} hideTrigger />
       )}
       {tab === "calendar" && autopilot && autopilotWarning && autopilotSupply && !supplyDismissed && (
         <AutopilotSupplyBanner
@@ -716,13 +724,41 @@ export function AutopostCalendar({
           reelCard={(item) => reelCard(item, "plan")}
           onOpenDay={openDayScreen}
           {...(onOpenStats ? { onOpenStats } : {})}
-          onCreate={onCreate}
+          onCreate={() => setAddOpen(true)}
           autopilotHold={autopilotHold}
           {...(handleMovePlanItem ? { onMoveReel: handleMovePlanItem } : {})}
         />
         </>
       )}
 
+      {tab === "calendar" && addOpen ? (
+        <MediaplanAddDialog
+          items={itemsWithCovers}
+          initialGenerated={genItems}
+          day={openDay}
+          slots={slots}
+          connected={connected}
+          onPublish={onPublish}
+          canUploadVideo={Boolean(connected && onPublish)}
+          onUploadVideo={() => {
+            setAddOpen(false);
+            setUploadRequest((n) => n + 1);
+          }}
+          onClose={() => setAddOpen(false)}
+          onReelPlanned={(id, scheduledFor) => onReelPlanned?.(id, scheduledFor)}
+          onGeneratedLoaded={(list) => {
+            setGenItems(list);
+            writeGeneratedCache(list);
+          }}
+          onGeneratedUpdated={(updated) =>
+            updateGenItems((prev) =>
+              prev.some((item) => item.id === updated.id)
+                ? prev.map((item) => (item.id === updated.id ? updated : item))
+                : [updated, ...prev],
+            )
+          }
+        />
+      ) : null}
     </>
   );
 }
