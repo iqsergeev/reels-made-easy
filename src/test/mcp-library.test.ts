@@ -170,7 +170,7 @@ describe("MCP tools/list и кэш", () => {
     });
     const tools = ((await res.json()) as { result: { tools: { name: string; description: string }[] } }).result.tools;
     const names = tools.map((t) => t.name);
-    expect(names).toHaveLength(17);
+    expect(names).toHaveLength(20);
     for (const n of ["generate_media", "get_media_status", "schedule_carousel", "generate_hooks", "start_reel_build"]) {
       expect(names).toContain(n);
       expect(tools.find((t) => t.name === n)!.description).not.toContain("Сейчас выключен");

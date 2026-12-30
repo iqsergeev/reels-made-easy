@@ -89,6 +89,9 @@ describe("mcp server", () => {
       "schedule_reel",
       "import_reel",
       "unschedule_reel",
+      "list_voices",
+      "estimate_voiceover",
+      "generate_voiceover",
       "cancel_reel",
     ]);
   });
@@ -125,6 +128,8 @@ describe("mcp server", () => {
       "get_build_status",
       "get_niche",
       "get_media_status",
+      "list_voices",
+      "estimate_voiceover",
     ]);
   });
 });
@@ -146,7 +151,7 @@ describe("права ключа и выключенные действия", () 
   it("tools/list показывает только инструменты разделов ключа", async () => {
     const res = await handleMcpRequest(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), { auth: scopedAuth, scope });
     const names = ((await res.json()) as { result: { tools: { name: string }[] } }).result.tools.map((t) => t.name);
-    expect(names).toEqual(["get_profile", "list_library", "get_media_status"]);
+    expect(names).toEqual(["get_profile", "list_library", "get_media_status", "list_voices", "estimate_voiceover"]);
   });
 
   it("инструмент чужого раздела - отказ с подсказкой", async () => {
