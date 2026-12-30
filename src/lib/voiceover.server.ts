@@ -194,13 +194,15 @@ async function resolveVoice(
   d: VoiceoverDeps,
   userId: string,
   rawVoiceId: string | undefined,
+  opts: { estimate?: boolean } = {},
 ): Promise<Resolved> {
   const voiceId = (rawVoiceId ?? "").trim();
   if (!voiceId) return { ok: false, error: "voice_missing" };
   if (!isVoiceIdShape(voiceId)) return { ok: false, error: "voice_invalid" };
   if (isBuiltinVoiceId(voiceId)) {
-    const key = d.siteKey();
-    if (!key) return { ok: false, error: "unavailable" };
+    // Для расчёта стоимости ключ озвучки не нужен: достаточно, что голос есть в списке.
+    const key = d.siteKey() ?? "";
+    if (!key && !opts.estimate) return { ok: false, error: "unavailable" };
     const b = builtinVoices().find((v) => v.voiceId === voiceId)!;
     return { ok: true, key, voice: b };
   }
@@ -279,7 +281,7 @@ async function prepare(
     if (block === "subscription") return { ok: false, error: "subscription" };
     if (block) return { ok: false, error: "unavailable" };
   }
-  const voice = await resolveVoice(d, userId, input.voiceId);
+  const voice = await resolveVoice(d, userId, input.voiceId, opts);
   if (!voice.ok) return { ok: false, error: voice.error };
   const est = estimateVoiceover(text);
   const balance = await d.balance(userId);

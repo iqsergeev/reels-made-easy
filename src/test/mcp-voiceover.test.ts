@@ -255,4 +255,12 @@ describe("озвучка по сохранённому voice ID через MCP",
     expect(st.debits).toEqual([]);
     expect(st.synth).toEqual([]);
   });
+
+  it("без ключа озвучки на сервере расчёт стоимости встроенного голоса всё равно работает", async () => {
+    const st = fakeDeps({ siteKey: () => null, userKey: async () => null, balanceValue: 80 });
+    const a = await run("estimate_voiceover", { text: TEXT, voiceId: OKI_VOICE_ID_ADAM });
+    expect(a.isError).toBe(false);
+    expect(JSON.parse(a.text).estimatedCredits).toBe(estimateVoiceover(TEXT).estimatedCredits);
+    expect(st.debits).toEqual([]);
+  });
 });
