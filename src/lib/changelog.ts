@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.714",
+    date: "2026-12-30",
+    bullets: {
+      ru: [
+        "Кнопка «Добавить слайды» в окне загрузки готовой карусели теперь хорошо читается при светлой теме",
+      ],
+      en: [
+        "The Add slides button in the ready carousel upload window is now easy to read in the light theme",
+      ],
+    },
+  },
+  {
     version: "1.713",
     date: "2026-12-30",
     bullets: {
