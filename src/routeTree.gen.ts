@@ -25,6 +25,7 @@ import { Route as ShowcaseRouteImport } from './routes/showcase'
 import { Route as DotwellKnownSplatRouteImport } from './routes/[.]well-known/$'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedCabinetRouteImport } from './routes/_authenticated/cabinet'
+import { Route as AuthenticatedFunnelReportRouteImport } from './routes/_authenticated/funnel-report'
 import { Route as AuthenticatedTrendsRouteImport } from './routes/_authenticated/trends'
 import { Route as ApiOkiChatStreamRouteImport } from './routes/api/oki-chat-stream'
 import { Route as ApiOkiSpeechRouteImport } from './routes/api/oki-speech'
@@ -169,6 +170,12 @@ const AuthenticatedCabinetRoute = AuthenticatedCabinetRouteImport.update({
   path: '/cabinet',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedFunnelReportRoute =
+  AuthenticatedFunnelReportRouteImport.update({
+    id: '/funnel-report',
+    path: '/funnel-report',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedTrendsRoute = AuthenticatedTrendsRouteImport.update({
   id: '/trends',
   path: '/trends',
@@ -525,6 +532,7 @@ export interface FileRoutesByFullPath {
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/cabinet': typeof AuthenticatedCabinetRoute
+  '/funnel-report': typeof AuthenticatedFunnelReportRoute
   '/trends': typeof AuthenticatedTrendsRoute
   '/api/oki-chat-stream': typeof ApiOkiChatStreamRoute
   '/api/oki-speech': typeof ApiOkiSpeechRoute
@@ -606,6 +614,7 @@ export interface FileRoutesByTo {
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/cabinet': typeof AuthenticatedCabinetRoute
+  '/funnel-report': typeof AuthenticatedFunnelReportRoute
   '/trends': typeof AuthenticatedTrendsRoute
   '/api/oki-chat-stream': typeof ApiOkiChatStreamRoute
   '/api/oki-speech': typeof ApiOkiSpeechRoute
@@ -689,6 +698,7 @@ export interface FileRoutesById {
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/cabinet': typeof AuthenticatedCabinetRoute
+  '/_authenticated/funnel-report': typeof AuthenticatedFunnelReportRoute
   '/_authenticated/trends': typeof AuthenticatedTrendsRoute
   '/api/oki-chat-stream': typeof ApiOkiChatStreamRoute
   '/api/oki-speech': typeof ApiOkiSpeechRoute
@@ -772,6 +782,7 @@ export interface FileRouteTypes {
     | '/.well-known/$'
     | '/admin'
     | '/cabinet'
+    | '/funnel-report'
     | '/trends'
     | '/api/oki-chat-stream'
     | '/api/oki-speech'
@@ -853,6 +864,7 @@ export interface FileRouteTypes {
     | '/.well-known/$'
     | '/admin'
     | '/cabinet'
+    | '/funnel-report'
     | '/trends'
     | '/api/oki-chat-stream'
     | '/api/oki-speech'
@@ -935,6 +947,7 @@ export interface FileRouteTypes {
     | '/.well-known/$'
     | '/_authenticated/admin'
     | '/_authenticated/cabinet'
+    | '/_authenticated/funnel-report'
     | '/_authenticated/trends'
     | '/api/oki-chat-stream'
     | '/api/oki-speech'
@@ -1191,6 +1204,13 @@ declare module '@tanstack/react-router' {
       path: '/cabinet'
       fullPath: '/cabinet'
       preLoaderRoute: typeof AuthenticatedCabinetRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/funnel-report': {
+      id: '/_authenticated/funnel-report'
+      path: '/funnel-report'
+      fullPath: '/funnel-report'
+      preLoaderRoute: typeof AuthenticatedFunnelReportRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/trends': {
@@ -1647,12 +1667,14 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedCabinetRoute: typeof AuthenticatedCabinetRoute
+  AuthenticatedFunnelReportRoute: typeof AuthenticatedFunnelReportRoute
   AuthenticatedTrendsRoute: typeof AuthenticatedTrendsRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedCabinetRoute: AuthenticatedCabinetRoute,
+  AuthenticatedFunnelReportRoute: AuthenticatedFunnelReportRoute,
   AuthenticatedTrendsRoute: AuthenticatedTrendsRoute,
 }
 
