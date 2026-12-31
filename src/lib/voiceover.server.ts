@@ -113,7 +113,11 @@ async function realDeps(): Promise<VoiceoverDeps> {
         download: "xreels-voiceover-" + fileId + ".mp3",
       });
       if (!signed.data?.signedUrl) return null;
-      return { storagePath: bucket + "/" + path, fileId, audioUrl: signed.data.signedUrl };
+      return {
+        storagePath: bucket + "/" + path,
+        fileId,
+        audioUrl: (await import("./mcp-references.server")).publicStorageUrl(signed.data.signedUrl),
+      };
     },
     duration: async (audio) =>
       (await import("./media-duration.server")).probeDurationSeconds(audio),
