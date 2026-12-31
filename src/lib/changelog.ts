@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.724",
+    date: "2026-12-31",
+    bullets: {
+      ru: [
+        "Через MCP можно создать свой голос по разрешённому аудиореференсу и сохранить его под именем с постоянным voiceId",
+        "Свой голос появляется в list_voices с пометкой своего голоса и образцом для прослушивания",
+        "Стоимость создания голоса и озвучки видна до списания, один voiceId подходит для реплик в кадре и за кадром",
+      ],
+      en: [
+        "MCP can create your own voice from a permitted audio reference and save it under a name with a permanent voiceId",
+        "Your own voice appears in list_voices marked as your own, with a sample to listen to",
+        "The cost of creating a voice and of voiceover is shown before credits are charged, and one voiceId works for on-camera and off-camera lines",
+      ],
+    },
+  },
+  {
     version: "1.723",
     date: "2026-12-31",
     bullets: {

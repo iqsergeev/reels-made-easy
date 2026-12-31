@@ -90,6 +90,8 @@ describe("mcp server", () => {
       "import_reel",
       "unschedule_reel",
       "list_voices",
+      "clone_voice",
+      "delete_voice",
       "estimate_voiceover",
       "generate_voiceover",
       "cancel_reel",

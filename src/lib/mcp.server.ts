@@ -1195,7 +1195,7 @@ export const MCP_TOOLS: Tool[] = [
     name: "list_voices",
     title: "Сохранённые голоса для озвучки",
     description:
-      "Список голосов для озвучки: встроенные голоса xReels и твои сохранённые голоса из модуля голосов. У каждого голоса voiceId, название, язык и пол, если известны, и ссылка на пример звучания. Передай voiceId в estimate_voiceover или generate_voiceover. Только чтение.",
+      "Список голосов для озвучки: встроенные голоса xReels, твои сохранённые голоса из модуля голосов и твои свои голоса, созданные через clone_voice (у них own: true и source: cloned, есть образец previewUrl). Свои голоса видны только их владельцу. У каждого голоса voiceId, название, язык и пол, если известны, и ссылка на пример звучания. Передай voiceId в estimate_voiceover или generate_voiceover. Только чтение.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -1215,6 +1215,73 @@ export const MCP_TOOLS: Tool[] = [
     },
   },
   {
+    name: "clone_voice",
+    title: "Создать свой голос по аудиореференсу",
+    description:
+      "Создаёт свой голос (клонирование) из разрешённого аудиореференса и сохраняет его под именем name с устойчивым voiceId. Аудиореференс: audioUrl (публичная https-ссылка на MP3, WAV, M4A или OGG) или fileId загруженного файла из upload_media. Нужна чистая речь одного голоса от 3 до 30 секунд, длиннее - берутся первые 30 секунд. Обязательно подтверждение разрешения на использование голоса: consent: true (или permissionConfirmed: true). Возвращает voiceId, который появляется в list_voices с пометкой own: true, и образец звучания previewUrl (MP3 на xreels.one). Стоимость создания голоса - 10 кредитов вместе с образцом; с dryRun: true (или estimateOnly: true) показывает стоимость и баланс до списания и ничего не создаёт. Кредиты списываются у всех, включая админов, при сбое возвращаются. Нужна подписка.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: { type: "string", description: "Название голоса, например Никита" },
+        audioUrl: { type: "string", description: "Публичная https-ссылка на аудиореференс" },
+        fileId: { type: "string", description: "id аудиофайла, загруженного через upload_media" },
+        consent: {
+          type: "boolean",
+          description:
+            "true - подтверждаю, что у меня есть разрешение на использование этого голоса",
+        },
+        permissionConfirmed: { type: "boolean", description: "То же, что consent" },
+        dryRun: {
+          type: "boolean",
+          description: "true - только показать стоимость и баланс, без создания голоса и списания",
+        },
+        estimateOnly: { type: "boolean", description: "То же, что dryRun" },
+      },
+      required: ["name"],
+      additionalProperties: false,
+    },
+    args: z
+      .object({
+        name: z.string().max(200).optional(),
+        audioUrl: z.string().max(2000).optional(),
+        fileId: z.string().max(200).optional(),
+        consent: z.boolean().optional(),
+        permissionConfirmed: z.boolean().optional(),
+        dryRun: z.boolean().optional(),
+        estimateOnly: z.boolean().optional(),
+      })
+      .passthrough(),
+    readOnly: false,
+    area: "content",
+    run: async (scope, args: import("./voice-clone.server").CloneVoiceInput) => {
+      const { cloneVoiceForMcp } = await import("./voice-clone.server");
+      const res = await cloneVoiceForMcp(scope.userId, args);
+      return res.ok ? ok(res.payload) : fail(res.message);
+    },
+  },
+  {
+    name: "delete_voice",
+    title: "Удалить свой голос",
+    description:
+      "Удаляет свой клонированный голос по voiceId из list_voices вместе с его аудиореференсом. Встроенные голоса удалить нельзя. Кредиты не списываются.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        voiceId: { type: "string", description: "voiceId своего голоса из list_voices" },
+      },
+      required: ["voiceId"],
+      additionalProperties: false,
+    },
+    args: z.object({ voiceId: z.string().max(200).optional() }).passthrough(),
+    readOnly: false,
+    area: "content",
+    run: async (scope, args: { voiceId?: string }) => {
+      const { deleteVoiceForMcp } = await import("./voice-clone.server");
+      const res = await deleteVoiceForMcp(scope.userId, args.voiceId);
+      return res.ok ? ok(res.payload) : fail(res.message);
+    },
+  },
+  {
     name: "estimate_voiceover",
     title: "Стоимость озвучки до запуска",
     description:
@@ -1228,7 +1295,7 @@ export const MCP_TOOLS: Tool[] = [
         },
         voiceId: {
           type: "string",
-          description: "Сохранённый голос из list_voices",
+          description: "Голос из list_voices: встроенный или свой клонированный voiceId",
         },
         language: {
           type: "string",
@@ -1273,7 +1340,7 @@ export const MCP_TOOLS: Tool[] = [
         },
         voiceId: {
           type: "string",
-          description: "Сохранённый голос из list_voices",
+          description: "Голос из list_voices: встроенный или свой клонированный voiceId",
         },
         language: {
           type: "string",
