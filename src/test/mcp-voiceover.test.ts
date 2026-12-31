@@ -263,4 +263,20 @@ describe("озвучка по сохранённому voice ID через MCP",
     expect(JSON.parse(a.text).estimatedCredits).toBe(estimateVoiceover(TEXT).estimatedCredits);
     expect(st.debits).toEqual([]);
   });
+
+  it("без ключа озвучки на сервере встроенный голос озвучивается ключом модуля голосов пользователя", async () => {
+    const used: string[] = [];
+    const st = fakeDeps({
+      siteKey: () => null,
+      balanceValue: 80,
+      synthesize: async (key, voiceId) => {
+        used.push(key + "|" + voiceId);
+        return { ok: true, audio: new Uint8Array(2000) };
+      },
+    });
+    const a = await run("generate_voiceover", { text: TEXT, voiceId: OKI_VOICE_ID_ADAM });
+    expect(a.isError).toBe(false);
+    expect(used).toEqual(["sk_user|" + OKI_VOICE_ID_ADAM]);
+    expect(st.debits.length).toBe(1);
+  });
 });
