@@ -98,22 +98,22 @@ async function realDeps(): Promise<VoiceoverDeps> {
     },
     store: async (userId, audio) => {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { GENERATED_BUCKET } = await import("./content-generation.server");
+      // Бакет chat-attachments принимает audio/mpeg (generated-content - только картинки и видео).
+      const bucket = "chat-attachments";
       const fileId = crypto.randomUUID();
       const path = userId + "/voiceover/" + fileId + ".mp3";
       const up = await supabaseAdmin.storage
-        .from(GENERATED_BUCKET)
+        .from(bucket)
         .upload(path, audio, { contentType: "audio/mpeg", upsert: false });
-      if (up.error) return null;
-      const signed = await supabaseAdmin.storage
-        .from(GENERATED_BUCKET)
-        .createSignedUrl(path, 7 * 86_400);
+      if (up.error) {
+        console.error("voiceover upload failed", up.error.message);
+        return null;
+      }
+      const signed = await supabaseAdmin.storage.from(bucket).createSignedUrl(path, 7 * 86_400, {
+        download: "xreels-voiceover-" + fileId + ".mp3",
+      });
       if (!signed.data?.signedUrl) return null;
-      return {
-        storagePath: GENERATED_BUCKET + "/" + path,
-        fileId,
-        audioUrl: signed.data.signedUrl,
-      };
+      return { storagePath: bucket + "/" + path, fileId, audioUrl: signed.data.signedUrl };
     },
     duration: async (audio) =>
       (await import("./media-duration.server")).probeDurationSeconds(audio),
