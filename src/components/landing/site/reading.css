@@ -230,3 +230,47 @@
     break-after: avoid-page;
   }
 }
+
+/* SEO/AEO: подпись автора и даты, метка короткого ответа и содержание статьи. */
+.xr-site .reading .reading-meta {
+  margin-top: 14px;
+  font-size: 14px;
+  color: var(--xr-sub);
+}
+.xr-site .reading .reading-answer-label {
+  margin-top: 22px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--xr-sub);
+}
+.xr-site .reading .reading-answer-label + .reading-lead {
+  margin-top: 8px;
+}
+.xr-site .reading .reading-toc {
+  margin-top: 24px;
+  padding: 16px 18px;
+  border: 1px solid var(--xr-line, currentColor);
+  border-radius: 16px;
+  max-width: 720px;
+}
+.xr-site .reading .reading-toc-title {
+  font-weight: 600;
+}
+.xr-site .reading .reading-toc ol {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  list-style: decimal;
+}
+.xr-site .reading .reading-toc li {
+  margin-top: 4px;
+  line-height: 1.45;
+}
+.xr-site .reading .reading-toc a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.xr-site .reading-body section[id] {
+  scroll-margin-top: 88px;
+}

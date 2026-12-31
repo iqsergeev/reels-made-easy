@@ -9,7 +9,7 @@ export type FixedGuideLang = "ru" | "en";
 /** Язык статей и FAQ задан адресом, а не настройкой посетителя: /en/... - английский, остальное - русский. */
 export function fixedLangForPath(pathname: string): FixedGuideLang | null {
   const p = normalizePathname(pathname);
-  if (p === "/en/guides" || p.startsWith("/en/guides/") || p === "/en/faq") return "en";
-  if (p === "/guides" || p.startsWith("/guides/") || p === "/faq") return "ru";
+  if (p === "/en/guides" || p.startsWith("/en/guides/") || p === "/en/faq" || p === "/en/about" || p === "/en/ai") return "en";
+  if (p === "/guides" || p.startsWith("/guides/") || p === "/faq" || p === "/about" || p === "/ai") return "ru";
   return null;
 }

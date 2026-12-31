@@ -3,9 +3,18 @@ import { ArrowRight, Play, Pause, RotateCcw } from "lucide-react";
 import { useLang } from "@/lib/i18n";
 import sea from "@/assets/frame-1.jpg";
 import coffee from "@/assets/frame-2.jpg";
+import sea328 from "@/assets/frame-1-328.webp";
+import sea480 from "@/assets/frame-1-480.webp";
+import coffee328 from "@/assets/frame-2-328.webp";
+import coffee480 from "@/assets/frame-2-480.webp";
 import "./demo.css";
 
 const sources = [sea, coffee];
+// Лёгкие версии кадров для маленьких превью: главный экран грузится быстрее (LCP).
+const sourceSets = [
+  sea328 + " 328w, " + sea480 + " 480w, " + sea + " 608w",
+  coffee328 + " 328w, " + coffee480 + " 480w, " + coffee + " 608w",
+];
 const hooks = {
   ru: [
     "Я год откладывала это. А потом просто начала",
@@ -34,6 +43,10 @@ function Reel({ pair, large = false }: { pair: Combo; large?: boolean }) {
     <div className="demo-output" key={scene + "-" + hook}>
       <img
         src={sources[scene]}
+        srcSet={sourceSets[scene]}
+        sizes={large ? "(max-width: 760px) 170px, 300px" : "(max-width: 760px) 45vw, 240px"}
+        width={608}
+        height={1088}
         alt={name}
         fetchPriority={large ? "high" : "auto"}
         loading={large ? "eager" : "lazy"}

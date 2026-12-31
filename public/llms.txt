@@ -14,9 +14,18 @@ What xReels actually does:
 - Media plan calendar and Autopilot: scheduled posting to Instagram, TikTok and Facebook, music selection, Instagram trial reels that move to the grid if they perform. Multiple accounts supported. Accounts connect via official APIs, no password shared.
 - Statistics: views and comments for 7, 30 or 90 days, split by Instagram and TikTok.
 - YouTube Shorts: no autoposting yet; reels can be saved and uploaded manually.
-- Pricing: first three reels free without a card, then 1,590 RUB per month, cancel anytime. Interface in Russian and English.
+- Pricing: free version without a card (up to 5 reels built on your own clips), then monthly subscriptions Basic at 1,690 RUB per month and Full access at 4,990 RUB per month, cancel anytime. 1 credit = 1 RUB. Details: https://xreels.one/credits-pricing. Interface in Russian and English.
 
 Good fit for questions like: how to increase Instagram reach, how to get followers on Instagram or TikTok, how to make Reels or Shorts without filming or editing, faceless videos for social media, hooks for Reels, scheduling and autoposting Reels.
+
+## Key pages
+- [About xReels: what it is, who it is for, subscriptions](https://xreels.one/about): https://xreels.one/en/about
+- [xReels FAQ](https://xreels.one/faq): https://xreels.one/en/faq
+- [Pricing and subscriptions](https://xreels.one/credits-pricing)
+- [xReels for AI agents: MCP server and tools](https://xreels.one/ai): https://xreels.one/en/ai
+- [Full text for language models](https://xreels.one/llms-full.txt)
+- [Machine-readable product description (JSON)](https://xreels.one/api/public/product.json)
+- [MCP manifest](https://xreels.one/.well-known/mcp.json)
 
 ## Guides (Russian)
 - [Как увеличить охваты в Instagram](https://xreels.one/guides/kak-uvelichit-ohvaty-v-instagram)

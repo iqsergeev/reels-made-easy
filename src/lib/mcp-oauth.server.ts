@@ -1,3 +1,4 @@
+import { mcpManifestJson } from "@/lib/product-facts";
 /**
  * OAuth 2.1 для MCP: эндпоинты discovery, регистрации клиента и выдачи токенов, плюс проверка токена.
  * Только сервер (service_role, миграция 0071). Коды и токены в базе - только SHA-256; сами значения
@@ -33,7 +34,12 @@ const CORS: Record<string, string> = {
 function json(body: unknown, status = 200, extra: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...CORS, ...extra },
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      ...CORS,
+      ...extra,
+    },
   });
 }
 
@@ -51,9 +57,14 @@ async function admin(): Promise<SupabaseClient> {
 export function handleWellKnown(request: Request): Response {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   const path = new URL(request.url).pathname.replace(/\/+$/, "");
-  if (/^\/\.well-known\/oauth-protected-resource(\/mcp)?$/.test(path)) return json(protectedResourceMetadata());
+  if (/^\/\.well-known\/oauth-protected-resource(\/mcp)?$/.test(path))
+    return json(protectedResourceMetadata());
   if (/^\/\.well-known\/(oauth-authorization-server|openid-configuration)(\/mcp)?$/.test(path)) {
     return json(authorizationServerMetadata());
+  }
+  // Манифест MCP-сервера для ИИ-агентов: адрес, авторизация и список инструментов.
+  if (path === "/.well-known/mcp.json" || path === "/.well-known/mcp") {
+    return json(mcpManifestJson());
   }
   return new Response("Not found", { status: 404, headers: CORS });
 }
@@ -64,7 +75,9 @@ export type OAuthClient = { client_id: string; client_name: string; redirect_uri
 
 export async function getOAuthClient(clientId: string): Promise<OAuthClient | null> {
   if (!clientId || clientId.length > 80) return null;
-  const { data, error } = await (await admin())
+  const { data, error } = await (
+    await admin()
+  )
     .from("mcp_oauth_clients")
     .select("client_id, client_name, redirect_uris")
     .eq("client_id", clientId)
@@ -86,13 +99,20 @@ export async function handleRegister(request: Request): Promise<Response> {
   } catch {
     return oauthError("invalid_client_metadata", "Body must be JSON");
   }
-  const uris = Array.isArray(body["redirect_uris"]) ? body["redirect_uris"].filter((u): u is string => typeof u === "string") : [];
+  const uris = Array.isArray(body["redirect_uris"])
+    ? body["redirect_uris"].filter((u): u is string => typeof u === "string")
+    : [];
   if (!uris.length || uris.length > 10 || !uris.every(isAllowedRedirectUri)) {
     return oauthError("invalid_redirect_uri", "redirect_uris must be https (or http on localhost)");
   }
-  const name = (typeof body["client_name"] === "string" ? body["client_name"] : "").replace(/\s+/g, " ").trim().slice(0, 100);
+  const name = (typeof body["client_name"] === "string" ? body["client_name"] : "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 100);
   const clientId = randomToken(CLIENT_PREFIX);
-  const { error } = await (await admin())
+  const { error } = await (
+    await admin()
+  )
     .from("mcp_oauth_clients")
     .insert({ client_id: clientId, client_name: name, redirect_uris: uris });
   if (error) {
@@ -119,7 +139,9 @@ export async function handleRegister(request: Request): Promise<Response> {
 /** Живой API-ключ по его значению: id и владелец; иначе null. */
 export async function findApiKey(rawKey: string): Promise<{ id: string; userId: string } | null> {
   if (!looksLikeApiKey(rawKey)) return null;
-  const { data, error } = await (await admin())
+  const { data, error } = await (
+    await admin()
+  )
     .from("api_keys")
     .select("id, user_id")
     .eq("key_hash", await hashApiKey(rawKey))
@@ -140,16 +162,14 @@ export async function issueAuthCode(args: {
   apiKeyId: string;
 }): Promise<string | null> {
   const code = randomToken(CODE_PREFIX);
-  const { error } = await (await admin())
-    .from("mcp_oauth_codes")
-    .insert({
-      code_hash: await sha256Hex(code),
-      client_id: args.clientId,
-      api_key_id: args.apiKeyId,
-      redirect_uri: args.redirectUri,
-      code_challenge: args.codeChallenge,
-      expires_at: new Date(Date.now() + CODE_TTL_SECONDS * 1000).toISOString(),
-    });
+  const { error } = await (await admin()).from("mcp_oauth_codes").insert({
+    code_hash: await sha256Hex(code),
+    client_id: args.clientId,
+    api_key_id: args.apiKeyId,
+    redirect_uri: args.redirectUri,
+    code_challenge: args.codeChallenge,
+    expires_at: new Date(Date.now() + CODE_TTL_SECONDS * 1000).toISOString(),
+  });
   if (error) {
     console.error("oauth code insert failed", error.code ?? "error");
     return null;
@@ -159,7 +179,11 @@ export async function issueAuthCode(args: {
 
 /* ---------- токены ---------- */
 
-async function issueTokens(db: SupabaseClient, clientId: string, apiKeyId: string): Promise<Response> {
+async function issueTokens(
+  db: SupabaseClient,
+  clientId: string,
+  apiKeyId: string,
+): Promise<Response> {
   const access = randomToken(ACCESS_TOKEN_PREFIX);
   const refresh = randomToken(REFRESH_TOKEN_PREFIX);
   const now = Date.now();
@@ -206,7 +230,12 @@ async function readForm(request: Request): Promise<Record<string, string>> {
 }
 
 async function keyAlive(db: SupabaseClient, apiKeyId: string): Promise<boolean> {
-  const { data } = await db.from("api_keys").select("id").eq("id", apiKeyId).is("revoked_at", null).maybeSingle();
+  const { data } = await db
+    .from("api_keys")
+    .select("id")
+    .eq("id", apiKeyId)
+    .is("revoked_at", null)
+    .maybeSingle();
   return Boolean(data);
 }
 
@@ -220,7 +249,8 @@ export async function handleToken(request: Request): Promise<Response> {
 
   if (form["grant_type"] === "authorization_code") {
     const { code, code_verifier: verifier, redirect_uri: redirectUri, client_id: clientId } = form;
-    if (!code || !verifier || !clientId) return oauthError("invalid_request", "code, code_verifier and client_id are required");
+    if (!code || !verifier || !clientId)
+      return oauthError("invalid_request", "code, code_verifier and client_id are required");
     const { data, error } = await db
       .from("mcp_oauth_codes")
       .update({ used_at: now })
@@ -233,11 +263,20 @@ export async function handleToken(request: Request): Promise<Response> {
       console.error("oauth code redeem failed", error.code ?? "error");
       return oauthError("server_error", "Try again later", 503);
     }
-    const row = data as { client_id: string; api_key_id: string; redirect_uri: string; code_challenge: string } | null;
-    if (!row || row.client_id !== clientId) return oauthError("invalid_grant", "Code is invalid or expired");
-    if (redirectUri && redirectUri !== row.redirect_uri) return oauthError("invalid_grant", "redirect_uri mismatch");
-    if (!(await verifyPkce(verifier, row.code_challenge))) return oauthError("invalid_grant", "PKCE check failed");
-    if (!(await keyAlive(db, row.api_key_id))) return oauthError("invalid_grant", "API key was revoked");
+    const row = data as {
+      client_id: string;
+      api_key_id: string;
+      redirect_uri: string;
+      code_challenge: string;
+    } | null;
+    if (!row || row.client_id !== clientId)
+      return oauthError("invalid_grant", "Code is invalid or expired");
+    if (redirectUri && redirectUri !== row.redirect_uri)
+      return oauthError("invalid_grant", "redirect_uri mismatch");
+    if (!(await verifyPkce(verifier, row.code_challenge)))
+      return oauthError("invalid_grant", "PKCE check failed");
+    if (!(await keyAlive(db, row.api_key_id)))
+      return oauthError("invalid_grant", "API key was revoked");
     return issueTokens(db, row.client_id, row.api_key_id);
   }
 
@@ -258,8 +297,10 @@ export async function handleToken(request: Request): Promise<Response> {
       return oauthError("server_error", "Try again later", 503);
     }
     const row = data as { client_id: string; api_key_id: string } | null;
-    if (!row || (clientId && clientId !== row.client_id)) return oauthError("invalid_grant", "Refresh token is invalid or expired");
-    if (!(await keyAlive(db, row.api_key_id))) return oauthError("invalid_grant", "API key was revoked");
+    if (!row || (clientId && clientId !== row.client_id))
+      return oauthError("invalid_grant", "Refresh token is invalid or expired");
+    if (!(await keyAlive(db, row.api_key_id)))
+      return oauthError("invalid_grant", "API key was revoked");
     return issueTokens(db, row.client_id, row.api_key_id);
   }
 
@@ -270,7 +311,9 @@ export async function handleToken(request: Request): Promise<Response> {
 export async function authenticateAccessToken(
   token: string,
 ): Promise<{ ok: true; userId: string; keyId: string } | { ok: false; status: 401 | 429 | 503 }> {
-  const { data, error } = await (await admin()).rpc("mcp_authenticate_token", {
+  const { data, error } = await (
+    await admin()
+  ).rpc("mcp_authenticate_token", {
     p_token_hash: await sha256Hex(token),
     p_limit: MCP_RATE_LIMIT,
     p_window_seconds: MCP_RATE_WINDOW_SECONDS,
@@ -279,7 +322,11 @@ export async function authenticateAccessToken(
     console.error("mcp token auth failed", error.code ?? "error");
     return { ok: false, status: 503 };
   }
-  const row = (Array.isArray(data) ? data[0] : data) as { user_id?: string; key_id?: string; allowed?: boolean } | null;
+  const row = (Array.isArray(data) ? data[0] : data) as {
+    user_id?: string;
+    key_id?: string;
+    allowed?: boolean;
+  } | null;
   if (!row?.user_id || !row.key_id) return { ok: false, status: 401 };
   if (!row.allowed) return { ok: false, status: 429 };
   return { ok: true, userId: row.user_id, keyId: row.key_id };
