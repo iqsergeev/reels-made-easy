@@ -7,6 +7,7 @@
 import {
   builtinVoices,
   estimateVoiceover,
+  findCatalogVoice,
   isBuiltinVoiceId,
   isVoiceIdShape,
   neutralVoiceText,
@@ -40,6 +41,7 @@ export type VoiceoverDeps = {
     key: string,
     voiceId: string,
     text: string,
+    language?: VoiceoverLanguage,
   ) => Promise<
     { ok: true; audio: Uint8Array } | { ok: false; error: "auth" | "credits" | "provider" }
   >;
@@ -61,15 +63,25 @@ export type VoiceoverDeps = {
 async function realDeps(): Promise<VoiceoverDeps> {
   return {
     siteKey: () => {
-      const key = process.env["ELEVENLABS_API_KEY"]?.trim();
-      return key && key.startsWith("sk_") ? key : null;
+      // Озвучка идёт через уже настроенный серверный ключ генерации, без прямого облачного ключа голосов.
+      const key = process.env["KIE_API_KEY"]?.trim();
+      return key ? "configured" : null;
     },
     userKey: async (userId) =>
       (await import("./module-keys.server")).loadModuleKey(userId, "elevenlabs"),
     listVoices: async (key, opts) =>
       (await import("./elevenlabs.server")).listElevenVoices(key, { token: opts.token ?? null }),
-    synthesize: async (key, voiceId, text) =>
-      (await import("./elevenlabs.server")).synthesizeSpeech(key, voiceId, text),
+    synthesize: async (_key, voiceId, text, language) => {
+      const lang = language ?? (/[А-Яа-яЁё]/.test(text) ? "ru" : "en");
+      const res = await (
+        await import("./kie-voiceover.server")
+      ).synthesizeViaKie(voiceId, text, lang);
+      if (res.ok && !(await import("./kie-voiceover.server")).looksLikeMp3(res.audio)) {
+        console.error("voiceover: provider returned non-audio content");
+        return { ok: false, error: "provider" };
+      }
+      return res;
+    },
     access: async (userId) =>
       (await import("./content-generation.server")).checkGenerationAccess(userId),
     balance: async (userId) => {
@@ -200,9 +212,11 @@ async function resolveVoice(
   rawVoiceId: string | undefined,
   opts: { estimate?: boolean } = {},
 ): Promise<Resolved> {
-  const voiceId = (rawVoiceId ?? "").trim();
-  if (!voiceId) return { ok: false, error: "voice_missing" };
-  if (!isVoiceIdShape(voiceId)) return { ok: false, error: "voice_invalid" };
+  const requested = (rawVoiceId ?? "").trim();
+  if (!requested) return { ok: false, error: "voice_missing" };
+  const catalog = findCatalogVoice(requested);
+  const voiceId = catalog ? catalog.voiceId : requested;
+  if (!catalog && !isVoiceIdShape(voiceId)) return { ok: false, error: "voice_invalid" };
   if (isBuiltinVoiceId(voiceId)) {
     // Для расчёта стоимости ключ озвучки не нужен: достаточно, что голос есть в списке.
     // Встроенный голос озвучивается ключом xReels, а если его нет - ключом модуля голосов пользователя.
@@ -403,7 +417,7 @@ export async function generateVoiceover(
   const refund = () =>
     d.refund(userId, p.estimatedCredits, "voiceover_refund").catch(() => undefined);
   // Синтез сам ставит русские ударения в копию текста для озвучки.
-  const tts = await d.synthesize(p.key, p.voice.voiceId, p.text);
+  const tts = await d.synthesize(p.key, p.voice.voiceId, p.text, p.language);
   if (!tts.ok) {
     await refund();
     return { ok: false, error: "voice_failed", message: VOICEOVER_ERROR_TEXT.voice_failed };

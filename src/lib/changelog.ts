@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.723",
+    date: "2026-12-31",
+    bullets: {
+      ru: [
+        "Озвучка по сохранённому voice ID через MCP снова возвращает готовый MP3",
+        "list_voices показывает стабильный каталог голосов: voiceId, название, пол и характер голоса",
+        "Можно передать voiceId или название голоса, стоимость и баланс видны до запуска",
+      ],
+      en: [
+        "Voiceover by a saved voice ID through MCP returns a finished MP3 again",
+        "list_voices shows a stable voice catalog: voiceId, name, gender and voice style",
+        "You can pass a voiceId or a voice name, and the cost and balance are shown before launch",
+      ],
+    },
+  },
+  {
     version: "1.722",
     date: "2026-12-31",
     bullets: {
