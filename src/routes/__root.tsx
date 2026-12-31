@@ -103,6 +103,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { title: "xReels" },
       { name: "application-name", content: "xReels" },
+      { name: "yandex-verification", content: "fbbed4f3df7af6c9" },
       { name: "apple-mobile-web-app-title", content: "xReels" },
       { property: "og:site_name", content: "xReels" },
       { property: "og:image", content: HOME_OG_IMAGE },
