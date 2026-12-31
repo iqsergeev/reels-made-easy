@@ -66,7 +66,72 @@ export function handleWellKnown(request: Request): Response {
   if (path === "/.well-known/mcp.json" || path === "/.well-known/mcp") {
     return json(mcpManifestJson());
   }
+  // Подтверждение владения доменом xreels.one для официального реестра MCP (HTTP-проверка).
+  if (path === "/.well-known/mcp-registry-auth") {
+    return new Response(MCP_REGISTRY_AUTH + "\n", {
+      status: 200,
+      headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", ...CORS },
+    });
+  }
+  // Каталог ИИ-сервисов домена и карточка MCP-сервера (SEP-2127) для каталогов MCP.
+  if (path === "/.well-known/ai-catalog.json") {
+    return card(aiCatalogJson(), "application/ai-catalog+json");
+  }
+  if (path === "/.well-known/mcp/server-card.json" || path === "/.well-known/mcp/server-card") {
+    return card(mcpServerCardJson(), "application/mcp-server-card+json");
+  }
   return new Response("Not found", { status: 404, headers: CORS });
+}
+
+/** Публичный ключ Ed25519 для публикации one.xreels/xreels в реестре MCP. Приватный ключ хранится отдельно. */
+export const MCP_REGISTRY_AUTH = "v=MCPv1; k=ed25519; p=H6pM1qrsTM8vVTphwivhDK5np9HbQSuFNpgcJrAgTJQ=";
+
+const MCP_REGISTRY_DESCRIPTION =
+  "Create Reels and Shorts: hooks, reel builds, media plan, scheduled posting, voiceover and voices.";
+
+function card(body: unknown, type: string): Response {
+  return new Response(JSON.stringify(body, null, 2), {
+    status: 200,
+    headers: { "content-type": type + "; charset=utf-8", "cache-control": "public, max-age=3600", ...CORS },
+  });
+}
+
+export function mcpServerCardJson() {
+  return {
+    $schema: "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
+    name: "one.xreels/xreels",
+    version: "1.0.0",
+    title: "xReels",
+    description: MCP_REGISTRY_DESCRIPTION,
+    websiteUrl: "https://xreels.one/ai",
+    icons: [
+      { src: "https://xreels.one/favicon-512.png", mimeType: "image/png", sizes: ["512x512"] },
+      { src: "https://xreels.one/favicon-192.png", mimeType: "image/png", sizes: ["192x192"] },
+    ],
+    remotes: [
+      {
+        type: "streamable-http",
+        url: "https://xreels.one/mcp",
+        supportedProtocolVersions: ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"],
+      },
+    ],
+  };
+}
+
+export function aiCatalogJson() {
+  return {
+    specVersion: "1.0",
+    host: { displayName: "xReels", identifier: "xreels.one", url: "https://xreels.one/" },
+    entries: [
+      {
+        identifier: "urn:air:xreels.one:mcp:xreels",
+        type: "application/mcp-server-card+json",
+        url: "https://xreels.one/.well-known/mcp/server-card.json",
+        displayName: "xReels",
+        description: MCP_REGISTRY_DESCRIPTION,
+      },
+    ],
+  };
 }
 
 /* ---------- клиенты ---------- */
