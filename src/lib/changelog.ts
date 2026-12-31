@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.727",
+    date: "2026-12-31",
+    bullets: {
+      ru: [
+        "Раздел «В тренде» теперь каждый день собирает свежие ролики по всем 14 нишам",
+        "Лента открывается сразу на твоей нише, а кнопкой «Все ниши» можно посмотреть остальные",
+        "Если в твоей нише мало роликов за 7 дней, лента сама показывает период 30 или 90 дней",
+      ],
+      en: [
+        "The Trending section now collects fresh videos every day across all 14 niches",
+        "The feed opens on your niche right away, and the All niches button shows the rest",
+        "If your niche has few videos from the last 7 days, the feed widens the period to 30 or 90 days",
+      ],
+    },
+  },
+  {
     version: "1.726",
     date: "2026-12-31",
     bullets: {
