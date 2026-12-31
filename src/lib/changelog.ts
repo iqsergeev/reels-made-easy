@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.721",
+    date: "2026-12-31",
+    bullets: {
+      ru: [
+        "Озвучка по сохранённому голосу через MCP-подключение теперь сохраняет готовый аудиофайл и возвращает ссылку на него",
+      ],
+      en: [
+        "Voiceover with a saved voice through the MCP connection now saves the finished audio file and returns a link to it",
+      ],
+    },
+  },
+  {
     version: "1.720",
     date: "2026-12-31",
     bullets: {
