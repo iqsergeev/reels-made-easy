@@ -44,7 +44,6 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
-
 function withGeoCountryHeader(request: Request): Request {
   const cfCountry = (request as Request & { cf?: { country?: string } }).cf?.country;
   if (!cfCountry || request.headers.get("cf-ipcountry")) return request;
@@ -53,8 +52,59 @@ function withGeoCountryHeader(request: Request): Request {
   return new Request(request, { headers });
 }
 
+/**
+ * Постоянные SEO-редиректы (301/308): www.xreels.one на xreels.one и адрес без завершающего слэша.
+ * Раньше слэш отдавал временный 307, а www отвечал 200 с canonical.
+ */
+export function seoRedirect(request: Request): Response | null {
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
+  const url = new URL(request.url);
+  const host = (
+    request.headers.get("x-forwarded-host") ??
+    request.headers.get("host") ??
+    url.hostname
+  )
+    .split(",")[0]!
+    .trim()
+    .toLowerCase()
+    .replace(/:\d+$/, "");
+  let changed = false;
+  if (host === "www.xreels.one") {
+    url.protocol = "https:";
+    url.host = "xreels.one";
+    url.port = "";
+    changed = true;
+  }
+  const p = url.pathname;
+  if (
+    p.length > 1 &&
+    p.endsWith("/") &&
+    !p.startsWith("/api/") &&
+    !p.startsWith("/.well-known/") &&
+    !p.startsWith("/lovable/")
+  ) {
+    url.pathname = p.replace(/\/+$/, "") || "/";
+    changed = true;
+  }
+  if (p === "/en" || p === "/en/") {
+    url.pathname = "/en/guides";
+    changed = true;
+  }
+  if (p === "/for-agents" || p === "/en/for-agents") {
+    url.pathname = p.startsWith("/en") ? "/en/ai" : "/ai";
+    changed = true;
+  }
+  if (!changed) return null;
+  return new Response(null, {
+    status: 301,
+    headers: { location: url.toString(), "cache-control": "public, max-age=3600" },
+  });
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    const redirect = seoRedirect(request);
+    if (redirect) return redirect;
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(withGeoCountryHeader(request), env, ctx);

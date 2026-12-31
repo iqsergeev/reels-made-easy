@@ -146,6 +146,8 @@ export function Site({
           {pricingLink}
           <a href={en ? "/en/guides" : "/guides"}>{en ? "Guides" : "Статьи"}</a>
           <a href={en ? "/en/faq" : "/faq"}>{en ? "FAQ" : "Вопросы и ответы"}</a>
+          <a href={en ? "/en/about" : "/about"}>{en ? "About" : "О сервисе"}</a>
+          <a href={en ? "/en/ai" : "/ai"}>{en ? "For AI agents" : "Для ИИ-агентов"}</a>
           <a href={TELEGRAM_CHANNEL_URL} target="_blank" rel="noopener noreferrer">
             {c.telegramChannel}
           </a>

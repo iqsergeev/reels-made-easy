@@ -15,6 +15,7 @@ import {
 } from "@/lib/guides-content";
 import { FAQ_COPY, HUB_COPY, faqJsonLd, guideJsonLd, hubJsonLd, ldScript } from "@/lib/guides-meta";
 import { ArticleReviews } from "@/components/guides/ArticleReviews";
+import { formatGuideDate, guideUpdated } from "@/lib/guide-dates";
 import { persistLang } from "@/lib/i18n";
 
 const UI: Record<
@@ -121,7 +122,7 @@ function Crumbs({
 
 function FaqList({ faq, title }: { faq: GuideFaq[]; title?: string }) {
   return (
-    <section className="reading-faq">
+    <section id="faq" className="reading-faq">
       {title ? <h2 className="text-[22px] leading-tight">{title}</h2> : null}
       <div className="reading-faq-list">
         {faq.map((f) => (
@@ -180,10 +181,45 @@ export function GuideArticle({ guide }: { guide: Guide }) {
           ]}
         />
         <h1 className="reading-title">{guide.h1}</h1>
+        <p className="reading-meta reading-date">
+          <a
+            className="underline-offset-2 hover:underline"
+            href={lang === "en" ? "/en/about" : "/about"}
+          >
+            {lang === "en" ? "xReels team" : "Команда xReels"}
+          </a>{" "}
+          · {lang === "en" ? "Updated " : "Обновлено "}
+          <time dateTime={guideUpdated(guide.slug)}>
+            {formatGuideDate(guideUpdated(guide.slug), lang)}
+          </time>
+        </p>
+        <p className="reading-answer-label">{lang === "en" ? "Short answer" : "Короткий ответ"}</p>
         <p className="reading-lead">{guide.lead}</p>
 
+        {guide.sections.length >= 3 ? (
+          <nav className="reading-toc" aria-label={lang === "en" ? "Contents" : "Содержание"}>
+            <p className="reading-toc-title">{lang === "en" ? "Contents" : "Содержание"}</p>
+            <ol>
+              {guide.sections.map((s, i) => (
+                <li key={s.h}>
+                  <a href={"#section-" + (i + 1)}>{s.h}</a>
+                </li>
+              ))}
+              {guide.faq.length ? (
+                <li>
+                  <a href="#faq">{t.faqTitle}</a>
+                </li>
+              ) : null}
+            </ol>
+          </nav>
+        ) : null}
+
         {guide.sections.map((s) => (
-          <section key={s.h} className="reading-section">
+          <section
+            key={s.h}
+            id={"section-" + (guide.sections.indexOf(s) + 1)}
+            className="reading-section"
+          >
             <h2 className="text-[22px] leading-tight">{s.h}</h2>
             {s.p?.map((text, i) => (
               <p key={i} className="mt-3 leading-relaxed">

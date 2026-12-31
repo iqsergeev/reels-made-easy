@@ -11,12 +11,15 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AboutRouteImport } from './routes/about'
+import { Route as AiRouteImport } from './routes/ai'
 import { Route as CreditsPricingRouteImport } from './routes/credits-pricing'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as OfertaRouteImport } from './routes/oferta'
+import { Route as OpenapiDotjsonRouteImport } from './routes/openapi[.]json'
 import { Route as PresentationRouteImport } from './routes/presentation'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RegisterRouteImport } from './routes/register'
@@ -32,6 +35,8 @@ import { Route as ApiOkiSpeechRouteImport } from './routes/api/oki-speech'
 import { Route as ApiOkiSttRouteImport } from './routes/api/oki-stt'
 import { Route as ApiOkiVoiceAnswerRouteImport } from './routes/api/oki-voice-answer'
 import { Route as AuthVerifyRouteImport } from './routes/auth.verify'
+import { Route as EnAboutRouteImport } from './routes/en.about'
+import { Route as EnAiRouteImport } from './routes/en.ai'
 import { Route as EnFaqRouteImport } from './routes/en.faq'
 import { Route as GuidesIndexRouteImport } from './routes/guides.index'
 import { Route as GuidesSlugRouteImport } from './routes/guides.$slug'
@@ -49,11 +54,12 @@ import { Route as ApiPublicAppReleaseRouteImport } from './routes/api/public/app
 import { Route as ApiPublicCreditsPricingRouteImport } from './routes/api/public/credits-pricing'
 import { Route as ApiPublicLavaOfferRouteImport } from './routes/api/public/lava-offer'
 import { Route as ApiPublicLavaWebhookRouteImport } from './routes/api/public/lava-webhook'
-import { Route as ApiPublicSocialAccountsWebhookRouteImport } from './routes/api/public/social-accounts-webhook'
 import { Route as ApiPublicMaintenanceRouteImport } from './routes/api/public/maintenance'
 import { Route as ApiPublicOkiTtsUrlRouteImport } from './routes/api/public/oki-tts-url'
 import { Route as ApiPublicOkiVoiceUrlRouteImport } from './routes/api/public/oki-voice-url'
+import { Route as ApiPublicProductDotjsonRouteImport } from './routes/api/public/product[.]json'
 import { Route as ApiPublicPushVapidRouteImport } from './routes/api/public/push-vapid'
+import { Route as ApiPublicSocialAccountsWebhookRouteImport } from './routes/api/public/social-accounts-webhook'
 import { Route as ApiPublicTelegramWebhookRouteImport } from './routes/api/public/telegram-webhook'
 import { Route as ApiPushSubscriptionRouteImport } from './routes/api/push/subscription'
 import { Route as ApiSupportMessagesRouteImport } from './routes/api/support/messages'
@@ -101,6 +107,16 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AboutRoute = AboutRouteImport.update({
+  id: '/about',
+  path: '/about',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AiRoute = AiRouteImport.update({
+  id: '/ai',
+  path: '/ai',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CreditsPricingRoute = CreditsPricingRouteImport.update({
   id: '/credits-pricing',
   path: '/credits-pricing',
@@ -129,6 +145,11 @@ const McpRoute = McpRouteImport.update({
 const OfertaRoute = OfertaRouteImport.update({
   id: '/oferta',
   path: '/oferta',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OpenapiDotjsonRoute = OpenapiDotjsonRouteImport.update({
+  id: '/openapi.json',
+  path: '/openapi.json',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PresentationRoute = PresentationRouteImport.update({
@@ -205,6 +226,16 @@ const ApiOkiVoiceAnswerRoute = ApiOkiVoiceAnswerRouteImport.update({
 const AuthVerifyRoute = AuthVerifyRouteImport.update({
   id: '/auth/verify',
   path: '/auth/verify',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnAboutRoute = EnAboutRouteImport.update({
+  id: '/en/about',
+  path: '/en/about',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnAiRoute = EnAiRouteImport.update({
+  id: '/en/ai',
+  path: '/en/ai',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EnFaqRoute = EnFaqRouteImport.update({
@@ -292,11 +323,6 @@ const ApiPublicLavaWebhookRoute = ApiPublicLavaWebhookRouteImport.update({
   path: '/api/public/lava-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicSocialAccountsWebhookRoute = ApiPublicSocialAccountsWebhookRouteImport.update({
-  id: '/api/public/social-accounts-webhook',
-  path: '/api/public/social-accounts-webhook',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiPublicMaintenanceRoute = ApiPublicMaintenanceRouteImport.update({
   id: '/api/public/maintenance',
   path: '/api/public/maintenance',
@@ -312,11 +338,22 @@ const ApiPublicOkiVoiceUrlRoute = ApiPublicOkiVoiceUrlRouteImport.update({
   path: '/api/public/oki-voice-url',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicProductDotjsonRoute = ApiPublicProductDotjsonRouteImport.update({
+  id: '/api/public/product.json',
+  path: '/api/public/product.json',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicPushVapidRoute = ApiPublicPushVapidRouteImport.update({
   id: '/api/public/push-vapid',
   path: '/api/public/push-vapid',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicSocialAccountsWebhookRoute =
+  ApiPublicSocialAccountsWebhookRouteImport.update({
+    id: '/api/public/social-accounts-webhook',
+    path: '/api/public/social-accounts-webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicTelegramWebhookRoute =
   ApiPublicTelegramWebhookRouteImport.update({
     id: '/api/public/telegram-webhook',
@@ -524,12 +561,15 @@ const ApiTrendsAccountsIdSyncRoute = ApiTrendsAccountsIdSyncRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
+  '/ai': typeof AiRoute
   '/credits-pricing': typeof CreditsPricingRoute
   '/faq': typeof FaqRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
   '/oferta': typeof OfertaRoute
+  '/openapi.json': typeof OpenapiDotjsonRoute
   '/presentation': typeof PresentationRoute
   '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
@@ -545,6 +585,8 @@ export interface FileRoutesByFullPath {
   '/api/oki-stt': typeof ApiOkiSttRoute
   '/api/oki-voice-answer': typeof ApiOkiVoiceAnswerRoute
   '/auth/verify': typeof AuthVerifyRoute
+  '/en/about': typeof EnAboutRoute
+  '/en/ai': typeof EnAiRoute
   '/en/faq': typeof EnFaqRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
@@ -562,11 +604,12 @@ export interface FileRoutesByFullPath {
   '/api/public/credits-pricing': typeof ApiPublicCreditsPricingRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
-  '/api/public/social-accounts-webhook': typeof ApiPublicSocialAccountsWebhookRoute
   '/api/public/maintenance': typeof ApiPublicMaintenanceRoute
   '/api/public/oki-tts-url': typeof ApiPublicOkiTtsUrlRoute
   '/api/public/oki-voice-url': typeof ApiPublicOkiVoiceUrlRoute
+  '/api/public/product.json': typeof ApiPublicProductDotjsonRoute
   '/api/public/push-vapid': typeof ApiPublicPushVapidRoute
+  '/api/public/social-accounts-webhook': typeof ApiPublicSocialAccountsWebhookRoute
   '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
   '/api/push/subscription': typeof ApiPushSubscriptionRoute
   '/api/support/messages': typeof ApiSupportMessagesRoute
@@ -607,12 +650,15 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
+  '/ai': typeof AiRoute
   '/credits-pricing': typeof CreditsPricingRoute
   '/faq': typeof FaqRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
   '/oferta': typeof OfertaRoute
+  '/openapi.json': typeof OpenapiDotjsonRoute
   '/presentation': typeof PresentationRoute
   '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
@@ -628,6 +674,8 @@ export interface FileRoutesByTo {
   '/api/oki-stt': typeof ApiOkiSttRoute
   '/api/oki-voice-answer': typeof ApiOkiVoiceAnswerRoute
   '/auth/verify': typeof AuthVerifyRoute
+  '/en/about': typeof EnAboutRoute
+  '/en/ai': typeof EnAiRoute
   '/en/faq': typeof EnFaqRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
@@ -645,11 +693,12 @@ export interface FileRoutesByTo {
   '/api/public/credits-pricing': typeof ApiPublicCreditsPricingRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
-  '/api/public/social-accounts-webhook': typeof ApiPublicSocialAccountsWebhookRoute
   '/api/public/maintenance': typeof ApiPublicMaintenanceRoute
   '/api/public/oki-tts-url': typeof ApiPublicOkiTtsUrlRoute
   '/api/public/oki-voice-url': typeof ApiPublicOkiVoiceUrlRoute
+  '/api/public/product.json': typeof ApiPublicProductDotjsonRoute
   '/api/public/push-vapid': typeof ApiPublicPushVapidRoute
+  '/api/public/social-accounts-webhook': typeof ApiPublicSocialAccountsWebhookRoute
   '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
   '/api/push/subscription': typeof ApiPushSubscriptionRoute
   '/api/support/messages': typeof ApiSupportMessagesRoute
@@ -692,12 +741,15 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/about': typeof AboutRoute
+  '/ai': typeof AiRoute
   '/credits-pricing': typeof CreditsPricingRoute
   '/faq': typeof FaqRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
   '/oferta': typeof OfertaRoute
+  '/openapi.json': typeof OpenapiDotjsonRoute
   '/presentation': typeof PresentationRoute
   '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
@@ -713,6 +765,8 @@ export interface FileRoutesById {
   '/api/oki-stt': typeof ApiOkiSttRoute
   '/api/oki-voice-answer': typeof ApiOkiVoiceAnswerRoute
   '/auth/verify': typeof AuthVerifyRoute
+  '/en/about': typeof EnAboutRoute
+  '/en/ai': typeof EnAiRoute
   '/en/faq': typeof EnFaqRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
@@ -730,11 +784,12 @@ export interface FileRoutesById {
   '/api/public/credits-pricing': typeof ApiPublicCreditsPricingRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
-  '/api/public/social-accounts-webhook': typeof ApiPublicSocialAccountsWebhookRoute
   '/api/public/maintenance': typeof ApiPublicMaintenanceRoute
   '/api/public/oki-tts-url': typeof ApiPublicOkiTtsUrlRoute
   '/api/public/oki-voice-url': typeof ApiPublicOkiVoiceUrlRoute
+  '/api/public/product.json': typeof ApiPublicProductDotjsonRoute
   '/api/public/push-vapid': typeof ApiPublicPushVapidRoute
+  '/api/public/social-accounts-webhook': typeof ApiPublicSocialAccountsWebhookRoute
   '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
   '/api/push/subscription': typeof ApiPushSubscriptionRoute
   '/api/support/messages': typeof ApiSupportMessagesRoute
@@ -777,12 +832,15 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/about'
+    | '/ai'
     | '/credits-pricing'
     | '/faq'
     | '/forgot-password'
     | '/login'
     | '/mcp'
     | '/oferta'
+    | '/openapi.json'
     | '/presentation'
     | '/privacy'
     | '/register'
@@ -798,6 +856,8 @@ export interface FileRouteTypes {
     | '/api/oki-stt'
     | '/api/oki-voice-answer'
     | '/auth/verify'
+    | '/en/about'
+    | '/en/ai'
     | '/en/faq'
     | '/guides/$slug'
     | '/oauth/authorize'
@@ -815,11 +875,12 @@ export interface FileRouteTypes {
     | '/api/public/credits-pricing'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
-    | '/api/public/social-accounts-webhook'
     | '/api/public/maintenance'
     | '/api/public/oki-tts-url'
     | '/api/public/oki-voice-url'
+    | '/api/public/product.json'
     | '/api/public/push-vapid'
+    | '/api/public/social-accounts-webhook'
     | '/api/public/telegram-webhook'
     | '/api/push/subscription'
     | '/api/support/messages'
@@ -860,12 +921,15 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/about'
+    | '/ai'
     | '/credits-pricing'
     | '/faq'
     | '/forgot-password'
     | '/login'
     | '/mcp'
     | '/oferta'
+    | '/openapi.json'
     | '/presentation'
     | '/privacy'
     | '/register'
@@ -881,6 +945,8 @@ export interface FileRouteTypes {
     | '/api/oki-stt'
     | '/api/oki-voice-answer'
     | '/auth/verify'
+    | '/en/about'
+    | '/en/ai'
     | '/en/faq'
     | '/guides/$slug'
     | '/oauth/authorize'
@@ -898,11 +964,12 @@ export interface FileRouteTypes {
     | '/api/public/credits-pricing'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
-    | '/api/public/social-accounts-webhook'
     | '/api/public/maintenance'
     | '/api/public/oki-tts-url'
     | '/api/public/oki-voice-url'
+    | '/api/public/product.json'
     | '/api/public/push-vapid'
+    | '/api/public/social-accounts-webhook'
     | '/api/public/telegram-webhook'
     | '/api/push/subscription'
     | '/api/support/messages'
@@ -944,12 +1011,15 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/about'
+    | '/ai'
     | '/credits-pricing'
     | '/faq'
     | '/forgot-password'
     | '/login'
     | '/mcp'
     | '/oferta'
+    | '/openapi.json'
     | '/presentation'
     | '/privacy'
     | '/register'
@@ -965,6 +1035,8 @@ export interface FileRouteTypes {
     | '/api/oki-stt'
     | '/api/oki-voice-answer'
     | '/auth/verify'
+    | '/en/about'
+    | '/en/ai'
     | '/en/faq'
     | '/guides/$slug'
     | '/oauth/authorize'
@@ -982,11 +1054,12 @@ export interface FileRouteTypes {
     | '/api/public/credits-pricing'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
-    | '/api/public/social-accounts-webhook'
     | '/api/public/maintenance'
     | '/api/public/oki-tts-url'
     | '/api/public/oki-voice-url'
+    | '/api/public/product.json'
     | '/api/public/push-vapid'
+    | '/api/public/social-accounts-webhook'
     | '/api/public/telegram-webhook'
     | '/api/push/subscription'
     | '/api/support/messages'
@@ -1029,12 +1102,15 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  AboutRoute: typeof AboutRoute
+  AiRoute: typeof AiRoute
   CreditsPricingRoute: typeof CreditsPricingRoute
   FaqRoute: typeof FaqRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   LoginRoute: typeof LoginRoute
   McpRoute: typeof McpRoute
   OfertaRoute: typeof OfertaRoute
+  OpenapiDotjsonRoute: typeof OpenapiDotjsonRoute
   PresentationRoute: typeof PresentationRoute
   PrivacyRoute: typeof PrivacyRoute
   RegisterRoute: typeof RegisterRoute
@@ -1046,6 +1122,8 @@ export interface RootRouteChildren {
   ApiOkiSttRoute: typeof ApiOkiSttRoute
   ApiOkiVoiceAnswerRoute: typeof ApiOkiVoiceAnswerRoute
   AuthVerifyRoute: typeof AuthVerifyRoute
+  EnAboutRoute: typeof EnAboutRoute
+  EnAiRoute: typeof EnAiRoute
   EnFaqRoute: typeof EnFaqRoute
   GuidesSlugRoute: typeof GuidesSlugRoute
   OauthAuthorizeRoute: typeof OauthAuthorizeRoute
@@ -1063,11 +1141,12 @@ export interface RootRouteChildren {
   ApiPublicCreditsPricingRoute: typeof ApiPublicCreditsPricingRoute
   ApiPublicLavaOfferRoute: typeof ApiPublicLavaOfferRoute
   ApiPublicLavaWebhookRoute: typeof ApiPublicLavaWebhookRoute
-  ApiPublicSocialAccountsWebhookRoute: typeof ApiPublicSocialAccountsWebhookRoute
   ApiPublicMaintenanceRoute: typeof ApiPublicMaintenanceRoute
   ApiPublicOkiTtsUrlRoute: typeof ApiPublicOkiTtsUrlRoute
   ApiPublicOkiVoiceUrlRoute: typeof ApiPublicOkiVoiceUrlRoute
+  ApiPublicProductDotjsonRoute: typeof ApiPublicProductDotjsonRoute
   ApiPublicPushVapidRoute: typeof ApiPublicPushVapidRoute
+  ApiPublicSocialAccountsWebhookRoute: typeof ApiPublicSocialAccountsWebhookRoute
   ApiPublicTelegramWebhookRoute: typeof ApiPublicTelegramWebhookRoute
   ApiPushSubscriptionRoute: typeof ApiPushSubscriptionRoute
   ApiSupportMessagesRoute: typeof ApiSupportMessagesRoute
@@ -1121,6 +1200,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/about': {
+      id: '/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof AboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ai': {
+      id: '/ai'
+      path: '/ai'
+      fullPath: '/ai'
+      preLoaderRoute: typeof AiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/credits-pricing': {
       id: '/credits-pricing'
       path: '/credits-pricing'
@@ -1161,6 +1254,13 @@ declare module '@tanstack/react-router' {
       path: '/oferta'
       fullPath: '/oferta'
       preLoaderRoute: typeof OfertaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/openapi.json': {
+      id: '/openapi.json'
+      path: '/openapi.json'
+      fullPath: '/openapi.json'
+      preLoaderRoute: typeof OpenapiDotjsonRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/presentation': {
@@ -1266,6 +1366,20 @@ declare module '@tanstack/react-router' {
       path: '/auth/verify'
       fullPath: '/auth/verify'
       preLoaderRoute: typeof AuthVerifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/en/about': {
+      id: '/en/about'
+      path: '/en/about'
+      fullPath: '/en/about'
+      preLoaderRoute: typeof EnAboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/en/ai': {
+      id: '/en/ai'
+      path: '/en/ai'
+      fullPath: '/en/ai'
+      preLoaderRoute: typeof EnAiRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/en/faq': {
@@ -1387,13 +1501,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicLavaWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/social-accounts-webhook': {
-      id: '/api/public/social-accounts-webhook'
-      path: '/api/public/social-accounts-webhook'
-      fullPath: '/api/public/social-accounts-webhook'
-      preLoaderRoute: typeof ApiPublicSocialAccountsWebhookRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/public/maintenance': {
       id: '/api/public/maintenance'
       path: '/api/public/maintenance'
@@ -1415,11 +1522,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicOkiVoiceUrlRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/product.json': {
+      id: '/api/public/product.json'
+      path: '/api/public/product.json'
+      fullPath: '/api/public/product.json'
+      preLoaderRoute: typeof ApiPublicProductDotjsonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/push-vapid': {
       id: '/api/public/push-vapid'
       path: '/api/public/push-vapid'
       fullPath: '/api/public/push-vapid'
       preLoaderRoute: typeof ApiPublicPushVapidRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/social-accounts-webhook': {
+      id: '/api/public/social-accounts-webhook'
+      path: '/api/public/social-accounts-webhook'
+      fullPath: '/api/public/social-accounts-webhook'
+      preLoaderRoute: typeof ApiPublicSocialAccountsWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/telegram-webhook': {
@@ -1726,12 +1847,15 @@ const ApiTrendsAccountsRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  AboutRoute: AboutRoute,
+  AiRoute: AiRoute,
   CreditsPricingRoute: CreditsPricingRoute,
   FaqRoute: FaqRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   LoginRoute: LoginRoute,
   McpRoute: McpRoute,
   OfertaRoute: OfertaRoute,
+  OpenapiDotjsonRoute: OpenapiDotjsonRoute,
   PresentationRoute: PresentationRoute,
   PrivacyRoute: PrivacyRoute,
   RegisterRoute: RegisterRoute,
@@ -1743,6 +1867,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOkiSttRoute: ApiOkiSttRoute,
   ApiOkiVoiceAnswerRoute: ApiOkiVoiceAnswerRoute,
   AuthVerifyRoute: AuthVerifyRoute,
+  EnAboutRoute: EnAboutRoute,
+  EnAiRoute: EnAiRoute,
   EnFaqRoute: EnFaqRoute,
   GuidesSlugRoute: GuidesSlugRoute,
   OauthAuthorizeRoute: OauthAuthorizeRoute,
@@ -1760,11 +1886,12 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCreditsPricingRoute: ApiPublicCreditsPricingRoute,
   ApiPublicLavaOfferRoute: ApiPublicLavaOfferRoute,
   ApiPublicLavaWebhookRoute: ApiPublicLavaWebhookRoute,
-  ApiPublicSocialAccountsWebhookRoute: ApiPublicSocialAccountsWebhookRoute,
   ApiPublicMaintenanceRoute: ApiPublicMaintenanceRoute,
   ApiPublicOkiTtsUrlRoute: ApiPublicOkiTtsUrlRoute,
   ApiPublicOkiVoiceUrlRoute: ApiPublicOkiVoiceUrlRoute,
+  ApiPublicProductDotjsonRoute: ApiPublicProductDotjsonRoute,
   ApiPublicPushVapidRoute: ApiPublicPushVapidRoute,
+  ApiPublicSocialAccountsWebhookRoute: ApiPublicSocialAccountsWebhookRoute,
   ApiPublicTelegramWebhookRoute: ApiPublicTelegramWebhookRoute,
   ApiPushSubscriptionRoute: ApiPushSubscriptionRoute,
   ApiSupportMessagesRoute: ApiSupportMessagesRoute,
@@ -1808,13 +1935,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

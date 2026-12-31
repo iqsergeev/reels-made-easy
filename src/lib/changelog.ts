@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.728",
+    date: "2026-12-31",
+    bullets: {
+      ru: [
+        "На сайте появились страницы «О сервисе» и «Для ИИ-агентов» с описанием xReels, подписок и MCP-сервера",
+        "В статьях видны автор и дата обновления, метка «Короткий ответ» и содержание с переходом к разделам",
+        "В подвале сайта добавлены ссылки на «О сервисе» и «Для ИИ-агентов»",
+      ],
+      en: [
+        "The site now has About and For AI agents pages describing xReels, subscriptions and the MCP server",
+        "Guides now show the author and update date, a Short answer label and a table of contents",
+        "The site footer now links to About and For AI agents",
+      ],
+    },
+  },
+  {
     version: "1.727",
     date: "2026-12-31",
     bullets: {

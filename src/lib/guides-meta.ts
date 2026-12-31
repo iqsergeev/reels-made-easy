@@ -10,6 +10,7 @@ import {
   type GuideFaq,
   type GuideLang,
 } from "./guides-content";
+import { guideUpdated } from "./guide-dates";
 
 export { fixedLangForPath } from "./guides-lang";
 
@@ -21,9 +22,19 @@ type HeadInput = {
   type: "article" | "website";
   keywords?: string[] | undefined;
   alternates?: Partial<Record<GuideLang, string>> | undefined;
+  updated?: string | undefined;
 };
 
-function buildHead({ lang, path, title, description, type, keywords, alternates }: HeadInput) {
+function buildHead({
+  lang,
+  path,
+  title,
+  description,
+  type,
+  keywords,
+  alternates,
+  updated,
+}: HeadInput) {
   const canonical = siteUrl(path);
   const meta: Array<Record<string, string>> = [
     { title },
@@ -43,7 +54,7 @@ function buildHead({ lang, path, title, description, type, keywords, alternates 
     { name: "robots", content: "index, follow, max-snippet:-1, max-image-preview:large" },
   ];
   if (type === "article") {
-    meta.push({ property: "article:modified_time", content: GUIDES_UPDATED });
+    meta.push({ property: "article:modified_time", content: updated ?? GUIDES_UPDATED });
   }
   const links: Array<Record<string, string>> = [{ rel: "canonical", href: canonical }];
   const alt = { [lang]: path, ...alternates } as Partial<Record<GuideLang, string>>;
@@ -66,11 +77,15 @@ export function guideHead(guide: Guide) {
     description: guide.description,
     type: "article",
     keywords: guide.keywords,
+    updated: guideUpdated(guide.slug),
     alternates: guide.alternate ? { [other]: guidePath(other, guide.alternate) } : undefined,
   });
 }
 
-export const HUB_COPY: Record<GuideLang, { title: string; h1: string; description: string; lead: string }> = {
+export const HUB_COPY: Record<
+  GuideLang,
+  { title: string; h1: string; description: string; lead: string }
+> = {
   ru: {
     title: "Как увеличить охваты и набрать подписчиков: статьи про Reels и TikTok - xReels",
     h1: "Статьи про Reels, охваты и подписчиков",
@@ -87,7 +102,10 @@ export const HUB_COPY: Record<GuideLang, { title: string; h1: string; descriptio
   },
 };
 
-export const FAQ_COPY: Record<GuideLang, { title: string; h1: string; description: string; lead: string }> = {
+export const FAQ_COPY: Record<
+  GuideLang,
+  { title: string; h1: string; description: string; lead: string }
+> = {
   ru: {
     title: "xReels: вопросы и ответы - сервис для Reels и коротких видео",
     h1: "Вопросы и ответы про xReels",
@@ -169,8 +187,8 @@ export function guideJsonLd(guide: Guide) {
       headline: guide.h1,
       description: guide.description,
       inLanguage: guide.lang,
-      datePublished: GUIDES_UPDATED,
-      dateModified: GUIDES_UPDATED,
+      datePublished: guideUpdated(guide.slug),
+      dateModified: guideUpdated(guide.slug),
       mainEntityOfPage: url,
       url,
       image: HOME_OG_IMAGE,

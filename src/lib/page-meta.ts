@@ -6,7 +6,14 @@ export const SITE_ORIGIN = "https://xreels.one";
 export const HOME_OG_IMAGE = `${SITE_ORIGIN}/og-share.png`;
 
 type PageId =
-  "home" | "login" | "register" | "oferta" | "privacy" | "credits-pricing" | "forgot-password" | "reset-password";
+  | "home"
+  | "login"
+  | "register"
+  | "oferta"
+  | "privacy"
+  | "credits-pricing"
+  | "forgot-password"
+  | "reset-password";
 
 export const PAGE_PATH: Record<PageId, string> = {
   home: "/",
@@ -89,7 +96,8 @@ const META: Record<
     },
     "credits-pricing": {
       title: "Прайс моделей в кредитах - xReels",
-      description: "Актуальная стоимость моделей xReels в кредитах на текущий день: видео, изображения, аватары и ответы OKI.",
+      description:
+        "Актуальная стоимость моделей xReels в кредитах на текущий день: видео, изображения, аватары и ответы OKI.",
       ogTitle: "Прайс моделей в кредитах - xReels",
     },
     "forgot-password": {
@@ -132,7 +140,8 @@ const META: Record<
     },
     "credits-pricing": {
       title: "Model pricing in credits - xReels",
-      description: "Up-to-date daily xReels model prices in credits: video, images, avatars and OKI replies.",
+      description:
+        "Up-to-date daily xReels model prices in credits: video, images, avatars and OKI replies.",
       ogTitle: "Model pricing in credits - xReels",
     },
     "forgot-password": {
@@ -200,6 +209,18 @@ export function homeJsonLd(lang: Lang) {
         alternateName: ["икс рилс"],
         url: SITE_ORIGIN,
         logo: `${SITE_ORIGIN}/favicon-512.png?v=339`,
+        description:
+          lang === "en"
+            ? "xReels is an online service that builds ready Reels and short vertical videos from videos in your camera roll."
+            : "xReels - онлайн-сервис, который собирает готовые Reels и короткие вертикальные видео из видео в твоей галерее.",
+        email: "sergeevmlm@gmail.com",
+        sameAs: ["https://t.me/x_reels"],
+        contactPoint: {
+          "@type": "ContactPoint",
+          contactType: "customer support",
+          email: "sergeevmlm@gmail.com",
+          availableLanguage: ["ru", "en"],
+        },
       },
       {
         "@type": "WebSite",
@@ -222,6 +243,41 @@ export function homeJsonLd(lang: Lang) {
         inLanguage,
         featureList: HOME_FEATURES[lang],
         publisher: { "@id": `${SITE_ORIGIN}/#organization` },
+        offers: [
+          {
+            "@type": "Offer",
+            name: lang === "en" ? "Free version" : "Бесплатная версия",
+            price: "0",
+            priceCurrency: "RUB",
+            url: `${SITE_ORIGIN}/credits-pricing`,
+          },
+          {
+            "@type": "Offer",
+            name: lang === "en" ? "Basic subscription" : "Подписка «Базовый»",
+            price: "1690",
+            priceCurrency: "RUB",
+            url: `${SITE_ORIGIN}/credits-pricing`,
+            priceSpecification: {
+              "@type": "UnitPriceSpecification",
+              price: "1690",
+              priceCurrency: "RUB",
+              billingDuration: "P1M",
+            },
+          },
+          {
+            "@type": "Offer",
+            name: lang === "en" ? "Full access subscription" : "Подписка «Полный доступ»",
+            price: "4990",
+            priceCurrency: "RUB",
+            url: `${SITE_ORIGIN}/credits-pricing`,
+            priceSpecification: {
+              "@type": "UnitPriceSpecification",
+              price: "4990",
+              priceCurrency: "RUB",
+              billingDuration: "P1M",
+            },
+          },
+        ],
       },
     ],
   };
