@@ -711,3 +711,107 @@ export async function prepareMcpReferences(
   }
   return { ok: true, refs: { params, accepted, plan, inputVideoSeconds } };
 }
+
+/**
+ * upload_media с fileUrl (XR-MEDIA-016): сервер сам скачивает публичную https-ссылку потоком на диск.
+ * Так MCP принимает файлы больше 100 МБ, которые не проходят одним запросом через внешний прокси сайта.
+ */
+export async function storeUploadFromUrl(userId: string, rawUrl: string) {
+  const { isPublicHttpsUrl } = await import("./voice-clone");
+  const { readyLimit, readyLimitMb } = await import("./ready-upload");
+  const files = await import("./ready-video-file.server");
+  if (!isPublicHttpsUrl(rawUrl))
+    return { ok: false as const, error: "Нужна публичная https-ссылка на файл." };
+  const dir = await files.tempDir("xr-mcp-url-");
+  try {
+    const { join } = await import("node:path");
+    const { createWriteStream } = await import("node:fs");
+    const { Readable, Transform } = await import("node:stream");
+    const { pipeline } = await import("node:stream/promises");
+    let url = rawUrl;
+    let res: Response | null = null;
+    for (let hop = 0; hop < 5; hop++) {
+      res = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(15 * 60_000) });
+      if (res.status >= 300 && res.status < 400) {
+        const next = res.headers.get("location");
+        if (!next) break;
+        url = new URL(next, url).toString();
+        if (!isPublicHttpsUrl(url))
+          return {
+            ok: false as const,
+            error: "Ссылка ведёт на закрытый адрес. Нужна публичная https-ссылка.",
+          };
+        continue;
+      }
+      break;
+    }
+    if (!res || !res.ok || !res.body)
+      return {
+        ok: false as const,
+        error: `Не получилось скачать файл по ссылке (${res?.status ?? "нет ответа"}).`,
+      };
+    const declared = Number(res.headers.get("content-length"));
+    if (Number.isFinite(declared) && declared > readyLimit)
+      return {
+        ok: false as const,
+        error: `Файл больше ${readyLimitMb} МБ. Лимит - ${readyLimitMb} МБ.`,
+      };
+    const local = join(dir, "in.bin");
+    let total = 0;
+    let tooBig = false;
+    const limiter = new Transform({
+      transform(chunk, _enc, cb) {
+        total += chunk.length;
+        if (total > readyLimit) {
+          tooBig = true;
+          cb(new Error("too big"));
+          return;
+        }
+        cb(null, chunk);
+      },
+    });
+    try {
+      await pipeline(Readable.fromWeb(res.body as never), limiter, createWriteStream(local));
+    } catch {
+      if (tooBig)
+        return {
+          ok: false as const,
+          error: `Файл больше ${readyLimitMb} МБ. Лимит - ${readyLimitMb} МБ.`,
+        };
+      return { ok: false as const, error: "Загрузка по ссылке оборвалась. Попробуй ещё раз." };
+    }
+    if (total === 0) return { ok: false as const, error: "По ссылке пришёл пустой файл." };
+    const { open } = await import("node:fs/promises");
+    const fh = await open(local, "r");
+    const head = new Uint8Array(64);
+    await fh.read(head, 0, 64, 0);
+    await fh.close();
+    const kind = sniffMedia(head);
+    if (!kind)
+      return {
+        ok: false as const,
+        error: "Не узнал формат файла. Подойдут JPG, PNG, WEBP, MP4, MOV, MP3, WAV, M4A, AAC, OGG.",
+      };
+    const hex = await files.sha256File(local);
+    const path = uploadPath(userId, hex.slice(0, 32), kind.ext);
+    const db = await admin();
+    if (!(await files.uploadFile(db, ATTACH, path, local, kind.mime))) {
+      // Тот же файл уже загружен раньше: используем его.
+      if ((await files.objectSize(db, ATTACH, path)) === null)
+        return { ok: false as const, error: "Не получилось сохранить файл. Попробуй ещё раз." };
+    }
+    const probe = kind.type === "image" ? null : await files.probeVideoFile(local);
+    const video = probe ? (({ isMp4: _m, ...rest }) => rest)(probe) : null;
+    return {
+      ok: true as const,
+      id: `upload_${hex.slice(0, 32)}.${kind.ext}`,
+      type: kind.type,
+      status: "uploaded",
+      sizeBytes: total,
+      limits: { maxMb: readyLimitMb, maxBytes: readyLimit },
+      ...(video ? { video } : {}),
+    };
+  } finally {
+    await files.dropDir(dir);
+  }
+}
