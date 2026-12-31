@@ -156,7 +156,7 @@ const RU_GUIDES: Guide[] = [
         h: "Как в этом помогает xReels",
         p: [
           "xReels собирает Reels из видео, которые уже есть у тебя в галерее: пишет хуки под твою нишу, ставит их на подложки и складывает готовые ролики в библиотеку. Автопилот выпускает их по календарю в Instagram, а если нужно, ещё в TikTok и Facebook. В подпись можно добавить кодовое слово, чтобы зрители писали его в комментариях.",
-          "Первые три ролика собираются бесплатно, карта не нужна.",
+          "В бесплатной версии можно собрать до 5 роликов с подложкой, карта не нужна.",
         ],
       },
     ],
@@ -287,7 +287,7 @@ const RU_GUIDES: Guide[] = [
       name: "Как собрать Reels в xReels",
       description: "Пять шагов: от регистрации до готовых роликов и автопубликации.",
       steps: [
-        { name: "Зарегистрируйся", text: "Создай аккаунт на xreels.one. Карта не нужна, первые три ролика собираются бесплатно." },
+        { name: "Зарегистрируйся", text: "Создай аккаунт на xreels.one. Карта не нужна, в бесплатной версии можно собрать до 5 роликов с подложкой." },
         {
           name: "Расскажи про свою нишу",
           text: "Напиши в чате одной фразой, чем занимаешься, или пройди быструю базу знаний о тебе. Можно надиктовать голосом.",
@@ -321,7 +321,7 @@ const RU_GUIDES: Guide[] = [
       },
       {
         q: "Нужно ли платить, чтобы попробовать?",
-        a: "Нет. Первые три ролика в xReels собираются бесплатно и без карты, дальше - по подписке, которую можно отменить в любой момент.",
+        a: "Нет. В бесплатной версии xReels можно собрать до 5 роликов с подложкой без карты, дальше - по подписке, которую можно отменить в любой момент.",
       },
     ],
     related: ["huki-dlya-rils", "video-dlya-socsetey-bez-lica", "avtoposting-rils"],
@@ -2083,7 +2083,7 @@ const RU_GUIDES: Guide[] = [
       {
         h: "Как в этом помогает xReels",
         p: [
-          "xReels собирает ролики из видео в твоей галерее, пишет хуки под нишу и собирает готовые Reels в библиотеку. Автопилот ставит их в календарь и публикует в Instagram, TikTok и Facebook. Первые три ролика собираются бесплатно, карта не нужна.",
+          "xReels собирает ролики из видео в твоей галерее, пишет хуки под нишу и собирает готовые Reels в библиотеку. Автопилот ставит их в календарь и публикует в Instagram, TikTok и Facebook. В бесплатной версии можно собрать до 5 роликов с подложкой, карта не нужна.",
         ],
       },
     ],
@@ -4852,7 +4852,7 @@ const EN_GUIDES: Guide[] = [
       name: "How to build reels in xReels",
       description: "Five steps from sign-up to ready reels and autoposting.",
       steps: [
-        { name: "Sign up", text: "Create an account at xreels.one. No card needed, your first three reels are free." },
+        { name: "Sign up", text: "Create an account at xreels.one. No card needed, the free version lets you build up to 5 reels from your own clips." },
         { name: "Describe your niche", text: "Tell the chat in one sentence what you do, or fill in the quick knowledge base about you. You can dictate by voice." },
         {
           name: "Upload videos from your camera roll",
@@ -4873,7 +4873,7 @@ const EN_GUIDES: Guide[] = [
       },
       {
         q: "Is it free to try?",
-        a: "Your first three reels in xReels are free and need no card. After that it is a subscription you can cancel anytime.",
+        a: "The free version of xReels lets you build up to 5 reels from your own clips, with no card needed. After that it is a subscription you can cancel anytime.",
       },
     ],
     related: ["how-to-increase-instagram-reach", "faceless-videos-for-social-media", "how-to-get-tiktok-followers"],
@@ -5006,7 +5006,7 @@ const EN_GUIDES: Guide[] = [
         h: "How xReels helps",
         p: [
           "xReels builds reels from videos already in your camera roll: it writes hooks for your niche, puts them on your clips and stores the finished reels in a library. Autopilot then posts them on a schedule to Instagram, TikTok and Facebook.",
-          "Your first three reels are free, no card needed.",
+          "The free version lets you build up to 5 reels from your own clips, no card needed.",
         ],
       },
     ],
@@ -7089,7 +7089,7 @@ export const PRODUCT_FAQ: Record<GuideLang, GuideFaq[]> = {
     },
     {
       q: "Сколько стоит xReels?",
-      a: "Первые три ролика бесплатно, карта не нужна. В подписку «Базовый» за 1 690 ₽ в месяц входят подложки, Яппинг и Консилиум 4 флагманских нейросетей в чате OKI. Состав всех подписок и стоимость генераций есть на странице «Цены». Своя подписка на ИИ не нужна - хуки пишутся на стороне сервиса.",
+      a: "В бесплатной версии можно собрать до 5 роликов с подложкой, карта не нужна. В подписку «Базовый» за 1 690 ₽ в месяц входят подложки, Яппинг и Консилиум 4 флагманских нейросетей в чате OKI. Состав всех подписок и стоимость генераций есть на странице «Цены». Своя подписка на ИИ не нужна - хуки пишутся на стороне сервиса.",
     },
     {
       q: "Чем xReels отличается от видеоредактора?",
@@ -7135,7 +7135,7 @@ export const PRODUCT_FAQ: Record<GuideLang, GuideFaq[]> = {
     },
     {
       q: "How much does xReels cost?",
-      a: "Your first three reels are free, no card needed. Basic at 1 690 ₽ per month includes backing videos, Yapping and Consilium of 4 flagship neural networks in the OKI chat. All subscriptions and generation costs are on the Pricing page. You don't need your own AI subscription.",
+      a: "The free version lets you build up to 5 reels from your own clips, no card needed. Basic at 1 690 ₽ per month includes backing videos, Yapping and Consilium of 4 flagship neural networks in the OKI chat. All subscriptions and generation costs are on the Pricing page. You don't need your own AI subscription.",
     },
     {
       q: "Do I need to install anything?",

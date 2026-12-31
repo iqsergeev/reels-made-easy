@@ -467,7 +467,7 @@ export const en: CabinetDict = {
     unavailable: "The knowledge base about you will be available soon. Try a bit later.",
     banner: {
       title: "Fill in your knowledge base about you",
-      text: "The quick knowledge base about you is free: tell me in the chat what you do - I'll pick your direction and hooks, and you'll build your first three reels.",
+      text: "The quick knowledge base about you is free: tell me in the chat what you do - I'll pick your direction and hooks, and you'll build up to 5 reels for free.",
       textAutopilot:
         "Publishing autopilot keeps working as before; new builds open after the quick knowledge base about you.",
       cta: "Fill in the knowledge base about you",
@@ -475,7 +475,7 @@ export const en: CabinetDict = {
     },
     gate: {
       title: "Quick knowledge base about you first",
-      text: "I build reels, hooks and scripts for you. Tell me in the chat what you do - I'll pick your direction and hooks, and you can build your first three reels.",
+      text: "I build reels, hooks and scripts for you. Tell me in the chat what you do - I'll pick your direction and hooks, and you can build up to 5 reels for free.",
       cta: "Fill in the knowledge base about you",
     },
     paywall: {

@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.729",
+    date: "2026-12-31",
+    bullets: {
+      ru: ["В статьях и ответах на вопросы уточнили, что в бесплатной версии можно собрать до 5 роликов с подложкой"],
+      en: ["Guides and FAQ now clarify that the free version lets you build up to 5 reels from your own clips"],
+    },
+  },
+  {
     version: "1.728",
     date: "2026-12-31",
     bullets: {

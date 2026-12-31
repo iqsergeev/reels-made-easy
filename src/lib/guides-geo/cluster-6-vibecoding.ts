@@ -284,7 +284,7 @@ export const CLUSTER_6_VIBECODING: Guide[] = [
       "сценарии автоматизации xreels",
       "api и mcp для автопостинга",
       "интеграция xreels с ии",
-      "автоматизация контент-завода mcp",
+      "автоматизация конвейера роликов mcp",
     ],
     sections: [
       {
@@ -456,7 +456,7 @@ export const CLUSTER_6_VIBECODING: Guide[] = [
       "управление xreels из терминала",
       "cli маркетинг reels",
       "mcp инструменты xreels",
-      "программный контент-завод",
+      "программный конвейер роликов",
     ],
     sections: [
       {
