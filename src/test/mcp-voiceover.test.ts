@@ -280,3 +280,49 @@ describe("озвучка по сохранённому voice ID через MCP",
     expect(st.debits.length).toBe(1);
   });
 });
+
+describe("каталог голосов и синтез через серверный модуль озвучки", () => {
+  it("list_voices отдаёт стабильный каталог с voiceId, полом и описанием", async () => {
+    fakeDeps({ userKey: async () => null, siteKey: () => "configured" });
+    const r = await run("list_voices");
+    const data = JSON.parse(r.text) as {
+      voices: {
+        voiceId: string;
+        name: string;
+        gender: string | null;
+        description?: string | null;
+      }[];
+    };
+    expect(data.voices.length).toBeGreaterThanOrEqual(20);
+    const adam = data.voices.find((v) => v.voiceId === OKI_VOICE_ID_ADAM);
+    expect(adam?.name).toBe("Энергичный");
+    expect(adam?.gender).toBe("male");
+    expect(adam?.description).toBeTruthy();
+    expect(r.text).not.toMatch(/eleven|kie\.ai|ruaccent/i);
+  });
+
+  it("принимает название голоса вместо voiceId и возвращает стабильный voiceId", async () => {
+    const state = fakeDeps();
+    const r = await run("estimate_voiceover", { text: TEXT, voiceId: "Liam" });
+    expect(r.isError).toBe(false);
+    const data = JSON.parse(r.text) as {
+      voiceId: string;
+      estimatedCredits: number;
+      balance: number;
+    };
+    expect(data.voiceId).toBe("TX3LPaxmHKxFdv7VOQHJ");
+    expect(data.estimatedCredits).toBeGreaterThan(0);
+    expect(data.balance).toBe(100);
+    expect(state.debits).toHaveLength(0);
+  });
+
+  it("отличает MP3 от HTML-страницы", async () => {
+    const { looksLikeMp3 } = await import("@/lib/kie-voiceover.server");
+    const id3 = new Uint8Array([0x49, 0x44, 0x33, 0x04, 0, 0, 0, 0]);
+    const frame = new Uint8Array([0xff, 0xfb, 0x90, 0x00]);
+    const html = new TextEncoder().encode("<!DOCTYPE html><html>");
+    expect(looksLikeMp3(id3)).toBe(true);
+    expect(looksLikeMp3(frame)).toBe(true);
+    expect(looksLikeMp3(html)).toBe(false);
+  });
+});
