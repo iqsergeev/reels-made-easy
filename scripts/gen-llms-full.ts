@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs";
-import { GUIDES, PRODUCT_FAQ, faqPath, guidePath } from "./src/lib/guides-content";
-import { guideUpdated } from "./src/lib/guide-dates";
+import { GUIDES, PRODUCT_FAQ, faqPath, guidePath } from "../src/lib/guides-content";
+import { guideUpdated } from "../src/lib/guide-dates";
 
 const O = "https://xreels.one";
 const llms = (await import("node:fs")).readFileSync("public/llms.txt", "utf8");
