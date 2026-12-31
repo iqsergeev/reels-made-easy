@@ -14,6 +14,7 @@ import { mcpModelName } from "./mcp-media";
 import {
   MCP_INLINE_MAX_BYTES,
   MCP_UPLOAD_MAX_BYTES,
+  MCP_LINK_UPLOAD_MAX_BYTES,
   planReferences,
   refBudget,
   refTag,
@@ -141,8 +142,63 @@ export async function createUploadLink(userId: string, fileName: string) {
     uploadUrl: publicStorageUrl(data.signedUrl),
     method: "PUT",
     headers: { "Content-Type": t.mime },
-    maxBytes: MCP_UPLOAD_MAX_BYTES,
+    maxBytes: MCP_LINK_UPLOAD_MAX_BYTES,
+    limits: { maxMb: 300, inlineMaxMb: 8, format: "MP4 с видео H.264 для import_reel" },
+    hint: "Отправь файл на uploadUrl методом PUT с указанным Content-Type, затем вызови upload_media с checkId = id, чтобы проверить загрузку и увидеть данные файла.",
   };
+}
+
+/** Проверка загруженного файла (upload_media с checkId): размер, лимит и данные видео через ffprobe. */
+export async function checkUpload(userId: string, id: string) {
+  const { readyLimit, readyLimitMb } = await import("./ready-upload");
+  const files = await import("./ready-video-file.server");
+  const src = await findSource(userId, id);
+  const limits = { maxMb: readyLimitMb, maxBytes: readyLimit };
+  if (!src)
+    return {
+      ok: false as const,
+      error:
+        "Файл ещё не загружен или не найден. Отправь файл на uploadUrl методом PUT и попробуй ещё раз.",
+    };
+  const db = await admin();
+  const dir = await files.tempDir("xr-mcp-check-");
+  try {
+    const { join } = await import("node:path");
+    const local = join(dir, "in.bin");
+    const size = await files.objectSize(db, src.bucket, src.path);
+    if (size !== null && size > readyLimit) {
+      await db.storage.from(src.bucket).remove([src.path]);
+      return {
+        ok: false as const,
+        error: `Файл больше ${readyLimitMb} МБ и не сохранён. Лимит - ${readyLimitMb} МБ.`,
+      };
+    }
+    const got = await files.downloadToFile(db, src.bucket, src.path, local, readyLimit);
+    if (got === null) return { ok: false as const, error: "Не получилось прочитать файл." };
+    const probe =
+      src.type === "video" || src.type === "audio" ? await files.probeVideoFile(local) : null;
+    if (src.type === "video" && (!probe || !probe.isMp4)) {
+      return {
+        ok: false as const,
+        error: "Формат не подходит. Для import_reel нужен MP4 с видео H.264.",
+      };
+    }
+    const video = probe ? (({ isMp4: _m, ...rest }) => rest)(probe) : null;
+    return {
+      ok: true as const,
+      id,
+      type: src.type,
+      status: "uploaded",
+      sizeBytes: got,
+      limits,
+      ...(video ? { video } : {}),
+      ...(src.type === "video" && probe?.videoCodec !== "h264"
+        ? { warning: "Видео не в H.264: import_reel принимает только MP4 с видео H.264." }
+        : {}),
+    };
+  } finally {
+    await files.dropDir(dir);
+  }
 }
 
 type Source = Omit<ResolvedRef, "role">;

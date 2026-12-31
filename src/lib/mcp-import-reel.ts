@@ -10,7 +10,7 @@ import {
   resolveScheduleMoment,
   type McpAccountOption,
 } from "./mcp-carousel";
-import { readyLimit, validPlanDate } from "./ready-upload";
+import { readyLimit, readyLimitMb, validPlanDate, type ReadyVideoInfo } from "./ready-upload";
 
 export const mcpImportReelArgs = z
   .object({
@@ -48,13 +48,22 @@ export type ImportReelDeps = {
   hasSubscription: (userId: string) => Promise<boolean>;
   loadAccounts: (userId: string) => Promise<{ hasKey: boolean; accounts: McpAccountOption[] }>;
   loadMedia: (userId: string, id: string) => Promise<{ bytes: Uint8Array } | { error: string }>;
+  /** Потоковая загрузка на диск (XR-MEDIA-016): большой файл не держится в памяти сервера. */
+  loadMediaFile?: (
+    userId: string,
+    id: string,
+    dir: string,
+  ) => Promise<{ file: string; size: number } | { error: string }>;
+  probeFile?: (file: string) => Promise<(ReadyVideoInfo & { isMp4: boolean }) | null>;
   isMp4: (bytes: Uint8Array) => Promise<boolean>;
   loadState: (userId: string, id: string) => Promise<ImportedState | null>;
   slotTaken: (userId: string, iso: string, accountId: string, exceptId: string) => Promise<boolean>;
   create: (p: {
     userId: string;
     id: string;
-    bytes: Uint8Array;
+    bytes?: Uint8Array;
+    /** Файл на диске вместо bytes (потоковая загрузка большого MP4). */
+    file?: string;
     at: string;
     caption: string;
     reelsMode: "trial" | "feed";
@@ -80,7 +89,10 @@ export type ImportReelDeps = {
 
 /** Детерминированный id: пользователь + аккаунт + содержимое файла. */
 export function importReelId(userId: string, accountId: string, bytes: Uint8Array): string {
-  const file = createHash("sha256").update(bytes).digest("hex");
+  return importReelIdFromHash(userId, accountId, createHash("sha256").update(bytes).digest("hex"));
+}
+
+export function importReelIdFromHash(userId: string, accountId: string, file: string): string {
   const h = createHash("sha256")
     .update(userId + "|mcp-import|" + accountId + "|" + file)
     .digest("hex");
@@ -146,105 +158,155 @@ export async function importReelForMcp(
   if (!picked.ok) return { ok: false, text: picked.error };
   const account = picked.account;
 
-  const media = await deps.loadMedia(userId, args.mediaId);
-  if ("error" in media) return { ok: false, text: media.error };
-  if (media.bytes.byteLength > readyLimit) return { ok: false, text: "Файл больше 64 МБ." };
-  if (!(await deps.isMp4(media.bytes))) return { ok: false, text: "Нужен MP4 с видео H.264." };
-
-  const id = importReelId(userId, account.id, media.bytes);
-  if (inFlight.has(id))
-    return {
-      ok: false,
-      text: "Этот файл уже ставится в медиаплан. Дождись ответа и проверь get_calendar.",
-    };
-  const slotKey = userId + "|" + account.id + "|" + at;
-  if (slotInFlight.has(slotKey))
-    return { ok: false, text: "На это время уже ставится другой ролик. Проверь get_calendar." };
-  inFlight.add(id);
-  slotInFlight.add(slotKey);
+  const { mkdtemp, readFile, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const workDir = deps.loadMediaFile ? await mkdtemp(join(tmpdir(), "xr-import-")) : null;
   try {
-    const originalSound = args.originalSound !== false;
-    let state = await deps.loadState(userId, id);
-    const live = (s: ImportedState) =>
-      ["scheduled", "publishing", "published"].includes(s.publishStatus) || Boolean(s.taskId);
-    if (state && live(state) && !view(state, account, true).confirmed) {
-      return {
-        ok: false,
-        text:
-          "Этот файл уже отправлялся в публикацию на этом аккаунте, новая запись не создана. " +
-          JSON.stringify(view(state, account, true)),
-      };
-    }
-    if (state && live(state)) {
-      return {
-        ok: true,
-        payload: {
-          ...view(state, account, true),
-          hint: "Этот файл уже стоит в медиаплане на этом аккаунте. Новая запись не создана, время и режим не менялись.",
-        },
-      };
-    }
-    if (await deps.slotTaken(userId, at, account.id, id))
-      return {
-        ok: false,
-        text: `Это время уже занято другим роликом на @${account.username}. Выбери другое время.`,
-      };
-    if (state) {
+    return await runImport();
+  } finally {
+    if (workDir) await rm(workDir, { recursive: true, force: true }).catch(() => undefined);
+  }
+
+  async function runImport(): Promise<
+    { ok: true; payload: Record<string, unknown> } | { ok: false; text: string }
+  > {
+    let bytes: Uint8Array | undefined;
+    let localFile: string | undefined;
+    let size = 0;
+    let id: string;
+    let video: ReadyVideoInfo | null = null;
+    if (deps.loadMediaFile && workDir) {
+      const media = await deps.loadMediaFile(userId, args.mediaId, workDir);
+      if ("error" in media) return { ok: false, text: media.error };
+      if (media.size > readyLimit)
+        return {
+          ok: false,
+          text: `Файл больше ${readyLimitMb} МБ. Лимит готового видео - ${readyLimitMb} МБ.`,
+        };
+      localFile = media.file;
+      size = media.size;
+      const probe = deps.probeFile ? await deps.probeFile(media.file) : null;
       if (
-        !(await deps.requeue({
+        !probe ||
+        !probe.isMp4 ||
+        probe.videoCodec !== "h264" ||
+        !(probe.durationSec && probe.durationSec > 0)
+      )
+        return { ok: false, text: "Нужен MP4 с видео H.264." };
+      const { isMp4: _m, ...rest } = probe;
+      video = rest;
+      const { sha256File } = await import("./ready-video-file.server");
+      id = importReelIdFromHash(userId, account.id, await sha256File(media.file));
+    } else {
+      const media = await deps.loadMedia(userId, args.mediaId);
+      if ("error" in media) return { ok: false, text: media.error };
+      if (media.bytes.byteLength > readyLimit)
+        return { ok: false, text: `Файл больше ${readyLimitMb} МБ.` };
+      if (!(await deps.isMp4(media.bytes))) return { ok: false, text: "Нужен MP4 с видео H.264." };
+      bytes = media.bytes;
+      size = bytes.byteLength;
+      id = importReelId(userId, account.id, media.bytes);
+    }
+    void size;
+    if (inFlight.has(id))
+      return {
+        ok: false,
+        text: "Этот файл уже ставится в медиаплан. Дождись ответа и проверь get_calendar.",
+      };
+    const slotKey = userId + "|" + account.id + "|" + at;
+    if (slotInFlight.has(slotKey))
+      return { ok: false, text: "На это время уже ставится другой ролик. Проверь get_calendar." };
+    inFlight.add(id);
+    slotInFlight.add(slotKey);
+    try {
+      const originalSound = args.originalSound !== false;
+      let state = await deps.loadState(userId, id);
+      const live = (s: ImportedState) =>
+        ["scheduled", "publishing", "published"].includes(s.publishStatus) || Boolean(s.taskId);
+      if (state && live(state) && !view(state, account, true).confirmed) {
+        return {
+          ok: false,
+          text:
+            "Этот файл уже отправлялся в публикацию на этом аккаунте, новая запись не создана. " +
+            JSON.stringify(view(state, account, true)),
+        };
+      }
+      if (state && live(state)) {
+        return {
+          ok: true,
+          payload: {
+            ...view(state, account, true),
+            hint: "Этот файл уже стоит в медиаплане на этом аккаунте. Новая запись не создана, время и режим не менялись.",
+          },
+        };
+      }
+      if (await deps.slotTaken(userId, at, account.id, id))
+        return {
+          ok: false,
+          text: `Это время уже занято другим роликом на @${account.username}. Выбери другое время.`,
+        };
+      if (state) {
+        if (
+          !(await deps.requeue({
+            userId,
+            id,
+            at,
+            caption: args.caption,
+            reelsMode: args.reelsMode,
+            originalSound,
+            accountId: account.id,
+          }))
+        )
+          return { ok: false, text: "Не получилось обновить запись. Попробуй ещё раз." };
+      } else {
+        const made = await deps.create({
           userId,
           id,
+          ...(bytes ? { bytes } : {}),
+          ...(localFile ? { file: localFile } : {}),
           at,
           caption: args.caption,
           reelsMode: args.reelsMode,
           originalSound,
           accountId: account.id,
-        }))
-      )
-        return { ok: false, text: "Не получилось обновить запись. Попробуй ещё раз." };
-    } else {
-      const made = await deps.create({
-        userId,
-        id,
-        bytes: media.bytes,
-        at,
-        caption: args.caption,
-        reelsMode: args.reelsMode,
-        originalSound,
-        accountId: account.id,
-      });
-      if (made === "exists")
-        return { ok: false, text: "Этот файл уже ставится в медиаплан. Проверь get_calendar." };
-      if (made !== "ok")
-        return { ok: false, text: "Не получилось сохранить ролик. Попробуй ещё раз." };
-    }
-    state = await deps.loadState(userId, id);
-    if (!state) return { ok: false, text: "Не получилось прочитать сохранённый ролик." };
-    const sent = await deps
-      .publish(userId, state, account.id)
-      .catch(() => ({ ok: false, error: "generic" }));
-    const after = (await deps.loadState(userId, id)) ?? state;
-    const result = view(after, account, false);
-    if (!sent.ok || !result.confirmed) {
+        });
+        if (made === "exists")
+          return { ok: false, text: "Этот файл уже ставится в медиаплан. Проверь get_calendar." };
+        if (made !== "ok")
+          return { ok: false, text: "Не получилось сохранить ролик. Попробуй ещё раз." };
+      }
+      state = await deps.loadState(userId, id);
+      if (!state) return { ok: false, text: "Не получилось прочитать сохранённый ролик." };
+      const sent = await deps
+        .publish(userId, state, account.id)
+        .catch(() => ({ ok: false, error: "generic" }));
+      const after = (await deps.loadState(userId, id)) ?? state;
+      const result = view(after, account, false);
+      if (!sent.ok || !result.confirmed) {
+        return {
+          ok: false,
+          text:
+            "Ролик сохранён, но публикация не поставлена в очередь. " +
+            (sent.error && sent.error !== "generic" ? "Причина: " + sent.error + ". " : "") +
+            "Повторный вызов import_reel с этим файлом попробует снова без дубля. " +
+            JSON.stringify(result),
+        };
+      }
       return {
-        ok: false,
-        text:
-          "Ролик сохранён, но публикация не поставлена в очередь. " +
-          (sent.error && sent.error !== "generic" ? "Причина: " + sent.error + ". " : "") +
-          "Повторный вызов import_reel с этим файлом попробует снова без дубля. " +
-          JSON.stringify(result),
+        ok: true,
+        payload: {
+          ...result,
+          hint: "Ролик поставлен в отложенную публикацию. Статус проверяй через get_calendar.",
+          limits: { maxMb: readyLimitMb, format: "MP4, видео H.264" },
+          originalKept: true,
+          ...(video ? { video } : {}),
+        },
       };
+    } finally {
+      inFlight.delete(id);
+      slotInFlight.delete(slotKey);
     }
-    return {
-      ok: true,
-      payload: {
-        ...result,
-        hint: "Ролик поставлен в отложенную публикацию. Статус проверяй через get_calendar.",
-      },
-    };
-  } finally {
-    inFlight.delete(id);
-    slotInFlight.delete(slotKey);
   }
 }
 
@@ -306,6 +368,30 @@ export async function realImportReelDeps(): Promise<ImportReelDeps> {
       const bytes = await refs.downloadSource(src, readyLimit);
       return bytes ? { bytes } : { error: "Не получилось прочитать файл или он больше 64 МБ." };
     },
+    loadMediaFile: async (userId, mediaId, dir) => {
+      const src = await refs.findSource(userId, mediaId);
+      if (!src)
+        return {
+          error:
+            "Файл не найден. Загрузи MP4 через upload_media или возьми id видео из list_library.",
+        };
+      if (src.type !== "video") return { error: "Нужен видеофайл MP4." };
+      if (src.source === "reel")
+        return { error: "Это уже готовый ролик. Поставь его через schedule_reel." };
+      const files = await import("./ready-video-file.server");
+      const { join } = await import("node:path");
+      const known = await files.objectSize(db as never, src.bucket, src.path);
+      if (known !== null && known > readyLimit)
+        return {
+          error: `Файл больше ${readyLimitMb} МБ. Лимит готового видео - ${readyLimitMb} МБ.`,
+        };
+      const file = join(dir, "source.mp4");
+      const size = await files.downloadToFile(db as never, src.bucket, src.path, file, readyLimit);
+      return size === null
+        ? { error: `Не получилось прочитать файл или он больше ${readyLimitMb} МБ.` }
+        : { file, size };
+    },
+    probeFile: async (file) => (await import("./ready-video-file.server")).probeVideoFile(file),
     isMp4: async (bytes) => {
       const { sniffMedia } = await import("./mcp-references");
       if (sniffMedia(bytes)?.ext !== "mp4") return false;
@@ -377,13 +463,26 @@ export async function realImportReelDeps(): Promise<ImportReelDeps> {
       const batchId = crypto.randomUUID();
       const path = p.userId + "/ready/" + batchId + ".mp4";
       const storage = db.storage.from("reel-ready-videos");
-      const { stripVideoMetadataBlob } = await import("./video-metadata-strip.server");
-      const clean = await stripVideoMetadataBlob(
-        new Blob([p.bytes as BlobPart], { type: "video/mp4" }),
-        "ready-upload:" + batchId,
-      );
-      const up = await storage.upload(path, clean, { contentType: "video/mp4", upsert: false });
-      if (up.error) return "error";
+      if (p.file) {
+        // Большой файл: очистка метаданных и отправка в хранилище потоком, без перекодирования.
+        const files = await import("./ready-video-file.server");
+        const { dirname } = await import("node:path");
+        const clean = await files.cleanMetadataFile(
+          p.file,
+          dirname(p.file),
+          "ready-upload:" + batchId,
+        );
+        if (!(await files.uploadFile(db as never, "reel-ready-videos", path, clean)))
+          return "error";
+      } else {
+        const { stripVideoMetadataBlob } = await import("./video-metadata-strip.server");
+        const clean = await stripVideoMetadataBlob(
+          new Blob([(p.bytes ?? new Uint8Array()) as BlobPart], { type: "video/mp4" }),
+          "ready-upload:" + batchId,
+        );
+        const up = await storage.upload(path, clean, { contentType: "video/mp4", upsert: false });
+        if (up.error) return "error";
+      }
       const batch = await db.from("reel_batches").insert({
         id: batchId,
         user_id: p.userId,

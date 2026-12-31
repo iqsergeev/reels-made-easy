@@ -972,25 +972,36 @@ export const MCP_TOOLS: Tool[] = [
     name: "upload_media",
     title: "Загрузить файл",
     description:
-      "Загружает фото, видео или аудио для референсов generate_media и для import_reel. Небольшой файл до 8 МБ передай в fileBase64. Для большого файла (до 100 МБ) передай только fileName: в ответ придёт uploadUrl, отправь на него файл методом PUT с указанным Content-Type. Полученный id используй в references или mediaId.",
+      "Загружает фото, видео или аудио для референсов generate_media и для import_reel. Небольшой файл до 8 МБ передай в fileBase64. Для большого файла (готовый MP4 до 300 МБ) передай только fileName: в ответ придёт uploadUrl, отправь на него файл методом PUT с указанным Content-Type. Потом вызови upload_media с checkId = полученный id: вернётся проверка файла и его данные (размер, длительность, разрешение, fps, битрейт, кодеки) и лимит. Полученный id используй в references или mediaId.",
     inputSchema: {
       type: "object",
       properties: {
         fileName: { type: "string", description: "Имя файла с расширением, например passport.mp4" },
         fileBase64: { type: "string", description: "Содержимое файла в base64, до 8 МБ" },
+        checkId: {
+          type: "string",
+          description:
+            "id из upload_media после отправки файла по uploadUrl: проверить загрузку и получить данные файла",
+        },
       },
       additionalProperties: false,
     },
     args: z
-      .object({ fileName: z.string().trim().min(1).max(200).optional(), fileBase64: z.string().min(16).max(MCP_INLINE_MAX_CHARS).optional() })
+      .object({ fileName: z.string().trim().min(1).max(200).optional(), fileBase64: z.string().min(16).max(MCP_INLINE_MAX_CHARS).optional(), checkId: z.string().trim().min(1).max(120).optional() })
       .strict(),
     readOnly: false,
     area: "content",
-    run: async (scope, args: { fileName?: string; fileBase64?: string }) => {
+    run: async (scope, args: { fileName?: string; fileBase64?: string; checkId?: string }) => {
       const gen = await import("./content-generation.server");
       const block = await gen.checkGenerationAccess(scope.userId);
       if (block === "subscription") return fail(refusalText("Загрузка файлов доступна по подписке.", true));
       const refs = await import("./mcp-references.server");
+      if (args.checkId) {
+        const checked = await refs.checkUpload(scope.userId, args.checkId);
+        if (!checked.ok) return fail(checked.error);
+        const { ok: _ok2, ...rest2 } = checked;
+        return ok(rest2);
+      }
       if (args.fileBase64) {
         const bytes = refs.decodeBase64(args.fileBase64);
         if (!bytes) return fail("Не получилось прочитать fileBase64.");
@@ -1141,7 +1152,7 @@ export const MCP_TOOLS: Tool[] = [
     name: "import_reel",
     title: "Импортировать MP4 в медиаплан",
     description:
-      "Импортирует финальный MP4 (H.264, до 64 МБ) и ставит его в реальную отложенную публикацию на указанный Instagram-аккаунт в режиме trial или feed. mediaId - id из upload_media или видео из list_library. Повторный вызов с тем же файлом и аккаунтом не создаёт дубль. Занятое время на этом аккаунте отклоняется. confirmed: true значит, что задание публикации создано; в ответе taskId, status и postUrl.",
+      "Импортирует финальный MP4 (H.264, до 300 МБ; большой файл сначала загрузи через upload_media по ссылке uploadUrl). Оригинал сохраняется без сжатия и без уменьшения разрешения, в ответе данные видео (размер, длительность, разрешение, fps, битрейт, кодеки) и ставит его в реальную отложенную публикацию на указанный Instagram-аккаунт в режиме trial или feed. mediaId - id из upload_media или видео из list_library. Повторный вызов с тем же файлом и аккаунтом не создаёт дубль. Занятое время на этом аккаунте отклоняется. confirmed: true значит, что задание публикации создано; в ответе taskId, status и postUrl.",
     inputSchema: {
       type: "object",
       properties: {

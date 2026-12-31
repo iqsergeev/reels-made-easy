@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.725",
+    date: "2026-12-31",
+    bullets: {
+      ru: [
+        "Готовый ролик MP4 теперь можно загрузить до 300 МБ: в «Моём контенте», в медиаплане и через MCP",
+        "Большой файл загружается напрямую в хранилище, с прогрессом и докачкой, а оригинал сохраняется без сжатия и без уменьшения разрешения",
+        "До отправки видно размер файла и лимит, а через MCP можно проверить данные видео: длительность, разрешение, fps, битрейт и кодеки",
+      ],
+      en: [
+        "A finished MP4 video can now be uploaded up to 300 MB: in My content, in the media plan and through MCP",
+        "A large file uploads straight to storage, with progress and resume, and the original is kept without compression or downscaling",
+        "Before sending you see the file size and the limit, and through MCP you can check the video details: duration, resolution, fps, bitrate and codecs",
+      ],
+    },
+  },
+  {
     version: "1.724",
     date: "2026-12-31",
     bullets: {

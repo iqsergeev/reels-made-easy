@@ -20,6 +20,8 @@ export const MCP_REFS_MAX = 20;
 export const MCP_INLINE_MAX_BYTES = 8 * 1024 * 1024;
 export const MCP_INLINE_MAX_CHARS = Math.ceil((MCP_INLINE_MAX_BYTES * 4) / 3) + 200;
 export const MCP_UPLOAD_MAX_BYTES = 100 * 1024 * 1024;
+/** Загрузка по ссылке uploadUrl (upload_media): до 300 МБ, единый лимит готового видео (XR-MEDIA-016). */
+export const MCP_LINK_UPLOAD_MAX_BYTES = 300 * 1024 * 1024;
 
 export const mcpReferenceArg = z.union([
   z.string().trim().min(1).max(120),
