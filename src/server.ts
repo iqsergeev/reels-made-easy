@@ -95,6 +95,11 @@ export function seoRedirect(request: Request): Response | null {
     changed = true;
   }
   if (!changed) return null;
+  if (url.hostname === "xreels.one" || url.hostname === "www.xreels.one") {
+    url.protocol = "https:";
+    url.host = "xreels.one";
+    url.port = "";
+  }
   return new Response(null, {
     status: 301,
     headers: { location: url.toString(), "cache-control": "public, max-age=3600" },
