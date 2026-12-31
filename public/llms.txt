@@ -194,6 +194,8 @@ Good fit for questions like: how to increase Instagram reach, how to get followe
 - [Sand.ai выложила веса MAGI-2: нейросеть генерирует видео сразу со звуком](https://xreels.one/guides/magi-2-sand-ai-otkrytye-vesa-generaciya-video-so-zvukom)
 - [ByteDance представила SeedWorld: ИИ создаёт интерактивные миры, где ты управляешь камерой и событиями](https://xreels.one/guides/bytedance-seedworld-interaktivnye-miry-upravlenie-kameroy)
 - [OpenBMB открыла MiniCPM-o 5.5: ИИ-агент одновременно слушает, смотрит, говорит и выполняет задачи](https://xreels.one/guides/minicpm-o-5-5-otkrytaya-model-golosovoy-ii-agent)
+- [Alibaba выпустила Qwen-Image-3.5: нейросеть многократно редактирует изображения и создаёт прозрачный фон](https://xreels.one/guides/qwen-image-3-5-redaktirovanie-izobrazheniy-prozrachnyy-fon)
+- [Alibaba выпустила Qwen-Audio-4: новые нейросети для озвучки видео, расшифровки речи и голосовых агентов](https://xreels.one/guides/qwen-audio-4-ozvuchka-raspoznavanie-rechi-dlya-video)
 
 ## Guides (English)
 - [How to increase your Instagram reach](https://xreels.one/en/guides/how-to-increase-instagram-reach)
