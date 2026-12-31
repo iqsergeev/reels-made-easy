@@ -26,7 +26,8 @@ describe("XR-MEDIA-016: единый лимит готового видео", ()
     const ui = readFileSync(join(__dirname, "../components/cabinet/ReadyUpload.tsx"), "utf8");
     expect(ui).not.toContain("64 МБ");
     expect(ui).not.toMatch(/zernio|kie\.ai/i);
-    for (const line of src.split("\n").filter((l) => l.includes("300 МБ"))) expect(line).not.toMatch(/zernio|kie\.ai/i);
+    for (const line of src.split("\n").filter((l) => l.includes("300 МБ")))
+      expect(line).not.toMatch(/zernio|kie\.ai/i);
   });
 
   it("ffprobe возвращает размер, разрешение, fps, битрейт, длительность и кодеки", async () => {
@@ -73,4 +74,25 @@ describe("XR-MEDIA-016: единый лимит готового видео", ()
       rmSync(dir, { recursive: true, force: true });
     }
   }, 60_000);
+});
+
+describe("XR-MEDIA-016: upload_media по ссылке", () => {
+  it("отклоняет не-https и закрытые адреса до скачивания", async () => {
+    const { storeUploadFromUrl } = await import("../lib/mcp-references.server");
+    for (const url of [
+      "http://example.com/a.mp4",
+      "https://localhost/a.mp4",
+      "https://127.0.0.1/a.mp4",
+      "https://10.0.0.5/a.mp4",
+      "https://192.168.1.2/a.mp4",
+    ]) {
+      const r = await storeUploadFromUrl("u", url);
+      expect(r.ok).toBe(false);
+    }
+  });
+  it("описание upload_media объясняет fileUrl для файлов от 100 до 300 МБ", () => {
+    const src = readFileSync(join(__dirname, "../lib/mcp.server.ts"), "utf8");
+    expect(src).toContain("fileUrl");
+    expect(src).toContain("от 100 до 300 МБ");
+  });
 });

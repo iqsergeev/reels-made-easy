@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.726",
+    date: "2026-12-31",
+    bullets: {
+      ru: [
+        "Через MCP можно загрузить готовое видео до 300 МБ по публичной https-ссылке: upload_media с fileUrl",
+        "Файл по ссылке сохраняется без сжатия, а в ответе приходят его данные: размер, длительность, разрешение, fps, битрейт и кодеки",
+      ],
+      en: [
+        "Through MCP you can upload a finished video up to 300 MB from a public https link: upload_media with fileUrl",
+        "A file from a link is kept without compression, and the response includes its details: size, duration, resolution, fps, bitrate and codecs",
+      ],
+    },
+  },
+  {
     version: "1.725",
     date: "2026-12-31",
     bullets: {
