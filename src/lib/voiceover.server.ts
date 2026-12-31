@@ -199,11 +199,20 @@ export async function listSavedVoices(
       }
     }
   }
+  // Свои клонированные голоса пользователя - только его собственные.
+  const cloned = await (await import("./voice-clone.server")).listClonedVoices(userId);
+  for (const v of cloned) {
+    if (!seen.has(v.voiceId)) {
+      seen.add(v.voiceId);
+      const { createdAt: _c, ...rest } = v;
+      voices.push(rest);
+    }
+  }
   return { voices, savedVoicesAvailable: saved };
 }
 
 type Resolved =
-  | { ok: true; key: string; voice: SavedVoice }
+  | { ok: true; key: string; voice: SavedVoice; cloneRef?: string }
   | { ok: false; error: "voice_missing" | "voice_invalid" | "unavailable" };
 
 async function resolveVoice(
@@ -224,6 +233,13 @@ async function resolveVoice(
     if (!key && !opts.estimate) return { ok: false, error: "unavailable" };
     const b = builtinVoices().find((v) => v.voiceId === voiceId)!;
     return { ok: true, key, voice: b };
+  }
+  const { isClonedVoiceId } = await import("./voice-clone");
+  if (isClonedVoiceId(voiceId)) {
+    const own = await (await import("./voice-clone.server")).findClonedVoice(userId, voiceId);
+    if (!own) return { ok: false, error: "voice_invalid" };
+    const { createdAt: _c, referencePath, ...rest } = own;
+    return { ok: true, key: "", voice: rest, cloneRef: referencePath };
   }
   const userKey = await d.userKey(userId).catch(() => null);
   if (userKey) {
@@ -276,6 +292,7 @@ type Prepared =
       language: VoiceoverLanguage;
       voice: SavedVoice;
       key: string;
+      cloneRef?: string;
       estimatedSeconds: number;
       estimatedCredits: number;
       balance: number;
@@ -304,7 +321,16 @@ async function prepare(
   if (!voice.ok) return { ok: false, error: voice.error };
   const est = estimateVoiceover(text);
   const balance = await d.balance(userId);
-  return { ok: true, text, language, voice: voice.voice, key: voice.key, ...est, balance };
+  return {
+    ok: true,
+    text,
+    language,
+    voice: voice.voice,
+    key: voice.key,
+    ...(voice.cloneRef ? { cloneRef: voice.cloneRef } : {}),
+    ...est,
+    balance,
+  };
 }
 
 export type VoiceoverEstimateResult =
@@ -417,7 +443,11 @@ export async function generateVoiceover(
   const refund = () =>
     d.refund(userId, p.estimatedCredits, "voiceover_refund").catch(() => undefined);
   // Синтез сам ставит русские ударения в копию текста для озвучки.
-  const tts = await d.synthesize(p.key, p.voice.voiceId, p.text, p.language);
+  const tts = p.cloneRef
+    ? await (
+        await import("./voice-clone.server")
+      ).synthesizeClonedVoice(p.cloneRef, p.text, p.language)
+    : await d.synthesize(p.key, p.voice.voiceId, p.text, p.language);
   if (!tts.ok) {
     await refund();
     return { ok: false, error: "voice_failed", message: VOICEOVER_ERROR_TEXT.voice_failed };

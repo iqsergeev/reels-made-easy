@@ -32,7 +32,9 @@ export type SavedVoice = {
   gender: string | null;
   description?: string | null;
   previewUrl: string | null;
-  source: "builtin" | "saved";
+  source: "builtin" | "saved" | "cloned";
+  /** true - свой клонированный голос пользователя. */
+  own?: boolean;
 };
 
 export type CatalogVoice = {
@@ -225,7 +227,7 @@ export function neutralVoiceText(s: string | null | undefined): string | null {
   if (!s) return null;
   const out = s
     .replace(
-      /eleven\s*labs|elevenlabs|heygen|yandex|speechkit|ruaccent|grok|zernio|kie\.ai|\bkie\b/gi,
+      /eleven\s*labs|elevenlabs|heygen|yandex|speechkit|ruaccent|grok|zernio|kie\.ai|\bkie\b|minimax|fish\s*audio|seed[-\s]?audio|bytedance|gemini/gi,
       "",
     )
     .replace(/\s{2,}/g, " ")
