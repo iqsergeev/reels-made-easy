@@ -30,6 +30,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { useLang } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { TrackedAccount, TrendFeedItem, TrendNiche, TrendTemplate } from "@/lib/trends.server";
+import {
+  TRENDS_MIN_NICHE_ITEMS,
+  clientNicheToTrendNiche,
+  widerTrendPeriod,
+} from "@/lib/trends-client-niche";
 
 export type TrendsTab = "feed" | "accounts" | "repeat";
 export type TrendsPlatformFilter = "all" | "instagram" | "tiktok";
@@ -82,13 +87,7 @@ const NICHE_OPTIONS: TrendNiche[] = [
 
 /** Направление из профиля -> ниша ленты трендов. */
 export function profileNicheToTrendNiche(niche: string | null | undefined, subtype: string | null | undefined): string | null {
-  if (niche === "realty") return "real_estate";
-  if (niche === "mlm") return "mlm_network";
-  if (niche === "blog") {
-    if (subtype === "psychologist" || subtype === "tarot") return "psychology_relationships";
-    return "personal_lifestyle";
-  }
-  return null;
+  return clientNicheToTrendNiche({ niche, nicheSubtype: subtype });
 }
 
 const LANGUAGE_LABELS: Record<string, { ru: string; en: string }> = {
@@ -627,9 +626,25 @@ export function TrendsSection({
   const [moreOpen, setMoreOpen] = useState(false);
   const [details, setDetails] = useState<TrendFeedItem | null>(null);
   const [profileNiche, setProfileNiche] = useState<string | null>(null);
+  // Пока не узнали нишу клиента, ленту не грузим, чтобы не мигать «всеми нишами».
+  const [profileNicheLoaded, setProfileNicheLoaded] = useState(false);
+  const nicheTouched = useRef(false);
+  const periodTouched = useRef(false);
+  // Период, который расширили автоматически, потому что в нише клиента мало роликов за 7 дней.
+  const [autoPeriod, setAutoPeriod] = useState<{ niche: string; period: TrendsPeriod } | null>(null);
 
-  const setFilter = <K extends keyof FeedFilters>(scope: FeedScope, key: K, value: FeedFilters[K]) =>
+  const setFilter = <K extends keyof FeedFilters>(
+    scope: FeedScope,
+    key: K,
+    value: FeedFilters[K],
+  ) => {
+    if (scope === "global" && key === "niche") nicheTouched.current = true;
+    if (scope === "global" && key === "period") {
+      periodTouched.current = true;
+      setAutoPeriod(null);
+    }
     setFilters((prev) => ({ ...prev, [scope]: { ...prev[scope], [key]: value } }));
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -638,12 +653,42 @@ export function TrendsSection({
         const { data: u } = await supabase.auth.getUser();
         const uid = u.user?.id;
         if (!uid) return;
-        const { data } = await supabase.from("profiles").select("niche, niche_subtype").eq("user_id", uid).maybeSingle();
-        if (cancelled || !data) return;
-        const row = data as { niche?: string | null; niche_subtype?: string | null };
-        setProfileNiche(profileNicheToTrendNiche(row.niche, row.niche_subtype));
+        const { data } = await supabase
+          .from("profiles")
+          .select("niche, niche_subtype, brief_product, about, brief_audience, brief_notes")
+          .eq("user_id", uid)
+          .maybeSingle();
+        if (cancelled) return;
+        const row = (data ?? {}) as {
+          niche?: string | null;
+          niche_subtype?: string | null;
+          brief_product?: string | null;
+          about?: string | null;
+          brief_audience?: string | null;
+          brief_notes?: unknown;
+        };
+        const mapped = clientNicheToTrendNiche({
+          niche: row.niche,
+          nicheSubtype: row.niche_subtype,
+          product: row.brief_product,
+          about: row.about,
+          audience: row.brief_audience,
+          notes: Array.isArray(row.brief_notes)
+            ? row.brief_notes.filter((x): x is string => typeof x === "string")
+            : [],
+        });
+        setProfileNiche(mapped);
+        if (mapped && !nicheTouched.current) {
+          setFilters((prev) =>
+            prev.global.niche === "all"
+              ? { ...prev, global: { ...prev.global, niche: mapped } }
+              : prev,
+          );
+        }
       } catch {
         /* ниша профиля не обязательна для ленты */
+      } finally {
+        if (!cancelled) setProfileNicheLoaded(true);
       }
     })();
     return () => {
@@ -728,9 +773,39 @@ export function TrendsSection({
   }, [loadTemplates]);
 
   useEffect(() => {
-    if (tab !== "feed") return;
+    if (tab !== "feed" || !profileNicheLoaded) return;
     void loadFeed("global", filters.global);
-  }, [tab, filters.global, loadFeed]);
+  }, [tab, filters.global, loadFeed, profileNicheLoaded]);
+
+  // Ниша клиента открыта по умолчанию: если за выбранный период в ней меньше 6 роликов,
+  // расширяем период до 30, затем до 90 дней и показываем небольшую пометку.
+  useEffect(() => {
+    if (tab !== "feed" || !profileNicheLoaded || periodTouched.current) return;
+    const f = filters.global;
+    if (!profileNiche || f.niche !== profileNiche) return;
+    if (feedLoading.global || feedError.global) return;
+    if (
+      f.platform !== "all" ||
+      f.language !== "all" ||
+      f.audience !== "all" ||
+      f.duration !== "all" ||
+      f.minOutlier !== "all"
+    )
+      return;
+    if (feeds.global.length >= TRENDS_MIN_NICHE_ITEMS) return;
+    const wider = widerTrendPeriod(f.period);
+    if (!wider) return;
+    setAutoPeriod({ niche: profileNiche, period: wider });
+    setFilters((prev) => ({ ...prev, global: { ...prev.global, period: wider } }));
+  }, [
+    tab,
+    profileNicheLoaded,
+    profileNiche,
+    filters.global,
+    feeds.global,
+    feedLoading.global,
+    feedError.global,
+  ]);
 
   useEffect(() => {
     if (tab !== "accounts") return;
@@ -970,7 +1045,12 @@ export function TrendsSection({
     </div>
   );
 
-  const resetGlobal = () => setFilters((prev) => ({ ...prev, global: { ...DEFAULT_FILTERS } }));
+  const resetGlobal = () => {
+    nicheTouched.current = true;
+    periodTouched.current = true;
+    setAutoPeriod(null);
+    setFilters((prev) => ({ ...prev, global: { ...DEFAULT_FILTERS } }));
+  };
 
   const activeChips = () => {
     const f = filters.global;
@@ -1032,6 +1112,76 @@ export function TrendsSection({
               : "Выбери нишу, площадку и язык - покажем ролики, которые сейчас взлетают"}
           </p>
         </div>
+
+        {profileNicheLoaded && profileNiche && (
+          <div
+            className="flex min-w-0 flex-wrap items-center gap-2"
+            data-testid="trends-my-niche-switch"
+          >
+            <button
+              type="button"
+              data-testid="trends-my-niche-btn"
+              aria-pressed={f.niche === profileNiche}
+              onClick={() => setFilter("global", "niche", profileNiche)}
+              className={cn(
+                "inline-flex h-8 max-w-full min-w-0 items-center rounded-full border px-3 text-xs font-medium transition-colors",
+                f.niche === profileNiche
+                  ? "border-foreground bg-foreground text-background"
+                  : "border-border bg-background text-foreground hover:bg-muted",
+              )}
+            >
+              <span className="truncate">
+                {(en ? "My niche: " : "Моя ниша: ") + nicheName(profileNiche)}
+              </span>
+            </button>
+            <button
+              type="button"
+              data-testid="trends-all-niches-btn"
+              aria-pressed={f.niche === "all"}
+              onClick={() => setFilter("global", "niche", "all")}
+              className={cn(
+                "inline-flex h-8 items-center rounded-full border px-3 text-xs font-medium transition-colors",
+                f.niche === "all"
+                  ? "border-foreground bg-foreground text-background"
+                  : "border-border bg-background text-foreground hover:bg-muted",
+              )}
+            >
+              {en ? "All niches" : "Все ниши"}
+            </button>
+          </div>
+        )}
+        {profileNicheLoaded && !profileNiche && (
+          <p
+            className="text-xs leading-relaxed text-muted-foreground"
+            data-testid="trends-set-niche-prompt"
+          >
+            {en ? "Set your niche in " : "Укажи свою нишу в "}
+            <a
+              href="/cabinet?section=niche"
+              data-testid="trends-set-niche-link"
+              className="font-medium text-foreground underline underline-offset-2"
+            >
+              {en ? "settings" : "настройках"}
+            </a>
+            {en
+              ? " - the feed will open on it right away. For now, videos from all niches are shown."
+              : " - лента будет сразу открываться на ней. Пока показываем ролики из всех ниш."}
+          </p>
+        )}
+        {autoPeriod && f.niche === autoPeriod.niche && f.period === autoPeriod.period && (
+          <p
+            className="text-xs leading-relaxed text-muted-foreground"
+            data-testid="trends-auto-period-note"
+          >
+            {en
+              ? "Your niche has few videos in the last 7 days, so the period is widened to " +
+                (autoPeriod.period === "30d" ? "30" : "90") +
+                " days."
+              : "В твоей нише мало роликов за 7 дней, поэтому показываем за " +
+                (autoPeriod.period === "30d" ? "30" : "90") +
+                " дней."}
+          </p>
+        )}
 
         <div
           data-testid="trends-filters-global"
