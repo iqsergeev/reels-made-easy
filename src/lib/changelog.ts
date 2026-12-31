@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.720",
+    date: "2026-12-31",
+    bullets: {
+      ru: [
+        "Озвучка встроенным голосом xReels через MCP-подключение теперь работает и через подключённый модуль голосов",
+      ],
+      en: [
+        "Voiceover with a built-in xReels voice through the MCP connection now also works through your connected voice module",
+      ],
+    },
+  },
+  {
     version: "1.719",
     date: "2026-12-31",
     bullets: {

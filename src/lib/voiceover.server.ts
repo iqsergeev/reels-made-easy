@@ -201,7 +201,8 @@ async function resolveVoice(
   if (!isVoiceIdShape(voiceId)) return { ok: false, error: "voice_invalid" };
   if (isBuiltinVoiceId(voiceId)) {
     // Для расчёта стоимости ключ озвучки не нужен: достаточно, что голос есть в списке.
-    const key = d.siteKey() ?? "";
+    // Встроенный голос озвучивается ключом xReels, а если его нет - ключом модуля голосов пользователя.
+    const key = d.siteKey() ?? (await d.userKey(userId).catch(() => null)) ?? "";
     if (!key && !opts.estimate) return { ok: false, error: "unavailable" };
     const b = builtinVoices().find((v) => v.voiceId === voiceId)!;
     return { ok: true, key, voice: b };
