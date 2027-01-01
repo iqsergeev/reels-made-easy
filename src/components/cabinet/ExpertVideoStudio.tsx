@@ -254,7 +254,7 @@ export function ExpertVideoStudio({ onCreated, preview = false }: { onCreated?: 
             value={topic}
             onChange={(e) => setTopic(e.target.value.slice(0, EXPERT_TOPIC_MAX))}
             placeholder={c.topicPlaceholder}
-            className="h-11 min-w-0 flex-1 rounded-xl border border-input bg-background px-3 text-[16px] md:text-[14px]"
+            className="box-border block h-11 min-h-11 w-full min-w-0 max-w-full flex-none rounded-xl border border-input bg-background px-4 py-2 text-[16px] leading-6 text-foreground sm:flex-1"
             data-testid="expert-topic"
           />
           <button
@@ -274,7 +274,7 @@ export function ExpertVideoStudio({ onCreated, preview = false }: { onCreated?: 
           onChange={(e) => setScript(e.target.value.slice(0, EXPERT_SCRIPT_MAX))}
           rows={6}
           placeholder={c.scriptPlaceholder}
-          className="mt-3 w-full min-w-0 resize-y rounded-xl border border-input bg-background p-3 text-[16px] leading-snug md:text-[14px]"
+          className="mt-3 box-border block min-h-32 w-full min-w-0 max-w-full shrink-0 resize-y rounded-xl border border-input bg-background px-4 py-3 text-[16px] leading-snug text-foreground"
           data-testid="expert-script"
         />
         <p className="mt-1 flex min-w-0 flex-wrap justify-between gap-2 text-[12px] text-muted-foreground" data-testid="expert-script-meta">
