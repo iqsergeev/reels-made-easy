@@ -1984,6 +1984,16 @@ export const en: CabinetDict = {
     progress: "Putting the reel together - this usually takes a couple of minutes.",
     ready: "The reel is ready",
     openContent: "Open in My content",
+    ownAvatars: "Or pick your own avatar",
+    ownAvatarsEmpty: "No avatars of your own yet. Create one in My content - My avatars.",
+    myAvatarNote: "We will use your photo from this avatar so the face stays recognizable.",
+    moduleAvatarNote: "The reel will be made with this avatar from your connected module.",
+    avatarModuleHint: "To pick your own ready avatar from a module, connect the avatar module in Modules.",
+    ownVoices: "Your own voice",
+    ownVoicesEmpty: "No voices of your own in the connected module yet.",
+    voiceModuleHint: "To speak with your own voice, connect your voice module in Modules or create your avatar with a voice recording.",
+    listenVoice: "Listen to the voice",
+    moduleAvatarCost: "No xReels credits are charged: the reel is paid in your connected module",
   },
 
   library: {
