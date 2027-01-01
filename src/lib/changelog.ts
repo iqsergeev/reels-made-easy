@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.733",
+    date: "2027-01-02",
+    bullets: {
+      ru: [
+        "В форме «Видео с аватаром» поле темы стало удобнее: теперь высота как у соседней кнопки, а текст не прижимается к рамке",
+      ],
+      en: [
+        "The topic field in the avatar video form is now as tall as the button next to it, with more space between the text and the border",
+      ],
+    },
+  },
+  {
     version: "1.732",
     date: "2027-01-02",
     bullets: {
