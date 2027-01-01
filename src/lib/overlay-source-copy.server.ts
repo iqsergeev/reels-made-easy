@@ -129,11 +129,7 @@ export async function generateSourceCopyFor(args: {
       hasFrames: src.frames.length > 0,
     });
     if (lib.enabled && lib.promptBlock) {
-      instructions =
-        baseInstructions +
-        "\n\n" +
-        lib.promptBlock +
-        "\nКаждый из 3 заголовков обязан использовать РАЗНЫЙ механизм из списка выше и опираться на конкретную деталь видимого кадра.";
+      instructions = baseInstructions + "\n\n" + lib.promptBlock;
       if (lib.usedHooksInBatch.length) {
         input = baseInput + "\nУже были в этой пачке (не повторяй): " + lib.usedHooksInBatch.slice(0, 20).join(" | ");
       }

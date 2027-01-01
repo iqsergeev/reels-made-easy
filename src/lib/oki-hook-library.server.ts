@@ -7,6 +7,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
+  detectGoalFromText,
   detectNicheFromText,
   formatMechanismsForPrompt,
   honestFallbackMessage,
@@ -277,18 +278,21 @@ export async function selectLibraryContextForOki(
     void enqueueBackgroundResearchJob(db, { nicheSlug, language: lang }).catch(() => undefined);
   }
 
+  const resolvedGoal =
+    args.goal ?? detectGoalFromText([args.request, args.briefText].filter(Boolean).join(" "));
+
   const primary = rankMechanismsForContext(nicheMechs, {
     hasFrames: args.hasFrames,
-    goal: args.goal,
+    goal: resolvedGoal,
     excludeIds: usedMechIds,
-    limit: 9,
+    limit: 6,
   });
-  const needMore = Math.max(0, 9 - primary.length);
+  const needMore = Math.max(0, 6 - primary.length);
   const extra =
     needMore > 0
       ? rankMechanismsForContext(generalMechs, {
           hasFrames: args.hasFrames,
-          goal: args.goal,
+          goal: resolvedGoal,
           excludeIds: usedMechIds,
           limit: needMore,
         })
@@ -305,7 +309,7 @@ export async function selectLibraryContextForOki(
     enabled: true,
     nicheSlug,
     mechanisms,
-    promptBlock: formatMechanismsForPrompt(mechanisms, lang),
+    promptBlock: formatMechanismsForPrompt(mechanisms, lang, resolvedGoal),
     scarceData,
     fallbackNote,
     usedHooksInBatch,

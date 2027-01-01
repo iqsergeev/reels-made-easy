@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  detectGoalFromText,
   detectNicheFromText,
   formatMechanismsForPrompt,
   hasFiveWordOverlap,
@@ -83,16 +84,25 @@ describe("oki-hook-library", () => {
     expect(jaccardWords("проверка тормозов перед зимой", "проверка тормозов перед зимой в сервисе")).toBeGreaterThan(0.6);
   });
 
-  it("ранжирует механизмы с учётом кадра, цели и разнообразия триггеров", () => {
+  it("определяет цель ролика и ранжирует механизмы с разнообразием триггеров (<=1 risk_warning)", () => {
+    expect(detectGoalFromText("Приёмка квартиры, цель - запись на сопровождение")).toBe("booking");
+    expect(detectGoalFromText("Стерильность инструментов, цель - доверие")).toBe("trust");
+    expect(detectGoalFromText("Продажа видовой квартиры, заявки от покупателей")).toBe("sale");
+
     const list = [
-      mkMech({ id: "a", trigger_code: "t1", structure_code: "s1", quality_score: 90, frame_requirements: { works_without_frame: false } }),
-      mkMech({ id: "b", trigger_code: "t1", structure_code: "s2", quality_score: 88, goals: ["booking"] }),
-      mkMech({ id: "c", trigger_code: "t2", structure_code: "s3", quality_score: 85, goals: ["booking"] }),
+      mkMech({ id: "a", trigger_code: "expert_care", structure_code: "s1", quality_score: 90, frame_requirements: { works_without_frame: false } }),
+      mkMech({ id: "b", trigger_code: "expert_care", structure_code: "s2", quality_score: 88, goals: ["booking"] }),
+      mkMech({ id: "c", trigger_code: "benefit", structure_code: "s3", quality_score: 85, goals: ["booking"] }),
+      mkMech({ id: "r1", trigger_code: "risk_warning", structure_code: "s4", quality_score: 95, goals: ["booking"] }),
+      mkMech({ id: "r2", trigger_code: "risk_warning", structure_code: "s5", quality_score: 94, goals: ["booking"] }),
     ];
-    const noFrame = rankMechanismsForContext(list, { hasFrames: false, goal: "booking", limit: 3 });
+    const noFrame = rankMechanismsForContext(list, { hasFrames: false, goal: "booking", limit: 4 });
     expect(noFrame.map((x) => x.id)).not.toContain("a");
-    expect(noFrame.map((x) => x.id)).toEqual(["b", "c"]);
-    expect(formatMechanismsForPrompt(noFrame, "ru")).toContain("[b]");
+    expect(noFrame.filter((x) => x.trigger_code === "risk_warning").length).toBeLessThanOrEqual(1);
+    const block = formatMechanismsForPrompt(noFrame, "ru", "booking");
+    expect(block).toContain("[b]");
+    expect(block).not.toContain("Короткий шаблон:");
+    expect(block).toContain("ЗАПРЕТ НА ВЫДУМАННЫЕ ФАКТЫ");
   });
 
   it("честные сообщения запасного варианта на русском, на «ты» и без длинного тире", () => {

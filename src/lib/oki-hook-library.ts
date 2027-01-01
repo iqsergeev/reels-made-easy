@@ -248,6 +248,18 @@ export function isHookUniqueInBatch(
   return true;
 }
 
+/** Определяет цель ролика по тексту запроса/брифа. */
+export function detectGoalFromText(text: string | null | undefined): HookGoal | null {
+  const s = (text ?? "").trim();
+  if (!s) return null;
+  if (/продаж|покупател|купи[тл]|акци[яюи]|скидк|оффер|тариф|средн\w*\s+чек|заказ\w*\s+(на|ед|услуг)/i.test(s)) return "sale";
+  if (/запис|консультац|сопровожден|заявк|диагностик|брон[ьи]|окошк|на\s+при[её]м/i.test(s)) return "booking";
+  if (/довер|эксперт|стерильн|честн|безопасн|репутац|качество|проверк/i.test(s)) return "trust";
+  if (/охват|вирус|вовлеч|комментар|репост|сохранен|подпис/i.test(s)) return "reach";
+  if (/знакомств|узнаваем|бренд|истори|интерес/i.test(s)) return "awareness";
+  return null;
+}
+
 const EVIDENCE_WEIGHT: Record<HookEvidenceLevel, number> = {
   multi_source: 15,
   single_source: 8,
@@ -255,7 +267,45 @@ const EVIDENCE_WEIGHT: Record<HookEvidenceLevel, number> = {
   insufficient: -20,
 };
 
-/** Ранжирует механизмы под контекст и возвращает 8-10 разнообразных. */
+const GOAL_TRIGGER_PREFS: Record<HookGoal, readonly string[]> = {
+  trust: ["expert_care", "empathy", "social_proof", "myth_busting", "contrast"],
+  booking: ["expert_care", "benefit", "empathy", "social_proof", "contrast"],
+  sale: ["benefit", "contrast", "social_proof", "curiosity", "expert_care"],
+  reach: ["contrast", "curiosity", "empathy", "myth_busting", "risk_warning"],
+  awareness: ["curiosity", "empathy", "myth_busting", "contrast", "expert_care"],
+};
+
+const TRIGGER_LABELS_RU: Record<string, string> = {
+  empathy: "Узнавание ситуации и эмпатия",
+  expert_care: "Экспертная забота и позиция мастера",
+  contrast: "Контраст и смена оптики",
+  curiosity: "Интрига и закулисье",
+  benefit: "Прямая выгода и результат",
+  myth_busting: "Разрушение мифа",
+  social_proof: "Доказательство делом",
+  risk_warning: "Спокойное предупреждение об ошибке",
+};
+
+const TRIGGER_LABELS_EN: Record<string, string> = {
+  empathy: "Situational empathy",
+  expert_care: "Expert care and trust",
+  contrast: "Contrast and reframing",
+  curiosity: "Curiosity and behind the scenes",
+  benefit: "Direct benefit and outcome",
+  myth_busting: "Myth busting",
+  social_proof: "Proof by action",
+  risk_warning: "Calm mistake warning",
+};
+
+const GOAL_LABELS_RU: Record<HookGoal, string> = {
+  trust: "доверие к эксперту и бизнесу",
+  booking: "запись, заявка или консультация",
+  sale: "продажа и выбор услуги/продукта",
+  reach: "охват, удержание и вовлечение",
+  awareness: "знакомство и интерес к теме",
+};
+
+/** Ранжирует механизмы под контекст и возвращает 5-6 углов из разных семейств триггеров. */
 export function rankMechanismsForContext(
   mechanisms: readonly HookMechanismRecord[],
   opts: {
@@ -265,9 +315,10 @@ export function rankMechanismsForContext(
     limit?: number;
   },
 ): HookMechanismRecord[] {
-  const limit = opts.limit ?? 9;
+  const limit = opts.limit ?? 6;
   const exclude = opts.excludeIds ?? new Set<string>();
   const now = Date.now();
+  const preferredTriggers = opts.goal ? GOAL_TRIGGER_PREFS[opts.goal] : null;
 
   const scored = mechanisms
     .filter((m) => m.status === "approved" && !exclude.has(m.id))
@@ -279,7 +330,14 @@ export function rankMechanismsForContext(
     })
     .map((m) => {
       let score = Number(m.quality_score || 70) + (EVIDENCE_WEIGHT[m.evidence_level] ?? 0);
-      if (opts.goal && Array.isArray(m.goals) && m.goals.includes(opts.goal)) score += 12;
+      if (opts.goal && Array.isArray(m.goals) && m.goals.includes(opts.goal)) score += 14;
+      if (preferredTriggers) {
+        const prefIdx = preferredTriggers.indexOf(m.trigger_code);
+        if (prefIdx >= 0) score += 12 - prefIdx * 2;
+        if (m.trigger_code === "risk_warning" && (opts.goal === "trust" || opts.goal === "booking" || opts.goal === "sale")) {
+          score -= 12;
+        }
+      }
       if (opts.hasFrames && m.frame_requirements?.needs_visual) score += 6;
       if (m.last_verified_at) {
         const ageDays = (now - Date.parse(m.last_verified_at)) / 86_400_000;
@@ -296,20 +354,26 @@ export function rankMechanismsForContext(
   const usedTriggers = new Map<string, number>();
   const usedStructures = new Map<string, number>();
 
+  // Первый проход: строго по 1 механизму на каждое семейство триггеров
   for (const { m } of scored) {
     if (picked.length >= limit) break;
     const tCount = usedTriggers.get(m.trigger_code) ?? 0;
     const sCount = usedStructures.get(m.structure_code) ?? 0;
-    if (tCount >= 2 || sCount >= 2) continue;
+    if (tCount >= 1 || sCount >= 2) continue;
     picked.push(m);
     usedTriggers.set(m.trigger_code, tCount + 1);
     usedStructures.set(m.structure_code, sCount + 1);
   }
+  // Второй проход: добираем при нехватке, но risk_warning никогда не больше 1
   if (picked.length < limit) {
     const pickedIds = new Set(picked.map((x) => x.id));
     for (const { m } of scored) {
       if (picked.length >= limit) break;
-      if (!pickedIds.has(m.id)) picked.push(m);
+      if (pickedIds.has(m.id)) continue;
+      if (m.trigger_code === "risk_warning" && (usedTriggers.get("risk_warning") ?? 0) >= 1) continue;
+      picked.push(m);
+      pickedIds.add(m.id);
+      usedTriggers.set(m.trigger_code, (usedTriggers.get(m.trigger_code) ?? 0) + 1);
     }
   }
   return picked;
@@ -338,27 +402,53 @@ export function honestFallbackMessage(
   return "Не получилось разобрать видео. Подготовил варианты по твоему описанию.";
 }
 
-/** Формирует компактный блок механизмов библиотеки для системного промпта OKI. */
+/** Формирует компактный блок абстрактных отраслевых углов для дополнения базового промпта OKI. */
 export function formatMechanismsForPrompt(
   mechanisms: readonly HookMechanismRecord[],
   lang: "ru" | "en" = "ru",
+  goal?: HookGoal | null,
 ): string {
   if (!mechanisms.length) return "";
-  const header =
-    lang === "en"
-      ? "Verified hook mechanisms from the library (adapt the mechanism to the actual frame and client goal; NEVER copy templates verbatim and NEVER invent facts):"
-      : "Проверенные механизмы хуков из библиотеки (адаптируй сам приём под реальный кадр и задачу клиента; НИКОГДА не копируй шаблоны дословно и НЕ выдумывай факты):";
+  if (lang === "en") {
+    const header = [
+      "Industry hook angles to enhance your ideas (keep your natural conversational tone; DO NOT copy templates verbatim):",
+      "- Pick a DIFFERENT trigger family for each of the 3 hooks (e.g., empathy, expert care, contrast/curiosity/benefit). Use at most 1 mistake-warning hook and avoid cheap fear-mongering.",
+      "- Anchor every hook to a real detail visible in the frame and to the video's stated goal.",
+      "- STRICT NO-INVENTED-FACTS RULE: use ONLY details actually shown in the frame or explicitly stated in the brief. Never invent prices, timelines, damages, diagnoses, past bad experiences, or unconfirmed claims.",
+    ].join("\n");
+    const lines = mechanisms.map((m, idx) => {
+      const label = TRIGGER_LABELS_EN[m.trigger_code] ?? m.trigger_code;
+      const contra = m.contraindications ? " | Avoid when: " + m.contraindications : "";
+      return (
+        String(idx + 1) +
+        ". [" + m.id + "] " + label + " - " + m.name +
+        " | Angle: " + m.trigger +
+        (m.short_template ? " | Approach: " + m.short_template : "") +
+        contra
+      );
+    });
+    return [header, ...lines].join("\n");
+  }
+
+  const goalLine = goal ? "- Главная цель ролика: " + GOAL_LABELS_RU[goal] + ". Каждый хук должен работать именно на эту цель." : "";
+  const header = [
+    "Отраслевые углы подачи из библиотеки (дополняют твой живой разговорный стиль OKI на «ты», НЕ заменяют его):",
+    goalLine,
+    "- Разнообразие триггеров: каждый из 3 вариантов ОБЯЗАН опираться на РАЗНЫЙ тип триггера из списка ниже (например: 1 - узнавание ситуации/эмпатия, 2 - экспертная забота или доказательство делом, 3 - контраст, интрига, выгода или разбор мифа). Не более 1 предупреждения об ошибке, без дешёвого запугивания.",
+    "- Естественный живой русский: пиши от первого лица или прямо на «ты», без сленга, канцелярита, длинных тире (только короткий дефис «-») и без смены лица внутри одной фразы.",
+    "- ЖЁСТКИЙ ЗАПРЕТ НА ВЫДУМАННЫЕ ФАКТЫ: используй ТОЛЬКО то, что реально видно на кадре или прямо написано в брифе. Никогда не додумывай цены, сроки, поломки, диагнозы, ремонт, прошлый плохой опыт клиента или детали, которых нет в исходнике.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
   const lines = mechanisms.map((m, idx) => {
-    const struct = Array.isArray(m.structure) ? m.structure.join(" - ") : "";
-    const contra = m.contraindications ? " | Не подходит: " + m.contraindications : "";
+    const label = TRIGGER_LABELS_RU[m.trigger_code] ?? m.trigger_code;
+    const contra = m.contraindications ? " | Не применять: " + m.contraindications : "";
     return (
       String(idx + 1) +
-      ". [" + m.id + "] " + m.name +
-      " | ЦА: " + m.target_audience +
-      " | Триггер: " + m.trigger +
-      " | Короткий шаблон: " + m.short_template +
-      " | Длинный: " + m.long_template +
-      (struct ? " | Структура: " + struct : "") +
+      ". [" + m.id + "] " + label + " (" + m.name + ")" +
+      " | Угол: " + m.trigger +
+      (m.short_template ? " | Как подать: " + m.short_template : "") +
       contra
     );
   });
