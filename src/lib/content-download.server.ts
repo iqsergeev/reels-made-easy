@@ -234,5 +234,49 @@ export async function handleContentDownload(request: Request, deps?: ContentDown
     }
   }
 
+  // XR-META-019: скачанный ролик клиент часто сам загружает в Instagram. Старые файлы воркера
+  // хранятся с compressorname и moov/udta, поэтому перед отдачей убираем служебные метаданные
+  // без перекодирования. Большие файлы и любые ошибки - отдаём как есть, потоком.
+  const upstreamLength = Number(contentLength ?? "");
+  if (
+    file.itemKind === "image" &&
+    /image\/(jpeg|png|webp)/i.test(contentType) &&
+    Number.isFinite(upstreamLength) &&
+    upstreamLength > 0 &&
+    upstreamLength <= DOWNLOAD_STRIP_MAX_BYTES
+  ) {
+    try {
+      const bytes = new Uint8Array(await upstream.arrayBuffer());
+      const { stripImageMetadataBytes } = await import("./image-metadata-strip");
+      const clean = stripImageMetadataBytes(bytes, "content-download:" + kind);
+      headers.set("Content-Length", String(clean.byteLength));
+      return new Response(clean as BodyInit, { status: 200, headers });
+    } catch {
+      return Response.json(
+        { error: "file_unavailable" },
+        { status: 502, headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
+  }
+  if (
+    file.itemKind !== "image" &&
+    /video\/mp4|video\/quicktime/i.test(contentType) &&
+    Number.isFinite(upstreamLength) &&
+    upstreamLength > 0 &&
+    upstreamLength <= DOWNLOAD_STRIP_MAX_BYTES
+  ) {
+    try {
+      const bytes = new Uint8Array(await upstream.arrayBuffer());
+      const { stripVideoMetadataBytes } = await import("./video-metadata-strip.server");
+      const clean = stripVideoMetadataBytes(bytes, "content-download:" + kind);
+      headers.set("Content-Length", String(clean.byteLength));
+      return new Response(clean as BodyInit, { status: 200, headers });
+    } catch {
+      return Response.json({ error: "file_unavailable" }, { status: 502, headers: { "Cache-Control": "private, no-store" } });
+    }
+  }
+
   return new Response(upstream.body, { status: 200, headers });
 }
+
+const DOWNLOAD_STRIP_MAX_BYTES = 120 * 1024 * 1024;

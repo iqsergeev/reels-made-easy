@@ -179,6 +179,49 @@ function clearCompressorNames(buf: Uint8Array): number {
   return changed;
 }
 
+/**
+ * XR-META-019: имя обработчика дорожки (mdia/hdlr) тоже бывает меткой инструмента.
+ * Генераторы пишут туда, например, "ISO Media file produced by Google Inc.", и очистка боксов
+ * его не трогала. Приводим имя к нейтральному стандартному для типа дорожки, сохраняя размер
+ * бокса (остаток заполняется нулями), поэтому смещения не меняются.
+ */
+const NEUTRAL_HANDLER_NAMES: Record<string, string> = {
+  vide: "VideoHandler",
+  soun: "SoundHandler",
+};
+
+function neutralizeHandlerNames(buf: Uint8Array): number {
+  let changed = 0;
+  const walk = (start: number, end: number) => {
+    const boxes = parseBoxes(buf, start, end);
+    if (!boxes) return;
+    for (const b of boxes) {
+      const body = b.start + b.headerSize;
+      if (b.type === "hdlr") {
+        // hdlr: 4 version/flags + 4 pre_defined + 4 handler_type + 12 reserved, затем имя.
+        const nameStart = body + 24;
+        if (nameStart > b.end) continue;
+        const handlerType = readType(buf, body + 8);
+        const neutral = NEUTRAL_HANDLER_NAMES[handlerType] ?? "";
+        const want = new Uint8Array(b.end - nameStart);
+        for (let i = 0; i < neutral.length && i < want.byteLength; i++) want[i] = neutral.charCodeAt(i);
+        let diff = false;
+        for (let i = 0; i < want.byteLength; i++) {
+          if (buf[nameStart + i] !== want[i]) diff = true;
+          buf[nameStart + i] = want[i]!;
+        }
+        if (diff) changed++;
+      } else if (b.type === "meta") {
+        walk(body + 4, b.end);
+      } else if (CONTAINERS.has(b.type)) {
+        walk(body, b.end);
+      }
+    }
+  };
+  walk(0, buf.byteLength);
+  return changed;
+}
+
 function writeHeader(size: number, type: string, headerSize: number): Uint8Array {
   const h = new Uint8Array(headerSize);
   const view = new DataView(h.buffer);
@@ -263,7 +306,8 @@ export function stripMp4Metadata(input: Uint8Array): StripResult {
     }
     const out = concat(parts);
     const compressor = clearCompressorNames(out);
-    if (!removed.length && !compressor) return { buf: input, changed: false, removedBoxes: [] };
+    const handlers = neutralizeHandlerNames(out);
+    if (!removed.length && !compressor && !handlers) return { buf: input, changed: false, removedBoxes: [] };
     if (removed.length) patchOffsets(out, removed);
     return { buf: out, changed: true, removedBoxes };
   } catch (e) {

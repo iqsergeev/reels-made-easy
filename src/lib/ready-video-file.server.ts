@@ -254,6 +254,9 @@ export async function cleanMetadataFile(
         "-1",
         "-map_chapters",
         "-1",
+        // XR-META-019: без bitexact ffmpeg сам записывает encoder=Lavf в moov/udta.
+        "-fflags",
+        "+bitexact",
         "-movflags",
         "+faststart",
         out,
