@@ -18,6 +18,7 @@ import { KeywordBotDone } from "./KeywordBotDone";
 import { KeywordBotItem, type KeywordBotAction } from "./KeywordBotItem";
 import { KeywordBotStats, type StatsTab } from "./KeywordBotStats";
 import { KeywordBotWizard, type WizardStep } from "./KeywordBotWizard";
+import { CommentAutorepliesSection } from "./CommentAutorepliesSection";
 
 type View =
   | { kind: "list" }
@@ -59,6 +60,7 @@ export function KeywordBotsScreen({
   const { lang } = useLang();
   const [data, setData] = useState<Loaded>({ state: "loading" });
   const [view, setView] = useState<View>({ kind: "list" });
+  const [sectionTab, setSectionTab] = useState<"keywords" | "autoreplies">("keywords");
   const [busy, setBusy] = useState<string | null>(null);
   const [summaryTargets, setSummaryTargets] = useState<KeywordBot[]>([]);
   const listSequence = useRef(0);
@@ -280,7 +282,47 @@ export function KeywordBotsScreen({
   return (
     <div className="min-w-0 max-w-[720px]" data-testid="keyword-bots-screen">
       {header(t.cardTitle, onBack)}
-      <p className="mt-2 break-words text-sm text-muted-foreground">{t.screenLead}</p>
+      <div
+        role="tablist"
+        aria-label={lang === "en" ? "Comment automation mode" : "Режим работы с комментариями"}
+        className="mt-4 inline-flex max-w-full flex-wrap gap-1.5 rounded-full border border-border bg-card p-1"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={sectionTab === "keywords"}
+          data-testid="tab-keyword-bots"
+          onClick={() => setSectionTab("keywords")}
+          className={
+            "min-h-9 rounded-full px-4 text-xs font-medium transition-colors " +
+            (sectionTab === "keywords"
+              ? "bg-foreground text-background"
+              : "text-muted-foreground hover:text-foreground")
+          }
+        >
+          {t.cardTitle}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={sectionTab === "autoreplies"}
+          data-testid="tab-comment-autoreplies"
+          onClick={() => setSectionTab("autoreplies")}
+          className={
+            "min-h-9 rounded-full px-4 text-xs font-medium transition-colors " +
+            (sectionTab === "autoreplies"
+              ? "bg-foreground text-background"
+              : "text-muted-foreground hover:text-foreground")
+          }
+        >
+          {lang === "en" ? "Comment auto-replies" : "Автоответы на комментарии"}
+        </button>
+      </div>
+      {sectionTab === "autoreplies" ? (
+        <CommentAutorepliesSection onConnectInstagram={onConnectInstagram} />
+      ) : (
+      <>
+      <p className="mt-3 break-words text-sm text-muted-foreground">{t.screenLead}</p>
       {data.state === "loading" && (
         <div className="mt-6 flex items-center gap-2 text-sm text-muted-foreground">
           <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -340,6 +382,8 @@ export function KeywordBotsScreen({
             </div>
           )}
         </>
+      )}
+      </>
       )}
     </div>
   );

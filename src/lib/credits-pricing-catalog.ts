@@ -240,6 +240,18 @@ export function buildPublicCreditsPricingCatalog(options?: {
       },
     },
     {
+      modelId: "oki-comment-autoreply",
+      name: "OKI - Автоответы на комментарии",
+      category: "assistant",
+      variant: "Instagram",
+      unit: "reply",
+      creditsPerUnit: 1,
+      note: {
+        ru: "1 кредит за отправленный ответ под роликом или постом - при сбое отправки кредит возвращается, при нулевом балансе автоответы встают на паузу",
+        en: "1 credit per sent comment reply - refunded automatically on send failure, paused automatically if balance runs out",
+      },
+    },
+    {
       modelId: "oki-consilium",
       name: "OKI - Консилиум",
       category: "assistant",

@@ -331,7 +331,12 @@ export type WebhookOutcome = { status: number; body: Record<string, unknown> };
 /** Обработчик вебхука: подпись, затем запись или снятие пометки отключения. */
 export async function handleAccountWebhook(
   request: Request,
-  deps: { db: DisconnectDb; secret: string | undefined; nowSec?: number },
+  deps: {
+    db: DisconnectDb;
+    secret: string | undefined;
+    nowSec?: number;
+    onRawEvent?: (json: unknown) => Promise<Record<string, unknown> | null>;
+  },
 ): Promise<WebhookOutcome> {
   const raw = await request.text();
   if (!deps.secret) return { status: 503, body: { ok: false, error: "not_configured" } };
@@ -345,7 +350,13 @@ export async function handleAccountWebhook(
     return { status: 400, body: { ok: false, error: "bad_json" } };
   }
   const ev = parseAccountEvent(json);
-  if (!ev || ev.kind === "other") return { status: 200, body: { ok: true, ignored: true } };
+  if (!ev || ev.kind === "other") {
+    if (deps.onRawEvent) {
+      const handled = await deps.onRawEvent(json);
+      if (handled) return { status: 200, body: { ok: true, ...handled } };
+    }
+    return { status: 200, body: { ok: true, ignored: true } };
+  }
   if (!ev.accountId) return { status: 200, body: { ok: true, ignored: true } };
   const owner = await findAccountOwner(deps.db, ev.accountId, ev.profileId);
   if (ev.kind === "connected") {
