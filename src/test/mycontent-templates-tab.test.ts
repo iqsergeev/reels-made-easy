@@ -4,14 +4,29 @@ import { describe, expect, it } from "vitest";
 describe("Мой контент: вкладка «Шаблоны»", () => {
   const tabs = readFileSync("src/components/cabinet/MyContentTabs.tsx", "utf8");
   const mc = readFileSync("src/components/cabinet/MyContent.tsx", "utf8");
-  it("рендерит витрину сообщества, бейдж модерации и ремикс в строку ввода без VideoStudio", () => {
+  it("показывает только шаблоны по нишам и сохраняет отдельные вкладки контента", () => {
     expect(tabs).toContain('data-testid="content-tab-templates"');
-    expect(tabs).toContain('data-testid="content-tab-templates-pending"');
-    expect(mc).toContain("<CommunityTemplatesSection");
-    expect(mc).toContain("onPendingChange={setTemplatesPending}");
+    const start = mc.indexOf('data-testid="my-content-templates"');
+    expect(start).toBeGreaterThan(-1);
+    const templates = mc.slice(start, mc.indexOf("</div>", start));
+    expect(templates).toContain("<OneClickVideoTemplatesSection");
+    for (const name of [
+      "TrendingVideoTemplatesSection",
+      "TrendingImageTemplatesSection",
+      "CommunityTemplatesSection",
+    ]) {
+      expect(mc).not.toContain("<" + name);
+    }
+    expect(mc).not.toContain("templatesPending");
     expect(mc).not.toContain("<VideoStudio");
-    expect(mc).toContain("onRemixCommunity=");
-    expect(mc).toContain("remix: { id: tpl.id, title: tpl.title }");
+    for (const section of [
+      "<MyAvatars",
+      "<OverlayLibrary",
+      "<LibraryGrid",
+      "<ContentGenerationPanel",
+    ]) {
+      expect(mc).toContain(section);
+    }
     for (const f of [tabs, mc]) {
       expect(f).not.toContain("—");
       expect(f).not.toMatch(/#2[Ee]2[Ee]2[Ee]/);
@@ -20,6 +35,7 @@ describe("Мой контент: вкладка «Шаблоны»", () => {
   });
   it("не перекрывает кнопки шаблонов панелью генерации", () => {
     expect(mc).toContain("hidden={showOverlays || ((showTemplates || showAvatars) && !templatesPanelOpen)}");
-    expect(mc.match(/openTemplatesPanel\(\{/g)?.length).toBe(3);
+    expect(mc).not.toContain("openTemplatesPanel");
+    expect(mc).toContain("setIncomingAvatar({ seq: Date.now() + Math.random(), avatar, target });");
   });
 });

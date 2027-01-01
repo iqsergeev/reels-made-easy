@@ -24,11 +24,8 @@ import { ToMediaplanButton, ToMediaplanDialog, toMediaplanCopy } from "./ToMedia
 import { CarouselPublishDialog } from "./CarouselPublishDialog";
 import { CommunityTemplatePublishModal } from "./CommunityTemplatePublishModal";
 import { canPublishGenerationAsTemplate, type MyPublishedTemplateStatus } from "@/lib/community-templates";
-import { listCommunityTemplates, listMyCommunityTemplates } from "@/lib/community-templates.functions";
-import { CommunityTemplatesSection } from "./CommunityTemplatesSection";
-import { TrendingVideoTemplatesSection } from "./TrendingVideoTemplatesSection";
+import { listMyCommunityTemplates } from "@/lib/community-templates.functions";
 import { OneClickVideoTemplatesSection } from "./OneClickVideoTemplatesSection";
-import { TrendingImageTemplatesSection } from "./TrendingImageTemplatesSection";
 import { carouselPublishStatusLabel, readCarouselPublishMeta } from "@/lib/carousel-publish";
 import { matchesLibraryFilter, sortLibrary, type LibraryFilter } from "@/lib/mediaplan";
 import { LibraryGrid, isReelReadyToPublish } from "./LibraryGrid";
@@ -134,9 +131,8 @@ export function MyContent({
   onOpenProduction,
   onDeleteReel,
   initialOverlays = false,
-  admin = false,
 }: {
-  /** Админ видит очередь модерации шаблонов сообщества. */
+  /** Оставлено для совместимости с вызывающей страницей. */
   admin?: boolean;
   items: CabinetCalendarItem[];
   nowMs: number;
@@ -180,20 +176,6 @@ export function MyContent({
     window.addEventListener(AVATAR_CREATION_CHANGED, onChange);
     return () => window.removeEventListener(AVATAR_CREATION_CHANGED, onChange);
   }, []);
-  const [templatesPending, setTemplatesPending] = useState(0);
-  useEffect(() => {
-    let alive = true;
-    if (typeof listCommunityTemplates === "function") {
-      listCommunityTemplates()
-        .then((res) => {
-          if (alive && res?.ok) setTemplatesPending(res.isAdmin ? res.pending.length : 0);
-        })
-        .catch(() => undefined);
-    }
-    return () => {
-      alive = false;
-    };
-  }, []);
   const [generated, setGenerated] = useState<GeneratedItem[]>(() => readGeneratedCache()?.filter((g) => !isCarouselBackground(g)) ?? []);
   const [generatedLoaded, setGeneratedLoaded] = useState(() => readGeneratedCache() !== null);
   const [savedAudioRefs, setSavedAudioRefs] = useState<AudioRefItem[]>([]);
@@ -209,10 +191,6 @@ export function MyContent({
   const [reelPlan, setReelPlan] = useState<ReadonlyMap<string, string>>(() => new Map());
   const [incomingRef, setIncomingRef] = useState<IncomingContentRef | null>(null);
   const [incomingPrompt, setIncomingPrompt] = useState<IncomingContentPrompt | null>(null);
-  const openTemplatesPanel = (next: IncomingContentPrompt) => {
-    setTemplatesPanelOpen(true);
-    setIncomingPrompt(next);
-  };
   const [deletedReelIds, setDeletedReelIds] = useState<ReadonlySet<string>>(() => new Set());
   const [deleteTarget, setDeleteTarget] = useState<{ kind: "gen"; item: GeneratedItem } | { kind: "reel"; item: CabinetCalendarItem } | null>(null);
   const [deletingItem, setDeletingItem] = useState(false);
@@ -934,7 +912,6 @@ export function MyContent({
     <div className="mt-6 flex min-h-[calc(100dvh-7rem)] w-full min-w-0 flex-col max-lg:mt-0" data-testid="my-content">
       <MyContentHeader
         active={showAvatars ? "avatars" : showTemplates ? "templates" : showOverlays ? "overlays" : filter}
-        templatesPending={templatesPending}
         activeFilter={filter}
         counts={counts}
         readyCount={counts.all}
@@ -980,70 +957,6 @@ export function MyContent({
           data-testid="my-content-templates"
         >
           <OneClickVideoTemplatesSection lang={t.locale.startsWith("en") ? "en" : "ru"} />
-          <TrendingVideoTemplatesSection
-            lang={t.locale.startsWith("en") ? "en" : "ru"}
-            onSelectTemplate={(tpl) => {
-              const langKey = t.locale.startsWith("en") ? "en" : "ru";
-              openTemplatesPanel({
-                seq: Date.now() + Math.random(),
-                item: {
-                  model: tpl.model ?? "seedance-2-fast",
-                  prompt: tpl.prompt[langKey],
-                  aspect: tpl.aspect,
-                  params: {
-                    ...(tpl.duration ? { duration: tpl.duration } : {}),
-                    ...(typeof tpl.sound === "boolean" ? { sound: tpl.sound } : {}),
-                  },
-                },
-                template: {
-                  id: tpl.id,
-                  title: tpl.title[langKey],
-                  inputSlots: tpl.inputSlots,
-                  inputHint: tpl.inputHint?.[langKey],
-                },
-              });
-            }}
-          />
-          <TrendingImageTemplatesSection
-            lang={t.locale.startsWith("en") ? "en" : "ru"}
-            onSelectTemplate={(tpl, styleSuffix) => {
-              const langKey = t.locale.startsWith("en") ? "en" : "ru";
-              const basePrompt = tpl.prompt[langKey];
-              const finalPrompt = styleSuffix ? `${basePrompt}, ${styleSuffix}` : basePrompt;
-              openTemplatesPanel({
-                seq: Date.now() + Math.random(),
-                item: {
-                  model: tpl.model ?? "nano-banana-2",
-                  prompt: finalPrompt,
-                  aspect: tpl.aspect,
-                  params: {},
-                },
-                template: {
-                  id: tpl.id,
-                  title: tpl.title[langKey],
-                  inputSlots: tpl.inputSlots,
-                  inputHint: tpl.inputHint?.[langKey],
-                },
-              });
-            }}
-          />
-          <CommunityTemplatesSection
-            lang={t.locale.startsWith("en") ? "en" : "ru"}
-            admin={admin}
-            onPendingChange={setTemplatesPending}
-            onRemixCommunity={(tpl) =>
-              openTemplatesPanel({
-                seq: Date.now() + Math.random(),
-                item: {
-                  model: tpl.model,
-                  prompt: tpl.prompt,
-                  aspect: tpl.aspectRatio,
-                  params: tpl.durationSec ? { duration: tpl.durationSec } : {},
-                },
-                remix: { id: tpl.id, title: tpl.title },
-              })
-            }
-          />
         </div>
       ) : showOverlays ? (
         <OverlayLibrary />

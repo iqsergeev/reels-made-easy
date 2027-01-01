@@ -346,3 +346,25 @@ describe("«Мой контент»: очевидная кнопка раскр�
     }
   });
 });
+
+describe("«Мой контент»: отрисовка вкладки шаблонов", () => {
+  it("оставляет витрину по нишам и возвращает пользователя к его контенту", async () => {
+    wrap();
+    await screen.findAllByTestId("content-card");
+    fireEvent.click(screen.getByTestId("content-tab-templates"));
+    const templates = await screen.findByTestId("my-content-templates");
+    await waitFor(() => expect(templates.textContent).toContain("Витрина видео-шаблонов по нишам"));
+    expect(screen.getByTestId("one-click-video-templates")).toBeTruthy();
+    expect(templates.children).toHaveLength(1);
+    const page = screen.getByTestId("my-content").textContent ?? "";
+    for (const title of ["Трендовые видеошаблоны", "Трендовые фотошаблоны", "Шаблоны сообщества"]) {
+      expect(page).not.toContain(title);
+    }
+    expect(templates.textContent).not.toMatch(
+      /Seedance|Nano Banana|Kling|Muse Video|GPT Image|HappyWan|HeyGen/,
+    );
+    fireEvent.click(screen.getByTestId("content-tab-all"));
+    expect(await screen.findAllByTestId("content-card")).toHaveLength(2);
+    expect(screen.queryByTestId("my-content-templates")).toBeNull();
+  });
+});
