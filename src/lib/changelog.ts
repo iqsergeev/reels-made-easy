@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.732",
+    date: "2027-01-02",
+    bullets: {
+      ru: [
+        "В «Возможностях xReels» на стартовом экране появились карточки «Видео с нейросетями», «Видео с аватаром» и «Картинка с нейросетями»",
+        "Каждая новая карточка запускает создание прямо в чате с OKI",
+      ],
+      en: [
+        "The xReels features on the start screen now include AI video, avatar video, and AI image cards",
+        "Each new card lets you start creating right in the OKI chat",
+      ],
+    },
+  },
+  {
     version: "1.731",
     date: "2027-01-02",
     bullets: {

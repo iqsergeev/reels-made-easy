@@ -1,5 +1,5 @@
 import { peekReturnOkiChat, rememberReturnOkiChat } from "@/lib/cabinet-back";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -177,7 +177,11 @@ import { resolveOkiSubscriptionTier, shouldShowTemplatesScrollHint } from "@/lib
 import { shouldShowCompactOkiHeader } from "@/lib/oki-compact-header";
 import { parseYappingTeleprompterReply } from "@/lib/teleprompter";
 import { ScenarioReaderButton } from "./ScenarioReaderButton";
-import { OkiScenarioCards } from "./OkiScenarioCards";
+import { OkiScenarioCards, type OkiExtraFeature } from "./OkiScenarioCards";
+
+const OkiAvatarVideoStudio = lazy(() =>
+  import("./ExpertVideoStudio").then((m) => ({ default: m.ExpertVideoStudio })),
+);
 import { OkiScenarioFlowCard } from "./OkiScenarioFlowCard";
 import { OkiYappingFlow } from "./OkiYappingFlow";
 import { OkiUnpackSaveCard } from "./OkiUnpackSaveCard";
@@ -569,6 +573,7 @@ export function AssistantChat({
   const [closedScenarioTurns, setClosedScenarioTurns] = useState<Record<string, boolean>>({});
   const [overlayFunnelTurns, setOverlayFunnelTurns] = useState<Record<string, boolean>>({});
   const [yappingFunnelTurns, setYappingFunnelTurns] = useState<Record<string, boolean>>({});
+  const [avatarVideoTurns, setAvatarVideoTurns] = useState<Record<string, boolean>>({});
   const startScenarioCard = (card: OkiScenarioCard) => {
     setFocusedReply(null);
     if (card.id === "backing-video") {
@@ -626,6 +631,33 @@ export function AssistantChat({
     setFocusedReply(null);
     setActiveScenario(null);
     send(buildOkiTemplatePrompt(pick, lang === "en" ? "en" : "ru"));
+  };
+  const startExtraFeature = (feature: OkiExtraFeature) => {
+    if (feature === "neural-image") {
+      handleCreateTemplateFromScratch("images");
+      return;
+    }
+    const id = "avatar-video-" + Date.now();
+    const title = lang === "en" ? "Avatar video" : "Видео с аватаром";
+    setFocusedReply(null);
+    setActiveScenario(null);
+    setOverlayFunnelTurns({});
+    setYappingFunnelTurns({});
+    setAvatarVideoTurns({ [id]: true });
+    setTurns([
+      {
+        id,
+        at: Date.now(),
+        user: title,
+        scenarioTitle: title,
+        answer: {
+          kind: "text",
+          text: lang === "en"
+            ? "Create a talking avatar video right here. Generation starts only when you launch it."
+            : "Сделаем видео с говорящим аватаром прямо здесь. Генерация начнётся только после твоего запуска.",
+        },
+      },
+    ]);
   };
   const handleCreateTemplateFromScratch = (kind: HubTemplateKind) => {
     const scenarioId = OKI_TEMPLATE_SCENARIO_ID[kind];
@@ -3036,7 +3068,12 @@ export function AssistantChat({
                 )}
               </div>
               <OkiScenarioCards
-                onSelect={startScenarioCard}
+                onSelect={(card) => {
+                  if (card.id === "neural-video") handleCreateTemplateFromScratch("neural");
+                  else startScenarioCard(card);
+                }}
+                onExtraSelect={startExtraFeature}
+                onExtraLockedSelect={(title, requiredTier) => openLockedSubscriptionInChat(title, requiredTier, title)}
                 onLockedSelect={(card, requiredTier) => openLockedSubscriptionInChat(card.title, requiredTier, card.title)}
                 tier={okiTier}
                 lang={lang === "en" ? "en" : "ru"}
@@ -3593,6 +3630,13 @@ export function AssistantChat({
                         lang={lang === "en" ? "en" : "ru"}
                         onOpenSubscription={() => openLockedSubscriptionInChat("Яппинг", "basic", "Яппинг")}
                       />
+                    ) : null}
+                    {avatarVideoTurns[turn.id] ? (
+                      <div className="w-full min-w-0" data-testid="oki-avatar-video">
+                        <Suspense fallback={<p className="text-xs text-muted-foreground">{lang === "en" ? "Loading..." : "Открываю видео с аватаром..."}</p>}>
+                          <OkiAvatarVideoStudio />
+                        </Suspense>
+                      </div>
                     ) : null}
                     {podlozhka[turn.id] ? (
                       <OkiPodlozhkaFlow

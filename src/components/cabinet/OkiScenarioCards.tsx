@@ -1,4 +1,4 @@
-import { ArrowRight, Lock, Mic } from "lucide-react";
+import { ArrowRight, Clapperboard, ImageIcon, Lock, Mic, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   filterScenarioCards,
@@ -6,6 +6,7 @@ import {
 } from "@/lib/oki-scenario-cards";
 import {
   getOkiScenarioLockedTier,
+  isTierLocked,
   okiLockedAriaHint,
   okiRequiredTierBadge,
   type OkiSubscriptionTier,
@@ -52,11 +53,34 @@ function OkiScenarioArt({ id }: { id: string }) {
       </span>
     );
   }
+  const Icon = id === "neural-video" ? Clapperboard : id === "avatar-video" ? UserRound : id === "neural-image" ? ImageIcon : null;
+  if (Icon) {
+    return (
+      <span
+        className="pointer-events-none absolute right-3 top-1/2 hidden h-[104px] w-[96px] -translate-y-1/2 sm:block lg:right-4"
+        data-testid="oki-scenario-card-art"
+        aria-hidden="true"
+      >
+        <span className="absolute left-0 top-2 h-[92px] w-[62px] -rotate-[10deg] rounded-[12px] bg-white/[0.08]" />
+        <span className="absolute right-0 top-1 flex h-[94px] w-[70px] rotate-[6deg] items-center justify-center rounded-[12px] bg-white text-zinc-950 shadow-[0_8px_20px_rgba(0,0,0,0.3)]">
+          <Icon className="size-8" strokeWidth={1.6} />
+        </span>
+      </span>
+    );
+  }
   return null;
 }
 
+export type OkiExtraFeature = "avatar-video" | "neural-image";
+
+type DisplayCard =
+  | { id: OkiScenarioCard["id"]; title: string; subtitle: string; scenario: OkiScenarioCard }
+  | { id: OkiExtraFeature; title: string; subtitle: string; scenario?: undefined };
+
 export function OkiScenarioCards({
   onSelect,
+  onExtraSelect,
+  onExtraLockedSelect,
   onLockedSelect,
   tier = "full",
   lang = "ru",
@@ -64,13 +88,24 @@ export function OkiScenarioCards({
   className,
 }: {
   onSelect: (card: OkiScenarioCard) => void;
+  onExtraSelect?: (feature: OkiExtraFeature) => void;
+  onExtraLockedSelect?: (title: string, requiredTier: "basic" | "full") => void;
   onLockedSelect?: (card: OkiScenarioCard, requiredTier: "basic" | "full") => void;
   tier?: OkiSubscriptionTier;
   lang?: "ru" | "en";
   disabled?: boolean;
   className?: string;
 }) {
-  const visibleCards = filterScenarioCards("all").filter((card) => OKI_START_SCREEN_CARD_IDS.includes(card.id));
+  const scenarios = filterScenarioCards("all");
+  const neural = scenarios.find((card) => card.id === "neural-video");
+  const visibleCards: DisplayCard[] = [...OKI_START_SCREEN_CARD_IDS, "neural-video"].flatMap((id) => {
+    const card = id === "neural-video" ? neural : scenarios.find((c) => c.id === id);
+    return card ? [{ id: card.id, title: card.title, subtitle: card.subtitle, scenario: card }] : [];
+  });
+  visibleCards.push(
+    { id: "avatar-video", title: "Видео с аватаром", subtitle: "Говорящий аватар: выбери фото, текст и голос" },
+    { id: "neural-image", title: "Картинка с нейросетями", subtitle: "Картинка по твоему описанию для поста или обложки" },
+  );
   return (
     <div
       className={cn("w-full min-w-0 space-y-2.5 text-left", className)}
@@ -85,7 +120,9 @@ export function OkiScenarioCards({
       </h2>
       <div className="grid grid-cols-2 gap-2.5 sm:gap-4" data-testid="oki-scenario-grid">
         {visibleCards.map((card) => {
-          const lockedTier = getOkiScenarioLockedTier(card.id, tier);
+          const lockedTier = card.scenario
+            ? getOkiScenarioLockedTier(card.scenario.id, tier)
+            : isTierLocked("full", tier) ? "full" : null;
           const locked = lockedTier !== null;
           const featured = !locked && tier === "free" && card.id === "backing-video";
           const light = card.id === "backing-video";
@@ -100,13 +137,22 @@ export function OkiScenarioCards({
               data-required-tier={lockedTier ?? undefined}
               aria-label={locked ? okiLockedAriaHint(card.title, lockedTier, lang) : undefined}
               onClick={() => {
-                if (locked) {
-                  onLockedSelect?.(card, lockedTier);
+                if (card.scenario) {
+                  if (locked) {
+                    onLockedSelect?.(card.scenario, lockedTier);
+                    return;
+                  }
+                  onSelect(card.scenario);
                   return;
                 }
-                onSelect(card);
+                if (locked) {
+                  onExtraLockedSelect?.(card.title, lockedTier);
+                  return;
+                }
+                onExtraSelect?.(card.id);
               }}
               className={cn(
+                visibleCards.length % 2 === 1 && card === visibleCards[visibleCards.length - 1] && "col-span-2",
                 "group relative flex min-h-[150px] min-w-0 cursor-pointer flex-col gap-1.5 overflow-hidden rounded-[20px] border px-3.5 py-3 text-left shadow-sm transition-[border-color,box-shadow,transform,background-color,opacity] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
                 light
                   ? cn("border-black/15 bg-white text-zinc-950 shadow-[0_6px_20px_rgba(0,0,0,0.08),0_1px_3px_rgba(0,0,0,0.06)] hover:-translate-y-0.5 hover:border-black/25 hover:bg-white dark:border-transparent dark:bg-zinc-100 dark:shadow-[0_16px_36px_rgba(0,0,0,0.5)] dark:hover:bg-white active:translate-y-0 active:scale-[0.99]", locked && "opacity-75")
