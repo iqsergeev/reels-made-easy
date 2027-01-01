@@ -22,6 +22,12 @@ import {
   storyboardFrameUnitCost,
 } from "./oki-storyboard";
 import { sanitizeDashes } from "./hook-text";
+import {
+  directorBreakdownInstruction,
+  directorVideoMotionLine,
+  planDirectorComposition,
+  type DirectorPlan,
+} from "./director-composition";
 
 export type StoryboardFrameDTO = {
   id: string;
@@ -397,6 +403,8 @@ export const createStoryboardAndGenerateFrames = createServerFn({ method: "POST"
 
     // 3. Делим сценарий на N сцен с помощью ИИ.
     let parsedBreakdown;
+    // Режиссёрский слой: только при включённом флаге, иначе план пустой и промпт прежний.
+    const directorPlan = await loadStoryboardDirectorPlan(context.userId, data.script, data.framesCount);
     try {
       const instructions = [
         `Ты режиссёр раскадровки. Разбей сценарий ровно на ${data.framesCount} последовательных кадров.`,
@@ -406,7 +414,7 @@ export const createStoryboardAndGenerateFrames = createServerFn({ method: "POST"
         "- characterDesc: короткое единое описание главного героя, одежды и атмосферы на английском, чтобы персонаж оставался одинаковым на всех кадрах.",
         "- title: короткое название истории на русском (до 6 слов).",
         "Ответ - строго JSON по схеме.",
-      ].join("\n");
+      ].join("\n") + directorBreakdownInstruction(directorPlan);
 
       const aiText = await callAiModelText({
         call: { surface: "responses", model: "openai/gpt-5.4-mini" },
@@ -570,6 +578,7 @@ export const createStoryboardAndGenerateFrames = createServerFn({ method: "POST"
                 _credits_refunded: false,
                 storyboard_id: sbRow.id,
                 storyboard_frame_idx: f.idx,
+                ...directorFrameParam(directorPlan, f.idx),
               },
               status: "processing",
               aspect: sbRow.aspect,
@@ -936,6 +945,13 @@ export const generateStoryboardVideo = createServerFn({ method: "POST" })
       return { ok: false as const, error: payload.error, maxFrames: payload.maxFrames };
     }
 
+    // Режиссёрский слой для видео: одно спокойное движение камеры, если пользователь не задал своё.
+    const directorVideoPlan = data.customPrompt?.trim()
+      ? null
+      : await loadStoryboardDirectorPlan(context.userId, sb.script, selectedReady.length);
+    const directorMotion = directorVideoPlan ? directorVideoMotionLine(directorVideoPlan) : "";
+    const videoPromptText = directorMotion ? payload.prompt + "\n" + directorMotion : payload.prompt;
+
     const videoParams: Record<string, string | number | boolean | string[]> = {
       duration: payload.duration,
       quality: payload.quality,
@@ -946,7 +962,7 @@ export const generateStoryboardVideo = createServerFn({ method: "POST" })
     const { applyRussianStress } = await import("./russian-stress");
     const built = buildKieTask({
       model: videoModel.id,
-      prompt: await applyRussianStress(payload.prompt, { format: "unicode" }),
+      prompt: await applyRussianStress(videoPromptText, { format: "unicode" }),
       aspect: payload.aspect,
       params: videoParams,
       refs: { imageRefs: payload.imageUrls },
@@ -961,7 +977,7 @@ export const generateStoryboardVideo = createServerFn({ method: "POST" })
       {
         userId: context.userId,
         model: videoModel,
-        prompt: payload.prompt,
+        prompt: videoPromptText,
         aspect: payload.aspect,
         params: videoParams,
         want: 1,
@@ -1028,3 +1044,21 @@ export const generateStoryboardVideo = createServerFn({ method: "POST" })
       creditsCharged: payload.cost,
     };
   });
+
+/** План режиссёрской композиции для раскадровки. Флаг выключен или сбой - план без применения. */
+async function loadStoryboardDirectorPlan(userId: string, script: string, framesCount: number): Promise<DirectorPlan> {
+  try {
+    const { isDirectorCompositionEnabled, loadDirectorNicheText } = await import("./director-composition.server");
+    const enabled = await isDirectorCompositionEnabled();
+    if (!enabled) return planDirectorComposition({ enabled: false, script, framesCount });
+    const nicheText = await loadDirectorNicheText(userId);
+    return planDirectorComposition({ enabled: true, script, nicheText, framesCount });
+  } catch {
+    return planDirectorComposition({ enabled: false, script, framesCount });
+  }
+}
+
+function directorFrameParam(plan: DirectorPlan, idx: number): Record<string, string> {
+  const choice = plan.applied ? plan.frames.find((f) => f.idx === idx) : undefined;
+  return choice ? { director_preset: choice.preset } : {};
+}
