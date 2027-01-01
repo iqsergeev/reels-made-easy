@@ -1,5 +1,6 @@
 import { createWriteStream } from "node:fs";
 import { mkdtemp, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { cleanMp4FileInPlace } from "./mp4-metadata-strip.mjs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
@@ -81,6 +82,8 @@ async function downloadToFile(url, filePath) {
 
 
 async function uploadFile(url, filePath, contentType) {
+  // XR-META-019: готовые ролики уходят из воркера напрямую в хранилище, поэтому чистим метаданные здесь.
+  if (contentType === "video/mp4") await cleanMp4FileInPlace(filePath, "worker-upload");
   const response = await fetch(url, {
     method: "PUT",
     headers: { "Content-Type": contentType },
@@ -255,6 +258,8 @@ async function uploadReel(batchId, sequence, file) {
     batch_id: batchId,
     sequence,
   });
+  // XR-META-019: ffmpeg оставляет compressorname "Lavc libx264" и пустой moov/udta даже с bitexact.
+  await cleanMp4FileInPlace(file, "worker-upload-reel");
   const uploadResponse = await fetch(uploadUrl, {
     method: "PUT",
     headers: { "Content-Type": "video/mp4" },

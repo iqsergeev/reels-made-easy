@@ -159,3 +159,28 @@ describe("stripMp4Metadata", () => {
     expect(res.buf).toBe(cut);
   });
 });
+
+describe("XR-META-019: имя обработчика дорожки", () => {
+  it("заменяет имя обработчика с названием инструмента на VideoHandler без смены размера", () => {
+    const { file } = syntheticMp4({ moovFirst: true });
+    const clean = stripMp4Metadata(file).buf;
+    const patched = new Uint8Array(clean);
+    const from = latin1("VideoHandler");
+    let at = -1;
+    for (let i = 0; i + from.length <= patched.length; i++) {
+      if (from.every((b, j) => patched[i + j] === b)) {
+        at = i;
+        break;
+      }
+    }
+    expect(at).toBeGreaterThan(0);
+    patched.set(latin1("GoogleVideoX"), at);
+    const res = stripMp4Metadata(patched);
+    expect(res.changed).toBe(true);
+    expect(text(res.buf).includes("GoogleVideoX")).toBe(false);
+    expect(text(res.buf).includes("VideoHandler")).toBe(true);
+    expect(res.buf.byteLength).toBe(patched.byteLength);
+    expect(findMetadataMarkers(res.buf)).toEqual([]);
+    expect(stripMp4Metadata(res.buf).changed).toBe(false);
+  });
+});

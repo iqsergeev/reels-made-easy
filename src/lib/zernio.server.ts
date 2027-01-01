@@ -208,6 +208,10 @@ export async function mirrorMediaToZernio(
     // Последняя точка перед публикацией: даже старые сохранённые ролики уходят без скрытых метаданных.
     const { stripVideoMetadataBytes } = await import("./video-metadata-strip.server");
     bytes = stripVideoMetadataBytes(new Uint8Array(bytes), "publish-mirror");
+  } else {
+    // XR-META-019: обложки и картинки каруселей, сохранённые раньше, тоже уходят без C2PA и комментариев.
+    const { stripImageMetadataBytes } = await import("./image-metadata-strip");
+    bytes = stripImageMetadataBytes(new Uint8Array(bytes), "publish-mirror-image");
   }
   const { filename, contentType } = inferMediaMeta(
     sourceUrl,

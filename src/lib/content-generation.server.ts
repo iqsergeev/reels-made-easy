@@ -270,6 +270,11 @@ export async function refreshGeneration(row: PendingRow, deps?: RefreshGeneratio
       const { stripVideoMetadataBytes } = await import("./video-metadata-strip.server");
       buf = new Uint8Array(stripVideoMetadataBytes(buf, "generated:" + row.id));
     }
+    if (!isVideo && (row.kind === "image" || row.kind === "carousel")) {
+      // XR-META-019: у сгенерированных картинок остаются C2PA / Content Credentials (trainedAlgorithmicMedia).
+      const { stripImageMetadataBytes } = await import("./image-metadata-strip");
+      buf = new Uint8Array(stripImageMetadataBytes(buf, "generated-image:" + row.id));
+    }
     const path = `${row.user_id}/${row.id}.${ext}`;
     const up = await db.storage.from(GENERATED_BUCKET).upload(path, buf, { contentType, upsert: true });
     if (up.error) throw new Error(`upload ${up.error.message}`);

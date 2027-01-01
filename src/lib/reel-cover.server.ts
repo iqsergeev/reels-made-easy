@@ -30,9 +30,12 @@ export async function saveCoverBytes(params: {
   const path = nextCoverPath(params.userId, params.outputId, params.ext);
   if (!path) return { ok: false, error: "save" };
 
+  // XR-META-019: обложка уходит в Instagram вместе с роликом, убираем служебные метаданные.
+  const { stripImageMetadataBytes } = await import("./image-metadata-strip");
+  const coverBytes = stripImageMetadataBytes(params.bytes, "cover:" + params.outputId);
   const up = await params.admin.storage
     .from(COVER_BUCKET)
-    .upload(path, params.bytes, { contentType: params.contentType, upsert: true, cacheControl: "31536000" });
+    .upload(path, coverBytes, { contentType: params.contentType, upsert: true, cacheControl: "31536000" });
   if (up.error) {
     console.error("cover upload failed", up.error);
     return { ok: false, error: "save" };
