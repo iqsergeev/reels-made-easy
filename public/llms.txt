@@ -205,6 +205,8 @@ Good fit for questions like: how to increase Instagram reach, how to get followe
 - [OpenBMB открыла MiniCPM-o 5.5: ИИ-агент одновременно слушает, смотрит, говорит и выполняет задачи](https://xreels.one/guides/minicpm-o-5-5-otkrytaya-model-golosovoy-ii-agent)
 - [Alibaba выпустила Qwen-Image-3.5: нейросеть многократно редактирует изображения и создаёт прозрачный фон](https://xreels.one/guides/qwen-image-3-5-redaktirovanie-izobrazheniy-prozrachnyy-fon)
 - [Alibaba выпустила Qwen-Audio-4: новые нейросети для озвучки видео, расшифровки речи и голосовых агентов](https://xreels.one/guides/qwen-audio-4-ozvuchka-raspoznavanie-rechi-dlya-video)
+- [Grok 5 вышел в бета-версии: новая нейросеть для вайб-кодинга, ИИ-агентов и 3D-сцен](https://xreels.one/guides/grok-5-beta-vayb-koding-ii-agenty-korotkie-video)
+- [Калифорния с 1 января 2027 года отключает персональные ленты и автозапуск видео для пользователей младше 16 лет](https://xreels.one/guides/kaliforniya-ab-1709-ogranicheniya-reels-tiktok-shorts-mladshe-16)
 
 ## Guides (English)
 - [How to increase your Instagram reach](https://xreels.one/en/guides/how-to-increase-instagram-reach)

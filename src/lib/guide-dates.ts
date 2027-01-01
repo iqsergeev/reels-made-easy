@@ -10,6 +10,8 @@ const NEWS_DATES: Record<string, string> = {
   "minicpm-o-5-5-otkrytaya-model-golosovoy-ii-agent": "2026-12-30",
   "qwen-image-3-5-redaktirovanie-izobrazheniy-prozrachnyy-fon": "2026-12-31",
   "qwen-audio-4-ozvuchka-raspoznavanie-rechi-dlya-video": "2026-12-31",
+  "grok-5-beta-vayb-koding-ii-agenty-korotkie-video": "2027-01-01",
+  "kaliforniya-ab-1709-ogranicheniya-reels-tiktok-shorts-mladshe-16": "2027-01-01",
 };
 
 export function guideUpdated(slug: string): string {
