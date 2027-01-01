@@ -17,6 +17,7 @@ vi.mock("@/lib/expert-video.functions", () => ({
   createExpertVideoFn: vi.fn(),
   generateExpertScriptFn: vi.fn(),
   listExpertPortraitsFn: vi.fn(async () => ({ ok: true, items: [] })),
+  getExpertOwnOptionsFn: vi.fn(async () => ({ ok: true, voiceModuleConnected: false, avatarModuleConnected: false, voices: [], avatars: [] })),
 }));
 
 import {

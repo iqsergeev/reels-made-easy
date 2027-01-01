@@ -17,7 +17,7 @@ import {
   fallbackExpertScript,
   resolveExpertVoiceId,
 } from "./expert-video";
-import { synthesizeSpeech } from "./elevenlabs.server";
+import type { ExpertVoiceKind } from "./expert-own";
 
 export type ExpertCreateError =
   | "subscription"
@@ -29,13 +29,9 @@ export type ExpertCreateError =
   | "busy"
   | "save"
   | "later"
-  | "no_credits";
-
-function siteVoiceKey(): string | null {
-  const key = process.env["ELEVENLABS_API_KEY"]?.trim();
-  if (!key || !key.startsWith("sk_")) return null;
-  return key;
-}
+  | "no_credits"
+  | "own_voice"
+  | "own_avatar";
 
 export async function writeExpertScript(opts: {
   userId: string;
@@ -73,7 +69,9 @@ export async function writeExpertScript(opts: {
         opts.lang === "en"
           ? "No service names, no hashtags, no stage directions. Return only the spoken text."
           : "Без названий сервисов, без хештегов и ремарок. Верни только текст, который нужно сказать.",
-        about ? (opts.lang === "en" ? "Author knowledge base:" : "База знаний о тебе:") + " " + about : "",
+        about
+          ? (opts.lang === "en" ? "Author knowledge base:" : "База знаний о тебе:") + " " + about
+          : "",
       ]
         .filter(Boolean)
         .join(" "),
@@ -91,7 +89,9 @@ export async function writeExpertScript(opts: {
 async function uploadSpeech(userId: string, audio: Uint8Array): Promise<string | null> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const path = `${userId}/expert/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.mp3`;
-  const up = await supabaseAdmin.storage.from("chat-attachments").upload(path, audio, { contentType: "audio/mpeg", upsert: false });
+  const up = await supabaseAdmin.storage
+    .from("chat-attachments")
+    .upload(path, audio, { contentType: "audio/mpeg", upsert: false });
   if (up.error) {
     console.error("expert speech upload failed", up.error.message);
     return null;
@@ -101,10 +101,13 @@ async function uploadSpeech(userId: string, audio: Uint8Array): Promise<string |
 
 export async function startExpertVideo(opts: {
   userId: string;
-  photoRef: string;
+  photoRef?: string | undefined;
   script: string;
   voiceId: string;
   captions: boolean;
+  voiceKind?: ExpertVoiceKind | undefined;
+  myAvatarId?: string | undefined;
+  moduleAvatarId?: string | undefined;
 }): Promise<{ ok: true; id: string } | { ok: false; error: ExpertCreateError; cap?: number }> {
   const { canUseLegacyProduction } = await import("./production-launch.server");
   if (!(await canUseLegacyProduction(opts.userId))) return { ok: false, error: "later" };
@@ -114,16 +117,36 @@ export async function startExpertVideo(opts: {
   if (block) return { ok: false, error: "unavailable" };
 
   const script = cleanExpertScript(opts.script);
-  if (script.length < 20 || script.length > EXPERT_SCRIPT_MAX) return { ok: false, error: "script" };
+  if (script.length < 20 || script.length > EXPERT_SCRIPT_MAX)
+    return { ok: false, error: "script" };
 
+  const own = await import("./expert-own.server");
+  const voiceKind: ExpertVoiceKind = opts.voiceKind ?? "preset";
 
-  const photoUrl = await gen.resolveRefUrl(opts.photoRef, opts.userId);
+  // Свой аватар из подключённого модуля: ролик собирает модуль пользователя, фото не нужно.
+  if (opts.moduleAvatarId) {
+    return startExpertModuleAvatar({
+      userId: opts.userId,
+      moduleAvatarId: opts.moduleAvatarId,
+      script,
+      voiceId: opts.voiceId,
+      voiceKind,
+      captions: opts.captions,
+    });
+  }
+
+  let photoRef = opts.photoRef ?? "";
+  if (opts.myAvatarId) {
+    const ref = await own.resolveMyAvatarPhotoRef(opts.userId, opts.myAvatarId);
+    if (!ref) return { ok: false, error: "own_avatar" };
+    photoRef = ref;
+  }
+  if (!photoRef) return { ok: false, error: "photo" };
+  const photoUrl = await gen.resolveRefUrl(photoRef, opts.userId);
   if (!photoUrl) return { ok: false, error: "photo" };
 
-  const key = siteVoiceKey();
-  if (!key) return { ok: false, error: "voice" };
-  const tts = await synthesizeSpeech(key, resolveExpertVoiceId(opts.voiceId), script);
-  if (!tts.ok) return { ok: false, error: "voice" };
+  const tts = await own.synthesizeExpertSpeech(opts.userId, voiceKind, opts.voiceId, script);
+  if (!tts.ok) return { ok: false, error: tts.error };
   const speechRef = await uploadSpeech(opts.userId, tts.audio);
   if (!speechRef) return { ok: false, error: "save" };
   const speechUrl = await gen.resolveRefUrl(speechRef, opts.userId);
@@ -145,12 +168,23 @@ export async function startExpertVideo(opts: {
   const cost = contentUnitCost(contentModel(EXPERT_VIDEO_MODEL), { speechSeconds });
   const { supabaseAdmin: creditsDb } = await import("@/integrations/supabase/client.server");
   const { debitCredits, refundCredits } = await import("./credits.server");
-  const debit = await debitCredits(creditsDb as never, opts.userId, cost, `content:${EXPERT_VIDEO_MODEL}:expert`);
-  if (!debit.ok) return { ok: false, error: debit.reason === "insufficient" ? "no_credits" : "save" };
+  const debit = await debitCredits(
+    creditsDb as never,
+    opts.userId,
+    cost,
+    `content:${EXPERT_VIDEO_MODEL}:expert`,
+  );
+  if (!debit.ok)
+    return { ok: false, error: debit.reason === "insufficient" ? "no_credits" : "save" };
 
   const task = await gen.createKieTask(built.body);
   if (!task.ok) {
-    await refundCredits(creditsDb as never, opts.userId, cost, `content_start_refund:${EXPERT_VIDEO_MODEL}`).catch(() => undefined);
+    await refundCredits(
+      creditsDb as never,
+      opts.userId,
+      cost,
+      `content_start_refund:${EXPERT_VIDEO_MODEL}`,
+    ).catch(() => undefined);
     return { ok: false, error: task.error === "busy" ? "busy" : "unavailable" };
   }
 
@@ -164,9 +198,11 @@ export async function startExpertVideo(opts: {
       prompt: script,
       params: {
         expert: true,
-        photo_ref: opts.photoRef,
+        photo_ref: photoRef,
+        ...(opts.myAvatarId ? { my_avatar_id: opts.myAvatarId } : {}),
+        voice_kind: voiceKind,
         speech_ref: speechRef,
-        voice_id: resolveExpertVoiceId(opts.voiceId),
+        voice_id: voiceKind === "preset" ? resolveExpertVoiceId(opts.voiceId) : opts.voiceId,
         captions: opts.captions,
         seconds: Math.round(speechSeconds),
         speechSeconds,
@@ -181,7 +217,12 @@ export async function startExpertVideo(opts: {
     .single();
   if (error || !row) {
     console.error("expert video insert failed", error?.message);
-    await refundCredits(creditsDb as never, opts.userId, cost, `content_start_refund:${EXPERT_VIDEO_MODEL}`).catch(() => undefined);
+    await refundCredits(
+      creditsDb as never,
+      opts.userId,
+      cost,
+      `content_start_refund:${EXPERT_VIDEO_MODEL}`,
+    ).catch(() => undefined);
     return { ok: false, error: "save" };
   }
   const id = (row as { id: string }).id;
@@ -194,6 +235,86 @@ export async function startExpertVideo(opts: {
     created_at: new Date().toISOString(),
   });
   return { ok: true, id };
+}
+
+/**
+ * Ролик со своим аватаром из подключённого модуля аватаров пользователя.
+ * Озвучка готовится заранее выбранным голосом (с русскими ударениями) и передаётся готовой записью,
+ * поэтому свой голос звучит и здесь. Как и в самом модуле, кредиты xReels за такой ролик не списываются:
+ * генерацию оплачивает аккаунт модуля пользователя.
+ */
+async function startExpertModuleAvatar(opts: {
+  userId: string;
+  moduleAvatarId: string;
+  script: string;
+  voiceId: string;
+  voiceKind: ExpertVoiceKind;
+  captions: boolean;
+}): Promise<{ ok: true; id: string } | { ok: false; error: ExpertCreateError; cap?: number }> {
+  const { loadModuleKey } = await import("./module-keys.server");
+  const key = await loadModuleKey(opts.userId, "heygen");
+  if (!key) return { ok: false, error: "own_avatar" };
+  const own = await import("./expert-own.server");
+  const tts = await own.synthesizeExpertSpeech(
+    opts.userId,
+    opts.voiceKind,
+    opts.voiceId,
+    opts.script,
+  );
+  if (!tts.ok) return { ok: false, error: tts.error };
+  const hg = await import("./heygen.server");
+  const up = await hg.uploadHeygenAsset(key, tts.audio, "audio/mpeg", "speech.mp3");
+  if (!up.ok) return { ok: false, error: up.error === "auth" ? "own_avatar" : "unavailable" };
+  const created = await hg.createHeygenVideo(
+    key,
+    {
+      source: { kind: "avatar", avatarId: opts.moduleAvatarId },
+      script: opts.script,
+      voice: { kind: "audio", assetId: up.assetId },
+      aspect: "9:16",
+      resolution: "1080p",
+      captions: opts.captions,
+      title: "xReels - " + opts.script.slice(0, 40),
+    },
+    crypto.randomUUID(),
+  );
+  if (!created.ok) {
+    console.error("expert module avatar start failed", created.error, created.message);
+    return { ok: false, error: created.error === "busy" ? "busy" : "unavailable" };
+  }
+  const { AVATAR_MODEL_ID, HEYGEN_TASK_PREFIX } = await import("./avatar-video");
+  const { probeDurationSeconds } = await import("./media-duration.server");
+  const { expertSpeechSeconds } = await import("./expert-video");
+  const speechSeconds = (await probeDurationSeconds(tts.audio)) ?? expertSpeechSeconds(opts.script);
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: row, error } = await supabaseAdmin
+    .from("generated_content")
+    .insert({
+      user_id: opts.userId,
+      kind: "avatar",
+      model: AVATAR_MODEL_ID,
+      prompt: opts.script,
+      params: {
+        expert: true,
+        provider: "heygen",
+        module_avatar_id: opts.moduleAvatarId,
+        voice_kind: opts.voiceKind,
+        voice_id: opts.voiceId,
+        captions: opts.captions,
+        seconds: Math.round(speechSeconds),
+        speechSeconds,
+      },
+      status: "processing",
+      aspect: "9:16",
+      task_id: HEYGEN_TASK_PREFIX + created.videoId,
+    } as never)
+    .select("id")
+    .single();
+  if (error || !row) {
+    console.error("expert module avatar insert failed", error?.message);
+    return { ok: false, error: "save" };
+  }
+  return { ok: true, id: (row as { id: string }).id };
 }
 
 function runFfmpeg(args: string[]): Promise<boolean> {
@@ -215,7 +336,11 @@ function runFfmpeg(args: string[]): Promise<boolean> {
 }
 
 /** Вшивает субтитры в готовый mp4. Если ffmpeg недоступен, оставляем исходный файл. */
-export async function burnExpertCaptions(video: Uint8Array, script: string, durationSec: number): Promise<Uint8Array> {
+export async function burnExpertCaptions(
+  video: Uint8Array,
+  script: string,
+  durationSec: number,
+): Promise<Uint8Array> {
   const srt = expertCaptionsSrt(script, durationSec || expertSpeechSeconds(script) || 30);
   if (!srt.trim()) return video;
   const dir = await mkdtemp(join(tmpdir(), "expert-captions-"));
@@ -253,10 +378,19 @@ export async function maybeBurnExpertCaptions(
   if (row.kind !== "avatar") return video;
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data } = await supabaseAdmin.from("generated_content").select("prompt, params").eq("id", row.id).eq("user_id", row.user_id).maybeSingle();
+    const { data } = await supabaseAdmin
+      .from("generated_content")
+      .select("prompt, params")
+      .eq("id", row.id)
+      .eq("user_id", row.user_id)
+      .maybeSingle();
     const rec = data as { prompt?: string; params?: Record<string, unknown> } | null;
-    if (!rec?.params || rec.params["expert"] !== true || rec.params["captions"] !== true) return video;
-    const seconds = typeof rec.params["seconds"] === "number" ? rec.params["seconds"] : expertSpeechSeconds(rec.prompt ?? "");
+    if (!rec?.params || rec.params["expert"] !== true || rec.params["captions"] !== true)
+      return video;
+    const seconds =
+      typeof rec.params["seconds"] === "number"
+        ? rec.params["seconds"]
+        : expertSpeechSeconds(rec.prompt ?? "");
     return burnExpertCaptions(video, rec.prompt ?? "", seconds);
   } catch {
     return video;

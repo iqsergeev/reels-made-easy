@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.734",
+    date: "2027-01-02",
+    bullets: {
+      ru: [
+        "В «Видео с аватаром» можно выбрать своего аватара из «Моих аватаров» или из подключённого модуля аватаров",
+        "В шаге «Голос и подача» появились свои голоса: клонированный голос, голос из «Моих аватаров» и голоса из подключённого модуля озвучки",
+      ],
+      en: [
+        "Avatar video now lets you pick your own avatar from My avatars or from your connected avatar module",
+        "The Voice and delivery step now shows your own voices: a cloned voice, the voice from My avatars, and voices from your connected voice module",
+      ],
+    },
+  },
+  {
     version: "1.733",
     date: "2027-01-02",
     bullets: {
