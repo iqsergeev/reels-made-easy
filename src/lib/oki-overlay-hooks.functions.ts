@@ -25,13 +25,33 @@ export const generatePodlozhkaHooks = createServerFn({ method: "POST" })
     try {
       const { callAiModelText } = await import("./ai-model-call.server");
       const { SMART_FAST } = await import("./ai-models");
-      const { instructions, input } = buildOverlayHooksPrompt({
+      const { instructions: baseInstructions, input: baseInput } = buildOverlayHooksPrompt({
         request: data.request,
         lang: data.lang,
         feedback: data.feedback,
         exclude: data.exclude,
         delivery: data.delivery,
       });
+      let instructions = baseInstructions;
+      let input = baseInput;
+      try {
+        const { selectLibraryContextForOki } = await import("./oki-hook-library.server");
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const lib = await selectLibraryContextForOki(supabaseAdmin as never, {
+          userId,
+          request: data.request,
+          lang: data.lang,
+          hasFrames: false,
+        });
+        if (lib.enabled && lib.promptBlock) {
+          instructions = baseInstructions + "\n\n" + lib.promptBlock;
+          if (lib.fallbackNote) {
+            input = baseInput + "\nПримечание по базе: " + lib.fallbackNote;
+          }
+        }
+      } catch {
+        // При сбое библиотеки остаёмся на базовом промпте без задержки.
+      }
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 14000);
       try {

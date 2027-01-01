@@ -1,0 +1,110 @@
+import { describe, expect, it } from "vitest";
+import {
+  detectNicheFromText,
+  formatMechanismsForPrompt,
+  hasFiveWordOverlap,
+  honestFallbackMessage,
+  isHookUniqueInBatch,
+  jaccardWords,
+  rankMechanismsForContext,
+  sanitizeHookText,
+  validateMechanismAuto,
+  type HookMechanismRecord,
+} from "@/lib/oki-hook-library";
+import { ADMIN_TABS, parseAdminTab } from "@/lib/admin-panel";
+
+function mkMech(overrides: Partial<HookMechanismRecord> = {}): HookMechanismRecord {
+  return {
+    id: "m1",
+    niche_id: "n1",
+    language: "ru",
+    name: "Ошибка при выборе",
+    target_audience: "Владельцы авто",
+    audience_code: "car_owners",
+    trigger: "Страх переплаты",
+    trigger_code: "overpay",
+    structure: ["Шаг 1", "Шаг 2"],
+    structure_code: "warning",
+    frame_condition_code: "any",
+    short_template: "Не делай {услуга}, пока не проверишь {деталь}",
+    long_template: "Если ты едешь на {услуга}, сначала проверь {деталь} - иначе переплатишь.",
+    frame_requirements: { needs_visual: true, visual_elements: ["деталь"], works_without_frame: true },
+    goals: ["trust"],
+    contraindications: "",
+    dedup_key: "dk1",
+    status: "approved",
+    evidence_level: "multi_source",
+    quality_score: 85,
+    ...overrides,
+  };
+}
+
+describe("oki-hook-library", () => {
+  it("определяет 5 стартовых ниш и возвращает null для неизвестного текста", () => {
+    expect(detectNicheFromText("Детейлинг и полировка кузова в СТО")).toBe("auto_service");
+    expect(detectNicheFromText("Маникюр и уход за ногтями в салоне красоты")).toBe("beauty");
+    expect(detectNicheFromText("Уютная кофейня и бариста готовят латте")).toBe("food_service");
+    expect(detectNicheFromText("Ипотека и покупка квартиры в новостройке")).toBe("real_estate");
+    expect(detectNicheFromText("Сетевой бизнес без спама и уговоров")).toBe("mlm_network");
+    expect(detectNicheFromText("Прогулка по осеннему лесу")).toBeNull();
+  });
+
+  it("убирает длинное тире, хештеги и нумерацию", () => {
+    expect(sanitizeHookText("1. «Ошибка — которая стоит дорого» #reels")).toBe("Ошибка - которая стоит дорого");
+  });
+
+  it("автопроверка ловит клише, сторонние сервисы и дословное копирование", () => {
+    const good = validateMechanismAuto(mkMech(), "Совсем другой исходный текст про замену масла");
+    expect(good.ok).toBe(true);
+
+    const cliche = validateMechanismAuto(mkMech({ short_template: "Главная деталь в этом видео про авто" }));
+    expect(cliche.ok).toBe(false);
+    expect(cliche.reasons).toContain("generic_cliche");
+
+    const provider = validateMechanismAuto(mkMech({ long_template: "Собрано через OpenAI и Zernio для тебя" }));
+    expect(provider.ok).toBe(false);
+    expect(provider.reasons).toContain("banned_provider_mention");
+
+    const src = "Никогда не меняй тормозные колодки без проверки дисков на станции";
+    expect(hasFiveWordOverlap("Никогда не меняй тормозные колодки без проверки", src)).toBe(true);
+    const copied = validateMechanismAuto(
+      mkMech({ short_template: "Никогда не меняй тормозные колодки без проверки" }),
+      src,
+    );
+    expect(copied.ok).toBe(false);
+    expect(copied.reasons).toContain("copied_from_source");
+  });
+
+  it("защищает пачку от повторов и почти одинаковых формулировок", () => {
+    const used = ["Не покупай квартиру в новостройке, пока не проверишь застройщика"];
+    expect(isHookUniqueInBatch("Не покупай квартиру в новостройке, пока не проверишь застройщика", used)).toBe(false);
+    expect(isHookUniqueInBatch("Не покупай квартиру в новостройке без этой проверки", used)).toBe(false);
+    expect(isHookUniqueInBatch("Три скрытых дефекта при приёмке квартиры от застройщика", used)).toBe(true);
+    expect(jaccardWords("проверка тормозов перед зимой", "проверка тормозов перед зимой в сервисе")).toBeGreaterThan(0.6);
+  });
+
+  it("ранжирует механизмы с учётом кадра, цели и разнообразия триггеров", () => {
+    const list = [
+      mkMech({ id: "a", trigger_code: "t1", structure_code: "s1", quality_score: 90, frame_requirements: { works_without_frame: false } }),
+      mkMech({ id: "b", trigger_code: "t1", structure_code: "s2", quality_score: 88, goals: ["booking"] }),
+      mkMech({ id: "c", trigger_code: "t2", structure_code: "s3", quality_score: 85, goals: ["booking"] }),
+    ];
+    const noFrame = rankMechanismsForContext(list, { hasFrames: false, goal: "booking", limit: 3 });
+    expect(noFrame.map((x) => x.id)).not.toContain("a");
+    expect(noFrame.map((x) => x.id)).toEqual(["b", "c"]);
+    expect(formatMechanismsForPrompt(noFrame, "ru")).toContain("[b]");
+  });
+
+  it("честные сообщения запасного варианта на русском, на «ты» и без длинного тире", () => {
+    for (const kind of ["scarce_niche", "unknown_niche", "no_frames"] as const) {
+      const msg = honestFallbackMessage(kind, "ru");
+      expect(msg).not.toContain("—");
+      expect(msg).not.toMatch(/\bвы\b/i);
+    }
+  });
+
+  it("вкладка hooks добавлена в админ-панель", () => {
+    expect(ADMIN_TABS).toContain("hooks");
+    expect(parseAdminTab("hooks")).toBe("hooks");
+  });
+});

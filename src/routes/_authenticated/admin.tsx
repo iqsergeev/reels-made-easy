@@ -4,6 +4,7 @@ import { BootHold } from "@/components/cabinet/BootLoader";
 import { ScenarioAdminPanel } from "@/components/cabinet/ScenarioAdminPanel";
 import { AgentDashboard } from "@/components/cabinet/AgentDashboard";
 import { FeedbackAdmin } from "@/components/cabinet/FeedbackAdmin";
+import { HookLibraryAdmin } from "@/components/cabinet/HookLibraryAdmin";
 import { MaintenanceAdminCard } from "@/components/cabinet/MaintenanceAdminCard";
 import { OwnerTestBar } from "@/components/cabinet/OwnerTestBar";
 import { ViewAsUserBanner } from "@/components/cabinet/ViewAsUserBanner";
@@ -39,6 +40,7 @@ export const Route = createFileRoute("/_authenticated/admin")({
 const TAB_LABEL: Record<AdminTab, string> = {
   scenario: "Сценарные ролики",
   agents: "Работа агентов",
+  hooks: "Хуки OKI",
   feedback: "Обратная связь",
   tools: "Тесты",
 };
@@ -144,6 +146,7 @@ function AdminPage() {
         <div className="mt-6 min-w-0">
           {tab === "scenario" && <ScenarioAdminPanel />}
           {tab === "agents" && <AgentDashboard />}
+          {tab === "hooks" && <HookLibraryAdmin />}
           {tab === "feedback" && <FeedbackAdmin />}
           {tab === "tools" && (
             <section className="min-w-0 space-y-4" data-testid="admin-tools">

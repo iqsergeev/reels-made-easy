@@ -131,6 +131,22 @@ export async function generateBriefHooks(brief: HookBrief, count: number, option
   const { generateResponse } = await import("./ai-gateway.server");
   const { HOOK_TEXT_MAX } = await import("./hook-text");
   const language = brief.lang === "en" ? "English" : "Russian";
+  let libraryBlock = "";
+  if (!options?.workshopPatternsOnly) {
+    try {
+      const { selectLibraryContextForOki } = await import("./oki-hook-library.server");
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const lib = await selectLibraryContextForOki(supabaseAdmin as never, {
+        briefText: [brief.product, brief.audience, brief.about, ...brief.notes].filter(Boolean).join(" "),
+        profileNiche: brief.niche,
+        lang: brief.lang === "en" ? "en" : "ru",
+        hasFrames: false,
+      });
+      if (lib.enabled && lib.promptBlock) libraryBlock = "\n\n" + lib.promptBlock;
+    } catch {
+      // Без сбоя генерации, если библиотека недоступна.
+    }
+  }
   const res = await generateResponse({
     model: options?.model ?? "openai/gpt-6-astra",
     instructions: options?.workshopPatternsOnly
@@ -138,7 +154,7 @@ export async function generateBriefHooks(brief: HookBrief, count: number, option
       : `You write on-screen hooks for the first frame of Instagram Reels / TikTok. Language: ${language}. Each hook is one punchy line that stops the scroll. Do not include a call to comment, a code word, or any "comment / напиши в комментариях" sentence: that belongs only in the post caption, not on the video. Never use an em dash or en dash (U+2013, U+2014); use a hyphen-minus "-" only. At most ${HOOK_TEXT_MAX} characters each, no hashtags, no emoji. Every hook different. ${HOOK_DIGITS_RULE} ${liveStyleRules(brief.lang)} ${styleVariant(brief.lang).line} ${brief.lang === "en" ? OKI_CONTENT_TYPE_RULES_EN : OKI_CONTENT_TYPE_RULES_RU} ${brief.lang === "en" ? OKI_STORYTELLING_COMPACT_EN : OKI_STORYTELLING_COMPACT_RU} ${brief.lang === "en" ? OKI_SELF_CHECK_CHECKLIST_EN : OKI_SELF_CHECK_CHECKLIST_RU} ${brief.promptContext ? ACCOUNT_ANALYSIS_DATA_RULE : ""}`,
     input: options?.workshopPatternsOnly
       ? `Select up to ${count} supported mechanism IDs, most suitable first. Only JSON, no extra text.\n${accountAnalysisPrompt(brief.promptContext)}`
-      : briefHooksInput(brief, count),
+      : briefHooksInput(brief, count) + libraryBlock,
     text: {
       format: {
         type: "json_schema",
