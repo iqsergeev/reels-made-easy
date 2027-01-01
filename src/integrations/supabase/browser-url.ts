@@ -63,5 +63,9 @@ export function resolveBrowserVideoUrl(
 
 /** Ключ сессии как у публичного URL, чтобы смена адреса не разлогинила пользователей. */
 export function sessionStorageKey(publicUrl: string): string {
-  return `sb-${new URL(publicUrl).hostname.split(".")[0]}-auth-token`;
+  const host = new URL(publicUrl).hostname.toLowerCase();
+  // Публичный адрес бэкенда переехал с api.trygrowig.com на xreels.one: ключ оставляем прежним,
+  // иначе все вошедшие пользователи оказались бы разлогинены.
+  if (host === "xreels.one" || host === "www.xreels.one") return "sb-api-auth-token";
+  return `sb-${host.split(".")[0]}-auth-token`;
 }
