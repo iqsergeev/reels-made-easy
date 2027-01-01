@@ -13,6 +13,12 @@ vi.mock("@/lib/account-analysis.functions", () => ({
   saveChatAccountAnalysisTurn: vi.fn(async () => ({ ok: true })),
 }));
 
+vi.mock("@/lib/expert-video.functions", () => ({
+  createExpertVideoFn: vi.fn(),
+  generateExpertScriptFn: vi.fn(),
+  listExpertPortraitsFn: vi.fn(async () => ({ ok: true, items: [] })),
+}));
+
 import {
   OKI_SCENARIO_CARDS,
   OKI_SCENARIO_CATEGORIES,
@@ -21,6 +27,7 @@ import {
 } from "@/lib/oki-scenario-cards";
 import { AssistantChat } from "@/components/cabinet/AssistantChat";
 import { LangProvider } from "@/lib/i18n";
+import { OkiScenarioCards } from "@/components/cabinet/OkiScenarioCards";
 
 afterEach(() => {
   cleanup();
@@ -69,7 +76,7 @@ describe("Карточки-сценарии нового чата OKI", () => {
     expect(brief).not.toMatch(/[—–]/);
   });
 
-  it("в новом чате OKI показывает 2 карточки «Возможности xReels» и ведёт пошагово после клика", async () => {
+  it("в новом чате OKI показывает 5 карточек «Возможности xReels» и ведёт пошагово после клика", async () => {
     render(
       <LangProvider initialLang="ru" initialSource="saved">
         <AssistantChat initialTurns={[]} />
@@ -117,9 +124,18 @@ describe("Карточки-сценарии нового чата OKI", () => {
     const ctaArrow = cta?.querySelector("svg");
     expect(ctaArrow).not.toBeNull();
     expect(ctaArrow?.getAttribute("class") ?? "").toContain("group-hover:translate-x-0.5");
-    // На старте только 2 карточки показывают призыв «Начать» и остаются без картинок
+    // На старте 5 карточек показывают призыв «Начать» и остаются без картинок
     const allCards = screen.getByTestId("oki-scenario-grid").querySelectorAll("button");
-    expect(allCards).toHaveLength(2);
+    expect(allCards).toHaveLength(5);
+    expect(Array.from(allCards).map((btn) => btn.querySelector('[data-testid="oki-scenario-card-title"]')?.textContent)).toEqual([
+      "Видео с подложкой",
+      "Яппинг",
+      "Видео с нейросетями",
+      "Видео с аватаром",
+      "Картинка с нейросетями",
+    ]);
+    expect(screen.getByTestId("oki-scenario-grid").className).toContain("grid-cols-2");
+    expect(allCards[4]!.className).toContain("col-span-2");
     for (const btn of allCards) {
       expect(btn.querySelector("img")).toBeNull();
       expect(btn.querySelector('[data-testid="oki-scenario-card-cta"]')).toHaveTextContent("Начать");
@@ -148,5 +164,61 @@ describe("Карточки-сценарии нового чата OKI", () => {
     expect(screen.queryByRole("button", { name: "Сделать ещё вариант" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Сделать карусель" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Подключить аккаунт" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Новые карточки «Возможностей xReels»", () => {
+  const open = () =>
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <AssistantChat initialTurns={[]} />
+      </LangProvider>,
+    );
+
+  it("«Видео с нейросетями» открывает сценарий создания с нуля в чате", () => {
+    open();
+    fireEvent.click(screen.getByTestId("oki-scenario-card-neural-video"));
+    expect(screen.getByTestId("oki-turn-scenario-badge")).toHaveTextContent("Видео с нейросетями");
+    expect(screen.getByTestId("oki-scenario-flow")).toBeVisible();
+  });
+
+  it("«Видео с аватаром» открывает форму аватара в чате без запуска генерации", async () => {
+    open();
+    fireEvent.click(screen.getByTestId("oki-scenario-card-avatar-video"));
+    expect(await screen.findByTestId("expert-video-studio")).toBeVisible();
+    const expert = await import("@/lib/expert-video.functions");
+    expect(expert.createExpertVideoFn).not.toHaveBeenCalled();
+  });
+
+  it("«Картинка с нейросетями» запускает создание картинки в чате", async () => {
+    open();
+    fireEvent.click(screen.getByTestId("oki-scenario-card-neural-image"));
+    await waitFor(() => expect(askCabinetHelpMock).toHaveBeenCalled());
+    expect(JSON.stringify(askCabinetHelpMock.mock.calls)).toContain("Хочу создать картинку для поста с нуля");
+  });
+
+  it("закрытые по подписке новые карточки ведут в подписку", () => {
+    const onSelect = vi.fn();
+    const onExtraSelect = vi.fn();
+    const onLockedSelect = vi.fn();
+    const onExtraLockedSelect = vi.fn();
+    render(
+      <OkiScenarioCards
+        tier="free"
+        onSelect={onSelect}
+        onExtraSelect={onExtraSelect}
+        onLockedSelect={onLockedSelect}
+        onExtraLockedSelect={onExtraLockedSelect}
+      />,
+    );
+    for (const id of ["neural-video", "avatar-video", "neural-image"]) {
+      const card = screen.getByTestId("oki-scenario-card-" + id);
+      expect(card).toHaveAttribute("data-locked", "true");
+      fireEvent.click(card);
+    }
+    expect(onLockedSelect).toHaveBeenCalledTimes(1);
+    expect(onExtraLockedSelect).toHaveBeenCalledTimes(2);
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(onExtraSelect).not.toHaveBeenCalled();
   });
 });
