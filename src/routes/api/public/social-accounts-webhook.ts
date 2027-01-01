@@ -10,6 +10,15 @@ export const Route = createFileRoute("/api/public/social-accounts-webhook")({
         const out = await handleAccountWebhook(request, {
           db: supabaseAdmin as unknown as { from(table: string): unknown },
           secret: process.env["SOCIAL_ACCOUNTS_WEBHOOK_SECRET"],
+          onRawEvent: async (json) => {
+            const { parseCommentWebhookEvent, enqueueIncomingComment } = await import(
+              "@/lib/comment-autoreplies.server"
+            );
+            const ev = parseCommentWebhookEvent(json);
+            if (!ev) return null;
+            const res = await enqueueIncomingComment(supabaseAdmin, ev);
+            return { commentAutoreply: res };
+          },
         });
         return new Response(JSON.stringify(out.body), {
           status: out.status,

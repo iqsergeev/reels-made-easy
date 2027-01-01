@@ -78,6 +78,7 @@ import { Route as EnGuidesIndexRouteImport } from './routes/en.guides.index'
 import { Route as EnGuidesSlugRouteImport } from './routes/en.guides.$slug'
 import { Route as ApiPublicWorkerAutopilotRefillRouteImport } from './routes/api/public/worker/autopilot-refill'
 import { Route as ApiPublicWorkerClaimRouteImport } from './routes/api/public/worker/claim'
+import { Route as ApiPublicWorkerCommentAutorepliesRouteImport } from './routes/api/public/worker/comment-autoreplies'
 import { Route as ApiPublicWorkerCompleteRouteImport } from './routes/api/public/worker/complete'
 import { Route as ApiPublicWorkerCutsClaimRouteImport } from './routes/api/public/worker/cuts-claim'
 import { Route as ApiPublicWorkerCutsCompleteRouteImport } from './routes/api/public/worker/cuts-complete'
@@ -452,6 +453,12 @@ const ApiPublicWorkerClaimRoute = ApiPublicWorkerClaimRouteImport.update({
   path: '/api/public/worker/claim',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicWorkerCommentAutorepliesRoute =
+  ApiPublicWorkerCommentAutorepliesRouteImport.update({
+    id: '/api/public/worker/comment-autoreplies',
+    path: '/api/public/worker/comment-autoreplies',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicWorkerCompleteRoute = ApiPublicWorkerCompleteRouteImport.update({
   id: '/api/public/worker/complete',
   path: '/api/public/worker/complete',
@@ -635,6 +642,7 @@ export interface FileRoutesByFullPath {
   '/en/guides/': typeof EnGuidesIndexRoute
   '/api/public/worker/autopilot-refill': typeof ApiPublicWorkerAutopilotRefillRoute
   '/api/public/worker/claim': typeof ApiPublicWorkerClaimRoute
+  '/api/public/worker/comment-autoreplies': typeof ApiPublicWorkerCommentAutorepliesRoute
   '/api/public/worker/complete': typeof ApiPublicWorkerCompleteRoute
   '/api/public/worker/cuts-claim': typeof ApiPublicWorkerCutsClaimRoute
   '/api/public/worker/cuts-complete': typeof ApiPublicWorkerCutsCompleteRoute
@@ -725,6 +733,7 @@ export interface FileRoutesByTo {
   '/en/guides': typeof EnGuidesIndexRoute
   '/api/public/worker/autopilot-refill': typeof ApiPublicWorkerAutopilotRefillRoute
   '/api/public/worker/claim': typeof ApiPublicWorkerClaimRoute
+  '/api/public/worker/comment-autoreplies': typeof ApiPublicWorkerCommentAutorepliesRoute
   '/api/public/worker/complete': typeof ApiPublicWorkerCompleteRoute
   '/api/public/worker/cuts-claim': typeof ApiPublicWorkerCutsClaimRoute
   '/api/public/worker/cuts-complete': typeof ApiPublicWorkerCutsCompleteRoute
@@ -817,6 +826,7 @@ export interface FileRoutesById {
   '/en/guides/': typeof EnGuidesIndexRoute
   '/api/public/worker/autopilot-refill': typeof ApiPublicWorkerAutopilotRefillRoute
   '/api/public/worker/claim': typeof ApiPublicWorkerClaimRoute
+  '/api/public/worker/comment-autoreplies': typeof ApiPublicWorkerCommentAutorepliesRoute
   '/api/public/worker/complete': typeof ApiPublicWorkerCompleteRoute
   '/api/public/worker/cuts-claim': typeof ApiPublicWorkerCutsClaimRoute
   '/api/public/worker/cuts-complete': typeof ApiPublicWorkerCutsCompleteRoute
@@ -909,6 +919,7 @@ export interface FileRouteTypes {
     | '/en/guides/'
     | '/api/public/worker/autopilot-refill'
     | '/api/public/worker/claim'
+    | '/api/public/worker/comment-autoreplies'
     | '/api/public/worker/complete'
     | '/api/public/worker/cuts-claim'
     | '/api/public/worker/cuts-complete'
@@ -999,6 +1010,7 @@ export interface FileRouteTypes {
     | '/en/guides'
     | '/api/public/worker/autopilot-refill'
     | '/api/public/worker/claim'
+    | '/api/public/worker/comment-autoreplies'
     | '/api/public/worker/complete'
     | '/api/public/worker/cuts-claim'
     | '/api/public/worker/cuts-complete'
@@ -1090,6 +1102,7 @@ export interface FileRouteTypes {
     | '/en/guides/'
     | '/api/public/worker/autopilot-refill'
     | '/api/public/worker/claim'
+    | '/api/public/worker/comment-autoreplies'
     | '/api/public/worker/complete'
     | '/api/public/worker/cuts-claim'
     | '/api/public/worker/cuts-complete'
@@ -1178,6 +1191,7 @@ export interface RootRouteChildren {
   EnGuidesIndexRoute: typeof EnGuidesIndexRoute
   ApiPublicWorkerAutopilotRefillRoute: typeof ApiPublicWorkerAutopilotRefillRoute
   ApiPublicWorkerClaimRoute: typeof ApiPublicWorkerClaimRoute
+  ApiPublicWorkerCommentAutorepliesRoute: typeof ApiPublicWorkerCommentAutorepliesRoute
   ApiPublicWorkerCompleteRoute: typeof ApiPublicWorkerCompleteRoute
   ApiPublicWorkerCutsClaimRoute: typeof ApiPublicWorkerCutsClaimRoute
   ApiPublicWorkerCutsCompleteRoute: typeof ApiPublicWorkerCutsCompleteRoute
@@ -1683,6 +1697,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWorkerClaimRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/worker/comment-autoreplies': {
+      id: '/api/public/worker/comment-autoreplies'
+      path: '/api/public/worker/comment-autoreplies'
+      fullPath: '/api/public/worker/comment-autoreplies'
+      preLoaderRoute: typeof ApiPublicWorkerCommentAutorepliesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/worker/complete': {
       id: '/api/public/worker/complete'
       path: '/api/public/worker/complete'
@@ -1932,6 +1953,8 @@ const rootRouteChildren: RootRouteChildren = {
   EnGuidesIndexRoute: EnGuidesIndexRoute,
   ApiPublicWorkerAutopilotRefillRoute: ApiPublicWorkerAutopilotRefillRoute,
   ApiPublicWorkerClaimRoute: ApiPublicWorkerClaimRoute,
+  ApiPublicWorkerCommentAutorepliesRoute:
+    ApiPublicWorkerCommentAutorepliesRoute,
   ApiPublicWorkerCompleteRoute: ApiPublicWorkerCompleteRoute,
   ApiPublicWorkerCutsClaimRoute: ApiPublicWorkerCutsClaimRoute,
   ApiPublicWorkerCutsCompleteRoute: ApiPublicWorkerCutsCompleteRoute,

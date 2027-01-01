@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.730",
+    date: "2027-01-01",
+    bullets: {
+      ru: [
+        "Появились умные автоответы OKI на комментарии под твоими роликами и постами в Instagram - вкладка «Автоответы на комментарии» в разделе «Кодовые слова»",
+        "Можно настроить стиль ответа, вопрос в конце для продолжения диалога, слова-исключения, дневной лимит и проверить пример ответа до включения",
+        "Боты на кодовые слова срабатывают первыми, спам и старые комментарии пропускаются, а все ответы видны в журнале",
+      ],
+      en: [
+        "Added smart OKI auto-replies to comments under your own Instagram reels and posts - open the Comment auto-replies tab inside Code words",
+        "Configure reply tone, follow-up questions, ignore words, daily limit and preview a sample reply before turning it on",
+        "Code-word automations always take priority, spam and older comments are skipped, and every reply appears in the log",
+      ],
+    },
+  },
+  {
     version: "1.729",
     date: "2026-12-31",
     bullets: {
