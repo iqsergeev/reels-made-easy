@@ -43,7 +43,7 @@ async function extractFramesNow(url: string, ext: string): Promise<Frames> {
     } catch {
       /* без длительности */
     }
-    const points = duration && duration > 1 ? [duration * 0.2, duration * 0.7] : [0];
+    const points = duration && duration > 3 ? [1, duration * 0.25, duration * 0.7] : duration && duration > 1 ? [0.5, duration * 0.6] : [0];
     const frames: string[] = [];
     for (const [i, t] of points.entries()) {
       const out = join(dir, `f${i}.jpg`);
@@ -107,7 +107,7 @@ export async function generateSourceCopyFor(args: {
     const ctx = await loadScenarioAuthorContext(args.db, args.userId).catch(() => null);
     if (ctx) author = [ctx.niche, ctx.product, ctx.audience].filter(Boolean).join("; ").slice(0, 400);
   }
-  const { instructions, input } = buildSourceCopyPrompt({
+  const { instructions: baseInstructions, input: baseInput } = buildSourceCopyPrompt({
     request: args.request,
     mode: args.mode,
     lang: args.lang,
@@ -117,6 +117,30 @@ export async function generateSourceCopyFor(args: {
     exclude: args.exclude,
     frames: src.frames.length,
   });
+  let instructions = baseInstructions;
+  let input = baseInput;
+  try {
+    const { selectLibraryContextForOki } = await import("./oki-hook-library.server");
+    const lib = await selectLibraryContextForOki(args.db, {
+      userId: args.userId,
+      request: args.request,
+      profileText: author,
+      lang: args.lang,
+      hasFrames: src.frames.length > 0,
+    });
+    if (lib.enabled && lib.promptBlock) {
+      instructions =
+        baseInstructions +
+        "\n\n" +
+        lib.promptBlock +
+        "\nКаждый из 3 заголовков обязан использовать РАЗНЫЙ механизм из списка выше и опираться на конкретную деталь видимого кадра.";
+      if (lib.usedHooksInBatch.length) {
+        input = baseInput + "\nУже были в этой пачке (не повторяй): " + lib.usedHooksInBatch.slice(0, 20).join(" | ");
+      }
+    }
+  } catch {
+    // При сбое библиотеки остаёмся на базовом промпте.
+  }
   const { callAiModelText } = await import("./ai-model-call.server");
   const { SMART_FAST } = await import("./ai-models");
   for (let attempt = 0; attempt < 2; attempt++) {

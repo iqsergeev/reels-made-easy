@@ -83,6 +83,7 @@ import { Route as ApiPublicWorkerCutsClaimRouteImport } from './routes/api/publi
 import { Route as ApiPublicWorkerCutsCompleteRouteImport } from './routes/api/public/worker/cuts-complete'
 import { Route as ApiPublicWorkerCutsFailRouteImport } from './routes/api/public/worker/cuts-fail'
 import { Route as ApiPublicWorkerFailRouteImport } from './routes/api/public/worker/fail'
+import { Route as ApiPublicWorkerHookResearchRouteImport } from './routes/api/public/worker/hook-research'
 import { Route as ApiPublicWorkerOverlayAutogenRouteImport } from './routes/api/public/worker/overlay-autogen'
 import { Route as ApiPublicWorkerReachClaimAnalysisRouteImport } from './routes/api/public/worker/reach-claim-analysis'
 import { Route as ApiPublicWorkerReachCompleteAnalysisRouteImport } from './routes/api/public/worker/reach-complete-analysis'
@@ -478,6 +479,12 @@ const ApiPublicWorkerFailRoute = ApiPublicWorkerFailRouteImport.update({
   path: '/api/public/worker/fail',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicWorkerHookResearchRoute =
+  ApiPublicWorkerHookResearchRouteImport.update({
+    id: '/api/public/worker/hook-research',
+    path: '/api/public/worker/hook-research',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicWorkerOverlayAutogenRoute =
   ApiPublicWorkerOverlayAutogenRouteImport.update({
     id: '/api/public/worker/overlay-autogen',
@@ -633,6 +640,7 @@ export interface FileRoutesByFullPath {
   '/api/public/worker/cuts-complete': typeof ApiPublicWorkerCutsCompleteRoute
   '/api/public/worker/cuts-fail': typeof ApiPublicWorkerCutsFailRoute
   '/api/public/worker/fail': typeof ApiPublicWorkerFailRoute
+  '/api/public/worker/hook-research': typeof ApiPublicWorkerHookResearchRoute
   '/api/public/worker/overlay-autogen': typeof ApiPublicWorkerOverlayAutogenRoute
   '/api/public/worker/reach-claim-analysis': typeof ApiPublicWorkerReachClaimAnalysisRoute
   '/api/public/worker/reach-complete-analysis': typeof ApiPublicWorkerReachCompleteAnalysisRoute
@@ -722,6 +730,7 @@ export interface FileRoutesByTo {
   '/api/public/worker/cuts-complete': typeof ApiPublicWorkerCutsCompleteRoute
   '/api/public/worker/cuts-fail': typeof ApiPublicWorkerCutsFailRoute
   '/api/public/worker/fail': typeof ApiPublicWorkerFailRoute
+  '/api/public/worker/hook-research': typeof ApiPublicWorkerHookResearchRoute
   '/api/public/worker/overlay-autogen': typeof ApiPublicWorkerOverlayAutogenRoute
   '/api/public/worker/reach-claim-analysis': typeof ApiPublicWorkerReachClaimAnalysisRoute
   '/api/public/worker/reach-complete-analysis': typeof ApiPublicWorkerReachCompleteAnalysisRoute
@@ -813,6 +822,7 @@ export interface FileRoutesById {
   '/api/public/worker/cuts-complete': typeof ApiPublicWorkerCutsCompleteRoute
   '/api/public/worker/cuts-fail': typeof ApiPublicWorkerCutsFailRoute
   '/api/public/worker/fail': typeof ApiPublicWorkerFailRoute
+  '/api/public/worker/hook-research': typeof ApiPublicWorkerHookResearchRoute
   '/api/public/worker/overlay-autogen': typeof ApiPublicWorkerOverlayAutogenRoute
   '/api/public/worker/reach-claim-analysis': typeof ApiPublicWorkerReachClaimAnalysisRoute
   '/api/public/worker/reach-complete-analysis': typeof ApiPublicWorkerReachCompleteAnalysisRoute
@@ -904,6 +914,7 @@ export interface FileRouteTypes {
     | '/api/public/worker/cuts-complete'
     | '/api/public/worker/cuts-fail'
     | '/api/public/worker/fail'
+    | '/api/public/worker/hook-research'
     | '/api/public/worker/overlay-autogen'
     | '/api/public/worker/reach-claim-analysis'
     | '/api/public/worker/reach-complete-analysis'
@@ -993,6 +1004,7 @@ export interface FileRouteTypes {
     | '/api/public/worker/cuts-complete'
     | '/api/public/worker/cuts-fail'
     | '/api/public/worker/fail'
+    | '/api/public/worker/hook-research'
     | '/api/public/worker/overlay-autogen'
     | '/api/public/worker/reach-claim-analysis'
     | '/api/public/worker/reach-complete-analysis'
@@ -1083,6 +1095,7 @@ export interface FileRouteTypes {
     | '/api/public/worker/cuts-complete'
     | '/api/public/worker/cuts-fail'
     | '/api/public/worker/fail'
+    | '/api/public/worker/hook-research'
     | '/api/public/worker/overlay-autogen'
     | '/api/public/worker/reach-claim-analysis'
     | '/api/public/worker/reach-complete-analysis'
@@ -1170,6 +1183,7 @@ export interface RootRouteChildren {
   ApiPublicWorkerCutsCompleteRoute: typeof ApiPublicWorkerCutsCompleteRoute
   ApiPublicWorkerCutsFailRoute: typeof ApiPublicWorkerCutsFailRoute
   ApiPublicWorkerFailRoute: typeof ApiPublicWorkerFailRoute
+  ApiPublicWorkerHookResearchRoute: typeof ApiPublicWorkerHookResearchRoute
   ApiPublicWorkerOverlayAutogenRoute: typeof ApiPublicWorkerOverlayAutogenRoute
   ApiPublicWorkerReachClaimAnalysisRoute: typeof ApiPublicWorkerReachClaimAnalysisRoute
   ApiPublicWorkerReachCompleteAnalysisRoute: typeof ApiPublicWorkerReachCompleteAnalysisRoute
@@ -1704,6 +1718,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWorkerFailRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/worker/hook-research': {
+      id: '/api/public/worker/hook-research'
+      path: '/api/public/worker/hook-research'
+      fullPath: '/api/public/worker/hook-research'
+      preLoaderRoute: typeof ApiPublicWorkerHookResearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/worker/overlay-autogen': {
       id: '/api/public/worker/overlay-autogen'
       path: '/api/public/worker/overlay-autogen'
@@ -1916,6 +1937,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicWorkerCutsCompleteRoute: ApiPublicWorkerCutsCompleteRoute,
   ApiPublicWorkerCutsFailRoute: ApiPublicWorkerCutsFailRoute,
   ApiPublicWorkerFailRoute: ApiPublicWorkerFailRoute,
+  ApiPublicWorkerHookResearchRoute: ApiPublicWorkerHookResearchRoute,
   ApiPublicWorkerOverlayAutogenRoute: ApiPublicWorkerOverlayAutogenRoute,
   ApiPublicWorkerReachClaimAnalysisRoute:
     ApiPublicWorkerReachClaimAnalysisRoute,
