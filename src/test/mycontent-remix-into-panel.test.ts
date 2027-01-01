@@ -3,14 +3,14 @@ import { describe, expect, it } from "vitest";
 
 describe("Ремикс шаблона подставляется в ContentGenerationPanel", () => {
   const mc = readFileSync("src/components/cabinet/MyContent.tsx", "utf8");
+  const hub = readFileSync("src/components/cabinet/ProductionTemplateHub.tsx", "utf8");
   const panel = readFileSync("src/components/cabinet/ContentGenerationPanel.tsx", "utf8");
-  it("MyContent не открывает VideoStudio и передаёт промпт, модель, настройки и id шаблона", () => {
+  it("MyContent не открывает VideoStudio, а ремикс сообщества остаётся в другом каталоге", () => {
     expect(mc).not.toContain("VideoStudio");
     expect(mc).not.toContain("my-content-remix-studio");
-    expect(mc).toContain("model: tpl.model");
-    expect(mc).toContain("prompt: tpl.prompt");
-    expect(mc).toContain("aspect: tpl.aspectRatio");
-    expect(mc).toContain("duration: tpl.durationSec");
+    expect(mc).not.toContain("onRemixCommunity=");
+    expect(hub).toContain("<CommunityTemplatesSection");
+    expect(hub).toContain("onRemixTemplate=");
     expect(mc).toContain("incomingPrompt={incomingPrompt}");
   });
   it("панель показывает плашку ремикса и шлёт sourceTemplateId только по клику", () => {

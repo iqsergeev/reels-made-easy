@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.731",
+    date: "2027-01-02",
+    bullets: {
+      ru: [
+        "В «Моём контенте» на вкладке «Шаблоны» оставили только шаблоны по нишам, где ты можешь выбрать подходящий ролик и собрать свой",
+      ],
+      en: [
+        "The Templates tab in My Content now shows only templates by niche, where you can pick a video and create your own",
+      ],
+    },
+  },
+  {
     version: "1.730",
     date: "2027-01-01",
     bullets: {
