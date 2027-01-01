@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   detectGoalFromText,
+  formatFrameCuesForPrompt,
+  selectFrameCues,
   detectNicheFromText,
   formatMechanismsForPrompt,
   hasFiveWordOverlap,
@@ -111,6 +113,41 @@ describe("oki-hook-library", () => {
       expect(msg).not.toContain("—");
       expect(msg).not.toMatch(/\bвы\b/i);
     }
+  });
+
+  it("в режиме привязки к кадру передаёт только короткие видимые детали и запрет на выдумки", () => {
+    const list = [
+      mkMech({
+        niche_slug: "auto_service",
+        frame_requirements: {
+          visual_elements: ["Тормозной диск крупным планом", "Текст с предупреждением", "{деталь}"],
+        },
+      }),
+      mkMech({
+        id: "x",
+        niche_slug: "auto_service",
+        status: "archived",
+        frame_requirements: { visual_elements: ["Грязный автомобиль"] },
+      }),
+      mkMech({
+        id: "y",
+        niche_slug: "auto_service",
+        frame_requirements: { visual_elements: ["Работающее диагностическое оборудование"] },
+      }),
+    ];
+    const selected = selectFrameCues(list, "Диагностика тормозного диска");
+    expect(selected.cues).toEqual([
+      "конкретная деталь автомобиля или приборной панели",
+      "действие мастера и инструмент у него в руках",
+    ]);
+    expect(selected.mechanisms.map((m) => m.id)).not.toContain("x");
+    const block = formatFrameCuesForPrompt(selected.cues, "ru");
+    expect(block).toContain("конкретная деталь автомобиля");
+    expect(block).toContain("Не выдумывай факты");
+    expect(block).not.toContain("Не делай");
+    expect(block).not.toContain("Триггер");
+    expect(block).not.toMatch(/[—–]/);
+    expect(formatFrameCuesForPrompt([], "ru")).toBe("");
   });
 
   it("вкладка hooks добавлена в админ-панель", () => {

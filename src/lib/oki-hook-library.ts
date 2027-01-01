@@ -454,3 +454,253 @@ export function formatMechanismsForPrompt(
   });
   return [header, ...lines].join("\n");
 }
+
+
+export type HookLibraryMode = "frame_only" | "full";
+
+type FrameCueCategory = { match: RegExp; context?: RegExp; ru: string; en: string };
+
+const FRAME_CUE_SKIP_RE =
+  /текст|надпис|инфограф|титр|субтит|монтаж|сплит|разделени\w*\s+на|разделенн\w*\s+экран|звук|голос|за\s+кадром|скриншот|буллит|списк|перечислен|на экране|график|[\x7b\x7d\x5b\x5d<>]/i;
+
+const FRAME_CUE_CATEGORIES: Record<string, FrameCueCategory[]> = {
+  auto_service: [
+    {
+      match: /детал|узл|диск|панел|капот|индикатор|прибор|шин[аыу]|резин|колес|колёс|проводк/i,
+      context: /тормоз|диск|детал|шин|резин|двигател|чеке|индикатор|масл/i,
+      ru: "конкретная деталь автомобиля или приборной панели",
+      en: "a specific car part or dashboard detail",
+    },
+    {
+      match: /инструмент|диагности|процесс|работ|сканер|мультиметр|действ|очист|осмотр|провер/i,
+      context: /диагности|ремонт|замен|полир|детейл|чист/i,
+      ru: "действие мастера и инструмент у него в руках",
+      en: "the mechanic's action and the tool in their hands",
+    },
+    {
+      match: /гряз|ржав|сломан|результат|покрыти|дефект|повреж|износ/i,
+      context: /детейл|полир|повреж|износ|кузов/i,
+      ru: "видимое состояние автомобиля, детали или покрытия",
+      en: "the visible condition of the car, a part, or its finish",
+    },
+    {
+      match: /автомобил|машин|подъ[её]мник|на фоне.*сервис/i,
+      context: /авто|машин/i,
+      ru: "сам автомобиль или то, что окружает его в сервисе",
+      en: "the car itself or its surroundings in the workshop",
+    },
+  ],
+  beauty: [
+    {
+      match: /инструмент|баноч|упаков|средств|косметик|стерилиз|щет|щёт/i,
+      context: /стериль|инструмент|уход|кошм|средств|банк|банок|косметик|крем/i,
+      ru: "инструмент или средство, с которым работает мастер",
+      en: "the tool or product the specialist is using",
+    },
+    {
+      match: /процесс|нанесен|движен|действ|работ.*мастер/i,
+      context: /маникюр|окраш|брови|бров|педикюр|стриж|макияж|процедур|покрыт/i,
+      ru: "движение мастера во время процедуры",
+      en: "the specialist's movement during the treatment",
+    },
+    {
+      match: /результат|волос|кож[аиуе]|ногт|фактур|текстур|свотч/i,
+      context: /волос|кож|ногт|маникюр|окраш|бров|покрыт|результат/i,
+      ru: "видимое состояние волос, кожи, ногтей или бровей",
+      en: "the visible state of hair, skin, nails, or brows",
+    },
+    {
+      match: /лиц[оаеу]|мимик|эмоци|улыб|взаимодейств/i,
+      ru: "человек в кадре и его жест или выражение лица",
+      en: "the person in the frame and their gesture or expression",
+    },
+  ],
+  food_service: [
+    {
+      match: /блю[дв]|ед[аыу]|продукт|ингредиент|напит|кофе|выпеч|подач|заказ|фасов|упаков/i,
+      context: /кофе|напит|блюд|пицц|еды|еда|выпеч|заказ|достав|ужин|завтрак|обед/i,
+      ru: "само блюдо или напиток, его фактура или упаковка",
+      en: "the dish or drink itself, its texture, or its packaging",
+    },
+    {
+      match: /приготов|готовк|готов|процесс|рук|персонал|повар|бариста/i,
+      context: /кухн|приготов|готов|закулись|выпеч|повар/i,
+      ru: "действие по приготовлению, подаче или упаковке",
+      en: "the action of preparing, serving, or packing",
+    },
+    {
+      match: /оборудован|кухн|рабоч.*зон|рабоч.*мест|посуд|печ[ьи]/i,
+      context: /кухн|печ|оборуд/i,
+      ru: "посуда, печь или другой предмет на кухне",
+      en: "tableware, the oven, or another kitchen object",
+    },
+    {
+      match: /интерьер|зал|фасад|заведен|локаци|помещен/i,
+      context: /кофейн|ресторан|кафе|гост|заведен|интерьер|столик/i,
+      ru: "деталь зала или обстановки заведения",
+      en: "a detail of the venue or its interior",
+    },
+  ],
+  mlm_network: [
+    {
+      match: /продукт|планшет|доск|телефон|ноутбук|предмет|реквизит/i,
+      context: /продукт|план|телефон|ноутбук/i,
+      ru: "предмет перед человеком или у него в руках",
+      en: "an object in front of the person or in their hands",
+    },
+    {
+      match: /поз[аыу]|лиц[оаеу]|улыб|мимик|эмоци|спикер|жестик|взгляд|контакт/i,
+      context: /общен|разговор|возражен/i,
+      ru: "действие, жест или поза человека в кадре",
+      en: "the action, gesture, or pose of the person in the frame",
+    },
+    {
+      match: /команд|два человека|два сотрудник|взаимодейств|встреч|партн/i,
+      context: /команд|партн|встреч|знаком|люд/i,
+      ru: "взаимодействие людей в кадре",
+      en: "the interaction between people in the frame",
+    },
+    {
+      match: /фон|интерьер|пейзаж|локаци|обстановк|мест/i,
+      context: /дом|офис|улиц/i,
+      ru: "характерная деталь места, где находится человек",
+      en: "a distinctive detail of the place where the person is",
+    },
+  ],
+  real_estate: [
+    {
+      match: /квартир|интерьер|планиров|ремонт|материал|стык|отделк|помещен/i,
+      context: /квартир|новострой|планиров|ремонт|при[её]мк|интерьер|вторич/i,
+      ru: "конкретная деталь помещения, отделки или планировки",
+      en: "a specific detail of the room, its finish, or its layout",
+    },
+    {
+      match: /фасад|застрой|панорам|локаци|жилого комплекса|жк|недвижим/i,
+      context: /вид|дом| complex|комплекс|район|локаци/i,
+      ru: "фасад здания или вид за окном и вокруг",
+      en: "the building facade or the view outside",
+    },
+    {
+      match: /ключ|договор|документ|калькулятор/i,
+      context: /документ|договор|ипотек|аванс|сделк|покуп/i,
+      ru: "предмет или документы, которые держит или показывает человек",
+      en: "an object or documents the person is holding or showing",
+    },
+    {
+      match: /спикер|эксперт|агент|риелтор|подписан/i,
+      ru: "действие или жест человека в кадре",
+      en: "the action or gesture of the person in the frame",
+    },
+  ],
+};
+
+const GENERIC_FRAME_CUE_CATEGORIES: FrameCueCategory[] = [
+  {
+    match: /детал|предмет|продукт|инструмент|средств|договор|ключ|блюд/i,
+    ru: "конкретный предмет или деталь в кадре",
+    en: "a specific object or detail in the frame",
+  },
+  {
+    match: /процесс|действ|движен|работ|рук/i,
+    ru: "действие, которое происходит в кадре",
+    en: "the action happening in the frame",
+  },
+  {
+    match: /интерьер|фон|локаци|помещен|место|обстановк/i,
+    ru: "заметная деталь окружающего места",
+    en: "a noticeable detail of the surrounding place",
+  },
+];
+
+/** Сводит сохранённые требования к кадрам в короткую отраслевую подсказку по видимым деталям. */
+export function selectFrameCues(
+  mechanisms: readonly HookMechanismRecord[],
+  contextText: string,
+  opts: { excludeIds?: ReadonlySet<string>; limit?: number; lang?: "ru" | "en" } = {},
+): { cues: string[]; mechanisms: HookMechanismRecord[] } {
+  const limit = opts.limit ?? 3;
+  const groups = new Map<
+    string,
+    { cat: FrameCueCategory; count: number; matched: number; mechs: HookMechanismRecord[] }
+  >();
+  const contextWords = new Set(
+    (
+      contextText
+        .toLowerCase()
+        .replace(/ё/g, "е")
+        .match(/\p{L}{5,}/gu) ?? []
+    ).map((w) => w.slice(0, 5)),
+  );
+
+  for (const m of mechanisms) {
+    if (m.status !== "approved") continue;
+    const elements = m.frame_requirements?.visual_elements;
+    if (!Array.isArray(elements)) continue;
+    const cats = FRAME_CUE_CATEGORIES[m.niche_slug ?? ""] ?? GENERIC_FRAME_CUE_CATEGORIES;
+    for (const raw of elements) {
+      if (typeof raw !== "string") continue;
+      const cue = sanitizeDashes(raw).replace(/\s+/g, " ").trim();
+      if (!cue || FRAME_CUE_SKIP_RE.test(cue) || BANNED_PROVIDERS_RE.test(cue)) continue;
+      for (const cat of cats) {
+        if (!cat.match.test(cue)) continue;
+        const g = groups.get(cat.ru) ?? { cat, count: 0, matched: 0, mechs: [] };
+        g.count += 1;
+        const cueWords = (
+          cue
+            .toLowerCase()
+            .replace(/ё/g, "е")
+            .match(/\p{L}{5,}/gu) ?? []
+        ).map((w) => w.slice(0, 5));
+        if (cat.context?.test(contextText) || cueWords.some((w) => contextWords.has(w)))
+          g.matched += 1;
+        if (!g.mechs.some((x) => x.id === m.id) && !opts.excludeIds?.has(m.id)) g.mechs.push(m);
+        groups.set(cat.ru, g);
+        break;
+      }
+    }
+  }
+
+  const ranked = Array.from(groups.values())
+    .map((g) => ({ ...g, score: Math.log2(1 + g.count) + (g.matched > 0 ? 3 : 0) }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit);
+  const picked: HookMechanismRecord[] = [];
+  for (const g of ranked) {
+    for (const m of g.mechs.slice(0, 2)) {
+      if (!picked.some((x) => x.id === m.id)) picked.push(m);
+    }
+  }
+  return {
+    cues: ranked.map((g) => (opts.lang === "en" ? g.cat.en : g.cat.ru)),
+    mechanisms: picked,
+  };
+}
+
+export function formatFrameCuesForPrompt(
+  cues: readonly string[],
+  lang: "ru" | "en" = "ru",
+): string {
+  if (!cues.length) return "";
+  if (lang === "en") {
+    return (
+      "Frame detail hint (does not change your usual style, wording, or the goal in the client's request): " +
+      "anchor each hook to a specific object, detail, or action actually visible in the frame. " +
+      "Look for: " +
+      cues.join("; ") +
+      ". " +
+      "If none are visible, use another detail that is actually there. " +
+      "Do not invent facts: use only what is visible in the frame or explicitly stated by the client; " +
+      "add no unconfirmed numbers, prices, durations, events, defects, or promises."
+    );
+  }
+  return (
+    "Подсказка по кадру (не меняет твой обычный стиль, формулировки и цель из запроса клиента): " +
+    "привяжи каждый заголовок к конкретному предмету, детали или действию, которые реально видны в кадре. " +
+    "На что обратить внимание: " +
+    cues.join("; ") +
+    ". " +
+    "Если ничто из этого не видно, выбери другую видимую деталь. " +
+    "Не выдумывай факты: используй только то, что видно в кадре или прямо указано клиентом; " +
+    "не добавляй неподтверждённые числа, цены, сроки, события, дефекты и обещания."
+  );
+}

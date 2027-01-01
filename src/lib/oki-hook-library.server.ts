@@ -8,6 +8,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   detectGoalFromText,
+  formatFrameCuesForPrompt,
+  selectFrameCues,
   detectNicheFromText,
   formatMechanismsForPrompt,
   honestFallbackMessage,
@@ -171,6 +173,21 @@ export async function enqueueBackgroundResearchJob(
   }
 }
 
+async function getHookLibraryMode(db: SupabaseClient): Promise<"frame_only" | "full" | null> {
+  try {
+    const { data, error } = await db
+      .from("hook_library_settings")
+      .select("mode")
+      .eq("id", 1)
+      .maybeSingle();
+    if (error || !data) return null;
+    const mode = (data as { mode?: string }).mode;
+    return mode === "full" ? "full" : mode === "frame_only" ? "frame_only" : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Выбирает до 9 одобренных механизмов из библиотеки для промпта OKI. */
 export async function selectLibraryContextForOki(
   db: SupabaseClient,
@@ -200,6 +217,19 @@ export async function selectLibraryContextForOki(
       usedHooksInBatch: [],
     };
   }
+
+  const noLibrary = (niche: string | null): LibrarySelectionResult => ({
+    enabled: true,
+    nicheSlug: niche,
+    mechanisms: [],
+    promptBlock: "",
+    scarceData: false,
+    fallbackNote: null,
+    usedHooksInBatch: [],
+  });
+  // Без кадра режим привязки к кадру оставляет обычную генерацию OKI без изменений.
+  const mode = await getHookLibraryMode(db);
+  if (!mode || (mode === "frame_only" && !args.hasFrames)) return noLibrary(null);
 
   const nicheSlug = await resolveNicheForRequest(db, {
     request: args.request,
@@ -271,6 +301,42 @@ export async function selectLibraryContextForOki(
       .order("quality_score", { ascending: false })
       .limit(35);
     generalMechs = ((data ?? []) as HookMechanismRecord[]).map((m) => ({ ...m, niche_slug: "general" }));
+  }
+
+  if (mode === "frame_only") {
+    const contextText = [args.request, args.briefText].filter(Boolean).join(" ");
+    let selected = selectFrameCues(nicheMechs, contextText, { excludeIds: usedMechIds, lang });
+    if (!selected.cues.length && generalMechs.length) {
+      selected = selectFrameCues(generalMechs, contextText, { excludeIds: usedMechIds, lang });
+    }
+    if (!selected.cues.length) {
+      // Для ниши вне библиотеки берём только нейтральные виды визуальных деталей из общих одобренных записей.
+      const { data: crossRows } = await db
+        .from("hook_mechanisms")
+        .select(
+          "id, niche_id, language, name, target_audience, audience_code, trigger, trigger_code, structure, structure_code, frame_condition_code, short_template, long_template, frame_requirements, goals, contraindications, dedup_key, status, evidence_level, quality_score, last_verified_at",
+        )
+        .eq("language", lang)
+        .eq("status", "approved")
+        .not("indexed_at", "is", null)
+        .order("quality_score", { ascending: false })
+        .limit(40);
+      const cross = ((crossRows ?? []) as HookMechanismRecord[]).map((m) => ({
+        ...m,
+        niche_slug: "general",
+      }));
+      selected = selectFrameCues(cross, contextText, { excludeIds: usedMechIds, lang });
+    }
+    if (!selected.cues.length) return noLibrary(nicheSlug);
+    return {
+      enabled: true,
+      nicheSlug,
+      mechanisms: selected.mechanisms,
+      promptBlock: formatFrameCuesForPrompt(selected.cues, lang),
+      scarceData,
+      fallbackNote: null,
+      usedHooksInBatch: [],
+    };
   }
 
   // Если ниша известна, но записей мало - ставим фоновый сбор неблокирующе
