@@ -3355,11 +3355,6 @@ function CabinetPage() {
                           )
                         : undefined
                     }
-                    headerRight={
-                      loaded && screen !== "onboard" ? (
-                        <CabinetBillingBar variant="mobile" subscribed={plan === "active"} onOpen={openSubscriptionOverlay} />
-                      ) : null
-                    }
                     collapsedFooter={
                       loaded && screen !== "onboard" ? (
                         <SidebarBillingLink collapsed subscribed={plan === "active"} onOpen={openSubscriptionOverlay} />
@@ -3442,6 +3437,12 @@ function CabinetPage() {
                     {loaded && screen !== "onboard" ? (
                       <div className="hidden shrink-0 items-center justify-end px-6 pt-3 lg:flex" data-testid="cabinet-desktop-billing-row">
                         <CabinetBillingBar variant="desktop" subscribed={plan === "active"} onOpen={openSubscriptionOverlay} />
+                      </div>
+                    ) : null}
+                    {/* Телефон: баланс и кнопка подписки своей строкой под шапкой, чтобы не перекрывать плашку Telegram. */}
+                    {loaded && screen !== "onboard" ? (
+                      <div className="flex shrink-0 items-center justify-end pb-1 pl-[3.75rem] pr-3 pt-[calc(env(safe-area-inset-top,0px)+0.5rem)] lg:hidden" data-testid="cabinet-mobile-billing-row">
+                        <CabinetBillingBar variant="mobile" subscribed={plan === "active"} onOpen={openSubscriptionOverlay} />
                       </div>
                     ) : null}
                     {/* Слот панели разговора с OKI: плавает поверх ленты, под шапкой, не сдвигает рабочий чат. */}
