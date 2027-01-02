@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.746",
+    date: "2027-01-02",
+    bullets: {
+      ru: [
+        "В «Моём контенте» фото и видео открываются быстрее: в просмотре показывается лёгкое превью, а оригинал скачивается по кнопке «Скачать»",
+        "Превью карточек сохраняются в браузере, поэтому при повторном открытии раздела они появляются сразу",
+        "На телефоне баланс и кнопка «Выбрать подписку» теперь стоят отдельной строкой и не перекрывают плашку «Чат в Telegram»",
+      ],
+      en: [
+        "Photos and videos in My content open faster: the viewer shows a lightweight preview, and the original is saved with Download",
+        "Card previews are cached in the browser, so they appear right away when you open the section again",
+        "On mobile, the balance and Choose a subscription button now have their own row and no longer overlap the Telegram chat badge",
+      ],
+    },
+  },
+  {
     version: "1.745",
     date: "2027-01-02",
     bullets: {
