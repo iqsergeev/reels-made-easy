@@ -30,6 +30,27 @@ export async function probeMontageStreams(
   };
 }
 
+/** Максимальное приближение врезки-акцента. */
+export const MONTAGE_HIGHLIGHT_ZOOM = 1.06;
+
+/**
+ * Плавная врезка-акцент: масштаб равен 1.0 на обоих стыках, мягко доходит до 1.06
+ * к середине фрагмента и возвращается к 1.0, поэтому на склейке нет скачка кадра.
+ * Если в исходнике уже есть вшитый текст, приближение не применяется, чтобы не обрезать текст.
+ */
+export function montageHighlightZoomFilter(input: {
+  isHighlight: boolean;
+  sourceTextDetected: boolean;
+  durationSec: number;
+}): string {
+  if (!input.isHighlight || input.sourceTextDetected) return "";
+  const dur = Math.max(0.2, input.durationSec);
+  if (dur < 0.8) return "";
+  const amp = (MONTAGE_HIGHLIGHT_ZOOM - 1).toFixed(3);
+  const z = "(1+" + amp + "*pow(sin(PI*t/" + dur.toFixed(3) + "),2))";
+  return ",scale=w='trunc(iw*" + z + "/2)*2':h='trunc(ih*" + z + "/2)*2':eval=frame,crop=" + IG_FRAME_WIDTH + ":" + IG_FRAME_HEIGHT;
+}
+
 /** Нарезает фрагмент, дополняя отсутствующие кадры или звук до одинаковой длительности. */
 export async function renderMontageSegment(input: {
   srcPath: string;
@@ -39,13 +60,17 @@ export async function renderMontageSegment(input: {
   hasAudio: boolean;
   isHighlight?: boolean;
   sourceDurationSec?: number;
+  /** В исходнике уже есть вшитый текст: приближение тогда не применяется, чтобы текст не обрезался. */
+  sourceTextDetected?: boolean;
 }): Promise<void> {
   const frames = Math.max(1, Math.round((input.endSec - input.startSec) * 30));
   const dur = frames / 30;
   const d = dur.toFixed(6);
-  const zoom = input.isHighlight ? 1.08 : 1;
-  const w = input.isHighlight ? Math.round(IG_FRAME_WIDTH * zoom) : IG_FRAME_WIDTH;
-  const h = input.isHighlight ? Math.round(IG_FRAME_HEIGHT * zoom) : IG_FRAME_HEIGHT;
+  const zoomFilter = montageHighlightZoomFilter({
+    isHighlight: Boolean(input.isHighlight),
+    sourceTextDetected: Boolean(input.sourceTextDetected),
+    durationSec: dur,
+  });
 
   const args = [
     "-y",
@@ -72,7 +97,7 @@ export async function renderMontageSegment(input: {
     "-map",
     input.hasAudio ? "0:a:0" : "1:a:0",
     "-vf",
-    `scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${IG_FRAME_WIDTH}:${IG_FRAME_HEIGHT},setsar=1,fps=30,format=yuv420p,setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop=60,trim=end_frame=${frames},setpts=PTS-STARTPTS`,
+    `scale=${IG_FRAME_WIDTH}:${IG_FRAME_HEIGHT}:force_original_aspect_ratio=increase,crop=${IG_FRAME_WIDTH}:${IG_FRAME_HEIGHT},setsar=1,fps=30${zoomFilter},format=yuv420p,setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop=60,trim=end_frame=${frames},setpts=PTS-STARTPTS`,
     "-af",
     `aformat=sample_rates=44100:channel_layouts=stereo,asetpts=PTS-STARTPTS,apad,atrim=duration=${d},asetpts=PTS-STARTPTS`,
     "-t",

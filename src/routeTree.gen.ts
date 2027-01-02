@@ -69,6 +69,8 @@ import { Route as ApiTelegramSupportWebhookRouteImport } from './routes/api/tele
 import { Route as ApiTrendsAccountsRouteImport } from './routes/api/trends/accounts'
 import { Route as ApiTrendsFeedRouteImport } from './routes/api/trends/feed'
 import { Route as ApiTrendsTemplatesRouteImport } from './routes/api/trends/templates'
+import { Route as ApiVideoMontageCoverRouteImport } from './routes/api/video-montage/cover'
+import { Route as ApiVideoMontageCoverFramesRouteImport } from './routes/api/video-montage/cover-frames'
 import { Route as ApiVideoMontageDetectTextRouteImport } from './routes/api/video-montage/detect-text'
 import { Route as ApiVideoMontageReeditRouteImport } from './routes/api/video-montage/reedit'
 import { Route as ApiVideoMontageStartRouteImport } from './routes/api/video-montage/start'
@@ -408,6 +410,17 @@ const ApiTrendsTemplatesRoute = ApiTrendsTemplatesRouteImport.update({
   path: '/api/trends/templates',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiVideoMontageCoverRoute = ApiVideoMontageCoverRouteImport.update({
+  id: '/api/video-montage/cover',
+  path: '/api/video-montage/cover',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiVideoMontageCoverFramesRoute =
+  ApiVideoMontageCoverFramesRouteImport.update({
+    id: '/api/video-montage/cover-frames',
+    path: '/api/video-montage/cover-frames',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiVideoMontageDetectTextRoute =
   ApiVideoMontageDetectTextRouteImport.update({
     id: '/api/video-montage/detect-text',
@@ -665,6 +678,8 @@ export interface FileRoutesByFullPath {
   '/api/trends/accounts': typeof ApiTrendsAccountsRouteWithChildren
   '/api/trends/feed': typeof ApiTrendsFeedRoute
   '/api/trends/templates': typeof ApiTrendsTemplatesRoute
+  '/api/video-montage/cover': typeof ApiVideoMontageCoverRoute
+  '/api/video-montage/cover-frames': typeof ApiVideoMontageCoverFramesRoute
   '/api/video-montage/detect-text': typeof ApiVideoMontageDetectTextRoute
   '/api/video-montage/reedit': typeof ApiVideoMontageReeditRoute
   '/api/video-montage/start': typeof ApiVideoMontageStartRoute
@@ -761,6 +776,8 @@ export interface FileRoutesByTo {
   '/api/trends/accounts': typeof ApiTrendsAccountsRouteWithChildren
   '/api/trends/feed': typeof ApiTrendsFeedRoute
   '/api/trends/templates': typeof ApiTrendsTemplatesRoute
+  '/api/video-montage/cover': typeof ApiVideoMontageCoverRoute
+  '/api/video-montage/cover-frames': typeof ApiVideoMontageCoverFramesRoute
   '/api/video-montage/detect-text': typeof ApiVideoMontageDetectTextRoute
   '/api/video-montage/reedit': typeof ApiVideoMontageReeditRoute
   '/api/video-montage/start': typeof ApiVideoMontageStartRoute
@@ -859,6 +876,8 @@ export interface FileRoutesById {
   '/api/trends/accounts': typeof ApiTrendsAccountsRouteWithChildren
   '/api/trends/feed': typeof ApiTrendsFeedRoute
   '/api/trends/templates': typeof ApiTrendsTemplatesRoute
+  '/api/video-montage/cover': typeof ApiVideoMontageCoverRoute
+  '/api/video-montage/cover-frames': typeof ApiVideoMontageCoverFramesRoute
   '/api/video-montage/detect-text': typeof ApiVideoMontageDetectTextRoute
   '/api/video-montage/reedit': typeof ApiVideoMontageReeditRoute
   '/api/video-montage/start': typeof ApiVideoMontageStartRoute
@@ -957,6 +976,8 @@ export interface FileRouteTypes {
     | '/api/trends/accounts'
     | '/api/trends/feed'
     | '/api/trends/templates'
+    | '/api/video-montage/cover'
+    | '/api/video-montage/cover-frames'
     | '/api/video-montage/detect-text'
     | '/api/video-montage/reedit'
     | '/api/video-montage/start'
@@ -1053,6 +1074,8 @@ export interface FileRouteTypes {
     | '/api/trends/accounts'
     | '/api/trends/feed'
     | '/api/trends/templates'
+    | '/api/video-montage/cover'
+    | '/api/video-montage/cover-frames'
     | '/api/video-montage/detect-text'
     | '/api/video-montage/reedit'
     | '/api/video-montage/start'
@@ -1150,6 +1173,8 @@ export interface FileRouteTypes {
     | '/api/trends/accounts'
     | '/api/trends/feed'
     | '/api/trends/templates'
+    | '/api/video-montage/cover'
+    | '/api/video-montage/cover-frames'
     | '/api/video-montage/detect-text'
     | '/api/video-montage/reedit'
     | '/api/video-montage/start'
@@ -1244,6 +1269,8 @@ export interface RootRouteChildren {
   ApiTrendsAccountsRoute: typeof ApiTrendsAccountsRouteWithChildren
   ApiTrendsFeedRoute: typeof ApiTrendsFeedRoute
   ApiTrendsTemplatesRoute: typeof ApiTrendsTemplatesRoute
+  ApiVideoMontageCoverRoute: typeof ApiVideoMontageCoverRoute
+  ApiVideoMontageCoverFramesRoute: typeof ApiVideoMontageCoverFramesRoute
   ApiVideoMontageDetectTextRoute: typeof ApiVideoMontageDetectTextRoute
   ApiVideoMontageReeditRoute: typeof ApiVideoMontageReeditRoute
   ApiVideoMontageStartRoute: typeof ApiVideoMontageStartRoute
@@ -1701,6 +1728,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTrendsTemplatesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/video-montage/cover': {
+      id: '/api/video-montage/cover'
+      path: '/api/video-montage/cover'
+      fullPath: '/api/video-montage/cover'
+      preLoaderRoute: typeof ApiVideoMontageCoverRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/video-montage/cover-frames': {
+      id: '/api/video-montage/cover-frames'
+      path: '/api/video-montage/cover-frames'
+      fullPath: '/api/video-montage/cover-frames'
+      preLoaderRoute: typeof ApiVideoMontageCoverFramesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/video-montage/detect-text': {
       id: '/api/video-montage/detect-text'
       path: '/api/video-montage/detect-text'
@@ -2045,6 +2086,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTrendsAccountsRoute: ApiTrendsAccountsRouteWithChildren,
   ApiTrendsFeedRoute: ApiTrendsFeedRoute,
   ApiTrendsTemplatesRoute: ApiTrendsTemplatesRoute,
+  ApiVideoMontageCoverRoute: ApiVideoMontageCoverRoute,
+  ApiVideoMontageCoverFramesRoute: ApiVideoMontageCoverFramesRoute,
   ApiVideoMontageDetectTextRoute: ApiVideoMontageDetectTextRoute,
   ApiVideoMontageReeditRoute: ApiVideoMontageReeditRoute,
   ApiVideoMontageStartRoute: ApiVideoMontageStartRoute,

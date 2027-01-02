@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.742",
+    date: "2027-01-02",
+    bullets: {
+      ru: [
+        "В карточке готового монтажа в чате OKI можно сделать обложку 3:4: выбрать кадр, поправить заголовок и скачать её",
+        "Динамические врезки приближают кадр плавно и возвращают его к обычному масштабу на склейке",
+        "Если в исходном видео уже есть текст, приближение не применяется, чтобы текст не обрезался",
+      ],
+      en: [
+        "The finished montage card in the OKI chat can make a 3:4 cover: pick a frame, edit the title and download it",
+        "Dynamic inserts zoom the frame smoothly and return to the normal scale at the cut",
+        "If the source video already contains text, the zoom is not applied so the text is not cropped",
+      ],
+    },
+  },
+  {
     version: "1.741",
     date: "2027-01-02",
     bullets: {

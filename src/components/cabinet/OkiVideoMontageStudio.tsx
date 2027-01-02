@@ -5,6 +5,7 @@ import {
   Check,
   Download,
   Film,
+  ImageIcon,
   Loader2,
   Music,
   RefreshCw,
@@ -26,6 +27,8 @@ import {
   formatMontageDuration,
   MONTAGE_MAX_CLIP_BYTES,
   MONTAGE_MAX_CLIP_DURATION_SEC,
+  MONTAGE_COVER_CREDITS,
+  MONTAGE_COVER_TITLE_MAX,
   MONTAGE_MAX_CLIPS,
   MONTAGE_MAX_TOTAL_DURATION_SEC,
   MONTAGE_MUSIC_OPTIONS,
@@ -92,6 +95,12 @@ export function OkiVideoMontageStudio() {
   const [starting, setStarting] = useState(false);
   const [job, setJob] = useState<MontageJobSnapshot | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
+  const [coverTitle, setCoverTitle] = useState("");
+  const [coverFrameSec, setCoverFrameSec] = useState<number | null>(null);
+  const [coverFramesLoading, setCoverFramesLoading] = useState(false);
+  const [coverGenerating, setCoverGenerating] = useState(false);
+  const [coverError, setCoverError] = useState<string | null>(null);
+  const coverFramesRequestedRef = useRef<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Постредактор
@@ -352,6 +361,11 @@ export function OkiVideoMontageStudio() {
         error: null,
         createdAt: new Date().toISOString(),
         completedAt: null,
+        coverUrl: null,
+        coverTitle: null,
+        coverFrameSec: null,
+        coverCandidates: [],
+        defaultCoverTitle: "",
       });
       toast.success(`Монтаж запущен - списано ${data.creditsCharged ?? price.total} кр.`);
     } catch (err) {
@@ -396,7 +410,7 @@ export function OkiVideoMontageStudio() {
       if (!res.ok || !data.ok || !data.job) {
         throw new Error(data.error || "Не удалось пересобрать ролик");
       }
-      if (typeof data.balance === "number") updateLiveCredits(data.balance);
+      if (typeof data.balance === "number") updateLiveCredits({ balance: data.balance });
       setJob(data.job);
       setShowReedit(false);
       toast.success("Ролик обновлён и сохранён в «Мой контент»");
@@ -414,6 +428,78 @@ export function OkiVideoMontageStudio() {
     setJobId(null);
     setErrorMsg(null);
     setShowReedit(false);
+    setCoverTitle("");
+    setCoverFrameSec(null);
+    setCoverError(null);
+    coverFramesRequestedRef.current = null;
+  };
+
+
+  // Подбор кадров для обложки, когда ролик готов (бесплатно)
+  useEffect(() => {
+    if (!job || job.status !== "ready" || !job.outputUrl) return;
+    setCoverTitle((prev) => prev || job.coverTitle || job.defaultCoverTitle || "");
+    if (job.coverFrameSec !== null && job.coverFrameSec !== undefined) {
+      setCoverFrameSec((prev) => (prev === null ? job.coverFrameSec : prev));
+    }
+    if (job.coverCandidates.length > 0) {
+      setCoverFrameSec((prev) => (prev === null ? job.coverCandidates[0]!.sec : prev));
+      return;
+    }
+    if (coverFramesRequestedRef.current === job.id) return;
+    coverFramesRequestedRef.current = job.id;
+    let active = true;
+    setCoverFramesLoading(true);
+    void (async () => {
+      try {
+        const res = await templateFetch("/api/video-montage/cover-frames", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ jobId: job.id }),
+        });
+        const data = (await res.json()) as { ok?: boolean; job?: MontageJobSnapshot; error?: string };
+        if (!active) return;
+        if (data.ok && data.job) {
+          setJob(data.job);
+          if (data.job.coverCandidates[0]) setCoverFrameSec((prev) => (prev === null ? data.job!.coverCandidates[0]!.sec : prev));
+        } else {
+          setCoverError(data.error || "Не удалось подобрать кадры для обложки");
+        }
+      } catch {
+        if (active) setCoverError("Не удалось подобрать кадры для обложки");
+      } finally {
+        if (active) setCoverFramesLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [job]);
+
+  const handleGenerateCover = async () => {
+    if (!job || coverGenerating) return;
+    setCoverGenerating(true);
+    setCoverError(null);
+    try {
+      const res = await templateFetch("/api/video-montage/cover", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jobId: job.id, title: coverTitle, frameSec: coverFrameSec }),
+      });
+      const data = (await res.json()) as { ok?: boolean; job?: MontageJobSnapshot; balance?: number; error?: string };
+      if (data.ok && data.job) {
+        setJob(data.job);
+        if (typeof data.balance === "number") updateLiveCredits(data.balance);
+      } else {
+        setCoverError(data.error || "Не удалось сделать обложку");
+      }
+    } catch {
+      setCoverError("Не удалось сделать обложку");
+    } finally {
+      setCoverGenerating(false);
+    }
   };
 
   const isProcessing = job?.status === "queued" || job?.status === "processing";
@@ -671,6 +757,98 @@ export function OkiVideoMontageStudio() {
                 </div>
               ) : null}
             </div>
+          </div>
+          <div className="space-y-3 rounded-2xl border border-border bg-muted/30 p-3.5" data-testid="montage-cover">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <ImageIcon className="size-4 text-foreground" />
+                <p className="text-[14px] font-semibold text-foreground">Обложка</p>
+              </div>
+              <p className="text-[12px] text-muted-foreground">
+                Вертикальная обложка 3:4, 1080×1440. Заголовок можно поправить, кадр - выбрать из предложенных.
+              </p>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[12px] text-muted-foreground" htmlFor="montage-cover-title">Заголовок на обложке</label>
+              <input
+                id="montage-cover-title"
+                type="text"
+                value={coverTitle}
+                maxLength={MONTAGE_COVER_TITLE_MAX}
+                onChange={(e) => setCoverTitle(e.target.value)}
+                placeholder={job.defaultCoverTitle}
+                className="h-10 w-full rounded-xl border border-border bg-background px-3 text-[16px] text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                data-testid="montage-cover-title"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <p className="text-[12px] text-muted-foreground">Кадр для фона</p>
+              {coverFramesLoading ? (
+                <p className="flex items-center gap-2 text-[12px] text-muted-foreground">
+                  <Loader2 className="size-3.5 animate-spin" />
+                  Подбираю кадры...
+                </p>
+              ) : null}
+              {job.coverCandidates.length > 0 ? (
+                <div className="flex flex-wrap gap-2" data-testid="montage-cover-frames">
+                  {job.coverCandidates.map((cand, idx) => {
+                    const selected = coverFrameSec !== null && Math.abs(coverFrameSec - cand.sec) < 0.02;
+                    return (
+                      <button
+                        key={cand.sec}
+                        type="button"
+                        onClick={() => setCoverFrameSec(cand.sec)}
+                        aria-pressed={selected}
+                        aria-label={"Кадр " + (idx + 1)}
+                        className={cn(
+                          "relative aspect-[3/4] w-[72px] overflow-hidden rounded-lg border bg-black",
+                          selected ? "border-foreground ring-2 ring-foreground" : "border-border",
+                        )}
+                      >
+                        <img src={cand.url} alt="" className="h-full w-full object-cover" />
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={coverGenerating || coverFramesLoading}
+                onClick={() => void handleGenerateCover()}
+                className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full bg-foreground px-4 py-2 text-[13px] font-semibold text-background transition hover:opacity-90 disabled:opacity-50"
+                data-testid="montage-cover-generate"
+              >
+                {coverGenerating ? <Loader2 className="size-4 animate-spin" /> : <ImageIcon className="size-4" />}
+                {coverGenerating ? "Делаю обложку..." : (job.coverUrl ? "Обновить обложку" : "Сделать обложку") + " (" + MONTAGE_COVER_CREDITS + " кр.)"}
+              </button>
+              {job.coverUrl ? (
+                <a
+                  href={job.coverUrl}
+                  download="xreels-cover.png"
+                  className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full border border-border bg-muted/60 px-4 py-2 text-[13px] font-medium text-foreground transition hover:bg-muted"
+                  data-testid="montage-cover-download"
+                >
+                  <Download className="size-4" />
+                  Скачать обложку
+                </a>
+              ) : null}
+            </div>
+
+            {coverError ? <p className="text-[12px] text-foreground" role="alert">{coverError}</p> : null}
+
+            {job.coverUrl ? (
+              <img
+                src={job.coverUrl}
+                alt={job.coverTitle ? "Обложка: " + job.coverTitle : "Обложка ролика"}
+                className="aspect-[3/4] w-full max-w-[220px] rounded-xl border border-border object-cover"
+                data-testid="montage-cover-preview"
+              />
+            ) : null}
           </div>
         </div>
       ) : null}

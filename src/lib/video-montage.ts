@@ -12,6 +12,9 @@ export const MONTAGE_MAX_CLIP_DURATION_SEC = 20 * 60; // 20 минут на од
 export const MONTAGE_MAX_TOTAL_DURATION_SEC = 40 * 60; // 40 минут суммарно
 
 export const MONTAGE_REEDIT_CREDITS = 2;
+/** Обложка 3:4 к готовому монтажу. Подбор кадров бесплатный. */
+export const MONTAGE_COVER_CREDITS = 1;
+export const MONTAGE_COVER_TITLE_MAX = 90;
 
 export type MontageMode = "retakes" | "story";
 export type MontagePace = "calm" | "dynamic" | "fast";
@@ -49,12 +52,25 @@ export type MontagePlanSegment = {
   isHighlight?: boolean;
 };
 
+export type MontageCoverCandidate = {
+  sec: number;
+  path: string;
+};
+
+export type MontageCover = {
+  path: string;
+  title: string;
+  frameSec: number;
+};
+
 export type MontagePlan = {
   segments: MontagePlanSegment[];
   subtitles: SubtitleSegment[];
   totalDurationSec: number;
   summary: string;
   sourceTextDetected?: boolean;
+  cover?: MontageCover | null;
+  coverCandidates?: MontageCoverCandidate[];
 };
 
 export type MontagePriceBreakdown = {
@@ -86,6 +102,11 @@ export type MontageJobSnapshot = {
   error: string | null;
   createdAt: string;
   completedAt: string | null;
+  coverUrl: string | null;
+  coverTitle: string | null;
+  coverFrameSec: number | null;
+  coverCandidates: Array<{ sec: number; url: string }>;
+  defaultCoverTitle: string;
 };
 
 export const MONTAGE_SOURCE_TEXT_NOTICE = "В исходнике уже есть текст - свои субтитры выключил, можно включить";
@@ -346,4 +367,25 @@ export function formatMontageDuration(sec: number): string {
   const m = Math.floor(safe / 60);
   const s = safe % 60;
   return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+/** Заголовок обложки по умолчанию: первая фраза, иначе первая реплика монтажа, иначе цель. */
+export function defaultMontageCoverTitle(
+  brief: Pick<MontageBrief, "firstPhrase" | "goal">,
+  plan: Pick<MontagePlan, "segments" | "subtitles"> | null | undefined,
+): string {
+  const clean = (value: string | undefined | null) => (value ?? "").replace(/\s+/g, " ").trim();
+  const candidates = [
+    clean(brief.firstPhrase),
+    clean(plan?.subtitles?.find((s) => clean(s.text))?.text),
+    clean(plan?.segments?.find((s) => clean(s.text))?.text),
+    clean(brief.goal),
+  ];
+  const picked = candidates.find((c) => c.length > 0) ?? "Мой ролик";
+  return picked.slice(0, MONTAGE_COVER_TITLE_MAX);
+}
+
+export function normalizeMontageCoverTitle(raw: unknown, fallback: string): string {
+  const text = typeof raw === "string" ? raw.replace(/\s+/g, " ").trim() : "";
+  return (text || fallback).slice(0, MONTAGE_COVER_TITLE_MAX);
 }
