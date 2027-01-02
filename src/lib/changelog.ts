@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.739",
+    date: "2027-01-02",
+    bullets: {
+      ru: [
+        "В новом чате OKI появилась карточка «Монтаж из твоих видео»: загрузи до 10 клипов, и система соберёт Reels 1080×1920",
+        "Автовыбор лучших дублей, вырезание пауз, 6 стилей субтитров в безопасной зоне, музыка и монтаж даже без речи",
+        "Стоимость видна сразу до запуска, а готовый ролик можно поправить без повторной загрузки клипов",
+      ],
+      en: [
+        "Added «Montage from your videos» in OKI new chat: upload up to 10 clips to build a 1080×1920 Reel",
+        "Automatic best-take selection, pause trimming, 6 safe-zone subtitle styles, music, and music-cut mode when clips have no speech",
+        "Upfront credit pricing before launch and quick post-render edits without re-uploading clips",
+      ],
+    },
+  },
+  {
     version: "1.738",
     date: "2027-01-02",
     bullets: {

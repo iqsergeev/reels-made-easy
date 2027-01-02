@@ -186,6 +186,9 @@ import { OkiScenarioCards, type OkiExtraFeature } from "./OkiScenarioCards";
 const OkiAvatarVideoStudio = lazy(() =>
   import("./ExpertVideoStudio").then((m) => ({ default: m.ExpertVideoStudio })),
 );
+const OkiVideoMontageStudio = lazy(() =>
+  import("./OkiVideoMontageStudio").then((m) => ({ default: m.OkiVideoMontageStudio })),
+);
 const OkiDirectGenerationEditor = lazy(() =>
   import("./OkiDirectGenerationEditor").then((m) => ({ default: m.OkiDirectGenerationEditor })),
 );
@@ -583,6 +586,7 @@ export function AssistantChat({
   const [overlayFunnelTurns, setOverlayFunnelTurns] = useState<Record<string, boolean>>({});
   const [yappingFunnelTurns, setYappingFunnelTurns] = useState<Record<string, boolean>>({});
   const [avatarVideoTurns, setAvatarVideoTurns] = useState<Record<string, boolean>>({});
+  const [videoMontageTurns, setVideoMontageTurns] = useState<Record<string, boolean>>({});
   const [directEditorTurns, setDirectEditorTurns] = useState<Record<string, "video" | "image">>({});
   const startScenarioCard = (card: OkiScenarioCard) => {
     setFocusedReply(null);
@@ -680,12 +684,39 @@ export function AssistantChat({
       openDirectEditor("image");
       return;
     }
+    if (feature === "video-montage") {
+      const id = "video-montage-" + Date.now();
+      const title = lang === "en" ? "Montage from your videos" : "Монтаж из твоих видео";
+      setFocusedReply(null);
+      setActiveScenario(null);
+      setOverlayFunnelTurns({});
+      setYappingFunnelTurns({});
+      setAvatarVideoTurns({});
+      setDirectEditorTurns({});
+      setVideoMontageTurns({ [id]: true });
+      setTurns([
+        {
+          id,
+          at: Date.now(),
+          user: title,
+          scenarioTitle: title,
+          answer: {
+            kind: "text",
+            text: lang === "en"
+              ? "Upload up to 10 clips right here - I will pick the best takes, trim pauses, and add subtitles and music."
+              : "Загрузи до 10 видео прямо здесь - выберу лучшие дубли, вырежу паузы и соберу Reels с субтитрами и музыкой.",
+          },
+        },
+      ]);
+      return;
+    }
     const id = "avatar-video-" + Date.now();
     const title = lang === "en" ? "Avatar video" : "Видео с аватаром";
     setFocusedReply(null);
     setActiveScenario(null);
     setOverlayFunnelTurns({});
     setYappingFunnelTurns({});
+    setVideoMontageTurns({});
     setAvatarVideoTurns({ [id]: true });
     setTurns([
       {
@@ -3849,6 +3880,13 @@ export function AssistantChat({
                       <div className="w-full min-w-0" data-testid="oki-avatar-video">
                         <Suspense fallback={<p className="text-xs text-muted-foreground">{lang === "en" ? "Loading..." : "Открываю видео с аватаром..."}</p>}>
                           <OkiAvatarVideoStudio />
+                        </Suspense>
+                      </div>
+                    ) : null}
+                    {videoMontageTurns[turn.id] ? (
+                      <div className="w-full min-w-0" data-testid="oki-video-montage">
+                        <Suspense fallback={<p className="text-xs text-muted-foreground">{lang === "en" ? "Loading..." : "Открываю монтаж..."}</p>}>
+                          <OkiVideoMontageStudio />
                         </Suspense>
                       </div>
                     ) : null}

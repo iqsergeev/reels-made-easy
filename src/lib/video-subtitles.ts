@@ -1,4 +1,4 @@
-import { IG_REELS_SAFE_BOTTOM, IG_REELS_SAFE_RIGHT } from "./ig-content-sizes";
+import { IG_REELS_SAFE_BOTTOM, IG_REELS_SAFE_RIGHT, IG_REELS_SAFE_TOP } from "./ig-content-sizes";
 /**
  * Общие типы, стили и генератор .ass субтитров с пословной подсветкой для роликов xReels.
  * Чистый модуль без зависимостей от браузера и Node - используется на сервере и в клиенте.
@@ -18,7 +18,7 @@ export type SubtitleSegment = {
   words?: SubtitleWord[] | undefined;
 };
 
-export type SubtitleStyleId = "classic" | "pill" | "bold" | "minimal";
+export type SubtitleStyleId = "classic" | "pill" | "bold" | "minimal" | "karaoke" | "cinema";
 
 export type SubtitleStyleSpec = {
   id: SubtitleStyleId;
@@ -54,13 +54,27 @@ export const SUBTITLE_STYLES: readonly SubtitleStyleSpec[] = [
     description: "Аккуратные компактные субтитры в безопасной зоне снизу",
     sample: "Тихий стиль",
   },
+  {
+    id: "karaoke",
+    name: "Караоке",
+    description: "Яркая подсветка текущего слова с плотной тёмной обводкой",
+    sample: "ЯРКОЕ СЛОВО",
+    uppercase: true,
+  },
+  {
+    id: "cinema",
+    name: "Кино",
+    description: "Аккуратные титры с увеличенным межбуквенным интервалом",
+    sample: "К И Н О",
+    uppercase: true,
+  },
 ] as const;
 
 export const DEFAULT_SUBTITLE_STYLE: SubtitleStyleId = "classic";
 export const MAX_STITCH_VIDEOS = 5;
 
 export function isSubtitleStyleId(value: string): value is SubtitleStyleId {
-  return value === "classic" || value === "pill" || value === "bold" || value === "minimal";
+  return value === "classic" || value === "pill" || value === "bold" || value === "minimal" || value === "karaoke" || value === "cinema";
 }
 
 /** Экранирование спецсимволов ASS, чтобы скобки и слэши из текста не ломали теги. */
@@ -228,6 +242,40 @@ function styleConfigFor(styleId: SubtitleStyleId, playResX: number, playResY: nu
         maxWords: isLandscape ? 5 : 3,
         maxChars: isLandscape ? 34 : 20,
       };
+    case "karaoke":
+      return {
+        fontSize: px(isLandscape ? 54 : 66),
+        bold: -1,
+        primary: "&H00EAEAEA",
+        outlineColour: "&H00000000",
+        backColour: "&H90000000",
+        borderStyle: 1,
+        outline: Math.max(4, px(isLandscape ? 5 : 7)),
+        shadow: Math.max(2, px(3)),
+        marginV: px(isLandscape ? 82 : IG_REELS_SAFE_BOTTOM + 24),
+        activeOverride: "{\\c&H00FFFFFF&\\b1\\fscx114\\fscy114}",
+        inactiveOverride: "{\\c&H00E8E8E8&\\b1\\fscx100\\fscy100}",
+        uppercase: true,
+        maxWords: isLandscape ? 5 : 3,
+        maxChars: isLandscape ? 32 : 20,
+      };
+    case "cinema":
+      return {
+        fontSize: px(isLandscape ? 40 : 46),
+        bold: 0,
+        primary: "&H00F2F2F2",
+        outlineColour: "&H60000000",
+        backColour: "&H50000000",
+        borderStyle: 1,
+        outline: Math.max(2, px(3)),
+        shadow: Math.max(1, px(2)),
+        marginV: px(isLandscape ? 70 : IG_REELS_SAFE_BOTTOM + 28),
+        activeOverride: "{\\c&H00FFFFFF&\\b1\\fsp3}",
+        inactiveOverride: "{\\c&H00C8C8C8&\\b0\\fsp3}",
+        uppercase: true,
+        maxWords: isLandscape ? 6 : 4,
+        maxChars: isLandscape ? 40 : 26,
+      };
     case "minimal":
       return {
         fontSize: px(isLandscape ? 42 : 48),
@@ -273,7 +321,7 @@ function styleConfigFor(styleId: SubtitleStyleId, playResX: number, playResY: nu
 export function buildAssSubtitles(
   segments: readonly SubtitleSegment[],
   styleId: SubtitleStyleId = DEFAULT_SUBTITLE_STYLE,
-  options?: { playResX?: number; playResY?: number },
+  options?: { playResX?: number; playResY?: number; openingHook?: { text: string; durationSec?: number } },
 ): string {
   const playResX = Math.max(320, Math.round(options?.playResX ?? 1080));
   const playResY = Math.max(320, Math.round(options?.playResY ?? 1920));
@@ -292,10 +340,17 @@ export function buildAssSubtitles(
     "[V4+ Styles]",
     "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
     `Style: Default,DejaVu Sans,${cfg.fontSize},${cfg.primary},&H00FFFFFF,${cfg.outlineColour},${cfg.backColour},${cfg.bold},0,0,0,100,100,0,0,${cfg.borderStyle},${cfg.outline},${cfg.shadow},2,${marginX},${marginR},${cfg.marginV},1`,
+    `Style: Hook,DejaVu Sans,${Math.max(28, Math.round(cfg.fontSize * 0.96))},&H00FFFFFF,&H00FFFFFF,&H90000000,&H90000000,-1,0,0,0,100,100,0,0,3,${Math.max(10, Math.round(playResY * 0.008))},0,8,${marginX},${marginR},${Math.round((playResY * (IG_REELS_SAFE_TOP + 36)) / 1920)},1`,
     "",
     "[Events]",
     "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
   ];
+
+  const hookText = options?.openingHook?.text?.trim();
+  if (hookText) {
+    const hookDur = Math.max(1.2, Math.min(4.5, Number(options?.openingHook?.durationSec ?? 2.6)));
+    lines.push(`Dialogue: 1,${formatAssTime(0.1)},${formatAssTime(hookDur)},Hook,,0,0,0,,${escapeAssText(hookText)}`);
+  }
 
   const sortedSegments = [...segments]
     .filter((s) => s.text.trim().length > 0)
