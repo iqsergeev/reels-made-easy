@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.743",
+    date: "2027-01-02",
+    bullets: {
+      ru: [
+        "OKI разбирает открытый Instagram по нику, показывает подложки, медиаплан и ролики для самостоятельной публикации прямо в чате",
+        "Нажми на подложку в «Моём контенте», чтобы посмотреть её; новые подложки сохраняются без нарезки",
+        "Баланс можно пополнить рядом с его отображением и в чате OKI; в разделе «В тренде» появилась кнопка «Показать результаты»",
+      ],
+      en: [
+        "OKI analyzes a public Instagram profile by username and shows backgrounds, the content plan and videos for manual publishing right in chat",
+        "Click a background in My content to watch it; new backgrounds are saved without splitting",
+        "Top up your balance wherever it is shown and in the OKI chat; Trending now has a button that takes you to the results",
+      ],
+    },
+  },
+  {
     version: "1.742",
     date: "2027-01-02",
     bullets: {

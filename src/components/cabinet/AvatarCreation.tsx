@@ -1,3 +1,4 @@
+import { CreditTopupButton } from "@/components/cabinet/CreditTopupDialog";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, ImagePlus, Loader2, Mic, Square, Upload, X } from "lucide-react";
 import { AvatarCreationButton } from "./AvatarCreationEntry";
@@ -705,9 +706,12 @@ export function AvatarCreationHost() {
                   <span>{c.credits(quote.total)}</span>
                 </div>
                 {balance !== null && (
-                  <div className="flex justify-between gap-2 text-muted-foreground">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground">
                     <span>{c.balance}</span>
-                    <span>{c.credits(balance)}</span>
+                    <span className="flex items-center gap-2">
+                      {c.credits(balance)}
+                      <CreditTopupButton primary={notEnough} className="min-h-8 px-3 py-1 text-[12px]" />
+                    </span>
                   </div>
                 )}
               </div>

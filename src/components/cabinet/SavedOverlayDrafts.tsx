@@ -5,6 +5,7 @@ import { buildWorkshopDrafts, deleteWorkshopDraft, getWorkshopPlayback } from "@
 import { approveReel } from "@/lib/reel-approval.functions";
 import { scenarioScreenParagraphs, SCENARIO_TEXT_MAX } from "@/lib/scenario-samples";
 import { PodlozhkaPreview } from "./PodlozhkaPreview";
+import { OverlayPreviewDialog } from "./OverlayPreviewDialog";
 
 /** Черновики подложек, сохранённые из чата OKI. */
 export function SavedOverlayDrafts() {
@@ -86,7 +87,7 @@ export function SavedOverlayDrafts() {
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {items.map((d) => (
           <li key={d.id} className="flex min-w-0 flex-col gap-2 rounded-2xl border border-border bg-card p-2" data-testid={`saved-overlay-draft-${d.id}`}>
-            <PodlozhkaPreview videoUrl={d.videoUrl} text={d.hookText} mode={d.style} testId={`saved-overlay-preview-${d.id}`} />
+<SavedDraftPreview draft={d} />
             <p className="line-clamp-3 text-[11px] text-muted-foreground">{d.caption}</p>
             <div className="mt-auto flex flex-wrap gap-1.5">
               <button type="button" disabled={busy !== null} onClick={() => void assemble(d)} className="h-8 cursor-pointer rounded-full bg-foreground px-3 text-[11px] font-semibold text-background disabled:opacity-50">
@@ -100,5 +101,22 @@ export function SavedOverlayDrafts() {
         ))}
       </ul>
     </div>
+  );
+}
+
+function SavedDraftPreview({ draft }: { draft: SavedOverlayDraft }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={"Смотреть подложку: " + draft.name}
+        className="block w-full cursor-pointer rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        onClick={() => setOpen(true)}
+      >
+        <PodlozhkaPreview videoUrl={draft.videoUrl} text={draft.hookText} mode={draft.style} testId={"saved-overlay-preview-" + draft.id} />
+      </button>
+      {open ? <OverlayPreviewDialog title={draft.name} videoUrl={draft.videoUrl} onClose={() => setOpen(false)} /> : null}
+    </>
   );
 }

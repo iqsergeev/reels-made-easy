@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Film, LoaderCircle, Plus, RotateCcw, Trash2, Upload, X } from "lucide-react";
+import { Film, LoaderCircle, Play, Plus, RotateCcw, Trash2, Upload, X } from "lucide-react";
 import {
   confirmOverlayUpload,
   deleteOverlay,
@@ -22,6 +22,7 @@ import { runOverlayUploads, type FailedOverlayUpload } from "@/lib/overlay-uploa
 import { requestOpenPlan } from "@/lib/plan-limit";
 import { cn } from "@/lib/utils";
 import { OverlayThumb } from "./OverlayThumb";
+import { OverlayPreviewDialog } from "./OverlayPreviewDialog";
 
 const SavedStoryVideos = lazy(() => import("./SavedStoryVideos").then((m) => ({ default: m.SavedStoryVideos })));
 const SavedOverlayDrafts = lazy(() => import("./SavedOverlayDrafts").then((m) => ({ default: m.SavedOverlayDrafts })));
@@ -99,6 +100,7 @@ export function OverlayLibrary({
   const [error, setError] = useState("");
   const [limitReached, setLimitReached] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [previewItem, setPreviewItem] = useState<UserOverlayItem | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -397,19 +399,19 @@ export function OverlayLibrary({
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" data-testid="overlay-library-grid">
           {items.map((item) => {
             const confirming = confirmDeleteId === item.id;
-            const effectiveDuration = item.duration ?? detectedDurations[item.id] ?? null;
+            const effectiveDuration = detectedDurations["actual:" + item.id] ?? item.duration ?? detectedDurations[item.id] ?? null;
             return (
               <li
                 key={item.id}
                 data-testid={`overlay-card-${item.id}`}
                 className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card"
               >
-                <div
-                  className={cn(
-                    "relative aspect-[9/16] w-full bg-[#1a1a1a]",
-                    onSelectOverlay && "cursor-pointer",
-                  )}
-                  onClick={() => onSelectOverlay?.(item)}
+                <button
+                  type="button"
+                  aria-label={"Смотреть подложку: " + item.fileName}
+                  data-testid={"overlay-preview-" + item.id}
+                  className="group relative aspect-[9/16] w-full cursor-pointer overflow-hidden bg-[#1a1a1a] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  onClick={() => setPreviewItem(item)}
                 >
                   <OverlayThumb
                     key={`${item.id}:${item.previewUrl ?? ""}`}
@@ -420,13 +422,16 @@ export function OverlayLibrary({
                       setDetectedDurations((prev) => (prev[item.id] ? prev : { ...prev, [item.id]: d }))
                     }
                   />
+                  <span className="pointer-events-none absolute inset-0 m-auto flex size-11 items-center justify-center rounded-full bg-black/55 text-white" aria-hidden="true">
+                    <Play className="ml-0.5 size-5 fill-current" />
+                  </span>
                   <span className="absolute bottom-2 left-2 rounded-full bg-[var(--pill)]/90 px-2 py-0.5 text-[11px] font-medium text-foreground">
                     {formatDuration(effectiveDuration)}
                   </span>
-                </div>
+                </button>
 
                 <div className="flex flex-1 flex-col justify-between gap-2 p-2.5">
-                  <div className="min-w-0">
+                  <div className="min-w-0 cursor-pointer" onClick={() => setPreviewItem(item)}>
                     <p className="truncate text-xs font-medium text-foreground" title={item.fileName}>
                       {item.fileName}
                     </p>
@@ -483,6 +488,23 @@ export function OverlayLibrary({
           })}
         </ul>
       )}
+      {previewItem ? (
+        <OverlayPreviewDialog
+          key={previewItem.id}
+          title={previewItem.fileName}
+          videoUrl={previewItem.videoUrl}
+          previewUrl={previewItem.previewUrl}
+          duration={previewItem.duration ?? detectedDurations[previewItem.id] ?? null}
+          onClose={() => setPreviewItem(null)}
+          onRefresh={async () => {
+            const res = await apiRef.current.list();
+            const fresh = res.items.find((it) => it.id === previewItem.id);
+            return fresh?.videoUrl ?? null;
+          }}
+          onDuration={(d) => setDetectedDurations((prev) => (prev["actual:" + previewItem.id] === d ? prev : { ...prev, ["actual:" + previewItem.id]: d }))}
+          onSelect={onSelectOverlay ? () => onSelectOverlay(previewItem) : undefined}
+        />
+      ) : null}
     </section>
   );
 }

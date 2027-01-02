@@ -1,4 +1,5 @@
 import { OkiFace, type OkiFaceState } from "./OkiFace";
+import { CreditTopupButton } from "./CreditTopupDialog";
 import { readOkiVoiceLevel } from "@/lib/oki-voice-session";
 import { cn } from "@/lib/utils";
 
@@ -9,7 +10,9 @@ export function OkiChatHeader({
   hideBrand = false,
   className,
   testId = "oki-chat-header",
+  showTopup = false,
 }: {
+  showTopup?: boolean;
   subscriptionLabel: string;
   faceState?: OkiFaceState;
   hideBrand?: boolean;
@@ -47,6 +50,12 @@ export function OkiChatHeader({
       >
         {subscriptionLabel}
       </p>
+      {showTopup ? (
+        <CreditTopupButton
+          testId="oki-header-topup"
+          className="min-h-7 shrink-0 px-2.5 py-1 text-[11px] font-medium"
+        />
+      ) : null}
     </div>
   );
 }

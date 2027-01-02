@@ -7,6 +7,7 @@ const PUBLIC_AUDIT_TIMEOUT_MS = 10_000;
 export async function runPublicInstagramAudit(
   handle: string,
   lang: OkiReplyLang,
+  timeoutMs = PUBLIC_AUDIT_TIMEOUT_MS,
 ): Promise<OnbLinkReport | null> {
   const work = (async () => {
     const { analyzeLinks } = await import("./onboarding-chat.server");
@@ -20,7 +21,7 @@ export async function runPublicInstagramAudit(
     return await Promise.race([
       work,
       new Promise<null>((resolve) => {
-        timer = setTimeout(() => resolve(null), PUBLIC_AUDIT_TIMEOUT_MS);
+        timer = setTimeout(() => resolve(null), timeoutMs);
       }),
     ]);
   } catch {

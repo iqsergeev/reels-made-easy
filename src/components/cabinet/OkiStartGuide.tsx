@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronUp, LoaderCircle, Send, Upload, X } from "lucide-react";
 import { OkiChatHeader } from "./OkiChatHeader";
+import { CreditTopupButton, InlineCreditTopup } from "./CreditTopupDialog";
+import { isLowCreditsText } from "@/lib/credit-topup-detect";
 import { OkiAccountConnectCard, type OkiSocialConnectResult } from "./OkiAccountConnectCard";
 import type { ChatAccount } from "@/lib/chat-account";
 import type { ConnectPlatform } from "@/lib/instagram-connect";
@@ -19,6 +21,8 @@ import {
 import type { GuideInput, GuideViewResult } from "@/lib/oki-guide.server";
 import { okiGuideAct } from "@/lib/oki-guide.functions";
 import { uploadOverlay, confirmOverlayUpload } from "@/lib/overlays.functions";
+import { GuideBackingsPreview, GuideContentPreview } from "./OkiGuidePreviews";
+import { guideBackingReply, guardGuideSocialClaims, mentionsGuideBackings } from "@/lib/oki-guide-context";
 
 export type OkiStartGuideProps = {
   initialView?: Extract<GuideViewResult, { ok: true }> | null | undefined;
@@ -43,6 +47,7 @@ function InlineBackingUploader({
   busy: boolean;
 }) {
   const [uploading, setUploading] = useState(false);
+  const [localDone, setLocalDone] = useState(false);
   const [statusText, setStatusText] = useState<string | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -67,11 +72,14 @@ function InlineBackingUploader({
           setErrorText("Не удалось загрузить файл " + file.name + ".");
           continue;
         }
+        setStatusText("Обрабатываю " + file.name + "...");
         const done = await confirmOverlayUpload({ data: { overlayId: init.overlayId } });
         if (done.ok) okCount += 1;
+        else setErrorText(done.error);
       }
       if (okCount > 0) {
-        setStatusText("Загружено подложек: " + String(okCount));
+        setStatusText(null);
+        setLocalDone(true);
         await onUploaded();
       }
     } catch {
@@ -90,9 +98,17 @@ function InlineBackingUploader({
           {count > 0 ? "Загружено: " + String(count) : "MP4, MOV, WebM"}
         </span>
       </div>
-      <p className="mt-1.5 text-[12.5px] text-muted-foreground">
-        Закинь 1-3 вертикальных видео - они сразу появятся в твоей библиотеке подложек.
-      </p>
+      {uploading ? (
+        <p role="status" className="mt-2 flex items-center gap-2 text-[12.5px] text-muted-foreground">
+          <LoaderCircle className="size-4 animate-spin" />Загружаю и обрабатываю видео - готовые подложки появятся здесь.
+        </p>
+      ) : count > 0 || localDone ? (
+        <GuideBackingsPreview />
+      ) : (
+        <p className="mt-1.5 text-[12.5px] text-muted-foreground">
+          Закинь 1-3 вертикальных видео - они сразу появятся здесь, в чате.
+        </p>
+      )}
       <input ref={inputRef} type="file" accept="video/mp4,video/quicktime,video/webm" multiple className="hidden" onChange={(e) => void handleFiles(e.target.files)} />
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <button
@@ -102,7 +118,7 @@ function InlineBackingUploader({
           className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-foreground px-3.5 py-2 text-[13px] font-semibold text-background transition-opacity hover:opacity-90 disabled:opacity-50"
         >
           {uploading ? <LoaderCircle className="size-4 animate-spin" /> : <Upload className="size-4" />}
-          <span>{uploading ? "Загружаю..." : "Выбрать видео"}</span>
+          <span>{uploading ? "Загружаю..." : count > 0 || localDone ? "Добавить ещё видео" : "Выбрать видео"}</span>
         </button>
         <button
           type="button"
@@ -128,58 +144,69 @@ function InlineAutopilotCard({
 }: {
   initialSlots: string[];
   initialPublish: boolean;
-  onSave: (slots: string[], publish: boolean) => Promise<void>;
+  onSave: (slots: string[], publish: boolean, manual?: boolean) => Promise<void>;
   onSkip: () => void;
   busy: boolean;
 }) {
   const [slots, setSlots] = useState<[string, string, string]>([initialSlots[0] ?? "10:00", initialSlots[1] ?? "15:00", initialSlots[2] ?? "20:00"]);
-  const [publish, setPublish] = useState(initialPublish);
+  const [mode, setMode] = useState<"plan" | "auto" | "manual">(initialPublish ? "auto" : "plan");
+  const options = [
+    { id: "plan" as const, label: "В Медиаплан" },
+    { id: "auto" as const, label: "Публиковать автоматически" },
+    { id: "manual" as const, label: "Опубликую сам" },
+  ];
 
   return (
     <div className="mt-2.5 w-full max-w-full rounded-2xl border border-border bg-card p-3.5 text-foreground">
-      <div className="text-[13.5px] font-semibold">Расписание и автопилот (МСК)</div>
-      <p className="mt-1 text-[12.5px] text-muted-foreground">
-        Выбери 3 слота выхода и режим работы.
-      </p>
-      <div className="mt-3 grid grid-cols-3 gap-2">
-        {slots.map((val, idx) => (
-          <input
-            key={idx}
-            type="time"
-            value={val}
-            onChange={(e) => {
-              const next: [string, string, string] = [...slots];
-              next[idx] = e.target.value;
-              setSlots(next);
-            }}
-            className="min-w-0 rounded-xl border border-border bg-background px-2.5 py-2 text-[13px] text-foreground"
-          />
+      <div className="text-[13.5px] font-semibold">Медиаплан и публикация (МСК)</div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {options.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            aria-pressed={mode === o.id}
+            onClick={() => setMode(o.id)}
+            className={cn("cursor-pointer rounded-xl border px-3 py-1.5 text-[12.5px] transition-colors", mode === o.id ? "border-foreground bg-foreground font-semibold text-background" : "border-border bg-[var(--pill)] text-foreground")}
+          >
+            {o.label}
+          </button>
         ))}
       </div>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => setPublish(false)}
-          className={cn("cursor-pointer rounded-xl border px-3 py-1.5 text-[12.5px] transition-colors", !publish ? "border-foreground bg-foreground font-semibold text-background" : "border-border bg-[var(--pill)] text-foreground")}
-        >
-          В Медиаплан
-        </button>
-        <button
-          type="button"
-          onClick={() => setPublish(true)}
-          className={cn("cursor-pointer rounded-xl border px-3 py-1.5 text-[12.5px] transition-colors", publish ? "border-foreground bg-foreground font-semibold text-background" : "border-border bg-[var(--pill)] text-foreground")}
-        >
-          Публиковать сам
-        </button>
-      </div>
+      {mode === "manual" ? (
+        <p className="mt-2 text-[12.5px] text-muted-foreground">
+          xReels не будет назначать автоматическую публикацию. Готовый контент можно скачать прямо здесь и скопировать подпись.
+        </p>
+      ) : (
+        <>
+          <GuideContentPreview mode="plan" slots={slots} />
+          <p className="mt-3 text-[12.5px] text-muted-foreground">Выбери 3 времени публикаций.</p>
+          <div className="mt-2 grid grid-cols-3 gap-2">
+            {slots.map((val, idx) => (
+              <input
+                key={idx}
+                type="time"
+                aria-label={"Время публикации " + String(idx + 1)}
+                value={val}
+                onChange={(e) => {
+                  const next: [string, string, string] = [...slots];
+                  next[idx] = e.target.value;
+                  setSlots(next);
+                }}
+                className="min-w-0 rounded-xl border border-border bg-background px-2.5 py-2 text-[13px] text-foreground"
+              />
+            ))}
+          </div>
+        </>
+      )}
+      {mode === "manual" ? <GuideContentPreview mode="manual" /> : null}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <button
           type="button"
           disabled={busy}
-          onClick={() => void onSave([...slots], publish)}
+          onClick={() => void onSave([...slots], mode === "auto", mode === "manual")}
           className="cursor-pointer rounded-xl bg-foreground px-3.5 py-2 text-[13px] font-semibold text-background transition-opacity hover:opacity-90 disabled:opacity-50"
         >
-          Сохранить расписание
+          {mode === "manual" ? "Сохранить: опубликую сам" : "Сохранить медиаплан"}
         </button>
         <button
           type="button"
@@ -192,6 +219,16 @@ function InlineAutopilotCard({
       </div>
     </div>
   );
+}
+
+function displayGuideMessage(msg: GuideMessage, facts: GuideSetupFacts | null): string {
+  const text = guideMessageText(msg);
+  if (msg.role !== "assistant" || !facts) return text;
+  const guarded = guardGuideSocialClaims(text, facts).text;
+  if (facts.backingsCount > 0 && (msg.widget?.type === "upload_backings" || msg.widget?.type === "backings_ready" || (!msg.widget && mentionsGuideBackings(guarded)))) {
+    return guideBackingReply(guarded, facts);
+  }
+  return guarded;
 }
 
 export function OkiStartGuide({
@@ -278,7 +315,7 @@ export function OkiStartGuide({
   return (
     <div data-testid="oki-start-guide" className="relative flex h-full w-full max-w-full min-w-0 flex-col overflow-x-hidden bg-background text-foreground">
       <div className="flex shrink-0 items-center justify-center px-3 pt-3">
-        <OkiChatHeader subscriptionLabel={balanceLabel} />
+        <OkiChatHeader subscriptionLabel={balanceLabel} showTopup />
       </div>
 
       <div className="mx-auto mt-3 w-full max-w-[780px] shrink-0 px-3">
@@ -360,8 +397,11 @@ export function OkiStartGuide({
                   msg.role === "user" ? "border border-border bg-[var(--pill)] text-foreground" : "text-foreground",
                 )}
               >
-                <p className="whitespace-pre-wrap">{guideMessageText(msg)}</p>
+                <p className="whitespace-pre-wrap">{displayGuideMessage(msg, facts)}</p>
               </div>
+              {msg.role === "assistant" && isLowCreditsText(displayGuideMessage(msg, facts)) ? (
+                session?.messages[session.messages.length - 1]?.id === msg.id ? <InlineCreditTopup /> : <div className="mt-2"><CreditTopupButton /></div>
+              ) : null}
 
               {msg.widget?.type === "memory_saved" ? (
                 <div className="mt-2 w-full max-w-full rounded-2xl border border-border bg-card p-3 text-[13px]">
@@ -407,7 +447,7 @@ export function OkiStartGuide({
                 <InlineBackingUploader
                   count={facts?.backingsCount ?? msg.widget.count}
                   busy={busy}
-                  onUploaded={async () => { await runOp({ op: "refresh_facts" }); }}
+                  onUploaded={async () => { await runOp({ op: "backings_uploaded" }); }}
                   onSkip={() => void runOp({ op: "skip", step: "backings" })}
                 />
               ) : null}
@@ -417,10 +457,16 @@ export function OkiStartGuide({
                   initialSlots={msg.widget.slots}
                   initialPublish={msg.widget.publish}
                   busy={busy}
-                  onSave={async (slots, publish) => { await runOp({ op: "save_autopilot", slots, publish }); }}
+                  onSave={async (slots, publish, manual) => { await runOp({ op: "save_autopilot", slots, publish, ...(manual ? { manual: true } : {}) }); }}
                   onSkip={() => void runOp({ op: "skip", step: "autopilot" })}
                 />
               ) : null}
+
+              {msg.widget?.type === "backings_ready" || (msg.role === "assistant" && !msg.widget && mentionsGuideBackings(msg.text) && (facts?.backingsCount ?? 0) > 0) ? (
+                <GuideBackingsPreview />
+              ) : null}
+
+              {msg.widget?.type === "manual_publish" ? <GuideContentPreview mode="manual" /> : null}
 
               {msg.widget?.type === "pending_action" && session?.pendingAction?.id === msg.widget.action.id ? (
                 <div data-testid="guide-pending-card" className="mt-2.5 w-full max-w-full rounded-2xl border border-border bg-card p-3.5 text-foreground">
@@ -430,6 +476,14 @@ export function OkiStartGuide({
                       {String(msg.widget.action.price) + " кр." + (msg.widget.action.balance !== null ? " · остаток " + String(msg.widget.action.balance) : "")}
                     </span>
                   </div>
+                  {(() => {
+                    const action = msg.widget.action;
+                    const balance = facts?.balance ?? action.balance;
+                    if (balance === null || balance === undefined) return null;
+                    return balance < action.price || balance < 20
+                      ? <InlineCreditTopup />
+                      : <div className="mt-2"><CreditTopupButton /></div>;
+                  })()}
                   <p className="mt-1.5 text-[12.5px] text-muted-foreground">{msg.widget.action.summary}</p>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <button
@@ -469,6 +523,7 @@ export function OkiStartGuide({
             </div>
           ) : null}
           {error ? <p className="text-[13px] text-destructive">{error}</p> : null}
+          {error && isLowCreditsText(error) ? <InlineCreditTopup /> : null}
           <div ref={feedEndRef} />
         </div>
       </div>

@@ -624,6 +624,19 @@ export function TrendsSection({
     tracked: { ...DEFAULT_FILTERS, period: "all" },
   });
   const [moreOpen, setMoreOpen] = useState(false);
+  const trendsResultsRef = useRef<HTMLDivElement>(null);
+  const [trendsScrollRequest, setTrendsScrollRequest] = useState(0);
+  useEffect(() => {
+    if (!trendsScrollRequest || moreOpen) return;
+    const frame = window.requestAnimationFrame(() => {
+      const el = trendsResultsRef.current;
+      if (!el) return;
+      const reduced = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      el.focus({ preventScroll: true });
+      el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [trendsScrollRequest, moreOpen]);
   const [details, setDetails] = useState<TrendFeedItem | null>(null);
   const [profileNiche, setProfileNiche] = useState<string | null>(null);
   // Пока не узнали нишу клиента, ленту не грузим, чтобы не мигать «всеми нишами».
@@ -1329,6 +1342,23 @@ export function TrendsSection({
             </button>
           )}
         </div>
+        <button
+          type="button"
+          data-testid="trends-show-results"
+          onClick={() => {
+            setMoreOpen(false);
+            setTrendsScrollRequest((n) => n + 1);
+          }}
+          className="flex min-h-11 w-full cursor-pointer flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded-xl bg-foreground px-4 py-2 text-sm font-semibold text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <span>{en ? "Show results" : "Показать результаты"}</span>
+          <span className="font-normal">
+            {"· "}
+            {loading && found === 0
+              ? en ? "Loading videos..." : "Загружаем ролики..."
+              : en ? "Videos found: " + found : "Найдено роликов: " + found}
+          </span>
+        </button>
       </div>
     );
   };
@@ -1532,7 +1562,9 @@ export function TrendsSection({
       {tab === "feed" && (
         <div className="min-w-0 space-y-3" data-testid="trends-feed-tab">
           {feedFiltersPanel()}
-          {feedGrid("global")}
+          <div ref={trendsResultsRef} tabIndex={-1} data-testid="trends-results" className="min-w-0 scroll-mt-20 outline-none">
+            {feedGrid("global")}
+          </div>
         </div>
       )}
 

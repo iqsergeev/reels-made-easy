@@ -1,3 +1,4 @@
+import { InlineCreditTopup } from "./CreditTopupDialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -593,6 +594,7 @@ export function OkiStoryboardCard({
               {isEn
                 ? `Not enough credits: need ${noCredits.cost}, available ${noCredits.balance}.`
                 : `Не хватает кредитов: нужно ${noCredits.cost}, доступно ${noCredits.balance}.`}
+              <InlineCreditTopup />
             </div>
           )}
 
@@ -845,6 +847,7 @@ export function OkiStoryboardCard({
               {isEn
                 ? `Not enough credits: need ${noCredits.cost}, available ${noCredits.balance}.`
                 : `Не хватает кредитов: нужно ${noCredits.cost}, доступно ${noCredits.balance}.`}
+              <InlineCreditTopup />
             </div>
           )}
 
