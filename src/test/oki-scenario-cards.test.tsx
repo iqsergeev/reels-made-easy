@@ -20,6 +20,20 @@ vi.mock("@/lib/expert-video.functions", () => ({
   getExpertOwnOptionsFn: vi.fn(async () => ({ ok: true, voiceModuleConnected: false, avatarModuleConnected: false, voices: [], avatars: [] })),
 }));
 
+const media = vi.hoisted(() => ({
+  create: vi.fn(),
+  list: vi.fn(async () => ({ ok: true, items: [] as unknown[] })),
+}));
+vi.mock("@/lib/content.functions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/content.functions")>()),
+  createGeneration: (...args: unknown[]) => media.create(...args),
+  listGeneratedContent: () => media.list(),
+}));
+vi.mock("@/lib/audio-refs.functions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/audio-refs.functions")>()),
+  listAudioReferences: vi.fn(async () => ({ ok: true, items: [] })),
+}));
+
 import {
   OKI_SCENARIO_CARDS,
   OKI_SCENARIO_CATEGORIES,
@@ -27,6 +41,7 @@ import {
   formatScenarioAnswersBrief,
 } from "@/lib/oki-scenario-cards";
 import { AssistantChat } from "@/components/cabinet/AssistantChat";
+import { CONTENT_MODELS } from "@/lib/content-models";
 import { LangProvider } from "@/lib/i18n";
 import { OkiScenarioCards } from "@/components/cabinet/OkiScenarioCards";
 
@@ -176,11 +191,49 @@ describe("Новые карточки «Возможностей xReels»", () =
       </LangProvider>,
     );
 
-  it("«Видео с нейросетями» открывает сценарий создания с нуля в чате", () => {
+  it.each([
+    { card: "neural-video", kind: "video", group: "video" },
+    { card: "neural-image", kind: "image", group: "image" },
+  ] as const)("«$card» сразу открывает редактор в чате без запроса к OKI", async ({ card, kind, group }) => {
+    media.create.mockReset();
+    media.list.mockReset();
+    media.list.mockResolvedValue({ ok: true, items: [] });
     open();
-    fireEvent.click(screen.getByTestId("oki-scenario-card-neural-video"));
-    expect(screen.getByTestId("oki-turn-scenario-badge")).toHaveTextContent("Видео с нейросетями");
-    expect(screen.getByTestId("oki-scenario-flow")).toBeVisible();
+    fireEvent.click(screen.getByTestId("oki-scenario-card-" + card));
+    expect(await screen.findByTestId("oki-direct-editor-" + kind, undefined, { timeout: 10000 })).toBeVisible();
+    expect(screen.queryByTestId("oki-scenario-flow")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Вопрос \d из \d/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Консилиум собирает ответ/)).not.toBeInTheDocument();
+    expect(askCabinetHelpMock).not.toHaveBeenCalled();
+    expect(media.create).not.toHaveBeenCalled();
+
+    const model = screen.getByTestId("content-model");
+    const shown = CONTENT_MODELS.find((m) => model.textContent?.includes(m.name));
+    expect(shown?.group).toBe(group);
+    expect(screen.getByTestId("content-generate")).toHaveTextContent(/Сгенерировать · \d+ кредит/);
+    expect(screen.getByTestId("content-panel").className).not.toContain("sticky");
+    expect(screen.queryAllByTestId(/^content-slot-/).length).toBeGreaterThan(0);
+
+    const item = {
+      id: "gen-" + kind,
+      kind,
+      model: shown!.id,
+      prompt: "Закат над морем",
+      params: {},
+      status: "queued",
+      url: null,
+      live: true,
+      aspect: "9:16",
+      hidden: false,
+      createdAt: new Date().toISOString(),
+    };
+    media.create.mockResolvedValue({ ok: true, items: [item] });
+    fireEvent.change(screen.getByTestId("content-prompt"), { target: { value: "Закат над морем" } });
+    fireEvent.click(screen.getByTestId("content-generate"));
+    await waitFor(() => expect(media.create).toHaveBeenCalledTimes(1));
+    expect(media.create.mock.calls[0]![0]).toMatchObject({ data: { model: shown!.id, prompt: "Закат над морем" } });
+    expect(await screen.findByTestId("oki-direct-editor-result")).toBeVisible();
+    expect(askCabinetHelpMock).not.toHaveBeenCalled();
   });
 
   it("«Видео с аватаром» открывает форму аватара в чате без запуска генерации", async () => {
@@ -189,13 +242,6 @@ describe("Новые карточки «Возможностей xReels»", () =
     expect(await screen.findByTestId("expert-video-studio")).toBeVisible();
     const expert = await import("@/lib/expert-video.functions");
     expect(expert.createExpertVideoFn).not.toHaveBeenCalled();
-  });
-
-  it("«Картинка с нейросетями» запускает создание картинки в чате", async () => {
-    open();
-    fireEvent.click(screen.getByTestId("oki-scenario-card-neural-image"));
-    await waitFor(() => expect(askCabinetHelpMock).toHaveBeenCalled());
-    expect(JSON.stringify(askCabinetHelpMock.mock.calls)).toContain("Хочу создать картинку для поста с нуля");
   });
 
   it("закрытые по подписке новые карточки ведут в подписку", () => {
