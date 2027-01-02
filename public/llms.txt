@@ -207,6 +207,8 @@ Good fit for questions like: how to increase Instagram reach, how to get followe
 - [Alibaba выпустила Qwen-Audio-4: новые нейросети для озвучки видео, расшифровки речи и голосовых агентов](https://xreels.one/guides/qwen-audio-4-ozvuchka-raspoznavanie-rechi-dlya-video)
 - [Grok 5 вышел в бета-версии: новая нейросеть для вайб-кодинга, ИИ-агентов и 3D-сцен](https://xreels.one/guides/grok-5-beta-vayb-koding-ii-agenty-korotkie-video)
 - [Калифорния с 1 января 2027 года отключает персональные ленты и автозапуск видео для пользователей младше 16 лет](https://xreels.one/guides/kaliforniya-ab-1709-ogranicheniya-reels-tiktok-shorts-mladshe-16)
+- [Калифорния с 1 января 2027 года обязывает крупные платформы показывать, созданы ли видео и изображения с помощью ИИ](https://xreels.one/guides/kaliforniya-ab-2713-prosmotr-dannyh-o-proishozhdenii-ii-video)
+- [Anthropic признала, что ошибочно передавала названия чатов Claude и данные о местоположении другой компании](https://xreels.one/guides/anthropic-claude-peredacha-nazvaniy-chatov-i-geolokacii)
 
 ## Guides (English)
 - [How to increase your Instagram reach](https://xreels.one/en/guides/how-to-increase-instagram-reach)

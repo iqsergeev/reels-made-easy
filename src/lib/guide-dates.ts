@@ -12,6 +12,8 @@ const NEWS_DATES: Record<string, string> = {
   "qwen-audio-4-ozvuchka-raspoznavanie-rechi-dlya-video": "2026-12-31",
   "grok-5-beta-vayb-koding-ii-agenty-korotkie-video": "2027-01-01",
   "kaliforniya-ab-1709-ogranicheniya-reels-tiktok-shorts-mladshe-16": "2027-01-01",
+  "anthropic-claude-peredacha-nazvaniy-chatov-i-geolokacii": "2027-01-02",
+  "kaliforniya-ab-2713-prosmotr-dannyh-o-proishozhdenii-ii-video": "2027-01-02",
 };
 
 export function guideUpdated(slug: string): string {

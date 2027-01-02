@@ -1374,4 +1374,16 @@
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
+  <url>
+    <loc>https://xreels.one/guides/kaliforniya-ab-2713-prosmotr-dannyh-o-proishozhdenii-ii-video</loc>
+    <lastmod>2027-01-02</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://xreels.one/guides/anthropic-claude-peredacha-nazvaniy-chatov-i-geolokacii</loc>
+    <lastmod>2027-01-02</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
 </urlset>
