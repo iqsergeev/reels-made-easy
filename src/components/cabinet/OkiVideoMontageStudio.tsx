@@ -30,6 +30,7 @@ import {
   MONTAGE_MAX_TOTAL_DURATION_SEC,
   MONTAGE_MUSIC_OPTIONS,
   MONTAGE_PACE_OPTIONS,
+  MONTAGE_SOURCE_TEXT_NOTICE,
   type MontageBrief,
   type MontageClipInput,
   type MontageJobSnapshot,
@@ -47,6 +48,8 @@ type LocalClip = {
   durationSec: number;
   storagePath: string | null;
   uploading: boolean;
+  checkingText?: boolean;
+  textDetected?: boolean;
   error: string | null;
 };
 
@@ -81,6 +84,8 @@ function formatSizeMb(bytes: number): string {
 export function OkiVideoMontageStudio() {
   const batchIdRef = useRef<string>(`m-${Date.now().toString(36)}`);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const subtitleAutoDisabledRef = useRef(false);
+  const removedClipIdsRef = useRef<Set<string>>(new Set());
 
   const [clips, setClips] = useState<LocalClip[]>([]);
   const [brief, setBrief] = useState<MontageBrief>(DEFAULT_MONTAGE_BRIEF);
@@ -145,9 +150,31 @@ export function OkiVideoMontageStudio() {
 
       setClips((prev) =>
         prev.map((c) =>
-          c.id === clipId ? { ...c, storagePath: urlData.path ?? null, uploading: false, error: null } : c,
+          c.id === clipId
+            ? { ...c, storagePath: urlData.path ?? null, uploading: false, checkingText: true, error: null }
+            : c,
         ),
       );
+      let textDetected = false;
+      try {
+        const check = await templateFetch("/api/video-montage/detect-text", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ storagePath: urlData.path }),
+        });
+        const result = (await check.json()) as { ok?: boolean; sourceTextDetected?: boolean };
+        textDetected = Boolean(check.ok && result.ok && result.sourceTextDetected);
+      } catch {
+        // Сервер повторит проверку во время сборки.
+      }
+      setClips((prev) =>
+        prev.map((c) => (c.id === clipId ? { ...c, checkingText: false, textDetected } : c)),
+      );
+      if (textDetected && !removedClipIdsRef.current.has(clipId)) {
+        subtitleAutoDisabledRef.current = true;
+        setBrief((b) => (b.subtitlesOverride ? b : { ...b, includeSubtitles: false }));
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : "Ошибка загрузки";
       setClips((prev) =>
@@ -209,7 +236,13 @@ export function OkiVideoMontageStudio() {
   };
 
   const removeClip = (id: string) => {
+    removedClipIdsRef.current.add(id);
+    const remaining = clips.filter((c) => c.id !== id);
     setClips((prev) => prev.filter((c) => c.id !== id));
+    if (subtitleAutoDisabledRef.current && !remaining.some((c) => c.textDetected)) {
+      subtitleAutoDisabledRef.current = false;
+      setBrief((b) => ({ ...b, includeSubtitles: true, subtitlesOverride: false }));
+    }
   };
 
   // Опрос статуса сборки
@@ -252,9 +285,20 @@ export function OkiVideoMontageStudio() {
   }, [jobId, job?.status]);
 
   const anyUploading = clips.some((c) => c.uploading);
+  const anyCheckingText = clips.some((c) => c.checkingText);
+  const sourceTextDetected = clips.some((c) => c.textDetected);
+
+  const setFormSubtitles = (enabled: boolean) => {
+    subtitleAutoDisabledRef.current = false;
+    setBrief((b) => ({
+      ...b,
+      includeSubtitles: enabled,
+      subtitlesOverride: enabled && (sourceTextDetected || Boolean(b.subtitlesOverride)),
+    }));
+  };
   const readyClips = clips.filter((c) => c.storagePath && !c.uploading && !c.error);
   const durationExceeded = totalDurationSec > MONTAGE_MAX_TOTAL_DURATION_SEC;
-  const canStart = readyClips.length > 0 && !anyUploading && !starting && !durationExceeded;
+  const canStart = readyClips.length > 0 && !anyUploading && !anyCheckingText && !starting && !durationExceeded;
 
   const handleStartMontage = async () => {
     if (!canStart) return;
@@ -421,6 +465,9 @@ export function OkiVideoMontageStudio() {
               style={{ width: `${Math.max(8, Math.min(100, job.progress))}%` }}
             />
           </div>
+          {job.plan?.sourceTextDetected && !job.brief.includeSubtitles ? (
+            <p className="text-[13px] text-foreground" role="status">{MONTAGE_SOURCE_TEXT_NOTICE}</p>
+          ) : null}
           <p className="text-[12px] text-muted-foreground">
             Обычно сборка занимает 30-90 секунд. Ролик автоматически появится здесь и в «Моём контенте».
           </p>
@@ -451,6 +498,32 @@ export function OkiVideoMontageStudio() {
                   Длительность: {formatMontageDuration(job.outputDurationSec ?? 0)} · Списано: {job.creditsCharged} кр.
                 </p>
               </div>
+
+              {job.plan?.sourceTextDetected ? (
+                <div
+                  className="space-y-2 rounded-xl border border-border bg-card p-3 text-[13px] text-foreground"
+                  data-testid="montage-result-source-text-notice"
+                  role="status"
+                >
+                  <p>
+                    {job.brief.includeSubtitles
+                      ? "В исходнике уже есть текст - твои субтитры тоже включены, их можно выключить"
+                      : MONTAGE_SOURCE_TEXT_NOTICE}
+                  </p>
+                  {!job.brief.includeSubtitles && !showReedit ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditSubtitles(true);
+                        setShowReedit(true);
+                      }}
+                      className="rounded-full border border-border bg-muted px-3 py-1.5 text-[12px] font-medium text-foreground"
+                    >
+                      Включить субтитры
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
 
               <div className="flex flex-wrap gap-2">
                 <a
@@ -783,7 +856,7 @@ export function OkiVideoMontageStudio() {
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  onClick={() => setBrief((b) => ({ ...b, includeSubtitles: !b.includeSubtitles }))}
+                  onClick={() => setFormSubtitles(!brief.includeSubtitles)}
                   className={cn(
                     "inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[13px] font-medium transition",
                     brief.includeSubtitles
@@ -828,6 +901,35 @@ export function OkiVideoMontageStudio() {
                 </button>
               </div>
             </div>
+
+            {anyCheckingText ? (
+              <p className="flex items-center gap-2 text-[12px] text-muted-foreground" role="status">
+                <Loader2 className="size-3.5 animate-spin" />
+                Проверяю, есть ли текст в исходных видео...
+              </p>
+            ) : null}
+            {sourceTextDetected ? (
+              <div
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/40 p-3 text-[13px] text-foreground"
+                data-testid="montage-source-text-notice"
+                role="status"
+              >
+                <span>
+                  {brief.includeSubtitles
+                    ? "В исходнике уже есть текст - твои субтитры тоже включены, их можно выключить"
+                    : MONTAGE_SOURCE_TEXT_NOTICE}
+                </span>
+                {!brief.includeSubtitles ? (
+                  <button
+                    type="button"
+                    onClick={() => setFormSubtitles(true)}
+                    className="rounded-full border border-border bg-card px-3 py-1.5 text-[12px] font-medium text-foreground"
+                  >
+                    Включить субтитры
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
 
             {/* Настроение музыки */}
             {brief.includeMusic ? (
@@ -913,8 +1015,8 @@ export function OkiVideoMontageStudio() {
               data-testid="montage-start-btn"
               className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-2 rounded-full bg-foreground px-5 py-2.5 text-[14px] font-semibold text-background transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
             >
-              {starting || anyUploading ? <Loader2 className="size-4 animate-spin" /> : <Scissors className="size-4" />}
-              {anyUploading ? "Загружаю клипы..." : starting ? "Запускаю..." : `Собрать ролик - ${price.total} кр.`}
+              {starting || anyUploading || anyCheckingText ? <Loader2 className="size-4 animate-spin" /> : <Scissors className="size-4" />}
+              {anyUploading ? "Загружаю клипы..." : anyCheckingText ? "Проверяю текст..." : starting ? "Запускаю..." : `Собрать ролик - ${price.total} кр.`}
             </button>
           </div>
         </div>
