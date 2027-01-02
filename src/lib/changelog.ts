@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.746",
+    date: "2027-01-02",
+    bullets: {
+      ru: [
+        "В «Моём контенте» фото и видео открываются быстрее: в просмотре показывается лёгкое превью, а оригинал скачивается по кнопке «Скачать»",
+        "Превью карточек сохраняются в браузере, поэтому при повторном открытии раздела они появляются сразу",
+      ],
+      en: [
+        "Photos and videos in My content open faster: the viewer shows a lightweight preview, and the original is saved with Download",
+        "Card previews are cached in the browser, so they appear right away when you open the section again",
+      ],
+    },
+  },
+  {
     version: "1.745",
     date: "2027-01-02",
     bullets: {
