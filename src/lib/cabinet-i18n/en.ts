@@ -1888,9 +1888,9 @@ export const en: CabinetDict = {
     qualities: { low: "Low", medium: "Medium", high: "High" },
     qualityHints: { low: "Cheaper and faster", medium: "Balanced", high: "Maximum detail" },
     aspectHints: {
-      "4:5": "Portrait - Instagram feed and carousels",
+      "4:5": "Portrait - previous Instagram feed format",
       "2:3": "Pinterest, portraits",
-      "3:4": "Telegram, classic portrait",
+      "3:4": "Instagram feed, carousels and covers, Telegram",
       "16:9": "Landscape - YouTube, slides, covers",
       "9:16": "Stories, Reels, TikTok, Shorts",
       "1:1": "Square - avatars, Threads, posts",
@@ -1937,9 +1937,9 @@ export const en: CabinetDict = {
         "1:1": "Square",
       } as Record<string, string>,
       aspectUses: {
-        "4:5": "Instagram feed and carousels",
+        "4:5": "previous Instagram feed format",
         "2:3": "Pinterest, portraits",
-        "3:4": "Telegram, classic portrait",
+        "3:4": "Instagram feed, carousels and covers",
         "16:9": "YouTube, presentations, covers",
         "9:16": "Stories, Reels, TikTok, Shorts",
         "1:1": "avatars, posts",

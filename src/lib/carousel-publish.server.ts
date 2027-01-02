@@ -132,7 +132,7 @@ export async function renderAndUploadCarouselSlides(
   const backgrounds = options.backgrounds ?? (await loadCarouselBackgroundDataUrls(admin, userId, trimmedDoc));
   const { renderDocAllSlidesPng } = await import("./carousel-satori.server");
   const rendered = await renderDocAllSlidesPng(trimmedDoc, {
-    aspect: options.aspect ?? "4:5",
+    aspect: options.aspect ?? "3:4",
     backgrounds,
   });
 
@@ -371,7 +371,7 @@ export async function publishCarouselItem(p: {
     } else {
       const renderFn = p.deps?.renderAndUpload ?? renderAndUploadCarouselSlides;
       uploaded = await renderFn(p.admin, p.userId, p.contentId, doc!, {
-        aspect: p.aspect ?? "4:5",
+        aspect: p.aspect ?? "3:4",
         ttlSeconds,
       });
     }

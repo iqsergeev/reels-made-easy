@@ -9,7 +9,7 @@ import type { SlideLayout } from "./carousel-structure";
 export { isStructuredLayout } from "./carousel-structure";
 import type { VNode } from "./carousel-satori-presets.server";
 
-export type CarouselAspect = "4:5" | "1:1";
+export type CarouselAspect = "3:4" | "4:5" | "1:1";
 type EditorialTheme = {
   text: string;
   muted: string;
@@ -91,7 +91,7 @@ export type LayoutRenderInput = {
 export function buildLayoutSlideTree(input: LayoutRenderInput): VNode {
   const slide = input.slide;
   const layout = slide.layout ?? "text";
-  const aspect = input.aspect ?? "4:5";
+  const aspect = input.aspect ?? "3:4";
   const { width, height } = input;
   const base: EditorialTheme = themeFor(input.palette);
   const hasPhoto = Boolean(input.resolvedBg);

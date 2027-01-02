@@ -11,9 +11,10 @@ export const COVER_ALLOWED_MIME = ["image/jpeg", "image/png", "image/webp"] as c
 export type CoverMime = (typeof COVER_ALLOWED_MIME)[number];
 export type CoverExt = "jpg" | "png" | "webp";
 
-/** Модель генерации обложек под капотом (вертикальный 9:16). */
+/** Модель генерации обложек под капотом (вертикальный 3:4). */
 export const COVER_AI_MODEL = "nano-banana-2";
-export const COVER_AI_ASPECT = "9:16";
+/** Обложка 3:4 (1080x1440): сетка профиля показывает вытянутые превью 3:4 целиком. */
+export const COVER_AI_ASPECT = "3:4";
 export const COVER_PROMPT_MAX = 500;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -113,16 +114,17 @@ export function buildDefaultCoverPrompt(caption?: string | null, hook?: string |
     .replace(/#[\p{L}\p{N}_]+/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
-  if (!raw) return "Минималистичная контрастная обложка для вертикального ролика, чистый кадр, кинематографичный свет";
+  if (!raw) return "Минималистичная контрастная обложка для ролика, чистый кадр, кинематографичный свет, заголовок по центру";
   const snippet = raw.length > 180 ? `${raw.slice(0, 177).trim()}...` : raw;
   return `Обложка для вертикального ролика по теме: ${snippet}`;
 }
 
-/** Собирает финальный промпт для ИИ-генерации вертикальной обложки 9:16. */
+/** Собирает финальный промпт для ИИ-генерации обложки 3:4 с заголовком по центру. */
 export function buildAiCoverPrompt(userPrompt: string): string {
   const clean = userPrompt.trim().slice(0, COVER_PROMPT_MAX);
   return [
-    "Vertical 9:16 social media video cover thumbnail.",
+    "Vertical 3:4 social media video cover thumbnail for the profile grid.",
+    "Place the title text in the center of the cover so the profile crop does not cut it.",
     "Clean editorial composition, crisp focus, high visual contrast, cinematic lighting, no watermarks, no UI overlays.",
     `Subject and mood: ${clean}`,
   ].join(" ");

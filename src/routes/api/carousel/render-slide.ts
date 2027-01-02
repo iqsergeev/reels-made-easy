@@ -5,7 +5,7 @@ import { CAROUSEL_PRESET_IDS, FONT_ORDER, PALETTE_ORDER, SLIDES_MAX, normalizeDo
 const docPayloadSchema = z.object({
   doc: z.record(z.string(), z.unknown()),
   index: z.number().int().min(0).max(SLIDES_MAX - 1).default(0),
-  aspect: z.enum(["4:5", "1:1"]).optional(),
+  aspect: z.enum(["3:4", "4:5", "1:1"]).optional(),
   slideKind: z.enum(["cover", "content", "cta"]).optional(),
   backgroundUrl: z.string().max(8 * 1024 * 1024).nullable().optional(),
   responseType: z.enum(["png", "base64"]).optional(),
@@ -19,7 +19,7 @@ const singleSlidePayloadSchema = z.object({
   palette: z.enum(PALETTE_ORDER as [PaletteId, ...PaletteId[]]).optional(),
   font: z.enum(FONT_ORDER as [FontId, ...FontId[]]).optional(),
   preset: z.enum(CAROUSEL_PRESET_IDS as unknown as [CarouselPresetId, ...CarouselPresetId[]]).optional(),
-  aspect: z.enum(["4:5", "1:1"]).optional(),
+  aspect: z.enum(["3:4", "4:5", "1:1"]).optional(),
   slideKind: z.enum(["cover", "content", "cta"]).optional(),
   backgroundUrl: z.string().max(8 * 1024 * 1024).nullable().optional(),
   responseType: z.enum(["png", "base64"]).optional(),
@@ -54,7 +54,7 @@ export const Route = createFileRoute("/api/carousel/render-slide")({
           const doc = normalizeDoc(body.doc);
           if (!doc || !doc.slides[idx]) return Response.json({ error: "invalid_doc" }, { status: 400 });
           rendered = await renderDocSlidePng(doc, idx, {
-            aspect: body.aspect ?? "4:5",
+            aspect: body.aspect ?? "3:4",
             slideKind: body.slideKind,
             backgroundUrl: body.backgroundUrl ?? null,
           });
@@ -72,7 +72,7 @@ export const Route = createFileRoute("/api/carousel/render-slide")({
             palette: body.palette ?? "night",
             font: body.font ?? "inter",
             preset: body.preset,
-            aspect: body.aspect ?? "4:5",
+            aspect: body.aspect ?? "3:4",
             slideKind: body.slideKind,
             backgroundUrl: body.backgroundUrl ?? null,
           });

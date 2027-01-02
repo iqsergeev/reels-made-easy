@@ -185,9 +185,9 @@ export function ReelCoverDialog({
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-[136px_minmax(0,1fr)] sm:items-start">
-          {/* Превью обложки 9:16 */}
+          {/* Превью обложки 3:4 */}
           <div className="mx-auto flex w-[136px] shrink-0 flex-col items-center gap-1.5 sm:mx-0">
-            <div className="relative aspect-[9/16] w-full overflow-hidden rounded-xl border border-border bg-black">
+            <div className="relative aspect-[3/4] w-full overflow-hidden rounded-xl border border-border bg-black">
               {resolvedCover ? (
                 <img
                   src={resolvedCover}
@@ -208,7 +208,7 @@ export function ReelCoverDialog({
               ) : null}
             </div>
             <span className="text-[11px] font-medium text-muted-foreground">
-              {resolvedCover ? t.calendar.coverBadge : "9:16"}
+              {resolvedCover ? t.calendar.coverBadge : "3:4"}
             </span>
           </div>
 

@@ -836,7 +836,7 @@ export function ContentItemModal({
                     doc={cdoc}
                     index={safeSlideIndex}
                     scale={0.6}
-                    aspect={genItem.aspect === "1:1" ? "1:1" : "4:5"}
+                    aspect={genItem.aspect === "1:1" ? "1:1" : genItem.aspect === "4:5" ? "4:5" : "3:4"}
                     bg={bgState.bgs[safeSlideIndex]}
                     status={bgState.statuses[safeSlideIndex]}
                   />

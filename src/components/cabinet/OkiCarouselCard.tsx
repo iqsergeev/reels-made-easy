@@ -231,7 +231,7 @@ export function OkiCarouselCard({
   const [expanded, setExpanded] = useState(defaultExpanded);
   const [scriptText, setScriptText] = useState(script.rawText);
   const [tool, setTool] = useState<CarouselFormat>("designer");
-  const [aspect, setAspect] = useState<CarouselAspect>("4:5");
+  const [aspect, setAspect] = useState<CarouselAspect>("3:4");
   const [preset, setPreset] = useState<CarouselPresetId>("editorial");
   const [ownPhoto, setOwnPhoto] = useState<AttachedMedia | null>(null);
   const [reference, setReference] = useState<AttachedMedia | null>(null);
@@ -906,9 +906,9 @@ export function OkiCarouselCard({
                             className="flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-lg border border-border bg-card text-left transition-colors hover:border-foreground/50"
                           >
                             {preview ? (
-                              <img src={preview} alt="" loading="lazy" className="aspect-[4/5] w-full object-cover" />
+                              <img src={preview} alt="" loading="lazy" className="aspect-[3/4] w-full object-cover" />
                             ) : (
-                              <div className="flex aspect-[4/5] w-full items-center justify-center bg-secondary text-[11px] text-muted-foreground">
+                              <div className="flex aspect-[3/4] w-full items-center justify-center bg-secondary text-[11px] text-muted-foreground">
                                 {item.kind === "carousel" ? t.carouselKind : t.imageKind}
                               </div>
                             )}
@@ -939,9 +939,9 @@ export function OkiCarouselCard({
                           className="flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-lg border border-border bg-card text-left transition-colors hover:border-foreground/50"
                         >
                           {tpl.posterUrl ? (
-                            <img src={tpl.posterUrl} alt="" loading="lazy" className="aspect-[4/5] w-full object-cover" />
+                            <img src={tpl.posterUrl} alt="" loading="lazy" className="aspect-[3/4] w-full object-cover" />
                           ) : (
-                            <div className="flex aspect-[4/5] w-full items-center justify-center bg-secondary text-[11px] text-muted-foreground">
+                            <div className="flex aspect-[3/4] w-full items-center justify-center bg-secondary text-[11px] text-muted-foreground">
                               {tpl.title}
                             </div>
                           )}
@@ -972,7 +972,7 @@ export function OkiCarouselCard({
                         }}
                         className="flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-lg border border-border bg-card text-left transition-colors hover:border-foreground/50"
                       >
-                        <img src={tpl.previewSrc} alt="" loading="lazy" className="aspect-[4/5] w-full object-cover" />
+                        <img src={tpl.previewSrc} alt="" loading="lazy" className="aspect-[3/4] w-full object-cover" />
                         <span className="truncate px-2 py-1.5 text-[11px] font-medium text-foreground">
                           {tpl.title[lang]}
                         </span>

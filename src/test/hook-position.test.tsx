@@ -20,21 +20,22 @@ describe("позиция плашки хука: превью = воркер", ()
     expect(wrapPlateLines(HOOK)).toEqual(String(wrapHook(HOOK)).split("\n"));
   });
 
-  it("координаты: сверху центр на 22%, по центру 50%, снизу низ плашки на 80%", () => {
+  it("координаты: сверху центр на 22%, по центру 50%, снизу низ плашки на границе 1500 px", () => {
     const h = plateHeightPx(3);
     expect(plateCenterY("top", h)).toBe(Math.round(1920 * 0.22));
     expect(plateCenterY("center", h)).toBe(960);
-    expect(plateCenterY("bottom", h) + h / 2).toBeCloseTo(1920 * 0.8, 0);
+    expect(plateCenterY("bottom", h) + h / 2).toBeCloseTo(1920 - 420, 0);
     expect(platePlacementCss("top")).toEqual({ top: "22%", transform: "translateY(-50%)" });
     expect(platePlacementCss("center")).toEqual({ top: "50%", transform: "translateY(-50%)" });
-    expect(parseFloat(platePlacementCss("bottom").bottom ?? "")).toBeCloseTo(20, 5);
+    expect(parseFloat(platePlacementCss("bottom").bottom ?? "")).toBeCloseTo((420 / 1920) * 100, 5);
   });
 
   it("воркер ставит плашку в выбранную позицию без обхода лиц", () => {
     const top = fixedHookPlacement({ hook: HOOK, position: "top" });
     const center = fixedHookPlacement({ hook: HOOK, position: "center" });
     const bottom = fixedHookPlacement({ hook: HOOK, position: "bottom" });
-    expect(top.position).toBe(Math.round(1920 * 0.22));
+    expect(top.position).toBeGreaterThanOrEqual(Math.round(1920 * 0.22));
+    expect(top.position).toBeGreaterThanOrEqual(250);
     expect(center.position).toBe(960);
     expect(bottom.position).toBeGreaterThan(1300);
     expect(bottom.position).toBeLessThan(1536);

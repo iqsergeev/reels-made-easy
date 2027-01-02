@@ -56,6 +56,11 @@ export const CAROUSEL_CHAT_TOOLS: readonly CarouselChatToolOption[] = [
 
 export const CAROUSEL_CHAT_FORMATS: readonly CarouselChatFormatOption[] = [
   {
+    id: "3:4",
+    label: { ru: "Пост (3:4)", en: "Post (3:4)" },
+    hint: { ru: "Вертикальный пост 1080×1440 для ленты и сетки профиля", en: "Vertical 1080×1440 post for the feed and profile grid" },
+  },
+  {
     id: "4:5",
     label: { ru: "Пост (4:5)", en: "Post (4:5)" },
     hint: { ru: "Вертикальный пост для ленты", en: "Vertical feed post" },

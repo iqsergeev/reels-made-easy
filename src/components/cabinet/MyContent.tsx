@@ -54,6 +54,8 @@ function aspectClass(aspect: string | null | undefined): string {
   switch (aspect) {
     case "4:5":
       return "aspect-[4/5]";
+    case "3:4":
+      return "aspect-[3/4]";
     case "1:1":
       return "aspect-square";
     case "16:9":

@@ -17,7 +17,7 @@ import {
 } from "./carousel-template-helpers";
 
 const W = 1080;
-const H = 1350;
+let H = 1440;
 
 type SlideBg = CanvasImageSource & { width: number; height: number };
 
@@ -1219,4 +1219,9 @@ export function drawPresetSlide(
       break;
   }
   ctx.restore();
+}
+
+/** Высота слайда для следующего рисования: 1440 (3:4), 1350 (4:5) или 1080 (1:1). */
+export function setPresetSlideHeight(height: number): void {
+  H = height;
 }

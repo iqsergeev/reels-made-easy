@@ -92,7 +92,7 @@ export const PALETTE_LABELS: Record<PaletteId, string> = {
   forest: "Хвоя",
   graphite: "Графит",
 };
-export type CarouselAspect = "4:5" | "1:1";
+export type CarouselAspect = "3:4" | "4:5" | "1:1";
 export function slidePngFileName(index: number): string {
   const n = String(index + 1).padStart(2, "0");
   return index === 0 ? `${n}-cover.png` : `${n}-slide.png`;
@@ -288,13 +288,13 @@ export function isCarouselBackground(g: { params: Record<string, unknown> }): bo
   return g.params["carousel_bg"] === true;
 }
 
-/** Промпт фона слайда: без текста и букв, спокойная зона под надпись, 4:5. */
+/** Промпт фона слайда: без текста и букв, спокойная зона под надпись, 3:4. */
 export function backgroundPrompt(doc: Pick<CarouselDoc, "topic" | "slides">, index: number): string {
   const s = doc.slides[index];
   const topic = (doc.topic || s?.title || "").slice(0, 200);
   const idea = (s?.title || "").slice(0, 140);
   return [
-    "Atmospheric photographic background for an Instagram carousel slide, vertical 4:5.",
+    "Atmospheric photographic background for an Instagram carousel slide, vertical 3:4.",
     topic ? "Topic: " + topic + "." : "",
     idea && idea !== topic ? "Slide idea: " + idea + "." : "",
     "No text, no letters, no captions, no logos, no watermarks. Calm composition with large empty areas for overlaid text, soft depth of field, natural light.",

@@ -56,7 +56,7 @@ describe("OkiCarouselCard", () => {
     mocks.listCommunityTemplates.mockResolvedValue({ ok: true, templates: [] });
   });
 
-  it("renders prefilled form with default format Post (4:5) and creates carousel inline in chat", async () => {
+  it("renders prefilled form with default format Post (3:4) and creates carousel inline in chat", async () => {
     const script = parseOkiCarouselScript("Сделай карусель", SAMPLE_REPLY)!;
     mocks.createCarouselFromChat.mockImplementation(async ({ data }: { data: { doc: unknown; aspect: string } }) => ({
       ok: true,
@@ -73,9 +73,10 @@ describe("OkiCarouselCard", () => {
     const textarea = screen.getByTestId("oki-carousel-script-input") as HTMLTextAreaElement;
     expect(textarea.value).toContain("Слайд 1: Как делать сильные карусели");
 
-    // Формат «Пост (4:5)» выбран по умолчанию
-    const postBtn = screen.getByTestId("oki-carousel-format-4x5");
-    expect(postBtn.textContent).toContain("Пост (4:5)");
+    // Формат «Пост (3:4)» выбран по умолчанию
+    const postBtn = screen.getByTestId("oki-carousel-format-3x4");
+    expect(postBtn.textContent).toContain("Пост (3:4)");
+    expect(screen.getByTestId("oki-carousel-format-4x5").textContent).toContain("Пост (4:5)");
     expect(postBtn.className).toContain("bg-foreground");
 
     // Выбираем стиль и запускаем генерацию
@@ -86,7 +87,7 @@ describe("OkiCarouselCard", () => {
       expect(mocks.createCarouselFromChat).toHaveBeenCalledTimes(1);
     });
     const callArg = mocks.createCarouselFromChat.mock.calls[0]![0] as { data: { aspect: string; tool: string; doc: { preset: string } } };
-    expect(callArg.data.aspect).toBe("4:5");
+    expect(callArg.data.aspect).toBe("3:4");
     expect(callArg.data.tool).toBe("designer");
     expect(callArg.data.doc.preset).toBe("dark-cinema");
 

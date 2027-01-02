@@ -126,7 +126,7 @@ describe("carousel server PNG renderer", () => {
       font: "inter",
       backgroundUrl: tinyPngDataUrl,
     });
-    expect(readPngDimensions(out.png)).toEqual({ width: 1080, height: 1350 });
+    expect(readPngDimensions(out.png)).toEqual({ width: 1080, height: 1440 });
 
     expect(isSafeBackgroundUrl(tinyPngDataUrl)).toBe(true);
     expect(isSafeBackgroundUrl("https://cdn.example.com/photo.jpg")).toBe(true);

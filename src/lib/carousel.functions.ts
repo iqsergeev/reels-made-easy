@@ -189,7 +189,7 @@ export const saveCarousel = createServerFn({ method: "POST" })
         prompt: doc.slides[0]?.title || doc.topic,
         params: { carousel: JSON.stringify(doc), slides: doc.slides.length, format: "designer" },
         status: "ready",
-        aspect: "4:5",
+        aspect: "3:4",
       })
       .select("id, created_at")
       .single();
@@ -338,7 +338,7 @@ export const carouselBackgroundImage = createServerFn({ method: "POST" })
 const renderSlideSchema = z.object({
   doc: z.unknown(),
   index: z.number().int().min(0).max(SLIDES_MAX - 1),
-  aspect: z.enum(["4:5", "1:1"]).optional(),
+  aspect: z.enum(["3:4", "4:5", "1:1"]).optional(),
   backgroundUrl: z.string().max(8 * 1024 * 1024).nullable().optional(),
 });
 
@@ -352,7 +352,7 @@ export const renderCarouselSlidePngFn = createServerFn({ method: "POST" })
     const { renderDocSlidePng } = await import("./carousel-satori.server");
     const { slidePngFileName } = await import("./carousel");
     const rendered = await renderDocSlidePng(doc, data.index, {
-      aspect: data.aspect ?? "4:5",
+      aspect: data.aspect ?? "3:4",
       backgroundUrl: data.backgroundUrl ?? null,
     });
     return {
@@ -366,7 +366,7 @@ export const renderCarouselSlidePngFn = createServerFn({ method: "POST" })
 
 const renderZipSchema = z.object({
   doc: z.unknown(),
-  aspect: z.enum(["4:5", "1:1"]).optional(),
+  aspect: z.enum(["3:4", "4:5", "1:1"]).optional(),
   backgrounds: z.array(z.string().max(8 * 1024 * 1024).nullable()).max(SLIDES_MAX).optional(),
 });
 
@@ -381,7 +381,7 @@ export const renderCarouselZipFn = createServerFn({ method: "POST" })
     const { makeZip } = await import("./carousel-export");
     const { slidePngFileName } = await import("./carousel");
     const slides = await renderDocAllSlidesPng(doc, {
-      aspect: data.aspect ?? "4:5",
+      aspect: data.aspect ?? "3:4",
       backgrounds: data.backgrounds,
     });
     const zip = makeZip(slides.map((s, i) => ({ name: slidePngFileName(i), data: new Uint8Array(s.png) })));
@@ -471,7 +471,7 @@ export const rewriteCarouselSlide = createServerFn({ method: "POST" })
 
 const createFromChatSchema = z.object({
   doc: z.unknown(),
-  aspect: z.enum(["4:5", "1:1"]).default("4:5"),
+  aspect: z.enum(["3:4", "4:5", "1:1"]).default("3:4"),
   tool: z.enum(["designer", "ai"]).default("designer"),
   photoRef: z.string().max(500).optional(),
   referenceRef: z.string().max(500).optional(),

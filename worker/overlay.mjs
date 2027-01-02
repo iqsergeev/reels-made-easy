@@ -1,3 +1,4 @@
+import { IG_REELS_SAFE_BOTTOM } from "./ig-content-sizes.mjs";
 import { access } from "node:fs/promises";
 import { constants as fsConstants } from "node:fs";
 import { textExtent, textWidth } from "./font-metrics.mjs";
@@ -38,7 +39,7 @@ export const HOOK_WRAP_CHARS = 22;
  * У Instagram в этой зоне подпись, музыка и нижняя панель; 8% уже пересекается
  * с ними, 12% чуть выше безопасной зоны. 11% — компромисс.
  */
-export const WATERMARK_BOTTOM_RATIO = 0.11;
+export const WATERMARK_BOTTOM_RATIO = (IG_REELS_SAFE_BOTTOM + 14) / FRAME_HEIGHT;
 export const HOOK_FONT_SIZE = 64;
 export const WATERMARK_FONT_SIZE = 32;
 export const DEMO_WATERMARK = {

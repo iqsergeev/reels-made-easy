@@ -19,7 +19,7 @@ export function CarouselPhotoGallery({
         <div className="min-w-0">
           <h2 className="text-[18px] font-bold tracking-tight sm:text-[20px]">Выбери фото-стиль карусели</h2>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
-            Реальные отрендеренные слайды с фото 4:5 - подставим твою тему и соберём карусель за минуту.
+            Реальные отрендеренные слайды с фото 3:4 - подставим твою тему и соберём карусель за минуту.
           </p>
         </div>
         <button
@@ -47,7 +47,7 @@ export function CarouselPhotoGallery({
                 <button
                   type="button"
                   onClick={() => onSelectPreset(preset)}
-                  className="group relative block aspect-[4/5] w-full cursor-pointer overflow-hidden rounded-xl bg-muted text-left"
+                  className="group relative block aspect-[3/4] w-full cursor-pointer overflow-hidden rounded-xl bg-muted text-left"
                   aria-pressed={isSelected}
                   aria-label={"Выбрать стиль «" + preset.name + "»"}
                 >

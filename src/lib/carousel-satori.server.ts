@@ -12,7 +12,7 @@ import { buildLayoutSlideTree, isStructuredLayout } from "./carousel-layout-rend
 import { sanitizeDashes } from "./hook-text";
 import { resolveSlideKind } from "./carousel-template-helpers";
 
-export type CarouselAspect = "4:5" | "1:1";
+export type CarouselAspect = "3:4" | "4:5" | "1:1";
 export type SlideKind = "cover" | "content" | "cta";
 
 export type EditorialTheme = {
@@ -104,8 +104,10 @@ export const EDITORIAL_THEMES: Record<PaletteId, EditorialTheme> = {
   },
 };
 
-export function getSlideDimensions(aspect: CarouselAspect = "4:5"): { width: number; height: number } {
-  return aspect === "1:1" ? { width: 1080, height: 1080 } : { width: 1080, height: 1350 };
+export function getSlideDimensions(aspect: CarouselAspect = "3:4"): { width: number; height: number } {
+  if (aspect === "1:1") return { width: 1080, height: 1080 };
+  if (aspect === "4:5") return { width: 1080, height: 1350 };
+  return { width: 1080, height: 1440 };
 }
 
 let cachedFonts: Font[] | null = null;
@@ -320,7 +322,7 @@ export type RenderedSlidePng = {
 };
 
 function buildSlideTree(input: RenderSlideInput, resolvedBg: string | null): VNode {
-  const aspect: CarouselAspect = input.aspect ?? "4:5";
+  const aspect: CarouselAspect = input.aspect ?? "3:4";
   const { width, height } = getSlideDimensions(aspect);
   const baseTheme = EDITORIAL_THEMES[input.palette ?? "night"] ?? EDITORIAL_THEMES.night;
   const hasPhoto = Boolean(resolvedBg);
@@ -822,7 +824,7 @@ function buildSlideTree(input: RenderSlideInput, resolvedBg: string | null): VNo
 
 /** Рендерит один слайд в PNG-буфер (1080x1350 или 1080x1080). */
 export async function renderCarouselSlidePng(input: RenderSlideInput): Promise<RenderedSlidePng> {
-  const aspect: CarouselAspect = input.aspect ?? "4:5";
+  const aspect: CarouselAspect = input.aspect ?? "3:4";
   const { width, height } = getSlideDimensions(aspect);
   const resolvedBg = await resolveBackgroundDataUrl(input.backgroundUrl);
   const slideKind = input.preset
@@ -884,7 +886,7 @@ export async function renderDocSlidePng(
     palette: doc.palette,
     font: doc.font,
     preset: doc.preset,
-    aspect: options.aspect ?? "4:5",
+    aspect: options.aspect ?? "3:4",
     slideKind: options.slideKind,
     backgroundUrl: options.backgroundUrl ?? null,
   });
@@ -903,7 +905,7 @@ export async function renderDocAllSlidesPng(
       slice.map((_, offset) => {
         const i = start + offset;
         return renderDocSlidePng(doc, i, {
-          aspect: options.aspect ?? "4:5",
+          aspect: options.aspect ?? "3:4",
           backgroundUrl: options.backgrounds?.[i] ?? null,
         });
       }),

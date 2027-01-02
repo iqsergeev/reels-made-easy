@@ -131,7 +131,7 @@ describe("findActiveSubtitleCue", () => {
     expect(landscapeAss).toContain("PlayResX: 1920");
     expect(landscapeAss).toContain("PlayResY: 1080");
     expect(landscapeAss).toContain(",76,1");
-    expect(portraitAss).toContain(",270,1");
+    expect(portraitAss).toContain(",444,1");
 
     const cueLandscape = findActiveSubtitleCue(longSeg, 0.2, "classic", { isLandscape: true });
     const cuePortrait = findActiveSubtitleCue(longSeg, 0.2, "classic", { isLandscape: false });

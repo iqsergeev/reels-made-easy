@@ -489,7 +489,7 @@ export function MediaPlan({
           <div className="relative">
             <ReelThumb916
               item={it}
-              className={cn("w-full rounded-[14px]", isCarousel && "aspect-[4/5]")}
+              className={cn("w-full rounded-[14px]", isCarousel && "aspect-[3/4]")}
             />
             {!isCarousel && (it.url || it.posterUrl || it.generated) && (
               <span

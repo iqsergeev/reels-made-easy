@@ -13,7 +13,7 @@ import {
 } from "./carousel-template-helpers";
 
 const W = 1080;
-const H = 1350;
+let H = 1440;
 
 type SlideBg = CanvasImageSource & { width: number; height: number };
 
@@ -571,4 +571,9 @@ export function drawRpgHero(ctx: CanvasRenderingContext2D, doc: CarouselDoc, ind
     ctx.fillRect(100, y + 22, (W - 200) * (0.88 - i * 0.1), 20);
     y += 126;
   });
+}
+
+/** Высота слайда для следующего рисования: 1440 (3:4), 1350 (4:5) или 1080 (1:1). */
+export function setPresetSlideHeight(height: number): void {
+  H = height;
 }

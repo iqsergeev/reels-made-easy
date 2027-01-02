@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.735",
+    date: "2027-01-02",
+    bullets: {
+      ru: [
+        "Карусели по умолчанию теперь 3:4 (1080×1440), форматы 4:5 и 1:1 можно выбрать как раньше",
+        "Текст, хуки и субтитры в Reels держатся в безопасной зоне: 250 px сверху, 420 px снизу и 140 px справа свободны",
+        "Обложки роликов делаются 3:4, заголовок ставится по центру, чтобы сетка профиля его не обрезала",
+      ],
+      en: [
+        "Carousels now default to 3:4 (1080×1440); 4:5 and 1:1 are still available",
+        "Reels text, hooks and subtitles stay inside the safe zone: 250 px free at the top, 420 px at the bottom and 140 px on the right",
+        "Reel covers are made in 3:4 with the title centered so the profile grid does not crop it",
+      ],
+    },
+  },
+  {
     version: "1.734",
     date: "2027-01-02",
     bullets: {

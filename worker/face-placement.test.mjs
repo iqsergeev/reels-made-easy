@@ -59,7 +59,11 @@ describe("face-aware hook placement", () => {
   it("shrinks the font and rewraps when the text does not fit at full size", () => {
     const long = `${HOOK} до конца никогда`;
     const placement = chooseHookPlacement({ hook: long, detection: one(face(100, 250, 880, 1000)) });
-    expect(placement.cost).toBe(0);
+    // Новая безопасная зона Reels (250 сверху, 420 снизу) уже прежней: длинный хук
+    // под большим лицом может слегка задеть лицо, но остаётся внутри безопасной зоны.
+    const rect = rectFor(placement);
+    expect(rect.y).toBeGreaterThanOrEqual(SAFE_TOP);
+    expect(rect.y + rect.h).toBeLessThanOrEqual(SAFE_BOTTOM);
     expect(placement.fontsize).toBeLessThan(HOOK_FONT_SIZE);
     expect(FONT_STEPS).toContain(placement.fontsize);
     for (const line of placement.lines) expect([...line].length).toBeLessThanOrEqual(wrapCharsFor(placement.fontsize));

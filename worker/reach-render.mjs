@@ -1,3 +1,4 @@
+import { IG_REELS_SAFE_TOP, IG_REELS_SAFE_BOTTOM, IG_FRAME_HEIGHT } from "./ig-content-sizes.mjs";
 /**
  * Сборка охватного ролика: подложка клиента вместо заменяемого куска
  * (начало или середина — см. reach-segment.mjs),
@@ -57,8 +58,16 @@ function layerX(layer) {
 
 function layerY(layer) {
   const y = Number(layer.y);
-  const coord = Number.isFinite(y) ? y : 0.12;
-  return `h*${coord}`;
+  const coord = Number.isFinite(y) ? y : IG_REELS_SAFE_TOP / IG_FRAME_HEIGHT;
+  // Верх текста не выше безопасной зоны Reels (250 px из 1920).
+  const safe = Math.max(coord, IG_REELS_SAFE_TOP / IG_FRAME_HEIGHT);
+  const lines = String(layer.content ?? "").split("\n").length;
+  const fontsize = Math.max(8, Math.round(Number(layer.font_size) || 64));
+  const blockH = Math.round(lines * fontsize * 1.25 + (layer.box_color ? 24 : 8));
+  // Низ блока не ниже безопасной зоны (420 px снизу).
+  const maxTop = IG_FRAME_HEIGHT - IG_REELS_SAFE_BOTTOM - blockH;
+  const topPx = Math.min(Math.round(safe * IG_FRAME_HEIGHT), Math.max(IG_REELS_SAFE_TOP, maxTop));
+  return String(topPx);
 }
 
 /**

@@ -3,6 +3,7 @@ import {
   hookLayout, hookLineHeight, hookLines,
 } from "./overlay.mjs";
 import { plateCenterY } from "./hook-position.mjs";
+import { IG_REELS_SAFE_TOP, IG_REELS_SAFE_BOTTOM_Y } from "./ig-content-sizes.mjs";
 
 /**
  * Где поставить хук обычного ролика, чтобы он не закрывал лицо. Чистая функция без ffmpeg:
@@ -16,12 +17,12 @@ import { plateCenterY } from "./hook-position.mjs";
  */
 
 /** Верх безопасной зоны Instagram Reels: выше — ник, «Подписаться», верхняя панель. */
-export const SAFE_TOP = Math.round(FRAME_HEIGHT * 0.12);
+export const SAFE_TOP = IG_REELS_SAFE_TOP;
 /**
  * Низ безопасной зоны: ниже — подпись, музыка и нижняя панель (около 20% высоты снизу).
  * Водяной знак демо стоит ещё ниже (11% от низа), поэтому хук его не задевает.
  */
-export const SAFE_BOTTOM = Math.round(FRAME_HEIGHT * 0.8);
+export const SAFE_BOTTOM = IG_REELS_SAFE_BOTTOM_Y;
 /** Шаг перебора положения, когда без пересечения с лицом не получается. */
 export const SCAN_STEP = 8;
 /** Кегли по порядку: сначала обычный, потом меньше. */
