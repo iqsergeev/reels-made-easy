@@ -60,6 +60,7 @@ import { OkiNextStepChips } from "./OkiNextStepChips";
 import { OkiCopyButton } from "./OkiCopyButton";
 import { okiTextSmallTalk } from "@/lib/oki-text-small-talk";
 import type { ChatSectionId } from "@/lib/cabinet-chat-links";
+import { normalizeOkiDashes } from "@/lib/oki-dashes";
 import { ChatSectionText } from "./ChatSectionText";
 import { ChatModelPicker, readChatAnswerMode, useChatAnswerMode } from "./ChatModelPicker";
 import { shouldRunChatModelChoice } from "@/lib/chat-model-choice";
@@ -3333,14 +3334,14 @@ export function AssistantChat({
                       <>
                         <BotBubble
                           speech={
-                            stripOkiNextMarkup(turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text)
+                            normalizeOkiDashes(stripOkiNextMarkup(turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text))
                           }
                           autoPlayToken={turn.id}
                           typed={typedIds.has(turn.id)}
                           replyTurnId={turn.id}
                           onTypeProgress={(caret) => handleTypewriterProgress(turn.id, caret)}
                           onTypeDone={() => handleTypewriterDone(turn.id)}
-                          copyText={turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text}
+                          copyText={normalizeOkiDashes(turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text)}
                           copyLang={lang === "en" ? "en" : "ru"}
                         >
                           <ChatSectionText

@@ -4,6 +4,7 @@
  * миграция 0047) и после перезагрузки встают в ленту на своё место по времени.
  */
 import type { HelpAnswer, HelpBilling, HelpCardItem, HelpSection } from "./cabinet-help";
+import { normalizeOkiAnswerDashes } from "./oki-dashes";
 import { isHelpSection } from "./cabinet-help";
 import type { OkiActKind } from "./oki-act";
 import { chatMessageHasVideo } from "./chat-attachment-parse";
@@ -95,8 +96,9 @@ export function cleanBilling(raw: unknown): HelpBilling | undefined {
 }
 
 function cleanAnswer(raw: unknown): HelpAnswer | undefined {
-  const answer = cleanAnswerBody(raw);
-  if (!answer) return undefined;
+  const body = cleanAnswerBody(raw);
+  if (!body) return undefined;
+  const answer = normalizeOkiAnswerDashes(body);
   const billing = cleanBilling((raw as Record<string, unknown>)["billing"]);
   return billing ? { ...answer, billing } : answer;
 }

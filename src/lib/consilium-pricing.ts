@@ -50,3 +50,8 @@ export function creditsForPurchase(calls: readonly UsageLike[], rate = usdRubRat
   const rub = purchaseCostUsd(calls) * rate * CHAT_MODEL_MARKUP;
   return Math.max(1, Math.ceil(rub / RUB_PER_CREDIT - 1e-9));
 }
+
+/** Доплата до полной цены ответа выбранного режима: уже списанный обычный ответ входит в эту цену. */
+export function consiliumExtraCredits(target: number, alreadyCharged: number): number {
+  return Math.max(0, target - Math.max(0, alreadyCharged));
+}

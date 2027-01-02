@@ -3,6 +3,7 @@ import { OKI_NO_INVENTED_FACTS_RULE_EN, OKI_NO_INVENTED_FACTS_RULE_RU } from "./
 import { OKI_APPROVED_DIALOGUE_RULES_EN, OKI_APPROVED_DIALOGUE_RULES_RU } from "./oki-approved-rules";
 import { moscowDateKey, shiftMoscowDateKey } from "./calendar-slots";
 import { HUMANIZER_SYSTEM_PROMPT_RU, humanizeRussianText } from "./text-humanizer.server";
+import { OKI_DASH_RULE_EN, OKI_DASH_RULE_RU } from "./oki-dashes";
 import { buildOkiHumanWritingPrompt } from "./oki-human-writing";
 import {
   appGuideRu,
@@ -158,6 +159,7 @@ export async function classifyHelp(
     OKI_LIVE_DIALOGUE_RULE_RU,
     OKI_NO_FALSE_CONNECT_RULE_RU,
     lang === "en" ? OKI_NO_INVENTED_FACTS_RULE_EN : OKI_NO_INVENTED_FACTS_RULE_RU,
+    lang === "en" ? OKI_DASH_RULE_EN : OKI_DASH_RULE_RU,
     lang === "en" ? OKI_APPROVED_DIALOGUE_RULES_EN : OKI_APPROVED_DIALOGUE_RULES_RU,
     "ЖЁСТКОЕ ПРАВИЛО: никогда не отправляй пользователя на другие страницы и разделы кабинета (Мой контент, Медиаплан, В тренде, Статистика, Модули, Аккаунты и т.д.), не пиши «открой/зайди в раздел» и не ставь ссылки [Название](cabinet:id) - всё делаем прямо в этом чате: задай вопрос, предложи прикрепить видео через «+», напиши сценарий или хуки здесь. Исключение - ссылка [Подписка](cabinet:subscription), когда кончились кредиты или человек сам спросил про оплату.",
     ...(extraRule ? [extraRule] : []),

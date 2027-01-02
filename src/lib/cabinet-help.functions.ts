@@ -22,6 +22,7 @@ import { carouselChatFormatRule, carouselStructureRules, isCarouselRequest } fro
 import { audienceUnpackPromptRule, isAudienceUnpackRequest } from "./oki-audience-principles";
 import { capVoiceReply } from "./oki-voice";
 import { sanitizeDashes } from "./hook-text";
+import { normalizeOkiAnswerDashes, normalizeOkiDashes, OKI_DASH_RULE_RU } from "./oki-dashes";
 import { humanizeRussianText } from "./text-humanizer.server";
 import { okiBlockText, type OkiBlock } from "./oki-gate";
 import { buildPublishedAnswer, buildScheduleAnswer, classifyHelp, generateVoiceHelpText, resolveDay, streamVoiceHelpText, voiceGuideRu } from "./cabinet-help.server";
@@ -280,26 +281,53 @@ async function withCharge<R extends HelpResult>(
   turnId: string | null | undefined,
   ref: CreditsRef,
   run: () => Promise<R>,
+  deferred?: { charge?: import("./oki-billing.server").PendingChatModelCharge },
 ): Promise<R> {
   const [{ collectAiUsage }, billing] = await Promise.all([import("./ai-usage.server"), import("./oki-billing.server")]);
   const { result, calls, scope } = await collectAiUsage(run);
-  if (!calls.length) return result;
+  if (!calls.length && !deferred?.charge) return result;
   // Ответ не получился (сбой сервера, таймаут, заглушка повтора) - вызовы только в журнал, без списания кредитов.
   const billable = isBillableHelpResult(result);
-  const info = await billing.chargeAiUsage({
-    userId,
-    calls,
-    admin: ref.admin,
-    billableKinds: billable ? billing.OKI_BILLABLE_CALL_KINDS : [],
-    turnId: turnId ?? null,
-    scope,
-    account: ref.account ?? null,
-  });
+  const info = calls.length
+    ? await billing.chargeAiUsage({
+        userId,
+        calls,
+        admin: ref.admin,
+        billableKinds: billable ? billing.OKI_BILLABLE_CALL_KINDS : [],
+        turnId: turnId ?? null,
+        scope,
+        account: ref.account ?? null,
+      })
+    : null;
+  // Консилиум и отдельная модель: доплата считается после основного списания, под ответом - вся сумма.
+  if (deferred?.charge && result.ok) {
+    const combined = await billing.settleChatModelCharge({
+      userId,
+      pending: deferred.charge,
+      base: info,
+      previous: result.answer.billing,
+    });
+    return { ...result, answer: { ...result.answer, billing: combined } };
+  }
   if (!info || !billable || !result.ok) return result;
   return { ...result, answer: { ...result.answer, billing: info } };
 }
 
 export async function answerHelp(
+  data: { question: string; context: z.infer<typeof contextSchema>; voice?: boolean | undefined; model?: string | undefined },
+  userId: string,
+  turnId?: string | null,
+  onDelta?: ((delta: string, full: string) => void) | undefined,
+): Promise<{ ok: true; intent: "hooks" | "help"; answer: HelpAnswer } | { ok: false; error: string; blocked?: OkiBlock; account?: HelpBilling }> {
+  const delta = onDelta
+    ? (part: string, full: string) => onDelta(normalizeOkiDashes(part), normalizeOkiDashes(full))
+    : undefined;
+  const res = await answerHelpUnnormalized(data, userId, turnId, delta);
+  if (!res.ok) return { ...res, error: normalizeOkiDashes(res.error) };
+  return { ...res, answer: normalizeOkiAnswerDashes(res.answer) };
+}
+
+async function answerHelpUnnormalized(
   data: { question: string; context: z.infer<typeof contextSchema>; voice?: boolean | undefined; model?: string | undefined },
   userId: string,
   turnId?: string | null,
@@ -389,6 +417,7 @@ export async function answerHelp(
     }
   }
   const ref: CreditsRef = { admin: false };
+  const deferred: { charge?: import("./oki-billing.server").PendingChatModelCharge } = {};
   return withCharge(userId, turnId, ref, async () => {
     // Консилиум или отдельный флагман: сырой черновик OKI в поток не отдаём - клиент видит статус ожидания,
     // а затем сразу финальный усиленный ответ с реальным списанием.
@@ -401,13 +430,14 @@ export async function answerHelp(
     // Выбор нейросети в «Чате»: «Консилиум» (по умолчанию), одна из 4 флагманских моделей или «Своя нейросеть».
     if (!data.voice && data.context.section === "chat") {
       try {
-        res = await applyChatModelChoice(res, data, userId, turnId ?? null);
+        res = await applyChatModelChoice(res, data, userId, deferred);
+        if (deferred.charge) deferred.charge.turnId = turnId ?? null;
       } catch (e) {
         console.error("[consilium] skipped", e instanceof Error ? e.message : "error");
       }
     }
     return res;
-  });
+  }, deferred);
 }
 
 const SINGLE_MODEL_LABEL: Record<string, string> = {
@@ -445,7 +475,7 @@ async function applyChatModelChoice<R extends HelpResult>(
   res: R,
   data: { question: string; context: z.infer<typeof contextSchema>; model?: string | undefined },
   userId: string,
-  turnId: string | null,
+  deferred: { charge?: import("./oki-billing.server").PendingChatModelCharge },
 ): Promise<R> {
   const pricing = await import("./consilium-pricing");
   const choice = pricing.normalizeChatModel(data.model);
@@ -487,22 +517,17 @@ async function applyChatModelChoice<R extends HelpResult>(
   const recordedExtra = recorded.some((c) => c.kind.startsWith("consilium") || c.kind.startsWith("chat-model"));
   const calls = recordedExtra ? recorded : [...recorded, ...extraUsage.filter((u) => u.ok)];
   const target = pricing.creditsForPurchase(calls);
-  const billing = await import("./oki-billing.server");
-  const prev = res.answer.billing;
-  const already = prev?.credits ?? 0;
-  const extra = Math.max(0, target - already);
-  let billingInfo = prev;
-  if (extra > 0) {
-    const charged = await billing.chargeConsiliumExtra({ userId, credits: extra, turnId, experts: extraUsage.filter((u) => u.ok).length, label: choice });
-    if (charged) billingInfo = { ...(prev ?? charged), credits: already + charged.credits, balance: charged.balance };
-  }
-  console.info("[chat-model]", JSON.stringify({ choice, target, already, calls: calls.length }));
+  deferred.charge = {
+    target,
+    turnId: null,
+    experts: extraUsage.filter((u) => u.ok).length,
+    label: choice,
+  };
   return {
     ...res,
     answer: {
       ...res.answer,
-      text: text + "\n\n" + note,
-      ...(billingInfo ? { billing: billingInfo } : {}),
+      text: normalizeOkiDashes(text + "\n\n" + note),
     },
   };
 }
@@ -983,13 +1008,13 @@ async function voiceInstructions(userId: string, accountId?: string | null): Pro
   const accountsRule = await connectedAccountsRule(userId, "", "ru");
   const connected = Boolean(accountsRule && accountsRule.startsWith("Уже подключены"));
   const nextText = connected && /подключи (аккаунт|instagram)/i.test(next ?? "") ? null : next;
-  return [voiceGuideRu(state, nextText, await memoryP), okiDecember30Rules("ru"), accountsRule].filter(Boolean).join("\n");
+  return [voiceGuideRu(state, nextText, await memoryP), okiDecember30Rules("ru"), accountsRule, OKI_DASH_RULE_RU].filter(Boolean).join("\n");
 }
 
 function finalizeVoiceText(question: string, raw: string): string {
   const cleaned = rewriteDirectionToNiche(mentionsProvider(raw) ? ASSISTANT_IDENTITY_RU : raw);
   const text = humanizeRussianText(stripOkiNextMarkup(cleaned) || helpRetryAnswer("ru").text);
-  return capVoiceReply(text);
+  return normalizeOkiDashes(capVoiceReply(text));
 }
 
 async function answerHelpVoice(
@@ -1034,8 +1059,14 @@ export type VoiceHelpEvent =
 export async function streamAnswerHelpVoice(
   data: { question: string; context: z.infer<typeof contextSchema> },
   userId: string,
-  emit: (ev: VoiceHelpEvent) => void,
+  originalEmit: (ev: VoiceHelpEvent) => void,
 ): Promise<void> {
+  const emit = (ev: VoiceHelpEvent) => {
+    if (ev.type === "delta" || ev.type === "sentence") originalEmit({ ...ev, text: normalizeOkiDashes(ev.text) });
+    else if (ev.type === "done" && ev.ok) originalEmit({ ...ev, answer: normalizeOkiAnswerDashes(ev.answer) });
+    else if (ev.type === "done" && !ev.ok) originalEmit({ ...ev, error: normalizeOkiDashes(ev.error) });
+    else originalEmit(ev);
+  };
   const start =
     data.context.section === "chat" && startInChatAnswer(data.question)
       ? startInChatAnswer(data.question, data.context.chatAccount, await loadNeuralPaid(userId))

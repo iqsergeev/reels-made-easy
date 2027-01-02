@@ -6,6 +6,7 @@
  * Ключи только из переменных окружения сервера, в логи и ответы не попадают.
  */
 import { recordAiUsage } from "./ai-usage.server";
+import { normalizeOkiDashes, OKI_DASH_RULE_EN, OKI_DASH_RULE_RU } from "./oki-dashes";
 import { okiProfileTopicsRule } from "./chat-model-choice";
 import { isVideoModelChoiceRequest, okiDecember30ContextRule, okiDecember30Rules } from "./oki-approved-rules";
 
@@ -251,7 +252,10 @@ function approvedRulesBlock(p: ConsiliumInput): string {
 /** Запустить консилиум над черновиком ответа OKI. Никогда не бросает: при сбое возвращает applied=false. */
 export async function runConsilium(p: ConsiliumInput): Promise<ConsiliumOutcome> {
   if (!consiliumConfigured()) return { applied: false, reason: "not_configured" };
-  const langLine = p.lang === "en" ? "Answer in English." : "Отвечай по-русски, на «ты», только короткий дефис «-».";
+  const langLine =
+    p.lang === "en"
+      ? "Answer in English. " + OKI_DASH_RULE_EN
+      : "Отвечай по-русски, на «ты», только короткий дефис «-». " + OKI_DASH_RULE_RU;
   const hist = historyText(p.history);
   const base = [
     memoryBlock(p),
@@ -323,7 +327,7 @@ export async function runConsilium(p: ConsiliumInput): Promise<ConsiliumOutcome>
   const experts = good.length + 1; // + черновик OKI
   const total = EXPERTS.length + 1;
   console.info("[consilium]", JSON.stringify({ experts, total, ms: Date.now() - started }));
-  return { applied: true, text, experts, total, usage };
+  return { applied: true, text: normalizeOkiDashes(text), experts, total, usage };
 }
 
 const SINGLE: Record<string, Expert> = {
@@ -342,7 +346,10 @@ export async function runSingleModel(modelId: string, p: ConsiliumInput): Promis
   const e = SINGLE[modelId];
   if (!e) return { applied: false, reason: "unknown_model" };
   if (!consiliumConfigured()) return { applied: false, reason: "not_configured" };
-  const langLine = p.lang === "en" ? "Answer in English." : "Отвечай по-русски, на «ты», только короткий дефис «-».";
+  const langLine =
+    p.lang === "en"
+      ? "Answer in English. " + OKI_DASH_RULE_EN
+      : "Отвечай по-русски, на «ты», только короткий дефис «-». " + OKI_DASH_RULE_RU;
   const hist = historyText(p.history);
   const marks = [...p.draft.matchAll(NEXT_MARK)].map((m) => m[0]);
   const input = [
@@ -371,5 +378,5 @@ export async function runSingleModel(modelId: string, p: ConsiliumInput): Promis
   if (!r.ok) return { applied: false, reason: "model_failed" };
   let text = r.text.replace(NEXT_MARK, "").trim();
   if (marks.length) text = text + "\n\n" + marks[marks.length - 1];
-  return { applied: true, text, usage };
+  return { applied: true, text: normalizeOkiDashes(text), usage };
 }

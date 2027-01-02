@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.737",
+    date: "2027-01-02",
+    bullets: {
+      ru: [
+        "Под ответом консилиума OKI теперь видна вся сумма списанных кредитов",
+        "Стоимость ответа консилиума включает работу OKI: обычный ответ больше не оплачивается сверх неё",
+        "Во всех ответах OKI используется только короткий дефис",
+      ],
+      en: [
+        "The line under an OKI consilium answer now shows the total credits charged",
+        "The consilium price includes OKI's work: a standard reply is no longer charged on top of it",
+        "All OKI answers now use only the short dash",
+      ],
+    },
+  },
+  {
     version: "1.736",
     date: "2027-01-02",
     bullets: {
