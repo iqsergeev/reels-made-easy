@@ -69,6 +69,10 @@ import { Route as ApiTelegramSupportWebhookRouteImport } from './routes/api/tele
 import { Route as ApiTrendsAccountsRouteImport } from './routes/api/trends/accounts'
 import { Route as ApiTrendsFeedRouteImport } from './routes/api/trends/feed'
 import { Route as ApiTrendsTemplatesRouteImport } from './routes/api/trends/templates'
+import { Route as ApiVideoMontageReeditRouteImport } from './routes/api/video-montage/reedit'
+import { Route as ApiVideoMontageStartRouteImport } from './routes/api/video-montage/start'
+import { Route as ApiVideoMontageStatusRouteImport } from './routes/api/video-montage/status'
+import { Route as ApiVideoMontageUploadUrlRouteImport } from './routes/api/video-montage/upload-url'
 import { Route as ApiVideoTemplatesIndexRouteImport } from './routes/api/video-templates/index'
 import { Route as ApiVideoTemplatesAnalyzeReferenceRouteImport } from './routes/api/video-templates/analyze-reference'
 import { Route as ApiVideoTemplatesCatalogRouteImport } from './routes/api/video-templates/catalog'
@@ -403,6 +407,27 @@ const ApiTrendsTemplatesRoute = ApiTrendsTemplatesRouteImport.update({
   path: '/api/trends/templates',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiVideoMontageReeditRoute = ApiVideoMontageReeditRouteImport.update({
+  id: '/api/video-montage/reedit',
+  path: '/api/video-montage/reedit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiVideoMontageStartRoute = ApiVideoMontageStartRouteImport.update({
+  id: '/api/video-montage/start',
+  path: '/api/video-montage/start',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiVideoMontageStatusRoute = ApiVideoMontageStatusRouteImport.update({
+  id: '/api/video-montage/status',
+  path: '/api/video-montage/status',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiVideoMontageUploadUrlRoute =
+  ApiVideoMontageUploadUrlRouteImport.update({
+    id: '/api/video-montage/upload-url',
+    path: '/api/video-montage/upload-url',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiVideoTemplatesIndexRoute = ApiVideoTemplatesIndexRouteImport.update({
   id: '/api/video-templates/',
   path: '/api/video-templates/',
@@ -633,6 +658,10 @@ export interface FileRoutesByFullPath {
   '/api/trends/accounts': typeof ApiTrendsAccountsRouteWithChildren
   '/api/trends/feed': typeof ApiTrendsFeedRoute
   '/api/trends/templates': typeof ApiTrendsTemplatesRoute
+  '/api/video-montage/reedit': typeof ApiVideoMontageReeditRoute
+  '/api/video-montage/start': typeof ApiVideoMontageStartRoute
+  '/api/video-montage/status': typeof ApiVideoMontageStatusRoute
+  '/api/video-montage/upload-url': typeof ApiVideoMontageUploadUrlRoute
   '/api/video-templates/analyze-reference': typeof ApiVideoTemplatesAnalyzeReferenceRoute
   '/api/video-templates/catalog': typeof ApiVideoTemplatesCatalogRoute
   '/api/video-templates/renders': typeof ApiVideoTemplatesRendersRoute
@@ -724,6 +753,10 @@ export interface FileRoutesByTo {
   '/api/trends/accounts': typeof ApiTrendsAccountsRouteWithChildren
   '/api/trends/feed': typeof ApiTrendsFeedRoute
   '/api/trends/templates': typeof ApiTrendsTemplatesRoute
+  '/api/video-montage/reedit': typeof ApiVideoMontageReeditRoute
+  '/api/video-montage/start': typeof ApiVideoMontageStartRoute
+  '/api/video-montage/status': typeof ApiVideoMontageStatusRoute
+  '/api/video-montage/upload-url': typeof ApiVideoMontageUploadUrlRoute
   '/api/video-templates/analyze-reference': typeof ApiVideoTemplatesAnalyzeReferenceRoute
   '/api/video-templates/catalog': typeof ApiVideoTemplatesCatalogRoute
   '/api/video-templates/renders': typeof ApiVideoTemplatesRendersRoute
@@ -817,6 +850,10 @@ export interface FileRoutesById {
   '/api/trends/accounts': typeof ApiTrendsAccountsRouteWithChildren
   '/api/trends/feed': typeof ApiTrendsFeedRoute
   '/api/trends/templates': typeof ApiTrendsTemplatesRoute
+  '/api/video-montage/reedit': typeof ApiVideoMontageReeditRoute
+  '/api/video-montage/start': typeof ApiVideoMontageStartRoute
+  '/api/video-montage/status': typeof ApiVideoMontageStatusRoute
+  '/api/video-montage/upload-url': typeof ApiVideoMontageUploadUrlRoute
   '/api/video-templates/analyze-reference': typeof ApiVideoTemplatesAnalyzeReferenceRoute
   '/api/video-templates/catalog': typeof ApiVideoTemplatesCatalogRoute
   '/api/video-templates/renders': typeof ApiVideoTemplatesRendersRoute
@@ -910,6 +947,10 @@ export interface FileRouteTypes {
     | '/api/trends/accounts'
     | '/api/trends/feed'
     | '/api/trends/templates'
+    | '/api/video-montage/reedit'
+    | '/api/video-montage/start'
+    | '/api/video-montage/status'
+    | '/api/video-montage/upload-url'
     | '/api/video-templates/analyze-reference'
     | '/api/video-templates/catalog'
     | '/api/video-templates/renders'
@@ -1001,6 +1042,10 @@ export interface FileRouteTypes {
     | '/api/trends/accounts'
     | '/api/trends/feed'
     | '/api/trends/templates'
+    | '/api/video-montage/reedit'
+    | '/api/video-montage/start'
+    | '/api/video-montage/status'
+    | '/api/video-montage/upload-url'
     | '/api/video-templates/analyze-reference'
     | '/api/video-templates/catalog'
     | '/api/video-templates/renders'
@@ -1093,6 +1138,10 @@ export interface FileRouteTypes {
     | '/api/trends/accounts'
     | '/api/trends/feed'
     | '/api/trends/templates'
+    | '/api/video-montage/reedit'
+    | '/api/video-montage/start'
+    | '/api/video-montage/status'
+    | '/api/video-montage/upload-url'
     | '/api/video-templates/analyze-reference'
     | '/api/video-templates/catalog'
     | '/api/video-templates/renders'
@@ -1182,6 +1231,10 @@ export interface RootRouteChildren {
   ApiTrendsAccountsRoute: typeof ApiTrendsAccountsRouteWithChildren
   ApiTrendsFeedRoute: typeof ApiTrendsFeedRoute
   ApiTrendsTemplatesRoute: typeof ApiTrendsTemplatesRoute
+  ApiVideoMontageReeditRoute: typeof ApiVideoMontageReeditRoute
+  ApiVideoMontageStartRoute: typeof ApiVideoMontageStartRoute
+  ApiVideoMontageStatusRoute: typeof ApiVideoMontageStatusRoute
+  ApiVideoMontageUploadUrlRoute: typeof ApiVideoMontageUploadUrlRoute
   ApiVideoTemplatesAnalyzeReferenceRoute: typeof ApiVideoTemplatesAnalyzeReferenceRoute
   ApiVideoTemplatesCatalogRoute: typeof ApiVideoTemplatesCatalogRoute
   ApiVideoTemplatesRendersRoute: typeof ApiVideoTemplatesRendersRoute
@@ -1634,6 +1687,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTrendsTemplatesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/video-montage/reedit': {
+      id: '/api/video-montage/reedit'
+      path: '/api/video-montage/reedit'
+      fullPath: '/api/video-montage/reedit'
+      preLoaderRoute: typeof ApiVideoMontageReeditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/video-montage/start': {
+      id: '/api/video-montage/start'
+      path: '/api/video-montage/start'
+      fullPath: '/api/video-montage/start'
+      preLoaderRoute: typeof ApiVideoMontageStartRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/video-montage/status': {
+      id: '/api/video-montage/status'
+      path: '/api/video-montage/status'
+      fullPath: '/api/video-montage/status'
+      preLoaderRoute: typeof ApiVideoMontageStatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/video-montage/upload-url': {
+      id: '/api/video-montage/upload-url'
+      path: '/api/video-montage/upload-url'
+      fullPath: '/api/video-montage/upload-url'
+      preLoaderRoute: typeof ApiVideoMontageUploadUrlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/video-templates/': {
       id: '/api/video-templates/'
       path: '/api/video-templates'
@@ -1943,6 +2024,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTrendsAccountsRoute: ApiTrendsAccountsRouteWithChildren,
   ApiTrendsFeedRoute: ApiTrendsFeedRoute,
   ApiTrendsTemplatesRoute: ApiTrendsTemplatesRoute,
+  ApiVideoMontageReeditRoute: ApiVideoMontageReeditRoute,
+  ApiVideoMontageStartRoute: ApiVideoMontageStartRoute,
+  ApiVideoMontageStatusRoute: ApiVideoMontageStatusRoute,
+  ApiVideoMontageUploadUrlRoute: ApiVideoMontageUploadUrlRoute,
   ApiVideoTemplatesAnalyzeReferenceRoute:
     ApiVideoTemplatesAnalyzeReferenceRoute,
   ApiVideoTemplatesCatalogRoute: ApiVideoTemplatesCatalogRoute,

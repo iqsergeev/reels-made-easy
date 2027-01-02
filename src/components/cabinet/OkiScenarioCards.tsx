@@ -1,4 +1,4 @@
-import { ArrowRight, Clapperboard, ImageIcon, Lock, Mic, UserRound } from "lucide-react";
+import { ArrowRight, Clapperboard, ImageIcon, Lock, Mic, Scissors, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   filterScenarioCards,
@@ -53,7 +53,7 @@ function OkiScenarioArt({ id }: { id: string }) {
       </span>
     );
   }
-  const Icon = id === "neural-video" ? Clapperboard : id === "avatar-video" ? UserRound : id === "neural-image" ? ImageIcon : null;
+  const Icon = id === "neural-video" ? Clapperboard : id === "avatar-video" ? UserRound : id === "neural-image" ? ImageIcon : id === "video-montage" ? Scissors : null;
   if (Icon) {
     return (
       <span
@@ -71,7 +71,7 @@ function OkiScenarioArt({ id }: { id: string }) {
   return null;
 }
 
-export type OkiExtraFeature = "avatar-video" | "neural-image";
+export type OkiExtraFeature = "avatar-video" | "neural-image" | "video-montage";
 
 type DisplayCard =
   | { id: OkiScenarioCard["id"]; title: string; subtitle: string; scenario: OkiScenarioCard }
@@ -105,6 +105,7 @@ export function OkiScenarioCards({
   visibleCards.push(
     { id: "avatar-video", title: "Видео с аватаром", subtitle: "Говорящий аватар: выбери фото, текст и голос" },
     { id: "neural-image", title: "Картинка с нейросетями", subtitle: "Картинка по твоему описанию для поста или обложки" },
+    { id: "video-montage", title: "Монтаж из твоих видео", subtitle: "Загрузи до 10 клипов - выберу дубли, уберу паузы и добавлю субтитры" },
   );
   return (
     <div

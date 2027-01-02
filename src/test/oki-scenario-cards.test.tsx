@@ -142,16 +142,16 @@ describe("Карточки-сценарии нового чата OKI", () => {
     expect(ctaArrow?.getAttribute("class") ?? "").toContain("group-hover:translate-x-0.5");
     // На старте 5 карточек показывают призыв «Начать» и остаются без картинок
     const allCards = screen.getByTestId("oki-scenario-grid").querySelectorAll("button");
-    expect(allCards).toHaveLength(5);
+    expect(allCards).toHaveLength(6);
     expect(Array.from(allCards).map((btn) => btn.querySelector('[data-testid="oki-scenario-card-title"]')?.textContent)).toEqual([
       "Видео с подложкой",
       "Яппинг",
       "Видео с нейросетями",
       "Видео с аватаром",
       "Картинка с нейросетями",
+      "Монтаж из твоих видео",
     ]);
     expect(screen.getByTestId("oki-scenario-grid").className).toContain("grid-cols-2");
-    expect(allCards[4]!.className).toContain("col-span-2");
     for (const btn of allCards) {
       expect(btn.querySelector("img")).toBeNull();
       expect(btn.querySelector('[data-testid="oki-scenario-card-cta"]')).toHaveTextContent("Начать");
