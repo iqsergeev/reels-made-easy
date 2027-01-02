@@ -64,7 +64,7 @@ const CarouselSlidePreviewInner = function CarouselSlidePreview({
     if (img && img.complete && img.naturalWidth > 0) setLoaded(true);
   }, [template.previewSrc]);
   return (
-    <div className="relative aspect-[4/5] w-full overflow-hidden bg-muted">
+    <div className="relative aspect-[3/4] w-full overflow-hidden bg-muted">
       {!loaded ? (
         <span aria-hidden="true" className="pointer-events-none absolute inset-0 animate-pulse bg-muted" />
       ) : null}
@@ -174,7 +174,7 @@ function CarouselTemplateSlideViewer({
           applySwipe(e.clientX - start.x, e.clientY - start.y);
         }}
       >
-        <div className="relative aspect-[4/5] w-full overflow-hidden bg-neutral-900">
+        <div className="relative aspect-[3/4] w-full overflow-hidden bg-neutral-900">
           <img
             src={currentSrc}
             alt={`${template.title[lang]} - ${en ? "Slide" : "Слайд"} ${safeIndex + 1} ${en ? "of" : "из"} ${total}`}
@@ -983,8 +983,8 @@ export function ProductionHubGalleries({
             </div>
             <p className="mt-0.5 text-[12.5px] leading-snug text-muted-foreground">
               {en
-                ? "Ready visual styles 4:5 - click «I want this» to start in this style"
-                : "Готовые визуальные стили 4:5 - нажми «Хочу такое же», и карусель сразу начнёт собираться в этом стиле"}
+                ? "Ready visual styles 3:4 - click «I want this» to start in this style"
+                : "Готовые визуальные стили 3:4 - нажми «Хочу такое же», и карусель сразу начнёт собираться в этом стиле"}
             </p>
           </div>
           <button

@@ -1893,9 +1893,9 @@ export const ru = {
     qualities: { low: "Низкое", medium: "Среднее", high: "Высокое" },
     qualityHints: { low: "Дешевле и быстрее", medium: "Баланс", high: "Максимум деталей" },
     aspectHints: {
-      "4:5": "Вертикальный - лента Instagram и карусели",
+      "4:5": "Вертикальный - прежний формат ленты Instagram",
       "2:3": "Pinterest, портреты",
-      "3:4": "Telegram, классический портрет",
+      "3:4": "Лента Instagram, карусели и обложки, Telegram",
       "16:9": "Горизонтальный - YouTube, презентации, обложки",
       "9:16": "Stories, Reels, TikTok, Shorts",
       "1:1": "Квадрат - аватары, Threads, посты",
@@ -1942,9 +1942,9 @@ export const ru = {
         "1:1": "Квадрат",
       } as Record<string, string>,
       aspectUses: {
-        "4:5": "лента Instagram и карусели",
+        "4:5": "прежний формат ленты Instagram",
         "2:3": "Pinterest, портреты",
-        "3:4": "Telegram, классический портрет",
+        "3:4": "лента Instagram, карусели и обложки",
         "16:9": "YouTube, презентации, обложки",
         "9:16": "Stories, Reels, TikTok, Shorts",
         "1:1": "аватарки, посты",

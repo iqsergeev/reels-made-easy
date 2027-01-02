@@ -110,7 +110,7 @@ export function CarouselPublishDialog({
   contentId,
   doc,
   params,
-  aspect = "4:5",
+  aspect = "3:4",
   locale = "ru-RU",
   initialMode = "now",
   initialDay,
@@ -126,7 +126,7 @@ export function CarouselPublishDialog({
   contentId: string;
   doc: CarouselDoc;
   params?: Record<string, unknown> | null;
-  aspect?: "4:5" | "1:1";
+  aspect?: "3:4" | "4:5" | "1:1";
   locale?: string;
   initialMode?: "now" | "schedule";
   onClose: () => void;

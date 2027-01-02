@@ -65,7 +65,7 @@ describe("reel-cover pure utilities", () => {
     expect(prompt).not.toContain("https://");
 
     const aiPrompt = buildAiCoverPrompt("Контрастный портрет в машине ночью");
-    expect(aiPrompt).toContain("Vertical 9:16");
+    expect(aiPrompt).toContain("Vertical 3:4");
     expect(aiPrompt).toContain("Контрастный портрет в машине ночью");
   });
 });

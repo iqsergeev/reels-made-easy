@@ -12,7 +12,7 @@ export type CarouselStyleTemplate = {
   palette: PaletteId;
   font: FontId;
   slidesCount: number;
-  aspect: "4:5";
+  aspect: "3:4" | "4:5";
   previewSrc: string;
   /** Все слайды превью карусели (от обложки до финала) для листания в модальном окне. */
   previewSlides: readonly string[];
@@ -243,14 +243,14 @@ export const CAROUSEL_STYLE_TEMPLATES: readonly CarouselStyleTemplate[] = CAROUS
     title: { ru: preset.name, en: copy.titleEn },
     lead: copy.lead,
     badge: {
-      ru: "4:5 · " + copy.slidesCount + " слайда",
-      en: "4:5 · " + copy.slidesCount + " slides",
+      ru: "3:4 · " + copy.slidesCount + " слайда",
+      en: "3:4 · " + copy.slidesCount + " slides",
     },
     angle: preset.recommendedAngle,
     palette: preset.palette,
     font: preset.font,
     slidesCount: copy.slidesCount,
-    aspect: "4:5",
+    aspect: "3:4",
     previewSrc: preset.previewSrc,
     previewSlides: [
       preset.previewSrc,

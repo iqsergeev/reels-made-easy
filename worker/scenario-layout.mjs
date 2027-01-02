@@ -7,6 +7,12 @@
  *   "right" (A)              - блок в той же колонке, строки по правому краю.
  */
 
+import {
+  IG_REELS_SAFE_TOP,
+  IG_REELS_SAFE_BOTTOM,
+  IG_REELS_SAFE_RIGHT,
+} from "./ig-content-sizes.mjs";
+
 export const FRAME_WIDTH = 1080;
 export const FRAME_HEIGHT = 1920;
 
@@ -31,8 +37,17 @@ export const SCENARIO_COL_LEFT_RATIO = 0.06;
 /** Правый край колонки текста (доля ширины кадра). */
 export const SCENARIO_COL_RIGHT_RATIO = 0.64;
 
-/** Верхний и нижний запас, чтобы стопка не упиралась в край кадра. */
+/** Верхний и нижний запас, чтобы стопка не упиралась в край кадра. Оставлено для совместимости. */
 export const SCENARIO_EDGE_MARGIN = 80;
+
+/**
+ * Безопасная зона Reels: сверху свободно 250 px, снизу 420 px (интерфейс Instagram).
+ * Стопка сценарного текста не выходит за эти границы.
+ */
+export const SCENARIO_SAFE_TOP = IG_REELS_SAFE_TOP;
+export const SCENARIO_SAFE_BOTTOM = IG_REELS_SAFE_BOTTOM;
+/** Сколько высоты кадра доступно стопке внутри безопасной зоны. */
+export const SCENARIO_SAFE_ROOM = FRAME_HEIGHT - SCENARIO_SAFE_TOP - SCENARIO_SAFE_BOTTOM;
 
 export function scenarioLineHeight(fontsize) {
   return Math.round(fontsize * SCENARIO_LINE_HEIGHT_RATIO);
@@ -63,8 +78,8 @@ export function scenarioStackTop(total) {
   const shift = Math.round(FRAME_HEIGHT * SCENARIO_STACK_Y_SHIFT_RATIO);
   const centered = Math.round((FRAME_HEIGHT - total) / 2);
   const top = centered + shift;
-  const maxTop = FRAME_HEIGHT - total - SCENARIO_EDGE_MARGIN;
-  const minTop = SCENARIO_EDGE_MARGIN;
+  const maxTop = FRAME_HEIGHT - SCENARIO_SAFE_BOTTOM - total;
+  const minTop = SCENARIO_SAFE_TOP;
   return Math.min(Math.max(top, minTop), Math.max(minTop, maxTop));
 }
 
@@ -222,9 +237,10 @@ export function wrapByWidth(text, maxWidth, measure, hardWidth = maxWidth) {
  * влезает в кадр; многоточие только если текст не влезает в кадр совсем.
  */
 export function fitScenarioParagraphs(paragraphs, { measure, plateHeight, fontSizes = SCENARIO_FIT_FONT_SIZES, maxLines = 7, maxHeight = Math.round(FRAME_HEIGHT * 0.75), boxPadding = SCENARIO_BOX_PADDING } = {}) {
+  maxHeight = Math.min(maxHeight, SCENARIO_SAFE_ROOM);
   const limit = scenarioTextWidthLimit(boxPadding);
   const hard = scenarioHardWidthLimit(boxPadding);
-  const frameRoom = FRAME_HEIGHT - SCENARIO_EDGE_MARGIN * 2;
+  const frameRoom = SCENARIO_SAFE_ROOM;
   const stack = (blocks, fontsize) => {
     const heights = blocks.map((lines) => plateHeight(lines, fontsize));
     const total = heights.reduce((a, b) => a + b, 0) + SCENARIO_BLOCK_GAP * Math.max(0, blocks.length - 1);

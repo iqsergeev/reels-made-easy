@@ -1,3 +1,4 @@
+import { IG_REELS_SAFE_BOTTOM, IG_REELS_SAFE_RIGHT } from "./ig-content-sizes";
 /**
  * Общие типы, стили и генератор .ass субтитров с пословной подсветкой для роликов xReels.
  * Чистый модуль без зависимостей от браузера и Node - используется на сервере и в клиенте.
@@ -203,7 +204,7 @@ function styleConfigFor(styleId: SubtitleStyleId, playResX: number, playResY: nu
         borderStyle: 3,
         outline: Math.max(8, px(isLandscape ? 12 : 14)),
         shadow: 0,
-        marginV: px(isLandscape ? 76 : 270),
+        marginV: px(isLandscape ? 76 : IG_REELS_SAFE_BOTTOM + 24),
         activeOverride: "{\\c&H00FFFFFF&\\b1\\fscx106\\fscy106}",
         inactiveOverride: "{\\c&H00C8C8C8&\\b0\\fscx100\\fscy100}",
         uppercase: false,
@@ -220,7 +221,7 @@ function styleConfigFor(styleId: SubtitleStyleId, playResX: number, playResY: nu
         borderStyle: 1,
         outline: Math.max(3, px(isLandscape ? 5 : 6)),
         shadow: Math.max(1, px(3)),
-        marginV: px(isLandscape ? 88 : 320),
+        marginV: px(isLandscape ? 88 : IG_REELS_SAFE_BOTTOM + 24),
         activeOverride: "{\\c&H00FFFFFF&\\b1\\fscx110\\fscy110\\bord" + Math.max(4, px(isLandscape ? 7 : 8)) + "}",
         inactiveOverride: "{\\c&H00B8B8B8&\\b1\\fscx100\\fscy100\\bord" + Math.max(3, px(isLandscape ? 5 : 6)) + "}",
         uppercase: true,
@@ -237,7 +238,7 @@ function styleConfigFor(styleId: SubtitleStyleId, playResX: number, playResY: nu
         borderStyle: 1,
         outline: Math.max(2, px(3)),
         shadow: Math.max(1, px(2)),
-        marginV: px(isLandscape ? 64 : 230),
+        marginV: px(isLandscape ? 64 : IG_REELS_SAFE_BOTTOM + 24),
         activeOverride: "{\\c&H00FFFFFF&\\b1}",
         inactiveOverride: "{\\c&H00C0C0C0&\\b0}",
         uppercase: false,
@@ -255,7 +256,7 @@ function styleConfigFor(styleId: SubtitleStyleId, playResX: number, playResY: nu
         borderStyle: 1,
         outline: Math.max(3, px(5)),
         shadow: Math.max(1, px(2)),
-        marginV: px(isLandscape ? 76 : 270),
+        marginV: px(isLandscape ? 76 : IG_REELS_SAFE_BOTTOM + 24),
         activeOverride: "{\\c&H00FFFFFF&\\b1\\fscx108\\fscy108}",
         inactiveOverride: "{\\c&H00CCCCCC&\\b0\\fscx100\\fscy100}",
         uppercase: false,
@@ -278,6 +279,7 @@ export function buildAssSubtitles(
   const playResY = Math.max(320, Math.round(options?.playResY ?? 1920));
   const cfg = styleConfigFor(styleId, playResX, playResY);
   const marginX = Math.max(36, Math.round(playResX * 0.065));
+  const marginR = playResX > playResY ? marginX : Math.max(marginX, Math.round((playResX * IG_REELS_SAFE_RIGHT) / 1080));
 
   const lines: string[] = [
     "[Script Info]",
@@ -289,7 +291,7 @@ export function buildAssSubtitles(
     "",
     "[V4+ Styles]",
     "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-    `Style: Default,DejaVu Sans,${cfg.fontSize},${cfg.primary},&H00FFFFFF,${cfg.outlineColour},${cfg.backColour},${cfg.bold},0,0,0,100,100,0,0,${cfg.borderStyle},${cfg.outline},${cfg.shadow},2,${marginX},${marginX},${cfg.marginV},1`,
+    `Style: Default,DejaVu Sans,${cfg.fontSize},${cfg.primary},&H00FFFFFF,${cfg.outlineColour},${cfg.backColour},${cfg.bold},0,0,0,100,100,0,0,${cfg.borderStyle},${cfg.outline},${cfg.shadow},2,${marginX},${marginR},${cfg.marginV},1`,
     "",
     "[Events]",
     "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",

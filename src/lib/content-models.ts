@@ -131,7 +131,7 @@ export type GenerationSettings = {
 
 export function defaultSettings(model: ContentModel): GenerationSettings {
   if (model.group === "image")
-    return { size: "1K", aspect: "4:5", count: 1, quality: "high", duration: 5, videoQuality: "720p", sound: false };
+    return { size: "1K", aspect: "3:4", count: 1, quality: "high", duration: 5, videoQuality: "720p", sound: false };
   if (model.group === "avatar")
     return { size: "1K", aspect: "9:16", count: 1, quality: "high", duration: 5, videoQuality: "1080p", sound: true };
   return { size: "1K", aspect: "9:16", count: 1, quality: "high", duration: model.duration?.def ?? 5, videoQuality: "720p", sound: true };
@@ -354,7 +354,7 @@ export function estimateRoutedCost(
  * По умолчанию Nano Banana Pro, 2K, 1 шт.; формат подбирается из текста запроса.
  */
 export const IMAGE_STUDIO_DEFAULT_MODEL = "nano-banana-pro";
-export const IMAGE_STUDIO_DEFAULT_ASPECT = "4:5";
+export const IMAGE_STUDIO_DEFAULT_ASPECT = "3:4";
 
 export function imageStudioDefaults(prompt: string): GenerationSettings {
   const model = contentModel(IMAGE_STUDIO_DEFAULT_MODEL);
@@ -386,7 +386,7 @@ export function aspectFromPrompt(prompt: string): string | null {
     [/стори|stories|story|рилс|reels|тикток|tiktok|tik tok|shorts|шортс|на весь экран телефона/, "9:16"],
     [/горизонт|альбомн|youtube|ютуб|превью для видео|презентац|баннер|обложк[аиу]? для видео|широкоформат/, "16:9"],
     [/квадрат|аватар|аватарк|юзерпик/, "1:1"],
-    [/карусел|лент[аеуы] instagram|лент[аеуы] инстаграм|пост в instagram|пост в инстаграм/, "4:5"],
+    [/карусел|лент[аеуы] instagram|лент[аеуы] инстаграм|пост в instagram|пост в инстаграм/, "3:4"],
     [/pinterest|пинтерест/, "2:3"],
     [/telegram|телеграм/, "3:4"],
     [/вертикал/, "9:16"],

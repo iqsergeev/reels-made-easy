@@ -42,9 +42,9 @@ import {
   type PaletteId,
 } from "@/lib/carousel";
 import { renderCarouselSlidePngFn, renderCarouselZipFn } from "@/lib/carousel.functions";
+import { carouselSlideHeight } from "@/lib/ig-content-sizes";
 import { carouselBackgroundImage, carouselBackgroundStatus } from "@/lib/content.functions";
 import {
-  SLIDE_H,
   SLIDE_W,
   downloadArchive,
   downloadPdf,
@@ -138,7 +138,7 @@ export function SlideCanvas({
   doc,
   index,
   scale = 0.5,
-  aspect = "4:5",
+  aspect = "3:4",
   className,
   bg,
   status,
@@ -160,21 +160,21 @@ export function SlideCanvas({
       const ctx = c?.getContext("2d");
       if (!c || !ctx || !alive) return;
       ctx.setTransform(scale, 0, 0, scale, 0, 0);
-      drawSlide(ctx, doc, index, bg);
+      drawSlide(ctx, doc, index, bg, aspect);
     };
     paint();
     void ensureSlideFonts().then(paint);
     return () => {
       alive = false;
     };
-  }, [doc, index, scale, bg]);
+  }, [doc, index, scale, bg, aspect]);
   const canvas = (
     <canvas
       ref={ref}
       width={Math.round(SLIDE_W * scale)}
-      height={Math.round(SLIDE_H * scale)}
+      height={Math.round(carouselSlideHeight(aspect) * scale)}
       className={cn("block h-auto w-full rounded-xl", className)}
-      style={{ aspectRatio: aspect === "1:1" ? "1 / 1" : "4 / 5", objectFit: aspect === "1:1" ? "cover" : undefined }}
+      style={{ aspectRatio: aspect === "1:1" ? "1 / 1" : aspect === "4:5" ? "4 / 5" : "3 / 4", objectFit: aspect === "1:1" ? "cover" : undefined }}
       data-testid="carousel-slide-canvas"
       aria-label={doc.slides[index]?.title ?? ""}
       role="img"
@@ -223,7 +223,7 @@ export async function runPngExport(
   kind: "archive" | "slide",
   doc: CarouselDoc,
   index = 0,
-  aspect: CarouselAspect = "4:5",
+  aspect: CarouselAspect = "3:4",
   bgs: SlideBgs = [],
 ) {
   try {
@@ -272,7 +272,7 @@ export function CarouselThemeBar({
       <div className="flex min-w-0 items-center justify-between gap-2">
         <span className="truncate text-[12px] text-muted-foreground">Стиль меняется для всех слайдов</span>
         <div className="inline-flex shrink-0 items-center rounded-full border border-border bg-background p-0.5" role="group" aria-label="Формат слайдов">
-          {(["4:5", "1:1"] as const).map((a) => (
+          {(["3:4", "4:5", "1:1"] as const).map((a) => (
             <button
               key={a}
               type="button"
@@ -390,7 +390,7 @@ export function SlidePngPreviewDialog({
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[92dvh] max-w-[460px] overflow-y-auto p-4" data-testid="carousel-png-preview-dialog">
         <DialogTitle className="text-[16px] font-semibold">
-          Слайд {index + 1} - PNG ({aspect === "1:1" ? "1080×1080" : "1080×1350"})
+          Слайд {index + 1} - PNG ({aspect === "1:1" ? "1080×1080" : aspect === "4:5" ? "1080×1350" : "1080×1440"})
         </DialogTitle>
         <div className="mt-2 flex min-h-[280px] items-center justify-center overflow-hidden rounded-xl border border-border bg-muted/40">
           {loading && (
@@ -836,7 +836,7 @@ export function CarouselViewer({
           <p className="text-[13px] text-muted-foreground">{createdText}</p>
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[13px]">
             <dt className="text-muted-foreground">Формат</dt>
-            <dd>Карусель, 4:5</dd>
+            <dd>Карусель, 3:4</dd>
             <dt className="text-muted-foreground">Слайдов</dt>
             <dd>{n}</dd>
             <dt className="text-muted-foreground">Фон</dt>
@@ -860,10 +860,10 @@ export function CarouselViewer({
                 <Pencil className="size-4" aria-hidden="true" /> Редактировать слайд
               </button>
             )}
-            <button type="button" className={btn} onClick={() => void runPngExport("slide", doc, i, "4:5", bgs)} data-testid="carousel-viewer-download-slide">
+            <button type="button" className={btn} onClick={() => void runPngExport("slide", doc, i, "3:4", bgs)} data-testid="carousel-viewer-download-slide">
               <Download className="size-4" aria-hidden="true" /> Скачать PNG
             </button>
-            <button type="button" className={btn} onClick={() => void runPngExport("archive", doc, 0, "4:5", bgs)}>
+            <button type="button" className={btn} onClick={() => void runPngExport("archive", doc, 0, "3:4", bgs)}>
               <FolderDown className="size-4" aria-hidden="true" /> Архив PNG
             </button>
             <button type="button" className={btn} onClick={() => void runExport("pdf", doc, 0, bgs)}>

@@ -22,7 +22,7 @@ const publishNowSchema = z.object({
   id: z.string().uuid(),
   accountIds: z.array(z.string().min(1)).min(1).max(20),
   caption: z.string().max(2200).optional(),
-  aspect: z.enum(["4:5", "1:1"]).optional(),
+  aspect: z.enum(["3:4", "4:5", "1:1"]).optional(),
 });
 
 export const publishCarouselNow = createServerFn({ method: "POST" })
@@ -47,7 +47,7 @@ const scheduleSchema = z.object({
   accountIds: z.array(z.string().min(1)).min(1).max(20),
   scheduledFor: z.string().datetime({ offset: true }),
   caption: z.string().max(2200).optional(),
-  aspect: z.enum(["4:5", "1:1"]).optional(),
+  aspect: z.enum(["3:4", "4:5", "1:1"]).optional(),
 });
 
 export const scheduleCarouselPublish = createServerFn({ method: "POST" })

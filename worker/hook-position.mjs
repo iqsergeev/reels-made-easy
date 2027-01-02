@@ -1,3 +1,5 @@
+import { IG_REELS_SAFE_BOTTOM_Y, IG_REELS_SAFE_TOP, IG_FRAME_HEIGHT } from "./ig-content-sizes.mjs";
+
 /**
  * Позиция и вид плашки хука, выбранные человеком в превью («Цех»): text_style из /claim.
  * Чистый модуль без ffmpeg и Node: его же читает превью сайта (src/lib/hook-position.ts),
@@ -10,7 +12,7 @@ export const DEFAULT_TEXT_POSITION = "center";
 /** Центр плашки «Сверху» в долях высоты (как HOOK_TOP_CENTER_RATIO). */
 export const POSITION_TOP_CENTER = 0.22;
 /** Низ плашки «Снизу» в долях высоты: выше подписи и нижней панели Instagram (SAFE_BOTTOM). */
-export const POSITION_BOTTOM_EDGE = 0.8;
+export const POSITION_BOTTOM_EDGE = IG_REELS_SAFE_BOTTOM_Y / IG_FRAME_HEIGHT;
 /** Отступ плашки от края кадра при выравнивании влево/вправо, доля ширины (px-[8%] в превью). */
 export const PLATE_SIDE_RATIO = 0.08;
 export const PLATE_FONT_SIZE = 64;
@@ -34,7 +36,7 @@ export function parseHookStyle(raw) {
 
 /** Центр плашки высотой plateHeight (с отступами) в пикселях кадра 1080x1920. */
 export function plateCenterY(position, plateHeight) {
-  if (position === "top") return Math.round(FRAME_H * POSITION_TOP_CENTER);
+  if (position === "top") return Math.max(Math.round(FRAME_H * POSITION_TOP_CENTER), IG_REELS_SAFE_TOP + Math.ceil(plateHeight / 2));
   if (position === "bottom") return Math.round(FRAME_H * POSITION_BOTTOM_EDGE - plateHeight / 2);
   return Math.round(FRAME_H / 2);
 }

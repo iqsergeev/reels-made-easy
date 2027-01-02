@@ -92,7 +92,7 @@ describe("parseOkiCarouselScript", () => {
     expect(parseOkiCarouselScript("Привет", reply)).toBeNull();
   });
 
-  it("builds a valid CarouselDoc with selected preset and defaults format to Post (4:5)", () => {
+  it("builds a valid CarouselDoc with selected preset and defaults format to Post (3:4)", () => {
     const parsed = parseOkiCarouselScript("Карусель на 10 слайдов", TEN_SLIDES_RU)!;
     const doc = buildCarouselDocFromScript({
       script: parsed,
@@ -103,7 +103,7 @@ describe("parseOkiCarouselScript", () => {
     expect(doc.slides).toHaveLength(10);
     expect(doc.preset).toBe("dark-cinema");
     expect(doc.slides[0]!.username).toBe("@alex.sergeev");
-    expect(CAROUSEL_CHAT_FORMATS[0]!.id).toBe("4:5");
+    expect(CAROUSEL_CHAT_FORMATS[0]!.id).toBe("3:4");
     expect(CAROUSEL_CHAT_FORMATS[0]!.label.ru).toContain("Пост");
     expect(CAROUSEL_CHAT_TOOLS[0]!.id).toBe("designer");
   });

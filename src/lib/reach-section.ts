@@ -113,7 +113,7 @@ export function manualHookLayers(hookText: string) {
     {
       content,
       x: 0.5,
-      y: 0.12,
+      y: 250 / 1920,
       align: "center" as const,
       font_size: 64,
       font_weight: "bold" as const,

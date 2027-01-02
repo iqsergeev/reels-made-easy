@@ -80,7 +80,7 @@ export async function realBgDeps(): Promise<BgJobDeps> {
   return {
     access: (u) => gen.checkGenerationAccess(u),
     buildTask: (prompt) => {
-      const b = buildKieTask({ model: CAROUSEL_BG_MODEL_ID, prompt, aspect: "4:5", params: {}, refs: {} });
+      const b = buildKieTask({ model: CAROUSEL_BG_MODEL_ID, prompt, aspect: "3:4", params: {}, refs: {} });
       return b.ok ? { ok: true, body: b.body } : { ok: false };
     },
     createTask: async (body) => {
@@ -111,7 +111,7 @@ export async function realBgDeps(): Promise<BgJobDeps> {
             ...(credits && credits > 0 ? { _credits_charged: credits, _credits_refunded: false } : {}),
           },
           status: "processing",
-          aspect: "4:5",
+          aspect: "3:4",
           hidden: true,
           task_id: taskId,
         } as never)

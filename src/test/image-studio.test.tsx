@@ -41,7 +41,7 @@ describe("формат из запроса", () => {
     expect(aspectFromPrompt("картинка для сторис")).toBe("9:16");
     expect(aspectFromPrompt("превью для YouTube")).toBe("16:9");
     expect(aspectFromPrompt("квадратная аватарка")).toBe("1:1");
-    expect(aspectFromPrompt("слайд для карусели")).toBe("4:5");
+    expect(aspectFromPrompt("слайд для карусели")).toBe("3:4");
     expect(aspectFromPrompt("пин для Pinterest")).toBe("2:3");
     expect(aspectFromPrompt("пост в Telegram")).toBe("3:4");
     expect(aspectFromPrompt("просто кот")).toBeNull();
@@ -211,6 +211,6 @@ describe("редактор «Картинки» (1.442)", () => {
       fireEvent.click(within(card).getByTestId("studio-create"));
     });
     await waitFor(() => expect(screen.getByTestId("studio-card").getAttribute("data-phase")).toBe("draft"));
-    expect(within(card).getByTestId("studio-chip-aspect").textContent).toContain("4:5");
+    expect(within(card).getByTestId("studio-chip-aspect").textContent).toContain("3:4");
   });
 });

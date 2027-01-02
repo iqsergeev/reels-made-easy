@@ -355,7 +355,7 @@ export async function burnExpertCaptions(
       "-i",
       input,
       "-vf",
-      `subtitles=${sub}:force_style='FontName=Inter,FontSize=18,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=3,Outline=1,Shadow=0,Alignment=2,MarginV=48'`,
+      `subtitles=${sub}:force_style='FontName=Inter,FontSize=18,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=3,Outline=1,Shadow=0,Alignment=2,MarginV=66'`,
       "-c:a",
       "copy",
       "-movflags",

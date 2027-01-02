@@ -14,6 +14,12 @@ export const DEFAULT_UNIQUIFICATION = Object.freeze({
   strip_metadata: true,
 });
 
+import {
+  IG_REELS_SAFE_TOP_PCT,
+  IG_REELS_SAFE_BOTTOM_PCT,
+  IG_REELS_SAFE_RIGHT_PCT,
+} from "./ig-content-sizes.mjs";
+
 const HEX_RE = /^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 const SLUG_RE = /^[a-z0-9][a-z0-9_-]*$/;
 
@@ -32,6 +38,20 @@ function isObject(v) {
  */
 
 /** Определяет формат эталонного шаблона Контент-завода (schemaVersion + templateId). */
+/**
+ * Безопасная зона Reels не меньше новой: 250 px сверху, 420 px снизу, 140 px справа.
+ * Более строгие значения шаблона сохраняем.
+ */
+export function tightenSafeZone(zone) {
+  const r2 = (n) => Math.round(n * 100) / 100;
+  return {
+    ...zone,
+    top_pct: r2(Math.max(Number(zone.top_pct) || 0, IG_REELS_SAFE_TOP_PCT)),
+    bottom_pct: r2(Math.max(Number(zone.bottom_pct) || 0, IG_REELS_SAFE_BOTTOM_PCT)),
+    right_pct: r2(Math.max(Number(zone.right_pct) || 0, IG_REELS_SAFE_RIGHT_PCT)),
+  };
+}
+
 export function isContentFactoryTemplate(raw) {
   return isObject(raw) && typeof raw.templateId === "string" && typeof raw.schemaVersion === "string";
 }
@@ -119,12 +139,12 @@ export function convertContentFactoryTemplate(raw) {
         stroke_px: Math.max(2, Number(regWord.strokeWidthPx ?? 4)),
       },
       position: { anchor: "below_chin", y_pct: Number(typo.anchorYPercent ?? 56), avoid_face: true },
-      safe_zone: {
+      safe_zone: tightenSafeZone({
         top_pct: Number(safeZones.top ?? 12),
         bottom_pct: Number(safeZones.bottom ?? 20),
         right_pct: Number(safeZones.right ?? 14),
         left_pct: Number(safeZones.left ?? 6),
-      },
+      }),
       grouping: { max_words: Number(typo.maxWordsPerBeat ?? 2), max_chars: 18 },
       animation: { in: "slide_up_pop", in_ms: Number(popIn.durationMs ?? 110), per_word: true, highlight: "active_word" },
       timing_source: "whisperx_alignment_of_script",
@@ -264,12 +284,12 @@ export function validateTemplate(rawInput) {
         y_pct: Number(captions.position?.y_pct ?? 68),
         avoid_face: captions.position?.avoid_face !== false,
       },
-      safe_zone: {
+      safe_zone: tightenSafeZone({
         top_pct: Number(captions.safe_zone?.top_pct ?? 12),
         bottom_pct: Number(captions.safe_zone?.bottom_pct ?? 20),
         right_pct: Number(captions.safe_zone?.right_pct ?? 15),
         left_pct: Number(captions.safe_zone?.left_pct ?? 6),
-      },
+      }),
       grouping: {
         max_words: Number(captions.grouping?.max_words ?? 3),
         max_chars: Number(captions.grouping?.max_chars ?? 18),

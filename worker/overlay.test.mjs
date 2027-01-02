@@ -109,7 +109,7 @@ describe("worker overlay layout", () => {
     expect(regions.top.hook.y + regions.top.hook.h / 2).toBeCloseTo(1920 * 0.22, -1);
     expect(regions.center.watermark).toBeUndefined();
     const withMark = overlayRegions({ lines, watermark: true }).watermark;
-    expect(withMark.y + withMark.h).toBeCloseTo(1920 * 0.89 + 14, 0);
+    expect(withMark.y + withMark.h).toBeCloseTo(1920 - 420, 0);
   });
 
   it("applies the chosen text style to the hook and watermark", () => {
@@ -134,13 +134,13 @@ describe("worker overlay layout", () => {
     expect(many.at(-1)?.endsWith("…")).toBe(true);
   });
 
-  it("puts the demo watermark 11% from the bottom when a mark is provided", () => {
+  it("puts the demo watermark at the bottom safe zone (420 px) when a mark is provided", () => {
     const filter = buildVideoFilter({
       fontFile,
       hookTextFile: hookFile,
       watermarkTextFile: watermarkFile,
     });
-    expect(WATERMARK_BOTTOM_RATIO).toBe(0.11);
+    expect(WATERMARK_BOTTOM_RATIO).toBe((420 + 14) / 1920);
     expect(filter).toContain(`y=h-text_h-h*${WATERMARK_BOTTOM_RATIO}`);
     expect(filter).toContain(`textfile=${watermarkFile}`);
     expect(filter).toContain("box=1");

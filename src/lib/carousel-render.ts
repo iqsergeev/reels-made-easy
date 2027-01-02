@@ -3,11 +3,17 @@
  */
 import { FONTS, PALETTES, slideFileName, type CarouselDoc, type CarouselSlide } from "./carousel";
 import { isStructuredLayout } from "./carousel-structure";
-import { drawPresetSlide } from "./carousel-canvas-presets";
+import { drawPresetSlide, setPresetSlideHeight } from "./carousel-canvas-presets";
+import { setPresetSlideHeight as setBatch2SlideHeight } from "./carousel-canvas-presets-batch2";
+import { carouselSlideHeight } from "./ig-content-sizes";
+import type { CarouselAspect } from "./carousel";
 import { makePdf, makeZip } from "./carousel-export";
 
 export const SLIDE_W = 1080;
-export const SLIDE_H = 1350;
+/** Высота слайда по умолчанию: 3:4, 1080x1440. */
+export const SLIDE_H = 1440;
+/** Прежняя высота 4:5, остаётся для выбранного формата 4:5. */
+export const SLIDE_H_4_5 = 1350;
 const PAD = 88;
 
 function wrap(ctx: CanvasRenderingContext2D, text: string, max: number): string[] {
@@ -41,7 +47,32 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 /** Фон слайда от нейросети, уже загруженный (ImageBitmap или картинка). */
 export type SlideBg = CanvasImageSource & { width: number; height: number };
 
-export function drawSlide(ctx: CanvasRenderingContext2D, doc: CarouselDoc, index: number, bg?: SlideBg | null): void {
+export function drawSlide(
+  ctx: CanvasRenderingContext2D,
+  doc: CarouselDoc,
+  index: number,
+  bg?: SlideBg | null,
+  aspect: CarouselAspect = "3:4",
+): void {
+  const prevH = SLIDE_H_ACTIVE;
+  setSlideHeight(carouselSlideHeight(aspect));
+  try {
+    drawSlideAtHeight(ctx, doc, index, bg);
+  } finally {
+    setSlideHeight(prevH);
+  }
+}
+
+/** Текущая высота холста. Рисование синхронное, поэтому одно значение на модуль безопасно. */
+let SLIDE_H_ACTIVE = SLIDE_H;
+
+function setSlideHeight(height: number): void {
+  SLIDE_H_ACTIVE = height;
+  setPresetSlideHeight(height);
+  setBatch2SlideHeight(height);
+}
+
+function drawSlideAtHeight(ctx: CanvasRenderingContext2D, doc: CarouselDoc, index: number, bg?: SlideBg | null): void {
   const s = doc.slides[index];
   if (!s) return;
   if (doc.preset) {
@@ -58,32 +89,32 @@ export function drawSlide(ctx: CanvasRenderingContext2D, doc: CarouselDoc, index
   const font = FONTS[doc.font];
   const total = doc.slides.length;
   const cover = index === 0;
-  const g = ctx.createLinearGradient(0, 0, SLIDE_W, SLIDE_H);
+  const g = ctx.createLinearGradient(0, 0, SLIDE_W, SLIDE_H_ACTIVE);
   g.addColorStop(0, pal.bg);
   g.addColorStop(1, pal.bg2);
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, SLIDE_W, SLIDE_H);
+  ctx.fillRect(0, 0, SLIDE_W, SLIDE_H_ACTIVE);
   if (bg && bg.width > 0 && bg.height > 0) {
     // Фон «cover» по центру, сверху затемнение и градиент - текст читается на любом фото.
-    const k = Math.max(SLIDE_W / bg.width, SLIDE_H / bg.height);
+    const k = Math.max(SLIDE_W / bg.width, SLIDE_H_ACTIVE / bg.height);
     const w = bg.width * k;
     const h = bg.height * k;
-    ctx.drawImage(bg, (SLIDE_W - w) / 2, (SLIDE_H - h) / 2, w, h);
+    ctx.drawImage(bg, (SLIDE_W - w) / 2, (SLIDE_H_ACTIVE - h) / 2, w, h);
     ctx.fillStyle = "rgba(0,0,0,0.38)";
-    ctx.fillRect(0, 0, SLIDE_W, SLIDE_H);
-    const shade = ctx.createLinearGradient(0, 0, 0, SLIDE_H);
+    ctx.fillRect(0, 0, SLIDE_W, SLIDE_H_ACTIVE);
+    const shade = ctx.createLinearGradient(0, 0, 0, SLIDE_H_ACTIVE);
     shade.addColorStop(0, "rgba(0,0,0,0.45)");
     shade.addColorStop(0.3, "rgba(0,0,0,0.1)");
     shade.addColorStop(0.65, "rgba(0,0,0,0.35)");
     shade.addColorStop(1, "rgba(0,0,0,0.8)");
     ctx.fillStyle = shade;
-    ctx.fillRect(0, 0, SLIDE_W, SLIDE_H);
+    ctx.fillRect(0, 0, SLIDE_W, SLIDE_H_ACTIVE);
   } else {
     // Декор: круг акцентного цвета в углу.
     ctx.globalAlpha = 0.12;
     ctx.fillStyle = pal.accent;
     ctx.beginPath();
-    ctx.arc(SLIDE_W - 60, cover ? 220 : SLIDE_H - 120, cover ? 300 : 200, 0, Math.PI * 2);
+    ctx.arc(SLIDE_W - 60, cover ? 220 : SLIDE_H_ACTIVE - 120, cover ? 300 : 200, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalAlpha = 1;
   }
@@ -120,7 +151,7 @@ export function drawSlide(ctx: CanvasRenderingContext2D, doc: CarouselDoc, index
   const ctaH = s.cta ? 96 : 0;
   const blockH = titleLines.length * titleLH + (subH ? 40 + subH : 0) + (ctaH ? 56 + ctaH : 0);
   const top = 200;
-  const bottom = SLIDE_H - (s.username ? 190 : 140);
+  const bottom = SLIDE_H_ACTIVE - (s.username ? 190 : 140);
   let y = s.alignV === "top" ? top : s.alignV === "bottom" ? bottom - blockH : top + (bottom - top - blockH) / 2;
   y = Math.max(top, y);
   const x = s.alignH === "left" ? PAD : s.alignH === "right" ? SLIDE_W - PAD : SLIDE_W / 2;
@@ -181,7 +212,7 @@ export function drawSlide(ctx: CanvasRenderingContext2D, doc: CarouselDoc, index
     ctx.fillStyle = pal.muted;
     ctx.textAlign = "left";
     const name = s.username.startsWith("@") ? s.username : "@" + s.username;
-    ctx.fillText(name, PAD, SLIDE_H - 96);
+    ctx.fillText(name, PAD, SLIDE_H_ACTIVE - 96);
   }
   if (cover && s.layout === "hook") {
     // Подсказка свайпа на первом слайде.
@@ -190,15 +221,15 @@ export function drawSlide(ctx: CanvasRenderingContext2D, doc: CarouselDoc, index
     ctx.textAlign = "right";
     const hint = "ЛИСТАЙ";
     const hx = SLIDE_W - PAD - 70;
-    ctx.fillText(hint, hx, SLIDE_H - 96);
+    ctx.fillText(hint, hx, SLIDE_H_ACTIVE - 96);
     ctx.strokeStyle = pal.muted;
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(hx + 16, SLIDE_H - 105);
-    ctx.lineTo(hx + 60, SLIDE_H - 105);
-    ctx.lineTo(hx + 48, SLIDE_H - 116);
-    ctx.moveTo(hx + 60, SLIDE_H - 105);
-    ctx.lineTo(hx + 48, SLIDE_H - 94);
+    ctx.moveTo(hx + 16, SLIDE_H_ACTIVE - 105);
+    ctx.lineTo(hx + 60, SLIDE_H_ACTIVE - 105);
+    ctx.lineTo(hx + 48, SLIDE_H_ACTIVE - 116);
+    ctx.moveTo(hx + 60, SLIDE_H_ACTIVE - 105);
+    ctx.lineTo(hx + 48, SLIDE_H_ACTIVE - 94);
     ctx.stroke();
     ctx.textAlign = "left";
   }
@@ -210,16 +241,16 @@ function drawStructuredSlide(ctx: CanvasRenderingContext2D, doc: CarouselDoc, in
   const base = PALETTES[doc.palette];
   const pal = bg ? { ...base, text: "#ffffff", muted: "rgba(255,255,255,0.88)" } : base;
   const font = FONTS[doc.font];
-  const g = ctx.createLinearGradient(0, 0, SLIDE_W, SLIDE_H);
+  const g = ctx.createLinearGradient(0, 0, SLIDE_W, SLIDE_H_ACTIVE);
   g.addColorStop(0, pal.bg);
   g.addColorStop(1, pal.bg2);
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, SLIDE_W, SLIDE_H);
+  ctx.fillRect(0, 0, SLIDE_W, SLIDE_H_ACTIVE);
   if (bg && bg.width > 0 && bg.height > 0) {
-    const k = Math.max(SLIDE_W / bg.width, SLIDE_H / bg.height);
-    ctx.drawImage(bg, (SLIDE_W - bg.width * k) / 2, (SLIDE_H - bg.height * k) / 2, bg.width * k, bg.height * k);
+    const k = Math.max(SLIDE_W / bg.width, SLIDE_H_ACTIVE / bg.height);
+    ctx.drawImage(bg, (SLIDE_W - bg.width * k) / 2, (SLIDE_H_ACTIVE - bg.height * k) / 2, bg.width * k, bg.height * k);
     ctx.fillStyle = "rgba(0,0,0,0.58)";
-    ctx.fillRect(0, 0, SLIDE_W, SLIDE_H);
+    ctx.fillRect(0, 0, SLIDE_W, SLIDE_H_ACTIVE);
   }
   ctx.textBaseline = "alphabetic";
   ctx.textAlign = "left";
@@ -339,7 +370,7 @@ function drawStructuredSlide(ctx: CanvasRenderingContext2D, doc: CarouselDoc, in
     const t = fitTitle(5, 96);
     const sub = bodyLines(s.subtitle, 46, maxW).slice(0, 5);
     const blockH = 10 + 46 + t.lines.length * t.lh + (sub.length ? 40 + sub.length * 62 : 0);
-    y = Math.max(200, (SLIDE_H - blockH) / 2);
+    y = Math.max(200, (SLIDE_H_ACTIVE - blockH) / 2);
     ctx.fillStyle = doc.palette === "snow" && !bg ? pal.accent : pal.text;
     roundRect(ctx, PAD, y, 120, 10, 5);
     ctx.fill();
@@ -356,7 +387,7 @@ function drawStructuredSlide(ctx: CanvasRenderingContext2D, doc: CarouselDoc, in
     ctx.font = "600 32px " + FONTS.inter.family;
     ctx.fillStyle = pal.muted;
     ctx.textAlign = "left";
-    ctx.fillText(s.username.startsWith("@") ? s.username : "@" + s.username, PAD, SLIDE_H - 96);
+    ctx.fillText(s.username.startsWith("@") ? s.username : "@" + s.username, PAD, SLIDE_H_ACTIVE - 96);
   }
 }
 
@@ -395,14 +426,19 @@ export function ensureSlideFonts(): Promise<unknown> {
   return fontsReady;
 }
 
-export async function renderSlideJpeg(doc: CarouselDoc, index: number, bg?: SlideBg | null): Promise<Uint8Array> {
+export async function renderSlideJpeg(
+  doc: CarouselDoc,
+  index: number,
+  bg?: SlideBg | null,
+  aspect: CarouselAspect = "3:4",
+): Promise<Uint8Array> {
   await ensureSlideFonts();
   const c = document.createElement("canvas");
   c.width = SLIDE_W;
-  c.height = SLIDE_H;
+  c.height = carouselSlideHeight(aspect);
   const ctx = c.getContext("2d");
   if (!ctx) throw new Error("no canvas");
-  drawSlide(ctx, doc, index, bg);
+  drawSlide(ctx, doc, index, bg, aspect);
   const blob = await new Promise<Blob | null>((res) => c.toBlob(res, "image/jpeg", 0.92));
   if (!blob) throw new Error("no blob");
   return new Uint8Array(await blob.arrayBuffer());
@@ -421,24 +457,24 @@ function saveBytes(bytes: Uint8Array, name: string, type: string) {
 
 export type SlideBgs = readonly (SlideBg | null | undefined)[];
 
-export async function downloadSlide(doc: CarouselDoc, index: number, bgs: SlideBgs = []): Promise<void> {
-  saveBytes(await renderSlideJpeg(doc, index, bgs[index]), slideFileName(index), "image/jpeg");
+export async function downloadSlide(doc: CarouselDoc, index: number, bgs: SlideBgs = [], aspect: CarouselAspect = "3:4"): Promise<void> {
+  saveBytes(await renderSlideJpeg(doc, index, bgs[index], aspect), slideFileName(index), "image/jpeg");
 }
 
-async function allSlides(doc: CarouselDoc, bgs: SlideBgs): Promise<Uint8Array[]> {
+async function allSlides(doc: CarouselDoc, bgs: SlideBgs, aspect: CarouselAspect = "3:4"): Promise<Uint8Array[]> {
   const out: Uint8Array[] = [];
-  for (let i = 0; i < doc.slides.length; i++) out.push(await renderSlideJpeg(doc, i, bgs[i]));
+  for (let i = 0; i < doc.slides.length; i++) out.push(await renderSlideJpeg(doc, i, bgs[i], aspect));
   return out;
 }
 
-export async function downloadArchive(doc: CarouselDoc, bgs: SlideBgs = []): Promise<void> {
-  const jpgs = await allSlides(doc, bgs);
+export async function downloadArchive(doc: CarouselDoc, bgs: SlideBgs = [], aspect: CarouselAspect = "3:4"): Promise<void> {
+  const jpgs = await allSlides(doc, bgs, aspect);
   const files = jpgs.map((data, i) => ({ name: slideFileName(i), data }));
   if (doc.caption) files.push({ name: "podpis.txt", data: new TextEncoder().encode(doc.caption) });
   saveBytes(makeZip(files), "xreels-karusel.zip", "application/zip");
 }
 
-export async function downloadPdf(doc: CarouselDoc, bgs: SlideBgs = []): Promise<void> {
-  const jpgs = await allSlides(doc, bgs);
-  saveBytes(makePdf(jpgs.map((data) => ({ data, width: SLIDE_W, height: SLIDE_H }))), "xreels-karusel.pdf", "application/pdf");
+export async function downloadPdf(doc: CarouselDoc, bgs: SlideBgs = [], aspect: CarouselAspect = "3:4"): Promise<void> {
+  const jpgs = await allSlides(doc, bgs, aspect);
+  saveBytes(makePdf(jpgs.map((data) => ({ data, width: SLIDE_W, height: carouselSlideHeight(aspect) }))), "xreels-karusel.pdf", "application/pdf");
 }

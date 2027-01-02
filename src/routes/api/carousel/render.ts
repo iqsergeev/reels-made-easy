@@ -4,7 +4,7 @@ import { SLIDES_MAX, normalizeDoc, slidePngFileName } from "@/lib/carousel";
 
 const renderAllSchema = z.object({
   doc: z.unknown(),
-  aspect: z.enum(["4:5", "1:1"]).optional(),
+  aspect: z.enum(["3:4", "4:5", "1:1"]).optional(),
   backgrounds: z.array(z.string().max(8 * 1024 * 1024).nullable()).max(SLIDES_MAX).optional(),
   output: z.enum(["json", "zip"]).optional(),
 });
@@ -32,7 +32,7 @@ export const Route = createFileRoute("/api/carousel/render")({
 
         const { renderDocAllSlidesPng } = await import("@/lib/carousel-satori.server");
         const rendered = await renderDocAllSlidesPng(doc, {
-          aspect: parsed.data.aspect ?? "4:5",
+          aspect: parsed.data.aspect ?? "3:4",
           backgrounds: parsed.data.backgrounds,
         });
 

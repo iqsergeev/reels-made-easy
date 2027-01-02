@@ -57,7 +57,7 @@ function Slide({
 }) {
   return (
     <Suspense
-      fallback={<span className="block w-full bg-muted/40" style={{ aspectRatio: "4 / 5" }} />}
+      fallback={<span className="block w-full bg-muted/40" style={{ aspectRatio: "3 / 4" }} />}
     >
       <SlideCanvas
         doc={doc}

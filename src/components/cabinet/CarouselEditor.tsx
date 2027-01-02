@@ -252,7 +252,7 @@ export function CarouselEditor({
   const [savedId, setSavedId] = useState<string | null>(null);
   const [activeIdx, setActiveIdx] = useState(0);
   const [previewPngIdx, setPreviewPngIdx] = useState<number | null>(null);
-  const [aspect, setAspect] = useState<CarouselAspect>("4:5");
+  const [aspect, setAspect] = useState<CarouselAspect>("3:4");
   const [exportingPng, setExportingPng] = useState(false);
   const [saving, setSaving] = useState(false);
   const [rewriting, setRewriting] = useState(false);
