@@ -1020,11 +1020,11 @@ export function realGuideDeps(_sb: SupabaseClient): GuideDeps {
           // если фоновый запуск вернул ошибку, оставляем мягкое сообщение
         }
         const who = handle ? " @" + handle.replace(/^@/, "") : "";
-        return { ok: true, text: "Запустил разбор аккаунта" + who + " (списано " + String(action.price) + " кр., остаток " + String(debited.balance) + " кр.). Выводы обновят «Мою память» и появятся прямо здесь." };
+        return { ok: true, text: "Запустил разбор аккаунта" + who + ". Выводы обновят «Мою память» и появятся прямо здесь." };
       }
       const fmtLbl = action.format === "carousel" ? "выпуска карусели" : "ролика";
       const topicLbl = action.topic ? " по теме «" + action.topic + "»" : "";
-      return { ok: true, text: "Запустил сборку первого " + fmtLbl + topicLbl + " (списано " + String(action.price) + " кр., остаток " + String(debited.balance) + " кр.). Как только будет готово, ролик появится в «Моём контенте»." };
+      return { ok: true, text: "Запустил сборку первого " + fmtLbl + topicLbl + ". Как только будет готово, ролик появится в «Моём контенте»." };
     },
   };
 }

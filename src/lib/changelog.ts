@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.740",
+    date: "2027-01-02",
+    bullets: {
+      ru: [
+        "В чате OKI под ответами больше не показывается строка о списании кредитов",
+        "Кредиты списываются как раньше, а баланс можно посмотреть в разделе «Подписка»",
+      ],
+      en: [
+        "OKI chat no longer shows a credit charge line under replies",
+        "Credits are charged as before, and you can check your balance in the subscription section",
+      ],
+    },
+  },
+  {
     version: "1.739",
     date: "2027-01-02",
     bullets: {
