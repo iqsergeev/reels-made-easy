@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.745",
+    date: "2027-01-02",
+    bullets: {
+      ru: [
+        "Вверху кабинета рядом с балансом появилась кнопка «Выбрать подписку», а внизу меню - пункт «Подписка и кредиты» с двумя подписками и пакетами кредитов",
+        "Перед запуском генерации видна её стоимость в кредитах, а если кредитов не хватает, можно пополнить баланс или выбрать подписку, не теряя проект",
+        "Баланс кредитов обновляется сразу после списания, без перезагрузки страницы",
+      ],
+      en: [
+        "The top of the cabinet now shows a Choose a subscription button next to your balance, and the bottom of the menu has Subscription and credits with both subscriptions and credit packs",
+        "Each generation shows its credit cost before launch, and if credits run short you can top up or choose a subscription without losing your project",
+        "The credit balance updates right after a charge, without reloading the page",
+      ],
+    },
+  },
+  {
     version: "1.744",
     date: "2027-01-02",
     bullets: {

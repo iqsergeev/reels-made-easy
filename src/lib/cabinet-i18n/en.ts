@@ -546,7 +546,7 @@ export const en: CabinetDict = {
   },
 
   subscriptionPage: {
-    title: "Subscription",
+    title: "Subscription and credits",
     launch: {
       title: "New subscriptions",
       pending: "The new plans aren't on sale yet. Existing subscriptions keep their current terms.",

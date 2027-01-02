@@ -1,3 +1,4 @@
+import { InChatSubscriptionChoice } from "./InChatSubscriptionChoice";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronUp, LoaderCircle, Send, Upload, X } from "lucide-react";
 import { OkiChatHeader } from "./OkiChatHeader";
@@ -400,7 +401,7 @@ export function OkiStartGuide({
                 <p className="whitespace-pre-wrap">{displayGuideMessage(msg, facts)}</p>
               </div>
               {msg.role === "assistant" && isLowCreditsText(displayGuideMessage(msg, facts)) ? (
-                session?.messages[session.messages.length - 1]?.id === msg.id ? <InlineCreditTopup /> : <div className="mt-2"><CreditTopupButton /></div>
+                session?.messages[session.messages.length - 1]?.id === msg.id ? <><InlineCreditTopup /><InChatSubscriptionChoice /></> : <div className="mt-2 flex flex-wrap gap-2"><CreditTopupButton /><InChatSubscriptionChoice /></div>
               ) : null}
 
               {msg.widget?.type === "memory_saved" ? (
@@ -481,8 +482,8 @@ export function OkiStartGuide({
                     const balance = facts?.balance ?? action.balance;
                     if (balance === null || balance === undefined) return null;
                     return balance < action.price || balance < 20
-                      ? <InlineCreditTopup />
-                      : <div className="mt-2"><CreditTopupButton /></div>;
+                      ? <><InlineCreditTopup /><InChatSubscriptionChoice /></>
+                      : <div className="mt-2 flex flex-wrap gap-2"><CreditTopupButton /><InChatSubscriptionChoice /></div>;
                   })()}
                   <p className="mt-1.5 text-[12.5px] text-muted-foreground">{msg.widget.action.summary}</p>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -523,7 +524,7 @@ export function OkiStartGuide({
             </div>
           ) : null}
           {error ? <p className="text-[13px] text-destructive">{error}</p> : null}
-          {error && isLowCreditsText(error) ? <InlineCreditTopup /> : null}
+          {error && isLowCreditsText(error) ? <><InlineCreditTopup /><InChatSubscriptionChoice /></> : null}
           <div ref={feedEndRef} />
         </div>
       </div>

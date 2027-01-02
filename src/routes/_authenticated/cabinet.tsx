@@ -50,6 +50,10 @@ import { listGeneratedContent } from "@/lib/content.functions";
 import { isCarouselBackground } from "@/lib/carousel";
 import { MobileProductionActionDock } from "@/components/cabinet/MobileProductionActionDock";
 import { CreditsBalance } from "@/components/cabinet/CreditsBalance";
+import { CabinetBillingBar, SidebarBillingLink } from "@/components/cabinet/CabinetBillingBar";
+import { InsufficientCreditsDialog } from "@/components/cabinet/InsufficientCreditsDialog";
+import { FirstResultOffer } from "@/components/cabinet/FirstResultOffer";
+import { installCreditsAutoSync, OPEN_SUBSCRIPTION_SCREEN_EVENT } from "@/lib/credits-sync";
 import { holdBoot, releaseBoot } from "@/lib/boot-loader";
 import { InviteFriendButton, ReferralScreen } from "@/components/cabinet/ReferralScreen";
 import { GenerationHistoryScreen } from "@/components/cabinet/GenerationHistoryScreen";
@@ -2397,6 +2401,13 @@ function CabinetPage() {
     setBillingView(true);
     setBillingOverlay(true);
   };
+  useEffect(() => {
+    installCreditsAutoSync();
+    const onOpen = () => openSubscriptionOverlay();
+    window.addEventListener(OPEN_SUBSCRIPTION_SCREEN_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_SUBSCRIPTION_SCREEN_EVENT, onOpen);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const closeSubscriptionOverlay = () => {
     setBillingOverlay(false);
     setBillingView(false);
@@ -3344,6 +3355,16 @@ function CabinetPage() {
                           )
                         : undefined
                     }
+                    headerRight={
+                      loaded && screen !== "onboard" ? (
+                        <CabinetBillingBar variant="mobile" subscribed={plan === "active"} onOpen={openSubscriptionOverlay} />
+                      ) : null
+                    }
+                    collapsedFooter={
+                      loaded && screen !== "onboard" ? (
+                        <SidebarBillingLink collapsed subscribed={plan === "active"} onOpen={openSubscriptionOverlay} />
+                      ) : null
+                    }
                     footer={
                       <>
                         {/* «Автопилот публикации» скрыт из левого меню (боковая панель и телефонная шторка).
@@ -3372,6 +3393,10 @@ function CabinetPage() {
                             locked={cabinetClosed}
                             onClick={cabinetClosed ? openExpressUnpack : openReferral}
                           />
+                        ) : null}
+                        {/* «Подписка и кредиты»: закреплённый пункт внизу меню (1.745). */}
+                        {loaded && screen !== "onboard" ? (
+                          <SidebarBillingLink subscribed={plan === "active"} active={billingOverlay} onOpen={openSubscriptionOverlay} />
                         ) : null}
                         {/* «ИИ-лимит»: баланс кредитов этого пользователя, по нажатию - окно с балансом (1.402). */}
                         {loaded && screen !== "onboard" ? <CreditsBalance onOpenSubscription={openSubscription} onOpenHistory={openGenerationHistory} /> : null}
@@ -3413,6 +3438,12 @@ function CabinetPage() {
                     className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
                   >
                     <AppUpdateNotice />
+                    {/* Верхняя панель на компьютере: баланс и «Выбрать подписку» / «Моя подписка» (1.745). */}
+                    {loaded && screen !== "onboard" ? (
+                      <div className="hidden shrink-0 items-center justify-end px-6 pt-3 lg:flex" data-testid="cabinet-desktop-billing-row">
+                        <CabinetBillingBar variant="desktop" subscribed={plan === "active"} onOpen={openSubscriptionOverlay} />
+                      </div>
+                    ) : null}
                     {/* Слот панели разговора с OKI: плавает поверх ленты, под шапкой, не сдвигает рабочий чат. */}
                     <div id="oki-voice-bar-slot" data-testid="oki-voice-bar-slot" className="pointer-events-none h-0 overflow-visible" />
                     {/* Пилюля автопилота теперь в заголовке «Медиаплана» (AutopostCalendar headerRight). */}
@@ -4345,7 +4376,7 @@ function CabinetPage() {
                         data-testid="billing-overlay"
                       >
                         <div className="flex h-14 shrink-0 items-center justify-between border-b border-border px-4">
-                          <span className="text-[16px] font-semibold">{t.account.subscription}</span>
+                          <span className="text-[16px] font-semibold">{t.locale?.startsWith?.("en") ? "Subscription and credits" : "Подписка и кредиты"}</span>
                           <button
                             type="button"
                             onClick={closeSubscriptionOverlay}
@@ -4361,6 +4392,12 @@ function CabinetPage() {
                         </div>
                       </div>
                     )}
+                    {loaded && screen !== "onboard" ? (
+                      <InsufficientCreditsDialog subscribed={plan === "active"} onPickSubscription={openSubscriptionOverlay} />
+                    ) : null}
+                    {loaded && screen !== "onboard" ? (
+                      <FirstResultOffer enabled={plan !== "active"} onPickSubscription={openSubscriptionOverlay} />
+                    ) : null}
                     {settingsSeen && (
 <Suspense fallback={null}><CabinetSettingsSheet
                       open={settingsOpen}

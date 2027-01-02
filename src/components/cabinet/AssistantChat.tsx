@@ -1,3 +1,4 @@
+import { InChatSubscriptionChoice } from "./InChatSubscriptionChoice";
 import { CreditTopupButton, InlineCreditTopup } from "./CreditTopupDialog";
 import { isLowCreditsText } from "@/lib/credit-topup-detect";
 import { peekReturnOkiChat, rememberReturnOkiChat } from "@/lib/cabinet-back";
@@ -4044,9 +4045,12 @@ export function AssistantChat({
                       if (turn.analysisProgress || block === "not_configured") return null;
                       if (block !== "no_credits" && !isLowCreditsText(text)) return null;
                       return lastTurn?.id === turn.id ? (
+                        <>
                         <InlineCreditTopup className="ml-5 w-[calc(100%-1.5rem)]" />
+                        <div className="ml-5"><InChatSubscriptionChoice currentTier={okiTier} /></div>
+                        </>
                       ) : (
-                        <div className="ml-5 mt-2"><CreditTopupButton /></div>
+                        <div className="ml-5 mt-2 flex flex-wrap gap-2"><CreditTopupButton /><InChatSubscriptionChoice currentTier={okiTier} /></div>
                       );
                     })()}
                   </>

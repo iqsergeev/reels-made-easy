@@ -1,3 +1,5 @@
+import { CreditTopupButton } from "./CreditTopupDialog";
+import { InChatSubscriptionChoice } from "./InChatSubscriptionChoice";
 import { useState } from "react";
 import { Check, ChevronDown, ChevronUp, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -527,15 +529,8 @@ export function OkiYappingFlow({
       {error && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-xs text-destructive">
           <span>{error}</span>
-          {needsCredits && onOpenSubscription && (
-            <button
-              type="button"
-              onClick={onOpenSubscription}
-              className="cursor-pointer whitespace-nowrap rounded-full border border-border px-3 py-1 font-medium text-foreground hover:border-foreground/40"
-            >
-              {lang === "en" ? "Open plan" : "Открыть подписку"}
-            </button>
-          )}
+          {needsCredits ? <CreditTopupButton primary className="min-h-8 px-3 py-1 text-[12px]" /> : null}
+          {needsCredits ? <InChatSubscriptionChoice /> : null}
         </div>
       )}
 
@@ -557,6 +552,11 @@ export function OkiYappingFlow({
                 ? t.generateThree
                 : t.generateOne}
           </span>
+          {!busy ? (
+            <span data-testid="yapping-generate-cost" className="font-medium opacity-80">
+              · {count === 3 ? 3 : 1} {lang === "en" ? "cr." : "кр."}
+            </span>
+          ) : null}
         </button>
       </div>
     </div>
