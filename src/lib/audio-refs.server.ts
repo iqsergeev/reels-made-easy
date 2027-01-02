@@ -18,7 +18,7 @@ const execFileAsync = promisify(execFile);
 export const AUDIO_UPLOAD_MAX_BYTES = 15 * 1024 * 1024;
 
 export type AudioRefSave =
-  | { ok: true; path: string; ref: string }
+  | { ok: true; path: string; ref: string; url?: string | null }
   | { ok: false; error: "format" | "failed" };
 
 export type ConvertedAudio = {
@@ -79,7 +79,7 @@ export async function convertAudioForRef(
     try {
       await execFileAsync(
         "ffmpeg",
-        ["-y", "-i", inPath, "-vn", "-acodec", "libmp3lame", "-ar", "44100", "-ac", "1", "-b:a", "128k", mp3Path],
+        ["-y", "-loglevel", "error", "-i", inPath, "-vn", "-acodec", "libmp3lame", "-compression_level", "0", "-ar", "44100", "-ac", "1", "-b:a", "128k", mp3Path],
         { timeout: 30_000 },
       );
       const out = await readFile(mp3Path);
@@ -126,7 +126,11 @@ export async function saveAudioReference(
       console.error("audio ref upload failed", up.error.message ?? up.error.name ?? "error");
       return { ok: false, error: "failed" };
     }
-    return { ok: true, path, ref: audioRefToStorageUri(path) };
+    const signed = await supabaseAdmin.storage
+      .from(CHAT_ATTACH_BUCKET)
+      .createSignedUrl(path, 60 * 60)
+      .catch(() => ({ data: null }));
+    return { ok: true, path, ref: audioRefToStorageUri(path), url: signed.data?.signedUrl ?? null };
   } catch (e) {
     console.error("audio ref save failed", e instanceof Error ? e.name : "error");
     return { ok: false, error: "failed" };

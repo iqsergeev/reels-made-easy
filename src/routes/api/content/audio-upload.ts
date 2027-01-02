@@ -50,7 +50,7 @@ export const Route = createFileRoute("/api/content/audio-upload")({
         }
 
         return Response.json(
-          { ok: true, path: saved.path, ref: saved.ref },
+          { ok: true, path: saved.path, ref: saved.ref, url: saved.url ?? null },
           { headers: { "Cache-Control": "no-store" } },
         );
       },

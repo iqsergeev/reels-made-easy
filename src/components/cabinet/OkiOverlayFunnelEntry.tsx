@@ -672,8 +672,13 @@ export function OkiOverlayFunnelEntry({
             </span>
             <button
               type="button"
-              disabled={selectedIds.length === 0}
-              onClick={() => setStep("mode")}
+              disabled={selectedIds.length === 0 && overlays.length === 0}
+              onClick={() => {
+                if (selectedIds.length === 0 && overlays.length > 0) {
+                  setSelectedIds([overlays[0]!.id]);
+                }
+                setStep("mode");
+              }}
               data-testid="overlay-funnel-next-mode"
               className="inline-flex h-10 cursor-pointer items-center rounded-full bg-foreground px-4 text-xs font-semibold text-background hover:opacity-90 disabled:opacity-40"
             >

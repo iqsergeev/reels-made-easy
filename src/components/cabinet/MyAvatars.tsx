@@ -595,6 +595,7 @@ export function MyAvatars({
                   <audio
                     key={f.id}
                     controls
+                    preload="metadata"
                     src={resolveBrowserStorageUrl(f.url!)}
                     className="w-full"
                   />

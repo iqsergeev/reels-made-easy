@@ -19,7 +19,7 @@ export async function uploadAudioAttachment(
     body: form,
   });
   if (!res.ok) throw new Error(`audio_upload_${res.status}`);
-  const json = (await res.json()) as { ok?: boolean; path?: string };
+  const json = (await res.json()) as { ok?: boolean; path?: string; url?: string | null };
   if (!json.ok || !json.path) throw new Error("audio_upload_invalid");
-  return { path: json.path, url: null };
+  return { path: json.path, url: typeof json.url === "string" && json.url ? json.url : null };
 }

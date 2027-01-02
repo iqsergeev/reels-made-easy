@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.744",
+    date: "2027-01-02",
+    bullets: {
+      ru: [
+        "При создании аватара фото с телефона выравниваются без искажения черт лица, а записанный голос сразу открывается в плеере со статусом подготовки",
+        "На старте в чате OKI для бесплатного доступа появился понятный блок с возможностями xReels и тремя уровнями: «Бесплатно», «Базовый» и «Полный доступ»",
+        "Генерация роликов с подложкой стала быстрее и надёжнее для крупных видео с телефона",
+      ],
+      en: [
+        "Avatar creation now normalizes phone photo orientation to keep facial proportions accurate, and recorded voice opens in the player right away with a preparation indicator",
+        "Free-access users now see a clear overview of xReels and the Free, Basic, and Full access levels right on the OKI start screen",
+        "Backing video generation is faster and more reliable for large phone videos",
+      ],
+    },
+  },
+  {
     version: "1.743",
     date: "2027-01-02",
     bullets: {

@@ -103,21 +103,24 @@ export const startPodlozhkaFromOverlay = createServerFn({ method: "POST" })
     const overlay = overlayData as UserOverlayRow | null;
     if (!overlay) return { ok: false, error: "Подложка не найдена или нет доступа." };
 
-    const file = await db.storage.from(OVERLAYS_BUCKET).download(overlay.file_path);
-    if (file.error || !file.data) return { ok: false, error: "Не получилось взять подложку. Попробуй загрузить ещё раз." };
     const path = chatBackingPath(userId, overlay.file_name || "video.mp4", Date.now(), Math.random().toString(36).slice(2, 8));
-    let up = await db.storage
-      .from(REACH_SOURCE_BUCKET)
-      .upload(path, file.data, { contentType: overlay.content_type || "video/mp4", upsert: false });
-    if (up.error) {
-      // Запасной путь: серверная копия между бакетами без повторной загрузки тела файла.
-      const copied = await db.storage
-        .from(OVERLAYS_BUCKET)
-        .copy(overlay.file_path, path, { destinationBucket: REACH_SOURCE_BUCKET });
-      if (!copied.error) up = { data: { id: "", path, fullPath: path }, error: null } as unknown as typeof up;
-      else console.error("[podlozhka] overlay backing upload failed", up.error.message, copied.error.message);
+    let fileSize = overlay.file_size ?? 0;
+    // Сначала пробуем серверную копию между бакетами (мгновенно и без прокачки крупных .mov через память сервера).
+    const copied = await db.storage
+      .from(OVERLAYS_BUCKET)
+      .copy(overlay.file_path, path, { destinationBucket: REACH_SOURCE_BUCKET });
+    if (copied.error) {
+      const file = await db.storage.from(OVERLAYS_BUCKET).download(overlay.file_path);
+      if (file.error || !file.data) return { ok: false, error: "Не получилось взять подложку. Попробуй загрузить ещё раз." };
+      fileSize = overlay.file_size ?? file.data.size;
+      const up = await db.storage
+        .from(REACH_SOURCE_BUCKET)
+        .upload(path, file.data, { contentType: overlay.content_type || "video/mp4", upsert: false });
+      if (up.error) {
+        console.error("[podlozhka] overlay backing upload failed", copied.error.message, up.error.message);
+        return { ok: false, error: "Не получилось подготовить подложку к сборке." };
+      }
     }
-    if (up.error) return { ok: false, error: "Не получилось подготовить подложку к сборке." };
 
     const { data: row, error } = await db
       .from("workshop_drafts")
@@ -125,7 +128,7 @@ export const startPodlozhkaFromOverlay = createServerFn({ method: "POST" })
         user_id: userId,
         object_path: path,
         file_name: overlay.file_name || "video.mp4",
-        file_size: overlay.file_size ?? file.data.size,
+        file_size: fileSize,
         content_type: overlay.content_type || "video/mp4",
         reel_style: data.style,
         ...cleanDraftPatch({

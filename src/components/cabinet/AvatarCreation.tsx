@@ -59,6 +59,7 @@ const COPY = {
     stop: "Остановить",
     rerecord: "Записать заново",
     uploadVoice: "Загрузить запись",
+    voicePreparing: "Готовлю запись...",
     micError: "Нет доступа к микрофону. Разреши его в браузере или загрузи запись.",
     uploadError: "Не удалось загрузить файл. Проверь формат и размер.",
     photoFormat: "Нужно фото в формате JPG, PNG или WEBP до 20 МБ.",
@@ -125,6 +126,7 @@ const COPY = {
     stop: "Stop",
     rerecord: "Record again",
     uploadVoice: "Upload a recording",
+    voicePreparing: "Preparing recording...",
     micError: "No access to the microphone. Allow it in your browser or upload a recording.",
     uploadError: "Could not upload the file. Check its format and size.",
     photoFormat: "Use a JPG, PNG or WEBP photo up to 20 MB.",
@@ -197,6 +199,36 @@ function newId(): string {
     "-" +
     h.slice(20)
   );
+}
+
+/** Приводим фото с телефона к прямой ориентации (без EXIF-поворота) до загрузки. */
+async function normalizePhotoForUpload(file: File): Promise<File> {
+  if (typeof window === "undefined" || typeof createImageBitmap !== "function" || typeof document === "undefined") {
+    return file;
+  }
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+    try {
+      const maxEdge = 2048;
+      const scale = Math.min(1, maxEdge / Math.max(bmp.width, bmp.height));
+      const w = Math.max(1, Math.round(bmp.width * scale));
+      const h = Math.max(1, Math.round(bmp.height * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return file;
+      ctx.drawImage(bmp, 0, 0, w, h);
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
+      if (!blob || blob.size === 0) return file;
+      const base = file.name.replace(/\.[^.]+$/, "") || "photo";
+      return new File([blob], base + ".jpg", { type: "image/jpeg" });
+    } finally {
+      bmp.close();
+    }
+  } catch {
+    return file;
+  }
 }
 
 type Photo = { path: string; url: string | null };
@@ -341,9 +373,10 @@ export function AvatarCreationHost() {
     setError(null);
     try {
       const up = await uploadAudioAttachment(file);
+      const playableUrl = up.url ? resolveBrowserStorageUrl(up.url) : URL.createObjectURL(file);
       setVoice((prev) => {
-        if (prev) URL.revokeObjectURL(prev.preview);
-        return { path: up.path, preview: URL.createObjectURL(file) };
+        if (prev?.preview.startsWith("blob:")) URL.revokeObjectURL(prev.preview);
+        return { path: up.path, preview: playableUrl };
       });
     } catch {
       setError(c.uploadError);
@@ -408,7 +441,8 @@ export function AvatarCreationHost() {
         continue;
       }
       try {
-        const up = await uploadChatAttachment(file);
+        const normalized = await normalizePhotoForUpload(file);
+        const up = await uploadChatAttachment(normalized);
         setPhotos((cur) => [...cur, up]);
       } catch {
         setError(c.uploadError);
@@ -461,7 +495,7 @@ export function AvatarCreationHost() {
   const reset = () => {
     setPhotos([]);
     setVoice((prev) => {
-      if (prev) URL.revokeObjectURL(prev.preview);
+      if (prev?.preview.startsWith("blob:")) URL.revokeObjectURL(prev.preview);
       return null;
     });
     setTraits("");
@@ -592,8 +626,24 @@ export function AvatarCreationHost() {
               <div className="space-y-2">
                 <p className="text-[13px] font-semibold">{c.voice}</p>
                 <p className="text-[12.5px] text-muted-foreground">{c.voiceHint}</p>
-                {voice && recording === null && (
-                  <audio controls src={voice.preview} className="w-full" />
+                {busy === "voice" && (
+                  <div
+                    data-testid="avatar-voice-preparing"
+                    className="flex items-center gap-2 rounded-xl border border-border bg-muted/50 px-3 py-2 text-[13px] text-muted-foreground"
+                  >
+                    <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden="true" />
+                    <span>{c.voicePreparing}</span>
+                  </div>
+                )}
+                {voice && recording === null && busy !== "voice" && (
+                  <audio
+                    key={voice.preview}
+                    controls
+                    preload="metadata"
+                    src={voice.preview}
+                    data-testid="avatar-voice-player"
+                    className="w-full"
+                  />
                 )}
                 <div className="flex flex-wrap gap-2">
                   {recording !== null ? (
