@@ -28,6 +28,7 @@ import {
   validateMontageClips,
   type MontageBrief,
   type MontageClipInput,
+  defaultMontageCoverTitle,
   type MontageJobSnapshot,
   type MontageMusicMood,
   type MontagePlan,
@@ -812,7 +813,8 @@ async function runMontagePipeline(
         startSec: seg.startSec,
         endSec: seg.endSec,
         hasAudio: srcProbe.hasAudio,
-        isHighlight: Boolean(seg.isHighlight),
+        isHighlight: Boolean(seg.isHighlight) && brief.includeInserts,
+        sourceTextDetected,
       });
       segmentFiles.push(segOut);
     }
@@ -959,6 +961,21 @@ export async function getVideoMontageJob(
     completed_at: string | null;
   };
 
+  let coverUrl: string | null = null;
+  if (row.plan_json?.cover?.path) {
+    const { data: signedCover } = await supabaseAdmin.storage
+      .from(GENERATED_BUCKET)
+      .createSignedUrl(row.plan_json.cover.path, 4 * 3600);
+    if (signedCover?.signedUrl) coverUrl = toBrowserUrl(signedCover.signedUrl);
+  }
+  const coverCandidates: Array<{ sec: number; url: string }> = [];
+  for (const cand of row.plan_json?.coverCandidates ?? []) {
+    const { data: signedCand } = await supabaseAdmin.storage
+      .from(SOURCE_BUCKET)
+      .createSignedUrl(cand.path, 4 * 3600);
+    if (signedCand?.signedUrl) coverCandidates.push({ sec: Number(cand.sec), url: toBrowserUrl(signedCand.signedUrl) });
+  }
+
   let outputUrl: string | null = null;
   if (row.output_path) {
     const { data: signed } = await supabaseAdmin.storage
@@ -988,6 +1005,11 @@ export async function getVideoMontageJob(
       error: row.error ?? null,
       createdAt: row.created_at,
       completedAt: row.completed_at ?? null,
+      coverUrl,
+      coverTitle: row.plan_json?.cover?.title ?? null,
+      coverFrameSec: row.plan_json?.cover ? Number(row.plan_json.cover.frameSec) : null,
+      coverCandidates,
+      defaultCoverTitle: defaultMontageCoverTitle(normalizeMontageBrief(row.brief_json), row.plan_json),
     },
   };
 }
