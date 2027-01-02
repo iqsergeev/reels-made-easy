@@ -282,6 +282,9 @@ export async function startAvatarCreation(
   const voice = await prepareVoice(db, userId, input.voice);
   if (voice === "voice" || voice === "voice_short") return { ok: false, error: voice };
 
+  const { prepareAvatarPhotos } = await import("./avatar-photo-normalize.server");
+  const readyPhotos = await prepareAvatarPhotos(db, userId, photos);
+
   const { data: inserted, error } = await db
     .from(TABLE)
     .insert({
@@ -290,7 +293,7 @@ export async function startAvatarCreation(
       name,
       traits,
       lang: input.lang,
-      photos,
+      photos: readyPhotos,
       voice_path: voice,
       status: "starting",
       cost: quote.total,
@@ -322,7 +325,7 @@ export async function startAvatarCreation(
     description: input.lang === "en" ? "My personal avatar" : "Мой личный аватар",
     traits,
     files: [
-      ...photos.map((path, i) => ({ kind: "image" as const, path, name: "photo-" + (i + 1) })),
+      ...readyPhotos.map((path, i) => ({ kind: "image" as const, path, name: "photo-" + (i + 1) })),
       { kind: "audio" as const, path: voice, name: "voice" },
     ],
   }).catch(() => ({ ok: false as const, error: "failed" as const }));
@@ -337,7 +340,7 @@ export async function startAvatarCreation(
     model: AVATAR_PHOTO_MODEL,
     prompt: avatarPhotoPrompt(input.lang, traits),
     aspect: AVATAR_PHOTO_ASPECT,
-    params: { ...AVATAR_PHOTO_PARAMS, ref_refs: photos.map(storageRef) },
+    params: { ...AVATAR_PHOTO_PARAMS, ref_refs: readyPhotos.map(storageRef) },
   }).catch(() => ({ ok: false as const, error: "failed" }));
   if (!res.ok) {
     const tagged = await findTagged(db, job, AVATAR_PHOTO_MODEL).catch(() => null);

@@ -203,6 +203,7 @@ import { OkiStoryboardCard } from "./OkiStoryboardCard";
 import { detectOkiStoryboardScript } from "@/lib/oki-storyboard";
 import { OkiChatTemplates } from "./OkiChatTemplates";
 import { OkiChatSubscriptionCard, buildLockedSubscriptionReplyText } from "./OkiChatSubscriptionCard";
+import { OkiFreeOfferBlock } from "./OkiFreeOfferBlock";
 import { OkiAccountConnectCard, type OkiSocialConnectResult } from "./OkiAccountConnectCard";
 import type { ConnectPlatform } from "@/lib/instagram-connect";
 import type { HubTemplateKind, ProductionTemplatePick } from "./ProductionTemplateHub";
@@ -3273,6 +3274,12 @@ export function AssistantChat({
                 disabled={analysisBusy}
                 className="w-full pt-6 sm:pt-8"
               />
+              {okiTier === "free" && (
+                <OkiFreeOfferBlock
+                  lang={lang === "en" ? "en" : "ru"}
+                  className="pt-4"
+                />
+              )}
               {capabilitiesOpen && (
                 <div
                   ref={focusedReplyRef}

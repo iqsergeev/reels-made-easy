@@ -69,8 +69,9 @@ export function avatarPhotoPrompt(lang: "ru" | "en", traits: string): string {
       "Create a photorealistic character reference sheet of the person from the attached photos. " +
       "Plain light neutral studio background. On the left: full-body front view and full-body back view. " +
       "On the right: a large close-up portrait of the face in three-quarter view. " +
-      "Keep the exact face, facial features, hairstyle, skin tone, body proportions and outfit from the photos. " +
-      "Soft even lighting. No text, no labels, no frames." +
+      "Strictly preserve the exact face identity, natural facial geometry, symmetry, head shape, eye/nose/mouth/jaw proportions, hairstyle, skin tone, body proportions and outfit from the attached photos. " +
+      "Natural 50mm-85mm portrait lens perspective, upright orientation, zero stretching, zero warping, zero facial distortion. " +
+      "Soft even studio lighting. No text, no labels, no frames." +
       (extra ? " Details: " + extra : "")
     );
   }
@@ -78,8 +79,9 @@ export function avatarPhotoPrompt(lang: "ru" | "en", traits: string): string {
     "Создай фотореалистичную карточку персонажа по прикреплённым фото. " +
     "Однотонный светлый нейтральный студийный фон. Слева: вид в полный рост спереди и вид в полный рост со спины. " +
     "Справа: крупный портрет лица в три четверти. " +
-    "Сохрани точно лицо, черты, причёску, тон кожи, пропорции и одежду с фото. " +
-    "Мягкий ровный свет. Без текста, подписей и рамок." +
+    "Строго сохрани точную узнаваемость лица, естественную геометрию, симметрию, форму головы, пропорции глаз, носа, губ и челюсти, причёску, тон кожи, пропорции тела и одежду с прикреплённых фото. " +
+    "Естественная портретная оптика 50-85 мм, вертикальное положение без перекосов, растягивания и искажений лица. " +
+    "Мягкий ровный студийный свет. Без текста, подписей и рамок." +
     (extra ? " Детали: " + extra : "")
   );
 }

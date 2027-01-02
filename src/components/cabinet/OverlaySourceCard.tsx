@@ -255,7 +255,9 @@ export function OverlaySourceCard({
             data-testid="oki-source-create-video"
             className="min-h-10 cursor-pointer rounded-full bg-foreground px-4 text-xs font-semibold text-background disabled:opacity-50"
           >
-            {T("Создать видео", "Create video")}
+            {!canAct && !busy && Boolean(text.trim())
+              ? T("Готовлю подложку...", "Preparing backing...")
+              : T("Создать видео", "Create video")}
           </button>
         )}
         <button
