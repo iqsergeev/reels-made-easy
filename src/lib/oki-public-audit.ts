@@ -5,6 +5,7 @@
 
 import type { OnbLinkReport } from "./onboarding-chat";
 import type { OkiReplyLang } from "./oki-reply-lang";
+import { stripAnalysisLabels } from "./oki-analysis-display";
 
 export type PublicAuditAnswer = {
   kind: "text";
@@ -14,7 +15,7 @@ export type PublicAuditAnswer = {
 };
 
 function clip(text: string, max: number): string {
-  const t = text.replace(/\s+/g, " ").trim();
+  const t = stripAnalysisLabels(text).replace(/\s+/g, " ").trim();
   return t.length <= max ? t : t.slice(0, max - 1).trimEnd() + "...";
 }
 

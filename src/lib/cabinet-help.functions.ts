@@ -67,6 +67,8 @@ async function loadNeuralPaid(userId: string): Promise<boolean> {
 }
 import { resolveOkiReplyLang, type OkiReplyLang } from "./oki-reply-lang";
 import { formatPublicInstagramAudit } from "./oki-public-audit";
+import { analyzedHandleFromText, alreadyAnalyzedText, explicitAnalysisHandle, sameHandle, stripAnalysisLabels } from "./oki-analysis-display";
+import { isAuditAccountQuestion } from "./oki-next-steps";
 import { analysisBranchText, detectDec20Choice, okiPlanPromptRule, questionsBranchText } from "./oki-dec20-funnel";
 import {
   hasReelIdeaTopic,
@@ -345,9 +347,31 @@ async function answerHelpUnnormalized(
       data.context.section === "chat" && !followUp && startInChatAnswer(data.question)
         ? startInChatAnswer(data.question, data.context.chatAccount, await loadNeuralPaid(userId))
         : null;
-    if (start) return { ok: true, intent: "help", answer: start };
+    const account = data.context.section === "chat" ? data.context.chatAccount : null;
+    const loadStored = () => import("./oki-analysis-state.server").then((m) => m.loadStoredChatAnalysis(userId, account));
+    const historyAnalysis = [...(data.context.history ?? [])].reverse()
+      .filter((h) => h.role === "assistant")
+      .map((h) => analyzedHandleFromText(h.text))
+      .filter((h): h is NonNullable<typeof h> => Boolean(h));
+    const publicFromHistory = !account
+      ? historyAnalysis.find((h) => h.public)
+      : undefined;
+
+    if (start) {
+      const stored = await loadStored();
+      if (stored) return { ok: true, intent: "help", answer: { kind: "text", text: alreadyAnalyzedText(helpLang(data), stored.username) } };
+      if (publicFromHistory) return { ok: true, intent: "help", answer: { kind: "text", text: alreadyAnalyzedText(helpLang(data), publicFromHistory.handle) } };
+      return { ok: true, intent: "help", answer: start };
+    }
     const neuralPaid =
       data.context.section === "chat" && isNeuralVideoQuestion(data.question) ? await loadNeuralPaid(userId) : undefined;
+    const genericAnalysis = data.context.section === "chat" &&
+      (isAuditAccountQuestion(data.question) || detectDec20Choice(data.question) === "analysis");
+    if (genericAnalysis) {
+      const stored = await loadStored();
+      if (stored) return { ok: true, intent: "help", answer: { kind: "text", text: alreadyAnalyzedText(lang, stored.username) } };
+      if (publicFromHistory) return { ok: true, intent: "help", answer: { kind: "text", text: alreadyAnalyzedText(lang, publicFromHistory.handle) } };
+    }
     const chipGuide = data.context.section === "chat" ? okiChipGuideAnswer(data.question, data.context.chatAccount, lang, neuralPaid) : null;
     if (chipGuide) return { ok: true, intent: "help", answer: chipGuide };
     const dec20 = data.context.section === "chat" ? detectDec20Choice(data.question) : null;
@@ -376,11 +400,17 @@ async function answerHelpUnnormalized(
       }
     }
     const handleRaw = data.question.trim();
+    const explicitHandle = data.context.section === "chat" ? explicitAnalysisHandle(handleRaw) : null;
     const handle =
-      data.context.section === "chat" && (/^@/.test(handleRaw) || /instagram\.com\//i.test(handleRaw))
+      explicitHandle ??
+      (data.context.section === "chat" && (/^@/.test(handleRaw) || /instagram\.com\//i.test(handleRaw))
         ? parseInstagramHandle(handleRaw)
-        : null;
+        : null);
     if (handle) {
+      const stored = account && sameHandle(account.username, handle) ? await loadStored() : null;
+      if (stored) return { ok: true, intent: "help", answer: { kind: "text", text: alreadyAnalyzedText(lang, stored.username) } };
+      if (historyAnalysis.some((h) => sameHandle(h.handle, handle)))
+        return { ok: true, intent: "help", answer: { kind: "text", text: alreadyAnalyzedText(lang, handle) } };
       const { runPublicInstagramAudit } = await import("./oki-public-audit.server");
       const report = await runPublicInstagramAudit(handle, lang);
       const answer = formatPublicInstagramAudit(handle, lang, report);
@@ -658,7 +688,23 @@ async function answerHelpPaid(
       const whyConnectRule = isWhyConnectSocialsQuestion(data.question) ? whyConnectSocialsPromptRule(lang) : null;
       const contentPlanRule =
         !scenarioCard && isShortContentPlanRequest(data.question) && !memory ? contentPlanNeedNichePromptRule(lang) : null;
-      const accountsRule = await connectedAccountsRule(context.userId, data.question, lang);
+      const [connectedRule, storedAnalysis] = await Promise.all([
+        connectedAccountsRule(context.userId, data.question, lang),
+        import("./oki-analysis-state.server").then((m) => m.loadStoredChatAnalysis(context.userId, data.context.chatAccount)),
+      ]);
+      const publicAnalysis = !storedAnalysis
+        ? [...(data.context.history ?? [])].reverse().find((h) => h.role === "assistant" && analyzedHandleFromText(h.text)?.public)
+        : undefined;
+      const analyzedRule = storedAnalysis
+        ? (lang === "en"
+            ? "The selected account @" + storedAnalysis.username + " has already been analyzed. "
+            : "Выбранный аккаунт @" + storedAnalysis.username + " уже разобран. ") +
+          "Не предлагай и не проси снова разобрать этот аккаунт, не присылай просьбу дать ник или ссылку и не добавляй audit в [[oki-next]]. Используй готовый разбор для работы. Не показывай служебные пометки «Факт:» и «Гипотеза:».\n" +
+          stripAnalysisLabels(storedAnalysis.profile.slice(0, 6000))
+        : publicAnalysis
+          ? "В этом диалоге уже есть разбор аккаунта по открытым данным. Не предлагай разобрать этот же аккаунт снова; используй готовый разбор.\n" + publicAnalysis.text
+          : null;
+      const accountsRule = [connectedRule, analyzedRule].filter(Boolean).join("\n") || null;
       const { detectOkiContentType, okiContentTypeGuidance } = await import("./oki-human-writing");
       const detectedContentType = detectOkiContentType(preparedVideos.text || data.question);
       const contentTypeRule = detectedContentType ? okiContentTypeGuidance(detectedContentType, lang) : null;
@@ -1072,6 +1118,13 @@ export async function streamAnswerHelpVoice(
       ? startInChatAnswer(data.question, data.context.chatAccount, await loadNeuralPaid(userId))
       : null;
   if (start) {
+    const stored = await (await import("./oki-analysis-state.server")).loadStoredChatAnalysis(userId, data.context.chatAccount);
+    if (stored) {
+      const answer = { kind: "text" as const, text: alreadyAnalyzedText(helpLang(data), stored.username) };
+      emit({ type: "sentence", text: answer.text });
+      emit({ type: "done", ok: true, intent: "help", answer });
+      return;
+    }
     emit({ type: "sentence", text: start.text });
     emit({ type: "done", ok: true, intent: "help", answer: start });
     return;

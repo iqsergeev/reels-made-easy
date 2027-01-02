@@ -168,21 +168,22 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
   });
 
   it("после долгого разбора проверяет статус того же аккаунта без повторного запуска", async () => {
-    const wait = vi.spyOn(chatAnalysis, "waitForChatAccountAnalysis").mockResolvedValue({
-      accountId: "ig-1", state: "waiting_timeout",
-    });
+    const wait = vi.spyOn(chatAnalysis, "waitForChatAccountAnalysis")
+      .mockResolvedValueOnce({ accountId: "ig-1", state: "waiting_timeout" })
+      .mockResolvedValueOnce({ accountId: "ig-1", state: "waiting_timeout" })
+      .mockResolvedValueOnce({ accountId: "ig-1", state: "ready", analyzedAt: null, summary: "Готовый результат по выбранному аккаунту." });
     try {
       requestAnalysis
         .mockResolvedValueOnce({ state: "pending", accountId: "ig-1", startedAt: null })
         .mockResolvedValueOnce({ state: "pending", accountId: "ig-1", startedAt: null })
-        .mockResolvedValueOnce({ state: "ready", accountId: "ig-1", analyzedAt: null, summary: "Готовый результат по выбранному аккаунту." });
+        .mockResolvedValueOnce({ state: "pending", accountId: "ig-1", startedAt: null });
       wrap({ initialTurns: [], socialAccounts: [{ id: "ig-1", platform: "instagram", username: "test_account" }] });
       fireEvent.click(screen.getByTestId("assistant-start-unpack"));
       fireEvent.click(await screen.findByTestId("oki-pick-existing-account"));
-      fireEvent.click(await screen.findByRole("button", { name: "Проверить статус разбора" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Повторить разбор" }));
       await waitFor(() => expect(requestAnalysis).toHaveBeenCalledTimes(2));
-      await waitFor(() => expect(screen.getByRole("button", { name: "Проверить статус разбора" })).toBeEnabled());
-      fireEvent.click(screen.getByRole("button", { name: "Проверить статус разбора" }));
+      await waitFor(() => expect(screen.getByRole("button", { name: "Повторить разбор" })).toBeEnabled());
+      fireEvent.click(screen.getByRole("button", { name: "Повторить разбор" }));
       expect(await screen.findByText(/Готовый результат по выбранному аккаунту/)).toBeVisible();
       expect(requestAnalysis.mock.calls.map(([payload]) => payload.data)).toEqual([
         { accountId: "ig-1", action: "start", lang: "ru" },

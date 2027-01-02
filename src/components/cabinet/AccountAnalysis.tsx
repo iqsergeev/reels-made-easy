@@ -34,6 +34,7 @@ import {
   type AudienceEntry,
 } from "@/lib/account-analysis";
 import type { AccountAnalysisView, ConnectResult, StartResult } from "@/lib/account-analysis.server";
+import { stripAnalysisLabels } from "@/lib/oki-analysis-display";
 import { AnalysisPaywallCard } from "./AnalysisPaywall";
 import { AccountPackaging } from "./AccountPackaging";
 import {
@@ -105,7 +106,7 @@ const LABEL_CLS = "text-[11px] font-semibold uppercase tracking-[0.06em] text-mu
 
 /** Текст профиля со ссылками: ссылки кликабельные, открываются в новой вкладке. */
 export function ProfileText({ text, className, withTestId = true }: { text: string; className?: string; withTestId?: boolean }) {
-  const parts = useMemo(() => linkifyProfile(text), [text]);
+  const parts = useMemo(() => linkifyProfile(stripAnalysisLabels(text)), [text]);
   return (
     <div
       className={cn("whitespace-pre-wrap break-words text-[14px] leading-relaxed text-foreground/90", className)}
@@ -451,7 +452,7 @@ export function AccountAnalysis({ load, connect, start, save, pack, disconnect, 
     const text = buildAnalysisExport({
       username: data.account.username,
       analyzedAt: data.analysis?.analyzedAt ?? null,
-      brandProfile,
+      brandProfile: stripAnalysisLabels(brandProfile),
       countNote,
       anomalies,
       baseline: packagingBaseline(data.reels),
@@ -757,7 +758,7 @@ export function AccountAnalysis({ load, connect, start, save, pack, disconnect, 
 
             {brandProfile && !partialText && !editing && sections.length > 0 && (
               <p className="mt-2 text-[13px] text-muted-foreground" data-testid="analysis-facts-legend">
-                Факт - то, что прямо видно в статистике и подписях. Гипотеза - предположение или совет, который стоит проверить.
+                Гипотеза - предположение или совет, который стоит проверить. Остальные выводы основаны на статистике и подписях.
               </p>
             )}
             {brandProfile && !partialText && !editing && !inProgress && missingSections.length > 0 && missingSections.length <= 4 && (
