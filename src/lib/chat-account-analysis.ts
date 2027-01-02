@@ -1,4 +1,5 @@
 import { ANALYSIS_STALE_MS } from "./account-analysis";
+import { stripAnalysisLabels, type OkiAnalysisStage } from "./oki-analysis-display";
 
 export type ChatAnalysisLang = "ru" | "en";
 export type ChatAnalysisInput = {
@@ -10,7 +11,7 @@ export type ChatAnalysisUnavailable =
   "subscription" | "not_configured" | "no_key" | "no_account" | "not_ready" | "load" | "cooldown";
 export type ChatAccountAnalysis = { accountId: string } & (
   | { state: "ready"; summary: string; analyzedAt: string | null; username?: string | null }
-  | { state: "pending"; startedAt: string | null }
+  | { state: "pending"; startedAt: string | null; stage?: OkiAnalysisStage | undefined }
   | { state: "idle" }
   | { state: "failed"; reason: "timeout" | "provider" | "analysis" }
   | { state: "failed"; reason: "billing_unavailable"; previous?: { analyzedAt: string; summary: string } }
@@ -20,7 +21,7 @@ export type RequestChatAnalysis = (input: ChatAnalysisInput) => Promise<ChatAcco
 export type ChatAnalysisWaitResult =
   ChatAccountAnalysis | { accountId: string; state: "waiting_timeout" };
 
-const POLL_INTERVAL_MS = 5_000;
+const POLL_INTERVAL_MS = 2_000;
 const REQUEST_TIMEOUT_MS = 15_000;
 
 function createWait<T>(
@@ -44,6 +45,10 @@ function createWait<T>(
     };
     void work.then(resolve, reject);
   }).finally(clean);
+}
+
+export function withAnalysisTimeout<T>(work: Promise<T>, signal: AbortSignal | undefined, timeoutMs: number): Promise<T> {
+  return createWait(work, signal, timeoutMs);
 }
 
 /** Только запросы статуса. Отмена/таймаут закрывают ожидание в чате, не отменяя уже начатый разбор. */
@@ -160,5 +165,5 @@ export function chatAnalysisAnswer(summary: string, lang: ChatAnalysisLang) {
   const followup = lang === "en"
     ? "Next step: pick an idea for a Reel about your product."
     : "Дальше можно придумать Reels про твой продукт.";
-  return { kind: "text", text: summary + "\n\n" + followup, cta: "product_reel" } as const;
+  return { kind: "text", text: stripAnalysisLabels(summary) + "\n\n" + followup, cta: "product_reel" } as const;
 }

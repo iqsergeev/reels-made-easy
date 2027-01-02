@@ -1,7 +1,8 @@
 import { hasNoContentCreationDirective, isTemplateOrVisualGenRequest } from "./oki-act";
 import { isShortApprovalFollowUp, isWhyConnectSocialsQuestion } from "./oki-approved-rules";
 import { isScenarioAnswersBrief } from "./oki-scenario-cards";
-import { analysisBranchText, questionsBranchText } from "./oki-dec20-funnel";
+import { analysisBranchText, newcomerForkText, questionsBranchText } from "./oki-dec20-funnel";
+import { analysisPlanPrompt, analysisScriptPrompt, analyzedHandleFromText, isAlreadyAnalyzedText } from "./oki-analysis-display";
 import { helpRetryAnswer, helpSubscriptionRequiredAnswer } from "./oki-reel-ideas";
 import { planLimitReason } from "./plan-limit";
 /**
@@ -116,6 +117,9 @@ export type OkiChatChipContext = {
   hasKnowledge?: boolean | undefined;
   /** Человек уже выбрал действие в одном из недавних сообщений: ведём до конца, без общих чипов. */
   actionInProgress?: boolean | undefined;
+  /** У выбранного аккаунта уже есть готовый разбор. */
+  analyzed?: boolean | undefined;
+  analyzedHandle?: string | null | undefined;
 };
 
 /** Сообщение человека - выбор действия (чип, интент или прикреплённое видео). */
@@ -211,6 +215,66 @@ export function okiStageChips(stage: "strategy" | "content", lang: OkiNextLang):
 
 /** Кнопки под ответом OKI: по теме реплики, без повтора только что запрошенного действия. «Поставить в медиаплан» - только если в сообщении было видео. */
 export function okiChatSuggestionChips(lang: OkiNextLang, lastUser?: string, extra?: OkiChatChipContext): OkiNextChip[] {
+  const answer = extra?.lastAnswer;
+  const canOfferContent = !lastUser || (!isScenarioAnswersBrief(lastUser) && !hasNoContentCreationDirective(lastUser));
+  const completed = analyzedHandleFromText(answer);
+  const handle = completed?.handle ?? extra?.analyzedHandle ?? null;
+  const analyzed = Boolean(extra?.analyzed || completed || isAlreadyAnalyzedText(answer));
+
+  const build = () => {
+    const script: OkiNextChip = {
+      id: "script",
+      label: lang === "en" ? "Write a Reel script from the analysis" : "Написать сценарий ролика по разбору",
+      prompt: analysisScriptPrompt(lang, handle),
+    };
+    const plan: OkiNextChip = {
+      id: "plan",
+      label: lang === "en" ? "Build a content plan" : "Собрать контент-план",
+      prompt: analysisPlanPrompt(lang, handle),
+    };
+    return { script, plan };
+  };
+  const { script, plan } = build();
+
+  if (canOfferContent && (completed || isAlreadyAnalyzedText(answer))) {
+    const result: OkiNextChip[] = [script, plan];
+    result.push(okiNextChip(extra?.paid === false ? "hooks" : "carousel", lang));
+    return result;
+  }
+
+  const fork = Boolean(answer && [newcomerForkText("ru"), newcomerForkText("ru", true), newcomerForkText("en"), newcomerForkText("en", true)].includes(answer.trim()));
+  if (fork && canOfferContent) {
+    // Сам ответ уже предложил разобрать аккаунт или ответить на вопросы. Второй раз анализ не предлагаем.
+    if (analyzed) return [script, plan];
+    return [];
+  }
+
+  const chips = rawOkiChatSuggestionChips(lang, lastUser, extra);
+  if (!analyzed) return chips;
+  const out: OkiNextChip[] = [];
+  for (const chip of chips) {
+    const labelAnalyzes = /^(?:разобрать аккаунт|анализ аккаунта|analyze an account|analyze the account)$/iu.test(chip.label.trim());
+    let replacement: OkiNextChip | undefined = chip;
+    if (chip.id === "audit" || labelAnalyzes) {
+      replacement = [script, plan, okiNextChip("hooks", lang)].find((c) =>
+        !chips.some((x) => x.id === c.id) && !out.some((x) => x.id === c.id));
+    } else if (chip.id === "script") {
+      replacement = script;
+    } else if (chip.id === "plan") {
+      replacement = plan;
+    }
+    if (replacement && !out.some((c) => c.id === replacement!.id)) out.push(replacement);
+  }
+  if (chips.length >= 2 && out.length < 2) {
+    for (const c of [script, plan, okiNextChip("hooks", lang)]) {
+      if (!out.some((x) => x.id === c.id)) out.push(c);
+      if (out.length >= 2) break;
+    }
+  }
+  return out;
+}
+
+function rawOkiChatSuggestionChips(lang: OkiNextLang, lastUser?: string, extra?: OkiChatChipContext): OkiNextChip[] {
   // Под хуками, выбором действия, ошибкой/повтором, экраном подписки, прямым вопросом и готовым результатом сценария общие чипы не дублируем.
   if (shouldSuppressOkiChips(extra)) return [];
   if (lastUser && isScenarioAnswersBrief(lastUser)) return [];
@@ -552,7 +616,7 @@ export function okiChipGuideAnswer(
 
 /** Короткая добавка к системному промпту: проактивность и метка шагов. */
 export function okiNextPromptRule(): string {
-  return "Веди сам как напарник: делай работу за человека («Давай я сам соберу...», «Могу прямо сейчас...»), без сухого домашнего задания. В конце ответа добавь строку [[oki-next:id,id]] с 2-4 id: connect, audit, neural, images, carousel, backing, unpack, mediaplan, variant. Без подписки - только backing, connect, ideas, variant. connect ставь, только если соцсеть ещё не подключена. Не повторяй только что запрошенное действие. Если человек уже выбрал действие (чип, сценарий, прикрепил видео, написал «Сделать видео с подложкой», «Подключить аккаунт» и т.п.) - не добавляй строку [[oki-next]] и не предлагай другие действия: веди его по шагам до конца выбранного действия. Эту строку человеку не объясняй. Подсказки подбирай по этапу диалога: пока идёт стратегия, распаковка, позиционирование, ниша, аудитория или границы - только deepen, positioning, directions, без backing, ideas, neural и других шагов производства. На этапе контента (рубрики, хуки, сценарии, план) - hooks, script, plan. Шаги производства видео (backing, neural и т.п.) - только когда позиционирование уже собрано или человек сам просит видео/Reels, и перед этим уточни, есть ли у него свои видео. Все шаги - прямо в этом чате, без переходов в другие разделы.";
+  return "Веди сам как напарник: делай работу за человека («Давай я сам соберу...», «Могу прямо сейчас...»), без сухого домашнего задания. В конце ответа добавь строку [[oki-next:id,id]] с 2-4 id: connect, audit, neural, images, carousel, backing, unpack, mediaplan, variant. Без подписки - только backing, connect, ideas, variant. connect ставь, только если соцсеть ещё не подключена. Не повторяй только что запрошенное действие. Если выбранный аккаунт уже разобран, не предлагай audit и не проси снова прислать ник или ссылку: предложи script или plan на основе готового разбора. Если человек уже выбрал действие (чип, сценарий, прикрепил видео, написал «Сделать видео с подложкой», «Подключить аккаунт» и т.п.) - не добавляй строку [[oki-next]] и не предлагай другие действия: веди его по шагам до конца выбранного действия. Эту строку человеку не объясняй. Подсказки подбирай по этапу диалога: пока идёт стратегия, распаковка, позиционирование, ниша, аудитория или границы - только deepen, positioning, directions, без backing, ideas, neural и других шагов производства. На этапе контента (рубрики, хуки, сценарии, план) - hooks, script, plan. Шаги производства видео (backing, neural и т.п.) - только когда позиционирование уже собрано или человек сам просит видео/Reels, и перед этим уточни, есть ли у него свои видео. Все шаги - прямо в этом чате, без переходов в другие разделы.";
 }
 
 function shouldSuppressOkiChips(extra?: OkiChatChipContext): boolean {

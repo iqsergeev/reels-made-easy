@@ -16,7 +16,10 @@ import { askCabinetHelpMaybeVoice } from "@/lib/oki-voice-help-client";
 import { isPendingOkiVoiceTurn } from "@/lib/oki-voice-client";
 import { getChatHelpTurns, saveChatHelpTurn } from "@/lib/onboarding-chat.functions";
 import { requestChatAccountAnalysis, saveChatAccountAnalysis } from "@/lib/account-analysis.functions";
-import { chatAnalysisAnswer, productHookDraft, readProductHookDraft, waitForChatAccountAnalysis, type ChatAnalysisInput } from "@/lib/chat-account-analysis";
+import { getOkiAnalysisState } from "@/lib/oki-analysis-state.functions";
+import { analysisMessageForDisplay, analysisScriptPrompt, analyzedHandleFromText, explicitAnalysisHandle, alreadyAnalyzedText, isPublicAuditRequest, sameHandle, stripAnalysisLabels, turnText, type OkiAnalysisStage } from "@/lib/oki-analysis-display";
+import { OkiAnalysisProgress } from "./OkiAnalysisProgress";
+import { chatAnalysisAnswer, productHookDraft, readProductHookDraft, waitForChatAccountAnalysis, withAnalysisTimeout, type ChatAccountAnalysis, type ChatAnalysisInput } from "@/lib/chat-account-analysis";
 import { HELP_TURN_PENDING_MS, collapseDuplicateChatTurns } from "@/lib/chat-help-turns";
 import { getChatProactiveState, type ChatProactiveState } from "@/lib/chat-proactive.functions";
 import {
@@ -229,6 +232,8 @@ export type AssistantTurn = {
   blocked?: OkiBlock;
   /** Локальная кнопка проверки: запрос статуса, а не новый разбор. */
   analysisCheckAccountId?: string | undefined;
+  analysisProgress?: { accountId: string; stage: OkiAnalysisStage; startedAt: number } | undefined;
+  analysisRetry?: { accountId: string; action: "start" | "status" } | undefined;
   /** Название выбранной карточки-сценария (показывается плашкой в сообщении человека). */
   scenarioTitle?: string;
 };
@@ -1653,6 +1658,18 @@ export function AssistantChat({
       Boolean(lastTurn?.answer) &&
       (detectOkiNextFromUser(lastTurn?.user ?? "") === "audit" ||
         /пришли @ник|send the @handle/i.test(lastTurn?.answer && lastTurn.answer.kind !== "cards" ? lastTurn.answer.text : ""));
+    const explicitHandle = own.length === 0 ? explicitAnalysisHandle(typed) : null;
+    const explicitAccount = explicitHandle
+      ? accounts.find((a) => a.platform === "instagram" && sameHandle(a.username, explicitHandle))
+      : undefined;
+    const explicitAlreadyAnalyzed = Boolean(explicitAccount && (
+      analyzedAccounts[explicitAccount.id]?.analyzed ||
+      turns.some((t) => sameHandle(analyzedHandleFromText(turnText(t))?.handle, explicitAccount.username))
+    ));
+    if (!replaceTurnId && explicitAccount && !explicitAlreadyAnalyzed) {
+      runChatAnalysisRef.current(undefined, explicitAccount);
+      return;
+    }
     const publicHandle =
       own.length === 0 && (/^@/.test(typed) || /instagram\.com\//i.test(typed)) ? parseInstagramHandle(typed) : null;
     const typedHandle = waitingHandle && !publicHandle ? parseInstagramHandle(typed) : null;
@@ -2001,7 +2018,10 @@ export function AssistantChat({
       } catch {
         // Запрос не дошёл до сервера (связь, устаревшая вкладка): всё равно даём полезные шаги.
         finish(
-          startInChatAnswer(v, activeAccountRef.current, plan === "active" || admin) ??
+          (startInChatAnswer(v, activeAccountRef.current, plan === "active" || admin) &&
+           activeAccountRef.current && analyzedAccounts[activeAccountRef.current.id]?.analyzed
+            ? { kind: "text" as const, text: alreadyAnalyzedText(uiLang, activeAccountRef.current.username) }
+            : startInChatAnswer(v, activeAccountRef.current, plan === "active" || admin)) ??
             (smallTalk
               ? { kind: "text", text: smallTalk }
               : { kind: "text", text: okiNetworkErrorText(lang === "en" ? "en" : "ru"), cta: "retry_help" }),
@@ -2048,16 +2068,40 @@ export function AssistantChat({
   }, []);
   const activeAccountRef = useRef<ChatAccount | null>(null);
   activeAccountRef.current = activeAccount;
-  const runChatAnalysisRef = useRef<(resume?: AssistantTurn) => void>(() => {});
+  const runChatAnalysisRef = useRef<(resume?: AssistantTurn, targetAccount?: ChatAccount) => void>(() => {});
   const analysisRunRef = useRef<AbortController | null>(null);
   const analysisTurnRef = useRef<string | null>(null);
   const [analysisBusy, setAnalysisBusy] = useState(false);
+  const [analyzedAccounts, setAnalyzedAccounts] = useState<Record<string, { analyzed: boolean; username: string | null }>>({});
+  const activeInstagramId = activeAccount?.platform === "instagram" ? activeAccount.id : null;
+  useEffect(() => {
+    if (!activeInstagramId || initialTurns) return;
+    let alive = true;
+    const id = activeInstagramId;
+    void Promise.resolve()
+      .then(() => getOkiAnalysisState({ data: { accountId: id } }))
+      .then((state) => {
+        if (alive && state && typeof state.analyzed === "boolean")
+          setAnalyzedAccounts((cur) => ({ ...cur, [id]: cur[id]?.analyzed && !state.analyzed ? cur[id]! : state }));
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+    // The selected account determines which saved analysis applies.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeInstagramId]);
   useEffect(() => () => analysisRunRef.current?.abort(), []);
   const runChatAnalysis = (resume?: AssistantTurn, targetAccount?: ChatAccount) => {
     const owner = targetAccount ?? activeAccountRef.current;
     if (!owner || owner.platform !== "instagram" || analysisRunRef.current) return;
-    if (resume && resume.analysisCheckAccountId !== owner.id) return;
-    const action = resume ? "status" : "start";
+    if (targetAccount && activeAccountRef.current?.id !== targetAccount.id) {
+      setAccountChoice(targetAccount.id);
+      activeAccountRef.current = targetAccount;
+    }
+    const resumeAccountId = resume?.analysisRetry?.accountId ?? resume?.analysisCheckAccountId;
+    if (resume && resumeAccountId !== owner.id) return;
+    const action = resume ? (resume.analysisRetry?.action ?? "status") : "start";
     const run = new AbortController();
     analysisRunRef.current = run;
     setAnalysisBusy(true);
@@ -2069,70 +2113,108 @@ export function AssistantChat({
     const language = lang === "en" ? "en" : "ru";
     const en = language === "en";
     const user = (en ? "Analyze " : "Разбери ") + accountHandle(owner);
-    const current = () => !run.signal.aborted && convGenRef.current === gen && activeAccountRef.current?.id === owner.id;
-    const update = (answer: HelpAnswer, canCheck = false) => {
-      if (current()) setTurns((cur) => cur.map((turn) => turn.id === id
-        ? { ...turn, answer, analysisCheckAccountId: canCheck ? owner.id : undefined }
+    const sameChat = () => !run.signal.aborted && convGenRef.current === gen;
+    const current = () => sameChat() && activeAccountRef.current?.id === owner.id;
+    let finished = false;
+    const update = (answer: HelpAnswer, retry?: "start" | "status") => {
+      if (!current()) return;
+      finished = true;
+      setTurns((cur) => cur.map((turn) => turn.id === id
+        ? {
+            ...turn, answer, analysisProgress: undefined, analysisCheckAccountId: undefined,
+            analysisRetry: retry ? { accountId: owner.id, action: retry } : undefined,
+          }
         : turn));
     };
-    const pending = () => update({
-      kind: "text", text: en ? "The analysis is still running. You can check its status here." : "Разбор ещё идёт. Статус можно проверить здесь.",
-    }, true);
-    const wrongAccount = () => update({
-      kind: "text", text: en ? "I couldn’t verify that the analysis belongs to the selected account." : "Не удалось подтвердить, что разбор относится к выбранному аккаунту.",
-    }, true);
+    const setStage = (stage: OkiAnalysisStage) => {
+      if (!sameChat() || finished) return;
+      setTurns((cur) => cur.map((turn) => turn.id === id && turn.analysisProgress && turn.analysisProgress.stage !== stage
+        ? { ...turn, analysisProgress: { ...turn.analysisProgress, stage } }
+        : turn));
+    };
+    let errorRetry: "start" | "status" | undefined = "status";
     const recovery = (status: string) => {
       const followup = en ? "What do you sell and who is it for? I can draft hooks for videos here without analyzing your account."
         : "Что продаёшь и кому? По этим вводным можно подобрать хуки для видео прямо здесь, без разбора аккаунта.";
-      update({ kind: "text", cta: "describe_product", text: status + "\n\n" + followup });
+      update({ kind: "text", cta: "describe_product", text: status + "\n\n" + followup }, errorRetry);
     };
-    const checking: HelpAnswer = {
-      kind: "text", text: en ? "Checking the selected account. The result will appear here." : "Проверяю выбранный аккаунт. Результат появится здесь.",
-    };
-    if (resume) update(checking);
-    else {
-      stickToEndRef.current = true;
-      setTurns((cur) => [...cur, { id, at, user, answer: checking }]);
-    }
     const request = (data: ChatAnalysisInput) => requestChatAccountAnalysis({ data });
+    const observe = (result: ChatAccountAnalysis): ChatAccountAnalysis => {
+      if (result.accountId === owner.id && result.state === "pending") setStage(result.stage ?? "fetching");
+      return result;
+    };
+
+    if (resume) {
+      setTurns((cur) => cur.map((turn) => turn.id === id
+        ? {
+            ...turn,
+            answer: { kind: "text", text: en ? "Checking the selected account. The result will appear here." : "Проверяю выбранный аккаунт. Результат появится здесь." },
+            analysisProgress: { accountId: owner.id, stage: "checking", startedAt: at },
+            analysisCheckAccountId: undefined,
+            analysisRetry: undefined,
+          }
+        : turn));
+    } else {
+      stickToEndRef.current = true;
+      setTurns((cur) => [...cur, {
+        id, at, user,
+        answer: { kind: "text", text: en ? "Checking the selected account. The result will appear here." : "Проверяю выбранный аккаунт. Результат появится здесь." },
+        analysisProgress: { accountId: owner.id, stage: "checking", startedAt: at },
+      }]);
+    }
+
     void Promise.resolve().then(async () => {
       if (!current()) return;
-      let result = await request({ accountId: owner.id, action, lang: language });
+      let result: ChatAccountAnalysis = observe(await withAnalysisTimeout(request({ accountId: owner.id, action, lang: language }), run.signal, 30_000));
       if (!current()) return;
-      if (result.accountId !== owner.id) {
-        wrongAccount();
-        return;
+      if (resume && action === "status" && result.accountId === owner.id &&
+          (result.state === "idle" || (result.state === "failed" && result.reason !== "billing_unavailable"))) {
+        // Прошлый разбор завершился ошибкой или не начинался: повторная попытка запускает его заново.
+        result = observe(await withAnalysisTimeout(request({ accountId: owner.id, action: "start", lang: language }), run.signal, 30_000));
+        if (!current()) return;
       }
-      if (result.state === "pending") {
-        if (resume) {
-          pending();
-          return;
-        }
-        const ready = await waitForChatAccountAnalysis(request, owner.id, { lang: language, signal: run.signal });
+      if (result.accountId === owner.id && result.state === "pending") {
+        const ready = await waitForChatAccountAnalysis(
+          async (data) => observe(await request(data)),
+          owner.id,
+          { lang: language, signal: run.signal, timeoutMs: 5 * 60_000 },
+        );
+        if (!current()) return;
         if (ready.state === "waiting_timeout") {
-          pending();
+          update({
+            kind: "text",
+            text: en
+              ? "The analysis is taking too long. Try checking again here: I'll show the result as soon as it is ready."
+              : "Разбор занял больше времени, чем ожидалось. Нажми «Повторить разбор», чтобы снова проверить результат здесь.",
+          }, "status");
           return;
         }
         result = ready;
       }
       if (!current()) return;
       if (result.accountId !== owner.id) {
-        wrongAccount();
+        update({
+          kind: "text",
+          text: en ? "I couldn’t verify that the analysis belongs to the selected account. Try again." : "Не удалось подтвердить, что разбор относится к выбранному аккаунту. Попробуй ещё раз.",
+        }, "status");
         return;
       }
       if (result.state === "ready") {
-        // Сохраняем до показа результата: F5 сразу после появления ответа уже безопасен.
-        // Не запускаем сохранение для отменённого хода или неизвестного диалога.
+        setStage("saving");
         const answer = chatAnalysisAnswer(result.summary, language);
-        const saved = conversationId && result.analyzedAt
-          ? await saveChatAccountAnalysis({ data: {
-              conversationId, id, accountId: owner.id, analyzedAt: result.analyzedAt, lang: language,
-            } }).catch(() => null)
+        // Сохраняем до показа результата: F5 сразу после появления ответа уже безопасен.
+        const saveConversationId = conversationId ?? historyConversationIdRef.current;
+        const saved = saveConversationId && result.analyzedAt
+          ? await withAnalysisTimeout(saveChatAccountAnalysis({ data: {
+              conversationId: saveConversationId, id, accountId: owner.id, analyzedAt: result.analyzedAt, lang: language,
+            } }), run.signal, 15_000).catch(() => null)
           : null;
-        update({ ...answer, text: saved?.ok ? saved.text : answer.text + (en
+        setAnalyzedAccounts((cur) => ({ ...cur, [owner.id]: { analyzed: true, username: owner.username } }));
+        update({ ...answer, text: saved?.ok ? stripAnalysisLabels(saved.text) : answer.text + (en
           ? "\n\nCouldn't save this analysis to chat history."
           : "\n\nНе удалось сохранить разбор в истории чата.") });
       } else if (result.state === "failed" && result.reason === "billing_unavailable") {
+        errorRetry = "start";
         const text = en
           ? "Account analysis is temporarily unavailable because of a billing issue on our side. Buying a subscription won’t fix this issue."
           : "Разбор временно недоступен из-за оплаты на нашей стороне. Покупка подписки не устранит этот сбой.";
@@ -2141,24 +2223,48 @@ export function AssistantChat({
             day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Moscow",
           }).format(new Date(result.previous.analyzedAt));
           const label = en ? `Previous analysis, ${date} (may be out of date):` : `Предыдущий разбор от ${date} (данные могли измениться):`;
-          recovery(text + "\n\n" + label + "\n" + result.previous.summary);
+          recovery(text + "\n\n" + label + "\n" + stripAnalysisLabels(result.previous.summary));
         } else {
           recovery(text);
         }
       } else if (result.state === "unavailable" && result.reason === "subscription") {
+        errorRetry = undefined;
         recovery(en ? "Account analysis requires a subscription." : "Для разбора аккаунта нужна подписка.");
       } else if (result.state === "unavailable" && (result.reason === "no_key" || result.reason === "no_account")) {
+        errorRetry = "start";
         recovery(en ? "I can’t analyze this account yet. Check its connection in Social accounts." : "Этот аккаунт пока не получается разобрать. Проверь подключение в разделе «Социальные сети».");
       } else if (result.state === "unavailable" && result.reason === "cooldown") {
+        errorRetry = "status";
         recovery(en ? "It’s too early to refresh the analysis. Try again later." : "Обновлять разбор пока рано. Попробуй позже.");
       } else {
-        recovery(en ? "I couldn’t get the account analysis. Try again later." : "Не получилось получить разбор аккаунта. Попробуй позже.");
+        errorRetry = result.state === "failed" ? "start" : "status";
+        recovery(result.state === "failed" && result.reason === "provider"
+          ? (en ? "I couldn’t load this account’s Reels and stats. Try again." : "Не получилось загрузить ролики и статистику аккаунта. Попробуй ещё раз.")
+          : result.state === "failed" && result.reason === "timeout"
+            ? (en ? "The analysis timed out. Try again." : "Разбор не успел завершиться. Попробуй ещё раз.")
+            : (en ? "I couldn’t get the account analysis. Try again later." : "Не получилось получить разбор аккаунта. Попробуй позже."));
       }
     }).catch(() => {
+      errorRetry = "status";
       const error = en ? "I couldn’t load the analysis. Try again later." : "Не получилось загрузить разбор. Попробуй позже.";
-      if (resume) update({ kind: "text", text: error }, true);
+      if (resume) update({ kind: "text", text: error }, "status");
       else recovery(error);
     }).finally(() => {
+      if (!finished && sameChat()) {
+        setTurns((cur) => cur.map((turn) => turn.id === id
+          ? {
+              ...turn,
+              analysisProgress: undefined,
+              analysisRetry: { accountId: owner.id, action: "status" as const },
+              answer: {
+                kind: "text" as const,
+                text: current()
+                  ? (en ? "The analysis was interrupted. Try again." : "Разбор прервался. Попробуй ещё раз.")
+                  : (en ? "You switched to another account, so I stopped waiting for this analysis. Switch back to " : "Выбран другой аккаунт, поэтому ожидание этого разбора остановлено. Вернись к ") + accountHandle(owner) + (en ? " and try again." : " и попробуй ещё раз."),
+              },
+            }
+          : turn));
+      }
       if (analysisRunRef.current !== run) return;
       analysisRunRef.current = null;
       analysisTurnRef.current = null;
@@ -2686,6 +2792,22 @@ export function AssistantChat({
   const hasInstagram = accounts.some((account) => account.platform === "instagram");
   const nextLang = lang === "en" ? "en" : "ru";
   const nextBusy = busy || analysisBusy || turns.some((turn) => turn.pending);
+  const analysisContext = (() => {
+    const active = activeAccount;
+    if (active?.platform === "instagram") {
+      const saved = analyzedAccounts[active.id];
+      if (saved?.analyzed) return { analyzed: true, handle: saved.username || active.username };
+    }
+    for (let i = turns.length - 1; i >= 0; i--) {
+      const found = analyzedHandleFromText(turnText(turns[i]));
+      if (!found) continue;
+      if (!active) return { analyzed: true, handle: found.handle };
+      if (found.handle && sameHandle(found.handle, active.username)) return { analyzed: true, handle: found.handle };
+      if (!found.handle && !found.public) return { analyzed: true, handle: active.username };
+    }
+    return { analyzed: false, handle: null as string | null };
+  })();
+
   const chipsFor = (
     lastUser?: string,
     lastAnswer?: string,
@@ -2701,7 +2823,10 @@ export function AssistantChat({
       socials: Math.max(accounts.length, accountFacts?.socials ?? 0),
       hasInstagram,
       paid: plan === "active" || admin,
+      analyzed: analysisContext.analyzed,
+      analyzedHandle: analysisContext.handle,
     });
+
   const onHookReaction = (
     turnId: string,
     item: { angle: string; label: string; text: string },
@@ -2794,6 +2919,10 @@ export function AssistantChat({
   };
   const onNextStep = (chip: OkiNextChip) => {
     if (nextBusy) return;
+    if (chip.id === "audit" && analysisContext.analyzed) {
+      send(analysisScriptPrompt(nextLang, analysisContext.handle));
+      return;
+    }
     if (chip.id === "audit" && hasInstagram) {
       runChatAnalysis();
       return;
@@ -3172,7 +3301,9 @@ export function AssistantChat({
               <BotBubble>
                 <div className="space-y-3" data-testid="oki-account-choice">
                   <p>
-                    {accounts.some((a) => a.platform === "instagram")
+                    {analysisContext.analyzed
+                      ? alreadyAnalyzedText(lang === "en" ? "en" : "ru", analysisContext.handle)
+                      : accounts.some((a) => a.platform === "instagram")
                       ? lang === "en"
                         ? "Which account should I analyze? Pick a connected account or add a new one."
                         : "Какой аккаунт разобрать? Выбери подключённый аккаунт или добавь новый."
@@ -3195,7 +3326,10 @@ export function AssistantChat({
                             setAccountChoice(acc.id);
                             activeAccountRef.current = acc;
                             setFocusedReply(null);
-                            runChatAnalysis(undefined, acc);
+                            const analyzed = analyzedAccounts[acc.id]?.analyzed ||
+                              (analysisContext.analyzed && sameHandle(analysisContext.handle, acc.username));
+                            if (analyzed) send(analysisScriptPrompt(nextLang, acc.username));
+                            else runChatAnalysis(undefined, acc);
                           }}
                         >
                           {lang === "en"
@@ -3334,22 +3468,30 @@ export function AssistantChat({
                       <>
                         <BotBubble
                           speech={
-                            normalizeOkiDashes(stripOkiNextMarkup(turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text))
+                            turn.analysisProgress ? "" : normalizeOkiDashes(stripOkiNextMarkup(turn.answer.kind === "cards" ? turn.answer.summary : analysisMessageForDisplay(turn, turn.answer.text)))
                           }
                           autoPlayToken={turn.id}
                           typed={typedIds.has(turn.id)}
                           replyTurnId={turn.id}
                           onTypeProgress={(caret) => handleTypewriterProgress(turn.id, caret)}
                           onTypeDone={() => handleTypewriterDone(turn.id)}
-                          copyText={normalizeOkiDashes(turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text)}
+                          copyText={turn.analysisProgress ? "" : normalizeOkiDashes(turn.answer.kind === "cards" ? turn.answer.summary : analysisMessageForDisplay(turn, turn.answer.text))}
                           copyLang={lang === "en" ? "en" : "ru"}
                         >
-                          <ChatSectionText
-                            text={
-                              turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text
-                            }
-                            onOpen={onOpenSection}
-                          />
+                          {turn.analysisProgress ? (
+                            <OkiAnalysisProgress
+                              startedAt={turn.analysisProgress.startedAt}
+                              stage={turn.analysisProgress.stage}
+                              lang={lang === "en" ? "en" : "ru"}
+                            />
+                          ) : (
+                            <ChatSectionText
+                              text={
+                                turn.answer.kind === "cards" ? turn.answer.summary : analysisMessageForDisplay(turn, turn.answer.text)
+                              }
+                              onOpen={onOpenSection}
+                            />
+                          )}
                         </BotBubble>
                         {(() => {
                           // Вопросы сценария - прямо под приветствием OKI в ленте, а не в поле ввода:
@@ -3438,6 +3580,29 @@ export function AssistantChat({
                               />
                             );
                           })()}
+                        {turn.analysisRetry && activeAccount?.platform === "instagram" && turn.analysisRetry.accountId === activeAccount.id && (
+                          <button
+                            type="button"
+                            onClick={() => runChatAnalysis(turn)}
+                            disabled={analysisBusy}
+                            data-testid="oki-analysis-retry"
+                            className="chat-glass-chip ml-5 inline-flex min-h-11 cursor-pointer items-center rounded-full border border-border px-4 text-sm font-medium text-foreground hover:bg-[var(--glass-fill-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                          >
+                            {lang === "en" ? "Retry analysis" : "Повторить разбор"}
+                          </button>
+                        )}
+                        {turn.answer.kind === "text" && isPublicAuditRequest(turn.user) &&
+                          (/^Открытую страницу @.+ сейчас прочитать не вышло/.test(turn.answer.text) || turn.answer.text.startsWith("I could not read the public page of @")) && (
+                          <button
+                            type="button"
+                            onClick={() => send(turn.user, turn.id)}
+                            disabled={busy || analysisBusy}
+                            data-testid="oki-public-analysis-retry"
+                            className="chat-glass-chip ml-5 inline-flex min-h-11 cursor-pointer items-center rounded-full border border-border px-4 text-sm font-medium text-foreground hover:bg-[var(--glass-fill-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                          >
+                            {lang === "en" ? "Retry analysis" : "Повторить разбор"}
+                          </button>
+                        )}
                         {turn.analysisCheckAccountId && activeAccount?.platform === "instagram" && turn.analysisCheckAccountId === activeAccount.id && (
                           <button
                             type="button"
@@ -3564,7 +3729,18 @@ export function AssistantChat({
                             onPickSubscription={onPickSubscription}
                           />
                         )}
-                        {turn.answer.kind === "text" && turn.answer.cta && turn.answer.cta !== "describe_product" && turn.answer.cta !== "connect_account" && turn.answer.cta !== "subscription_basic" && turn.answer.cta !== "subscription_full" && (
+                        {turn.answer.kind === "text" && turn.answer.cta === "analyze_account" && analysisContext.analyzed ? (
+                          <button
+                            type="button"
+                            onClick={() => send(analysisScriptPrompt(nextLang, analysisContext.handle))}
+                            disabled={busy || analysisBusy}
+                            data-testid="oki-guidance-action"
+                            className="chat-glass-chip ml-5 inline-flex min-h-9 cursor-pointer items-center rounded-full px-4 text-sm font-medium hover:bg-[var(--glass-fill-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            {lang === "en" ? "Write a Reel script from the analysis" : "Написать сценарий ролика по разбору"}
+                          </button>
+                        ) : null}
+                        {turn.answer.kind === "text" && turn.answer.cta && !(turn.answer.cta === "analyze_account" && analysisContext.analyzed) && turn.answer.cta !== "describe_product" && turn.answer.cta !== "connect_account" && turn.answer.cta !== "subscription_basic" && turn.answer.cta !== "subscription_full" && (
                           <button
                             type="button"
                             onClick={turn.answer.cta === "product_reel"
@@ -3859,6 +4035,11 @@ export function AssistantChat({
                     </BotBubble>
                   ) : (
                     waitingTurnId === turn.id && (
+                      isPublicAuditRequest(turn.user) ? (
+                      <BotBubble>
+                        <OkiAnalysisProgress startedAt={turn.at} stage="fetching" lang={lang === "en" ? "en" : "ru"} publicAudit />
+                      </BotBubble>
+                      ) : (
                       <ChatWorking
                         label={
                           chatAnswerMode !== "own" &&
@@ -3870,7 +4051,7 @@ export function AssistantChat({
                             : A.working
                         }
                       />
-                    )
+                    ))
                   )
                 ) : (
                   <>

@@ -5,6 +5,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ChatAccountAnalysis, ChatAnalysisInput, ChatAnalysisLang } from "./chat-account-analysis";
+import { stripAnalysisLabels, type OkiAnalysisStage } from "./oki-analysis-display";
 import {
   ANALYSIS_MODEL,
   ANALYSIS_FALLBACK_MODEL,
@@ -78,6 +79,7 @@ export type AnalysisRunInfo = {
   fail?: { kind: AnalysisFailKind; step: AnalysisStep | "start"; message: string; at: string } | null | undefined;
   /** Черновик бренд-профиля, пока модель пишет (и после обрыва). */
   partial?: string | null;
+  stage?: OkiAnalysisStage | null;
 };
 
 export type AccountAnalysisView =
@@ -678,6 +680,7 @@ export async function runAnalysisJob(userId: string, account: AnalysisAccount, z
     if (!got.reels.length) return await failRun("provider", "no_reels", "no reels with stats");
 
     step = "llm";
+    await setRow(admin, userId, key, { stats: { run: { startedAt: new Date(t0).toISOString(), steps: { ...steps }, partial: null, fail: null, stage: "writing" } } });
     const { input, allowed } = buildAnalysisInput({
       username: account.username, followers: got.followers, reels: got.reels, bio, audience: got.audience, growth: got.growth,
     });
@@ -689,7 +692,7 @@ export async function runAnalysisJob(userId: string, account: AnalysisAccount, z
       lastPartialAt = now;
       const draft = sanitizePartial(text, allowed);
       partialChain = partialChain.then(() =>
-        setRow(admin, userId, key, { stats: { run: { startedAt: new Date(t0).toISOString(), steps: { ...steps }, partial: draft, fail: null } } }),
+        setRow(admin, userId, key, { stats: { run: { startedAt: new Date(t0).toISOString(), steps: { ...steps }, partial: draft, fail: null, stage: "writing" } } }),
       ).catch(() => undefined);
     };
     const packStart = deps.now().toISOString();
@@ -950,7 +953,7 @@ export async function startPackaging(
 type SavedAnalysis = NonNullable<ReturnType<typeof analysisViewOf>>;
 
 function plainAnalysisLine(text: string): string {
-  return text.replace(/!?\[([^\]]*)\]\s*\(([^)]*)\)/gu, (_match, label: string, href: string) => (
+  return stripAnalysisLabels(text).replace(/!?\[([^\]]*)\]\s*\(([^)]*)\)/gu, (_match, label: string, href: string) => (
     /^(?:https?:\/\/)/iu.test(href.trim()) ? label : ""
   ))
     .replace(/(?:https?:\/\/|cabinet:)[^\s)]+/giu, "")
@@ -960,6 +963,18 @@ function plainAnalysisLine(text: string): string {
     .replace(/^\s*[-+•]+\s*/gu, "")
     .replace(/\s+([,.;:!?])/gu, "$1")
     .replace(/\s+/gu, " ").trim();
+}
+
+/** Короткий фрагмент для чата: заканчиваем на целом предложении или ставим многоточие. */
+function clientAnalysisExcerpt(text: string, max = 240): string {
+  if (text.length <= max) return text;
+  const part = text.slice(0, max);
+  let end = -1;
+  for (const m of part.matchAll(/[.!?](?:\s|$)/gu)) {
+    if ((m.index ?? 0) >= 40) end = (m.index ?? 0) + 1;
+  }
+  if (end > 0) return part.slice(0, end).trim();
+  return clampProfile(text, max - 3).replace(/[,:;\s-]+$/u, "") + "...";
 }
 
 /** Короткая сводка из сохранённого разбора. Не отправляет новый запрос к модели. */
@@ -983,8 +998,8 @@ function analysisChatSummary(analysis: SavedAnalysis, username: string | null, l
     if (heading < 0) return "";
     for (const line of lines.slice(heading + 1)) {
       if (/^\s*[#* ]*\d+[.)]\s/u.test(line)) break;
-      const clean = plainAnalysisLine(line);
-      if (clean) return clampProfile(clean, 150);
+      const clean = stripAnalysisLabels(plainAnalysisLine(line));
+      if (clean) return clientAnalysisExcerpt(clean);
     }
     return "";
   };
@@ -996,13 +1011,18 @@ function analysisChatSummary(analysis: SavedAnalysis, username: string | null, l
     metrics.join(" · "),
     working && `${ru ? "Что заходит" : "What works"}: ${working}`,
     next && `${ru ? "Что попробовать" : "What to try"}: ${next}`,
-    excerpt ? clampProfile(excerpt, 180) : "",
+    excerpt ? clientAnalysisExcerpt(stripAnalysisLabels(excerpt)) : "",
   ].filter(Boolean).join("\n");
 }
 
 function chatStatus(accountId: string, username: string | null, view: SavedAnalysis | null, lang: ChatAnalysisLang): ChatAccountAnalysis {
   if (!view || view.status === "connected") return { accountId, state: "idle" };
-  if (view.status === "queued" || view.status === "running") return { accountId, state: "pending", startedAt: view.startedAt };
+  if (view.status === "queued" || view.status === "running") {
+    const run = view.stats.run;
+    const stage: OkiAnalysisStage = view.status === "queued" ? "checking"
+      : run?.stage === "writing" || run?.partial ? "writing" : "fetching";
+    return { accountId, state: "pending", startedAt: view.startedAt, stage };
+  }
   if (view.status === "completed" && view.brandProfile.trim()) {
     return { accountId, state: "ready", analyzedAt: view.analyzedAt, username: normalizeNick(username), summary: analysisChatSummary(view, username, lang) };
   }

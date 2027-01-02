@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.738",
+    date: "2027-01-02",
+    bullets: {
+      ru: [
+        "Во время разбора аккаунта OKI показывает этапы и время ожидания, а при ошибке даёт повторить разбор",
+        "После готового разбора OKI предлагает сценарий ролика или контент-план вместо повторного разбора",
+        "Текст разбора аккаунта стал чище: служебные пометки больше не показываются",
+      ],
+      en: [
+        "During an account analysis, OKI shows the steps and elapsed time, and lets you retry if something goes wrong",
+        "After an analysis, OKI suggests a Reel script or a content plan instead of analyzing the account again",
+        "Account analysis text is cleaner and no longer shows internal labels",
+      ],
+    },
+  },
+  {
     version: "1.737",
     date: "2027-01-02",
     bullets: {
