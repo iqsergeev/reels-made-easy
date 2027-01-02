@@ -1,14 +1,20 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { LoaderCircle } from "lucide-react";
 import type { ChatAccount } from "@/lib/chat-account";
 import type { ConnectPlatform } from "@/lib/instagram-connect";
 import { openConnectTab } from "@/lib/social-connect";
 import { PlatformIcon } from "./AccountHandle";
+import { SOCIAL_CONNECT_SETUP_EN, SOCIAL_CONNECT_SETUP_RU } from "@/lib/social-connect-setup";
+
+const SocialConnectSetupForm = lazy(() =>
+  import("./SocialConnectSetup").then((m) => ({ default: m.SocialConnectSetupForm })),
+);
 
 export type OkiSocialConnectResult = {
   ok: boolean;
   error?: string | null;
   requiresSubscription?: boolean;
+  needsSetup?: boolean;
 };
 
 export type OkiAccountConnectCardProps = {
@@ -61,10 +67,8 @@ async function defaultConnectSocial(
     if (code === "no_key") {
       return {
         ok: false,
-        error:
-          lang === "en"
-            ? "Connection setup is not finished yet - try again later or contact support."
-            : "Настройка подключения ещё не завершена - попробуй чуть позже или напиши в поддержку.",
+        needsSetup: true,
+        error: lang === "en" ? SOCIAL_CONNECT_SETUP_EN : SOCIAL_CONNECT_SETUP_RU,
       };
     }
     if (code === "limit") {
@@ -102,6 +106,7 @@ export function OkiAccountConnectCard({
   const [busyPlatform, setBusyPlatform] = useState<ConnectPlatform | null>(null);
   const [openedPlatform, setOpenedPlatform] = useState<ConnectPlatform | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [setupPlatform, setSetupPlatform] = useState<ConnectPlatform | null>(null);
 
   const connectedItems: { key: string; platform: ConnectPlatform; label: string; platformName: string }[] = [];
   for (const acc of socialAccounts) {
@@ -132,6 +137,7 @@ export function OkiAccountConnectCard({
   async function handleConnect(platform: ConnectPlatform) {
     if (busyPlatform) return;
     setError(null);
+    setSetupPlatform(null);
     setOpenedPlatform(null);
     const another = platform !== "facebook" && hasPlatform(platform);
 
@@ -147,6 +153,8 @@ export function OkiAccountConnectCard({
         : await defaultConnectSocial(platform, another, lang);
       if (result.ok) {
         setOpenedPlatform(platform);
+      } else if (result.needsSetup) {
+        setSetupPlatform(platform);
       } else if (result.error) {
         setError(result.error);
       }
@@ -239,6 +247,16 @@ export function OkiAccountConnectCard({
             ? "Login window opened - finish signing in and the account will show up here automatically."
             : "Окно входа открылось - заверши авторизацию, и аккаунт появится здесь автоматически."}
         </p>
+      ) : null}
+
+      {setupPlatform ? (
+        <Suspense fallback={null}>
+          <SocialConnectSetupForm
+            key={setupPlatform}
+            lang={lang}
+            request={{ platform: setupPlatform, from: "chat", another: setupPlatform !== "facebook" && hasPlatform(setupPlatform) }}
+          />
+        </Suspense>
       ) : null}
 
       {error ? (

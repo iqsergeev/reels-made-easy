@@ -9,7 +9,7 @@ import { formatCredits, remainingRatio, usedPercent, type CreditsSummary } from 
 import { getMyCredits } from "@/lib/credits.functions";
 import { creditsMinPrices, formatMinCredits, type CreditsMinPrices } from "@/lib/credits-min-prices";
 import type { PublicCreditsPricingPayload } from "@/lib/credits-pricing-catalog";
-import { CreditTopupBlock } from "./CreditTopupBlock";
+import { CreditTopupButton } from "./CreditTopupDialog";
 import {
   getOkiChatActivitySnapshot,
   subscribeOkiChatActivity,
@@ -57,7 +57,6 @@ export function CreditsBalanceView({
   minPrices,
 }: CreditsBalanceViewProps) {
   const t = useT();
-  const [showTopup, setShowTopup] = useState(false);
   const { lang } = useLang();
   const s = t.credits;
   const left = credits ? formatCredits(credits.balance) : "-";
@@ -163,6 +162,12 @@ export function CreditsBalanceView({
                   </p>
                 ) : null}
               </div>
+              <CreditTopupButton
+                primary
+                testId="credits-topup-toggle"
+                initialCredits={credits}
+                className="mt-4 min-h-11 w-full text-[14px]"
+              />
               <p className="mt-4 text-[13px] font-medium text-muted-foreground">{s.pricingTitle}</p>
               <ul className="mt-2 grid grid-cols-2 gap-2" data-testid="credits-pricing">
                 {s.pricingItems.map((item) => (
@@ -194,16 +199,6 @@ export function CreditsBalanceView({
                 type="button"
                 variant="outline"
                 size="lg"
-                data-testid="credits-topup-toggle"
-                className="mt-4 w-full"
-                onClick={() => setShowTopup((v) => !v)}
-              >
-                {showTopup ? "Скрыть пакеты кредитов" : "Докупить кредиты"}
-              </Button>
-              {showTopup ? <CreditTopupBlock compact initialCredits={credits} /> : null}
-              <Button
-                type="button"
-                size="lg"
                 data-credits-go
                 data-testid="credits-cta"
                 className="mt-2.5 w-full"
@@ -221,6 +216,7 @@ export function CreditsBalanceView({
               role={error ? "alert" : "status"}
             >
               {error ? s.loadError : s.loading}
+              {error ? <div className="mt-4"><CreditTopupButton primary className="w-full" /></div> : null}
             </div>
           )}
         </DialogContent>

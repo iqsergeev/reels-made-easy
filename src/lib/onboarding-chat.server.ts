@@ -73,6 +73,7 @@ async function askJson(args: {
 async function fetchHtml(
   url: string,
   allowHosts?: string[],
+  userAgent = "Mozilla/5.0 (compatible; xReelsBot/1.0; +https://xreels.one)",
 ): Promise<{ status: number; html: string; finalUrl: string } | null> {
   try {
     let current = url;
@@ -84,7 +85,7 @@ async function fetchHtml(
         headers: {
           Accept: "text/html,application/xhtml+xml",
           "Accept-Language": "ru,en;q=0.8",
-          "User-Agent": "Mozilla/5.0 (compatible; xReelsBot/1.0; +https://xreels.one)",
+          "User-Agent": userAgent,
         },
       });
       if (res.status < 300 || res.status >= 400) break;
@@ -227,13 +228,77 @@ async function readOne(link: OnbLink): Promise<{ result: OnbLinkResult; text: st
     };
   }
   if (link.kind === "instagram") {
-    const page = await fetchHtml(link.url, ["www.instagram.com", "instagram.com"]);
-    if (!page) return { result: { ...link, ok: false, reason: "error" }, text: "" };
-    const ig = parseInstagramPage(page.html, link.handle);
-    if (!ig) return { result: { ...link, ok: false, reason: "blocked" }, text: "" };
+    const proxy = process.env["OKI_XAI_PROXY"]?.trim();
+    let page: { status: number; html: string; finalUrl: string } | null = null;
+    let ig: { title: string; description: string } | null = null;
+    const previewAgent = "facebookexternalhit/1.1";
+    const { parseInstagramEmbed } = await import("./instagram-public-embed");
+    let embeddedPrivate = false;
+
+    const readEmbed = async (viaRelay: boolean) => {
+      const embedUrl = "https://www.instagram.com/" + encodeURIComponent(link.handle) + "/embed/";
+      let embedded: { status: number; html: string; finalUrl: string } | null = null;
+      try {
+        if (viaRelay && proxy) {
+          const { fetchInstagramViaRelay } = await import("./instagram-public-page.server");
+          const res = await fetchInstagramViaRelay(embedUrl, "Mozilla/5.0 (compatible; xReelsBot/1.0; +https://xreels.one)", proxy, true);
+          embedded = { status: res.status, html: res.html, finalUrl: embedUrl };
+        } else {
+          embedded = await fetchHtml(embedUrl, ["www.instagram.com", "instagram.com"], previewAgent);
+        }
+      } catch {
+        embedded = null;
+      }
+      if (embedded) page = embedded;
+      const parsed = embedded?.status === 200 ? parseInstagramEmbed(embedded.html, link.handle) : null;
+      if (parsed?.private) embeddedPrivate = true;
+      else if (parsed) ig = { title: parsed.title, description: parsed.description };
+      return embedded !== null;
+    };
+
+    if (proxy) {
+      const reached = await readEmbed(true);
+      if (!ig && !embeddedPrivate && reached) {
+        try {
+          const { fetchInstagramViaRelay } = await import("./instagram-public-page.server");
+          const preview = await fetchInstagramViaRelay(link.url, previewAgent, proxy);
+          if (preview.status === 200 || preview.status === 429) {
+            page = { status: preview.status, html: preview.html, finalUrl: link.url };
+            if (preview.status === 200) ig = parseInstagramPage(preview.html, link.handle);
+          }
+        } catch {
+          // Ниже сообщим, почему открытые данные не получены.
+        }
+      }
+    } else {
+      page = await fetchHtml(link.url, ["www.instagram.com", "instagram.com"]);
+      ig = page ? parseInstagramPage(page.html, link.handle) : null;
+      if (!ig && page && page.status !== 404 && page.status !== 429) {
+        const preview = await fetchHtml(link.url, ["www.instagram.com", "instagram.com"], previewAgent);
+        if (preview) page = preview;
+        ig = page ? parseInstagramPage(page.html, link.handle) : null;
+      }
+      if (!ig && page && page.status !== 429) await readEmbed(false);
+    }
+
+    const finalPage = page as { status: number; html: string; finalUrl: string } | null;
+    const profile = ig as { title: string; description: string } | null;
+    if (embeddedPrivate) return { result: { ...link, ok: false, reason: "blocked" }, text: "" };
+    if (!finalPage) return { result: { ...link, ok: false, reason: "error" }, text: "" };
+    if (!profile) {
+      const reason =
+        finalPage.status === 404 || finalPage.html.includes("EmbedIsBroken")
+          ? "empty"
+          : finalPage.status === 429
+            ? "limit"
+            : finalPage.status >= 500
+              ? "error"
+              : "blocked";
+      return { result: { ...link, ok: false, reason }, text: "" };
+    }
     return {
-      result: { ...link, ok: true, title: ig.title.slice(0, 120) },
-      text: `Instagram @${link.handle}\nЗаголовок: ${ig.title}\nОписание страницы: ${ig.description}`.slice(
+      result: { ...link, ok: true, title: profile.title.slice(0, 120) },
+      text: `Instagram @${link.handle}\nЗаголовок: ${profile.title}\nОписание страницы: ${profile.description}`.slice(
         0,
         TEXT_PER_SOURCE,
       ),

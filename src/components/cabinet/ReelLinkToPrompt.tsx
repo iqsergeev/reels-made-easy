@@ -1,3 +1,5 @@
+import { CreditTopupButton } from "@/components/cabinet/CreditTopupDialog";
+import { isLowCreditsText } from "@/lib/credit-topup-detect";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -70,7 +72,7 @@ function errorCopy(code: string): string {
     case "subscription":
       return "Разбор роликов и генерация доступны по активной подписке.";
     case "insufficient_credits":
-      return "Недостаточно кредитов для генерации. Открой раздел «Подписка», чтобы пополнить баланс.";
+      return "Недостаточно кредитов для генерации. Пополни баланс, чтобы продолжить.";
     case "later":
       return "Этот инструмент пока недоступен.";
     default:
@@ -479,6 +481,7 @@ export function ReelLinkToPrompt({
                 {error}
               </p>
             )}
+            {error && isLowCreditsText(error) ? <div><CreditTopupButton primary /></div> : null}
           </div>
 
           {/* Шаг 2: Индикатор этапов */}

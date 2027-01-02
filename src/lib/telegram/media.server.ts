@@ -56,7 +56,7 @@ export async function transcribeVoice(
 
 export type BackingSave = { ok: true; path: string } | { ok: false; error: "format" | "failed" };
 
-/** Видео из чата с ботом - в «Ваши подложки», как загрузка на сайте (первые 10 секунд, если получится). */
+/** Видео из чата с ботом - в «Ваши подложки», как загрузка на сайте, с исходной длительностью. */
 export async function saveTelegramBacking(
   userId: string,
   video: Blob,
@@ -66,16 +66,7 @@ export async function saveTelegramBacking(
   const name = rawName || "telegram-video.mp4";
   const contentType = videoContentType({ name, type: rawType || video.type || "" });
   if (!contentType) return { ok: false, error: "format" };
-  let file = video;
-  try {
-    if (/mp4|quicktime|m4v/.test(contentType)) {
-      const { trimMp4, BACKING_MAX_SEC } = await import("../mp4-trim");
-      const cut = await trimMp4(video, BACKING_MAX_SEC);
-      if (cut) file = cut.blob;
-    }
-  } catch {
-    // не обрезали - грузим как есть, как и сайт
-  }
+  const file = video;
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const path = `${userId}/${crypto.randomUUID()}-${safeFileName(name)}`;

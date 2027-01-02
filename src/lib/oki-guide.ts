@@ -59,6 +59,8 @@ export type GuideMessageWidget =
   | { type: "memory_saved"; summary: string }
   | { type: "connect_socials" }
   | { type: "upload_backings"; count: number }
+  | { type: "backings_ready"; count: number }
+  | { type: "manual_publish" }
   | { type: "autopilot_setup"; slots: string[]; publish: boolean }
   | { type: "pending_action"; action: GuidePendingAction };
 
@@ -90,6 +92,10 @@ export type GuideSession = {
   turnsToday: number;
   turnsDay: string;
   updatedAt: number;
+  /** Пользователь сам открыл этот шаг - остаёмся на нём, даже если он завершён. */
+  viewingStep?: GuideStep | null | undefined;
+  publicAnalysis?: string | null | undefined;
+  manualPublish?: boolean | undefined;
 };
 
 export type GuideSetupFacts = {
@@ -107,6 +113,9 @@ export type GuideSetupFacts = {
   postingSlots: string[];
   autopilotPublish: boolean;
   hasFirstReel: boolean;
+  accountsUnknown?: boolean | undefined;
+  manualPublish?: boolean | undefined;
+  analysisSummary?: string | undefined;
 };
 
 export function isGuideStep(value: unknown): value is GuideStep {

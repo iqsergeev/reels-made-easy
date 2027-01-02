@@ -35,6 +35,12 @@ import {
   type GuideStepsMap,
 } from "./oki-guide";
 import { DEFAULT_SLOT_TIMES, parsePostingSlots, validatePostingSlots } from "./calendar-slots";
+import {
+  guideBackingReply, guidePublicAnalysis, guardGuideSocialClaims, isGuideAnalysisContext,
+  manualPublishIntent, mentionsGuideBackings, parseGuideInstagramHandle,
+  wantsGuideBackings, wantsGuideMediaPlan,
+} from "./oki-guide-context";
+import type { OnbLinkReport } from "./onboarding-chat";
 
 export type GuideToolCall = { id: string; name: string; args: Record<string, unknown> };
 export type GuideModelReply = { text: string; toolCalls: GuideToolCall[] };
@@ -68,8 +74,9 @@ export type GuideDeps = {
   ) => Promise<{ ok: boolean; summary?: string; error?: string }>;
   saveAutopilot: (
     userId: string,
-    patch: { slots?: string[]; publish?: boolean },
+    patch: { slots?: string[]; publish?: boolean; manual?: boolean },
   ) => Promise<{ ok: boolean; slots: string[]; publish: boolean; error?: string }>;
+  publicAnalysis?: (userId: string, handle: string) => Promise<OnbLinkReport | null>;
   runPaidAction: (
     userId: string,
     action: GuidePendingAction,
@@ -86,7 +93,8 @@ export type GuideInput =
   | { op: "skip"; step: GuideStep }
   | { op: "select_step"; step: GuideStep }
   | { op: "refresh_facts" }
-  | { op: "save_autopilot"; slots: string[]; publish: boolean }
+  | { op: "save_autopilot"; slots: string[]; publish: boolean; manual?: boolean | undefined }
+  | { op: "backings_uploaded" }
   | { op: "finish" }
   | { op: "reset" }
   | { op: "mark_auto_opened" };
@@ -160,10 +168,11 @@ export const GUIDE_TOOLS: XaiToolDef[] = [
     type: "function",
     function: {
       name: "set_schedule_and_autopilot",
-      description: "Сохранить 3 времени публикаций по Москве (формат HH:MM) и режим автопилота (publish = true - публиковать сам, false - класть в Медиаплан).",
+      description: "Сохранить 3 времени публикаций по Москве (формат HH:MM) и режим: publish = true - автоматическая публикация, false - класть в Медиаплан, manual = true - пользователь публикует сам без автопилота.",
       parameters: {
         type: "object",
         properties: {
+          manual: { type: "boolean", description: "Пользователь сам публикует готовый контент, без автоматической выкладки" },
           slots: { type: "array", items: { type: "string" }, minItems: 3, maxItems: 3, description: "Три слота времени HH:MM по Москве" },
           publish: { type: "boolean", description: "Публиковать автоматически (true) или сохранять в Медиаплан (false)" },
         },
@@ -242,6 +251,12 @@ function guideSystemPrompt(session: GuideSession, facts: GuideSetupFacts): strin
     "- Платные действия (разбор аккаунта и первый ролик) НИКОГДА не запускай без подтверждения: вызывай propose_paid_action, чтобы человек увидел карточку с ценой и остатком.",
     "- На шаге «Соцсети» вызывай show_connect_account_card, на шаге «Подложки» - show_upload_backings_card, на шаге «Расписание и автопилот» - show_autopilot_card или set_schedule_and_autopilot.",
     "- Если все 6 шагов выполнены (done), похвали пользователя и вызови finish_guide.",
+    "- Пиши, что соцсети подключены, только если они есть в списке подключённых аккаунтов ниже. Согласие или готовность пользователя не означают подключение.",
+    "- На шаге разбора можно прислать ник Instagram с @ или без: OKI разберёт открытый профиль без подключения.",
+    "- Если подложки уже загружены, показывай их через show_upload_backings_card и не проси загрузить видео снова. Не отправляй пользователя в другие разделы.",
+    "- Перед предложением установить медиаплан показывай show_autopilot_card: на карточке виден предварительный список публикаций с датой и временем.",
+    "- Если пользователь хочет публиковать сам, установи manual: true. Не включай ему автоматическую публикацию и не переводи его на автопилот.",
+    ...(facts.manualPublish ? ["- Сейчас выбран ручной режим: пользователь публикует сам. Не включай автопилот без его явной просьбы."] : []),
     "",
     "Текущий баланс: " + String(facts.balance ?? "неизвестно") + " кредитов. Аккаунты: " + accList + ". Подложек: " + String(facts.backingsCount) + ".",
     "Текущий шаг: " + session.currentStep + ". Статус всех 6 шагов:\n" + stepLines,
@@ -275,19 +290,25 @@ function defaultStepPrompt(step: GuideStep, facts: GuideSetupFacts, now: number)
       return {
         text: handle
           ? "Вижу твой аккаунт @" + handle.replace(/^@/, "") + ". Могу прямо сейчас разобрать ролики и обновить «Мою память». Посмотри цену на карточке ниже - без твоего «Да, запускай» ничего не спишу."
-          : "Могу разобрать твой аккаунт, чтобы подобрать рабочие форматы. Если пока не подключал соцсеть, этот шаг можно пропустить и вернуться к нему позже.",
+          : "Пришли сюда ник Instagram - можно с @ или без. Я разберу открытый профиль без подключения аккаунта.",
         widget: { type: "pending_action", action: pending },
         pendingAction: pending,
       };
     }
     case "backings":
+      if (facts.backingsCount > 0) {
+        return {
+          text: "Вот твои подложки (" + String(facts.backingsCount) + "). Их можно посмотреть прямо здесь.",
+          widget: { type: "backings_ready", count: facts.backingsCount },
+        };
+      }
       return {
         text: "Шаг 4 - подложки. Закинь сюда 1-3 коротких вертикальных видео (MP4, MOV или WebM) - я сохраню их в твою библиотеку подложек прямо из этого чата.",
         widget: { type: "upload_backings", count: facts.backingsCount },
       };
     case "autopilot":
       return {
-        text: "Шаг 5 - расписание и автопилот. Выбери 3 удобных времени публикаций по Москве и режим (класть в «Медиаплан» или публиковать автоматически) прямо на карточке ниже.",
+        text: "Шаг 5 - медиаплан. Ниже предварительный список публикаций с датой и временем по Москве. Посмотри его и выбери, как публиковать: положить в «Медиаплан», публиковать автоматически или опубликовать самому. Пока ты не сохранишь выбор, расписание не меняется.",
         widget: {
           type: "autopilot_setup",
           slots: facts.postingSlots.length === 3 ? facts.postingSlots : [...DEFAULT_SLOT_TIMES],
@@ -328,12 +349,55 @@ function appendAssistantOnce(session: GuideSession, msg: GuideMessage): void {
   appendMessage(session, msg);
 }
 
+function keepViewing(session: GuideSession): boolean {
+  return Boolean(session.viewingStep && session.viewingStep === session.currentStep);
+}
+
+function completedStepView(step: GuideStep, session: GuideSession, facts: GuideSetupFacts): {
+  text: string;
+  widget?: GuideMessageWidget;
+} {
+  const previous = (pred: (m: GuideMessage) => boolean) => [...session.messages].reverse().find((m) => m.role === "assistant" && pred(m));
+  switch (step) {
+    case "memory":
+      return {
+        text: "Память и ниша уже сохранены." + (facts.memorySummary ? "\n" + facts.memorySummary : ""),
+        widget: { type: "memory_saved", summary: facts.memorySummary || "Твои сведения сохранены в «Моей памяти»." },
+      };
+    case "socials": {
+      const names: Record<string, string> = { instagram: "Instagram", tiktok: "TikTok", facebook: "Facebook" };
+      const list = facts.accounts.map((a) => "- " + (names[a.platform] ?? a.platform) + (a.username ? " @" + a.username.replace(/^@/, "") : ""));
+      return { text: list.length ? "Подключённые соцсети:\n" + list.join("\n") : "Подключённых соцсетей пока нет.", ...(list.length ? {} : { widget: { type: "connect_socials" as const } }) };
+    }
+    case "analysis": {
+      const last = previous((m) => /^Глянул @|^(Разбор|Analysis of)\s/u.test(m.text));
+      const result = last?.text || facts.analysisSummary;
+      return { text: result ? "Этот шаг уже выполнен. Вот результат разбора:\n\n" + result : "Разбор аккаунта уже выполнен." };
+    }
+    case "backings":
+      return {
+        text: "Вот твои подложки (" + String(facts.backingsCount) + "). Их можно посмотреть прямо здесь.",
+        widget: { type: "backings_ready", count: facts.backingsCount },
+      };
+    case "autopilot":
+      if (facts.manualPublish || (session.steps.autopilot === "done" && previous((m) => m.widget?.type === "manual_publish" || m.widget?.type === "autopilot_setup")?.widget?.type === "manual_publish")) {
+        return { text: "Ты выбрал самостоятельную публикацию. Готовый контент можно скачать прямо здесь.", widget: { type: "manual_publish" } };
+      }
+      return {
+        text: "Расписание уже сохранено: " + facts.postingSlots.join(", ") + " (МСК). Режим: " + (facts.autopilotPublish ? "автоматическая публикация." : "сохранение в «Медиаплан».") + " Ниже публикации плана.",
+        widget: { type: "autopilot_setup", slots: facts.postingSlots, publish: facts.autopilotPublish },
+      };
+    case "first_reel":
+      return { text: "Твой первый ролик уже создан - можешь посмотреть и скачать его здесь.", widget: { type: "manual_publish" } };
+  }
+}
+
 function buildView(session: GuideSession, facts: GuideSetupFacts): GuideViewResult {
   const steps = reconcileGuideSteps(session.steps, facts);
   session.steps = steps;
   if (areAllGuideStepsDone(steps)) session.status = "done";
   const next = nextGuideStep(steps);
-  if (next && steps[session.currentStep] === "done") session.currentStep = next;
+  if (next && steps[session.currentStep] === "done" && !keepViewing(session)) session.currentStep = next;
   return {
     ok: true,
     available: true,
@@ -347,6 +411,57 @@ function buildView(session: GuideSession, facts: GuideSetupFacts): GuideViewResu
 }
 
 export async function runGuide(
+  userId: string,
+  input: GuideInput,
+  baseDeps: GuideDeps,
+): Promise<GuideViewResult> {
+  let initialLoad: ReturnType<GuideDeps["load"]> | null = null;
+  const loadInitial = () => (initialLoad ??= baseDeps.load(userId));
+  let publicAnalysis: string | null = null;
+  let manualPublish = false;
+  let initialized = false;
+  const init = async () => {
+    if (initialized) return;
+    const loaded = await loadInitial();
+    if (loaded.ok && !initialized) {
+      publicAnalysis = loaded.session?.publicAnalysis ?? null;
+      manualPublish = loaded.session?.manualPublish === true;
+      initialized = true;
+    }
+  };
+  const deps: GuideDeps = {
+    ...baseDeps,
+    load: async (uid) => {
+      const loaded = uid === userId ? await loadInitial() : await baseDeps.load(uid);
+      await init();
+      return loaded;
+    },
+    save: async (uid, session) => {
+      publicAnalysis = session.publicAnalysis ?? null;
+      session.manualPublish = manualPublish;
+      initialized = true;
+      return baseDeps.save(uid, session);
+    },
+    saveAutopilot: async (uid, patch) => {
+      await init();
+      const saved = await baseDeps.saveAutopilot(uid, patch);
+      if (saved.ok) manualPublish = patch.manual === true;
+      return saved;
+    },
+    facts: async (uid) => {
+      const f = await baseDeps.facts(uid);
+      if (input.op !== "reset") await init();
+      return {
+        ...f,
+        ...(publicAnalysis ? { hasAnalysis: true, analysisSummary: f.analysisSummary || publicAnalysis } : {}),
+        ...(manualPublish ? { manualPublish: true } : {}),
+      };
+    },
+  };
+  return runGuideInner(userId, input, deps);
+}
+
+async function runGuideInner(
   userId: string,
   input: GuideInput,
   deps: GuideDeps,
@@ -367,12 +482,14 @@ export async function runGuide(
   const [loaded, facts] = await Promise.all([deps.load(userId), deps.facts(userId)]);
   if (!loaded.ok) return { ok: false, error: loaded.error };
 
+  if (loaded.session?.publicAnalysis) facts.hasAnalysis = true;
   const session: GuideSession = loaded.session
     ? { ...loaded.session, steps: reconcileGuideSteps(loaded.session.steps, facts) }
     : { ...emptyGuideSession(now, today), steps: reconcileGuideSteps(null, facts) };
 
   const firstIncomplete = nextGuideStep(session.steps);
-  if (firstIncomplete && session.steps[session.currentStep] === "done") session.currentStep = firstIncomplete;
+  if (firstIncomplete && session.steps[session.currentStep] === "done" && !keepViewing(session)) session.currentStep = firstIncomplete;
+  if (input.op === "skip" || input.op === "save_autopilot" || input.op === "select_step") session.viewingStep = null;
   if (areAllGuideStepsDone(session.steps)) session.status = "done";
 
   if (input.op === "status") return buildView(session, facts);
@@ -397,8 +514,33 @@ export async function runGuide(
     return buildView(session, facts);
   }
 
+  if (input.op === "backings_uploaded" || (input.op === "refresh_facts" && session.currentStep === "backings" && facts.backingsCount > 0)) {
+    session.updatedAt = now;
+    session.currentStep = "backings";
+    session.viewingStep = "backings";
+    appendAssistantOnce(session, {
+      id: deps.newId(),
+      role: "assistant",
+      text: facts.backingsCount > 0
+        ? "Вот твои подложки (" + String(facts.backingsCount) + "). Они сохранены - их можно посмотреть прямо здесь."
+        : "Подложки ещё обрабатываются. Как только они будут готовы, появятся здесь.",
+      at: now,
+      widget: { type: "backings_ready", count: facts.backingsCount },
+    });
+    if (facts.backingsCount === 0) {
+      const last = session.messages[session.messages.length - 1];
+      if (last) last.text = "Пока не вижу сохранённых подложек. Если видео ещё загружается, подожди - оно появится здесь автоматически.";
+    }
+    await deps.save(userId, session);
+    return buildView(session, facts);
+  }
+
   if (input.op === "refresh_facts") {
     session.updatedAt = now;
+    if (keepViewing(session)) {
+      await deps.save(userId, session);
+      return buildView(session, facts);
+    }
     const currentDone = session.steps[session.currentStep] === "done";
     if (areAllGuideStepsDone(session.steps)) {
       session.status = "done";
@@ -473,8 +615,13 @@ export async function runGuide(
 
   if (input.op === "select_step") {
     session.currentStep = input.step;
+    session.viewingStep = input.step;
     session.status = "active";
-    const prompt = defaultStepPrompt(input.step, facts, now);
+    const prompt: ReturnType<typeof defaultStepPrompt> = session.steps[input.step] === "done"
+      ? completedStepView(input.step, session, facts)
+      : input.step === "analysis" && !facts.accounts.some((a) => a.platform === "instagram")
+        ? { text: "Пришли сюда ник Instagram - можно с @ или без. Я разберу открытый профиль без подключения аккаунта." }
+        : defaultStepPrompt(input.step, facts, now);
     session.pendingAction = prompt.pendingAction ?? null;
     appendMessage(session, {
       id: deps.newId(),
@@ -502,7 +649,10 @@ export async function runGuide(
   }
 
   if (input.op === "save_autopilot") {
-    const saved = await deps.saveAutopilot(userId, { slots: input.slots, publish: input.publish });
+    const manual = input.manual === true;
+    const saved = await deps.saveAutopilot(userId, manual
+      ? { slots: input.slots, publish: false, manual: true }
+      : { slots: input.slots, publish: input.publish });
     if (!saved.ok) {
       appendMessage(session, {
         id: deps.newId(),
@@ -517,7 +667,25 @@ export async function runGuide(
     session.steps.autopilot = "done";
     const nextFacts = await deps.facts(userId);
     const next = nextGuideStepAfter(reconcileGuideSteps(session.steps, nextFacts), "autopilot");
-    const modeLbl = saved.publish ? "Публиковать сам" : "В Медиаплан";
+    if (manual) {
+      const prompt = defaultStepPrompt("first_reel", nextFacts, now);
+      session.currentStep = "first_reel";
+      session.viewingStep = null;
+      session.pendingAction = nextFacts.hasFirstReel ? null : prompt.pendingAction ?? null;
+      appendMessage(session, {
+        id: deps.newId(), role: "assistant",
+        text: "Сохранил режим «Опубликую сам». Автоматическая публикация выключена. Ниже готовый контент: скачай его и скопируй подпись." +
+          (nextFacts.hasFirstReel ? "" : " Если готовых роликов ещё нет, можем сделать первый прямо здесь."),
+        at: now, widget: { type: "manual_publish" },
+      });
+      if (!nextFacts.hasFirstReel) {
+        appendMessage(session, { id: deps.newId(), role: "assistant", text: prompt.text, at: now, widget: prompt.widget! });
+      }
+      session.updatedAt = now;
+      await deps.save(userId, session);
+      return buildView(session, nextFacts);
+    }
+    const modeLbl = saved.publish ? "Публиковать автоматически" : "В Медиаплан";
     if (next) {
       session.currentStep = next;
       const prompt = defaultStepPrompt(next, nextFacts, now);
@@ -565,11 +733,25 @@ export async function runGuide(
   if (input.op === "confirm") {
     const pending = session.pendingAction;
     if (!pending || pending.id !== input.id) return buildView(session, facts);
+    if (pending.kind === "analysis" && deps.publicAnalysis && !facts.accounts.some((a) => a.platform === "instagram")) {
+      session.pendingAction = null;
+      session.currentStep = "analysis";
+      session.viewingStep = "analysis";
+      appendMessage(session, {
+        id: deps.newId(), role: "assistant",
+        text: "Пришли сюда ник Instagram - можно с @ или без. Я разберу открытый профиль без подключения аккаунта. Кредиты не списаны.",
+        at: now,
+      });
+      session.updatedAt = now;
+      await deps.save(userId, session);
+      return buildView(session, facts);
+    }
     if (facts.balance !== null && facts.balance < pending.price) {
       return { ok: false, error: "no_credits", balance: facts.balance };
     }
     const res = await deps.runPaidAction(userId, pending, facts);
     session.pendingAction = null;
+    if (res.ok && pending.kind !== "analysis") session.viewingStep = null;
     if (res.ok) {
       if (pending.kind === "analysis") session.steps.analysis = "done";
       if (pending.kind === "first_reel") session.steps.first_reel = "done";
@@ -644,6 +826,112 @@ export async function runGuide(
     at: now,
   });
 
+  const finishDirect = async (
+    text: string,
+    widget?: GuideMessageWidget,
+    charge = true,
+  ): Promise<GuideViewResult> => {
+    const debit = charge ? await deps.debitCredits(userId, GUIDE_REPLY_CREDITS, "oki_guide") : null;
+    const after = debit?.ok ? debit.balance : gate.balance;
+    session.turnsToday += 1;
+    appendMessage(session, {
+      id: deps.newId(), role: "assistant", text: cleanGuideText(text), at: now,
+      ...(widget ? { widget } : {}),
+      creditsCharged: debit?.ok ? GUIDE_REPLY_CREDITS : 0,
+      balanceAfter: after,
+    });
+    session.updatedAt = now;
+    const ok = await deps.save(userId, session);
+    if (!ok) return { ok: false, error: "save" };
+    return buildView(session, debit?.ok ? { ...facts, balance: debit.balance } : facts);
+  };
+
+  // Добавленное сообщение пользователя не должно скрывать предыдущий ответ OKI.
+  const beforeUser = { ...session, messages: session.messages.slice(0, -1) };
+  if (/^(?:дальше|далее|следующий шаг|переходим дальше|продолжим|продолжить|к подложкам|переходим к подложкам)[.!\s]*$/iu.test(userText)) {
+    const next = nextGuideStepAfter(session.steps, session.currentStep);
+    if (next && next !== session.currentStep) {
+      session.viewingStep = next;
+      session.currentStep = next;
+      const prompt: ReturnType<typeof defaultStepPrompt> = next === "analysis" && !facts.accounts.some((a) => a.platform === "instagram")
+        ? { text: "Пришли сюда ник Instagram - можно с @ или без. Я разберу открытый профиль без подключения аккаунта." }
+        : defaultStepPrompt(next, facts, now);
+      session.pendingAction = prompt.pendingAction ?? null;
+      // Сам переход бесплатный.
+      appendMessage(session, {
+        id: deps.newId(), role: "assistant", text: prompt.text, at: now,
+        ...(prompt.widget ? { widget: prompt.widget } : {}),
+      });
+      session.updatedAt = now;
+      if (!(await deps.save(userId, session))) return { ok: false, error: "save" };
+      return buildView(session, facts);
+    }
+  }
+  const previousFailedAnalysis =
+    !facts.hasAnalysis &&
+    !session.publicAnalysis &&
+    session.steps.analysis === "pending" &&
+    beforeUser.messages.some((m) => m.role === "assistant" && m.text.startsWith("Запустил разбор аккаунта")) &&
+    /^[A-Za-z0-9._]+$/.test(userText) && /[_.0-9]/.test(userText);
+  const analysisContext = isGuideAnalysisContext(beforeUser) || previousFailedAnalysis;
+  const explicitHandle = /^(?:@|(?:https?:\/\/)?(?:www\.)?instagram\.com\/)/i.test(userText);
+  const handle = deps.publicAnalysis && (analysisContext || session.currentStep !== "memory")
+    ? parseGuideInstagramHandle(userText, analysisContext || (explicitHandle && session.currentStep === "socials"))
+    : null;
+  // Вне шага разбора сразу разбираем только явную просьбу или ссылку/ник с @ на шаге соцсетей.
+  const explicitRequest = /^(?:(?:пожалуйста|давай|oki|оки)[,\s]+)*(?:разбери|проанализируй|сделай\s+разбор|хочу\s+разобрать|analyze|analyse)/iu.test(userText);
+  if (handle && deps.publicAnalysis && (analysisContext || explicitRequest || (explicitHandle && session.currentStep === "socials"))) {
+    session.currentStep = "analysis";
+    session.viewingStep = "analysis";
+    if (session.pendingAction?.kind === "analysis") session.pendingAction = null;
+    const prefix = "Глянул @" + handle + " по открытым данным";
+    const saved = [...beforeUser.messages].reverse().find((m) => m.role === "assistant" && m.text.startsWith(prefix + ","));
+    const savedText = saved?.text ?? (session.publicAnalysis?.startsWith(prefix + ",") ? session.publicAnalysis : null);
+    if (savedText) return finishDirect(savedText);
+    let report: OnbLinkReport | null = null;
+    try {
+      report = await deps.publicAnalysis(userId, handle);
+    } catch {
+      report = null;
+    }
+    const result = guidePublicAnalysis(handle, report);
+    if (result.ok) {
+      session.publicAnalysis = result.text;
+      session.steps.analysis = "done";
+    }
+    return finishDirect(result.text, undefined, result.ok);
+  }
+
+  if (manualPublishIntent(userText)) {
+    const saved = await deps.saveAutopilot(userId, { slots: facts.postingSlots, publish: false, manual: true });
+    if (!saved.ok) return finishDirect(saved.error ?? "Не удалось сохранить ручной режим. Попробуй ещё раз.", undefined, false);
+    session.steps.autopilot = "done";
+    session.currentStep = "autopilot";
+    session.viewingStep = "autopilot";
+    facts.manualPublish = true;
+    facts.autopilotPublish = false;
+    facts.hasAutopilot = true;
+    return finishDirect("Сохранил режим «Опубликую сам». Автоматическая публикация выключена. Ниже готовый контент: скачай его и скопируй подпись.", { type: "manual_publish" });
+  }
+
+  if (wantsGuideBackings(userText) && facts.backingsCount > 0) {
+    session.currentStep = "backings";
+    session.viewingStep = "backings";
+    return finishDirect("Вот твои подложки (" + String(facts.backingsCount) + "). Их можно посмотреть прямо здесь.", { type: "backings_ready", count: facts.backingsCount });
+  }
+
+  if (wantsGuideMediaPlan(userText)) {
+    if (facts.manualPublish) {
+      session.currentStep = "autopilot";
+      session.viewingStep = "autopilot";
+      return finishDirect("У тебя выбран режим «Опубликую сам». Ниже готовый контент для самостоятельной публикации.", { type: "manual_publish" });
+    }
+    session.currentStep = "autopilot";
+    session.viewingStep = "autopilot";
+    const prompt = defaultStepPrompt("autopilot", facts, now);
+    return finishDirect(prompt.text, prompt.widget);
+  }
+
   const historyMsgs: XaiToolMessage[] = [
     { role: "system", content: guideSystemPrompt(session, facts) },
     ...session.messages.slice(-14).map((m) => ({ role: m.role as "user" | "assistant", content: m.text })),
@@ -693,8 +981,18 @@ export async function runGuide(
         toolResult = { ok: true, shown: "connect_socials" };
       } else if (tc.name === "show_upload_backings_card") {
         session.currentStep = "backings";
-        attachedWidget = { type: "upload_backings", count: latestFacts.backingsCount };
-        toolResult = { ok: true, shown: "upload_backings", count: latestFacts.backingsCount };
+        latestFacts = { ...latestFacts, backingsCount: (await deps.facts(userId)).backingsCount };
+        attachedWidget = latestFacts.backingsCount > 0
+          ? { type: "backings_ready", count: latestFacts.backingsCount }
+          : { type: "upload_backings", count: latestFacts.backingsCount };
+        toolResult = {
+          ok: true, shown: attachedWidget.type, count: latestFacts.backingsCount,
+          ...(latestFacts.backingsCount > 0 ? { note: "Подложки уже сохранены и показаны в чате с видео. Не проси загрузить их снова и не отправляй в другие разделы." } : {}),
+        };
+      } else if (tc.name === "show_autopilot_card" && latestFacts.manualPublish) {
+        session.currentStep = "autopilot";
+        attachedWidget = { type: "manual_publish" };
+        toolResult = { ok: true, shown: "manual_publish", note: "Пользователь публикует сам. Показан готовый контент." };
       } else if (tc.name === "show_autopilot_card") {
         session.currentStep = "autopilot";
         attachedWidget = {
@@ -705,9 +1003,16 @@ export async function runGuide(
         toolResult = { ok: true, shown: "autopilot_setup" };
       } else if (tc.name === "set_schedule_and_autopilot") {
         const rawSlots = Array.isArray(tc.args["slots"]) ? tc.args["slots"].filter((x): x is string => typeof x === "string") : [...DEFAULT_SLOT_TIMES];
-        const publish = Boolean(tc.args["publish"]);
-        const res = await deps.saveAutopilot(userId, { slots: rawSlots, publish });
-        if (res.ok) {
+        const manual = tc.args["manual"] === true || (latestFacts.manualPublish === true && !/автоматическ|автопилот|автовыклад/iu.test(userText));
+        const publish = !manual && Boolean(tc.args["publish"]);
+        const res = await deps.saveAutopilot(userId, manual ? { slots: rawSlots, publish: false, manual: true } : { slots: rawSlots, publish });
+        if (res.ok && manual) {
+          latestFacts = { ...latestFacts, manualPublish: true, autopilotPublish: false, hasAutopilot: true };
+          session.steps.autopilot = "done";
+          session.currentStep = "autopilot";
+          session.viewingStep = "autopilot";
+          attachedWidget = { type: "manual_publish" };
+        } else if (res.ok) {
           latestFacts = {
             ...(await deps.facts(userId)),
             hasAutopilot: true,
@@ -757,6 +1062,46 @@ export async function runGuide(
 
   if (!finalText) finalText = "Готово, обновил настройку. Можем идти к следующему шагу.";
 
+  // Перед утверждением о подключённых соцсетях сверяемся со свежими данными.
+  if (guardGuideSocialClaims(finalText, { ...latestFacts, accounts: [] }).changed) {
+    latestFacts = await deps.facts(userId);
+    const guarded = guardGuideSocialClaims(finalText, latestFacts);
+    if (guarded.changed) {
+      finalText = guarded.text;
+      session.currentStep = "socials";
+      session.viewingStep = "socials";
+      attachedWidget = { type: "connect_socials" };
+    }
+  }
+
+  if (attachedWidget?.type === "backings_ready" || (mentionsGuideBackings(finalText) && attachedWidget?.type !== "autopilot_setup")) {
+    if (latestFacts.backingsCount > 0) {
+      attachedWidget = { type: "backings_ready", count: latestFacts.backingsCount };
+      finalText = guideBackingReply(finalText, latestFacts);
+      if (session.currentStep !== "backings" && mentionsGuideBackings(finalText) && wantsGuideBackings(userText)) session.currentStep = "backings";
+      if (session.currentStep === "backings" || attachedWidget.type === "backings_ready") {
+        // Пользователь смотрит готовые подложки: остаёмся на этом шаге.
+        session.currentStep = "backings";
+        session.viewingStep = "backings";
+      }
+    } else if (mentionsGuideBackings(finalText)) {
+      finalText = guideBackingReply(finalText, latestFacts);
+      attachedWidget = { type: "upload_backings", count: 0 };
+    }
+  }
+
+  if (attachedWidget?.type !== "autopilot_setup" && attachedWidget?.type !== "manual_publish" && attachedWidget?.type !== "backings_ready" &&
+      /(?:установ|настро|запущ|запуст|сохран|созда|состав|предлаг|могу).{0,30}медиа\s?-?план|медиа\s?-?план.{0,25}(?:установ|настро)/iu.test(finalText)) {
+    if (latestFacts.manualPublish) attachedWidget = { type: "manual_publish" };
+    else {
+      attachedWidget = defaultStepPrompt("autopilot", latestFacts, now).widget;
+      session.currentStep = "autopilot";
+      finalText = finalText + "\nНиже предварительный список публикаций с датой и временем по Москве. До сохранения расписание не меняется.";
+    }
+  }
+
+  if (session.viewingStep && session.viewingStep !== session.currentStep) session.viewingStep = null;
+
   // Строгое списание 1 кредита за ответ OKI в гайде (админы платят наравне со всеми, без обходов).
   const debit = await deps.debitCredits(userId, GUIDE_REPLY_CREDITS, "oki_guide");
   const balanceAfter = debit.ok ? debit.balance : latestFacts.balance;
@@ -804,6 +1149,13 @@ export function realGuideDeps(_sb: SupabaseClient): GuideDeps {
           status,
           currentStep,
           steps: parseStepsMap(row["steps"]),
+          viewingStep: isGuideStep((row["steps"] as Record<string, unknown> | null)?.["_viewing"])
+            ? ((row["steps"] as Record<string, unknown>)["_viewing"] as GuideStep)
+            : null,
+          manualPublish: (row["steps"] as Record<string, unknown> | null)?.["_manualPublish"] === true,
+          publicAnalysis: typeof (row["steps"] as Record<string, unknown> | null)?.["_publicAnalysis"] === "string"
+            ? ((row["steps"] as Record<string, unknown>)["_publicAnalysis"] as string)
+            : null,
           messages: Array.isArray(row["messages"]) ? (row["messages"] as GuideMessage[]) : [],
           pendingAction: (row["pending_action"] as GuidePendingAction | null) ?? null,
           autoOpened: Boolean(row["auto_opened"]),
@@ -824,7 +1176,12 @@ export function realGuideDeps(_sb: SupabaseClient): GuideDeps {
             user_id: userId,
             status: session.status,
             current_step: session.currentStep,
-            steps: session.steps,
+            steps: {
+              ...session.steps,
+              ...(session.viewingStep ? { _viewing: session.viewingStep } : {}),
+              ...(session.publicAnalysis ? { _publicAnalysis: session.publicAnalysis } : {}),
+              ...(session.manualPublish ? { _manualPublish: true } : {}),
+            },
             messages: session.messages.slice(-GUIDE_HISTORY_MAX),
             pending_action: session.pendingAction,
             auto_opened: session.autoOpened,
@@ -899,6 +1256,7 @@ export function realGuideDeps(_sb: SupabaseClient): GuideDeps {
         hasMemory,
         memorySummary,
         accounts: ((accountsRes.data ?? []) as { platform: string; username: string | null }[]).map((a) => ({ platform: a.platform, username: a.username ?? "" })),
+        ...(accountsRes.error ? { accountsUnknown: true } : {}),
         hasAnalysis,
         analysisCanStart: !running,
         backingsCount: overlaysRes.count ?? 0,
@@ -981,12 +1339,47 @@ export function realGuideDeps(_sb: SupabaseClient): GuideDeps {
       const summary = [next.brief_product, next.brief_audience, toneRaw || undefined].filter(Boolean).join(" · ");
       return { ok: true, summary: summary || "Профиль сохранён в «Моей памяти»." };
     },
+    publicAnalysis: async (_userId, handle) => {
+      const { runPublicInstagramAudit } = await import("./oki-public-audit.server");
+      return runPublicInstagramAudit(handle, "ru", 30_000);
+    },
     saveAutopilot: async (userId, patch) => {
       const checked = validatePostingSlots(patch.slots ?? [...DEFAULT_SLOT_TIMES]);
       if (!checked.ok) {
         return { ok: false, slots: [...DEFAULT_SLOT_TIMES], publish: Boolean(patch.publish), error: "Проверь формат времени: три слота HH:MM." };
       }
       const db = await adminDb();
+      if (patch.manual) {
+        const { error } = await db.from("profiles").update({
+          autopilot_auto_publish: false,
+          autopilot_plan_only: false,
+          gallery_autopilot: false,
+        }).eq("user_id", userId);
+        if (error) return { ok: false, slots: checked.slots, publish: false, error: "Не удалось отключить автопилот. Попробуй ещё раз." };
+        try {
+          const { cancelScheduledAutoPublish } = await import("./gallery-autopilot.server");
+          await cancelScheduledAutoPublish(userId);
+          const { data: batches, error: batchError } = await db.from("reel_batches").select("id").eq("user_id", userId);
+          if (batchError) throw new Error("batches");
+          const ids = ((batches ?? []) as { id: string }[]).map((b) => b.id);
+          if (ids.length) {
+            // Локальные слоты автопилота, которые ещё не отправлены во внешний сервис.
+            const { error: clearError } = await db.from("reel_batch_outputs")
+              .update({ scheduled_for: null, autopilot_scheduled: false })
+              .in("batch_id", ids)
+              .eq("autopilot_scheduled", true)
+              .eq("publish_status", "none")
+              .is("zernio_post_id", null);
+            if (clearError) throw new Error("clear");
+            const { data: remaining, error: remainingError } = await db.from("reel_batch_outputs")
+              .select("id").in("batch_id", ids).eq("autopilot_scheduled", true).eq("publish_status", "scheduled").limit(1);
+            if (remainingError || (remaining ?? []).length) throw new Error("remaining");
+          }
+        } catch {
+          return { ok: false, slots: checked.slots, publish: false, error: "Автопилот отключён, но не все ранее назначенные публикации удалось снять. Попробуй сохранить ручной режим ещё раз." };
+        }
+        return { ok: true, slots: checked.slots, publish: false };
+      }
       const publish = Boolean(patch.publish);
       const { error } = await db
         .from("profiles")
@@ -1008,16 +1401,40 @@ export function realGuideDeps(_sb: SupabaseClient): GuideDeps {
     },
     runPaidAction: async (userId, action, facts) => {
       const db = await adminDb();
-      const { debitCredits } = await import("./credits.server");
+      const { debitCredits, refundCredits } = await import("./credits.server");
+      if (action.kind === "analysis" && !facts.accounts.some((a) => a.platform === "instagram")) {
+        return { ok: false, text: "Пришли сюда ник Instagram - можно с @ или без. Я разберу открытый профиль без подключения аккаунта. Кредиты не списаны." };
+      }
       const debited = await debitCredits(db, userId, action.price, "oki_guide_" + action.kind);
       if (!debited.ok) return { ok: false, text: "Недостаточно кредитов для запуска. Пополни баланс или пропусти этот шаг." };
       if (action.kind === "analysis") {
-        const handle = facts.accounts[0]?.username;
+        const handle = facts.accounts.find((a) => a.platform === "instagram")?.username;
+        let started: import("./account-analysis.server").StartResult;
         try {
           const { realDeps, startAnalysis } = await import("./account-analysis.server");
-          await startAnalysis(userId, await realDeps());
+          started = await startAnalysis(userId, await realDeps());
         } catch {
-          // если фоновый запуск вернул ошибку, оставляем мягкое сообщение
+          started = { ok: false, error: "load" };
+        }
+        if (!started.ok) {
+          const refund = await refundCredits(db, userId, action.price, "oki_guide_analysis_refund");
+          const reasons: Record<string, string> = {
+            subscription: "глубокий разбор подключённого аккаунта доступен по подписке.",
+            not_configured: "глубокий разбор подключённого аккаунта сейчас недоступен.",
+            no_key: "для подключения нужен ключ автопостинга - нажми «Подключить» на карточке и добавь его прямо здесь.",
+            no_account: "не удалось найти подключённый аккаунт Instagram.",
+            busy: "разбор этого аккаунта уже выполняется.",
+            cooldown: "повторный разбор подключённого аккаунта можно запустить раз в сутки.",
+            not_ready: "сервис разбора ещё не готов.",
+            load: "не удалось загрузить данные аккаунта.",
+            billing_unavailable: "сейчас нельзя провести платный разбор.",
+          };
+          return {
+            ok: false,
+            text: "Не получилось запустить разбор: " + (reasons[started.error] ?? "сервис не ответил.") +
+              (refund.ok ? " Списанные за него кредиты вернул." : " Не удалось сразу вернуть кредиты - напиши в поддержку.") +
+              " Пришли сюда ник Instagram, если хочешь разобрать открытый профиль.",
+          };
         }
         const who = handle ? " @" + handle.replace(/^@/, "") : "";
         return { ok: true, text: "Запустил разбор аккаунта" + who + ". Выводы обновят «Мою память» и появятся прямо здесь." };

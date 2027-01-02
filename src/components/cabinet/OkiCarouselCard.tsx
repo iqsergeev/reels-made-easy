@@ -1,3 +1,4 @@
+import { InlineCreditTopup } from "@/components/cabinet/CreditTopupDialog";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -105,7 +106,7 @@ const RU = {
   createFailed: "Не получилось создать карусель. Попробуй ещё раз.",
   noCreditsTitle: "Не хватает кредитов для создания карусели",
   noCreditsBody: (cost: number, balance: number) =>
-    "Нужно " + cost + " кредитов, а сейчас на балансе " + balance + ". Пополни баланс в «Подписке» - сценарий останется здесь в чате.",
+    "Нужно " + cost + " кредитов, а сейчас на балансе " + balance + ". Пополни баланс прямо здесь - сценарий останется в чате.",
   readyBadge: "Карусель готова",
   savedNote: (cost: number) =>
     "Сохранено в «Мой контент» - раздел «Карусели». Списано " + cost + " кредитов.",
@@ -159,7 +160,7 @@ const EN: typeof RU = {
   createFailed: "Couldn't create the carousel. Try again.",
   noCreditsTitle: "Not enough credits to create a carousel",
   noCreditsBody: (cost: number, balance: number) =>
-    "This takes " + cost + " credits, and your balance is " + balance + ". Top up in Subscription - your script stays right here in chat.",
+    "This takes " + cost + " credits, and your balance is " + balance + ". Top up right here - your script stays in chat.",
   readyBadge: "Carousel ready",
   savedNote: (cost: number) =>
     "Saved to My Content - Carousels tab. Spent " + cost + " credits.",
@@ -473,6 +474,7 @@ export function OkiCarouselCard({
           <p className="mt-1 text-[13px] leading-snug text-muted-foreground">
             {t.noCreditsBody(noCredits.cost, noCredits.balance)}
           </p>
+          <InlineCreditTopup />
         </div>
       )}
 

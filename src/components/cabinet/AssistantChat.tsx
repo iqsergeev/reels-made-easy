@@ -1,3 +1,5 @@
+import { CreditTopupButton, InlineCreditTopup } from "./CreditTopupDialog";
+import { isLowCreditsText } from "@/lib/credit-topup-detect";
 import { peekReturnOkiChat, rememberReturnOkiChat } from "@/lib/cabinet-back";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
@@ -4029,6 +4031,17 @@ export function AssistantChat({
                         </button>
                       </div>
                     )}
+                    {(() => {
+                      const block = turn.blocked ?? (turn.answer.kind === "text" ? okiBlockFromText(turn.answer.text) : null);
+                      const text = turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text;
+                      if (turn.analysisProgress || block === "not_configured") return null;
+                      if (block !== "no_credits" && !isLowCreditsText(text)) return null;
+                      return lastTurn?.id === turn.id ? (
+                        <InlineCreditTopup className="ml-5 w-[calc(100%-1.5rem)]" />
+                      ) : (
+                        <div className="ml-5 mt-2"><CreditTopupButton /></div>
+                      );
+                    })()}
                   </>
                 ) : turn.pending ? (
                   streamingText[turn.id] ? (

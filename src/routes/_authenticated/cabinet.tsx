@@ -1,3 +1,5 @@
+import { requestSocialConnectSetup, SOCIAL_CONNECT_SETUP_EN, SOCIAL_CONNECT_SETUP_RU } from "@/lib/social-connect-setup";
+import { SocialConnectSetupDialog } from "@/components/cabinet/SocialConnectSetup";
 import type { SubscriptionTier } from "@/lib/subscription";
 import { createFileRoute } from "@tanstack/react-router";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -1244,11 +1246,17 @@ function CabinetPage() {
       }
     } catch (e) {
       const code = e instanceof Error ? e.message : "";
+      if (code === "no_key" && requestSocialConnectSetup({ platform, from, loginMethod, another })) {
+        patchSocial(platform, { busy: false, error: null, errorText: null });
+        return;
+      }
       patchSocial(platform, {
         busy: false,
         error: "connect",
         errorText:
-          code === "limit"
+          code === "no_key"
+            ? SOCIAL_CONNECT_SETUP_RU
+            : code === "limit"
             ? t.socials.connectErrors.limit
             : code === "multi_paid"
               ? t.socials.multiPaid
@@ -1562,7 +1570,10 @@ function CabinetPage() {
     } catch (e) {
       const code = e instanceof Error ? e.message : "";
       if (code === "multi_paid") return { ok: false, error: t.socials.multiPaid };
-      if (code === "no_key") return { ok: false, error: "Сначала вставь свой ключ Zernio." };
+      if (code === "no_key") {
+        const opened = requestSocialConnectSetup({ platform, from: "modules", loginMethod: "instagram", another });
+        return { ok: false, error: opened ? null : SOCIAL_CONNECT_SETUP_RU };
+      }
       if (code === "limit") return { ok: false, error: t.socials.connectErrors.limit };
       return { ok: false, error: null };
     }
@@ -1572,7 +1583,7 @@ function CabinetPage() {
   const chatConnectSocial = async (
     platform: "instagram" | "facebook" | "tiktok",
     another: boolean,
-  ): Promise<{ ok: boolean; error?: string | null; requiresSubscription?: boolean }> => {
+  ): Promise<{ ok: boolean; error?: string | null; requiresSubscription?: boolean; needsSetup?: boolean }> => {
     if (platform !== "instagram" && !autopostActive) {
       openSubscriptionOverlay();
       return { ok: false, requiresSubscription: true };
@@ -1599,10 +1610,8 @@ function CabinetPage() {
       if (code === "no_key")
         return {
           ok: false,
-          error:
-            lang === "en"
-              ? "Connection setup is not finished yet - try again later or contact support."
-              : "Настройка подключения ещё не завершена - попробуй чуть позже или напиши в поддержку.",
+          needsSetup: true,
+          error: lang === "en" ? SOCIAL_CONNECT_SETUP_EN : SOCIAL_CONNECT_SETUP_RU,
         };
       if (code === "limit") return { ok: false, error: t.socials.connectErrors.limit };
       return {
@@ -3290,6 +3299,7 @@ function CabinetPage() {
   }, [loaded, screen]);
 
   return (
+    <>
     <ZernioModuleLiveContext.Provider value={zernioModuleLive}>
     <KeywordBotWordsContext.Provider value={botWords}>
       <PublishAccessContext.Provider value={publishAccessUi}>
@@ -3364,7 +3374,7 @@ function CabinetPage() {
                           />
                         ) : null}
                         {/* «ИИ-лимит»: баланс кредитов этого пользователя, по нажатию - окно с балансом (1.402). */}
-                        {loaded && screen !== "onboard" && plan === "active" ? <CreditsBalance onOpenSubscription={openSubscription} onOpenHistory={openGenerationHistory} /> : null}
+                        {loaded && screen !== "onboard" ? <CreditsBalance onOpenSubscription={openSubscription} onOpenHistory={openGenerationHistory} /> : null}
                         {/* Статус автопилота/подписки в подвале бокового меню убран по просьбе владельца (23.12). */}
                       </>
                     }
@@ -4443,5 +4453,7 @@ function CabinetPage() {
       </PublishAccessContext.Provider>
     </KeywordBotWordsContext.Provider>
     </ZernioModuleLiveContext.Provider>
+    <SocialConnectSetupDialog onOpened={() => { connectPendingRef.current = true; }} />
+    </>
   );
 }

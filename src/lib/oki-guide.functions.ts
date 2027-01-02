@@ -16,10 +16,12 @@ const actSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("skip"), step: stepEnum }),
   z.object({ op: z.literal("select_step"), step: stepEnum }),
   z.object({ op: z.literal("refresh_facts") }),
+  z.object({ op: z.literal("backings_uploaded") }),
   z.object({
     op: z.literal("save_autopilot"),
     slots: z.array(z.string().max(8)).length(3),
     publish: z.boolean(),
+      manual: z.boolean().optional(),
   }),
   z.object({ op: z.literal("finish") }),
   z.object({ op: z.literal("reset") }),

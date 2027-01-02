@@ -1,3 +1,4 @@
+import { CreditTopupButton } from "@/components/cabinet/CreditTopupDialog";
 import { useCallback, useEffect, useState } from "react";
 import { ExternalLink, LoaderCircle, MessageSquareText, Pause, Sparkles } from "lucide-react";
 import { toast } from "sonner";
@@ -417,6 +418,7 @@ export function CommentAutorepliesSection({
                 data-testid="autoreply-no-credits-note"
               >
                 {t.noCreditsBanner}
+                <div className="mt-2"><CreditTopupButton /></div>
               </div>
             )}
 

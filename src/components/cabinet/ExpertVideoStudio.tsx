@@ -1,3 +1,4 @@
+import { CreditTopupButton } from "@/components/cabinet/CreditTopupDialog";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Coins, Download, ImagePlus, Loader2, Play, UserRound } from "lucide-react";
 import { toast } from "sonner";
@@ -613,6 +614,9 @@ export function ExpertVideoStudio({
               ? c.costHint(expertCost)
               : c.costWithBalance(expertCost, credits)}
         </p>
+        {!moduleAvatar && credits != null ? (
+          <div className="mt-2"><CreditTopupButton className="min-h-8 px-3 py-1 text-[12px]" /></div>
+        ) : null}
         {(busy || pending) && (
           <p
             className="flex items-center gap-2 text-[13px] text-muted-foreground"

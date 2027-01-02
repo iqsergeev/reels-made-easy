@@ -1,14 +1,13 @@
 /**
- * Подложка перед загрузкой: длиннее 15 секунд режем на куски до 15 секунд
- * (src/lib/backing-split.ts), без перекодирования. Короткий ролик не трогаем.
- * Любая неудача нарезки - грузим исходник как есть, без ошибки загрузки.
+ * Подложка сохраняется целиком, с исходной длительностью.
+ * Короткие ролики в готовых публикациях могут повторяться при сборке.
  */
-import { BACKING_MAX_SEC, BACKING_MIN_SEC, mp4DurationSec, trimMp4 } from "./mp4-trim";
-import { splitBackingFile, type SplitBackingResult } from "./backing-split";
+import { BACKING_MAX_SEC, BACKING_MIN_SEC, mp4DurationSec } from "./mp4-trim";
+import type { SplitBackingResult } from "./backing-split";
 import { probeVideoDuration } from "./video-preview";
 
 export { BACKING_MAX_SEC, BACKING_MIN_SEC };
-export { splitBackingFile, planBackingSegments, splitProgressText, splitResultText } from "./backing-split";
+export { planBackingSegments, splitProgressText, splitResultText } from "./backing-split";
 
 export type PreparedBacking = { file: File; durationSec: number | null; trimmed: boolean };
 
@@ -20,28 +19,35 @@ export async function prepareBackingFile(
 ): Promise<PreparedBacking> {
   const isVideo = file.type.startsWith("video/") || /\.(mp4|mov|m4v)$/i.test(file.name);
   if (!isVideo) return { file, durationSec: null, trimmed: false };
-  const cut = await trimMp4(file, BACKING_MAX_SEC);
-  if (cut) {
-    const trimmed = new File([cut.blob], file.name, {
-      type: file.type || "video/mp4",
-      lastModified: file.lastModified,
-    });
-    const check = await probe(trimmed);
-    if (check !== "error" && (check === null || check <= BACKING_MAX_SEC + 2)) {
-      return { file: trimmed, durationSec: cut.durationSec, trimmed: true };
+  let duration = await mp4DurationSec(file);
+  if (duration == null) {
+    try {
+      const probed = await probe(file);
+      if (typeof probed === "number" && Number.isFinite(probed) && probed > 0) duration = probed;
+    } catch {
+      duration = null;
     }
   }
-  const duration = await mp4DurationSec(file);
   return { file, durationSec: duration, trimmed: false };
 }
 
-/** Нарезка длинной подложки на куски до 15 секунд. */
-export async function prepareBackingFiles(
+/** Сохранить исходное видео одной подложкой без нарезки. */
+export async function keepFullBackingFile(
   file: File,
   opts: { maxParts?: number; probe?: Probe } = {},
 ): Promise<SplitBackingResult> {
-  return splitBackingFile(file, opts);
+  // Полный файл не нужно дополнительно проигрывать ради определения длительности.
+  const isVideo = file.type.startsWith("video/") || /\.(mp4|mov|m4v)$/i.test(file.name);
+  const duration = !isVideo ? null : opts.probe ? (await prepareBackingFile(file, opts.probe)).durationSec : await mp4DurationSec(file);
+  const prepared = { file, durationSec: duration, trimmed: false };
+  if (opts.maxParts != null && Math.floor(opts.maxParts) <= 0) {
+    return { files: [], split: false, originalSec: prepared.durationSec, planned: 1, kept: 0, skipped: 1 };
+  }
+  return { files: [file], split: false, originalSec: prepared.durationSec, planned: 1, kept: 1, skipped: 0 };
 }
+
+export const splitBackingFile = keepFullBackingFile;
+export const prepareBackingFiles = keepFullBackingFile;
 
 /** Мягкое предупреждение: короче 6 секунд ролик получится коротким, но загрузку не блокируем. */
 export function isShortBacking(durationSec: number | null | undefined): boolean {
