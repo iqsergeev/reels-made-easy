@@ -37,6 +37,8 @@ export type MontageBrief = {
   includeInserts: boolean;
   includeMusic: boolean;
   musicMood: MontageMusicMood;
+  /** Пользователь явно включил свои субтитры поверх текста исходника. */
+  subtitlesOverride?: boolean;
 };
 
 export type MontagePlanSegment = {
@@ -52,6 +54,7 @@ export type MontagePlan = {
   subtitles: SubtitleSegment[];
   totalDurationSec: number;
   summary: string;
+  sourceTextDetected?: boolean;
 };
 
 export type MontagePriceBreakdown = {
@@ -84,6 +87,15 @@ export type MontageJobSnapshot = {
   createdAt: string;
   completedAt: string | null;
 };
+
+export const MONTAGE_SOURCE_TEXT_NOTICE = "В исходнике уже есть текст - свои субтитры выключил, можно включить";
+
+export function resolveMontageSubtitles(brief: MontageBrief, sourceTextDetected: boolean): MontageBrief {
+  if (sourceTextDetected && brief.includeSubtitles && !brief.subtitlesOverride) {
+    return { ...brief, includeSubtitles: false };
+  }
+  return brief;
+}
 
 export const DEFAULT_MONTAGE_BRIEF: MontageBrief = {
   goal: "",
@@ -172,6 +184,7 @@ export function normalizeMontageBrief(raw: Partial<MontageBrief> | null | undefi
     includeInserts: typeof raw?.includeInserts === "boolean" ? raw.includeInserts : true,
     includeMusic,
     musicMood,
+    ...(raw?.subtitlesOverride === true ? { subtitlesOverride: true } : {}),
   };
 }
 

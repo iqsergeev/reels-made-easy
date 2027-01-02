@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.741",
+    date: "2027-01-02",
+    bullets: {
+      ru: [
+        "Монтаж из твоих видео сохраняет все фразы целиком и завершает ролик без обрыва",
+        "Если в исходном видео уже есть текст, новые субтитры отключаются, но их можно включить вручную",
+        "Удаляются только настоящие повторы и тихие паузы, а звук и видео заканчиваются одновременно",
+      ],
+      en: [
+        "Montage from your videos keeps every phrase in full and finishes the video without cutting it off",
+        "If the source video already contains text, new subtitles are turned off, and you can turn them on manually",
+        "Only actual repeated takes and silent pauses are removed, and audio and video end together",
+      ],
+    },
+  },
+  {
     version: "1.740",
     date: "2027-01-02",
     bullets: {

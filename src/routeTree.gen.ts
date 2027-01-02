@@ -69,6 +69,7 @@ import { Route as ApiTelegramSupportWebhookRouteImport } from './routes/api/tele
 import { Route as ApiTrendsAccountsRouteImport } from './routes/api/trends/accounts'
 import { Route as ApiTrendsFeedRouteImport } from './routes/api/trends/feed'
 import { Route as ApiTrendsTemplatesRouteImport } from './routes/api/trends/templates'
+import { Route as ApiVideoMontageDetectTextRouteImport } from './routes/api/video-montage/detect-text'
 import { Route as ApiVideoMontageReeditRouteImport } from './routes/api/video-montage/reedit'
 import { Route as ApiVideoMontageStartRouteImport } from './routes/api/video-montage/start'
 import { Route as ApiVideoMontageStatusRouteImport } from './routes/api/video-montage/status'
@@ -407,6 +408,12 @@ const ApiTrendsTemplatesRoute = ApiTrendsTemplatesRouteImport.update({
   path: '/api/trends/templates',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiVideoMontageDetectTextRoute =
+  ApiVideoMontageDetectTextRouteImport.update({
+    id: '/api/video-montage/detect-text',
+    path: '/api/video-montage/detect-text',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiVideoMontageReeditRoute = ApiVideoMontageReeditRouteImport.update({
   id: '/api/video-montage/reedit',
   path: '/api/video-montage/reedit',
@@ -658,6 +665,7 @@ export interface FileRoutesByFullPath {
   '/api/trends/accounts': typeof ApiTrendsAccountsRouteWithChildren
   '/api/trends/feed': typeof ApiTrendsFeedRoute
   '/api/trends/templates': typeof ApiTrendsTemplatesRoute
+  '/api/video-montage/detect-text': typeof ApiVideoMontageDetectTextRoute
   '/api/video-montage/reedit': typeof ApiVideoMontageReeditRoute
   '/api/video-montage/start': typeof ApiVideoMontageStartRoute
   '/api/video-montage/status': typeof ApiVideoMontageStatusRoute
@@ -753,6 +761,7 @@ export interface FileRoutesByTo {
   '/api/trends/accounts': typeof ApiTrendsAccountsRouteWithChildren
   '/api/trends/feed': typeof ApiTrendsFeedRoute
   '/api/trends/templates': typeof ApiTrendsTemplatesRoute
+  '/api/video-montage/detect-text': typeof ApiVideoMontageDetectTextRoute
   '/api/video-montage/reedit': typeof ApiVideoMontageReeditRoute
   '/api/video-montage/start': typeof ApiVideoMontageStartRoute
   '/api/video-montage/status': typeof ApiVideoMontageStatusRoute
@@ -850,6 +859,7 @@ export interface FileRoutesById {
   '/api/trends/accounts': typeof ApiTrendsAccountsRouteWithChildren
   '/api/trends/feed': typeof ApiTrendsFeedRoute
   '/api/trends/templates': typeof ApiTrendsTemplatesRoute
+  '/api/video-montage/detect-text': typeof ApiVideoMontageDetectTextRoute
   '/api/video-montage/reedit': typeof ApiVideoMontageReeditRoute
   '/api/video-montage/start': typeof ApiVideoMontageStartRoute
   '/api/video-montage/status': typeof ApiVideoMontageStatusRoute
@@ -947,6 +957,7 @@ export interface FileRouteTypes {
     | '/api/trends/accounts'
     | '/api/trends/feed'
     | '/api/trends/templates'
+    | '/api/video-montage/detect-text'
     | '/api/video-montage/reedit'
     | '/api/video-montage/start'
     | '/api/video-montage/status'
@@ -1042,6 +1053,7 @@ export interface FileRouteTypes {
     | '/api/trends/accounts'
     | '/api/trends/feed'
     | '/api/trends/templates'
+    | '/api/video-montage/detect-text'
     | '/api/video-montage/reedit'
     | '/api/video-montage/start'
     | '/api/video-montage/status'
@@ -1138,6 +1150,7 @@ export interface FileRouteTypes {
     | '/api/trends/accounts'
     | '/api/trends/feed'
     | '/api/trends/templates'
+    | '/api/video-montage/detect-text'
     | '/api/video-montage/reedit'
     | '/api/video-montage/start'
     | '/api/video-montage/status'
@@ -1231,6 +1244,7 @@ export interface RootRouteChildren {
   ApiTrendsAccountsRoute: typeof ApiTrendsAccountsRouteWithChildren
   ApiTrendsFeedRoute: typeof ApiTrendsFeedRoute
   ApiTrendsTemplatesRoute: typeof ApiTrendsTemplatesRoute
+  ApiVideoMontageDetectTextRoute: typeof ApiVideoMontageDetectTextRoute
   ApiVideoMontageReeditRoute: typeof ApiVideoMontageReeditRoute
   ApiVideoMontageStartRoute: typeof ApiVideoMontageStartRoute
   ApiVideoMontageStatusRoute: typeof ApiVideoMontageStatusRoute
@@ -1687,6 +1701,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTrendsTemplatesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/video-montage/detect-text': {
+      id: '/api/video-montage/detect-text'
+      path: '/api/video-montage/detect-text'
+      fullPath: '/api/video-montage/detect-text'
+      preLoaderRoute: typeof ApiVideoMontageDetectTextRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/video-montage/reedit': {
       id: '/api/video-montage/reedit'
       path: '/api/video-montage/reedit'
@@ -2024,6 +2045,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTrendsAccountsRoute: ApiTrendsAccountsRouteWithChildren,
   ApiTrendsFeedRoute: ApiTrendsFeedRoute,
   ApiTrendsTemplatesRoute: ApiTrendsTemplatesRoute,
+  ApiVideoMontageDetectTextRoute: ApiVideoMontageDetectTextRoute,
   ApiVideoMontageReeditRoute: ApiVideoMontageReeditRoute,
   ApiVideoMontageStartRoute: ApiVideoMontageStartRoute,
   ApiVideoMontageStatusRoute: ApiVideoMontageStatusRoute,

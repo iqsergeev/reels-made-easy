@@ -39,6 +39,11 @@ import {
   type SubtitleWord,
 } from "./video-subtitles";
 import { postOpenAiWhisper } from "./video-stitch.server";
+import { assignMontageWords, buildSpeechTimeline, type MontageSelectionHints } from "./video-montage-plan";
+import { detectBurnedInMontageText } from "./video-montage-text.server";
+import { deduplicateMontageAss } from "./video-montage-captions";
+import { resolveMontageSubtitles } from "./video-montage";
+import { probeMontageStreams, renderMontageSegment, synchronizeMontageAV } from "./video-montage-render.server";
 
 const execFileAsync = promisify(execFile);
 const SOURCE_BUCKET = "reel-source-videos";
@@ -59,6 +64,7 @@ type ClipTranscript = {
   text: string;
   segments: SubtitleSegment[];
   silences: Array<{ start: number; end: number }>;
+  sceneChanges?: number[];
 };
 
 function toBrowserUrl(signedUrl: string): string {
@@ -146,7 +152,7 @@ async function probeClip(filePath: string): Promise<ProbedClip> {
   return {
     width: Math.max(160, rawW - (rawW % 2)),
     height: Math.max(160, rawH - (rawH % 2)),
-    durationSec: Number.isFinite(dur) && dur > 0 ? Number(dur.toFixed(2)) : 0,
+    durationSec: Number.isFinite(dur) && dur > 0 ? Number(dur.toFixed(3)) : 0,
     hasAudio,
     meanVolumeDb,
   };
@@ -174,10 +180,78 @@ async function detectSilences(filePath: string): Promise<Array<{ start: number; 
         currentStart = null;
       }
     }
+    if (currentStart !== null) out.push({ start: currentStart, end: Number.MAX_SAFE_INTEGER });
     return out;
   } catch {
     return [];
   }
+}
+
+async function detectSceneChanges(filePath: string): Promise<number[]> {
+  try {
+    const res = await runCmd(
+      "ffmpeg",
+      [
+        "-v", "error", "-i", filePath, "-an",
+        "-vf", "fps=5,scale=160:-2,select='gt(scene,0.25)',metadata=print:key=lavfi.scene_score:file=-",
+        "-f", "null", "-",
+      ],
+      undefined,
+      60_000,
+    );
+    return [...res.stdout.matchAll(/pts_time:\s*([0-9.]+)/g)].map((m) => Number(m[1]));
+  } catch {
+    return [];
+  }
+}
+
+const textDetectionCache = new Map<string, { at: number; value: Promise<boolean> }>();
+
+function cachedTextDetection(key: string, compute: () => Promise<boolean>): Promise<boolean> {
+  const now = Date.now();
+  for (const [k, v] of textDetectionCache) {
+    if (now - v.at > 30 * 60_000) textDetectionCache.delete(k);
+  }
+  const cached = textDetectionCache.get(key);
+  if (cached) return cached.value;
+  if (textDetectionCache.size >= 100) {
+    const first = textDetectionCache.keys().next().value;
+    if (first !== undefined) textDetectionCache.delete(first);
+  }
+  const value = compute().catch(() => {
+    console.error("video-montage text detection failed");
+    textDetectionCache.delete(key);
+    return false;
+  });
+  textDetectionCache.set(key, { at: now, value });
+  return value;
+}
+
+/** Предварительная проверка исходника до запуска и списания кредитов. */
+export async function checkMontageSourceText(userId: string, storagePath: string): Promise<boolean> {
+  if (!storagePath.startsWith(`${userId}/montage/`) || storagePath.includes("..")) {
+    throw new Error("Недопустимый путь к видео");
+  }
+  return cachedTextDetection(storagePath, async () => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "xreels-montage-text-"));
+    try {
+      const { data, error } = await supabaseAdmin.storage.from(SOURCE_BUCKET).createSignedUrl(storagePath, 900);
+      if (error || !data?.signedUrl) throw new Error("Не удалось прочитать видео");
+      // Читаем только нужные кадры, не скачивая большой исходник целиком повторно.
+      const raw = await runCmd(
+        "ffprobe",
+        ["-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", data.signedUrl],
+        undefined,
+        30_000,
+      );
+      const duration = Number(raw.stdout.trim());
+      if (!Number.isFinite(duration) || duration <= 0) throw new Error("Не удалось определить длительность видео");
+      return await detectBurnedInMontageText(data.signedUrl, duration, tmpDir);
+    } finally {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
+  });
 }
 
 async function transcribeClipAudio(audioPath: string, durationSec: number): Promise<{ text: string; segments: SubtitleSegment[] }> {
@@ -196,28 +270,27 @@ async function transcribeClipAudio(audioPath: string, durationSec: number): Prom
     }))
     .filter((w) => w.word.length > 0);
 
-  const segments: SubtitleSegment[] = [];
+  let segments: SubtitleSegment[] = [];
   if (Array.isArray(raw.segments) && raw.segments.length > 0) {
     for (let i = 0; i < raw.segments.length; i++) {
-      const s = raw.segments[i]!;
-      const text = String(s.text ?? "").trim();
+      const seg = raw.segments[i]!;
+      const text = String(seg.text ?? "").trim();
       if (!text) continue;
-      const startSec = Math.max(0, Number(s.start ?? 0));
-      const endSec = Math.max(startSec + 0.15, Math.min(durationSec || 9999, Number(s.end ?? startSec + 1)));
-      const words = allWords.filter((w) => w.startSec >= startSec - 0.15 && w.endSec <= endSec + 0.15);
-      segments.push({
-        id: `s-${i + 1}`,
-        startSec,
-        endSec,
-        text,
-        ...(words.length > 0 ? { words } : {}),
-      });
+      const startSec = Math.max(0, Number(seg.start ?? 0));
+      const endSec = Math.max(startSec + 0.15, Math.min(durationSec || 9999, Number(seg.end ?? startSec + 1)));
+      segments.push({ id: `s-${i + 1}`, startSec, endSec, text });
     }
+    segments = assignMontageWords(segments, allWords).map((seg) => ({
+      ...seg,
+      endSec: durationSec > 0 ? Math.min(durationSec, seg.endSec) : seg.endSec,
+    }));
   } else if (raw.text?.trim()) {
+    const firstWord = allWords[0];
+    const lastWord = allWords[allWords.length - 1];
     segments.push({
       id: "s-1",
-      startSec: 0,
-      endSec: Math.max(1, durationSec || 5),
+      startSec: firstWord ? firstWord.startSec : 0,
+      endSec: lastWord ? Math.min(durationSec || lastWord.endSec, lastWord.endSec) : Math.max(1, durationSec || 5),
       text: raw.text.trim(),
       ...(allWords.length > 0 ? { words: allWords } : {}),
     });
@@ -227,59 +300,29 @@ async function transcribeClipAudio(audioPath: string, durationSec: number): Prom
 }
 
 /**
- * Выбор лучших дублей и вырезание пауз/оговорок через LLM с надёжным детерминированным fallback.
+ * Выбор между повторами одного текста и вырезание пауз.
+ * Разные по содержанию фразы всегда сохраняются.
  */
 async function buildSpeechMontagePlan(
   transcripts: readonly ClipTranscript[],
   brief: MontageBrief,
 ): Promise<MontagePlan> {
-  const padSec = brief.pace === "fast" ? 0.08 : brief.pace === "calm" ? 0.3 : 0.16;
-
-  // Подготавливаем список всех речевых фрагментов из всех клипов
-  const candidates: Array<{
-    idx: number;
-    clipIndex: number;
-    startSec: number;
-    endSec: number;
-    text: string;
-    words?: SubtitleWord[];
-  }> = [];
-
-  for (const t of transcripts) {
-    if (!t.hasSpeech) continue;
-    for (const seg of t.segments) {
-      const startSec = Math.max(0, seg.startSec - padSec);
-      const endSec = Math.min(t.durationSec, seg.endSec + padSec);
-      if (endSec - startSec < 0.25) continue;
-      candidates.push({
-        idx: candidates.length,
-        clipIndex: t.clipIndex,
-        startSec: Number(startSec.toFixed(2)),
-        endSec: Number(endSec.toFixed(2)),
-        text: seg.text,
-        ...(seg.words ? { words: seg.words } : {}),
-      });
-    }
-  }
-
-  let selectedIndices: number[] = candidates.map((c) => c.idx);
-  let highlightIndices = new Set<number>();
-  let summary = brief.mode === "retakes"
-    ? "Выбраны лучшие дубли и вырезаны паузы"
-    : "Собрана единая история без пауз";
-
-  // Пробуем умный отбор дублей и оговорок через OpenAI (быстрый gpt-4o-mini)
+  const candidates = transcripts.flatMap((t) =>
+    t.hasSpeech ? t.segments.map((seg) => ({ clipIndex: t.clipIndex, ...seg })) : [],
+  );
+  const hints: MontageSelectionHints = {};
   const openaiKey = process.env["OPENAI_API_KEY"]?.trim();
-  if (openaiKey && candidates.length >= 2) {
+  if (openaiKey && candidates.length >= 2 && (brief.includeInserts || brief.mode === "retakes")) {
     try {
       const lines = candidates
-        .map((c) => `[${c.idx}] clip=${c.clipIndex + 1} (${c.startSec}s-${c.endSec}s): ${c.text}`)
+        .map((c, idx) => `[${idx}] clip=${c.clipIndex + 1} (${c.startSec}s-${c.endSec}s): ${c.text}`)
         .join("\n");
       const systemPrompt =
-        "Ты опытный режиссёр монтажа коротких вертикальных роликов Reels. " +
-        "Верни строго JSON без пояснений: {\"keep\":[индексы в нужном порядке],\"highlights\":[1-3 индекса акцентов],\"summary\":\"коротко по-русски что сделано\"}. " +
-        "Если режим retakes - убери неудачные повторы/оговорки и оставь самый чистый дубль каждой мысли. " +
-        "Если режим story - оставь логичную последовательность истории без лишних пауз и слов-паразитов.";
+        "Ты режиссёр монтажа коротких вертикальных роликов Reels. " +
+        'Верни строго JSON: {"keep":[индексы],"highlights":[1-3 индекса акцентов]}. ' +
+        "Сохраняй все разные по содержанию фразы в исходном порядке, включая последнюю. " +
+        "Только в режиме retakes можно выбрать один из дословных повторов одного и того же текста. " +
+        "Если не уверен, что это повтор, сохрани оба фрагмента.";
       const userPrompt = `Режим: ${brief.mode}. Темп: ${brief.pace}. Цель: ${brief.goal || "динамичный Reels"}.\nФрагменты:\n${lines}`;
 
       const resp = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -302,78 +345,22 @@ async function buildSpeechMontagePlan(
 
       if (resp.ok) {
         const json = (await resp.json()) as { choices?: Array<{ message?: { content?: string } }> };
-        const rawText = json.choices?.[0]?.message?.content ?? "";
-        const parsed = JSON.parse(rawText) as {
+        const parsed = JSON.parse(json.choices?.[0]?.message?.content ?? "") as {
           keep?: unknown[];
           highlights?: unknown[];
-          summary?: string;
         };
-        const validKeep = Array.isArray(parsed.keep)
-          ? parsed.keep
-              .map((n) => Number(n))
-              .filter((n) => Number.isInteger(n) && n >= 0 && n < candidates.length)
-          : [];
-        if (validKeep.length > 0) {
-          selectedIndices = validKeep;
-        }
-        if (Array.isArray(parsed.highlights)) {
-          highlightIndices = new Set(
-            parsed.highlights
-              .map((n) => Number(n))
-              .filter((n) => Number.isInteger(n) && n >= 0 && n < candidates.length),
-          );
-        }
-        if (typeof parsed.summary === "string" && parsed.summary.trim()) {
-          summary = parsed.summary.trim().replace(/[—–]/g, "-").slice(0, 160);
-        }
+        const clean = (v: unknown): number[] =>
+          Array.isArray(v)
+            ? v.map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n < candidates.length)
+            : [];
+        hints.keep = clean(parsed.keep);
+        hints.highlights = clean(parsed.highlights);
       }
     } catch {
-      // Fallback: оставляем все распознанные речевые сегменты без пауз
+      // Без ответа модели сохраняем все фразы и убираем только явные повторы.
     }
   }
-
-  // Строим итоговые сегменты и пересчитываем таймкоды субтитров на НОВЫЙ склеенный таймлайн
-  const planSegments: MontagePlanSegment[] = [];
-  const timelineSubtitles: SubtitleSegment[] = [];
-  let cursor = 0;
-
-  for (let i = 0; i < selectedIndices.length; i++) {
-    const c = candidates[selectedIndices[i]!]!;
-    const segDur = Math.max(0.25, c.endSec - c.startSec);
-    const isHighlight = brief.includeInserts && (highlightIndices.has(c.idx) || (highlightIndices.size === 0 && i % 2 === 1));
-    planSegments.push({
-      clipIndex: c.clipIndex,
-      startSec: c.startSec,
-      endSec: c.endSec,
-      text: c.text,
-      isHighlight,
-    });
-
-    const mappedWords: SubtitleWord[] | undefined = c.words
-      ?.filter((w) => w.endSec >= c.startSec && w.startSec <= c.endSec)
-      .map((w) => ({
-        word: w.word,
-        startSec: Number((cursor + Math.max(0, w.startSec - c.startSec)).toFixed(3)),
-        endSec: Number((cursor + Math.min(segDur, Math.max(0.04, w.endSec - c.startSec))).toFixed(3)),
-      }));
-
-    timelineSubtitles.push({
-      id: `m-${i + 1}`,
-      startSec: Number(cursor.toFixed(3)),
-      endSec: Number((cursor + segDur).toFixed(3)),
-      text: c.text,
-      ...(mappedWords && mappedWords.length > 0 ? { words: mappedWords } : {}),
-    });
-
-    cursor += segDur;
-  }
-
-  return {
-    segments: planSegments,
-    subtitles: timelineSubtitles,
-    totalDurationSec: Number(cursor.toFixed(2)),
-    summary,
-  };
+  return buildSpeechTimeline(transcripts, brief, hints);
 }
 
 /**
@@ -436,18 +423,24 @@ async function applyOverlaysAndMusic(input: {
   trimStartSec: number;
   trimEndSec: number | null;
 }): Promise<{ durationSec: number }> {
-  const probe = await probeClip(input.baseVideoPath);
-  const start = Math.max(0, Math.min(Math.max(0, probe.durationSec - 1), input.trimStartSec || 0));
+  const streams = await probeMontageStreams(input.baseVideoPath);
+  const baseDuration = streams.video || streams.format;
+  const start = Math.max(0, Math.min(Math.max(0, baseDuration - 1), input.trimStartSec || 0));
+  // Интерфейс округляет длительность до десятых; такое округление не должно обрезать конец.
+  const requestedEnd =
+    input.trimEndSec !== null && Math.abs(input.trimEndSec - baseDuration) <= 0.06
+      ? null
+      : input.trimEndSec;
   const end =
-    input.trimEndSec !== null && input.trimEndSec > start + 0.8
-      ? Math.min(probe.durationSec, input.trimEndSec)
-      : probe.durationSec;
-  const targetDur = Math.max(1, Number((end - start).toFixed(2)));
+    requestedEnd !== null && requestedEnd > start + 0.8
+      ? Math.min(baseDuration, requestedEnd)
+      : baseDuration;
+  const targetDur = Math.max(1 / 30, Math.round((end - start) * 30) / 30);
 
   let currentVideo = input.baseVideoPath;
 
   // 1. Тримминг, если задан
-  if (start > 0.05 || end < probe.durationSec - 0.05) {
+  if (start > 0.05 || end < baseDuration - 0.06) {
     const trimmedPath = path.join(input.tmpDir, "trimmed.mp4");
     await runCmd(
       "ffmpeg",
@@ -482,7 +475,7 @@ async function applyOverlaysAndMusic(input: {
   }
 
   // 2. Субтитры + первая фраза (хук) строго в безопасной зоне Reels (250 сверху, 420 снизу, 140 справа)
-  const adjustedSubs = trimSubtitlesForWindow(input.subtitles, start, input.trimEndSec);
+  const adjustedSubs = trimSubtitlesForWindow(input.subtitles, start, requestedEnd);
   const hasSubs = input.brief.includeSubtitles && adjustedSubs.length > 0;
   const hasHook = Boolean(input.brief.firstPhrase?.trim());
 
@@ -493,7 +486,7 @@ async function applyOverlaysAndMusic(input: {
       ...(hasHook ? { openingHook: { text: input.brief.firstPhrase.trim(), durationSec: Math.min(2.6, targetDur * 0.6) } } : {}),
     });
     const assPath = path.join(input.tmpDir, "montage.ass");
-    await fs.writeFile(assPath, assContent, "utf8");
+    await fs.writeFile(assPath, deduplicateMontageAss(assContent), "utf8");
     const subVideoPath = path.join(input.tmpDir, "with-subs.mp4");
     await runCmd(
       "ffmpeg",
@@ -562,11 +555,16 @@ async function applyOverlaysAndMusic(input: {
     }
   }
 
-  if (currentVideo !== input.outPath) {
-    await fs.copyFile(currentVideo, input.outPath);
-  }
-  const finalProbe = await probeClip(input.outPath);
-  return { durationSec: finalProbe.durationSec || targetDur };
+  // Затухание только в конце, после последней фразы, чтобы речь не становилась тише.
+  const lastSpeech = adjustedSubs.reduce((max, sub) => Math.max(max, sub.endSec), 0);
+  const fadeFrom =
+    !input.speechDetected
+      ? Math.max(0, targetDur - 0.35)
+      : lastSpeech > 0 && lastSpeech <= targetDur - 0.15
+        ? Math.min(targetDur - 0.1, lastSpeech + 0.05)
+        : undefined;
+  const finalDuration = await synchronizeMontageAV(currentVideo, input.outPath, targetDur, fadeFrom);
+  return { durationSec: Number(finalDuration.toFixed(3)) };
 }
 
 async function updateJob(
@@ -668,9 +666,10 @@ async function runMontagePipeline(
   jobId: string,
   userId: string,
   clips: MontageClipInput[],
-  brief: MontageBrief,
+  initialBrief: MontageBrief,
   creditsCharged: number,
 ): Promise<void> {
+  let brief = initialBrief;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "xreels-montage-"));
 
@@ -728,20 +727,25 @@ async function runMontagePipeline(
         .then(() => true)
         .catch(() => false);
 
-      const [stt, silences] = await Promise.all([
+      const [stt, detectedSilences] = await Promise.all([
         audioOk ? transcribeClipAudio(audioPath, p.durationSec) : Promise.resolve({ text: "", segments: [] }),
         detectSilences(localPath),
       ]);
 
       const hasSpeech = stt.segments.length > 0 && stt.text.length >= 2;
       if (hasSpeech) speechDetected = true;
+      const sceneChanges = hasSpeech ? await detectSceneChanges(localPath) : [];
       transcripts.push({
         clipIndex: i,
         durationSec: p.durationSec,
         hasSpeech,
         text: stt.text,
         segments: stt.segments,
-        silences,
+        silences: detectedSilences.map((silence) => ({
+          start: Math.min(silence.start, p.durationSec),
+          end: Math.min(silence.end, p.durationSec),
+        })),
+        sceneChanges,
       });
     }
 
@@ -763,6 +767,36 @@ async function runMontagePipeline(
       throw new Error("Не удалось собрать фрагменты из загруженных клипов");
     }
 
+    await updateJob(jobId, { stage: "Проверяю текст в исходных видео", progress: 55 });
+    let sourceTextDetected = false;
+    const usedClips = new Set(plan.segments.map((seg) => seg.clipIndex));
+    for (let i = 0; i < localPaths.length; i++) {
+      if (!usedClips.has(i)) continue;
+      const found = await cachedTextDetection(clips[i]!.storagePath, () =>
+        detectBurnedInMontageText(localPaths[i]!, probes[i]!.durationSec, tmpDir, "detect-" + i),
+      );
+      if (found) {
+        sourceTextDetected = true;
+        break;
+      }
+    }
+    plan.sourceTextDetected = sourceTextDetected;
+    const resolvedBrief = resolveMontageSubtitles(brief, sourceTextDetected);
+    if (resolvedBrief.includeSubtitles !== brief.includeSubtitles) {
+      const duration = clips.reduce((sum, c) => sum + Math.max(0, Number(c.durationSec) || 0), 0);
+      const before = estimateMontageCredits({ totalDurationSec: duration, ...brief });
+      const after = estimateMontageCredits({ totalDurationSec: duration, ...resolvedBrief });
+      const difference = Math.min(creditsCharged, Math.max(0, before.total - after.total));
+      if (difference > 0) {
+        const refund = await refundCredits(supabaseAdmin, userId, difference, "video-montage:source-text:" + jobId);
+        if (refund.ok) creditsCharged -= difference;
+      }
+      brief = resolvedBrief;
+    }
+    if (sourceTextDetected) {
+      await updateJob(jobId, { brief_json: brief, plan_json: plan, credits_charged: creditsCharged });
+    }
+
     // 4. Нарезаем сегменты в 1080x1920 30fps (с опциональными динамическими зум-врезками) и склеиваем в base.mp4
     await updateJob(jobId, { stage: "Собираю ролик 1080×1920", progress: 65, plan_json: plan });
     const segmentFiles: string[] = [];
@@ -771,76 +805,15 @@ async function runMontagePipeline(
       const seg = plan.segments[i]!;
       const srcPath = localPaths[seg.clipIndex]!;
       const srcProbe = probes[seg.clipIndex]!;
-      const segDur = Math.max(0.25, Number((seg.endSec - seg.startSec).toFixed(3)));
-      const segOut = path.join(tmpDir, `seg-${i}.mp4`);
-
-      // Для динамической врезки делаем аккуратный punch-in 1.08x (быстро и без рывков)
-      const zoomW = seg.isHighlight ? Math.round(IG_FRAME_WIDTH * 1.08) : IG_FRAME_WIDTH;
-      const zoomH = seg.isHighlight ? Math.round(IG_FRAME_HEIGHT * 1.08) : IG_FRAME_HEIGHT;
-      const vf = `scale=${zoomW}:${zoomH}:force_original_aspect_ratio=increase,crop=${IG_FRAME_WIDTH}:${IG_FRAME_HEIGHT},setsar=1,fps=30,format=yuv420p`;
-
-      const args: string[] = [
-        "-y",
-        "-ss",
-        seg.startSec.toFixed(3),
-        "-t",
-        segDur.toFixed(3),
-        "-i",
+      const segOut = path.join(tmpDir, "seg-" + i + ".mp4");
+      await renderMontageSegment({
         srcPath,
-      ];
-
-      if (srcProbe.hasAudio) {
-        args.push(
-          "-vf",
-          vf,
-          "-af",
-          "aformat=sample_rates=44100:channel_layouts=stereo",
-          "-threads",
-          "2",
-          "-c:v",
-          "libx264",
-          "-preset",
-          "fast",
-          "-crf",
-          "21",
-          "-c:a",
-          "aac",
-          "-b:a",
-          "160k",
-          segOut,
-        );
-      } else {
-        args.push(
-          "-f",
-          "lavfi",
-          "-t",
-          segDur.toFixed(3),
-          "-i",
-          "anullsrc=channel_layout=stereo:sample_rate=44100",
-          "-vf",
-          vf,
-          "-map",
-          "0:v:0",
-          "-map",
-          "1:a:0",
-          "-shortest",
-          "-threads",
-          "2",
-          "-c:v",
-          "libx264",
-          "-preset",
-          "fast",
-          "-crf",
-          "21",
-          "-c:a",
-          "aac",
-          "-b:a",
-          "160k",
-          segOut,
-        );
-      }
-
-      await runCmd("ffmpeg", args, tmpDir, 120_000);
+        outPath: segOut,
+        startSec: seg.startSec,
+        endSec: seg.endSec,
+        hasAudio: srcProbe.hasAudio,
+        isHighlight: Boolean(seg.isHighlight),
+      });
       segmentFiles.push(segOut);
     }
 
@@ -858,6 +831,14 @@ async function runMontagePipeline(
         120_000,
       );
     }
+
+    const syncedBasePath = path.join(tmpDir, "base-synced.mp4");
+    const plannedDuration = plan.segments.reduce(
+      (sum, seg) => sum + Math.max(1, Math.round((seg.endSec - seg.startSec) * 30)) / 30,
+      0,
+    );
+    await synchronizeMontageAV(basePath, syncedBasePath, plannedDuration);
+    await fs.copyFile(syncedBasePath, basePath);
 
     // Сохраняем чистую основу base.mp4 для мгновенного постредактора без повторной загрузки
     const baseStoragePath = `${userId}/montage-cache/${jobId}/base.mp4`;
@@ -1057,6 +1038,9 @@ export async function reeditVideoMontageJob(input: {
   }
 
   const nextBrief = normalizeMontageBrief({ ...row.brief_json, ...input.briefPatch });
+  if (row.plan_json.sourceTextDetected && input.briefPatch.includeSubtitles !== undefined) {
+    nextBrief.subtitlesOverride = Boolean(input.briefPatch.includeSubtitles);
+  }
   const trimStart = Math.max(0, Number(input.trimStartSec ?? 0) || 0);
   const trimEnd =
     input.trimEndSec !== undefined && input.trimEndSec !== null && Number.isFinite(Number(input.trimEndSec))
