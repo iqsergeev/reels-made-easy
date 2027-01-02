@@ -16,6 +16,7 @@ import { CREDIT_COSTS } from "./credits";
 import type { DebitResult } from "./credits.server";
 import type { CreditPlan } from "./credits";
 import type { HelpBilling } from "./cabinet-help";
+import { consiliumExtraCredits } from "./consilium-pricing";
 
 export type UsageLedgerKind = "oki_chat" | "oki_voice" | "oki_sales" | "oki_greeting" | "oki_memory" | "mcp_hooks" | "other";
 
@@ -285,4 +286,50 @@ export async function chargeConsiliumExtra(p: {
     console.error("[oki-credits] consilium charge failed", e instanceof Error ? e.message : "error");
     return null;
   }
+}
+
+export type PendingChatModelCharge = {
+  target: number;
+  turnId: string | null;
+  experts: number;
+  label: string;
+};
+
+/** Итог ответа консилиума: после основного списания берём только разницу и показываем фактически списанную сумму. */
+export async function settleChatModelCharge(p: {
+  userId: string;
+  pending: PendingChatModelCharge;
+  base: HelpBilling | null;
+  previous?: HelpBilling | undefined;
+}): Promise<HelpBilling> {
+  const previousCredits = p.previous?.credits ?? 0;
+  const already = previousCredits + (p.base?.credits ?? 0);
+  const extra = consiliumExtraCredits(p.pending.target, already);
+  console.info("[chat-model]", JSON.stringify({ choice: p.pending.label, target: p.pending.target, already, extra }));
+  let charged: { credits: number; balance: number | null } | null = null;
+  if (extra > 0) {
+    charged = await chargeConsiliumExtra({
+      userId: p.userId,
+      credits: extra,
+      turnId: p.pending.turnId,
+      experts: p.pending.experts,
+      label: p.pending.label,
+    });
+  }
+  let details: Omit<HelpBilling, "credits" | "balance"> | HelpBilling | null | undefined = p.base ?? p.previous;
+  let extraBalance: number | null = null;
+  if (!details) {
+    const acc = await deps.account(p.userId).catch(() => null);
+    details = accountInfo(acc, false);
+    extraBalance = acc?.balance ?? null;
+  }
+  const balance =
+    charged && charged.credits > 0
+      ? charged.balance
+      : (p.base?.balance ?? charged?.balance ?? p.previous?.balance ?? extraBalance);
+  return {
+    ...(details ?? {}),
+    credits: already + (charged?.credits ?? 0),
+    balance,
+  };
 }
