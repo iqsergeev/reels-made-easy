@@ -129,7 +129,7 @@ import { HELP_ANSWER_TEXT_MAX, readPodlozhkaState } from "@/lib/chat-help-turns"
 import { startOkiConversation } from "@/lib/oki-new-chat";
 import { ChatUnpackFeed, useChatUnpack } from "./ChatUnpack";
 import { okiBlockFromText, okiBlockText, type OkiBlock } from "@/lib/oki-gate";
-import { okiBillingLine, okiNoCreditsDetails } from "@/lib/credits";
+import { okiNoCreditsDetails } from "@/lib/credits";
 import { getMyCredits } from "@/lib/credits.functions";
 import {
   beginChatTask,
@@ -138,7 +138,6 @@ import {
   getChatAttachments,
   getChatPendingUploads,
   removeChatAttachment,
-  resolveTurnBilling,
   setActiveOkiChat,
   updateLiveCredits,
   updateLiveCreditsFromBilling,
@@ -887,12 +886,6 @@ export function AssistantChat({
   /** Загруженные через «+» вложения для текущего чата (живут в модульном сторе и переживают смену чата). */
   const attachments = getChatAttachments(activity, currentChatId);
   const uploadingAttachment = getChatPendingUploads(activity, currentChatId).length > 0;
-  const latestBilledTurnId = useMemo(() => {
-    for (let i = turns.length - 1; i >= 0; i -= 1) {
-      if (turns[i]?.answer?.billing) return turns[i]!.id;
-    }
-    return null;
-  }, [turns]);
   /** «Подложка»: ходы с видео из «+» + устойчивая state machine диалога подложки в чате OKI. */
   const [podlozhka, setPodlozhka] = useState<
     Record<
@@ -3794,29 +3787,6 @@ export function AssistantChat({
                                     : lang === "en" ? "Tell us about your product" : "Распаковка продукта"}
                           </button>
                         )}
-                        {/* Цена ответа, подписка и остаток из пакета (1.483): только у ответов, где работала модель. Части не рвутся посреди числа. */}
-                        {turn.answer.billing ? (
-                          <p
-                            data-testid="oki-billing"
-                            className="min-w-0 break-words pl-5 text-[12px] leading-4 text-muted-foreground"
-                          >
-                            {okiBillingLine(
-                              resolveTurnBilling(
-                                turn.answer.billing,
-                                activity.liveCredits,
-                                turn.id === latestBilledTurnId,
-                              ),
-                              lang === "en" ? "en" : "ru",
-                            )
-                              .split(" · ")
-                              .map((part, k) => (
-                                <span key={k}>
-                                  {k ? " · " : ""}
-                                  <span className="whitespace-nowrap">{part}</span>
-                                </span>
-                              ))}
-                          </p>
-                        ) : null}
                       </>
                     )}
                     {turnPodlozhkaState(turn.podlozhkaState)?.kind === "story" ? (() => {

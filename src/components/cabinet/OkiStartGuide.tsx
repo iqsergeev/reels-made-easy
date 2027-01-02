@@ -7,6 +7,7 @@ import type { ConnectPlatform } from "@/lib/instagram-connect";
 import { cn } from "@/lib/utils";
 import {
   GUIDE_STEPS,
+  guideMessageText,
   GUIDE_STEP_LABELS,
   GUIDE_STEP_SHORT,
   type GuideMessage,
@@ -359,12 +360,7 @@ export function OkiStartGuide({
                   msg.role === "user" ? "border border-border bg-[var(--pill)] text-foreground" : "text-foreground",
                 )}
               >
-                <p className="whitespace-pre-wrap">{msg.text}</p>
-                {msg.role === "assistant" && typeof msg.creditsCharged === "number" && msg.creditsCharged > 0 ? (
-                  <p className="mt-1.5 text-[11px] text-muted-foreground">
-                    {"-" + String(msg.creditsCharged) + " кр." + (msg.balanceAfter !== null && msg.balanceAfter !== undefined ? " · остаток " + String(msg.balanceAfter) + " кр." : "")}
-                  </p>
-                ) : null}
+                <p className="whitespace-pre-wrap">{guideMessageText(msg)}</p>
               </div>
 
               {msg.widget?.type === "memory_saved" ? (

@@ -183,14 +183,51 @@ describe("подписка и кредиты в чате OKI (1.483)", () => {
     fireEvent.click(screen.getByTestId("oki-block-mcp"));
     expect(onOpenSection).toHaveBeenLastCalledWith("mcp");
   });
-  it("строка под ответом: цена, подписка и остаток из пакета; у админа - бесплатно", () => {
+  it("история чата: не показывает списание кредитов под ответами, но оставляет строку консилиума", () => {
     wrap({
       initialTurns: [
         { id: "a", at: 1, user: "q1", answer: { kind: "text", text: "Ответ один", billing: { credits: 1, balance: 2499, plan: "paid", allowance: 2500 } } },
-        { id: "b", at: 2, user: "q2", answer: { kind: "text", text: "Ответ два", billing: { credits: 0, balance: 100, admin: true, plan: "admin", allowance: 100 } } },
+        { id: "b", at: 2, user: "q2", answer: { kind: "text", text: "Ответ консилиума. Консилиум: над ответом работали 3 из 4 участников.", billing: { credits: 13, balance: 2486, plan: "paid", allowance: 2500 } } },
+        { id: "c", at: 3, user: "q3", answer: { kind: "text", text: "Ответ три", billing: { credits: 0, balance: 100, admin: true, plan: "admin", allowance: 100 } } },
+        { id: "d", at: 4, user: "q4", answer: { kind: "text", text: "Ответ четыре", billing: { credits: 0, balance: 99, plan: "free", allowance: 100 } } },
       ],
     });
-    const lines = screen.getAllByTestId("oki-billing").map((n) => n.textContent);
-    expect(lines).toEqual(["Списано 1 кредит · Подписка xReels · Осталось 2 499 из 2 500 кредитов", "Ответ: бесплатно · Админ · Осталось 100 из 100"]);
+    for (const text of ["Ответ один", "Ответ консилиума.", "Ответ три", "Ответ четыре"]) {
+      expect(document.body.textContent).toContain(text);
+    }
+    expect(document.body.textContent).toContain("Консилиум: над ответом работали 3 из 4 участников.");
+    expect(screen.queryAllByTestId("oki-billing")).toHaveLength(0);
+    expect(document.body.textContent).not.toMatch(/Списано|Осталось .*кредит|Ответ: бесплатно|Бесплатный ответ/);
+  });
+
+  it("новый ответ чата: не показывает списание и не меняет данные о списанных кредитах", async () => {
+    const billing = { credits: 13, balance: 1652, plan: "paid", allowance: 2500 };
+    ask.mockResolvedValue({
+      ok: true,
+      intent: "help",
+      answer: { kind: "text", text: "Новый ответ консилиума. Консилиум: над ответом работали 3 из 4 участников.", billing },
+    });
+    wrap({ initialTurns: [] });
+    fireEvent.change(screen.getByTestId("assistant-input"), { target: { value: "Напиши три идеи постов о том, как научиться готовить вкусный кофе дома" } });
+    fireEvent.click(screen.getByTestId("assistant-send"));
+    await waitFor(() => expect(screen.getByTestId("assistant-feed").textContent).toContain("Новый ответ консилиума"));
+    expect(document.body.textContent).toContain("Консилиум: над ответом работали 3 из 4 участников.");
+    expect(screen.queryAllByTestId("oki-billing")).toHaveLength(0);
+    expect(document.body.textContent).not.toMatch(/Списано|Осталось .*кредит/);
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(billing).toEqual({ credits: 13, balance: 1652, plan: "paid", allowance: 2500 });
+  });
+
+  it("английский чат: не показывает строку списания под ответом", () => {
+    render(
+      <LangProvider initialLang="en" initialSource="saved">
+        <AssistantChat initialTurns={[
+          { id: "en", at: 1, user: "q", answer: { kind: "text", text: "English reply", billing: { credits: 1, balance: 9, plan: "paid", allowance: 2500 } } },
+        ]} />
+      </LangProvider>,
+    );
+    expect(screen.getByText("English reply")).toBeTruthy();
+    expect(screen.queryAllByTestId("oki-billing")).toHaveLength(0);
+    expect(document.body.textContent).not.toMatch(/Spent 1 credit|credits left/);
   });
 });

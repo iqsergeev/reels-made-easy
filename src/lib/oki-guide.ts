@@ -72,6 +72,12 @@ export type GuideMessage = {
   balanceAfter?: number | null | undefined;
 };
 
+/** Не показывать списание и остаток кредитов в сообщениях OKI, в том числе в старой истории. */
+export function guideMessageText(msg: Pick<GuideMessage, "role" | "text">): string {
+  if (msg.role !== "assistant" || !/^Запустил (разбор аккаунта|сборку первого )/.test(msg.text)) return msg.text;
+  return msg.text.replace(/ \(списано [^()]* кр\., остаток [^()]* кр\.\)\./, ".");
+}
+
 export type GuideSessionStatus = "active" | "paused" | "done";
 
 export type GuideSession = {

@@ -110,6 +110,33 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     expect(ask).not.toHaveBeenCalled();
   });
 
+  it("сохранённая история с сервера не показывает списание кредитов под ответами", async () => {
+    vi.mocked(getChatHelpTurns).mockResolvedValueOnce({ ok: true, conversationId: "22222222-2222-4222-8222-222222222222", helpTurns: [
+      { id: "saved", at: Date.now() - 60_000, user: "Мой прошлый вопрос", answer: { kind: "text", text: "Сохранённый ответ консилиума. Консилиум: над ответом работали 3 из 4 участников.", billing: { credits: 13, balance: 1652, plan: "paid", allowance: 2500 } } },
+    ] });
+    wrap();
+    await waitFor(() => expect(screen.getByTestId("assistant-feed")).toHaveTextContent("Сохранённый ответ консилиума."));
+    const feed = screen.getByTestId("assistant-feed");
+    expect(feed).toHaveTextContent("Консилиум: над ответом работали 3 из 4 участников.");
+    expect(screen.queryAllByTestId("oki-billing")).toHaveLength(0);
+    expect(feed.textContent).not.toMatch(/Списано|Осталось .*кредит/);
+  });
+
+  it("предупреждение о нехватке кредитов остаётся в чате", async () => {
+    ask.mockResolvedValue({
+      ok: false,
+      error: "x",
+      blocked: "no_credits",
+      account: { credits: 0, balance: 0, plan: "paid", allowance: 2500, periodEnd: "2027-01-15T09:00:00.000Z" },
+    });
+    wrap({ initialTurns: [] });
+    fireEvent.change(screen.getByTestId("assistant-input"), { target: { value: "Напиши три идеи постов о том, как научиться готовить вкусный кофе дома" } });
+    fireEvent.click(screen.getByTestId("assistant-send"));
+    const card = await screen.findByTestId("oki-block");
+    expect(card.textContent).toContain("Кредиты по подписке на этот месяц закончились.");
+    expect(screen.getByTestId("oki-block-credits-details").textContent).toContain("Подписка xReels · Осталось 0 из 2 500");
+  });
+
   it("ошибка истории не подменяется пустым чатом", async () => {
     vi.mocked(getChatHelpTurns).mockRejectedValueOnce(new Error("offline fixture"));
     wrap();
