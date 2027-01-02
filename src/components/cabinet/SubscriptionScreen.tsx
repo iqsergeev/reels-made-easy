@@ -54,6 +54,7 @@ export function checkoutPaymentUrl(url: string | null | undefined): string | nul
  */
 export function SubscriptionScreen(p: SubscriptionScreenProps) {
   const t = useT();
+  const { lang: screenLang } = useLang();
   const active = p.plan === "active";
   const c = t.subscriptionPage.launch;
   const Title = p.embedded ? "h2" : "h1";
@@ -89,6 +90,11 @@ export function SubscriptionScreen(p: SubscriptionScreenProps) {
   return (
     <div data-testid="subscription-screen">
       <Title className="text-[32px] leading-tight">{t.subscriptionPage.title}</Title>
+      <p data-testid="subscription-credits-lead" className="mt-2 max-w-[720px] text-sm text-muted-foreground">
+        {screenLang === "en"
+          ? "Two subscriptions and one-time credit packs. Before payment you see the amount, the period, auto-renewal and how to cancel."
+          : "Две подписки и разовые пакеты кредитов. Перед оплатой ты видишь сумму, период, автопродление и как его отменить."}
+      </p>
 
       <section
         id={SUBSCRIPTION_ANCHOR}
@@ -420,6 +426,14 @@ function LaunchSubscriptions({
           );
         })}
       </div>
+      <p
+        data-testid="subscription-terms-before-payment"
+        className="mt-4 rounded-xl border border-border bg-muted/40 px-3.5 py-3 text-[13px] leading-relaxed text-muted-foreground"
+      >
+        {lang === "en"
+          ? "Before payment: the amount is on the button, the period is 1 month. With auto-renewal the subscription renews monthly; you can turn auto-renewal off anytime in this section or via the cancel link in the payment receipt email. Paid access stays until the end of the paid period."
+          : "Перед оплатой: сумма указана на кнопке, период - 1 месяц. С автопродлением подписка продлевается раз в месяц; отключить автопродление можно в любой момент в этом разделе или по ссылке отмены в письме с чеком. Оплаченный доступ сохраняется до конца оплаченного периода."}
+      </p>
     </section>
   );
 }

@@ -1,3 +1,4 @@
+import { InChatSubscriptionChoice } from "./InChatSubscriptionChoice";
 import { InlineCreditTopup } from "@/components/cabinet/CreditTopupDialog";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -475,6 +476,7 @@ export function OkiCarouselCard({
             {t.noCreditsBody(noCredits.cost, noCredits.balance)}
           </p>
           <InlineCreditTopup />
+          <InChatSubscriptionChoice />
         </div>
       )}
 

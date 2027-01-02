@@ -287,6 +287,7 @@ export function CabinetSidebar({
   account,
   drawerBar,
   headerAccount,
+  headerRight,
   okiChatHeader,
   onBrand,
   onNewChat,
@@ -307,6 +308,8 @@ export function CabinetSidebar({
   drawerBar?: ReactNode;
   /** Статус подписки в телефонной шапке (справа). Круглого аватара там нет. */
   headerAccount?: ReactNode;
+  /** Баланс и кнопка подписки справа в телефонной шапке. */
+  headerRight?: ReactNode;
   /** Чат OKI на телефоне: по центру знак и имя, под ними статус подписки. Без логотипа xReels и без круглой кнопки справа. */
   okiChatHeader?: { subscriptionLabel: string } | undefined;
   /** «Новый чат»: открывает пустой стартовый экран OKI. Нет - кнопки нет. */
@@ -518,6 +521,7 @@ export function CabinetSidebar({
             />
           ) : null}
         </button>
+        {headerRight ? <div className="pointer-events-auto ml-auto flex min-w-0 shrink items-center justify-end" data-testid="header-right">{headerRight}</div> : null}
         {okiChatHeader ? null : (
           <>
             {headerAccount ? <div className="pointer-events-auto ml-auto flex shrink-0 items-center" data-testid="header-account">{headerAccount}</div> : null}
