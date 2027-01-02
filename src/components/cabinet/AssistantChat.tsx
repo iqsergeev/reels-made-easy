@@ -182,6 +182,9 @@ import { OkiScenarioCards, type OkiExtraFeature } from "./OkiScenarioCards";
 const OkiAvatarVideoStudio = lazy(() =>
   import("./ExpertVideoStudio").then((m) => ({ default: m.ExpertVideoStudio })),
 );
+const OkiDirectGenerationEditor = lazy(() =>
+  import("./OkiDirectGenerationEditor").then((m) => ({ default: m.OkiDirectGenerationEditor })),
+);
 import { OkiScenarioFlowCard } from "./OkiScenarioFlowCard";
 import { OkiYappingFlow } from "./OkiYappingFlow";
 import { OkiUnpackSaveCard } from "./OkiUnpackSaveCard";
@@ -574,6 +577,7 @@ export function AssistantChat({
   const [overlayFunnelTurns, setOverlayFunnelTurns] = useState<Record<string, boolean>>({});
   const [yappingFunnelTurns, setYappingFunnelTurns] = useState<Record<string, boolean>>({});
   const [avatarVideoTurns, setAvatarVideoTurns] = useState<Record<string, boolean>>({});
+  const [directEditorTurns, setDirectEditorTurns] = useState<Record<string, "video" | "image">>({});
   const startScenarioCard = (card: OkiScenarioCard) => {
     setFocusedReply(null);
     if (card.id === "backing-video") {
@@ -632,9 +636,42 @@ export function AssistantChat({
     setActiveScenario(null);
     send(buildOkiTemplatePrompt(pick, lang === "en" ? "en" : "ru"));
   };
+  // Редактор открывается сразу в чате: без отправки сообщения, вопросов и запроса к модели.
+  const openDirectEditor = (kind: "video" | "image") => {
+    const id = "direct-editor-" + kind + "-" + Date.now();
+    const title =
+      kind === "video"
+        ? lang === "en" ? "AI video" : "Видео с нейросетями"
+        : lang === "en" ? "AI image" : "Картинка с нейросетями";
+    setFocusedReply(null);
+    setActiveScenario(null);
+    setOverlayFunnelTurns({});
+    setYappingFunnelTurns({});
+    setAvatarVideoTurns({});
+    setDirectEditorTurns({ [id]: kind });
+    setTurns([
+      {
+        id,
+        at: Date.now(),
+        user: title,
+        scenarioTitle: title,
+        answer: {
+          kind: "text",
+          text:
+            kind === "video"
+              ? lang === "en"
+                ? "Describe the video, choose a model and add a photo if you want. Generation starts only when you launch it."
+                : "Опиши видео, выбери модель и при желании добавь фото или кадр. Генерация начнётся только после твоего запуска."
+              : lang === "en"
+                ? "Describe the image, choose a model and add reference photos if you want. Generation starts only when you launch it."
+                : "Опиши картинку, выбери модель и при желании добавь фото для образца. Генерация начнётся только после твоего запуска.",
+        },
+      },
+    ]);
+  };
   const startExtraFeature = (feature: OkiExtraFeature) => {
     if (feature === "neural-image") {
-      handleCreateTemplateFromScratch("images");
+      openDirectEditor("image");
       return;
     }
     const id = "avatar-video-" + Date.now();
@@ -3069,7 +3106,7 @@ export function AssistantChat({
               </div>
               <OkiScenarioCards
                 onSelect={(card) => {
-                  if (card.id === "neural-video") handleCreateTemplateFromScratch("neural");
+                  if (card.id === "neural-video") openDirectEditor("video");
                   else startScenarioCard(card);
                 }}
                 onExtraSelect={startExtraFeature}
@@ -3637,6 +3674,21 @@ export function AssistantChat({
                           <OkiAvatarVideoStudio />
                         </Suspense>
                       </div>
+                    ) : null}
+                    {directEditorTurns[turn.id] ? (
+                      <Suspense fallback={<p className="text-xs text-muted-foreground">{lang === "en" ? "Opening editor..." : "Открываю редактор..."}</p>}>
+                        <OkiDirectGenerationEditor
+                          kind={directEditorTurns[turn.id]!}
+                          lang={lang === "en" ? "en" : "ru"}
+                          onOpenSubscription={() =>
+                            openLockedSubscriptionInChat(
+                              turn.scenarioTitle ?? turn.user,
+                              "full",
+                              turn.scenarioTitle ?? turn.user,
+                            )
+                          }
+                        />
+                      </Suspense>
                     ) : null}
                     {podlozhka[turn.id] ? (
                       <OkiPodlozhkaFlow

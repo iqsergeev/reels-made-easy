@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.736",
+    date: "2027-01-02",
+    bullets: {
+      ru: [
+        "Карточки «Видео с нейросетями» и «Картинка с нейросетями» сразу открывают редактор генерации в чате OKI",
+        "В редакторе можно написать описание, выбрать модель и формат, добавить фото и увидеть стоимость до запуска",
+        "Готовые видео и картинки появляются прямо в чате, оттуда же их можно скачать",
+      ],
+      en: [
+        "The AI video and AI image cards now open the generation editor right away in the OKI chat",
+        "In the editor you can write a description, choose a model and format, add photos, and see the cost before starting",
+        "Finished videos and images appear right in the chat, where you can download them",
+      ],
+    },
+  },
+  {
     version: "1.735",
     date: "2027-01-02",
     bullets: {

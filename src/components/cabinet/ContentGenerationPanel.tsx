@@ -111,6 +111,14 @@ function blurPromptOnMobile() {
 /** Аватары из панели убраны (1.439): они живут только в «Модулях». */
 const ALL_GROUPS: readonly ContentModelGroup[] = ["video", "image"];
 
+function creditWord(n: number): string {
+  const last = n % 10;
+  const lastTwo = n % 100;
+  if (last === 1 && lastTwo !== 11) return "кредит";
+  if (last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14)) return "кредита";
+  return "кредитов";
+}
+
 function useIsMobileLayout(): boolean {
   const [mobile, setMobile] = useState(false);
   useEffect(() => {
@@ -434,7 +442,12 @@ export function ContentGenerationPanel({
   hidden = false,
   onHide,
   incomingAvatar,
+  inlineChat = false,
+  onOpenSubscription,
 }: {
+  /** Редактор прямо в ленте чата OKI: не липнет к низу и сразу развёрнут. */
+  inlineChat?: boolean;
+  onOpenSubscription?: (() => void) | undefined;
   /** Скрыть панель, сохранив её состояние (вкладка «Шаблоны»). */
   hidden?: boolean;
   /** Если передан, показывает кнопку скрытия панели. */
@@ -534,7 +547,7 @@ export function ContentGenerationPanel({
   const pendingAtRangeRef = useRef<{ start: number; end: number } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   // Телефон: верхняя часть (подсказка про OKI и плитки референсов) сворачивается, остаётся полоска с промптом и строкой модели.
-  const { collapsed, toggle: toggleCollapsed } = useCollapsibleBar(rootRef, mobile, true);
+  const { collapsed, toggle: toggleCollapsed } = useCollapsibleBar(rootRef, mobile && !inlineChat, true);
   const refCount = Object.values(refs).reduce((sum, list) => sum + (list?.length ?? 0), 0);
 
   const speechSeconds = model.group === "avatar" ? refs.speech?.[0]?.durationSec : undefined;
@@ -1407,7 +1420,9 @@ export function ContentGenerationPanel({
       // Нижний отступ main - max(2rem, safe-area): липкая граница считается от него, поэтому на телефоне сдвигаем панель
       // на этот отступ вниз (как в «Цехе»): она стоит вплотную к низу экрана, safe-area держит сама панель.
       className={cn(
-        "pointer-events-none sticky bottom-0 z-30 mt-auto pt-4 w-full min-w-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:bottom-[calc(-1*max(2rem,env(safe-area-inset-bottom)))] max-lg:-mx-4 max-lg:-mb-[max(2rem,env(safe-area-inset-bottom))] max-lg:w-[calc(100%+2rem)] max-lg:pb-0 sm:max-lg:-mx-6 sm:max-lg:w-[calc(100%+3rem)]",
+        inlineChat
+          ? "relative mt-2 w-full min-w-0 max-w-full"
+          : "pointer-events-none sticky bottom-0 z-30 mt-auto pt-4 w-full min-w-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:bottom-[calc(-1*max(2rem,env(safe-area-inset-bottom)))] max-lg:-mx-4 max-lg:-mb-[max(2rem,env(safe-area-inset-bottom))] max-lg:w-[calc(100%+2rem)] max-lg:pb-0 sm:max-lg:-mx-6 sm:max-lg:w-[calc(100%+3rem)]",
         hidden && "hidden",
       )}
       data-testid="content-panel"
@@ -1427,7 +1442,9 @@ export function ContentGenerationPanel({
       ) : null}
       <div
         className={cn(
-          "pointer-events-auto relative mx-auto w-full max-w-[760px] rounded-3xl border bg-[#111111]/70 p-2.5 shadow-[0_8px_32px_rgba(0,0,0,0.45)] backdrop-blur-xl transition-colors max-lg:max-w-none max-lg:rounded-b-none max-lg:rounded-t-[24px] max-lg:border-x-0 max-lg:border-b-0 max-lg:bg-[#111111]/70 max-lg:text-white max-lg:px-4 max-lg:pb-[calc(env(safe-area-inset-bottom)+0.375rem)] max-lg:pt-0",
+          inlineChat
+            ? "relative mx-auto w-full min-w-0 max-w-full rounded-3xl border bg-[#111111] p-3 text-white transition-colors [&_input:not([type=file]):not([type=range])]:text-[16px] [&_textarea]:text-[16px]"
+            : "pointer-events-auto relative mx-auto w-full max-w-[760px] rounded-3xl border bg-[#111111]/70 p-2.5 shadow-[0_8px_32px_rgba(0,0,0,0.45)] backdrop-blur-xl transition-colors max-lg:max-w-none max-lg:rounded-b-none max-lg:rounded-t-[24px] max-lg:border-x-0 max-lg:border-b-0 max-lg:bg-[#111111]/70 max-lg:text-white max-lg:px-4 max-lg:pb-[calc(env(safe-area-inset-bottom)+0.375rem)] max-lg:pt-0",
           fileDragOver ? "border-white/60 bg-[#1a1a1a]/85" : "border-white/15",
         )}
         role="region"
@@ -1466,7 +1483,7 @@ export function ContentGenerationPanel({
             {c.dropFilesHint}
           </div>
         )}
-        <div className="hidden justify-center pb-1.5 max-lg:flex">
+        <div className={cn("hidden justify-center pb-1.5", !inlineChat && "max-lg:flex")}>
           <button
             type="button"
             onClick={toggleCollapsed}
@@ -1914,7 +1931,7 @@ export function ContentGenerationPanel({
               <button
                 type="button"
                 data-testid="content-full-access-subscribe"
-                onClick={() => requestOpenPlan()}
+                onClick={() => (inlineChat && onOpenSubscription ? onOpenSubscription() : requestOpenPlan())}
                 className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-full bg-foreground px-3 text-[12px] font-semibold text-background hover:opacity-90"
               >
                 Подписка
@@ -2013,8 +2030,8 @@ export function ContentGenerationPanel({
             }}
             placeholder={typedPlaceholder}
             onFocus={() => setPromptFocused(true)}
-            rows={2}
-            className="block w-full min-w-0 resize-none bg-transparent px-1.5 py-1 text-[16px] leading-snug outline-none placeholder:text-muted-foreground max-lg:placeholder:text-white/50 max-lg:min-h-10 max-lg:px-0 max-lg:py-0 max-lg:leading-5"
+            rows={inlineChat ? 4 : 2}
+            className={cn("block w-full min-w-0 resize-none bg-transparent px-1.5 py-1 text-[16px] leading-snug outline-none placeholder:text-muted-foreground max-lg:placeholder:text-white/50 max-lg:min-h-10 max-lg:px-0 max-lg:py-0 max-lg:leading-5", inlineChat && "min-h-24 max-lg:min-h-24 max-lg:px-1 max-lg:py-1 max-lg:leading-6")}
             data-testid="content-prompt"
           />
 
@@ -2056,7 +2073,7 @@ export function ContentGenerationPanel({
         </div>
 
         <div className="mt-1 flex min-w-0 items-center gap-1.5 max-lg:mt-1 max-lg:gap-1.5">
-          <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] max-lg:gap-2">
+          <div className={cn("flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] max-lg:gap-2", inlineChat && "flex-wrap overflow-visible")}>
             <Popover
               open={modelOpen && !mobile}
               onOpenChange={(o) => {
@@ -2107,7 +2124,7 @@ export function ContentGenerationPanel({
                     onChange={(e) => setModelQuery(e.target.value)}
                     placeholder={c.modelSearch}
                     aria-label={c.modelSearch}
-                    className="h-9 min-w-0 flex-1 bg-transparent text-[16px] outline-none sm:text-[14px]"
+                    className={cn("h-9 min-w-0 flex-1 bg-transparent text-[16px] outline-none sm:text-[14px]", inlineChat && "sm:text-[16px]")}
                   />
                 </label>
                 {!modelQuery.trim() && groups.length > 1 && (
@@ -2351,6 +2368,22 @@ export function ContentGenerationPanel({
                 </>
               )}
             </div>
+            {inlineChat ? (
+              <div className="contents lg:hidden" data-testid="content-inline-format">
+                <Chip label={(String(t.locale).startsWith("en") ? "Format " : "Формат ") + settings.aspect} aria={c.aspect}>
+                  {(model.group === "image" ? IMAGE_ASPECTS : videoAspects(model)).map((a) => (
+                    <div key={a} data-close-chip>
+                      <Option
+                        active={settings.aspect === a}
+                        onClick={() => set({ aspect: a })}
+                        title={a}
+                        hint={(c.aspectHints as Record<string, string>)[a]}
+                      />
+                    </div>
+                  ))}
+                </Chip>
+              </div>
+            ) : null}
             <button
               type="button"
               onPointerDown={blurPromptOnMobile}
@@ -2370,7 +2403,7 @@ export function ContentGenerationPanel({
             </button>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5 max-lg:ml-auto max-lg:h-7 max-lg:gap-0 max-lg:rounded-full max-lg:bg-white/[0.08]">
+          <div className={cn("flex shrink-0 items-center gap-1.5 max-lg:ml-auto max-lg:h-7 max-lg:gap-0 max-lg:rounded-full max-lg:bg-white/[0.08]", inlineChat && "hidden")}>
             <span
               className="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold text-muted-foreground max-lg:h-7 max-lg:gap-1 max-lg:pl-2.5 max-lg:pr-2 max-lg:text-[12px] max-lg:text-white"
               title={c.costHint}
@@ -2379,6 +2412,7 @@ export function ContentGenerationPanel({
             >
               <Coins className="size-3.5" aria-hidden="true" /> {cost}
             </span>
+            {!inlineChat && (
             <button
               type="button"
               onClick={() => void submit()}
@@ -2400,8 +2434,25 @@ export function ContentGenerationPanel({
                 <ArrowUp className="size-4" aria-hidden="true" />
               )}
             </button>
+            )}
           </div>
         </div>
+        {inlineChat ? (
+          <button
+            type="button"
+            onClick={() => void submit()}
+            disabled={!canGenerate}
+            data-testid="content-generate"
+            className="mt-3 flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-white px-3 py-2 text-center text-[14px] font-semibold text-black transition-opacity disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {launching ? <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden="true" /> : null}
+            <span>
+              {String(t.locale).startsWith("en")
+                ? `Generate · ${cost} credits`
+                : `Сгенерировать · ${cost} ${creditWord(cost)}`}
+            </span>
+          </button>
+        ) : null}
         {model.later && (
           <p className="mt-1.5 px-1.5 text-[12px] text-muted-foreground">{c.avatarLater}</p>
         )}
