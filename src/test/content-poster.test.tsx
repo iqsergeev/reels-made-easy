@@ -276,3 +276,17 @@ describe("HoverVideoThumb iOS Safari poster rendering", () => {
     expect(video.className).toContain("opacity-0");
   });
 });
+
+describe("content poster stable links", () => {
+  it("keeps the default poster link identical within one day and valid for at least 7 days", () => {
+    const day = 86_400;
+    const base = 1_700_000_000 - (1_700_000_000 % day);
+    const a = signContentPosterUrl({ kind: "gen", id: UUID_1, userId: USER_ID, nowSec: base + 60 }, "poster-test-secret");
+    const b = signContentPosterUrl({ kind: "gen", id: UUID_1, userId: USER_ID, nowSec: base + day - 60 }, "poster-test-secret");
+    expect(a).toBe(b);
+    const exp = Number(new URL(a, "https://xreels.one").searchParams.get("exp"));
+    expect(exp - (base + day - 60)).toBeGreaterThanOrEqual(7 * day);
+    const next = signContentPosterUrl({ kind: "gen", id: UUID_1, userId: USER_ID, nowSec: base + day + 60 }, "poster-test-secret");
+    expect(next).not.toBe(a);
+  });
+});

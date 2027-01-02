@@ -50,13 +50,26 @@ function hmacHex(payload: string, secret = posterSecret()): string {
   return createHmac("sha256", secret).update(payload).digest("hex");
 }
 
+/**
+ * Срок ссылки на постер выравниваем по суткам: в пределах одного дня ссылка на один и тот же постер
+ * одинаковая, поэтому браузер берёт картинку из своего кеша (Cache-Control immutable) при повторном
+ * открытии «Моего контента», а не качает все превью заново. Ссылка живёт от 7 до 8 суток.
+ */
+export function stablePosterExp(nowSec: number): number {
+  const day = 86_400;
+  return (Math.floor(nowSec / day) + 1 + Math.round(DEFAULT_TTL_SECONDS / day)) * day;
+}
+
 /** Строит same-origin ссылку /api/content/poster с серверной HMAC-подписью владельца. */
 export function signContentPosterUrl(
   params: { kind: PosterKind; id: string; userId: string; ttlSeconds?: number; nowSec?: number | undefined },
   secret = posterSecret(),
 ): string {
   const nowSec = params.nowSec ?? Math.floor(Date.now() / 1000);
-  const exp = nowSec + (params.ttlSeconds ?? DEFAULT_TTL_SECONDS);
+  const exp =
+    params.ttlSeconds === undefined
+      ? stablePosterExp(nowSec)
+      : nowSec + params.ttlSeconds;
   const payload = `poster:${params.kind}:${params.id}:${params.userId}:${exp}`;
   const sig = hmacHex(payload, secret);
   const q = new URLSearchParams({

@@ -875,8 +875,18 @@ export function ContentItemModal({
               genItem.kind === "image" ? (
                 <img
                   key={genItem.id}
-                  src={genItem.url}
+                  // Превью (JPEG до 720 px, ~100 КБ) вместо оригинала 7-13 МБ: открывается сразу.
+                  // Оригинал остаётся в «Скачать». Если превью недоступно - показываем оригинал.
+                  src={genItem.posterUrl || genItem.url}
                   alt=""
+                  decoding="async"
+                  onError={(e) => {
+                    const el = e.currentTarget;
+                    if (genItem.url && el.dataset["fallback"] !== "1") {
+                      el.dataset["fallback"] = "1";
+                      el.src = genItem.url;
+                    }
+                  }}
                   className="max-h-full max-w-full rounded-xl object-contain"
                 />
               ) : (
@@ -891,7 +901,7 @@ export function ContentItemModal({
                       poster={vPoster}
                       controls
                       playsInline
-                      preload="auto"
+                      preload="metadata"
                       className="max-h-full max-w-full rounded-xl bg-black object-contain"
                     />
                   );
@@ -973,7 +983,20 @@ export function ContentItemModal({
                   </span>
                 ) : it.url ? (
                   it.kind === "image" ? (
-                    <img src={it.url} alt="" loading="lazy" className="size-full object-cover" />
+                    <img
+                      src={it.posterUrl || it.url}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      onError={(e) => {
+                        const el = e.currentTarget;
+                        if (it.url && el.dataset["fallback"] !== "1") {
+                          el.dataset["fallback"] = "1";
+                          el.src = it.url;
+                        }
+                      }}
+                      className="size-full object-cover"
+                    />
                   ) : (
                     (() => {
                       const tPoster = isYappingRecording(it)
